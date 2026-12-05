@@ -215,6 +215,9 @@
     <string name="new_theme_library">From an icon library</string>
     <string name="new_theme_pack">From an icon pack file</string>
     <string name="theme_restore_failed">Couldn\'t bring the theme back</string>
+    <string name="pack_file">APK file…</string>
+    <string name="pack_file_other">This file is a different icon pack</string>
+    <string name="file_unreadable">Couldn\'t read this file</string>
     <string name="library_exported">Icon library exported</string>
     <string name="theme_exported">Theme exported</string>
     <string name="library_actions">Add an icon library</string>

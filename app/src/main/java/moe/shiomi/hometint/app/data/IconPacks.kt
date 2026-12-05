@@ -5,11 +5,20 @@ package moe.shiomi.hometint.app.data
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.util.TypedValue
 import androidx.annotation.WorkerThread
 import androidx.core.graphics.createBitmap
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Rules
@@ -80,16 +89,21 @@ object IconPacks {
         put("org.xphnx.ameixamonochrome", Known(null, "GPL-3.0", "https://gitlab.com/xphnx/ameixa"))
     }
 
-    @SuppressLint("DiscouragedApi")
     @WorkerThread
-    fun meta(ctx: Context, pkg: String): Meta? = runCatching {
+    fun meta(ctx: Context, pkg: String): Meta? = opened[pkg]?.meta ?: runCatching {
         val pm = ctx.packageManager
         val pi = pm.getPackageInfo(pkg, 0)
-        val res = pm.getResourcesForApplication(pkg)
+        metaOf(pm, pi, pi.applicationInfo, pm.getResourcesForApplication(pkg))
+    }.getOrNull()
+
+    /** What package [pi] (app [ai], resources [res]) says about itself, installed or in a file. */
+    @SuppressLint("DiscouragedApi")
+    private fun metaOf(pm: PackageManager, pi: PackageInfo, ai: ApplicationInfo?, res: Resources): Meta {
+        val pkg = pi.packageName
         fun string(vararg names: String): String? = string(res, pkg, *names)
         val known = KNOWN[pkg]
-        Meta(
-            name = Safe.text(pi.applicationInfo?.loadLabel(pm)?.toString(), LibraryRef.NAME_MAX),
+        return Meta(
+            name = Safe.text(runCatching { ai?.loadLabel(pm)?.toString() }.getOrNull(), LibraryRef.NAME_MAX),
             version = Safe.text(pi.versionName, LibraryRef.VERSION_MAX),
             versionCode = pi.longVersionCode,
             author = Safe.text(string("theme_author", "authorName", "developer_name") ?: known?.author, LibraryRef.AUTHOR_MAX),
@@ -99,7 +113,7 @@ object IconPacks {
             license = known?.license.orEmpty(),
             mono = known != null || res.getIdentifier(THEMED_MAP, "xml", pkg) != 0,
         )
-    }.getOrNull()
+    }
 
     /** The first of string resources [names] pack [pkg] has with some text in it. */
     @SuppressLint("DiscouragedApi")
@@ -109,14 +123,46 @@ object IconPacks {
     }
 
     /**
-     * An icon pack in an APK file, read as it is without installing it: nothing of it runs, only its resources are read
-     * ([res]); [name], [version], [author] and [description] as [meta] gives them for an installed pack.
+     * An icon pack in APK file [file], read as it is without installing it: nothing of it runs, only its resources are
+     * read ([res]); [meta] as for an installed pack, its name the package when it has no label.
      */
-    class Archive(val pkg: String, val name: String, val version: String, val author: String, val description: String, val res: Resources)
+    class Archive(val pkg: String, val meta: Meta, val res: Resources, val file: File) {
+        val name get() = meta.name.ifEmpty { pkg }
+        val version get() = meta.version
+        val author get() = meta.author
+        val description get() = meta.description
+    }
+
+    /** Most entries an APK file read here may have. */
+    private const val MAX_ENTRIES = 200_000
+
+    /** Most bytes its resource table, and each XML file in it (manifest, icon map), may unpack to. */
+    private const val MAX_TABLE_BYTES = 128L shl 20
+    private const val MAX_XML_BYTES = 16L shl 20
+
+    /**
+     * Whether APK [apk] can be handed to the system to read: what its zip directory says the system would unpack (the
+     * manifest, the resource table, XML) is within bounds, so a crafted file can't make the app run out of memory.
+     */
+    private fun withinBounds(apk: File): Boolean = runCatching {
+        java.util.zip.ZipFile(apk).use { z ->
+            if (z.size() > MAX_ENTRIES) return@use false
+            for (e in z.entries()) {
+                val limit = when {
+                    e.name == "resources.arsc" -> MAX_TABLE_BYTES
+                    e.name.endsWith(".xml", ignoreCase = true) -> MAX_XML_BYTES
+                    else -> continue
+                }
+                if (e.size !in 0..limit) return@use false
+            }
+            true
+        }
+    }.getOrDefault(false)
 
     /** The app in APK [apk], read without installing it; null when it isn't one the system can read. */
     @WorkerThread
-    fun archive(ctx: Context, apk: java.io.File): Archive? = runCatching {
+    fun archive(ctx: Context, apk: File): Archive? = runCatching {
+        if (!withinBounds(apk)) return@runCatching null
         val pm = ctx.packageManager
         val pi = pm.getPackageArchiveInfo(apk.path, 0) ?: return@runCatching null
         val ai = pi.applicationInfo ?: return@runCatching null
@@ -124,16 +170,70 @@ object IconPacks {
         ai.sourceDir = apk.path
         ai.publicSourceDir = apk.path
         val res = pm.getResourcesForApplication(ai)
-        val pkg = pi.packageName
-        Archive(
-            pkg,
-            Safe.text(runCatching { ai.loadLabel(pm).toString() }.getOrNull(), LibraryRef.NAME_MAX).ifEmpty { pkg },
-            Safe.text(pi.versionName, LibraryRef.VERSION_MAX),
-            Safe.text(string(res, pkg, "theme_author", "authorName", "developer_name") ?: KNOWN[pkg]?.author, LibraryRef.AUTHOR_MAX),
-            Safe.text(string(res, pkg, "theme_description"), LibraryRef.DESCRIPTION_MAX, multiline = true),
-            res,
-        )
+        if (!Safe.isPackage(pi.packageName)) return@runCatching null
+        Archive(pi.packageName, metaOf(pm, pi, ai, res), res, apk)
     }.getOrNull()
+
+    // ---- packs opened from APK files -------------------------------------------------------------------------------
+
+    /** The file is not an icon pack the system can read (no icons mapped to apps). */
+    class NotPackException : IOException("not an icon pack")
+
+    /**
+     * Icon packs opened from APK files ([open]), by package: read as if installed (meta, items, drawables) for as long
+     * as the app runs, since a library is made from one in the background; a newer file of a package replaces it.
+     */
+    private val opened = ConcurrentHashMap<String, Archive>()
+
+    /** The pack opened from a file for package [pkg], if one is. */
+    fun opened(pkg: String?): Archive? = pkg?.let { opened[it] }
+
+    private fun openedDir(ctx: Context) = File(ctx.cacheDir, "packs").apply { mkdirs() }
+
+    /**
+     * Opens the icon pack in [uri] (copied into the cache, nothing installed): read as if installed from now on.
+     * [NotPackException] when it isn't one; [Libraries.TooLargeException] past [Convert.MAX_BYTES].
+     */
+    @WorkerThread
+    fun open(ctx: Context, uri: Uri): Archive {
+        val dir = openedDir(ctx)
+        val file = File(dir, "pack-" + System.nanoTime() + ".apk")
+        try {
+            Convert.copy(ctx, uri, file)
+            return open(ctx, file) ?: throw NotPackException()
+        } catch (t: Throwable) {
+            file.delete()
+            throw t
+        }
+    }
+
+    /**
+     * Opens the icon pack in file [file] of the cache (again, after the app was restarted) unless it is open; null when
+     * it isn't an icon pack or is gone.
+     */
+    @WorkerThread
+    @Synchronized
+    fun open(ctx: Context, file: File): Archive? {
+        opened.values.firstOrNull { it.file == file }?.let { return it }
+        if (!file.isFile || file.parentFile != openedDir(ctx)) return null
+        val a = archive(ctx, file)?.takeIf { a -> runCatching { items(a.res, a.pkg) }.getOrDefault(emptyList()).isNotEmpty() } ?: return null
+        opened[a.pkg] = a
+        // (The copies nothing reads any more: a replaced file of the same pack, and those of an earlier run.)
+        val kept = opened.values.mapTo(HashSet()) { it.file }
+        openedDir(ctx).listFiles()?.forEach { if (it !in kept) it.delete() }
+        return a
+    }
+
+    /**
+     * Stops reading pack [a] from the file it was opened from (the installed app's again, if it is installed), unless
+     * its package was opened from another file since.
+     */
+    fun close(a: Archive) {
+        if (opened.remove(a.pkg, a)) a.file.delete()
+    }
+
+    /** Pack [pkg]'s resources: the file it was opened from, else the installed app's. */
+    private fun resources(ctx: Context, pkg: String): Resources = opened[pkg]?.res ?: ctx.packageManager.getResourcesForApplication(pkg)
 
     /** The themed-icon map (Android 12's Pixel format, which Lawnicons ships): package -> monochrome drawable. */
     private const val THEMED_MAP = "grayscale_icon_map"
@@ -144,7 +244,7 @@ object IconPacks {
     @SuppressLint("DiscouragedApi")
     @WorkerThread
     fun themed(ctx: Context, pkg: String): List<Themed> = runCatching {
-        val res = ctx.packageManager.getResourcesForApplication(pkg)
+        val res = resources(ctx, pkg)
         val id = res.getIdentifier(THEMED_MAP, "xml", pkg)
         if (id == 0) return emptyList()
         val out = ArrayList<Themed>()
@@ -165,22 +265,46 @@ object IconPacks {
     /** Drawable [id] of pack [pkg]. */
     @SuppressLint("UseCompatLoadingForDrawables")
     fun drawable(ctx: Context, pkg: String, id: Int): Drawable? = runCatching {
-        ctx.packageManager.getResourcesForApplication(pkg).getDrawable(id, null)
+        resources(ctx, pkg).let { res -> if (fits(res, id)) res.getDrawable(id, null) else null }
     }.getOrNull()
 
     @WorkerThread
-    fun items(ctx: Context, pkg: String): List<Item> = items(ctx.packageManager.getResourcesForApplication(pkg), pkg)
+    fun items(ctx: Context, pkg: String): List<Item> = items(resources(ctx, pkg), pkg)
+
+    /** Most components read from a pack's icon map (the largest packs map a few tens of thousands). */
+    private const val MAX_COMPONENTS = 200_000
+
+    private class Enough : RuntimeException()
 
     /** The icons of pack [pkg] whose resources are [res] (installed or an [Archive]). */
     @WorkerThread
     fun items(res: Resources, pkg: String): List<Item> {
         val byDrawable = LinkedHashMap<String, MutableList<String>>()
         val names = HashMap<String, String>()
-        parse(res, pkg) { component, drawable, name ->
-            byDrawable.getOrPut(drawable) { mutableListOf() } += component
-            if (name != null) names.putIfAbsent(drawable, name)
+        var count = 0
+        try {
+            parse(res, pkg) { component, drawable, name ->
+                byDrawable.getOrPut(drawable) { mutableListOf() } += component
+                if (name != null) names.putIfAbsent(drawable, name)
+                if (++count >= MAX_COMPONENTS) throw Enough()
+            }
+        } catch (_: Enough) {
         }
         return byDrawable.map { Item(it.key, it.value, names[it.key]) }
+    }
+
+    /**
+     * Whether drawable [id] of a pack can be decoded: a picture at most [Libraries.MAX_IMAGE_SIDE] on a side (read from
+     * its header), or a drawable in XML.
+     */
+    private fun fits(res: Resources, id: Int): Boolean {
+        val v = TypedValue()
+        res.getValue(id, v, true)
+        val path = v.string?.toString() ?: return true
+        if (path.endsWith(".xml", ignoreCase = true)) return true
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        res.openRawResource(id).use { BitmapFactory.decodeStream(it, null, o) }
+        return o.outWidth in 1..Libraries.MAX_IMAGE_SIDE && o.outHeight in 1..Libraries.MAX_IMAGE_SIDE
     }
 
     @SuppressLint("DiscouragedApi")
@@ -228,14 +352,14 @@ object IconPacks {
             .mapNotNull { p -> meta(ctx, p.pkg)?.takeIf { it.mono }?.let { p to it } }
 
     fun drawable(ctx: Context, pkg: String, name: String): Drawable? = runCatching {
-        drawable(ctx.packageManager.getResourcesForApplication(pkg), pkg, name)
+        drawable(resources(ctx, pkg), pkg, name)
     }.getOrNull()
 
     /** Drawable [name] of pack [pkg] whose resources are [res] (installed or an [Archive]). */
     @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
     fun drawable(res: Resources, pkg: String, name: String): Drawable? = runCatching {
         val id = res.getIdentifier(name, "drawable", pkg)
-        if (id == 0) null else res.getDrawable(id, null)
+        if (id == 0 || !fits(res, id)) null else res.getDrawable(id, null)
     }.getOrNull()
 
     /** Size a pack drawable is drawn at to generate a Monet icon from (kept as the rule's source picture). */
@@ -261,7 +385,7 @@ object IconPacks {
         val b = createBitmap(size, size)
         d.setBounds(0, 0, size, size)
         d.draw(Canvas(b))
-        val label = runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).loadLabel(ctx.packageManager).toString() }.getOrDefault(pkg)
+        val label = opened[pkg]?.name ?: runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).loadLabel(ctx.packageManager).toString() }.getOrDefault(pkg)
         ColorRule(Store.saveColor(Store.png(b)), shape, "pack", label)
     }.getOrNull()
 }

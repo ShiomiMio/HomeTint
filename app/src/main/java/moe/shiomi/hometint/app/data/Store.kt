@@ -79,6 +79,24 @@ object Store {
 
     /** The theme library [id] was imported from, if it was. */
     fun themeOriginal(id: String): File? = File(themesDir, "$id.hwt").takeIf { it.isFile }
+
+    /**
+     * Library [id]'s theme ([themeOriginal]) moved aside for an Undo ("<id>.hwt.undo-<time>": cleaned up as anything the
+     * configuration doesn't refer to, once Undo is over); null when it has none.
+     */
+    fun setThemeAside(id: String): File? {
+        val f = themeOriginal(id) ?: return null
+        val aside = File(themesDir, "$id.hwt.undo-" + System.currentTimeMillis())
+        if (!f.renameTo(aside)) return null
+        keepFilesForUndo()
+        aside.setLastModified(System.currentTimeMillis())
+        return aside
+    }
+
+    /** Theme [aside] (from [setThemeAside]) as library [id]'s theme again. */
+    fun putThemeBack(id: String, aside: File) {
+        if (aside.isFile) aside.renameTo(File(themesDir, "$id.hwt"))
+    }
     private val configFile get() = File(app.filesDir, "config.json")
     private fun state() = app.getSharedPreferences("publish", Context.MODE_PRIVATE)
 

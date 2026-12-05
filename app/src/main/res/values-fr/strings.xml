@@ -211,6 +211,9 @@
     <string name="new_theme_library">Depuis une bibliothèque d\'icônes</string>
     <string name="new_theme_pack">Depuis un fichier de pack d\'icônes</string>
     <string name="theme_restore_failed">Impossible de restaurer le thème</string>
+    <string name="pack_file">Fichier APK…</string>
+    <string name="pack_file_other">Ce fichier est un autre pack d\'icônes</string>
+    <string name="file_unreadable">Impossible de lire ce fichier</string>
     <string name="library_exported">Bibliothèque d\'icônes exportée</string>
     <string name="theme_exported">Thème exporté</string>
     <string name="library_actions">Ajouter une bibliothèque d\'icônes</string>

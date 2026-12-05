@@ -44,8 +44,11 @@ object HwtThemes {
     /** Most bytes of a theme copied to be written over (as much as HwtExport reads from one). */
     private const val MAX_THEME_BYTES = 512L shl 20
 
-    /** Most bytes unpacked from a theme to find its description or cover (a theme can't make listing hang). */
-    private const val MAX_SCAN_BYTES = 128L shl 20
+    /**
+     * Most bytes unpacked from a theme to find its description or cover, as much as a theme HomeTint writes over (an
+     * entry that unpacks to more can't keep the listing busy).
+     */
+    private const val MAX_SCAN_BYTES = MAX_THEME_BYTES
 
     /** How long a removed theme can be brought back (its file set aside meanwhile). */
     private const val UNDO_MS = 5 * 60_000L
@@ -132,15 +135,23 @@ object HwtThemes {
      */
     data class Record(val library: String, val stamp: String, val generated: Boolean, val own: Boolean, val size: Long = -1)
 
-    private fun record(ctx: Context, file: String): Record? = prefs(ctx).getString("rec:$file", null)?.let {
+    /**
+     * Where theme [file]'s record is kept: by folder ("rec:<folder>/<file>"), so the records of a folder chosen before
+     * stay for when it is chosen again.
+     */
+    private fun recordKey(ctx: Context, file: String) = recordPrefix(ctx) + file
+
+    private fun recordPrefix(ctx: Context) = "rec:" + Integer.toHexString(prefs(ctx).getString("tree", null).orEmpty().hashCode()) + "/"
+
+    private fun record(ctx: Context, file: String): Record? = prefs(ctx).getString(recordKey(ctx, file), null)?.let {
         runCatching {
             JSONObject(it).let { j -> Record(j.getString("lib"), j.optString("stamp"), j.optBoolean("gen"), j.optBoolean("own"), j.optLong("size", -1)) }
         }.getOrNull()
     }
 
     private fun setRecord(ctx: Context, file: String, r: Record?) = prefs(ctx).edit {
-        if (r == null) remove("rec:$file")
-        else putString("rec:$file", JSONObject().put("lib", r.library).put("stamp", r.stamp).put("gen", r.generated).put("own", r.own)
+        if (r == null) remove(recordKey(ctx, file))
+        else putString(recordKey(ctx, file), JSONObject().put("lib", r.library).put("stamp", r.stamp).put("gen", r.generated).put("own", r.own)
             .put("size", r.size).toString())
     }
 
@@ -202,8 +213,10 @@ object HwtThemes {
             DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
-        // (Read before the folder: a write that starts meanwhile finds its files kept.)
+        // (Read before the folder: a write that starts meanwhile finds its files kept, and a record written meanwhile
+        // isn't taken for a stale one.)
         val busy = writing
+        val records = prefs(ctx).all
         val c = runCatching { cr.query(children, columns, null, null, null) }.getOrNull() ?: return null
         c.use {
             while (it.moveToNext()) {
@@ -245,11 +258,16 @@ object HwtThemes {
             }
             runCatching { DocumentsContract.deleteDocument(cr, uri) }
         }
-        // Records of themes no longer there (removed in the theme app or a file manager), or of another file that had
-        // a theme's name.
-        val ours = out.filter { it.record != null }.mapTo(HashSet()) { "rec:" + it.file }
-        val stale = prefs(ctx).all.keys.filter { it.startsWith("rec:") && it !in ours }
-        if (stale.isNotEmpty()) prefs(ctx).edit { stale.forEach(::remove) }
+        // Records of this folder's themes no longer there (removed in the theme app or a file manager), or of another
+        // file that had a theme's name; those from before records were kept by folder ("rec:<file>").
+        val prefix = recordPrefix(ctx)
+        val ours = out.filter { it.record != null }.mapTo(HashSet()) { prefix + it.file }
+        val stale = records.filter { (k, _) -> k.startsWith("rec:") && k !in ours && (k.startsWith(prefix) || '/' !in k) }
+        if (stale.isNotEmpty()) {
+            val p = prefs(ctx)
+            // (One written again since the folder was read stays.)
+            p.edit { stale.forEach { (k, v) -> if (p.getString(k, null) == v) remove(k) } }
+        }
         return sorted(ctx, out)
     }
 
@@ -350,12 +368,13 @@ object HwtThemes {
         private val main = Handler(Looper.getMainLooper())
 
         fun start(ctx: Context, op: Op) {
+            val app = ctx.applicationContext
             if (running != null) {
-                if (op is Op.FromPack) File(op.apk).delete()
+                // (A pack picked while another theme was written waits for it; other writes aren't offered meanwhile.)
+                if (op is Op.FromPack) main.postDelayed({ start(app, op) }, 500)
                 return
             }
             running = op
-            val app = ctx.applicationContext
             Thread({
                 val r = runCatching { run(app, op) }.onFailure { android.util.Log.w("HomeTint", "theme not written", it) }
                 main.post {
@@ -370,6 +389,9 @@ object HwtThemes {
     @WorkerThread
     private fun run(ctx: Context, op: Op): String {
         val work = File(ctx.cacheDir, "themes").apply { mkdirs() }
+        // (What a write that was stopped with the app left behind; one write runs at a time.)
+        val now = System.currentTimeMillis()
+        work.listFiles()?.forEach { if (now - it.lastModified() > 3_600_000L) it.delete() }
         val temp = File(work, "out-" + System.nanoTime() + ".hwt")
         val base = File(work, "base-" + System.nanoTime() + ".hwt")
         try {

@@ -211,6 +211,9 @@
     <string name="new_theme_library">Из библиотеки значков</string>
     <string name="new_theme_pack">Из файла набора значков</string>
     <string name="theme_restore_failed">Не удалось вернуть тему</string>
+    <string name="pack_file">Файл APK…</string>
+    <string name="pack_file_other">Этот файл — другой набор значков</string>
+    <string name="file_unreadable">Не удалось прочитать этот файл</string>
     <string name="library_exported">Библиотека значков экспортирована</string>
     <string name="theme_exported">Тема экспортирована</string>
     <string name="library_actions">Добавить библиотеку значков</string>

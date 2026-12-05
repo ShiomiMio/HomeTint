@@ -211,6 +211,9 @@
     <string name="new_theme_library">Dari pustaka ikon</string>
     <string name="new_theme_pack">Dari file paket ikon</string>
     <string name="theme_restore_failed">Tidak dapat mengembalikan tema</string>
+    <string name="pack_file">File APK…</string>
+    <string name="pack_file_other">File ini adalah paket ikon lain</string>
+    <string name="file_unreadable">Tidak dapat membaca file ini</string>
     <string name="library_exported">Pustaka ikon diekspor</string>
     <string name="theme_exported">Tema diekspor</string>
     <string name="library_actions">Tambahkan pustaka ikon</string>

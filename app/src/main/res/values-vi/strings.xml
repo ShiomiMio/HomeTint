@@ -211,6 +211,9 @@
     <string name="new_theme_library">Từ thư viện biểu tượng</string>
     <string name="new_theme_pack">Từ tệp gói biểu tượng</string>
     <string name="theme_restore_failed">Không khôi phục được chủ đề</string>
+    <string name="pack_file">Tệp APK…</string>
+    <string name="pack_file_other">Tệp này là một gói biểu tượng khác</string>
+    <string name="file_unreadable">Không đọc được tệp này</string>
     <string name="library_exported">Đã xuất thư viện biểu tượng</string>
     <string name="theme_exported">Đã xuất chủ đề</string>
     <string name="library_actions">Thêm thư viện biểu tượng</string>

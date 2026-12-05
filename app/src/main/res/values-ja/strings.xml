@@ -211,6 +211,9 @@
     <string name="new_theme_library">アイコンライブラリから</string>
     <string name="new_theme_pack">アイコンパックのファイルから</string>
     <string name="theme_restore_failed">テーマを元に戻せませんでした</string>
+    <string name="pack_file">APK ファイル…</string>
+    <string name="pack_file_other">このファイルは別のアイコンパックです</string>
+    <string name="file_unreadable">このファイルを読み込めませんでした</string>
     <string name="library_exported">アイコンライブラリをエクスポートしました</string>
     <string name="theme_exported">テーマをエクスポートしました</string>
     <string name="library_actions">アイコンライブラリを追加</string>

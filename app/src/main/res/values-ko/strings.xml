@@ -211,6 +211,9 @@
     <string name="new_theme_library">아이콘 라이브러리에서</string>
     <string name="new_theme_pack">아이콘 팩 파일에서</string>
     <string name="theme_restore_failed">테마를 되돌리지 못했습니다</string>
+    <string name="pack_file">APK 파일…</string>
+    <string name="pack_file_other">다른 아이콘 팩의 파일입니다</string>
+    <string name="file_unreadable">이 파일을 읽지 못했습니다</string>
     <string name="library_exported">아이콘 라이브러리를 내보냈습니다</string>
     <string name="theme_exported">테마를 내보냈습니다</string>
     <string name="library_actions">아이콘 라이브러리 추가</string>

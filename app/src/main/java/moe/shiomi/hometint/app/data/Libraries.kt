@@ -184,11 +184,14 @@ object Libraries {
                             val made = job { n -> main.post { progress = n } }
                             if (made.icons.isEmpty()) throw NoIconsException()
                             if (replace != null) replaceLibrary(replace, made).let { (ref, u) ->
-                                undo = u
-                                // (A new version from a zip that isn't a theme: the theme it was imported from no longer
-                                // goes with it, its wallpapers and the rest.)
-                                if (made.zip && made.keep == null) Store.themeOriginal(ref.id)?.delete()
+                                // The theme it was imported from, when a new version's theme takes its place or a new
+                                // version from a zip that isn't a theme no longer goes with it (its wallpapers and the
+                                // rest): set aside for the Undo.
+                                val aside = if (made.keep != null || made.zip) Store.setThemeAside(ref.id) else null
                                 made.keep?.let { k -> runCatching { k(ref.id) } }
+                                // (A theme that couldn't be kept: the one before stays.)
+                                if (made.keep != null && aside != null && Store.themeOriginal(ref.id) == null) Store.putThemeBack(ref.id, aside)
+                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile })
                                 ref
                             }
                             else {
@@ -301,6 +304,8 @@ object Libraries {
         val icons: List<LibIcon>,
         val rules: Map<String, Pair<AppRule?, AppRule?>>,
         val colorRules: Map<String, Pair<ColorRule?, ColorRule?>>,
+        /** The theme the library was imported from before, set aside (Store.setThemeAside). */
+        val theme: File? = null,
     )
 
     /**
@@ -338,6 +343,7 @@ object Libraries {
     fun undo(u: UpdateUndo) {
         Store.keepFilesForUndo()
         Store.writeLibrary(u.lib.id, u.icons)
+        u.theme?.let { Store.putThemeBack(u.lib.id, it) }
         Store.update { c ->
             if (c.libraries.none { it.id == u.lib.id }) return@update c
             val rules = LinkedHashMap(c.rules)

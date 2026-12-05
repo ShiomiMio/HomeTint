@@ -211,6 +211,9 @@
     <string name="new_theme_library">從圖示庫</string>
     <string name="new_theme_pack">從圖示包檔案</string>
     <string name="theme_restore_failed">無法還原主題</string>
+    <string name="pack_file">APK 檔案…</string>
+    <string name="pack_file_other">此檔案是另一個圖示包</string>
+    <string name="file_unreadable">無法讀取此檔案</string>
     <string name="library_exported">已匯出圖示庫</string>
     <string name="theme_exported">已匯出主題</string>
     <string name="library_actions">新增圖示庫</string>

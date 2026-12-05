@@ -1,7 +1,7 @@
 HomeTint makes icon packs from the apps on your phone: Monet icons that take your wallpaper colours and follow dark mode, or colour icons. Apply them in a launcher that supports icon packs, such as Lawnchair, Nova or Kvaesitso; on ColorOS and OxygenOS, in the system theme editor. No root needed.
 
 • Every app gets a Monet icon: its own monochrome layer, an icon from your icon libraries, or one HomeTint generates. Choose the source and size app by app.
-• Icon libraries: import a zip of icons, matched to apps by package name; make one from your current icons and share it; browse community libraries (optional, can be switched off).
+• Icon libraries: import a zip of icons, matched to apps by package name; make one from your current icons and share it; convert an icon pack for your own use, installed or from its APK file; browse community libraries (optional, can be switched off).
 • Huawei and Honor themes (.hwt): import a theme's icons as a library; turn a library into a theme, saved anywhere or installed in the folder the Themes app reads, where it can be updated, or put a library's icons into another theme there, keeping the rest of it; convert an icon pack's APK file into a theme and a theme into an icon pack's APK without installing either (not yet tried on a Huawei or Honor phone).
 • Icon packs are made and installed on the phone, and update themselves when your icons or apps change.
 • Each pack has its own page: its icons, how many of the phone's apps it covers, author and licence details, and a short guide.

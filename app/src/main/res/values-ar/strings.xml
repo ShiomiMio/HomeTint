@@ -211,6 +211,9 @@
     <string name="new_theme_library">من مكتبة أيقونات</string>
     <string name="new_theme_pack">من ملف حزمة أيقونات</string>
     <string name="theme_restore_failed">تعذّرت استعادة السمة</string>
+    <string name="pack_file">ملف APK…</string>
+    <string name="pack_file_other">هذا الملف حزمة أيقونات أخرى</string>
+    <string name="file_unreadable">تعذّرت قراءة هذا الملف</string>
     <string name="library_exported">تم تصدير مكتبة الأيقونات</string>
     <string name="theme_exported">تم تصدير السمة</string>
     <string name="library_actions">إضافة مكتبة أيقونات</string>

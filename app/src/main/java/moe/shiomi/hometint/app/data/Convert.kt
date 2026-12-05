@@ -10,16 +10,21 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.graphics.createBitmap
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
 
@@ -31,7 +36,7 @@ import moe.shiomi.hometint.format.LibraryZip
  */
 object Convert {
     /** Most bytes of a picked file (as much as a theme HomeTint writes over). */
-    private const val MAX_BYTES = 512L shl 20
+    const val MAX_BYTES = 512L shl 20
 
     /** Copies older than this that nothing converts any more are deleted. */
     private const val MAX_AGE_MS = 3_600_000L
@@ -43,7 +48,18 @@ object Convert {
     enum class Kind { PACK, THEME }
 
     /** A picked file, copied into the cache ([file]): an icon pack or a theme, its name and version. */
-    class Source(val file: File, val kind: Kind, val name: String, val version: String)
+    class Source(val file: File, val kind: Kind, val name: String, val version: String) {
+        /** As a page keeps it (across rotation, and the app being stopped while a file picker is open). */
+        fun save() = arrayListOf(file.path, kind.name, name, version)
+
+        companion object {
+            /** A source [save]d before, while its copy is still there. */
+            fun restore(ctx: Context, saved: List<String>?): Source? = runCatching {
+                val (path, kind, name, version) = saved ?: return null
+                Source(File(path).takeIf { it.isFile && it.parentFile == dir(ctx) } ?: return null, Kind.valueOf(kind), name, version)
+            }.getOrNull()
+        }
+    }
 
     /** The file is neither an icon pack nor a theme. */
     class UnknownException : IOException("not an icon pack or a theme")
@@ -58,23 +74,10 @@ object Convert {
     fun inspect(ctx: Context, uri: Uri): Source {
         val dir = dir(ctx)
         val now = System.currentTimeMillis()
-        dir.listFiles()?.forEach { if (now - it.lastModified() > MAX_AGE_MS && it != pending?.file) it.deleteRecursively() }
+        dir.listFiles()?.forEach { if (now - it.lastModified() > MAX_AGE_MS) it.deleteRecursively() }
         val file = File(dir, "in-" + System.nanoTime())
         try {
-            val input = ctx.contentResolver.openInputStream(uri) ?: throw IOException("can't read $uri")
-            input.use { i ->
-                file.outputStream().use { o ->
-                    val buf = ByteArray(64 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val n = i.read(buf)
-                        if (n < 0) break
-                        total += n
-                        if (total > MAX_BYTES) throw Libraries.TooLargeException("file")
-                        o.write(buf, 0, n)
-                    }
-                }
-            }
+            copy(ctx, uri, file)
             IconPacks.archive(ctx, file)?.let { a ->
                 if (runCatching { IconPacks.items(a.res, a.pkg) }.getOrDefault(emptyList()).isEmpty()) throw UnknownException()
                 return Source(file, Kind.PACK, a.name, a.version)
@@ -95,13 +98,58 @@ object Convert {
         }
     }
 
-    /** A picked file waiting for where its conversion goes (the file picker is open), outside the page. */
-    var pending: Source? = null
+    /** Copies [uri] to [file]; [Libraries.TooLargeException] past [MAX_BYTES]. */
+    @WorkerThread
+    fun copy(ctx: Context, uri: Uri, file: File) {
+        val input = ctx.contentResolver.openInputStream(uri) ?: throw IOException("can't read $uri")
+        input.use { i ->
+            file.outputStream().use { o ->
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = i.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_BYTES) throw Libraries.TooLargeException("file")
+                    o.write(buf, 0, n)
+                }
+            }
+        }
+    }
+
+    /**
+     * Files picked on a page ([pick], by the page's held-messages key) and what they are, until the page takes them: read
+     * outside the page, so a rotation meanwhile doesn't lose them.
+     */
+    val picked = mutableStateMapOf<String, Result<Source>>()
+
+    /** Reads [uri] for the page [key] ([inspect]); what it is ends up in [picked]. */
+    fun pick(ctx: Context, key: String, uri: Uri) {
+        val app = ctx.applicationContext
+        UiTasks.scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { inspect(app, uri) } }
+            // (One the page hasn't taken yet is replaced.)
+            picked.put(key, r)?.getOrNull()?.let(::discard)
+        }
+    }
 
     /** Deletes [s]'s copy. */
     fun discard(s: Source?) {
         s?.file?.delete()
-        if (pending === s) pending = null
+    }
+
+    /**
+     * Deletes document [uri] when nothing is in it (one the file picker just made); an existing file chosen to be
+     * written over stays.
+     */
+    @WorkerThread
+    fun deleteIfEmpty(ctx: Context, uri: Uri) {
+        val size = runCatching {
+            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+            }
+        }.getOrNull()
+        if (size == 0L) runCatching { DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
     }
 
     // ---- converting ------------------------------------------------------------------------------------------------
@@ -120,12 +168,12 @@ object Convert {
     private val main = Handler(Looper.getMainLooper())
 
     /**
-     * Converts [s] into document [out] (just made by the system's file picker); the document goes again when nothing
-     * could be written. Waits while another conversion runs.
+     * Converts [s] into document [out] (from the system's file picker), written once the conversion is done: when it
+     * fails, the document goes again if it was written to or is empty (an existing file chosen to be written over is
+     * left as it was). Waits while another conversion runs.
      */
     fun start(ctx: Context, s: Source, out: Uri) {
         val app = ctx.applicationContext
-        if (pending === s) pending = null
         if (running != null) {
             main.postDelayed({ start(app, s, out) }, 500)
             return
@@ -134,21 +182,33 @@ object Convert {
         progress = 0
         Thread({
             val step = { n: Int -> main.post { progress = n }; Unit }
+            var wrote = false
             val r = runCatching {
-                when (s.kind) {
-                    Kind.PACK -> app.contentResolver.openOutputStream(out, "wt")?.use { o -> packTheme(app, s.file, o, step) } ?: throw IOException("no stream")
-                    Kind.THEME -> {
-                        val (apk, icons) = themePack(app, s, step)
+                // (Made in the cache first: [out] is written only with a finished file.)
+                val (made, icons) = when (s.kind) {
+                    Kind.PACK -> {
+                        val f = File(dir(app), "out-" + System.nanoTime() + ".hwt")
                         try {
-                            app.contentResolver.openOutputStream(out, "wt")?.use { o -> apk.inputStream().use { it.copyTo(o) } } ?: throw IOException("no stream")
-                        } finally {
-                            apk.parentFile?.deleteRecursively()
+                            f to f.outputStream().use { o -> packTheme(app, s.file, o, step) }
+                        } catch (t: Throwable) {
+                            f.delete()
+                            throw t
                         }
-                        icons
                     }
+                    Kind.THEME -> themePack(app, s, step)
                 }
+                try {
+                    val o = app.contentResolver.openOutputStream(out, "wt") ?: throw IOException("no stream")
+                    wrote = true
+                    o.use { made.inputStream().use { i -> i.copyTo(o) } }
+                } finally {
+                    if (s.kind == Kind.THEME) made.parentFile?.deleteRecursively() else made.delete()
+                }
+                icons
             }.onFailure { Log.w("HomeTint", "conversion failed", it) }
-            if (r.isFailure) runCatching { DocumentsContract.deleteDocument(app.contentResolver, out) }
+            if (r.isFailure) {
+                if (wrote) runCatching { DocumentsContract.deleteDocument(app.contentResolver, out) } else deleteIfEmpty(app, out)
+            }
             s.file.delete()
             main.post {
                 running = null

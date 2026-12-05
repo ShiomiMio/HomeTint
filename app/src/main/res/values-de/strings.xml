@@ -211,6 +211,9 @@
     <string name="new_theme_library">Aus einer Symbolbibliothek</string>
     <string name="new_theme_pack">Aus einer Symbolpaket-Datei</string>
     <string name="theme_restore_failed">Theme konnte nicht wiederhergestellt werden</string>
+    <string name="pack_file">APK-Datei…</string>
+    <string name="pack_file_other">Diese Datei ist ein anderes Symbolpaket</string>
+    <string name="file_unreadable">Datei konnte nicht gelesen werden</string>
     <string name="library_exported">Symbolbibliothek exportiert</string>
     <string name="theme_exported">Theme exportiert</string>
     <string name="library_actions">Symbolbibliothek hinzufügen</string>

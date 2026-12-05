@@ -211,6 +211,9 @@
     <string name="new_theme_library">从图标库</string>
     <string name="new_theme_pack">从图标包文件</string>
     <string name="theme_restore_failed">无法恢复主题</string>
+    <string name="pack_file">APK 文件…</string>
+    <string name="pack_file_other">该文件是另一个图标包</string>
+    <string name="file_unreadable">无法读取此文件</string>
     <string name="library_exported">已导出图标库</string>
     <string name="theme_exported">已导出主题</string>
     <string name="library_actions">添加图标库</string>

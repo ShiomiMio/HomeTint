@@ -211,6 +211,9 @@
     <string name="new_theme_library">Simge kitaplığından</string>
     <string name="new_theme_pack">Simge paketi dosyasından</string>
     <string name="theme_restore_failed">Tema geri getirilemedi</string>
+    <string name="pack_file">APK dosyası…</string>
+    <string name="pack_file_other">Bu dosya başka bir simge paketi</string>
+    <string name="file_unreadable">Bu dosya okunamadı</string>
     <string name="library_exported">Simge kitaplığı dışa aktarıldı</string>
     <string name="theme_exported">Tema dışa aktarıldı</string>
     <string name="library_actions">Simge kitaplığı ekle</string>

@@ -174,7 +174,11 @@ fun ThemesScreen(nav: Nav) {
             val r = withContext(Dispatchers.IO) { runCatching { Convert.inspect(app, uri) } }
             val s = r.getOrNull()
             when {
-                s == null -> say(if (r.exceptionOrNull() is Libraries.TooLargeException) R.string.convert_too_large else R.string.convert_unknown)
+                s == null -> say(when (r.exceptionOrNull()) {
+                    is Libraries.TooLargeException -> R.string.convert_too_large
+                    is Convert.UnknownException -> R.string.convert_not_pack
+                    else -> R.string.file_unreadable
+                })
                 s.kind != Convert.Kind.PACK -> {
                     Convert.discard(s)
                     say(R.string.convert_not_pack)

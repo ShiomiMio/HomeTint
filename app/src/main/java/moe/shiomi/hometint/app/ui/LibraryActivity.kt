@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.scale
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,6 +77,7 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.data.Backup
+import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Covers
 import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.LauncherOverrides
@@ -192,6 +194,15 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     // off the main thread) stands in for a library without a name of its own.
     // [handled]: once it was handed on (the preview opened, or the backup message answered).
     fun preview(uri: Uri, handled: () -> Unit = {}) = scope.launch {
+        // An icon pack's APK file: made into a library from there (nothing installed).
+        val apk = withContext(Dispatchers.IO) {
+            runCatching { ctx.contentResolver.getType(uri) }.getOrNull() == Convert.APK_TYPE || displayName(ctx, uri)?.endsWith(".apk", ignoreCase = true) == true
+        }
+        if (apk) {
+            runCatching { ctx.startActivity(Intent(ctx, CreateLibraryActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+            handled()
+            return@launch
+        }
         // A HomeTint backup instead: restored in Settings (with Undo there) once asked here, as it replaces everything.
         val backup = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use(Backup::isBackup) }.getOrNull() == true }
         if (backup) {
@@ -251,16 +262,24 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     val exportHwt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val lib = Store.config.libraries.firstOrNull { it.id == exporting }
         exporting = null
-        if (uri == null || lib == null) return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri)?.use { HwtExport.write(ctx, lib, it) } ?: error("no stream") }
-                    .onFailure {
-                        Log.w("HomeTint", "theme export failed", it)
-                        // (A file that couldn't be written in full is not left behind as a theme: removed here, also
-                        // when the page was closed or turned meanwhile.)
-                        runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
-                    }.isSuccess
+                // (Made in the cache first, the document written only with a finished theme; when that fails, a document
+                // written to or just made is removed, an existing file chosen to be written over stays as it was.)
+                var wrote = false
+                val temp = File(ctx.cacheDir, "export-" + System.nanoTime() + ".hwt")
+                runCatching {
+                    if (lib == null) error("library removed")
+                    temp.outputStream().use { HwtExport.write(ctx, lib, it) }
+                    val o = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("no stream")
+                    wrote = true
+                    o.use { temp.inputStream().use { i -> i.copyTo(o) } }
+                }.onFailure {
+                    Log.w("HomeTint", "theme export failed", it)
+                    if (wrote) runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+                    else Convert.deleteIfEmpty(ctx, uri)
+                }.also { temp.delete() }.isSuccess
             }
             snackbar.currentSnackbarData?.dismiss()
             if (ok) snackbar.showSnackbar(resources.getString(R.string.theme_exported))
@@ -539,7 +558,7 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                     FloatingActionButtonMenuItem(
                         onClick = {
                             fabMenu = false
-                            pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                            pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", Convert.APK_TYPE))
                         },
                         icon = { Icon(painterResource(R.drawable.ic_file_open), contentDescription = null) },
                         text = { Text(stringResource(R.string.import_zip)) },
