@@ -13,8 +13,8 @@
   the wallpaper colours change; any theme's icons can be replaced with a library's, keeping the rest of the theme;
   themes can be added, or deleted with Undo. Shown on EMUI, HarmonyOS and MagicOS; elsewhere it can be switched on in
   Settings.
-- LSPosed edition: HomeTint's icons in Pixel Launcher on Android 13, 14 and 15. On Android 16, changes now apply without
-  restarting the launcher.
+- LSPosed edition: HomeTint's icons in Pixel Launcher and AOSP Launcher3 on Android 13, 14 and 15. On Android 16,
+  changes now apply without restarting the launcher.
 
 ## 1.0.0 (2026-12-05)
 
