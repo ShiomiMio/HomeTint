@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 (unreleased)
+
+- Huawei/Honor themes page: importing a theme whose folder access was taken back shows "Couldn't read this file"
+  instead of closing HomeTint.
+
 ## 1.0.1 (2026-12-05)
 
 - Huawei / Honor themes (.hwt): import one as an icon library (its icons as colour icons, as the source of Monet icons,

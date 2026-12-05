@@ -376,8 +376,9 @@ fun ThemesScreen(nav: Nav) {
                             replacing = t.file
                         })
                         // Someone else's theme: its icons as a library.
+                        // (The folder's access may have been taken back since it was listed: said, not a crash.)
                         if (t.record == null && t.description != null) add(Triple(R.string.theme_import, R.drawable.ic_library_add) {
-                            ImportPreviewActivity.open(ctx, t.uri, t.title(chinese))
+                            if (runCatching { ImportPreviewActivity.open(ctx, t.uri, t.title(chinese)) }.isFailure) say(R.string.file_unreadable)
                         })
                         if (!writing) add(Triple(R.string.delete, R.drawable.ic_delete) { delete(row) })
                     }
