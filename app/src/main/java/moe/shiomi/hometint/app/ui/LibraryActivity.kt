@@ -194,12 +194,22 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     // off the main thread) stands in for a library without a name of its own.
     // [handled]: once it was handed on (the preview opened, or the backup message answered).
     fun preview(uri: Uri, handled: () -> Unit = {}) = scope.launch {
+        // A file HomeTint can't read (shared by an app that gave no access to it): said here, as no page can open it.
+        suspend fun unreadable() {
+            handled()
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(resources.getString(R.string.file_unreadable), withDismissAction = true)
+        }
+        val readable = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use { true } == true }.getOrDefault(false) }
+        if (!readable) return@launch unreadable()
         // An icon pack's APK file: made into a library from there (nothing installed).
         val apk = withContext(Dispatchers.IO) {
             runCatching { ctx.contentResolver.getType(uri) }.getOrNull() == Convert.APK_TYPE || displayName(ctx, uri)?.endsWith(".apk", ignoreCase = true) == true
         }
         if (apk) {
-            runCatching { ctx.startActivity(Intent(ctx, CreateLibraryActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+            if (runCatching { ctx.startActivity(Intent(ctx, CreateLibraryActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.isFailure) {
+                return@launch unreadable()
+            }
             handled()
             return@launch
         }
@@ -214,7 +224,7 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             return@launch
         }
         val name = withContext(Dispatchers.IO) { displayName(ctx, uri) } ?: resources.getString(R.string.libraries)
-        ImportPreviewActivity.open(ctx, uri, name)
+        if (runCatching { ImportPreviewActivity.open(ctx, uri, name) }.isFailure) return@launch unreadable()
         handled()
     }
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
