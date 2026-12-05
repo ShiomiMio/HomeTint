@@ -179,6 +179,7 @@
   "library_created": "Created “%1$s”",
   "share": "Share",
   "export": "Export",
+  "export_hwt": "Export as Huawei/Honor theme",
   "library_actions": "Add an icon library",
   "libraries_empty": "No icon libraries yet",
   "packs_empty": "No icon packs yet",

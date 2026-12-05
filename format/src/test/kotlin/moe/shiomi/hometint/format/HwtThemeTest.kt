@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+package moe.shiomi.hometint.format
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Huawei / Honor themes: read as a library of colour icons (names told apart as packages and activities, the
+ * description read as text, the icons module within the limits a library has) and written back with every entry the
+ * theme managers look for.
+ */
+class HwtThemeTest {
+    private val dir: File = Files.createTempDirectory("hwt").toFile()
+
+    @After
+    fun tearDown() {
+        dir.deleteRecursively()
+    }
+
+    /** The first bytes of a PNG of [side] px (all a reader looks at before decoding), [pad] bytes more after them. */
+    private fun png(side: Int = 192, pad: Int = 0) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+        0, 0, (side shr 8).toByte(), side.toByte(), 0, 0, (side shr 8).toByte(), side.toByte(), 8, 6, 0, 0, 0, 0, 0, 0) + ByteArray(pad)
+
+    private fun zipBytes(entries: List<Pair<String, ByteArray>>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z -> for ((n, b) in entries) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() } }
+        return out.toByteArray()
+    }
+
+    private fun file(bytes: ByteArray) = File.createTempFile("theme", ".hwt", dir).apply { writeBytes(bytes) }
+
+    private val description = """
+        ﻿<?xml version="1.0" encoding="UTF-8"?>
+        <HwTheme>
+            <title>DarkClean</title>
+            <title-cn>暗干净</title-cn>
+            <author>Lizard &amp; Co</author>
+            <designer>Someone</designer>
+            <screen>FHD</screen>
+            <version>10.1.100</version>
+            <briefinfo><![CDATA[简单 <干净>]]></briefinfo>
+        </HwTheme>
+    """.trimIndent().toByteArray()
+
+    private fun theme(icons: List<Pair<String, ByteArray>>, desc: ByteArray = description) = file(zipBytes(listOf(
+        "description.xml" to desc,
+        "icons" to zipBytes(icons),
+        "preview/cover.jpg" to ByteArray(10),
+    )))
+
+    private fun libraryOf(f: File, installed: (String) -> String? = { null }): Pair<HwtTheme.Converted, File> {
+        val out = File.createTempFile("lib", ".zip", dir)
+        val c = ZipFile(f).use { z -> out.outputStream().use { HwtTheme.toLibrary(z, it, 64L shl 20, installed) } }
+        return c to out
+    }
+
+    private fun scan(f: File) = ZipFile(f).use { z -> LibraryZip.scan(z) { e -> z.getInputStream(e).use(ImageHeader::usable) } }
+
+    @Test
+    fun descriptionIsReadAsText() {
+        val d = HwtTheme.description(description)
+        assertEquals("DarkClean", d.title)
+        assertEquals("暗干净", d.titleCn)
+        assertEquals("Lizard & Co", d.author)
+        assertEquals("10.1.100", d.version)
+        assertEquals("简单 <干净>", d.brief)
+    }
+
+    @Test
+    fun entitiesDeclaredInTheDescriptionAreNotFollowed() {
+        val d = HwtTheme.description("""<!DOCTYPE t [<!ENTITY a SYSTEM "file:///etc/passwd">]><HwTheme><title>&a;x</title></HwTheme>""".toByteArray())
+        assertEquals("&a;x", d.title)
+        assertEquals("", d.author)
+    }
+
+    @Test
+    fun utf16DescriptionsAreRead() {
+        val text = "<HwTheme><title>主题</title></HwTheme>"
+        assertEquals("主题", HwtTheme.description(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)).title)
+    }
+
+    @Test
+    fun themesAreToldFromLibraries() {
+        assertTrue(ZipFile(theme(listOf("com.a.png" to png()))).use(HwtTheme::isTheme))
+        // The icons module as a folder.
+        assertTrue(ZipFile(file(zipBytes(listOf("description.xml" to description, "icons/com.a.png" to png())))).use(HwtTheme::isTheme))
+        assertFalse(ZipFile(file(zipBytes(listOf("hometint-library.json" to "{}".toByteArray(), "com.a/icon.png" to png())))).use(HwtTheme::isTheme))
+        assertFalse(ZipFile(file(zipBytes(listOf("description.xml" to description)))).use(HwtTheme::isTheme))
+    }
+
+    @Test
+    fun iconsBecomeColourIconsOfTheirApps() {
+        val f = theme(listOf(
+            "com.tencent.mm.png" to png(),
+            "com.huawei.android.FMRadio.png" to png(),
+            // An activity of an app installed here, and of one that isn't.
+            "com.android.stk.png" to png(),
+            "com.android.stk.StkLauncherActivity.png" to png(),
+            "com.android.stk.StkLauncherActivity2.png" to png(),
+            "com.android.contacts.activities.DialtactsActivity.png" to png(),
+            // The theme's own assets, other folders, and what isn't an image.
+            "icon_mask.png" to png(),
+            "icon_background_01.png" to png(),
+            "dynamic_icons/com.huawei.android.totemweather/a.png" to png(),
+            "com.bad.png" to "not a picture".toByteArray(),
+            "com.small.png" to png(side = 8),
+            "readme.txt" to "x".toByteArray(),
+        ))
+        val installed = mapOf(
+            "com.tencent.mm" to "com.tencent.mm",
+            "com.android.stk.StkLauncherActivity" to "com.android.stk/com.android.stk.StkLauncherActivity",
+        )
+        val (c, lib) = libraryOf(f) { installed[it] }
+        val s = scan(lib)
+        assertEquals("DarkClean", s.info.name)
+        assertEquals("Lizard & Co", s.info.author)
+        assertEquals("10.1.100", s.info.version)
+        assertEquals("简单 <干净>", s.info.description)
+        assertEquals("暗干净", s.info.translations["zh"]?.name)
+        val targets = s.items.map { it.kind to LibraryZip.appOf(it) }
+        assertEquals(listOf(
+            LibraryZip.Kind.COLOR to "com.tencent.mm",
+            LibraryZip.Kind.COLOR to "com.huawei.android.FMRadio",
+            LibraryZip.Kind.COLOR to "com.android.stk",
+            LibraryZip.Kind.COLOR to "com.android.stk/com.android.stk.StkLauncherActivity",
+        ), targets)
+        assertEquals(4, c.icons)
+        // StkLauncherActivity2 and Dialtacts: activities of apps not here.
+        assertEquals(2, c.skipped)
+    }
+
+    @Test
+    fun aNameGivenTwiceCountsOnce() {
+        // (The same name in another case: a zip tool refuses one name twice.)
+        val (c, lib) = libraryOf(theme(listOf("com.a.png" to png(), "com.a.PNG" to png(side = 64))))
+        assertEquals(1, c.icons)
+        assertEquals(1, scan(lib).items.size)
+    }
+
+    @Test
+    fun theIconsModuleKeepsALibrarysLimits() {
+        // Past the budget: refused, not cut short.
+        val big = theme(listOf("com.a.png" to png(pad = 600_000), "com.b.png" to png(pad = 600_000)))
+        assertThrows(HwtTheme.TooLargeException::class.java) {
+            ZipFile(big).use { z -> HwtTheme.icons(z, 1_000_000) }
+        }
+        // One picture past a library's own limit: left out.
+        val one = theme(listOf("com.a.png" to png(pad = LibraryZip.MAX_ENTRY_BYTES), "com.b.png" to png()))
+        assertEquals(listOf("com.b"), ZipFile(one).use { z -> HwtTheme.icons(z, 64L shl 20) }.map { it.stem })
+    }
+
+    @Test
+    fun namesAreToldApart() {
+        assertEquals("com.a", HwtTheme.stemOf("com.a.png"))
+        assertEquals("com.a.Main", HwtTheme.stemOf("com.a.Main.PNG"))
+        assertNull(HwtTheme.stemOf("icon_mask.png"))
+        assertNull(HwtTheme.stemOf("a/com.a.png"))
+        assertNull(HwtTheme.stemOf("..\\com.a.png"))
+        assertNull(HwtTheme.stemOf("com.a.jpg"))
+        assertNull(HwtTheme.stemOf("com a.png"))
+        val stems = setOf("com.a", "com.a.Second")
+        assertEquals("com.a", HwtTheme.target("com.a", stems) { null })
+        assertNull(HwtTheme.target("com.a.Second", stems) { null })
+        assertNull(HwtTheme.target("com.b.MainActivity", stems) { null })
+        assertEquals("com.a/com.a.Second", HwtTheme.target("com.a.Second", stems) { "com.a/com.a.Second" })
+    }
+
+    @Test
+    fun writtenThemesHaveWhatThemeManagersLookFor() {
+        val pictures = HwtTheme.PICTURES.keys.associateWith { byteArrayOf(1, 2, 3) }
+        val theme = HwtTheme.Theme(
+            HwtTheme.Description(title = "Mine <1>", titleCn = "我的", author = "A", version = HwtTheme.version("v2.1")),
+            listOf("com.a.png" to png(), "com.a.Main.png" to png(), "com.a.png" to png(side = 64)),
+            pictures,
+        )
+        val f = File(dir, "out.hwt")
+        f.outputStream().use { HwtTheme.write(theme, it) }
+        ZipFile(f).use { z ->
+            val names = z.entries().asSequence().map { it.name }.toList()
+            for (n in listOf("unlock/", "wallpaper/", "preview/", "description.xml", "unlock/theme.xml", "icons") + HwtTheme.PICTURES.keys) {
+                assertTrue(n, n in names)
+            }
+            assertTrue(z.getEntry("preview/").isDirectory)
+            val d = HwtTheme.description(z.getInputStream(z.getEntry("description.xml")).readBytes())
+            assertEquals("Mine <1>", d.title)
+            assertEquals("我的", d.titleCn)
+            assertEquals("2.1", d.version)
+            val inner = ZipInputStream(z.getInputStream(z.getEntry("icons"))).use { i ->
+                generateSequence { i.nextEntry }.map { it.name }.toList()
+            }
+            assertEquals(listOf("com.a.png", "com.a.Main.png"), inner)
+            assertTrue(HwtTheme.isTheme(z))
+        }
+        // Read back as a library.
+        val (c, _) = libraryOf(f) { if (it == "com.a.Main") "com.a/com.a.Main" else null }
+        assertEquals(2, c.icons)
+    }
+
+    @Test
+    fun fileNamesVersionsAndIconNames() {
+        assertEquals("HomeTint-Pixel-Icons.hwt", HwtTheme.fileName("Pixel Icons!", "x"))
+        assertEquals("HomeTint-Cafe.hwt", HwtTheme.fileName("Café", "x"))
+        assertEquals("HomeTint-20261205.hwt", HwtTheme.fileName("莫奈图标", "20261205"))
+        assertEquals("1.2.3", HwtTheme.version("1.2.3"))
+        assertEquals("1.0.0", HwtTheme.version("2026-12"))
+        assertEquals("1.0.0", HwtTheme.version(""))
+        assertEquals("com.a.png", HwtTheme.iconName("com.a"))
+        assertEquals("com.a.ui.Main.png", HwtTheme.iconName("com.a/.ui.Main"))
+        assertNull(HwtTheme.iconName("not a target"))
+    }
+}

@@ -179,6 +179,7 @@
     <string name="library_created">Библиотека «%1$s» создана</string>
     <string name="share">Поделиться</string>
     <string name="export">Экспортировать</string>
+    <string name="export_hwt">Экспорт в тему Huawei/Honor</string>
     <string name="library_actions">Добавить библиотеку значков</string>
     <string name="libraries_empty">Библиотек значков пока нет</string>
     <string name="packs_empty">Наборов значков пока нет</string>

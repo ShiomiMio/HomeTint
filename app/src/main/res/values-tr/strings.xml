@@ -179,6 +179,7 @@
     <string name="library_created">“%1$s” oluşturuldu</string>
     <string name="share">Paylaş</string>
     <string name="export">Dışa aktar</string>
+    <string name="export_hwt">Huawei/Honor teması olarak dışa aktar</string>
     <string name="library_actions">Simge kitaplığı ekle</string>
     <string name="libraries_empty">Henüz simge kitaplığı yok</string>
     <string name="packs_empty">Henüz simge paketi yok</string>

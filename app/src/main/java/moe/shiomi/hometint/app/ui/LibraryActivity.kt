@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,6 +80,7 @@ import moe.shiomi.hometint.app.data.Covers
 import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.LauncherOverrides
 import moe.shiomi.hometint.app.data.LibSource
+import moe.shiomi.hometint.app.data.HwtExport
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryMaker
 import moe.shiomi.hometint.app.data.LibraryPacks
@@ -239,6 +241,23 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { ctx.contentResolver.openOutputStream(uri)?.use { Libraries.writeZip(lib, it) } ?: error("no stream") }.isSuccess
             }
+            snackbar.currentSnackbarData?.dismiss()
+            if (ok) snackbar.showSnackbar(resources.getString(R.string.log_exported))
+            else snackbar.showSnackbar(exportFailed, withDismissAction = true, duration = SnackbarDuration.Long)
+        }
+    }
+    // Export as a Huawei / Honor theme (HwtExport), the same way.
+    val exportHwt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val lib = Store.config.libraries.firstOrNull { it.id == exporting }
+        exporting = null
+        if (uri == null || lib == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openOutputStream(uri)?.use { HwtExport.write(ctx, lib, it) } ?: error("no stream") }
+                    .onFailure { Log.w("HomeTint", "theme export failed", it) }.isSuccess
+            }
+            // (A file that couldn't be written in full is not left behind as a theme.)
+            if (!ok) withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
             snackbar.currentSnackbarData?.dismiss()
             if (ok) snackbar.showSnackbar(resources.getString(R.string.log_exported))
             else snackbar.showSnackbar(exportFailed, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -659,6 +678,10 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                     add(Triple(R.string.export, R.drawable.ic_download) {
                         exporting = lib.id
                         exportZip.launch(Libraries.fileName(lib.title(locale)))
+                    })
+                    if (lib.count + lib.color > 0) add(Triple(R.string.export_hwt, R.drawable.ic_download) {
+                        exporting = lib.id
+                        exportHwt.launch(HwtExport.fileName(lib))
                     })
                     if (i > 0) add(Triple(R.string.move_up, R.drawable.ic_arrow_upward) { reorder(lib, -1) })
                     if (i < libs.lastIndex) add(Triple(R.string.move_down, R.drawable.ic_arrow_downward) { reorder(lib, 1) })

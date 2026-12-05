@@ -179,6 +179,7 @@
     <string name="library_created">Đã tạo “%1$s”</string>
     <string name="share">Chia sẻ</string>
     <string name="export">Xuất</string>
+    <string name="export_hwt">Xuất thành chủ đề Huawei/Honor</string>
     <string name="library_actions">Thêm thư viện biểu tượng</string>
     <string name="libraries_empty">Chưa có thư viện biểu tượng</string>
     <string name="packs_empty">Chưa có gói biểu tượng</string>

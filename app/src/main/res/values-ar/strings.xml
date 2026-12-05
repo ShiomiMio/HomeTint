@@ -179,6 +179,7 @@
     <string name="library_created">تم إنشاء «%1$s»</string>
     <string name="share">مشاركة</string>
     <string name="export">تصدير</string>
+    <string name="export_hwt">تصدير كسمة Huawei/Honor</string>
     <string name="library_actions">إضافة مكتبة أيقونات</string>
     <string name="libraries_empty">لا توجد مكتبات أيقونات بعد</string>
     <string name="packs_empty">لا توجد حزم أيقونات بعد</string>

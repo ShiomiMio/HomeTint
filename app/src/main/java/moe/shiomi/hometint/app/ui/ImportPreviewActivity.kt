@@ -27,6 +27,9 @@ import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,13 +50,17 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.Community
 import moe.shiomi.hometint.app.data.Libraries
+import moe.shiomi.hometint.app.data.LibraryMaker
+import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
 
 /**
  * A library zip before it is installed: its info, how many apps here it covers, and every icon (Monet icons drawn
- * in the theme's colours, colour icons as they are). Nothing is stored until Install.
+ * in the theme's colours, colour icons as they are). Nothing is stored until Install. A Huawei / Honor theme is shown
+ * as the library its icons make, with what to make of them (Monet icons generated from them, the colour icons, both).
  */
 class ImportPreviewActivity : ComposeActivity() {
     private var installing = false
@@ -168,6 +175,8 @@ fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: Str
     // This very version already installed: installing it again restores it (nothing newer to update to).
     val same = replaces != null && replaces.version.isNotEmpty() && s != null && s.meta.version.isNotEmpty() &&
         Versions.compare(s.meta.version, replaces.version) == 0
+    // A theme's icons: what installing makes of them (as when converting an icon pack, colour icons unless chosen).
+    var content by rememberSaveable { mutableStateOf(LibraryMaker.Content.COLOR) }
     val install = stringResource(when {
         same -> R.string.reinstall
         replaces != null -> R.string.update
@@ -177,7 +186,7 @@ fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: Str
     fun start(replace: String?, asPack: Boolean = false) {
         val i = s ?: return
         Inspections.take(token)
-        Libraries.Task.install(ctx, i, community, replace, asPack)
+        Libraries.Task.install(ctx, i, community, replace, asPack, content = content)
         if (asPack) runCatching { ctx.startActivity(Dest.IconPacks.intent(ctx)) }
         installed()
     }
@@ -295,12 +304,25 @@ fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: Str
         }
         // What the update changes: its info, then the icons added, changed and removed.
         if (replaces != null) diffSections(diff, columns, cell, "diff", resources)
+        if (s.theme) group(null, 1, id = "content") { _, shapes ->
+            ChoiceRow(
+                stringResource(R.string.library_content), shapes,
+                listOf(
+                    LibraryMaker.Content.MONO to stringResource(R.string.section_mono),
+                    LibraryMaker.Content.COLOR to stringResource(R.string.section_color),
+                    LibraryMaker.Content.BOTH to stringResource(R.string.content_both),
+                ),
+                content,
+            ) { content = it }
+        }
         // What it is: its picture, what it holds and what it covers here, in a group of its own (a picture is wider than
         // an icon: the other rows' text would not line up with it); then what its author says about it, as text to read.
         group(null, 1, id = "summary") { _, shapes ->
+            val mono = if (s.theme) (if (content.mono) s.color.size else 0) else s.mono.size
+            val color = if (s.theme && !content.color) 0 else s.color.size
             val parts = buildList {
-                if (s.mono.isNotEmpty()) add(pluralStringResource(R.plurals.mono_count, s.mono.size, s.mono.size))
-                if (s.color.isNotEmpty()) add(pluralStringResource(R.plurals.color_count, s.color.size, s.color.size))
+                if (mono > 0) add(pluralStringResource(R.plurals.mono_count, mono, mono))
+                if (color > 0) add(pluralStringResource(R.plurals.color_count, color, color))
             }
             SegmentedListItem(
                 shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
@@ -385,31 +407,38 @@ fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: Str
                 leadingContent = { IconRes(R.drawable.ic_grid_view) },
             ) { Text(stringResource(R.string.install_as_pack)) }
         }
-        fun grid(header: Int, list: List<Libraries.Entry>, color: Boolean) {
+        /** [generate]: Monet icons generated from [list]'s colour icons, as installing makes them. */
+        fun grid(header: Int, list: List<Libraries.Entry>, color: Boolean, generate: Boolean = false) {
             if (list.isEmpty()) return
             item(contentType = "header", key = "h$header") { GroupHeader(resources.getString(header)) }
             // (Keyed by row number: an alias shows the same file twice.)
             items(list.chunked(columns).withIndex().toList(), contentType = { "row" }, key = { "r$header:${it.index}" }) { (_, row) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = Spacing.Space50), horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
-                    row.forEach { e -> Cell(s, e, color, cell) }
+                    row.forEach { e -> Cell(s, e, color, cell, generate) }
                 }
             }
         }
-        grid(R.string.section_mono, s.mono, false)
-        grid(R.string.section_color, s.color, true)
+        if (s.theme) {
+            if (content.mono) grid(R.string.section_mono, s.color, false, generate = true)
+            if (content.color) grid(R.string.section_color, s.color, true)
+        } else {
+            grid(R.string.section_mono, s.mono, false)
+            grid(R.string.section_color, s.color, true)
+        }
     }
 }
 
 @Composable
-private fun Cell(s: Libraries.Inspection, e: Libraries.Entry, color: Boolean, size: androidx.compose.ui.unit.Dp) {
+private fun Cell(s: Libraries.Inspection, e: Libraries.Entry, color: Boolean, size: androidx.compose.ui.unit.Dp, generate: Boolean = false) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val px = with(LocalDensity.current) { size.roundToPx() }
     // (Named for screen readers: the app or file it is for.)
     Box(Modifier.size(size)) {
-        PreviewImage("zip:${s.file.name}:${e.path}:$px", size, description = e.name) {
-            val b = Libraries.thumbnail(s.file, e.path, if (color) px else 432) ?: return@PreviewImage null
-            if (color) b else Previews.themed(ctx, b.toDrawable(resources), px)
+        PreviewImage("zip${if (generate) "gen" else ""}:${s.file.name}:${e.path}:$px", size, description = e.name) {
+            val b = Libraries.thumbnail(s.file, e.path, if (color) px else if (generate) 256 else 432) ?: return@PreviewImage null
+            val glyph = if (generate) MonoGenerator.fromBitmap(b, Store.config.genMode) ?: return@PreviewImage null else b
+            if (color) b else Previews.themed(ctx, glyph.toDrawable(resources), px)
         }
     }
 }

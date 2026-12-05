@@ -179,6 +179,7 @@
     <string name="library_created">「%1$s」を作成しました</string>
     <string name="share">共有</string>
     <string name="export">エクスポート</string>
+    <string name="export_hwt">Huawei/Honor テーマとしてエクスポート</string>
     <string name="library_actions">アイコンライブラリを追加</string>
     <string name="libraries_empty">アイコンライブラリはまだありません</string>
     <string name="packs_empty">アイコンパックはまだありません</string>

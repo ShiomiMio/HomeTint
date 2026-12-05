@@ -179,6 +179,7 @@
   "library_created": "「%1$s」を作成しました",
   "share": "共有",
   "export": "エクスポート",
+  "export_hwt": "Huawei/Honor テーマとしてエクスポート",
   "library_actions": "アイコンライブラリを追加",
   "libraries_empty": "アイコンライブラリはまだありません",
   "packs_empty": "アイコンパックはまだありません",

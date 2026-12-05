@@ -37,6 +37,7 @@ import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Rules
 import moe.shiomi.hometint.format.Dedupe
+import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.ImageHeader
 import moe.shiomi.hometint.format.LibraryInfo
 import moe.shiomi.hometint.format.LibraryZip
@@ -109,14 +110,16 @@ object Libraries {
         /**
          * [community]: the catalog entry the zip came from (docs/COMMUNITY.md), recorded on the library. [replace]: the
          * installed library this zip updates (its icons replaced, its place, switch and choices kept). [asPack]: then
-         * made into an icon pack of its own (LibraryPacks), the library itself staying switched off.
+         * made into an icon pack of its own (LibraryPacks), the library itself staying switched off. [content]: what a
+         * Huawei / Honor theme's icons become ([Inspection.theme]: Monet icons generated from them, as when converting
+         * an icon pack, the colour icons themselves, or both); other zips install what they hold.
          */
         fun install(ctx: Context, inspection: Inspection, community: String? = null, replace: String? = null, asPack: Boolean = false,
-                    from: String? = null) {
+                    from: String? = null, content: Content = Content.COLOR) {
             val app = ctx.applicationContext
             val id = Safe.communityId(community)
             val then: ((LibraryRef) -> Unit)? = if (asPack) ({ ref -> LibraryPacks.install(app, ref.id) }) else null
-            run(if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, p).copy(zip = true) }
+            run(if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, p).copy(zip = true) }
         }
 
         /**
@@ -469,6 +472,8 @@ object Libraries {
         val color: List<Entry>,
         val cover: String?,
         val matched: Int,
+        /** Converted from a Huawei / Honor theme ([HwtTheme]): its icons are in [color]; installing may make Monet icons of them. */
+        val theme: Boolean = false,
     ) {
         /** The name to show in [locale] (the info's translation, if any). */
         fun title(locale: java.util.Locale) = local(locale)?.name ?: name
@@ -518,6 +523,37 @@ object Libraries {
 
     private fun read(ctx: Context, file: File, fallbackName: String): Inspection {
         val activities = launcherActivities(ctx)
+        val theme = LibraryZip.open(file).use(HwtTheme::isTheme)
+        if (!theme) return read(file, fallbackName, activities, false)
+        // A Huawei / Honor theme: its icons as a library zip of their own, read as any other (the theme's copy goes).
+        val converted = File(file.parentFile, newId() + ".zip")
+        try {
+            convertTheme(file, converted, activities)
+            file.delete()
+            return read(converted, fallbackName, activities, true)
+        } catch (t: Throwable) {
+            converted.delete()
+            throw t
+        }
+    }
+
+    /**
+     * Theme [file]'s icons written to [out] as a library zip ([HwtTheme.toLibrary]): each icon for the installed app or
+     * activity its name gives ([activities]), else for the package it names.
+     */
+    private fun convertTheme(file: File, out: File, activities: Map<String, List<String>>) {
+        val byClass = HashMap<String, String>()
+        for ((pkg, list) in activities) for (cls in list) byClass.putIfAbsent(cls, "$pkg/$cls")
+        try {
+            LibraryZip.open(file).use { z ->
+                out.outputStream().use { o -> HwtTheme.toLibrary(z, o, MAX_TOTAL_BYTES) { stem -> if (stem in activities) stem else byClass[stem] } }
+            }
+        } catch (_: HwtTheme.TooLargeException) {
+            throw TooLargeException("theme")
+        }
+    }
+
+    private fun read(file: File, fallbackName: String, activities: Map<String, List<String>>, theme: Boolean): Inspection {
         val installed = activities.keys
         LibraryZip.open(file).use { z ->
             // (Image headers checked here, so the preview's counts are what installing brings.)
@@ -531,7 +567,7 @@ object Libraries {
             val matched = (mono.mapNotNull { it.target } + color.mapNotNull { it.target })
                 .mapTo(HashSet()) { it.substringBefore('/') }.count { it in installed }
             val name = meta.name?.takeIf { it.isNotBlank() } ?: fallbackName
-            return track(Inspection(file, name, meta, mono, color, cover, matched).also { it.leftOut = leftOut })
+            return track(Inspection(file, name, meta, mono, color, cover, matched, theme).also { it.leftOut = leftOut })
         }
     }
 
@@ -575,15 +611,31 @@ object Libraries {
         }
     }.getOrNull()
 
-    /** An inspected zip's icons, as a new library (switched off until it is applied) or an update of one. */
+    /**
+     * An inspected zip's icons, as a new library (switched off until it is applied) or an update of one. A theme's
+     * icons ([Inspection.theme]) become what [content] says: colour icons, Monet icons generated from them, or both.
+     */
     @WorkerThread
-    private fun fromZip(ctx: Context, s: Inspection, community: String?, progress: (Int) -> Unit): Made {
+    private fun fromZip(ctx: Context, s: Inspection, community: String?, content: Content = Content.COLOR, progress: (Int) -> Unit): Made {
         val installed = launcherActivities(ctx).keys
         val icons = ArrayList<LibIcon>()
         var cover: String? = null
         try {
             ZipFile(s.file).use { z ->
                 val reader = ZipPictures(MAX_TOTAL_BYTES) { path -> z.getEntry(path)?.let(z::getInputStream) }
+                if (s.theme) {
+                    // (Each picture read once for both kinds; Monet icons first, as in every library.)
+                    val mono = ArrayList<LibIcon>()
+                    val color = ArrayList<LibIcon>()
+                    for (e in s.color) {
+                        if (mono.size + color.size >= Config.MAX_LIBRARY_ICONS) break
+                        if (content.mono) reader.generated(e.path)?.let { mono += LibIcon(e.name, it, e.target) }
+                        if (content.color) reader.stored(e.path, color = true)?.let { color += LibIcon(e.name, it, e.target, color = true) }
+                        if ((mono.size + color.size) % 25 == 0) progress(mono.size + color.size)
+                    }
+                    icons += mono
+                    icons += color
+                }
                 for (e in s.mono) {
                     if (icons.size >= Config.MAX_LIBRARY_ICONS) break
                     val id = reader.stored(e.path, color = false) ?: continue
@@ -591,7 +643,7 @@ object Libraries {
                     if (icons.size % 25 == 0) progress(icons.size)
                 }
                 for (e in s.color) {
-                    if (icons.size >= Config.MAX_LIBRARY_ICONS) break
+                    if (s.theme || icons.size >= Config.MAX_LIBRARY_ICONS) break
                     val id = reader.stored(e.path, color = true) ?: continue
                     icons += LibIcon(e.name, id, e.target, color = true)
                     if (icons.size % 25 == 0) progress(icons.size)
@@ -617,7 +669,8 @@ object Libraries {
      * Pictures of a zip stored as HomeTint's own files, each read, decoded and stored once however many icons use it
      * (aliases name the same file again and again): [open] gives an entry's stream by its name. At most [budget] bytes
      * are read in all, counting each entry once; past that it stops with [TooLargeException] rather than leaving icons
-     * out (or reading on). [store] makes a picture's bytes into a stored id (null: not usable): normalised and saved.
+     * out (or reading on). [store] makes a picture's bytes into a stored id (null: not usable): normalised and saved;
+     * [generate] a Monet icon generated from a colour icon's bytes ([generated]).
      */
     internal class ZipPictures(
         private val budget: Long,
@@ -625,9 +678,14 @@ object Libraries {
         private val store: (ByteArray, Boolean) -> String? = { b, color ->
             if (color) normalizeColor(b)?.let(Store::saveColor) else normalize(b)?.let(Store::saveMask)
         },
+        private val generate: (ByteArray) -> String? = { b -> generatedMask(b)?.let(Store::saveMask) },
         private val open: (String) -> InputStream?,
     ) {
         private val done = HashMap<Pair<String, Boolean>, String?>()
+        private val made = HashMap<String, String?>()
+
+        /** The picture read last (a theme's icon is read once for its colour icon and its generated Monet icon). */
+        private var last: Pair<String, ByteArray>? = null
 
         /** Bytes read so far. */
         var read = 0L
@@ -642,7 +700,16 @@ object Libraries {
             return id
         }
 
+        /** A Monet icon generated from the colour icon at [path] (as an icon pack's icons are converted), or null. */
+        fun generated(path: String): String? {
+            if (path in made) return made[path]
+            val id = bytes(path)?.let(generate)
+            made[path] = id
+            return id
+        }
+
         private fun bytes(path: String): ByteArray? {
+            last?.let { (p, b) -> if (p == path) return b }
             val left = budget - read
             if (left <= 0) throw TooLargeException("more than ${budget shr 20} MB of pictures")
             val max = minOf(maxEntry.toLong(), left).toInt()
@@ -655,9 +722,17 @@ object Libraries {
                 return null
             }
             read += b.size
+            last = path to b
             return b
         }
     }
+
+    /** Size a theme's icon is drawn at before a Monet icon is generated from it (as an icon pack's are). */
+    private const val GENERATE_SOURCE = 256
+
+    /** A Monet icon generated from colour icon [bytes] with the generation mode set in HomeTint, or null. */
+    internal fun generatedMask(bytes: ByteArray): Bitmap? =
+        decodeSampled(bytes, GENERATE_SOURCE)?.let { runCatching { MonoGenerator.fromBitmap(it, Store.config.genMode) }.getOrNull() }
 
     fun newId(): String = "L" + ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 

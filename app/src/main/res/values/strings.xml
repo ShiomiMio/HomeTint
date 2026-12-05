@@ -183,6 +183,7 @@
     <string name="library_created">Created “%1$s”</string>
     <string name="share">Share</string>
     <string name="export">Export</string>
+    <string name="export_hwt">Export as Huawei/Honor theme</string>
     <string name="library_actions">Add an icon library</string>
     <string name="libraries_empty">No icon libraries yet</string>
     <string name="packs_empty">No icon packs yet</string>

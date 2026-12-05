@@ -16,7 +16,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Installing a library zip: each picture read and stored once however many aliases name it, a byte budget that stops
+ * Installing a library zip: each picture read and stored once however many aliases name it (a theme's icon read once
+ * for its colour icon and the Monet icon generated from it), a byte budget that stops
  * the import instead of leaving icons out (or inflating on), at most as many icons as a library holds, and the copy a
  * preview reads kept while the preview is open.
  */
@@ -35,6 +36,7 @@ class LibraryImportTest {
         fun pictures(budget: Long, maxEntry: Int = 1 shl 20) = Libraries.ZipPictures(
             budget, maxEntry,
             store = { b, color -> stored += String(b); (if (color) "c" else "i") + String(b) },
+            generate = { b -> stored += "gen " + String(b); "g" + String(b) },
             open = { path -> files[path]?.let { opened += path; ByteArrayInputStream(it) } },
         )
     }
@@ -58,6 +60,20 @@ class LibraryImportTest {
         assertEquals("i123456", p.stored("a.png", color = false))
         // (Read no further than what is left of the budget, then stopped: not left out quietly.)
         assertThrows(Libraries.TooLargeException::class.java) { p.stored("b.png", color = false) }
+    }
+
+    @Test
+    fun aThemesIconIsReadOnceForBothKinds() {
+        val zip = Zip(mapOf("com.a/icon.png" to "aaaa".toByteArray(), "com.b/icon.png" to "bb".toByteArray()))
+        val p = zip.pictures(budget = 6)
+        // (Its Monet icon generated from it, its colour icon stored: one read, counted once against the budget.)
+        assertEquals("gaaaa", p.generated("com.a/icon.png"))
+        assertEquals("caaaa", p.stored("com.a/icon.png", color = true))
+        assertEquals("gaaaa", p.generated("com.a/icon.png"))
+        assertEquals("gbb", p.generated("com.b/icon.png"))
+        assertEquals(listOf("com.a/icon.png", "com.b/icon.png"), zip.opened)
+        assertEquals(listOf("gen aaaa", "aaaa", "gen bb"), zip.stored)
+        assertEquals(6L, p.read)
     }
 
     @Test

@@ -179,6 +179,7 @@
   "library_created": "Библиотека «%1$s» создана",
   "share": "Поделиться",
   "export": "Экспортировать",
+  "export_hwt": "Экспорт в тему Huawei/Honor",
   "library_actions": "Добавить библиотеку значков",
   "libraries_empty": "Библиотек значков пока нет",
   "packs_empty": "Наборов значков пока нет",

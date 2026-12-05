@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+package moe.shiomi.hometint.app.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import androidx.annotation.WorkerThread
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
+import java.util.Locale
+import moe.shiomi.hometint.format.HwtTheme
+
+/**
+ * A library written as a Huawei / Honor theme ([HwtTheme]): one icon for each app it has an icon for, the colour icon
+ * where there is one, else the Monet icon drawn in the wallpaper's colours as HomeTint shows it now. The wallpapers and
+ * previews a theme needs are made of the same colours and the first icons; the description takes the library's name
+ * (its Chinese name as the Chinese title), author, version and description.
+ */
+object HwtExport {
+    /** Icons shown on the previews, at most. */
+    private const val PREVIEW_ICONS = 24
+
+    /** Writes library [lib] to [out] as a theme. Returns the icons written; [Libraries.NoIconsException] when none is for an app. */
+    @WorkerThread
+    fun write(ctx: Context, lib: LibraryRef, out: OutputStream): Int {
+        // One icon per app or activity: the colour icon when there is one.
+        val chosen = LinkedHashMap<String, LibIcon>()
+        for (icon in Store.libraryIcons(lib.id)) {
+            val t = icon.target ?: continue
+            val had = chosen[t]
+            if (had == null || (icon.color && !had.color)) chosen[t] = icon
+        }
+        val icons = ArrayList<Pair<String, ByteArray>>()
+        val shown = ArrayList<Bitmap>()
+        for ((target, icon) in chosen) {
+            val name = HwtTheme.iconName(target) ?: continue
+            val b = draw(ctx, icon) ?: continue
+            icons += name to Store.png(b)
+            if (shown.size < PREVIEW_ICONS) shown += b
+        }
+        if (icons.isEmpty()) throw Libraries.NoIconsException()
+        val author = lib.author.ifEmpty { "HomeTint" }
+        val description = HwtTheme.Description(
+            title = lib.name,
+            titleCn = lib.title(Locale.SIMPLIFIED_CHINESE),
+            author = author,
+            designer = author,
+            version = HwtTheme.version(lib.version),
+            brief = lib.description,
+        )
+        val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
+        val pictures = HwtTheme.PICTURES.mapValues { (path, size) ->
+            val withIcons = path == "preview/cover.jpg" || path == "preview/icon_small.jpg" || path == "preview/icon_small_1.jpg" ||
+                path == "preview/preview_icons_0.jpg"
+            jpeg(picture(size.first, size.second, from, to, if (withIcons) shown else emptyList()))
+        }
+        HwtTheme.write(HwtTheme.Theme(description, icons, pictures), out)
+        return icons.size
+    }
+
+    /** File name for library [lib]'s theme (plain ASCII; today's date when its name has none). */
+    fun fileName(lib: LibraryRef): String =
+        HwtTheme.fileName(lib.name, java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(java.util.Date()))
+
+    /** [icon] as a theme's icon: a colour icon scaled to [HwtTheme.ICON_SIDE], a Monet icon on the themed plate. */
+    private fun draw(ctx: Context, icon: LibIcon): Bitmap? {
+        val side = HwtTheme.ICON_SIDE
+        if (icon.color) {
+            val f = File(Store.colorsDir, "${icon.file}.png").takeIf { it.isFile } ?: return null
+            val b = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull() ?: return null
+            val out = createBitmap(side, side)
+            Canvas(out).drawBitmap(b, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+            return out
+        }
+        val mask = Store.mask(icon.file) ?: return null
+        return Previews.themed(ctx, mask.toDrawable(ctx.resources), side)
+    }
+
+    /** A picture of [w] × [h]: a diagonal gradient from [from] to [to], [icons] in a grid in its middle. */
+    private fun picture(w: Int, h: Int, from: Int, to: Int, icons: List<Bitmap>): Bitmap {
+        val b = createBitmap(w, h)
+        val c = Canvas(b)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), from, to, Shader.TileMode.CLAMP) })
+        if (icons.isEmpty()) return b
+        // Four columns on a portrait picture, as a home screen has; a wide one has as many as fit three rows.
+        val cols = if (w >= h) ((icons.size + 2) / 3).coerceIn(1, 6) else 4
+        val rows = minOf((icons.size + cols - 1) / cols, if (w >= h) 3 else 6)
+        val cell = minOf(w * 0.85f / cols, h * 0.85f / rows)
+        val side = cell * 0.72f
+        val left = (w - cell * cols) / 2
+        val top = (h - cell * rows) / 2
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        for ((i, icon) in icons.take(cols * rows).withIndex()) {
+            val x = left + (i % cols) * cell + (cell - side) / 2
+            val y = top + (i / cols) * cell + (cell - side) / 2
+            c.drawBitmap(icon, null, RectF(x, y, x + side, y + side), paint)
+        }
+        return b
+    }
+
+    private fun jpeg(b: Bitmap): ByteArray = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray().also { b.recycle() }
+}

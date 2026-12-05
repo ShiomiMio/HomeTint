@@ -179,6 +179,7 @@
     <string name="library_created">“%1$s” dibuat</string>
     <string name="share">Bagikan</string>
     <string name="export">Ekspor</string>
+    <string name="export_hwt">Ekspor sebagai tema Huawei/Honor</string>
     <string name="library_actions">Tambahkan pustaka ikon</string>
     <string name="libraries_empty">Belum ada pustaka ikon</string>
     <string name="packs_empty">Belum ada paket ikon</string>
