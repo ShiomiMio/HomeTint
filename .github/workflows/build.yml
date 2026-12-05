@@ -31,7 +31,7 @@ jobs:
       - name: Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
 
       # Release signing from repository secrets (Settings → Secrets and variables → Actions):
       # SIGNING_KEYSTORE_BASE64 (base64 of the .p12/.jks), SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS,
@@ -75,7 +75,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build the server
         run: |
           chmod +x gradlew
