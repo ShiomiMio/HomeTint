@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (unreleased)
+
+- LSPosed edition: HomeTint's icons in Pixel Launcher on Android 13, 14 and 15. On Android 16, changes now apply without
+  restarting the launcher.
+
 ## 1.0.0 (2026-12-05)
 
 Initial release.
