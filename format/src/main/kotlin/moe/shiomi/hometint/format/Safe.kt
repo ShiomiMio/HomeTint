@@ -227,12 +227,15 @@ object Safe {
     fun zipError(t: java.util.zip.ZipException): java.io.IOException =
         if (t.message?.startsWith("Invalid zip entry path") == true) UnsafeZipException() else t
 
+    /** The longest path inside a zip [zipPath] takes. */
+    const val MAX_ZIP_PATH = 240
+
     /**
      * A file inside a zip, written as the zip names it: relative, "/" between parts, no empty, "." or ".." part, no
-     * backslash or control character, at most 240 characters. Null otherwise.
+     * backslash or control character, at most [MAX_ZIP_PATH] characters. Null otherwise.
      */
     fun zipPath(s: String?): String? {
-        if (s == null || s.isEmpty() || s.length > 240) return null
+        if (s == null || s.isEmpty() || s.length > MAX_ZIP_PATH) return null
         if (s.startsWith("/") || '\\' in s || s.any { it.isISOControl() || hidden(it.code) }) return null
         val parts = s.split('/')
         if (parts.any { it.isEmpty() || it == "." || it == ".." }) return null

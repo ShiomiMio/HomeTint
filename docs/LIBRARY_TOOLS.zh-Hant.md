@@ -191,6 +191,8 @@ hometint-libtools pack 海鹽圖示
 
 以一個含 14372 個圖示的圖示庫實測：圖片共 57.4 MB，打包後的壓縮檔為 30.0 MB，其中 4152 個應用程式自動寫成了別名，耗時約 40 秒。
 
+只有由圖示庫產生的圖示包才會用到的檔案（[格式規範 §2.4、§2.5](LIBRARY_FORMAT.zh-Hant.md#24-圖示包附加內容日曆和備用樣式)）也會放入壓縮檔：日期圖示像彩色圖示一樣縮小、補成正方形，備用樣式的圖片原樣保留，入口檔案重新寫入，去掉 HomeTint 不會讀取的項目。
+
 `pack` 不會做的事：
 
 - 不會修改 WebP 圖片，它們會原樣放入壓縮檔。
@@ -254,7 +256,7 @@ com.tencent.mm.lite/icon.png          同一張圖片的副本
 hometint-libtools unpack 海鹽圖示.zip
 ```
 
-把壓縮檔解到同名資料夾，資訊檔案重新排版為每行一個欄位，方便編輯。改完後用 `pack` 重新打包。
+把壓縮檔解到同名資料夾，資訊檔案重新排版為每行一個欄位，方便編輯。日期圖示、備用樣式的圖片和入口檔案也會一併解出。改完後用 `pack` 重新打包。
 
 | 選項 | 說明 |
 |---|---|
@@ -303,7 +305,7 @@ jobs:
 | `ok` | 是否通過（與結束代碼一致） |
 | `errors`、`warnings`、`notes` | 各級結果的數量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages` |
+| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages`、`calendars`（完整的日曆數）、`fallbackPictures`、`entryPoints`（讀取到的 Activity 名稱數） |
 | `findings` | 每條結果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能為 `null`）、`message` |
 | `apps` | 涵蓋的應用程式清單（僅在加上 `--list` 時） |
 
@@ -352,6 +354,10 @@ jobs:
 | `alias_chain` | 別名的右邊本身也是別名，這一筆不起作用 | 右邊改為有圖片的應用程式 |
 | `alias_target` | 別名的右邊在壓縮檔中沒有圖片，這一筆不起作用 | 同上 |
 | `alias_own` | 一個應用程式既是別名，又有自己的圖片 | 保留其中一種 |
+| `calendar_days` | 某個日曆沒有全部 31 個日期圖示，因此一個都不會使用 | 補上缺少的日期（`.icon_1.png` 到 `.icon_31.png`） |
+| `fallback` | `fallback` 不是物件，或其中的 `scale` 不是 0.01 到 2 之間的數字；以 1 處理 | 改為 `"fallback": {"scale": 0.8}` 這樣的寫法 |
+| `entry_points` | 入口檔案不會被讀取（沒有資訊檔案，或不是 JSON 物件），或其中部分項目被忽略 | 依 `"套件名稱": ["完整 Activity 類別名稱"]` 的格式編寫，放在資訊檔案旁邊 |
+| `entry_points_size` | 入口檔案超過 4 MB，不會被讀取 | 只保留圖示庫需要的套件名稱 |
 
 ### 提示
 
@@ -369,6 +375,8 @@ jobs:
 | `png16` | 每通道 16 位元的 PNG，讀取時以 8 位元處理（`pack` 會轉換） |
 | `mono_size`、`color_size` | 圖片大於 HomeTint 儲存的尺寸（`pack` 會提前縮小） |
 | `color_square` | 彩色圖示不是正方形，HomeTint 會置中放到透明的正方形上（`pack` 會提前處理） |
+| `calendar_icon` | 圖示庫中沒有彩色圖示的應用程式帶有日曆：只有該應用程式的彩色圖示來自這個圖示庫時，才會使用它的日期圖示 |
+| `fallback_files` | 寫了 `fallback`，但沒有備用樣式的圖片（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`），因此不起作用 |
 
 ## 常見問題
 

@@ -129,6 +129,25 @@ class PackGuardTest {
         assertThrows(PackGuard.Refused::class.java) { PackGuard.checkAppfilter(byteArrayOf(0xC3.toByte(), 0x28)) }
     }
 
+    /** The pack's fallback (back plates, mask, picture on top, scale) as the builder writes it, and nothing else like it. */
+    @Test
+    fun fallbackLinesAsWritten() {
+        val lines = IconPackBuild.fallbackText(IconPackBuild.PackFallback(listOf("ht_fb_back_1", "ht_fb_back_2"), "ht_fb_mask", "ht_fb_upon", 0.75f))
+        PackGuard.checkAppfilter(String(appfilter).replace("<resources>\n", "<resources>\n" + lines).toByteArray())
+        for (bad in listOf(
+            "    <iconback img1=\"back\" />\n",
+            "    <iconback img1=\"ht_a\" img33=\"ht_b\" />\n",
+            "    <iconmask img1=\"ht_a\" img2=\"ht_b\" />\n",
+            "    <iconupon img1=\"ht_a\" x=\"1\" />\n",
+            "    <scale factor=\"1e-4\" />\n",
+            "    <scale factor=\"0.123456789\" />\n",
+            "    <iconback img1=\"ht_a\"/><evil/>\n",
+        )) {
+            val text = String(appfilter).replace("</resources>\n", bad + "</resources>\n")
+            assertThrows(bad, PackGuard.Refused::class.java) { PackGuard.checkAppfilter(text.toByteArray()) }
+        }
+    }
+
     private fun info(): PackageInfo = PackageInfo().apply {
         packageName = "moe.shiomi.hometint.iconpack.p01"
         applicationInfo = ApplicationInfo().apply { flags = ApplicationInfo.FLAG_HAS_CODE }

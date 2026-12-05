@@ -204,6 +204,10 @@ In one step `pack`:
 Measured on a library of 14,372 icons: 57.4 MB of pictures became a 30.0 MB zip, with 4,152 apps written as aliases,
 in about 40 seconds.
 
+Files that only icon packs made from the library use ([Library format §2.4, §2.5](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
+go into the zip too: day icons are scaled and made square as colour icons are, the fallback pictures stay as they are,
+and the entry points file is written again without the entries HomeTint wouldn't read.
+
 What `pack` doesn't do:
 
 - It doesn't change WebP pictures: they go into the zip as they are.
@@ -273,8 +277,8 @@ The rules (all of them in the [format specification §4.3](LIBRARY_FORMAT.md#43-
 hometint-libtools unpack SeaSalt.zip
 ```
 
-Unpacks into a folder named after the zip, with the information file written one field a line for editing. Pack it
-again with `pack` when you're done.
+Unpacks into a folder named after the zip, with the information file written one field a line for editing. Day icons,
+fallback pictures and the entry points file are unpacked too. Pack it again with `pack` when you're done.
 
 | Option | |
 |---|---|
@@ -324,7 +328,7 @@ jobs:
 | `ok` | Whether the check passed (as the exit code says) |
 | `errors`, `warnings`, `notes` | How many findings of each level |
 | `library` | `name`, `id`, `version`, `author`, `format` |
-| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages` |
+| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read) |
 | `findings` | Each finding: `level` (`error` / `warning` / `note`), `code`, `path` (may be `null`), `message` |
 | `apps` | The apps covered (with `--list` only) |
 
@@ -374,6 +378,10 @@ language and version.
 | `alias_chain` | The app an alias points to is an alias itself, so it does nothing | Point it to an app with pictures |
 | `alias_target` | The app an alias points to has no pictures in the zip, so it does nothing | As above |
 | `alias_own` | An app is an alias and has pictures of its own | Keep one of the two |
+| `calendar_days` | A calendar doesn't have all 31 day icons, so none of them is used | Add the missing days (`.icon_1.png` to `.icon_31.png`) |
+| `fallback` | `fallback` isn't an object, or its `scale` isn't a number from 0.01 to 2; read as 1 | Write it like `"fallback": {"scale": 0.8}` |
+| `entry_points` | The entry points file isn't read (no information file, or not a JSON object), or some of its entries are ignored | Write it as `"package": ["full.activity.ClassName"]` next to the information file |
+| `entry_points_size` | The entry points file is larger than 4 MB and isn't read | Keep only the packages the library needs |
 
 ### Notes
 
@@ -391,6 +399,8 @@ language and version.
 | `png16` | A PNG with 16 bits per channel, read as 8 (`pack` converts it) |
 | `mono_size`, `color_size` | A picture larger than HomeTint keeps (`pack` scales it first) |
 | `color_square` | A colour icon that isn't square; HomeTint centres it on a transparent square (`pack` does it first) |
+| `calendar_icon` | A calendar for an app with no colour icon in the library: its day icons are used only when that app's colour icon comes from this library |
+| `fallback_files` | `fallback` is written, but there are no fallback pictures (`.iconback_<n>.png`, `.iconmask.png`, `.iconupon.png`), so it does nothing |
 
 ## Questions
 

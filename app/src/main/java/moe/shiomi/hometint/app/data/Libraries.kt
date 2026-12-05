@@ -136,7 +136,7 @@ object Libraries {
                     LibraryMaker.ownCopy(app, icon, now)
                 }
                 val installed = launcherActivities(app).keys
-                Made(icons) { id, old ->
+                Made(icons, extras = Store.packExtras(own)) { id, old ->
                     val base = old ?: o
                     base.copy(id = id, version = moe.shiomi.hometint.format.Versions.next(base.version), count = icons.count { !it.color },
                         color = icons.count { it.color },
@@ -191,12 +191,13 @@ object Libraries {
                                 made.keep?.let { k -> runCatching { k(ref.id) } }
                                 // (A theme that couldn't be kept: the one before stays.)
                                 if (made.keep != null && aside != null && Store.themeOriginal(ref.id) == null) Store.putThemeBack(ref.id, aside)
-                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile })
+                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras)
                                 ref
                             }
                             else {
                                 val id = newId()
                                 Store.writeLibrary(id, made.icons)
+                                Store.writePackExtras(id, made.extras)
                                 made.keep?.let { k -> runCatching { k(id) } }
                                 made.entry(id, null).also { ref -> Store.update { it.copy(libraries = it.libraries + ref) } }
                             }
@@ -295,6 +296,11 @@ object Libraries {
         val edited: Boolean = false,
         /** Run once the library has its id, before it is in the list (a theme it was imported from kept with it). */
         val keep: ((id: String) -> Unit)? = null,
+        /**
+         * What it keeps of an icon pack (converted from one, or from a library zip that has them, §2.4); a new version
+         * without them drops the old ones.
+         */
+        val extras: PackExtras? = null,
         val entry: (id: String, old: LibraryRef?) -> LibraryRef,
     )
 
@@ -306,6 +312,8 @@ object Libraries {
         val colorRules: Map<String, Pair<ColorRule?, ColorRule?>>,
         /** The theme the library was imported from before, set aside (Store.setThemeAside). */
         val theme: File? = null,
+        /** What it kept of an icon pack before. */
+        val extras: PackExtras? = null,
     )
 
     /**
@@ -317,8 +325,10 @@ object Libraries {
     private fun replaceLibrary(id: String, made: Made): Pair<LibraryRef, UpdateUndo> {
         if (Store.config.libraries.none { it.id == id }) throw IllegalStateException("library removed")
         val oldIcons = Store.libraryIcons(id)
+        val oldExtras = Store.packExtras(id)
         Store.keepFilesForUndo()
         Store.writeLibrary(id, made.icons)
+        Store.writePackExtras(id, made.extras)
         var ref: LibraryRef? = null
         var undo: UpdateUndo? = null
         Store.update { c ->
@@ -326,7 +336,7 @@ object Libraries {
             val r = merged(old, made.entry(id, old), made.zip, made.edited)
             val m = remap(c, id, oldIcons, made.icons)
             ref = r
-            undo = UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules))
+            undo = UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras)
             m.copy(libraries = c.libraries.map { if (it.id == id) r else it })
         }
         // The icons changed even when the entry didn't: previews and the launcher read them again.
@@ -343,6 +353,7 @@ object Libraries {
     fun undo(u: UpdateUndo) {
         Store.keepFilesForUndo()
         Store.writeLibrary(u.lib.id, u.icons)
+        Store.writePackExtras(u.lib.id, u.extras)
         u.theme?.let { Store.putThemeBack(u.lib.id, it) }
         Store.update { c ->
             if (c.libraries.none { it.id == u.lib.id }) return@update c
@@ -493,6 +504,8 @@ object Libraries {
         val theme: Boolean = false,
         /** The theme itself (a copy in the cache), when [theme]. */
         val original: File? = null,
+        /** What the zip has of an icon pack (§2.4, §2.5): calendars, fallback, entry points. */
+        val extras: ZipExtras? = null,
     ) {
         /** The name to show in [locale] (the info's translation, if any). */
         fun title(locale: java.util.Locale) = local(locale)?.name ?: name
@@ -603,8 +616,17 @@ object Libraries {
             val matched = (mono.mapNotNull { it.target } + color.mapNotNull { it.target })
                 .mapTo(HashSet()) { it.substringBefore('/') }.count { it in installed }
             val name = meta.name?.takeIf { it.isNotBlank() } ?: fallbackName
-            return track(Inspection(file, name, meta, mono, color, cover, matched, theme, original).also { it.leftOut = leftOut })
+            val extras = ZipExtras(LibraryZip.calendars(scan).take(PackExtras.MAX_CALENDARS), LibraryZip.fallback(scan), scan.info.fallbackScale, scan.entryPoints)
+                .takeIf { !theme && !it.isEmpty }
+            return track(Inspection(file, name, meta, mono, color, cover, matched, theme, original, extras).also { it.leftOut = leftOut })
         }
+    }
+
+    /** What a library zip has of an icon pack (§2.4, §2.5), still in the zip: made into [PackExtras] when it is installed. */
+    class ZipExtras(
+        val calendars: List<LibraryZip.Calendar>, val fallback: LibraryZip.Fallback?, val scale: Float, val entryPoints: Map<String, List<String>>,
+    ) {
+        val isEmpty: Boolean get() = calendars.isEmpty() && fallback == null && entryPoints.isEmpty()
     }
 
     /** What [entries] makes of a scan: Monet and colour icons, the cover's entry, and how many icons didn't fit. */
@@ -630,11 +652,33 @@ object Libraries {
             if (item.kind == LibraryZip.Kind.COLOR) color += entry else mono += entry
         }
         for (item in scan.items) {
-            if (item.kind == LibraryZip.Kind.COVER) cover = item.raw
-            else add(item, Entry(item.raw, LibraryZip.displayName(item.path), LibraryZip.appOf(item, dialer)))
+            when (item.kind) {
+                LibraryZip.Kind.COVER -> cover = item.raw
+                LibraryZip.Kind.MONO, LibraryZip.Kind.COLOR -> add(item, Entry(item.raw, LibraryZip.displayName(item.path), LibraryZip.appOf(item, dialer)))
+                // (An icon pack's calendars and fallback: not icons, read on their own: ZipExtras.)
+                LibraryZip.Kind.DAY, LibraryZip.Kind.FALLBACK -> {}
+            }
         }
         for ((alias, item) in LibraryZip.aliased(scan, dialer)) add(item, Entry(item.raw, alias, alias))
         return Entries(mono, color, cover, leftOut)
+    }
+
+    /**
+     * [x] as a library keeps it ([PackExtras]): its pictures stored as colour files by [store] (a zip entry's name -> the
+     * file's id, null when it can't be used; a calendar missing a day goes as a whole). Null when nothing is left.
+     */
+    internal fun packExtras(x: ZipExtras, store: (String) -> String?): PackExtras? {
+        val f = x.fallback?.let { fb ->
+            PackExtras.Fallback(fb.backs.mapNotNull { store(it.raw) }, fb.mask?.let { store(it.raw) }, fb.upon?.let { store(it.raw) }, x.scale)
+                .takeIf { it.backs.isNotEmpty() || it.mask != null || it.upon != null }
+        }
+        val calendars = LinkedHashMap<String, List<String>>()
+        for (c in x.calendars) {
+            val days = ArrayList<String>(LibraryZip.DAYS)
+            for (d in c.days) days += store(d.raw) ?: break
+            if (days.size == LibraryZip.DAYS) calendars[c.target] = days
+        }
+        return PackExtras(f, calendars, x.entryPoints).takeIf { !it.isEmpty }
     }
 
     /** A small image of one icon in an inspected zip, for the preview (Monet icons: the mask). */
@@ -658,6 +702,7 @@ object Libraries {
         val icons = ArrayList<LibIcon>()
         var cover: String? = null
         var kept: File? = null
+        var extras: PackExtras? = null
         try {
             ZipFile(s.file).use { z ->
                 val reader = ZipPictures(MAX_TOTAL_BYTES) { path -> z.getEntry(path)?.let(z::getInputStream) }
@@ -688,6 +733,7 @@ object Libraries {
                     if (icons.size % 25 == 0) progress(icons.size)
                 }
                 cover = s.cover?.let { reader.stored(it, color = true) }
+                extras = s.extras?.let { x -> packExtras(x) { raw -> reader.stored(raw, color = true) } }
             }
             // The theme it was imported from, kept for the library (taken out before the inspection is discarded).
             kept = s.original?.takeIf { keepOriginal && s.theme && it.isFile }?.let { o ->
@@ -706,7 +752,7 @@ object Libraries {
                 if (k.renameTo(to)) to.setLastModified(System.currentTimeMillis()) else k.delete()
             }
         }
-        return Made(icons, keep = keep) { id, _ ->
+        return Made(icons, keep = keep, extras = extras) { id, _ ->
             LibraryRef(
                 id, s.name, false, icons.count { !it.color }, matched,
                 author = s.meta.author, description = s.meta.description, version = s.meta.version,
@@ -799,7 +845,8 @@ object Libraries {
     /**
      * Writes [lib] as a library zip (docs/LIBRARY_FORMAT.md): its info, cover, "<package>/monochrome.png" and
      * "<package>/icon.png" (or "<package>/<Activity>_…" for one entry point), Monet icons without an app under
-     * "icons/". On another phone it matches the apps by itself. Returns the icons written.
+     * "icons/", and what it keeps of an icon pack (§2.4, §2.5: calendars' day icons, the fallback's pictures, entry
+     * points). On another phone it matches the apps by itself. Returns the icons written.
      *
      * As small as it can be, since it is shared and uploaded: an app whose icons are all the same as another app's is
      * an alias of that app (§4.3) instead of copies of its files ([dedupe]); every picture goes through Store.smallest
@@ -822,13 +869,20 @@ object Libraries {
         val files = ArrayList<Pair<String, File>>()
         lib.cover?.let { File(Store.colorsDir, "$it.png") }?.takeIf { it.isFile }?.let { files += "cover.png" to it }
         for (e in kept) files += e.path to File(if (e.color) Store.colorsDir else Store.iconsDir, "${e.file}.png")
+        val extras = Store.packExtras(lib.id)
+        files += extrasFiles(extras) { id -> File(Store.colorsDir, "$id.png").takeIf { it.isFile } }
         val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
         try {
             val pictures = files.map { (path, f) -> path to pool.submit(java.util.concurrent.Callable { Store.smallest(f) }) }
             var written = 0
             ZipOutputStream(BufferedOutputStream(out)).use { z ->
                 z.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
-                writeInfo(z, lib, aliases)
+                writeInfo(z, lib, aliases, extras?.fallback?.scale?.takeIf { it != 1f && files.any { (p, _) -> LibraryZip.fallbackPart(p) != null } })
+                extras?.components?.takeIf { it.isNotEmpty() }?.let { c ->
+                    z.putNextEntry(ZipEntry(LibraryZip.ENTRY_POINTS))
+                    z.write(LibraryZip.entryPointsJson(c).toByteArray())
+                    z.closeEntry()
+                }
                 for ((path, picture) in pictures) {
                     val bytes = try {
                         picture.get()
@@ -852,6 +906,31 @@ object Libraries {
         return n
     }
 
+    /**
+     * The pictures of [extras] as a library zip holds them (§2.4), with their files ([file]: a colour file's id -> the
+     * file, null when it is gone): the fallback's (its order kept), and each calendar's 31 day icons (a calendar missing
+     * one, or whose paths would be too long to be read, is left out).
+     */
+    internal fun extrasFiles(extras: PackExtras?, file: (String) -> File?): List<Pair<String, File>> {
+        if (extras == null) return emptyList()
+        val out = ArrayList<Pair<String, File>>()
+        extras.fallback?.let { f ->
+            f.backs.forEachIndexed { i, id -> file(id)?.let { out += ".iconback_${i + 1}.png" to it } }
+            f.mask?.let(file)?.let { out += ".iconmask.png" to it }
+            f.upon?.let(file)?.let { out += ".iconupon.png" to it }
+        }
+        for ((t, days) in extras.calendars) {
+            val pkg = t.substringBefore('/')
+            val act = t.substringAfter('/', "")
+            val stem = if (act.isEmpty()) "$pkg/.icon_" else "$pkg/.${act}_icon_"
+            if (stem.length + "31.png".length > Safe.MAX_ZIP_PATH) continue
+            val fs = ArrayList<File>(LibraryZip.DAYS)
+            for (id in days) fs += file(id) ?: break
+            if (fs.size == LibraryZip.DAYS) fs.forEachIndexed { i, f -> out += "$stem${i + 1}.png" to f }
+        }
+        return out
+    }
+
     /** An icon as it goes into a zip: its path there, its file here (an id: the same picture, the same id), its kind. */
     internal data class ZipIcon(val path: String, val file: String, val color: Boolean)
 
@@ -868,8 +947,8 @@ object Libraries {
         return aliases to entries.filter { it.path in kept }
     }
 
-    /** The info file (compact JSON: it goes out with every copy), with [aliases] in order. */
-    private fun writeInfo(z: ZipOutputStream, lib: LibraryRef, aliases: Map<String, String>) {
+    /** The info file (compact JSON: it goes out with every copy), with [aliases] in order and the fallback's [scale] (§4.5). */
+    private fun writeInfo(z: ZipOutputStream, lib: LibraryRef, aliases: Map<String, String>, scale: Float?) {
         z.putNextEntry(ZipEntry(INFO))
         z.write(JSONObject().apply {
             put("format", FORMAT)
@@ -883,6 +962,8 @@ object Libraries {
             if (lib.shape != ColorShape.KEEP) put("shape", lib.shape.id)
             if (lib.translations.isNotEmpty()) put("translations", LibraryRef.translationsJson(lib.translations))
             if (aliases.isNotEmpty()) put("aliases", JSONObject().apply { for ((app, of) in aliases) put(app, of) })
+            // (As the float reads: 0.8, not 0.800000011920929.)
+            scale?.let { put("fallback", JSONObject().put("scale", it.toString().toDouble())) }
             put("app", "HomeTint")
             put("app_version", BuildConfig.VERSION_NAME)
         }.toString().toByteArray())

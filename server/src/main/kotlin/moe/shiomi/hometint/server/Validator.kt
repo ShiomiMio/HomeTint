@@ -138,7 +138,7 @@ object Validator {
      * without icons.
      */
     internal fun print(z: java.util.zip.ZipFile, scan: LibraryZip.Scan): String {
-        val icons = scan.items.filter { it.kind != LibraryZip.Kind.COVER }
+        val icons = scan.items.filter { it.kind == LibraryZip.Kind.MONO || it.kind == LibraryZip.Kind.COLOR }
             .mapNotNull { item -> z.getEntry(item.raw)?.let { "%s\t%08x\t%d".format(item.path, it.crc, it.size) } }.sorted()
         if (icons.isEmpty()) return ""
         return java.security.MessageDigest.getInstance("SHA-256").digest(icons.joinToString("\n").toByteArray())

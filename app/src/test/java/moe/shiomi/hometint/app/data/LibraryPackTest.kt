@@ -89,6 +89,20 @@ class LibraryPackTest {
         )
     }
 
+    /** A pack also holds the library's icons for apps not here and what it kept of an icon pack: those changing, made again. */
+    @Test
+    fun madeAgainWhenWhatGoesBeyondThisPhoneChanges() {
+        val apps = setOf("com.a", "com.b")
+        val targets = listOf("com.a/com.a.Main", "com.b/com.b.Main")
+        fun stamp() = IconPackExport.stampOf(IconPackExport.libraryConfig(mine), apps, targets, IconPackExport.Style.COLOR, 1, mine)
+        val first = stamp()
+        Store.writeLibrary("La", Store.libraryIcons("La") + LibIcon("Z", color('q'), "com.notHere", color = true))
+        val second = stamp()
+        assertNotEquals(first, second)
+        Store.writePackExtras("La", PackExtras(components = mapOf("com.notHere" to listOf("com.notHere.Main"))))
+        assertNotEquals(second, stamp())
+    }
+
     @Test
     fun aNewPackRecord() {
         val r = LibraryPacks.record(mine, "moe.shiomi.hometint.iconpack.p01020304", "ab".repeat(32))

@@ -164,6 +164,13 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         out.println("  " + t("${n(c.apps().size, "app")}: ${c.monoByApp.size} with a Monet icon, ${c.colorByApp.size} with a colour icon", "覆盖 ${c.apps().size} 个应用：${c.monoByApp.size} 个有莫奈图标，${c.colorByApp.size} 个有彩色图标"))
         if (info.aliases.isNotEmpty()) out.println("  " + t("${n(info.aliases.size, "alias", "aliases")}, adding ${n(c.aliasAdded, "icon")}", "${info.aliases.size} 条别名，共添加 ${c.aliasAdded} 个图标"))
         if (c.extraIcons > 0) out.println("  " + t("${n(c.extraIcons, "more Monet icon")} to pick by hand", "另有 ${c.extraIcons} 个可手动选用的莫奈图标"))
+        if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0) {
+            val parts = ArrayList<String>()
+            if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历")
+            if (c.fallbackPictures > 0) parts += t("fallback (${n(c.fallbackPictures, "picture")})", "后备样式（${c.fallbackPictures} 张图片）")
+            if (c.entryPoints > 0) parts += t(n(c.entryPoints, "entry point"), "${c.entryPoints} 个入口")
+            out.println("  " + t("For icon packs made from it: ", "用于由它制作的图标包：") + parts.joinToString(t(", ", "，")))
+        }
         val zip = if (lib.isZip) t(" (zip ${size(lib.source.length())})", "（压缩包 ${size(lib.source.length())}）") else ""
         out.println("  " + t("${n(c.usableImages, "image")}, ${size(c.imageBytes)}", "${c.usableImages} 张图片，${size(c.imageBytes)}") + zip + (if (c.cover) t(", with a cover", "，含封面") else ""))
     }
@@ -206,6 +213,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             "extraMonetIcons" to c.extraIcons, "aliases" to info.aliases.size, "aliasIcons" to c.aliasAdded,
             "images" to c.usableImages, "imageBytes" to c.imageBytes, "zipBytes" to if (lib.isZip) lib.source.length() else null,
             "cover" to c.cover, "dedupableApps" to c.dedupable, "oversizedImages" to c.oversized,
+            "calendars" to c.calendars, "fallbackPictures" to c.fallbackPictures, "entryPoints" to c.entryPoints,
         )
         m["findings"] = c.findings.map { linkedMapOf("level" to it.level.name.lowercase(), "code" to it.code, "path" to it.path, "message" to it.message) }
         if (list) m["apps"] = c.apps().sorted()

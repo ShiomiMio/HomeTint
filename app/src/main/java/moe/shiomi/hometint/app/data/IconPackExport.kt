@@ -655,10 +655,18 @@ object IconPackExport {
      * [lib] adds what its credits and page say about it.
      */
     internal fun stampOf(c: Config, installed: Set<String>, targets: List<String>, style: Style, version: Int, lib: LibraryRef? = null): String {
+        // (The libraries' icons for apps not here and what they keep of icon packs go into a pack too: counted when there
+        // are any, so the stamp of a pack without them stays as it was. As hashes: a whole pack's entry points run into
+        // the tens of thousands.)
+        val notHere = { t: String -> t.substringBefore('/') !in installed }
+        val outside = listOf(Store.libraryMap(c, null).filterKeys(notHere), Store.colorMap(c, null).filterKeys(notHere))
+            .filter { it.isNotEmpty() }.map { it.hashCode() }.joinToString(",")
+        val extras = c.libraries.filter { it.enabled }.mapNotNull { l -> Store.packExtras(l.id)?.let { l.id to it.hashCode() } }
         val text = listOf(
             c.rulesText(), Store.libraryMap(c, installed).toString(), c.chainText(), c.scale, c.genMode.id,
             Store.colorMap(c, installed).toString(), targets.sorted(), style.id, version,
-        ) + listOfNotNull(lib?.let { listOf(it.name, it.author, it.license, it.homepage, it.version, it.description, it.translations).toString() })
+        ) + listOfNotNull(lib?.let { listOf(it.name, it.author, it.license, it.homepage, it.version, it.description, it.translations).toString() }) +
+            listOfNotNull((outside + extras).takeIf { outside.isNotEmpty() || extras.isNotEmpty() })
         return MessageDigest.getInstance("SHA-1").digest(text.toString().toByteArray()).joinToString("") { "%02x".format(it) }
     }
 

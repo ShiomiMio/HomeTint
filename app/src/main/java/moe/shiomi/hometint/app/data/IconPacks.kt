@@ -279,8 +279,40 @@ object IconPacks {
     @WorkerThread
     fun contents(ctx: Context, pkg: String): Contents = contents(resources(ctx, pkg), pkg)
 
-    /** A pack's icon map: its [items], and its [fallback] for apps it has no icon for (null when it has none). */
-    class Contents(val items: List<Item>, val fallback: Fallback?)
+    /**
+     * A pack's icon map: its [items], its [fallback] for apps it has no icon for (null when it has none), and its
+     * [calendars] (each an item whose "drawable" is the prefix of its 31 day drawables, launchers adding the day).
+     */
+    class Contents(val items: List<Item>, val fallback: Fallback?, val calendars: List<Item> = emptyList())
+
+    /** A `<calendar component="…" prefix="…"/>` entry ([attrs] in order) as an item named by its prefix; null if invalid. */
+    internal fun calendarOf(attrs: List<Pair<String, String>>): Item? {
+        val component = attrs.firstOrNull { it.first == "component" }?.second ?: return null
+        val prefix = attrs.firstOrNull { it.first == "prefix" }?.second?.trim() ?: return null
+        return if (Fallback.isDrawableName(prefix)) Item(prefix, listOf(component)) else null
+    }
+
+    /**
+     * Every entry point [items] name, by package (".Act" made full, invalid ones left out; an entry naming a package
+     * alone names none), at most [max] in all.
+     */
+    fun entryPoints(items: List<Item>, max: Int = PackExtras.MAX_COMPONENTS): Map<String, List<String>> {
+        val out = LinkedHashMap<String, MutableList<String>>()
+        var n = 0
+        for (item in items) for (c in item.components) {
+            val t = Safe.target(c.trim().removePrefix("ComponentInfo{").removeSuffix("}")) ?: continue
+            if ('/' !in t) continue
+            val list = out.getOrPut(t.substringBefore('/')) { ArrayList(1) }
+            val act = t.substringAfter('/')
+            if (act !in list) {
+                list += act
+                if (++n >= max) return out
+            }
+        }
+        return out
+    }
+
+    private const val MAX_CALENDARS = 256
 
     /** Most components read from a pack's icon map (the largest packs map a few tens of thousands). */
     private const val MAX_COMPONENTS = 200_000
@@ -297,16 +329,19 @@ object IconPacks {
         val byDrawable = LinkedHashMap<String, MutableList<String>>()
         val names = HashMap<String, String>()
         val fallback = Fallback.Reader()
+        val calendars = ArrayList<Item>()
         var count = 0
         try {
-            parse(res, pkg, fallback::tag) { component, drawable, name ->
+            parse(res, pkg, { tag, attrs ->
+                if (tag == "calendar") calendarOf(attrs)?.let { if (calendars.size < MAX_CALENDARS) calendars += it } else fallback.tag(tag, attrs)
+            }) { component, drawable, name ->
                 byDrawable.getOrPut(drawable) { mutableListOf() } += component
                 if (name != null) names.putIfAbsent(drawable, name)
                 if (++count >= MAX_COMPONENTS) throw Enough()
             }
         } catch (_: Enough) {
         }
-        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result())
+        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result(), calendars)
     }
 
     /**
@@ -330,7 +365,7 @@ object IconPacks {
                     "iconmask" -> if (mask == null) mask = images().firstOrNull()
                     "iconupon" -> if (upon == null) upon = images().firstOrNull()
                     "scale" -> attrs.firstOrNull { it.first == "factor" }?.second?.trim()?.toFloatOrNull()
-                        ?.takeIf { it > 0f && it <= MAX_SCALE }?.let { scale = it }
+                        ?.takeIf { it >= MIN_SCALE && it <= MAX_SCALE }?.let { scale = it }
                 }
             }
 
@@ -340,8 +375,13 @@ object IconPacks {
 
         companion object {
             private val DRAWABLE_NAME = Regex("[A-Za-z0-9_]{1,200}")
-            private const val MAX_BACKS = 32
-            private const val MAX_SCALE = 2f
+
+            /** Whether [s] can be a drawable's name in a pack (letters, digits and underscores). */
+            fun isDrawableName(s: String): Boolean = DRAWABLE_NAME.matches(s)
+            private const val MAX_BACKS = moe.shiomi.hometint.format.LibraryZip.MAX_BACKS
+            /** A scale under 1 % draws a dot (packs use about 0.5 to 1). */
+            internal const val MIN_SCALE = moe.shiomi.hometint.format.LibraryZip.MIN_FALLBACK_SCALE
+            private const val MAX_SCALE = moe.shiomi.hometint.format.LibraryZip.MAX_FALLBACK_SCALE
 
             /** Which of [count] back plates app [seed] gets: the same one every time. */
             fun backIndex(seed: String, count: Int): Int = Math.floorMod(seed.hashCode(), count)
@@ -434,8 +474,8 @@ object IconPacks {
         }
     }
 
-    /** Fallback tags read from an icon map (see [Fallback]). */
-    private val FALLBACK_TAGS = setOf("iconback", "iconmask", "iconupon", "scale")
+    /** Tags read from an icon map besides its items: the [Fallback]'s, and calendars ([calendarOf]). */
+    private val FALLBACK_TAGS = setOf("iconback", "iconmask", "iconupon", "scale", "calendar")
 
     private fun read(parser: XmlPullParser, other: (String, List<Pair<String, String>>) -> Unit, item: (String, String, String?) -> Unit) {
         var ev = parser.eventType

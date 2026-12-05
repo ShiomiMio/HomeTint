@@ -214,7 +214,9 @@ object Store {
     }
 
     /** A configuration with its libraries' icon lists, taken before a reset or a restored backup so it can be undone. */
-    class Snapshot internal constructor(internal val config: Config, internal val libraries: Map<String, List<LibIcon>>)
+    class Snapshot internal constructor(
+        internal val config: Config, internal val libraries: Map<String, List<LibIcon>>, internal val extras: Map<String, PackExtras?> = emptyMap(),
+    )
 
     @Volatile
     private var gcHoldUntil = 0L
@@ -229,13 +231,14 @@ object Store {
     fun snapshot(): Snapshot {
         keepFilesForUndo()
         val c = config
-        return Snapshot(c, c.libraries.associate { it.id to libraryIcons(it.id) })
+        return Snapshot(c, c.libraries.associate { it.id to libraryIcons(it.id) }, c.libraries.associate { it.id to packExtras(it.id) })
     }
 
     @WorkerThread
     fun restore(s: Snapshot) {
         keepFilesForUndo()
         s.libraries.forEach { (id, icons) -> writeLibrary(id, icons) }
+        s.extras.forEach { (id, x) -> writePackExtras(id, x) }
         replaceAll(s.config)
     }
 
@@ -444,6 +447,27 @@ object Store {
         Durable.write(f, Config.libIconsToJson(icons).toString().toByteArray())
         libIndex[id] = icons
     }
+
+    /** What library [id] keeps of the icon pack it was converted from (PackExtras); null when nothing (or unreadable). */
+    fun packExtras(id: String): PackExtras? {
+        if (id in extrasIndex) return extrasIndex[id]
+        val r = Durable.read(File(librariesDir, "$id$EXTRAS")) { PackExtras.fromJson(JSONObject(String(it, Charsets.UTF_8))) }
+        return ((r as? Durable.Read.Ok)?.value?.takeIf { !it.isEmpty }).also { extrasIndex[id] = it }
+    }
+
+    /** Library [id]'s [PackExtras] written (none: its file goes). */
+    @WorkerThread
+    fun writePackExtras(id: String, extras: PackExtras?) {
+        val f = File(librariesDir, "$id$EXTRAS")
+        if (extras == null || extras.isEmpty) f.delete() else Durable.write(f, extras.toJson().toString().toByteArray())
+        extrasIndex[id] = extras?.takeIf { !it.isEmpty }
+    }
+
+    /** Read [PackExtras] by library (null: read, none). */
+    private val extrasIndex: MutableMap<String, PackExtras?> = java.util.Collections.synchronizedMap(HashMap())
+
+    /** The suffix of a library's [PackExtras] file beside its icon list. */
+    private const val EXTRAS = ".pack"
 
     /** A library taken out of the configuration and where it was, for [restoreLibrary]. */
     class Removed internal constructor(internal val lib: LibraryRef, internal val index: Int)
@@ -731,6 +755,7 @@ object Store {
         c.libraries.forEach { lib ->
             libraryIcons(lib.id).forEach { if (it.color) keepColors += it.file else keepIcons += it.file }
             lib.cover?.let(keepColors::add)
+            packExtras(lib.id)?.let { keepColors += it.files }
         }
         c.colorRules.values.forEach { r -> r.file?.let(keepColors::add) }
         if (c.libraries.any { it.id in unreadable }) return
@@ -746,7 +771,8 @@ object Store {
         sweep(iconsDir, ".png", keepIcons)
         sweep(sourcesDir, ".png", keepSources)
         sweep(colorsDir, ".png", keepColors)
-        sweep(librariesDir, ".json", c.libraries.mapTo(HashSet()) { it.id })
+        // (A library's PackExtras file, "<id>.pack", stays with it.)
+        sweep(librariesDir, ".json", c.libraries.flatMapTo(HashSet()) { listOf(it.id, it.id + EXTRAS) })
         // (Also a theme kept for an install that never finished: "<id>.pending".)
         sweep(themesDir, ".hwt", c.libraries.mapTo(HashSet()) { it.id })
     }

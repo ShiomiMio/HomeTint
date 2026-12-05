@@ -18,8 +18,9 @@ import moe.shiomi.hometint.format.Safe
 import org.json.JSONObject
 
 /**
- * Backup zip: config.json, libraries/<id>.json, icons/<id>.png, colors/<id>.png, sources/<id>.png, and ui.json (the
- * settings app's own choices: UiPrefs.toJson). File names are content hashes.
+ * Backup zip: config.json, libraries/<id>.json (and libraries/<id>.pack: what a library converted from an icon pack
+ * keeps of it, PackExtras), icons/<id>.png, colors/<id>.png, sources/<id>.png, and ui.json (the settings app's own
+ * choices: UiPrefs.toJson). File names are content hashes.
  *
  * A backup may come from anywhere, so a restore trusts none of it: the configuration goes through the same checks as
  * any loaded one (Config.fromJson: plain targets, cleaned text), every image is decoded within limits and drawn again
@@ -43,6 +44,9 @@ object Backup {
     private const val MAX_TOTAL = 512L shl 20
     /** Largest side of a restored source image (they are only re-read to make a mask again). */
     private const val SOURCE_MAX = 1024
+
+    /** A library's PackExtras: room for [PackExtras.MAX_COMPONENTS] entry points (~100 bytes each) and its files' ids. */
+    private const val EXTRAS_MAX = 8 shl 20
 
     /** ui.json holds four short values (a larger one is ignored: it is the settings app's look, not the configuration). */
     private const val UI_MAX = 4096
@@ -71,6 +75,10 @@ object Backup {
                 put("libraries/${lib.id}.json", Config.libIconsToJson(list).toString().toByteArray())
                 list.forEach { if (it.color) colors += it.file else icons += it.file }
                 lib.cover?.let(colors::add)
+                Store.packExtras(lib.id)?.let { x ->
+                    put("libraries/${lib.id}.pack", x.toJson().toString().toByteArray())
+                    colors += x.files
+                }
             }
             c.colorRules.values.forEach { r -> r.file?.let(colors::add) }
             colors.forEach { id -> File(Store.colorsDir, "$id.png").takeIf { it.isFile }?.let { put("colors/$id.png", it.readBytes()) } }
@@ -106,6 +114,7 @@ object Backup {
         var config: Config? = null
         var uiJson: JSONObject? = null
         val libraries = HashMap<String, List<LibIcon>>()
+        val extras = HashMap<String, PackExtras>()
         val masks = HashMap<String, ByteArray>()
         val colors = HashMap<String, ByteArray>()
         val sources = HashMap<String, ByteArray>()
@@ -129,6 +138,7 @@ object Backup {
                     CONFIG -> CONFIG_MAX
                     UI -> UI_MAX
                     "libraries" -> LIBRARY_MAX
+                    "packs" -> EXTRAS_MAX
                     else -> MAX_ENTRY
                 }
                 val bytes = read(z, max) ?: if (kind == UI) {
@@ -150,6 +160,10 @@ object Backup {
                             if ((o.optJSONArray("icons")?.length() ?: 0) > Config.MAX_LIBRARY_ICONS) throw TooLargeException(name)
                             libraries[id] = Config.libIconsFromJson(o)
                         }
+                    }
+                    "packs" -> {
+                        val id = name.removePrefix("libraries/").removeSuffix(".pack")
+                        if (Config.isLibraryId(id)) runCatching { PackExtras.fromJson(JSONObject(String(bytes, Charsets.UTF_8))) }.getOrNull()?.let { extras[id] = it }
                     }
                     "icons" -> {
                         val id = name.removePrefix("icons/").removeSuffix(".png")
@@ -233,6 +247,7 @@ object Backup {
             rules[target] = r.copy(arg = arg, origin = r.origin?.let { o -> o.copy(src = id(o.src)) })
         }
         libraries.forEach { (lib, icons) -> Store.writeLibrary(lib, icons.mapNotNull { i -> id(i.file)?.let { i.copy(file = it) } }) }
+        libraries.keys.forEach { lib -> Store.writePackExtras(lib, extras[lib]?.mapFiles(::id)) }
         val kept = c.libraries.filter { it.id in libraries }.map { it.copy(cover = id(it.cover)) }
         val colorRules = LinkedHashMap<String, ColorRule>()
         c.colorRules.forEach { (target, r) ->
@@ -259,6 +274,7 @@ object Backup {
         name == CONFIG -> CONFIG
         name == UI -> UI
         name.startsWith("libraries/") && name.endsWith(".json") -> "libraries"
+        name.startsWith("libraries/") && name.endsWith(".pack") -> "packs"
         name.startsWith("icons/") && name.endsWith(".png") -> "icons"
         name.startsWith("colors/") && name.endsWith(".png") -> "colors"
         name.startsWith("sources/") && name.endsWith(".png") -> "sources"

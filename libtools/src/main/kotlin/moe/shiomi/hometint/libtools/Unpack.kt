@@ -39,7 +39,9 @@ object Unpack {
             if (!e.name.startsWith(lib.base) || e.name == lib.base + LibraryZip.INFO) continue
             val path = Safe.zipPath(e.name.removePrefix(lib.base)) ?: continue
             val file = path.substringAfterLast('/')
-            if (path.contains("__MACOSX") || file.startsWith(".")) continue
+            // (An icon pack's calendars and fallback start with "." too, §2.4: kept.)
+            val extra = LibraryZip.kind(path, lib.described).let { it == LibraryZip.Kind.DAY || it == LibraryZip.Kind.FALLBACK }
+            if (path.contains("__MACOSX") || (file.startsWith(".") && !extra)) continue
             write(path, e.read())
             files++
         }

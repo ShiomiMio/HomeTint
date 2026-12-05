@@ -90,6 +90,52 @@ class LibtoolsTest {
         assertEquals(LibraryZip.INFO, names(out).first())
     }
 
+    /** An icon pack's calendars, fallback and entry points (LIBRARY_FORMAT §2.4, §2.5) go through check, pack and unpack. */
+    @Test
+    fun iconPackExtrasArePackedAndUnpacked() {
+        val icon = opaque()
+        val days = (1..31).map { "com.a/.icon_$it.png" to opaque(64 + it, 60) }.toTypedArray()
+        val dir = folder(
+            info("""{"format":2,"name":"T","fallback":{"scale":0.75}}"""),
+            "com.a/icon.png" to icon, "com.b/icon.png" to icon, *days,
+            ".iconback_1.png" to opaque(), ".iconmask.png" to shape(), ".DS_Store" to byteArrayOf(1),
+            LibraryZip.ENTRY_POINTS to """{"com.x":["com.x.Main"],"bad":["y"]}""".toByteArray(),
+        )
+        val c = Check(Library.open(dir)).run()
+        assertEquals(1, c.calendars)
+        assertEquals(2, c.fallbackPictures)
+        assertEquals(1, c.entryPoints)
+        assertTrue(c.findings.any { it.code == "entry_points" })
+        val (_, out) = packed(dir)
+        val n = names(out)
+        assertTrue(n.toString(), n.containsAll(listOf(LibraryZip.ENTRY_POINTS, ".iconback_1.png", ".iconmask.png", "com.a/.icon_31.png")))
+        assertFalse(".DS_Store" in n)
+        // Day icons are made square, as colour icons are.
+        image(out, "com.a/.icon_31.png").let { assertEquals(it.width, it.height) }
+        val ep = ZipFile(out).use { z -> LibraryZip.entryPoints(z.getInputStream(z.getEntry(LibraryZip.ENTRY_POINTS)).readBytes()) }
+        assertEquals(mapOf("com.x" to listOf("com.x.Main")), ep)
+        // (com.b becomes an alias of com.a; the calendar stays com.a's own files.)
+        assertEquals(mapOf("com.b" to "com.a"), infoOf(out)["aliases"])
+        assertEquals(mapOf("scale" to 0.75), infoOf(out)["fallback"])
+        val back = File(tmp.root, "back-extras")
+        Unpack.run(Library.open(out), back, expandAliases = false, force = false)
+        assertTrue(File(back, "com.a/.icon_1.png").isFile)
+        assertTrue(File(back, ".iconmask.png").isFile)
+        assertTrue(File(back, LibraryZip.ENTRY_POINTS).isFile)
+    }
+
+    @Test
+    fun aCalendarMissingADayIsAWarning() {
+        val dir = folder(
+            info("""{"format":2,"name":"T","fallback":{"scale":5}}"""), "com.a/icon.png" to opaque(),
+            *(1..30).map { "com.a/.icon_$it.png" to opaque() }.toTypedArray(), *(1..31).map { "com.z/.icon_$it.png" to opaque() }.toTypedArray(),
+        )
+        val c = Check(Library.open(dir)).run()
+        val codes = c.findings.map { it.code }
+        for (code in listOf("calendar_days", "fallback", "calendar_icon", "fallback_files")) assertTrue("$code in $codes", code in codes)
+        assertEquals(1, c.calendars)
+    }
+
     @Test
     fun packLeavesExistingAliasesAndTheirAppsAlone() {
         val a = shape(seed = 1)

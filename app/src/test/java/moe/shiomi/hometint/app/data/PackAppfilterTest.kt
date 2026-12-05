@@ -39,6 +39,23 @@ class PackAppfilterTest {
         assertEquals(0x03, bytes[0].toInt())
     }
 
+    /** What the pack draws for apps it has no icon for comes first, as ADW packs write it; its scale never an exponent. */
+    @Test
+    fun fallbackBeforeItems() {
+        val fb = IconPackBuild.PackFallback(listOf("ht_fb_back_1", "ht_fb_back_2"), "ht_fb_mask", null, 0.8f)
+        val tree = IconPackBuild.appfilterTree(listOf(Triple("com.a/com.a.Main", "ht_a_com_a", "A")), emptyList(), ids::getValue, fb)
+        val text = tree.toText(names).replace(Regex("""\s+"""), " ")
+        assertTrue(text, text.contains("<iconback img1=\"ht_fb_back_1\" img2=\"ht_fb_back_2\" />"))
+        assertTrue(text, text.contains("<iconmask img1=\"ht_fb_mask\" />"))
+        assertTrue(text, !text.contains("iconupon"))
+        // (A string, as aapt2 keeps it: "\" so it isn't compiled to a number.)
+        assertTrue(text, text.indexOf("<scale factor=\"0.\\8\" />") in 0 until text.indexOf("<item"))
+        assertEquals("0.75", IconPackBuild.PackFallback(emptyList(), "m", null, 0.75f).factor)
+        assertEquals("1", IconPackBuild.PackFallback(emptyList(), "m", null, 1f).factor)
+        assertEquals("0.0001", IconPackBuild.PackFallback(emptyList(), "m", null, 0.0001f).factor)
+        assertEquals("0.3333", IconPackBuild.PackFallback(emptyList(), "m", null, 1f / 3).factor)
+    }
+
     /** The attribute's name is the one the template reads (iconpack/…/Pack.java, DRAWABLE_ID). */
     @Test
     fun theTemplateReadsTheSameAttribute() {

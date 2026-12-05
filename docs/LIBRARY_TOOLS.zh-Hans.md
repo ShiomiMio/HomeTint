@@ -191,6 +191,8 @@ hometint-libtools pack 海盐图标
 
 以一个 14372 个图标的图标库实测：图片共 57.4 MB，打包后的压缩包为 30.0 MB，其中 4152 个应用自动写成了别名，用时约 40 秒。
 
+只有由图标库生成的图标包才会用到的文件（[格式规范 §2.4、§2.5](LIBRARY_FORMAT.zh-Hans.md#24-图标包附加内容日历和后备样式)）也会放入压缩包：日期图标像彩色图标一样缩小、补成正方形，后备样式的图片原样保留，入口文件重新写入，去掉 HomeTint 不会读取的条目。
+
 `pack` 不会做的事：
 
 - 不会修改 WebP 图片，它们原样放入压缩包。
@@ -254,7 +256,7 @@ com.tencent.mm.lite/icon.png          同一张图片的副本
 hometint-libtools unpack 海盐图标.zip
 ```
 
-把压缩包解到同名文件夹，信息文件重新排版为每行一个字段，方便编辑。改完后用 `pack` 重新打包。
+把压缩包解到同名文件夹，信息文件重新排版为每行一个字段，方便编辑。日期图标、后备样式的图片和入口文件也会一并解出。改完后用 `pack` 重新打包。
 
 | 选项 | 说明 |
 |---|---|
@@ -303,7 +305,7 @@ jobs:
 | `ok` | 是否通过（与退出码一致） |
 | `errors`、`warnings`、`notes` | 各级结果的数量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages` |
+| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages`、`calendars`（完整的日历数）、`fallbackPictures`、`entryPoints`（读取到的 Activity 名称数） |
 | `findings` | 每条结果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能为 `null`）、`message` |
 | `apps` | 覆盖的应用列表（仅在加 `--list` 时） |
 
@@ -352,6 +354,10 @@ jobs:
 | `alias_chain` | 别名的右边本身也是别名，这一条不起作用 | 右边改为有图片的应用 |
 | `alias_target` | 别名的右边在压缩包中没有图片，这一条不起作用 | 同上 |
 | `alias_own` | 一个应用既是别名，又有自己的图片 | 保留其中一种 |
+| `calendar_days` | 某个日历没有全部 31 个日期图标，因此一个都不会使用 | 补上缺少的日期（`.icon_1.png` 到 `.icon_31.png`） |
+| `fallback` | `fallback` 不是对象，或其中的 `scale` 不是 0.01 到 2 之间的数字；按 1 处理 | 改为 `"fallback": {"scale": 0.8}` 这样的写法 |
+| `entry_points` | 入口文件不会被读取（没有信息文件，或不是 JSON 对象），或其中部分条目被忽略 | 按 `"包名": ["完整 Activity 类名"]` 的格式编写，放在信息文件旁边 |
+| `entry_points_size` | 入口文件超过 4 MB，不会被读取 | 只保留图标库需要的包名 |
 
 ### 提示
 
@@ -369,6 +375,8 @@ jobs:
 | `png16` | 每通道 16 位的 PNG，读取时按 8 位处理（`pack` 会转换） |
 | `mono_size`、`color_size` | 图片大于 HomeTint 保存的尺寸（`pack` 会提前缩小） |
 | `color_square` | 彩色图标不是正方形，HomeTint 会居中放到透明的正方形上（`pack` 会提前处理） |
+| `calendar_icon` | 图标库中没有彩色图标的应用带有日历：只有该应用的彩色图标来自这个图标库时，才会使用它的日期图标 |
+| `fallback_files` | 写了 `fallback`，但没有后备样式的图片（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`），因此不起作用 |
 
 ## 常见问题
 

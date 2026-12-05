@@ -38,6 +38,8 @@ data class LibraryInfo(
     val translations: Map<String, LocalText> = emptyMap(),
     /** App -> the app whose folder it uses ("aliases"). */
     val aliases: Map<String, String> = emptyMap(),
+    /** The size of the app's own icon in the fallback ("fallback": {"scale"}, §4.5); 1 when not given. */
+    val fallbackScale: Float = 1f,
     /** The zip has an info file that is not valid JSON: its files are read by their locations anyway (§2; the preview says so). */
     val broken: Boolean = false,
 ) {
@@ -74,6 +76,8 @@ data class LibraryInfo(
                 shape = if (o.str("shape") == "system") "system" else "keep",
                 translations = translations(o.obj("translations")),
                 aliases = aliases,
+                fallbackScale = ((o.obj("fallback")?.get("scale") as? Number)?.toFloat())
+                    ?.takeIf { it >= LibraryZip.MIN_FALLBACK_SCALE && it <= LibraryZip.MAX_FALLBACK_SCALE } ?: 1f,
             )
         }
 
@@ -137,6 +141,15 @@ object Versions {
  */
 object LibraryZip {
     const val INFO = "hometint-library.json"
+    /** The apps' entry points (§2.5): package -> full activity class names. */
+    const val ENTRY_POINTS = "hometint-entry-points.json"
+    const val MAX_ENTRY_POINTS_BYTES = 4 shl 20
+    const val MAX_ENTRY_POINTS = 60_000
+    /** Days a calendar has an icon for (§2.4: launchers add the day of the month to the pack's prefix). */
+    const val DAYS = 31
+    const val MAX_BACKS = 32
+    const val MIN_FALLBACK_SCALE = 0.01f
+    const val MAX_FALLBACK_SCALE = 2f
     const val FORMAT = 2
     const val MAX_ENTRIES = 20_000
     const val MAX_ENTRY_BYTES = 2 shl 20
@@ -155,12 +168,16 @@ object LibraryZip {
     /** Widget-size variants of the redraw layout, e.g. icon_1x2.png. */
     private val SIZE_VARIANT = Regex("_\\d+x\\d+")
 
-    enum class Kind { MONO, COLOR, COVER }
+    /**
+     * What an image is: a Monet icon, a colour icon, the cover, a colour icon of a calendar for one day ([DAY], §2.4) or
+     * a picture of the fallback ([FALLBACK], §2.4). Only the first three are icons.
+     */
+    enum class Kind { MONO, COLOR, COVER, DAY, FALLBACK }
 
     /** One image of a library: its name in the zip ([raw], to read it), its path from the library's top, its kind. */
     data class Item(val raw: String, val path: String, val kind: Kind)
 
-    class Scan(val base: String, val info: LibraryInfo, val items: List<Item>)
+    class Scan(val base: String, val info: LibraryInfo, val items: List<Item>, val entryPoints: Map<String, List<String>> = emptyMap())
 
     /** Thrown for an archive naming one entry twice (also as "a\b" and "a/b"): two readers could each take another one. */
     class DuplicateEntryException : Safe.UnsafeZipException("zip entry named twice")
@@ -179,6 +196,8 @@ object LibraryZip {
         val info = if (infoEntry == null) LibraryInfo.PLAIN
         else zip.getInputStream(infoEntry).use { readLimited(it, MAX_INFO_BYTES) }?.let(LibraryInfo::parse) ?: LibraryInfo.BROKEN
         val described = infoEntry != null
+        val entryPoints = entries[base + ENTRY_POINTS]?.takeIf { described && !it.isDirectory }
+            ?.let { e -> zip.getInputStream(e).use { readLimited(it, MAX_ENTRY_POINTS_BYTES) } }?.let(::entryPoints).orEmpty()
         val items = ArrayList<Item>()
         var images = 0
         for ((name, e) in entries) {
@@ -190,7 +209,86 @@ object LibraryZip {
             if (e.size > MAX_ENTRY_BYTES || !usable(e)) continue
             items += Item(e.name, path, kind)
         }
-        return Scan(base, info, items)
+        return Scan(base, info, items, entryPoints)
+    }
+
+    /**
+     * An entry points file (§2.5) as read: valid package names with the full activity class names listed for them,
+     * duplicates and invalid ones left out, at most [MAX_ENTRY_POINTS] in all; empty when it isn't a JSON object.
+     */
+    fun entryPoints(bytes: ByteArray): Map<String, List<String>> {
+        val o = Json.obj(bytes) ?: return emptyMap()
+        val out = LinkedHashMap<String, List<String>>()
+        var n = 0
+        for ((pkg, v) in o) {
+            if (n >= MAX_ENTRY_POINTS) break
+            if (!Safe.isPackage(pkg) || pkg in out) continue
+            val acts = LinkedHashSet<String>()
+            for (a in (v as? List<*>).orEmpty()) {
+                if (n >= MAX_ENTRY_POINTS) break
+                val act = a as? String ?: continue
+                if (Safe.target("$pkg/$act") == "$pkg/$act" && acts.add(act)) n++
+            }
+            if (acts.isNotEmpty()) out[pkg] = acts.toList()
+        }
+        return out
+    }
+
+    /** [entryPoints] as an entry points file writes them. */
+    fun entryPointsJson(entryPoints: Map<String, List<String>>): String = Json.write(entryPoints)
+
+    /** A calendar's day icons (§2.4): the app's target and its 31 images, day 1 first. */
+    class Calendar(val target: String, val days: List<Item>)
+
+    /** [scan]'s calendars: an app's day icons, those with all [DAYS] days. */
+    fun calendars(scan: Scan): List<Calendar> {
+        val byTarget = LinkedHashMap<String, Array<Item?>>()
+        for (item in scan.items) {
+            if (item.kind != Kind.DAY) continue
+            val (t, day) = dayOf(item.path) ?: continue
+            byTarget.getOrPut(t) { arrayOfNulls(DAYS) }[day - 1] = item
+        }
+        return byTarget.mapNotNull { (t, days) -> if (days.all { it != null }) Calendar(t, days.map { it!! }) else null }
+    }
+
+    /** The fallback's pictures (§2.4): back plates in their numbers' order, the mask and the picture on top. */
+    class Fallback(val backs: List<Item>, val mask: Item?, val upon: Item?) {
+        val isEmpty: Boolean get() = backs.isEmpty() && mask == null && upon == null
+    }
+
+    /** [scan]'s fallback pictures; null when it has none. */
+    fun fallback(scan: Scan): Fallback? {
+        val backs = java.util.TreeMap<Int, Item>()
+        var mask: Item? = null
+        var upon: Item? = null
+        for (item in scan.items) {
+            if (item.kind != Kind.FALLBACK) continue
+            when (val part = fallbackPart(item.path) ?: continue) {
+                "mask" -> if (mask == null) mask = item
+                "upon" -> if (upon == null) upon = item
+                else -> backs.putIfAbsent(part.removePrefix("back_").toInt(), item)
+            }
+        }
+        return Fallback(backs.values.toList(), mask, upon).takeIf { !it.isEmpty }
+    }
+
+    private val FALLBACK_STEM = Regex("^\\.icon(back_([1-9]|[12][0-9]|3[0-2])|mask|upon)$")
+    private val DAY_STEM = Regex("^\\.(?:(.+)_)?icon_([1-9]|[12][0-9]|3[01])$")
+
+    /** Which fallback picture [path] is ("back_<n>", "mask", "upon": "<top>/.iconback_<n>.png" and so on); null for any other path. */
+    fun fallbackPart(path: String): String? {
+        if ('/' in path) return null
+        return FALLBACK_STEM.find(path.substringBeforeLast('.'))?.groupValues?.get(1)
+    }
+
+    /** The app and day of a calendar's day icon ("<package>/.icon_<day>.png", "<package>/.<Activity>_icon_<day>.png"). */
+    fun dayOf(path: String): Pair<String, Int>? {
+        val parts = path.split('/').filter { it.isNotEmpty() }
+        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        val m = DAY_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
+        val act = m.groupValues[1]
+        val t = if (act.isEmpty()) parts[0] else Safe.target("${parts[0]}/$act")?.takeIf { it == "${parts[0]}/$act" } ?: return null
+        return t to m.groupValues[2].toInt()
     }
 
     /**
@@ -215,7 +313,7 @@ object LibraryZip {
     fun appOf(item: Item, dialer: (String) -> String? = { null }): String? = when (item.kind) {
         Kind.COLOR -> colorTarget(item.path)
         Kind.MONO -> monoTarget(item.path, dialer)
-        Kind.COVER -> null
+        Kind.COVER, Kind.DAY, Kind.FALLBACK -> null
     }
 
     /**
@@ -316,9 +414,16 @@ object LibraryZip {
      */
     fun kind(path: String, described: Boolean): Kind? {
         val file = path.substringAfterLast('/')
-        if (path.contains("__MACOSX") || file.startsWith(".")) return null
+        if (path.contains("__MACOSX")) return null
         val lower = file.lowercase()
         if (!lower.endsWith(".png") && !lower.endsWith(".webp")) return null
+        // Files starting with "." are ignored, but for the icon pack extras (§2.4), which older versions ignore.
+        if (file.startsWith(".")) return when {
+            !described -> null
+            fallbackPart(path) != null -> Kind.FALLBACK
+            dayOf(path) != null -> Kind.DAY
+            else -> null
+        }
         if (SIZE_VARIANT.containsMatchIn(file.substringBeforeLast('.'))) return null
         if (described && (path == "cover.png" || path == "cover.webp")) return Kind.COVER
         return if (described && colorTarget(path) != null) Kind.COLOR else Kind.MONO

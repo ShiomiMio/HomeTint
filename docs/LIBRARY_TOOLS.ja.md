@@ -187,6 +187,8 @@ Wrote D:\icons\SeaSalt.zip in 0.3 s
 
 14372 個のアイコンを含むアイコンライブラリで実測したところ、画像は合計 57.4 MB、パック後の zip は 30.0 MB で、そのうち 4152 個のアプリが自動でエイリアスとして書き込まれ、所要時間は約 40 秒でした。
 
+アイコンライブラリから作ったアイコンパックだけが使うファイル（[フォーマット仕様 §2.4、§2.5](LIBRARY_FORMAT.ja.md#24-アイコンパックの追加要素カレンダーとフォールバック)）も zip に入れます。日付アイコンはカラーアイコンと同じように縮小して正方形に補い、フォールバックの画像はそのまま残し、エントリファイルは HomeTint が読み取らない項目を除いて書き直します。
+
 `pack` が行わないこと：
 
 - WebP 画像は変更しません。そのまま zip に入れます。
@@ -248,7 +250,7 @@ com.tencent.mm.lite/icon.png          同じ画像のコピー
 hometint-libtools unpack SeaSalt.zip
 ```
 
-zip を同じ名前のフォルダに展開し、情報ファイルを 1 行に 1 フィールドの形に整形し直して、編集しやすくします。編集が終わったら `pack` でもう一度パックします。
+zip を同じ名前のフォルダに展開し、情報ファイルを 1 行に 1 フィールドの形に整形し直して、編集しやすくします。日付アイコン、フォールバックの画像、エントリファイルも展開されます。編集が終わったら `pack` でもう一度パックします。
 
 | オプション | 説明 |
 |---|---|
@@ -296,7 +298,7 @@ jobs:
 | `ok` | 合格したかどうか（終了コードと一致） |
 | `errors`、`warnings`、`notes` | 各レベルの結果の件数 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages` |
+| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages`、`calendars`（完全なカレンダーの数）、`fallbackPictures`、`entryPoints`（読み取った Activity 名の数） |
 | `findings` | 各結果：`level`（`error` / `warning` / `note`）、`code`、`path`（`null` の場合あり）、`message` |
 | `apps` | カバーするアプリの一覧（`--list` を付けた場合のみ） |
 
@@ -345,6 +347,10 @@ jobs:
 | `alias_chain` | エイリアスの右側自体もエイリアスで、このエイリアスは機能しません | 右側を画像のあるアプリに変えます |
 | `alias_target` | エイリアスの右側のアプリに zip 内の画像がなく、このエイリアスは機能しません | 同上 |
 | `alias_own` | あるアプリがエイリアスであり、かつ自分の画像も持っています | どちらか一方を残します |
+| `calendar_days` | カレンダーに 31 日分の日付アイコンがそろっておらず、どれも使われません | 足りない日を追加します（`.icon_1.png` から `.icon_31.png` まで） |
+| `fallback` | `fallback` がオブジェクトではないか、その `scale` が 0.01〜2 の数値ではありません。1 として扱われます | `"fallback": {"scale": 0.8}` のような書き方に変えます |
+| `entry_points` | エントリファイルが読み取られない（情報ファイルがない、または JSON オブジェクトではない）か、その一部の項目が無視されます | 情報ファイルと同じ場所に `"パッケージ名": ["完全な Activity クラス名"]` の形で書きます |
+| `entry_points_size` | エントリファイルが 4 MB を超えており、読み取られません | アイコンライブラリに必要なパッケージだけを残します |
 
 ### 注記
 
@@ -362,6 +368,8 @@ jobs:
 | `png16` | 1 チャンネルあたり 16 ビットの PNG で、読み取り時は 8 ビットとして扱われます（`pack` が変換します） |
 | `mono_size`、`color_size` | 画像が HomeTint の保存するサイズより大きくなっています（`pack` が事前に縮小します） |
 | `color_square` | カラーアイコンが正方形ではありません。HomeTint は透明な正方形の中央に配置します（`pack` が事前に処理します） |
+| `calendar_icon` | アイコンライブラリにカラーアイコンのないアプリのカレンダーです。その日付アイコンは、そのアプリのカラーアイコンがこのアイコンライブラリのものである場合にだけ使われます |
+| `fallback_files` | `fallback` が書かれていますが、フォールバックの画像（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`）がないため、機能しません |
 
 ## よくある質問
 

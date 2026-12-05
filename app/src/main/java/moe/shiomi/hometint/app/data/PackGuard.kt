@@ -201,8 +201,14 @@ object PackGuard {
     private const val VALUE = "(?:[^\"<>&\\p{Cntrl}]|&(?:amp|lt|gt|quot|apos);)*"
     private val ITEM = Regex("^    <item component=\"ComponentInfo\\{$VALUE\\}\" drawable=\"[A-Za-z0-9_]{1,200}\" name=\"$VALUE\" />$")
     private val CALENDAR = Regex("^    <calendar component=\"ComponentInfo\\{$VALUE\\}\" prefix=\"[A-Za-z0-9_]{1,200}\" />$")
+    /** What a colour pack draws for apps it has no icon for (IconPackBuild.fallbackText): its own drawables and a scale. */
+    private val FALLBACK = listOf(
+        Regex("^    <iconback( img([1-9]|[12][0-9]|3[0-2])=\"ht_[a-z0-9_]{1,160}\"){1,32} />$"),
+        Regex("^    <icon(mask|upon) img1=\"ht_[a-z0-9_]{1,160}\" />$"),
+        Regex("^    <scale factor=\"[0-9](\\.[0-9]{1,8})?\" />$"),
+    )
 
-    /** The text icon map: its header, then item and calendar lines only, then its end; nothing else in between. */
+    /** The text icon map: its header, then item, calendar and fallback lines only, then its end; nothing else in between. */
     internal fun checkAppfilter(bytes: ByteArray) {
         if (bytes.size > MAX_ENTRY) refuse("assets/appfilter.xml too large")
         val text = String(bytes, Charsets.UTF_8)
@@ -212,7 +218,7 @@ object PackGuard {
             lines[lines.size - 2] != "</resources>" || lines.last().isNotEmpty()
         ) refuse("assets/appfilter.xml is not HomeTint's")
         for (line in lines.subList(2, lines.size - 2)) {
-            if (!ITEM.matches(line) && !CALENDAR.matches(line)) refuse("assets/appfilter.xml has a line HomeTint doesn't write")
+            if (!ITEM.matches(line) && !CALENDAR.matches(line) && FALLBACK.none { it.matches(line) }) refuse("assets/appfilter.xml has a line HomeTint doesn't write")
         }
     }
 

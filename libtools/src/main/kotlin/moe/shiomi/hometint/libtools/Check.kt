@@ -33,6 +33,11 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     /** Apps whose icons are byte-for-byte the same as an earlier app's: `pack` writes them as aliases. */
     var dedupable = 0
     var oversized = 0
+    /** An icon pack's extras (§2.4, §2.5): complete calendars, the fallback's pictures, entry points read. */
+    var calendars = 0
+    var fallbackPictures = 0
+    var entryPoints = 0
+    private val days = LinkedHashMap<String, MutableSet<Int>>()
 
     val errors get() = findings.count { it.level == Level.ERROR }
     val warnings get() = findings.count { it.level == Level.WARNING }
@@ -46,6 +51,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         info()
         images()
         aliases()
+        extras()
         return this
     }
 
@@ -130,7 +136,16 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 if (o.size > LibraryZip.MAX_ALIASES) warn("aliases", LibraryZip.INFO, "more than ${LibraryZip.MAX_ALIASES} aliases: the rest are ignored", "别名超过 ${LibraryZip.MAX_ALIASES} 条：多出的会被忽略")
             }
         }
-        val known = setOf("format", "name", "id", "author", "description", "version", "license", "homepage", "shape", "translations", "aliases", "app", "app_version")
+        val fallback = json["fallback"]
+        if (fallback != null) {
+            val scale = fallback.asObject()?.get("scale")
+            when {
+                fallback.asObject() == null -> warn("fallback", LibraryZip.INFO, "\"fallback\" must be an object: ignored", "\"fallback\" 必须是对象：会被忽略")
+                scale != null && (scale !is Number || scale.toFloat() < LibraryZip.MIN_FALLBACK_SCALE || scale.toFloat() > LibraryZip.MAX_FALLBACK_SCALE) ->
+                    warn("fallback", LibraryZip.INFO, "\"fallback\": \"scale\" is a number from 0.01 to 2: read as 1", "\"fallback\"：\"scale\" 必须是 0.01 到 2 之间的数字：会按 1 处理")
+            }
+        }
+        val known = setOf("format", "name", "id", "author", "description", "version", "license", "homepage", "shape", "translations", "aliases", "fallback", "app", "app_version")
         for (k in json.keys) if (k !in known && !k.startsWith("x-"))
             note("unknown_field", LibraryZip.INFO, "\"$k\" is not a known field (ignored). Own fields are best named \"x-…\" so a future field can't clash", "\"$k\" 不是已知字段（会被忽略）。自用的字段建议以 \"x-\" 开头，以免与将来的字段重名")
     }
@@ -218,6 +233,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     }
                     LibraryZip.target(item)?.let { keys.getOrPut(it) { arrayOfNulls(2) }[1] = Pictures.sha256(bytes) }
                 }
+                LibraryZip.Kind.DAY -> {
+                    if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
+                    val (t, day) = LibraryZip.dayOf(img.path) ?: continue
+                    days.getOrPut(t) { java.util.TreeSet() } += day
+                }
+                LibraryZip.Kind.FALLBACK -> fallbackPictures++
             }
         }
         val firsts = HashSet<String>()
@@ -239,6 +260,47 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         val scan = LibraryZip.Scan(lib.base, lib.info, lib.images.map { it.item })
         aliasAdded = LibraryZip.aliasCount(scan)
         if (aliasAdded > LibraryZip.MAX_ALIASED) error("alias_count", LibraryZip.INFO, "aliases add $aliasAdded icons, over ${LibraryZip.MAX_ALIASED}: HomeTint and the community server refuse the zip", "别名一共添加 $aliasAdded 个图标，超过 ${LibraryZip.MAX_ALIASED}：HomeTint 和社区服务器都会拒绝这个压缩包")
+    }
+
+    /** An icon pack's extras (§2.4, §2.5): calendars with every day, the fallback, the entry points file. */
+    private fun extras() {
+        for ((t, d) in days) {
+            val path = (if ('/' in t) t.substringBefore('/') + "/." + t.substringAfter('/') + "_icon_" else "$t/.icon_") + "<day>.png"
+            when {
+                d.size < LibraryZip.DAYS -> warn("calendar_days", path, "${d.size} of ${LibraryZip.DAYS} day icons for $t: a calendar needs all of them, so none is used",
+                    "$t 只有 ${d.size} / ${LibraryZip.DAYS} 张日期图标：日历需要全部 31 张，否则一张都不会使用")
+                else -> {
+                    calendars++
+                    val alias = lib.info.aliases[t]
+                    if (!colorByApp.containsKey(t) && (alias == null || !colorByApp.containsKey(alias)))
+                        note("calendar_icon", path, "$t has no colour icon in the library: its day icons are used only where its colour icon comes from this library",
+                            "图标库中没有 $t 的彩色图标：只有当它的彩色图标来自这个图标库时，日期图标才会被使用")
+                }
+            }
+        }
+        if (fallbackPictures == 0 && lib.infoJson?.get("fallback") != null)
+            note("fallback_files", LibraryZip.INFO, "\"fallback\" without .iconback_<n>.png, .iconmask.png or .iconupon.png does nothing",
+                "没有 .iconback_<n>.png、.iconmask.png 或 .iconupon.png 时，\"fallback\" 不起作用")
+        val e = lib.entryPoints ?: return
+        if (!lib.described) {
+            warn("entry_points", e.name, "without ${LibraryZip.INFO} this file is not read", "没有 ${LibraryZip.INFO} 时，这个文件不会被读取")
+            return
+        }
+        if (e.size > LibraryZip.MAX_ENTRY_POINTS_BYTES) {
+            warn("entry_points_size", e.name, "larger than 4 MB: not read", "超过 4 MB：不会被读取")
+            return
+        }
+        val bytes = e.read()
+        val json = moe.shiomi.hometint.format.Json.obj(bytes)
+        if (json == null) {
+            warn("entry_points", e.name, "not a JSON object: not read", "不是 JSON 对象：不会被读取")
+            return
+        }
+        val read = LibraryZip.entryPoints(bytes)
+        entryPoints = read.values.sumOf { it.size }
+        val given = json.values.sumOf { (it as? List<*>)?.size ?: 1 }
+        if (given > entryPoints) warn("entry_points", e.name, "${given - entryPoints} entries are not a package name with full Activity class names (or are listed twice): ignored",
+            "${given - entryPoints} 条不是“包名 → 完整 Activity 类名”的形式（或重复）：会被忽略")
     }
 
     /** Apps with any icon, aliases included. */

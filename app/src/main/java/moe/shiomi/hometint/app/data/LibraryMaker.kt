@@ -162,7 +162,9 @@ object LibraryMaker {
      * Lawnicons), else generated from it (the global generation mode), as an app page does with a pack icon. The apps on
      * this phone that the pack covers, or with [PackOptions.whole] every icon in it (matched by package, so apps
      * installed later are covered too). Colour icons of [apps] the pack has no icon for: their own icons as the pack draws
-     * such apps (its back plate and mask, [masked]), when it has that.
+     * such apps (its back plate and mask, [masked]), when it has that. Beside its icons the library keeps what icon packs
+     * made from it need of the pack ([PackExtras]): with colour icons, the pack's back plate, mask and picture on top and
+     * its calendars' day icons; every entry point the pack names for the packages it covers.
      */
     @WorkerThread
     internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Int) -> Unit): Made {
@@ -175,6 +177,14 @@ object LibraryMaker {
         val themed = if (o.direct && content.mono) IconPacks.themed(ctx, pack).reversed().associateBy { it.pkg } else emptyMap()
         val mode = Store.config.genMode
         val icons = ArrayList<LibIcon>()
+        // (For PackExtras: the packages covered, with the entry points of the apps here, and calendars' day icons.)
+        val covered = LinkedHashMap<String, MutableSet<String>>()
+        val calendars = LinkedHashMap<String, List<String>>()
+        val calendarIndex = if (content.color && contents.calendars.isNotEmpty()) IconPacks.Index(contents.calendars) else null
+        /** The colour files of the pack's day icons [prefix]1 to [prefix]31; null unless it has all of them. */
+        fun days(prefix: String): List<String>? = (1..PackExtras.DAYS).map { d ->
+            IconPacks.drawable(ctx, pack, prefix + d)?.let { draw(it, PACK_SIZE) }?.let { Store.saveColor(Store.png(it)) } ?: return null
+        }
         /** One app or activity: the pack's drawable as the colour icon, its glyph (or one generated from it) as the Monet icon. */
         fun make(target: String, label: String, item: IconPacks.Item?, useThemed: Boolean) {
             val full = item?.let { IconPacks.drawable(ctx, pack, it.drawable) }
@@ -188,16 +198,31 @@ object LibraryMaker {
             var n = 0
             for ((target, v) in todo) {
                 make(target, v.first, v.second, useThemed = '/' !in target)
+                covered.getOrPut(target.substringBefore('/')) { LinkedHashSet() }
                 if (++n % 25 == 0) progress(icons.size)
                 if (icons.size >= Config.MAX_LIBRARY_ICONS - 2) break
+            }
+            // Calendars: under the target their colour icon has (their entry point, else their package).
+            if (calendarIndex != null) {
+                val colored = icons.filter { it.color }.mapNotNullTo(HashSet()) { it.target }
+                for (cal in contents.calendars) {
+                    val t = cal.components.firstNotNullOfOrNull { packTarget(it) } ?: continue
+                    val key = t.takeIf { it in colored } ?: t.substringBefore('/').takeIf { it in colored } ?: continue
+                    if (key !in calendars) days(cal.drawable)?.let { calendars[key] = it }
+                }
             }
         } else {
             for ((n, e) in apps.withIndex()) {
                 val item = index.item(e.pkg, e.component.className)
                 val target = Apps.targetOf(e)
+                val before = icons.size
                 if (item != null || e.pkg in themed) make(target, e.label, item, useThemed = true)
                 if (item == null && fallback != null) {
                     masked(ctx, pack, fallback, e, PACK_SIZE)?.let { icons += LibIcon(e.label, Store.saveColor(Store.png(it)), target, color = true) }
+                }
+                if (icons.size > before) {
+                    covered.getOrPut(e.pkg) { LinkedHashSet() } += e.component.className
+                    calendarIndex?.item(e.pkg, e.component.className)?.let { cal -> if (target !in calendars) days(cal.drawable)?.let { calendars[target] = it } }
                 }
                 if (n % 10 == 0) progress(icons.size)
             }
@@ -205,7 +230,33 @@ object LibraryMaker {
         val versionCode = PackInfo.of(ctx, pack)?.versionCode ?: 0
         val source = LibSource(LibSource.PACK, pack, versionCode, content.mono, content.color, o.whole, o.direct)
         val installed = launcherActivities(ctx).keys
-        return Made(icons) { id, _ -> madeEntry(id, info, icons, source, installed) }
+        val extras = packExtras(ctx, pack, fallback, calendars, IconPacks.entryPoints(items), covered)
+        return Made(icons, extras = extras) { id, _ -> madeEntry(id, info, icons, source, installed) }
+    }
+
+    /**
+     * What a library converted from [pack] keeps of it (PackExtras): its [fallback]'s pictures drawn as colour files, the
+     * [calendars] made, and for each package [covered] the entry points the pack names ([entryPoints]) and those of its
+     * apps here; null when that is nothing.
+     */
+    private fun packExtras(
+        ctx: Context, pack: String, fallback: IconPacks.Fallback?, calendars: Map<String, List<String>>,
+        entryPoints: Map<String, List<String>>, covered: Map<String, Set<String>>,
+    ): PackExtras? {
+        fun file(name: String) = IconPacks.drawable(ctx, pack, name)?.let { draw(it, PACK_SIZE) }?.let { Store.saveColor(Store.png(it)) }
+        val f = fallback?.let { fb ->
+            PackExtras.Fallback(fb.backs.mapNotNull(::file), fb.mask?.let(::file), fb.upon?.let(::file), fb.scale)
+                .takeIf { it.backs.isNotEmpty() || it.mask != null || it.upon != null }
+        }
+        val components = LinkedHashMap<String, List<String>>()
+        var n = 0
+        for ((pkg, here) in covered) {
+            val all = (entryPoints[pkg].orEmpty() + here).distinct().take(PackExtras.MAX_COMPONENTS - n)
+            if (all.isNotEmpty()) components[pkg] = all
+            n += all.size
+            if (n >= PackExtras.MAX_COMPONENTS) break
+        }
+        return PackExtras(f, calendars, components).takeIf { !it.isEmpty }
     }
 
     /**

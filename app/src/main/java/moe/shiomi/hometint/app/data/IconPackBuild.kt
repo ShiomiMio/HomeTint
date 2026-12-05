@@ -135,6 +135,10 @@ internal object IconPackBuild {
         val apps = Apps.load(ctx, refresh = true)
         val installed = apps.mapTo(HashSet()) { it.pkg }
         val colors = Store.colorMap(c, installed)
+        // What libraries converted from icon packs keep of them (PackExtras), and which library gives each app its colour
+        // icon (as Store.colorMap picks it): for the pack's calendars, back plates and apps not on this phone.
+        val extras = c.libraries.filter { it.enabled }.mapNotNull { l -> Store.packExtras(l.id)?.let { l.id to it } }.toMap()
+        val colorOwners = colorOwners(c)
         val stamp = stamp(ctx, r.style, r.library)
         // The template: its resources (the dialog's theme, strings, MDC's own) under the pack's package, ids unchanged
         // (its code refers to them), and the pack's own added after them.
@@ -234,6 +238,18 @@ internal object IconPackBuild {
                 "ht_$name"
             }
         }
+        // Calendars whose colour icon comes from a library converted from an icon pack that had day icons for them
+        // (PackExtras.calendars): colour-icon target -> the prefix of their 31 drawables (launchers add the day).
+        val colorCalendars = HashMap<String, String>()
+        fun colorCalendar(t: String, drawable: String): String? {
+            colorCalendars[t]?.let { return it }
+            val days = colorOwners[t]?.let { extras[it] }?.calendars?.get(t) ?: return null
+            val prefix = "cal_" + drawable.removePrefix("ht_") + "_"
+            if (prefix.length + 2 > MAX_NAME) return null
+            val files = days.map { id -> File(Store.colorsDir, "$id.png").takeIf { it.isFile } ?: return null }
+            files.forEachIndexed { i, f -> png(prefix + (i + 1), f.readBytes(), 'c') }
+            return "ht_$prefix".also { colorCalendars[t] = it }
+        }
         // Each app's glyph, resolved and rendered on every core (the slow part: a drawable drawn and a PNG written per
         // app), in order; the resource table is filled in from them on this thread.
         val rendered: List<java.util.concurrent.Future<ByteArray?>> = if (r.style != Style.MONET) emptyList() else {
@@ -269,6 +285,11 @@ internal object IconPackBuild {
             }
             if (drawable != null) map += Triple(e.component, drawable, e.label)
             glyphOf?.let { themedIcons += Triple(e.component, glyph(it), e.label) }
+            // A colour icon from a library converted from an icon pack with day icons for this calendar: those too.
+            if (drawable != null && glyphOf == null) {
+                val t = if (colors[e.activityTarget] != null) e.activityTarget else e.pkg
+                colorCalendar(t, drawable)?.let { calendars += e.component to it }
+            }
             // A calendar with an icon per day whose Monet icon is its own: one per day too (launchers take
             // <calendar prefix> and add the day), so the pack shows the date as the app's own icon does.
             if (glyphOf != null && Resolver.dayIconsArray(ctx.packageManager, e.info) != 0) {
@@ -287,7 +308,40 @@ internal object IconPackBuild {
             }
             if (n % 10 == 0) progress(map.size)
         }
+        val mappedHere = map.size
+        // Apps not on this phone: the libraries' icons for them, under every entry point known for them (named in the
+        // library, or kept from the icon pack a library was converted from), so the pack covers them on other phones too.
+        // (An icon for a package alone, with no entry point known, can't be named in an icon map.)
+        val mapped = map.mapTo(HashSet()) { it.first }
+        for (o in outsideIcons(c, installed, r.style, extras)) {
+            val pkg = o.target.substringBefore('/')
+            val components = (if ('/' in o.target) listOf(o.target.substringAfter('/')) else o.entryPoints)
+                .map { ComponentName(pkg, it) }.filter { it !in mapped }
+            if (components.isEmpty()) continue
+            val bytes = File(if (o.color) Store.colorsDir else Store.iconsDir, "${o.file}.png").takeIf { it.isFile }?.readBytes() ?: continue
+            val mask = if (o.color || c.scale == 1f) bytes else scaledMask(ctx, bytes, c.scale) ?: continue
+            val name = drawableName(if (o.color) "c_" else "a_", o.target, usedNames)
+            drawableIds["ht_$name"] = if (o.color) png(name, bytes, 'c') else themed(name, mask)
+            for (cn in components) {
+                mapped += cn
+                map += Triple(cn, "ht_$name", o.name)
+                if (!o.color) themedIcons += Triple(cn, glyph(name), o.name)
+            }
+            if (o.color) colorCalendar(o.target, "ht_$name")?.let { prefix -> components.forEach { calendars += it to prefix } }
+            if (map.size % 50 == 0) progress(map.size)
+        }
         if (map.isEmpty()) throw Libraries.NoIconsException()
+        // What colour packs draw for apps they have no icon for: the back plate, mask and picture on top of the icon pack
+        // its library (else the first applied library that has them) was converted from.
+        val fallback = if (r.style != Style.COLOR) null else (r.library?.let { extras[it] } ?: c.libraries.firstNotNullOfOrNull { l ->
+            extras[l.id]?.takeIf { l.color > 0 && it.fallback != null }
+        })?.fallback?.let { f ->
+            fun file(id: String, name: String): String? = File(Store.colorsDir, "$id.png").takeIf { it.isFile }?.let { png(name, it.readBytes(), 'c'); "ht_$name" }
+            PackFallback(
+                f.backs.mapIndexedNotNull { i, id -> file(id, "fb_back_${i + 1}") }, f.mask?.let { file(it, "fb_mask") },
+                f.upon?.let { file(it, "fb_upon") }, f.scale,
+            ).takeIf { it.backs.isNotEmpty() || it.mask != null || it.upon != null }
+        }
 
         // The pack's own icon: four of its icons on the theme colour (glyphs tinted like the others, colour icons as they
         // are); HomeTint's glyph while it holds fewer than four.
@@ -391,6 +445,7 @@ internal object IconPackBuild {
             map.map { (cn, d, name) -> Triple("${cn.packageName}/${cn.className}", d, name) },
             calendars.map { (cn, prefix) -> "${cn.packageName}/${cn.className}" to prefix },
             drawableIds::getValue,
+            fallback,
         )
         // Every icon once, for launchers' "choose an icon" pickers (res/xml/drawable.xml, as icon-pack dashboards write it).
         val drawables = Axml.tree {
@@ -424,6 +479,7 @@ internal object IconPackBuild {
         }
         val text = buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+            fallback?.let { append(fallbackText(it)) }
             // (Class names may hold any character: escaped.)
             for ((cn, d, name) in map) append("    <item component=\"ComponentInfo{").append(xml(cn.packageName)).append('/').append(xml(cn.className))
                 .append("}\" drawable=\"").append(d).append("\" name=\"").append(xml(name.filterNot { it.isISOControl() })).append("\" />\n")
@@ -505,8 +561,8 @@ internal object IconPackBuild {
         val (key, cert) = PackKeys.signerFor(ctx, r) ?: error(ctx.getString(moe.shiomi.hometint.R.string.pack_key_missing))
         ApkWriter.sign(unsigned, signed, key, cert)
         unsigned.delete()
-        Log.i(TAG, "icon pack: ${map.size} icons from ${apps.size} apps built in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-        return signed to input.copy(icons = map.size, missing = apps.size - map.size, stamp = stamp, at = System.currentTimeMillis())
+        Log.i(TAG, "icon pack: ${map.size} icons (${map.size - mappedHere} for apps not here) from ${apps.size} apps built in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+        return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis())
     }
 
     private val DEX = Regex("classes\\d*\\.dex")
@@ -517,9 +573,17 @@ internal object IconPackBuild {
      * the pack's own page reads instead of looking thousands of names up; then the calendars ("package/class", prefix of
      * their day drawables). In the Android project export the id is written "@drawable/<name>".
      */
-    internal fun appfilterTree(items: List<Triple<String, String, String>>, calendars: List<Pair<String, String>>, idOf: (String) -> Int): Axml.Document =
+    internal fun appfilterTree(
+        items: List<Triple<String, String, String>>, calendars: List<Pair<String, String>>, idOf: (String) -> Int, fallback: PackFallback? = null,
+    ): Axml.Document =
         Axml.tree {
             element("resources") {
+                if (fallback != null) {
+                    if (fallback.backs.isNotEmpty()) element("iconback") { fallback.backs.forEachIndexed { i, d -> attr("img${i + 1}", d) } }
+                    fallback.mask?.let { d -> element("iconmask") { attr("img1", d) } }
+                    fallback.upon?.let { d -> element("iconupon") { attr("img1", d) } }
+                    element("scale") { attr("factor", fallback.factor) }
+                }
                 for ((component, d, name) in items) element("item") {
                     attr("component", "ComponentInfo{$component}")
                     attr("drawable", d)
@@ -535,6 +599,81 @@ internal object IconPackBuild {
 
     /** The icon map attribute with a drawable's id (the template's Pack.DRAWABLE_ID). */
     internal const val DRAWABLE_ID = "ht_drawable"
+
+    /** Longest name of the pack's own drawables after "ht_" (PackGuard's). */
+    private const val MAX_NAME = 160
+
+    /**
+     * What a colour pack draws for apps it has no icon for, as launchers read it from the icon map (ADW's iconback,
+     * iconmask, iconupon, scale): drawable names, and the app icon's [scale].
+     */
+    internal class PackFallback(val backs: List<String>, val mask: String?, val upon: String?, val scale: Float) {
+        /** [scale] as the icon map writes it ("0.8": at most 4 decimals, never an exponent). */
+        val factor: String get() = java.math.BigDecimal(scale.toString()).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+    }
+
+    /** [f]'s lines in the text icon map. */
+    internal fun fallbackText(f: PackFallback): String = buildString {
+        if (f.backs.isNotEmpty()) {
+            append("    <iconback")
+            f.backs.forEachIndexed { i, d -> append(" img").append(i + 1).append("=\"").append(d).append('"') }
+            append(" />\n")
+        }
+        f.mask?.let { append("    <iconmask img1=\"").append(it).append("\" />\n") }
+        f.upon?.let { append("    <iconupon img1=\"").append(it).append("\" />\n") }
+        append("    <scale factor=\"").append(f.factor).append("\" />\n")
+    }
+
+    /** For each app, the library its colour icon comes from, as Store.colorMap picks it (apps set one by one have none). */
+    private fun colorOwners(c: Config): Map<String, String> {
+        val out = HashMap<String, String>()
+        for (lib in c.libraries) {
+            if (!lib.enabled || lib.color == 0) continue
+            for (icon in Store.libraryIcons(lib.id)) {
+                if (!icon.color) continue
+                val t = icon.target ?: continue
+                if (t in c.colorRules || t.substringBefore('/') in c.colorRules) continue
+                out.putIfAbsent(t, lib.id)
+            }
+        }
+        return out
+    }
+
+    /** A library icon for an app not on this phone: its target, file, name, kind and the package's known [entryPoints]. */
+    private class Outside(val target: String, val file: String, val name: String, val color: Boolean, val entryPoints: List<String>)
+
+    /**
+     * The applied libraries' icons for apps not [installed], the first library giving an app its icon as for apps here:
+     * with [Style.MONET] Monet icons (when libraries are a source of them) and colour icons for apps without one, else
+     * colour icons; entry-point targets first (a package's icon then goes to its other entry points). A package's entry
+     * points come from the [extras] of the library its icon comes from, else of any library.
+     */
+    private fun outsideIcons(c: Config, installed: Set<String>, style: Style, extras: Map<String, PackExtras>): List<Outside> {
+        val anyEntryPoints = HashMap<String, List<String>>()
+        for (x in extras.values) for ((p, acts) in x.components) anyEntryPoints.putIfAbsent(p, acts)
+        val monoOn = style == Style.MONET && c.chain.any { it.stage == moe.shiomi.hometint.core.Rules.Stage.LIBRARY && it.enabled }
+        val mono = LinkedHashMap<String, Outside>()
+        val color = LinkedHashMap<String, Outside>()
+        for (lib in c.libraries) {
+            if (!lib.enabled) continue
+            val own = extras[lib.id]?.components.orEmpty()
+            for (icon in Store.libraryIcons(lib.id)) {
+                val t = icon.target ?: continue
+                val pkg = t.substringBefore('/')
+                if (pkg in installed) continue
+                val o = Outside(t, icon.file, icon.name.ifEmpty { pkg }, icon.color, own[pkg] ?: anyEntryPoints[pkg].orEmpty())
+                if (icon.color) color.putIfAbsent(t, o) else if (monoOn) mono.putIfAbsent(t, o)
+            }
+        }
+        val chosen = if (style == Style.MONET) mono.values + color.values.filter { it.target !in mono } else color.values.toList()
+        return chosen.sortedBy { '/' !in it.target }
+    }
+
+    /** Monet icon [mask] at glyph size [scale], as the resolver places a library's (an inset of (1 - scale) / 2). */
+    private fun scaledMask(ctx: Context, mask: ByteArray, scale: Float): ByteArray? = runCatching {
+        val b = android.graphics.BitmapFactory.decodeByteArray(mask, 0, mask.size) ?: return null
+        Glyphs.render(android.graphics.drawable.InsetDrawable(android.graphics.drawable.BitmapDrawable(ctx.resources, b), (1f - scale) / 2f))
+    }.getOrNull()
 
     /** [files]' pictures ([kinds]: path -> kind) through Store.smallest on every core (cached); one that fails as it was. */
     private fun shrink(files: MutableMap<String, ByteArray>, kinds: Map<String, Char>) {

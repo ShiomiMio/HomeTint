@@ -40,6 +40,10 @@ MyLibrary.zip
 | `<package>/icon.png` | The app's colour icon |
 | `<package>/<full activity class name>_monochrome.png` | The Monet icon of one entry point of the app |
 | `<package>/<full activity class name>_icon.png` | The colour icon of one entry point of the app |
+| `<package>/.icon_<day>.png` | The app's colour icon for one day of the month, 1 to 31 (calendars, section 2.4) |
+| `<package>/.<full activity class name>_icon_<day>.png` | The same for one entry point of the app |
+| `.iconback_<number>.png`, `.iconmask.png`, `.iconupon.png` (top level) | What icon packs made from the library draw for apps without an icon (section 2.4) |
+| `hometint-entry-points.json` (top level) | The apps' entry points (section 2.5) |
 | `cover.png` or `cover.webp` (top level) | The library's cover |
 | Any other `.png` / `.webp` file | A Monet icon not tied to any app; users can pick it by hand on an app's page |
 
@@ -48,7 +52,7 @@ MyLibrary.zip
   `icon.png` in the package folder.
 - Colour icons can only be in package folders; images anywhere else are always treated as Monet icons.
 - `_<number>x<number>` in a file name (for example `icon_2x2.png`) marks a widget size variant; such files are ignored.
-- Files starting with `.` and the `__MACOSX` folder are ignored.
+- Other files whose names start with `.`, and the `__MACOSX` folder, are ignored.
 
 ### 2.2 Top level
 
@@ -69,6 +73,45 @@ in it too), HomeTint treats that folder as the top level, with the same result.
 - Package names must be valid Android package names (at least two segments, each starting with a letter and containing
   only letters, digits and underscores).
 - Activity class names must be full Java class names (for example `com.example.app.MainActivity`).
+
+### 2.4 Icon pack extras: calendars and fallback
+
+An icon pack can hold more than an icon for each app. These files keep that in a library, so the icon packs HomeTint
+makes from it have it too; HomeTint writes them when it converts an icon pack into a library. Nothing else uses them:
+the library's icons work as before, and versions of HomeTint before 1.0.2 ignore the files (their names start with
+`.`).
+
+**Calendars.** `<package>/.icon_1.png` to `<package>/.icon_31.png` are the app's colour icon for each day of the month;
+launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
+the app's colour icon in an icon pack comes from this library, and follow the image requirements of colour icons.
+
+**Fallback.** What colour icon packs draw for an app they have no icon for:
+
+| File | Meaning |
+|---|---|
+| `.iconback_1.png` … `.iconback_32.png` | Back plates; each app gets one of them, always the same one |
+| `.iconmask.png` | Mask: its opaque parts are cut out of the app's own icon |
+| `.iconupon.png` | Drawn on top |
+
+The app's own icon is drawn at the size `fallback.scale` gives (section 4.5). At least one of the files is needed. In an
+icon pack they become its `iconback`, `iconmask`, `iconupon` and `scale`, as ADW icon packs write them, and launchers
+use them for apps the pack has no icon for. A pack made from all applied libraries takes the first one that has them.
+
+### 2.5 Entry points `hometint-entry-points.json`
+
+Icon packs name each icon by an app's entry point (activity), while libraries name it by package. For an app that is
+not on the phone a pack is made on, HomeTint finds its entry points here, so the pack covers that app too:
+
+```json
+{
+  "com.tencent.mm": ["com.tencent.mm.ui.LauncherUI"],
+  "com.android.contacts": ["com.android.contacts.activities.PeopleActivity", "com.android.dialer.DialtactsActivity"]
+}
+```
+
+- Keys are package names; values are lists of full activity class names (section 2.3). Invalid entries are ignored.
+- At most 4 MB and 60,000 entry points.
+- Apps on the phone don't need it: HomeTint reads their entry points from the system.
 
 ## 3. Image requirements
 
@@ -129,6 +172,7 @@ A JSON object encoded in UTF-8, at most 1 MB.
 | `shape` | Text | No | Suggested shape for colour icons: `keep` (keep the original shape, default) or `system` (crop to the system icon shape). Users can still change it when they apply the library |
 | `translations` | Object | No | Name and description in other languages; see 4.2 |
 | `aliases` | Object | No | Lets other apps use the same icons; see 4.3 |
+| `fallback` | Object | No | The size of the app's icon in the fallback; see 4.5 |
 
 - Control characters, and invisible characters that change text direction or hide text, are removed from text; runs of
   whitespace are merged; whatever exceeds the length limit is cut off.
@@ -193,6 +237,16 @@ A JSON object encoded in UTF-8, at most 1 MB.
   `license`, `homepage` and `shape` are under "Advanced options", and `id` is generated automatically; `translations`,
   `aliases` and a custom `id` are available only by editing the information file.
 
+### 4.5 `fallback`
+
+```json
+"fallback": { "scale": 0.75 }
+```
+
+- `scale`: the size of the app's own icon in the fallback of section 2.4, as a fraction of the icon, from 0.01 to 2;
+  1 when left out. Other values are ignored.
+- Without the fallback's files (section 2.4) the field does nothing.
+
 ## 5. Compatibility
 
 The format evolves by the following rules, so that newer and older versions can read each other's libraries:
@@ -203,8 +257,9 @@ The format evolves by the following rules, so that newer and older versions can 
    fields; one that doesn't know `aliases` gives the alias apps no icons, but no error occurs).
 3. **`format` is raised only when the meaning of an existing field must change.** A reader that meets a higher
    `format` reads as much as it can by the rules it knows, and does not refuse the import.
-4. **Image locations are written only the way section 2 describes.** There will be no image location that only newer
-   versions can find, and older versions will not mistake colour icons for Monet icons.
+4. **Icons are written only the way section 2 describes.** There will be no icon location that only newer versions can
+   find, and older versions will not mistake colour icons for Monet icons. Files that only icon packs made from the
+   library use (section 2.4) have names starting with `.`, which older versions ignore.
 5. **Zips without an information file can be imported.** They are read in the folder layout of System redraw; see
    section 7.
 
@@ -218,8 +273,8 @@ Icon libraries may come from anyone. When HomeTint imports one:
 - **It reads, never runs.** Nothing in the zip is run as code or a script, and nothing is written to a location the zip
   specifies. Icons are saved by their content in HomeTint's own folder.
 - **Sizes are limited.** The zip is at most 256 MB; at most 20,000 images are read, and aliases add at most 40,000
-  more; a single image is at most 2 MB uncompressed; the information file is at most 1 MB; images whose declared size
-  exceeds 4096 px are not decoded.
+  more; a single image is at most 2 MB uncompressed; the information file is at most 1 MB and the entry points file at
+  most 4 MB; images whose declared size exceeds 4096 px are not decoded.
 - **Paths that leave the zip are refused.** A zip containing a path that points outside it (starting with `/` or
   containing `..`) is refused as a whole, for icon libraries and backups alike.
 - **Names are checked.** Paths, package names and activity class names must follow the rules in section 2.3; other
