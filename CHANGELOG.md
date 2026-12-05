@@ -1,7 +1,16 @@
 # Changelog
 
-## 1.0.2 (unreleased)
+## 1.0.2 (2026-12-06)
 
+- Converting an icon pack: an app whose entry point the pack names differently (system apps differ between phones)
+  now gets the pack's icon for its package. With colour icons, apps the pack has no icon for can take their own icon
+  with the pack's back plate and mask, as launchers draw them.
+- A library converted from an icon pack keeps the pack's back plate and mask, its calendars' icons for each day and
+  the entry points it names. Icon packs made in HomeTint now also cover apps that aren't on the phone they are made
+  on, under every entry point known for them; colour icon packs carry the back plate and mask, and calendar icons
+  show the date.
+- Library zips carry these too ([library format](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_FORMAT.md)
+  §2.4, §2.5); earlier versions ignore them. hometint-libtools checks, packs and unpacks them.
 - Huawei/Honor themes page: importing a theme whose folder access was taken back shows "Couldn't read this file"
   instead of closing HomeTint.
 
