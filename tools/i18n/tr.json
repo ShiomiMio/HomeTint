@@ -180,6 +180,8 @@
   "share": "Paylaş",
   "export": "Dışa aktar",
   "export_hwt": "Huawei/Honor teması olarak dışa aktar",
+  "library_exported": "Simge kitaplığı dışa aktarıldı",
+  "theme_exported": "Tema dışa aktarıldı",
   "library_actions": "Simge kitaplığı ekle",
   "libraries_empty": "Henüz simge kitaplığı yok",
   "packs_empty": "Henüz simge paketi yok",

@@ -180,6 +180,8 @@
   "share": "分享",
   "export": "导出",
   "export_hwt": "导出为华为/荣耀主题",
+  "library_exported": "已导出图标库",
+  "theme_exported": "已导出主题",
   "library_actions": "添加图标库",
   "libraries_empty": "暂无图标库",
   "packs_empty": "暂无图标包",

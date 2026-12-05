@@ -180,6 +180,8 @@
   "share": "공유",
   "export": "내보내기",
   "export_hwt": "Huawei/Honor 테마로 내보내기",
+  "library_exported": "아이콘 라이브러리를 내보냈습니다",
+  "theme_exported": "테마를 내보냈습니다",
   "library_actions": "아이콘 라이브러리 추가",
   "libraries_empty": "아직 아이콘 라이브러리가 없습니다",
   "packs_empty": "아직 아이콘 팩이 없습니다",

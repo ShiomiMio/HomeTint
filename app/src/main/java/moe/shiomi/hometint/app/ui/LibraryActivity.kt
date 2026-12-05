@@ -242,7 +242,7 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 runCatching { ctx.contentResolver.openOutputStream(uri)?.use { Libraries.writeZip(lib, it) } ?: error("no stream") }.isSuccess
             }
             snackbar.currentSnackbarData?.dismiss()
-            if (ok) snackbar.showSnackbar(resources.getString(R.string.log_exported))
+            if (ok) snackbar.showSnackbar(resources.getString(R.string.library_exported))
             else snackbar.showSnackbar(exportFailed, withDismissAction = true, duration = SnackbarDuration.Long)
         }
     }
@@ -259,7 +259,7 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             // (A file that couldn't be written in full is not left behind as a theme.)
             if (!ok) withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
             snackbar.currentSnackbarData?.dismiss()
-            if (ok) snackbar.showSnackbar(resources.getString(R.string.log_exported))
+            if (ok) snackbar.showSnackbar(resources.getString(R.string.theme_exported))
             else snackbar.showSnackbar(exportFailed, withDismissAction = true, duration = SnackbarDuration.Long)
         }
     }

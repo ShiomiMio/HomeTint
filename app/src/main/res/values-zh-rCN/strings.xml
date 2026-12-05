@@ -180,6 +180,8 @@
     <string name="share">分享</string>
     <string name="export">导出</string>
     <string name="export_hwt">导出为华为/荣耀主题</string>
+    <string name="library_exported">已导出图标库</string>
+    <string name="theme_exported">已导出主题</string>
     <string name="library_actions">添加图标库</string>
     <string name="libraries_empty">暂无图标库</string>
     <string name="packs_empty">暂无图标包</string>

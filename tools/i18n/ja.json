@@ -180,6 +180,8 @@
   "share": "共有",
   "export": "エクスポート",
   "export_hwt": "Huawei/Honor テーマとしてエクスポート",
+  "library_exported": "アイコンライブラリをエクスポートしました",
+  "theme_exported": "テーマをエクスポートしました",
   "library_actions": "アイコンライブラリを追加",
   "libraries_empty": "アイコンライブラリはまだありません",
   "packs_empty": "アイコンパックはまだありません",

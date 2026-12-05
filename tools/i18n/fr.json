@@ -180,6 +180,8 @@
   "share": "Partager",
   "export": "Exporter",
   "export_hwt": "Exporter en thème Huawei/Honor",
+  "library_exported": "Bibliothèque d'icônes exportée",
+  "theme_exported": "Thème exporté",
   "library_actions": "Ajouter une bibliothèque d'icônes",
   "libraries_empty": "Aucune bibliothèque d'icônes pour l'instant",
   "packs_empty": "Aucun pack d'icônes pour l'instant",

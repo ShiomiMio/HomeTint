@@ -180,6 +180,8 @@
   "share": "Chia sẻ",
   "export": "Xuất",
   "export_hwt": "Xuất thành chủ đề Huawei/Honor",
+  "library_exported": "Đã xuất thư viện biểu tượng",
+  "theme_exported": "Đã xuất chủ đề",
   "library_actions": "Thêm thư viện biểu tượng",
   "libraries_empty": "Chưa có thư viện biểu tượng",
   "packs_empty": "Chưa có gói biểu tượng",

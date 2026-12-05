@@ -180,6 +180,8 @@
   "share": "مشاركة",
   "export": "تصدير",
   "export_hwt": "تصدير كسمة Huawei/Honor",
+  "library_exported": "تم تصدير مكتبة الأيقونات",
+  "theme_exported": "تم تصدير السمة",
   "library_actions": "إضافة مكتبة أيقونات",
   "libraries_empty": "لا توجد مكتبات أيقونات بعد",
   "packs_empty": "لا توجد حزم أيقونات بعد",

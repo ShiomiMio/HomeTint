@@ -180,6 +180,8 @@
     <string name="share">Compartir</string>
     <string name="export">Exportar</string>
     <string name="export_hwt">Exportar como tema de Huawei/Honor</string>
+    <string name="library_exported">Biblioteca de iconos exportada</string>
+    <string name="theme_exported">Tema exportado</string>
     <string name="library_actions">Añadir biblioteca de iconos</string>
     <string name="libraries_empty">Aún no hay bibliotecas de iconos</string>
     <string name="packs_empty">Aún no hay paquetes de iconos</string>

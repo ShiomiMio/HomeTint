@@ -180,6 +180,8 @@
   "share": "Teilen",
   "export": "Exportieren",
   "export_hwt": "Als Huawei/Honor-Theme exportieren",
+  "library_exported": "Symbolbibliothek exportiert",
+  "theme_exported": "Theme exportiert",
   "library_actions": "Symbolbibliothek hinzufügen",
   "libraries_empty": "Noch keine Symbolbibliotheken",
   "packs_empty": "Noch keine Symbolpakete",

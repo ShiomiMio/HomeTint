@@ -180,6 +180,8 @@
   "share": "分享",
   "export": "匯出",
   "export_hwt": "匯出為華為/榮耀主題",
+  "library_exported": "已匯出圖示庫",
+  "theme_exported": "已匯出主題",
   "library_actions": "新增圖示庫",
   "libraries_empty": "尚無圖示庫",
   "packs_empty": "尚無圖示包",

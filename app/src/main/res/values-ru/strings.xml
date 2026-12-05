@@ -180,6 +180,8 @@
     <string name="share">Поделиться</string>
     <string name="export">Экспортировать</string>
     <string name="export_hwt">Экспорт в тему Huawei/Honor</string>
+    <string name="library_exported">Библиотека значков экспортирована</string>
+    <string name="theme_exported">Тема экспортирована</string>
     <string name="library_actions">Добавить библиотеку значков</string>
     <string name="libraries_empty">Библиотек значков пока нет</string>
     <string name="packs_empty">Наборов значков пока нет</string>

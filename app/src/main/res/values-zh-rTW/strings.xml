@@ -180,6 +180,8 @@
     <string name="share">分享</string>
     <string name="export">匯出</string>
     <string name="export_hwt">匯出為華為/榮耀主題</string>
+    <string name="library_exported">已匯出圖示庫</string>
+    <string name="theme_exported">已匯出主題</string>
     <string name="library_actions">新增圖示庫</string>
     <string name="libraries_empty">尚無圖示庫</string>
     <string name="packs_empty">尚無圖示包</string>
