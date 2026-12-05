@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ComponentInfo;
+import android.content.pm.LauncherActivityInfo;
 import android.content.pm.PackageItemInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -38,8 +39,9 @@ import java.util.WeakHashMap;
  *       order; an app's own layer is left as it is), or becomes the colour icon (with the glyph too). The icon itself
  *       is not rebuilt for a glyph: AdaptiveIconDrawable.getMonochrome answers with it for that one drawable, so the
  *       launcher keeps treating the icon exactly as before (a rebuilt one lost its full-bleed rendering).</li>
- *   <li>IconProvider.getStateForApp: the config stamp joins the state the icon cache stores with each icon, so icons
- *       made under another config are rebuilt by themselves.</li>
+ *   <li>IconProvider.getStateForApp (Android 16 and later; getSystemStateForPackage before): the config stamp joins
+ *       the state the icon cache stores with each icon, so icons made under another config are rebuilt by
+ *       themselves.</li>
  *   <li>A config change clears the icon cache's memory and reloads the model (see {@link #refresh}).</li>
  * </ul>
  */
@@ -64,27 +66,45 @@ final class Launcher3Hooks {
     }
 
     static void install(XposedInterface x, ClassLoader cl) {
+        // Monochrome layers (AdaptiveIconDrawable.getMonochrome) came with Android 13; Android 12's Pixel Launcher
+        // themes icons from its own resource list, which this doesn't feed. ("launcher has no …": the settings app
+        // shows these as an unsupported launcher version, as Hooks.require.)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw new IllegalStateException("launcher has no monochrome icons before Android 13");
         LiveConfig.attach(cl);
         classLoader = cl;
         Class<?> provider = Ref.find("com.android.launcher3.icons.IconProvider", cl);
-        if (provider == null) throw new IllegalStateException("IconProvider not found");
-        Method byInfo = Ref.declared(provider, "getIcon", PackageItemInfo.class, ApplicationInfo.class, int.class);
-        Method byComponent = Ref.declared(provider, "getIcon", ComponentInfo.class);
-        if (byInfo == null && byComponent == null) throw new IllegalStateException("IconProvider.getIcon not found");
+        if (provider == null) throw new IllegalStateException("launcher has no IconProvider");
+        // getIcon by version: Android 16 and later (PackageItemInfo, ApplicationInfo, int) and (ComponentInfo);
+        // before, (LauncherActivityInfo, int) for the icon cache plus (ActivityInfo) and on some builds
+        // (ActivityInfo, int). A nested call is decorated once (made).
+        java.util.List<Method> icons = new java.util.ArrayList<>();
+        for (Method m : new Method[]{
+                Ref.declared(provider, "getIcon", PackageItemInfo.class, ApplicationInfo.class, int.class),
+                Ref.declared(provider, "getIcon", ComponentInfo.class),
+                Ref.declared(provider, "getIcon", LauncherActivityInfo.class, int.class),
+                Ref.declared(provider, "getIcon", ActivityInfo.class),
+                Ref.declared(provider, "getIcon", ActivityInfo.class, int.class)}) {
+            if (m != null) icons.add(m);
+        }
+        if (icons.isEmpty()) throw new IllegalStateException("launcher has no IconProvider.getIcon");
+        // The state stored with each cached icon: getStateForApp (Android 16 a String, 17 a PersistedItemState),
+        // before getSystemStateForPackage(systemState, packageName).
         Method state = Ref.declared(provider, "getStateForApp", ApplicationInfo.class);
+        Method systemState = state != null ? null : Ref.declared(provider, "getSystemStateForPackage", String.class, String.class);
 
         XposedInterface.Hooker icon = chain -> {
             Object r = chain.proceed();
-            Object info = chain.getArg(0);
-            if (!(r instanceof Drawable) || !(info instanceof ActivityInfo) || made.contains(r)) return r;
+            Object arg = chain.getArg(0);
+            ActivityInfo info = arg instanceof ActivityInfo ? (ActivityInfo) arg
+                    : arg instanceof LauncherActivityInfo ? ((LauncherActivityInfo) arg).getActivityInfo() : null;
+            if (!(r instanceof Drawable) || info == null || made.contains(r)) return r;
             try {
-                Context ctx = (Context) Ref.get(chain.getThisObject(), "mContext");
-                if (ctx != null && context == null) context = ctx.getApplicationContext();
-                Drawable d = decorate(ctx != null ? ctx : context, (ActivityInfo) info, (Drawable) r);
+                Context ctx = remember(chain.getThisObject());
+                Drawable d = decorate(ctx != null ? ctx : context, info, (Drawable) r);
                 made.add(d);
                 return d;
             } catch (Throwable t) {
-                ModuleMain.log("icon for " + ((ActivityInfo) info).packageName + " left as it is: " + t);
+                ModuleMain.log("icon for " + info.packageName + " left as it is: " + t);
                 return r;
             }
         };
@@ -96,12 +116,18 @@ final class Launcher3Hooks {
                 Drawable g = glyphs.isEmpty() ? null : glyphs.get(chain.getThisObject());
                 return g != null ? g : chain.proceed();
             }));
-            if (byInfo != null) done.add(x.hook(byInfo).intercept(icon));
-            if (byComponent != null) done.add(x.hook(byComponent).intercept(icon));
+            for (Method m : icons) done.add(x.hook(m).intercept(icon));
             if (state != null) done.add(x.hook(state).intercept(chain -> {
                 Object s = chain.proceed();
                 Object app = chain.getArg(0);
+                remember(chain.getThisObject());
                 return s == null ? null : withStamp(s, app instanceof ApplicationInfo ? ((ApplicationInfo) app).packageName : null);
+            }));
+            else if (systemState != null) done.add(x.hook(systemState).intercept(chain -> {
+                Object s = chain.proceed();
+                Object pkg = chain.getArg(1);
+                remember(chain.getThisObject());
+                return s == null ? null : withStamp(s, pkg instanceof String ? (String) pkg : null);
             }));
             else ModuleMain.log("icon state not found: changes apply after the launcher's icons are rebuilt");
         } catch (Throwable t) {
@@ -113,11 +139,16 @@ final class Launcher3Hooks {
 
     /**
      * The launcher's stored icon state for app [pkg] plus what HomeTint's config holds for that app (its build, the
-     * global settings, the app's own lines: IconStamps), so a change rebuilds only the icons it touches
-     * (PersistedItemState.withAdditionalValues).
+     * global settings, the app's own lines: IconStamps), so a change rebuilds only the icons it touches: added with
+     * PersistedItemState.withAdditionalValues (Android 17), or after a space to a String state (before; the launcher
+     * only compares it with the stored one).
      */
     private static Object withStamp(Object state, String pkg) {
         try {
+            if (state instanceof String) {
+                LiveConfig.watchDate(context);
+                return state + " " + STATE + LiveConfig.forPackage(pkg);
+            }
             Method add = Ref.method(state.getClass(), "withAdditionalValues", String[].class);
             if (add == null) return state;
             LiveConfig.watchDate(context);
@@ -125,6 +156,13 @@ final class Launcher3Hooks {
         } catch (Throwable t) {
             return state;
         }
+    }
+
+    /** The launcher's application context from its IconProvider (kept for refreshes), or null. */
+    private static Context remember(Object provider) {
+        Context ctx = (Context) Ref.get(provider, "mContext");
+        if (ctx != null && context == null) context = ctx.getApplicationContext();
+        return ctx;
     }
 
     /**
@@ -189,12 +227,18 @@ final class Launcher3Hooks {
             Object app = appState(cApp, ctx);
             if (app == null) return;
             Object cache = Ref.get(app, "iconCache");
+            if (cache == null) cache = Ref.get(app, "mIconCache");
             if (cache == null) cache = Ref.call(app, "getIconCache");
             Object model = Ref.get(app, "model");
+            if (model == null) model = Ref.get(app, "mModel");
             if (model == null) model = Ref.call(app, "getModel");
             final Object m = model;
-            Object memory = Ref.get(cache, "cache");
-            Handler worker = (Handler) Ref.get(cache, "workerHandler");
+            // (Android 16 and later name them cache and workerHandler, earlier mCache and mWorkerHandler.)
+            Object named = Ref.get(cache, "cache");
+            final Object memory = named != null ? named : Ref.get(cache, "mCache");
+            Object handler = Ref.get(cache, "workerHandler");
+            if (handler == null) handler = Ref.get(cache, "mWorkerHandler");
+            Handler worker = handler instanceof Handler ? (Handler) handler : null;
             Runnable reload = () -> {
                 try {
                     if (memory instanceof Map) ((Map<?, ?>) memory).clear();

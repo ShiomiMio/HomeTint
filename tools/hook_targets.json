@@ -340,17 +340,21 @@
     },
     {
       "id": "IconProvider.getIcon", "launchers": ["pixel"], "kind": "hook", "required": true, "pick": "each", "abstract": "throws",
-      "source": "Launcher3Hooks.install", "note": "both are hooked when present; at least one is needed",
+      "source": "Launcher3Hooks.install", "note": "every one present is hooked; at least one is needed (Android 16 and later the first two, before the other three)",
       "candidates": [
         {"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.PackageItemInfo", "android.content.pm.ApplicationInfo", "int"]},
-        {"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.ComponentInfo"]}
+        {"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.ComponentInfo"]},
+        {"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.LauncherActivityInfo", "int"]},
+        {"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.ActivityInfo"]},
+        {"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.ActivityInfo", "int"]}
       ]
     },
     {
       "id": "IconProvider.getStateForApp", "launchers": ["pixel"], "kind": "hook", "abstract": "throws", "source": "Launcher3Hooks.install",
-      "note": "the config stamp in each icon's cached state; without it changes apply after the launcher's icons are rebuilt",
+      "note": "the config stamp in each icon's cached state (getStateForApp from Android 16, getSystemStateForPackage before); without it changes apply after the launcher's icons are rebuilt",
       "candidates": [
-        {"class": "com.android.launcher3.icons.IconProvider", "name": "getStateForApp", "params": ["android.content.pm.ApplicationInfo"]}
+        {"class": "com.android.launcher3.icons.IconProvider", "name": "getStateForApp", "params": ["android.content.pm.ApplicationInfo"]},
+        {"class": "com.android.launcher3.icons.IconProvider", "name": "getSystemStateForPackage", "params": ["java.lang.String", "java.lang.String"]}
       ]
     },
     {
@@ -360,6 +364,7 @@
     },
     {
       "id": "PersistedItemState.withAdditionalValues", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.withStamp",
+      "note": "Android 17, where the state is a PersistedItemState; a String state (earlier) gets the stamp appended",
       "candidates": [
         {"class": {"return_of": {"class": "com.android.launcher3.icons.IconProvider", "name": "getStateForApp", "params": ["android.content.pm.ApplicationInfo"]}}, "name": "withAdditionalValues", "params": ["java.lang.String[]"]}
       ]
@@ -386,6 +391,7 @@
       "id": "LauncherAppState icon cache", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
       "candidates": [
         {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"},
+        {"class": "com.android.launcher3.LauncherAppState", "name": "mIconCache"},
         {"class": "com.android.launcher3.LauncherAppState", "name": "getIconCache", "params": [], "kind": "call"}
       ]
     },
@@ -393,21 +399,24 @@
       "id": "LauncherAppState model", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
       "candidates": [
         {"class": "com.android.launcher3.LauncherAppState", "name": "model"},
+        {"class": "com.android.launcher3.LauncherAppState", "name": "mModel"},
         {"class": "com.android.launcher3.LauncherAppState", "name": "getModel", "params": [], "kind": "call"}
       ]
     },
     {
       "id": "IconCache.cache", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
-      "note": "the icon cache's memory, cleared before the model reloads",
+      "note": "the icon cache's memory, cleared before the model reloads (mCache on BaseIconCache before Android 16)",
       "candidates": [
-        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getIconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "cache"}
+        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getIconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "cache"},
+        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getIconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "mCache"}
       ]
     },
     {
       "id": "IconCache.workerHandler", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
-      "note": "else the refresh runs on the calling thread",
+      "note": "else the refresh runs on the calling thread (mWorkerHandler on BaseIconCache before Android 16)",
       "candidates": [
-        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getIconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "workerHandler"}
+        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getIconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "workerHandler"},
+        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getIconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "mWorkerHandler"}
       ]
     },
     {

@@ -67,7 +67,7 @@ HomeTint 為類原生 Android（Pixel 及其他以 AOSP 為基礎的系統）帶
 
 - **逐一設定應用程式**：選擇來源（應用程式內建、系統重繪、四種產生方式、圖示庫、圖示包中的圖示、圖片、借用其他應用程式的圖層、原始圖示）和大小（30%–150%）。
 - **ColorOS 和 OxygenOS**（LSPosed 版）：Monet 圖示只用於主畫面、主畫面資料夾和 Dock 列，應用程式匣、搜尋和最近使用的應用程式保留 ART+ 圖示。開啟、關閉應用程式的動畫也使用主題圖示。選用：設定、分享選單等系統介面也使用彩色圖示。
-- **Pixel Launcher 和 AOSP Launcher3**（LSPosed 版）：Monet 圖示在哪裡顯示由系統的主題圖示開關決定。變更立即生效，不必重新啟動桌面；桌面連續當機時，模組會自動停用。
+- **Pixel Launcher（Android 13–17）和 AOSP Launcher3（Android 16–17）**（LSPosed 版）：Monet 圖示在哪裡顯示由系統的主題圖示開關決定。變更立即生效，不必重新啟動桌面；桌面連續當機時，模組會自動停用。
 - **遷移**：Lawnchair（及 Neo Launcher）和 Kvaesitso 中逐一為應用程式設定的圖示可以遷移到 HomeTint。
 - **應用程式本身**：Material 3 Expressive，跟隨桌布配色；平板和展開的折疊手機上分為兩欄；支援鍵盤、滑鼠、拖放和 TalkBack。所有設定和自訂圖示備份為一個 zip，可以手動備份，也可以在每次變更後自動備份。
 - **語言**：English（US / UK）、简体中文、繁體中文（台灣 / 香港）、日本語、한국어、Deutsch、Español、Français、Português (Brasil)、Русский、Türkçe、العربية、Tiếng Việt、Bahasa Indonesia。圖示包頁面同樣提供這些語言。
