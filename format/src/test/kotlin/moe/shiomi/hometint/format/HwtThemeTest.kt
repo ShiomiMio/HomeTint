@@ -99,6 +99,9 @@ class HwtThemeTest {
         assertTrue(ZipFile(file(zipBytes(listOf("description.xml" to description, "icons/com.a.png" to png())))).use(HwtTheme::isTheme))
         assertFalse(ZipFile(file(zipBytes(listOf("hometint-library.json" to "{}".toByteArray(), "com.a/icon.png" to png())))).use(HwtTheme::isTheme))
         assertFalse(ZipFile(file(zipBytes(listOf("description.xml" to description)))).use(HwtTheme::isTheme))
+        // A library with an "icons" folder of its own (and a file named like a theme's) stays a library.
+        assertFalse(ZipFile(file(zipBytes(listOf("hometint-library.json" to "{}".toByteArray(), "description.xml" to description,
+            "icons/a.png" to png())))).use(HwtTheme::isTheme))
     }
 
     @Test
@@ -160,6 +163,11 @@ class HwtThemeTest {
         // One picture past a library's own limit: left out.
         val one = theme(listOf("com.a.png" to png(pad = LibraryZip.MAX_ENTRY_BYTES), "com.b.png" to png()))
         assertEquals(listOf("com.b"), ZipFile(one).use { z -> HwtTheme.icons(z, 64L shl 20) }.map { it.stem })
+        // Files skipped in the module count too (getting past them inflates them).
+        val junk = theme(listOf("readme.txt" to ByteArray(900_000), "com.a.png" to png(pad = 200_000)))
+        assertThrows(HwtTheme.TooLargeException::class.java) {
+            ZipFile(junk).use { z -> HwtTheme.icons(z, 1_000_000) }
+        }
     }
 
     @Test

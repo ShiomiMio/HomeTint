@@ -42,12 +42,16 @@ object HwtTheme {
         val brief: String = "",
     )
 
-    /** Whether [zip] is a theme: a description and an icons module (a zip inside it, or a folder of PNGs). */
+    /**
+     * Whether [zip] is a theme: a description and an icons module (a zip inside it, or a folder of PNGs), and no
+     * library info anywhere (a library may hold an "icons" folder of its own, LIBRARY_FORMAT.md §2).
+     */
     fun isTheme(zip: ZipFile): Boolean {
         var description = false
         var icons = false
         for (e in zip.entries()) {
             val name = e.name.replace('\\', '/')
+            if (name.substringAfterLast('/') == LibraryZip.INFO) return false
             if (name == DESCRIPTION && !e.isDirectory) description = true
             if ((name == ICONS && !e.isDirectory) || name.startsWith("$ICONS/")) icons = true
         }
@@ -118,24 +122,33 @@ object HwtTheme {
      * name, each at most [LibraryZip.MAX_ENTRY_BYTES] and with a usable image header (others skipped), a name given
      * twice only once. More than [LibraryZip.MAX_ENTRIES] files, or more than [budget] bytes read in all, refuse it
      * ([TooLargeException]). The module may be a zip inside the theme (read as a stream, nothing unpacked) or a folder.
+     * In the stream every entry counts against [budget], also one that is skipped: getting past it inflates it all.
      */
     fun icons(zip: ZipFile, budget: Long): List<Icon> {
         val out = ArrayList<Icon>()
         val seen = HashSet<String>()
         var files = 0
         var read = 0L
-        fun take(name: String, input: InputStream) {
+        val chunk = ByteArray(16 * 1024)
+        fun take(name: String, input: InputStream, streamed: Boolean) {
             if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
-            val stem = stemOf(name) ?: return
-            if (stem in seen) return
-            val left = budget - read
-            if (left <= 0) throw TooLargeException()
-            val bytes = LibraryZip.readLimited(input, minOf(LibraryZip.MAX_ENTRY_BYTES.toLong(), left).toInt())
-            if (bytes == null) {
-                if (left < LibraryZip.MAX_ENTRY_BYTES) throw TooLargeException()
-                return
+            val stem = stemOf(name)?.takeIf { it !in seen }
+            if (stem == null && !streamed) return
+            val keep = if (stem == null) 0 else LibraryZip.MAX_ENTRY_BYTES
+            val buf = ByteArrayOutputStream()
+            var size = 0L
+            while (true) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                size += n
+                if (read + size > budget) throw TooLargeException()
+                if (size <= keep) buf.write(chunk, 0, n)
+                // (A file in a folder past its limit: left out, not read on.)
+                else if (!streamed) break
             }
-            read += bytes.size
+            read += size
+            if (stem == null || size > keep) return
+            val bytes = buf.toByteArray()
             if (!ImageHeader.usable(bytes.inputStream())) return
             seen += stem
             out += Icon(stem, bytes)
@@ -145,14 +158,14 @@ object HwtTheme {
             ZipInputStream(zip.getInputStream(module)).use { z ->
                 while (true) {
                     val e = z.nextEntry ?: break
-                    if (!e.isDirectory) take(e.name, z)
+                    if (!e.isDirectory) take(e.name, z, streamed = true)
                 }
             }
         } else {
             for (e in zip.entries()) {
                 val name = e.name.replace('\\', '/')
                 if (e.isDirectory || !name.startsWith("$ICONS/")) continue
-                zip.getInputStream(e).use { take(name.removePrefix("$ICONS/"), it) }
+                zip.getInputStream(e).use { take(name.removePrefix("$ICONS/"), it, streamed = false) }
             }
         }
         return out
@@ -256,27 +269,36 @@ object HwtTheme {
     /** Folders named as entries of their own: Honor's theme manager doesn't find a local theme without "preview/". */
     private val FOLDERS = listOf("unlock/", "wallpaper/", "preview/")
 
+    /** Writes [theme] as a theme file (as [write] below does). */
+    fun write(theme: Theme, out: OutputStream) =
+        write(out, theme.description, { put -> for ((name, png) in theme.icons) put(name, png) }) { theme.pictures[it] }
+
     /**
-     * Writes [theme] as a theme file: the folders as entries, the description, the lock screen's "slide" style, the
-     * icons module (a zip of the icons, a name given twice only once), the pictures. Every entry deflated, as in
-     * Huawei's own themes.
+     * Writes a theme file to [out]: the folders as entries, [description], the lock screen's "slide" style, the icons
+     * module (a zip of the icons [icons] puts, each a name in the module and a PNG, a name given twice only once), then
+     * the pictures [picture] gives for [PICTURES] (asked after the icons). Every entry deflated, as in Huawei's own
+     * themes. The icons go straight into the file: none is held once it is put.
      */
-    fun write(theme: Theme, out: OutputStream) {
-        val icons = ByteArrayOutputStream()
-        ZipOutputStream(icons).use { z ->
-            val names = HashSet<String>()
-            for ((name, png) in theme.icons) if (names.add(name)) deflated(z, name, png)
-        }
+    fun write(out: OutputStream, description: Description, icons: ((String, ByteArray) -> Unit) -> Unit, picture: (String) -> ByteArray?) {
         ZipOutputStream(out).use { z ->
             z.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
             for (f in FOLDERS) {
                 z.putNextEntry(ZipEntry(f))
                 z.closeEntry()
             }
-            deflated(z, DESCRIPTION, descriptionXml(theme.description).toByteArray())
+            deflated(z, DESCRIPTION, descriptionXml(description).toByteArray())
             deflated(z, "unlock/theme.xml", UNLOCK.toByteArray())
-            deflated(z, ICONS, icons.toByteArray())
-            for (path in PICTURES.keys) theme.pictures[path]?.let { deflated(z, path, it) }
+            z.putNextEntry(ZipEntry(ICONS))
+            // (The module is written into the entry as it is made; finishing it leaves the file open.)
+            val module = ZipOutputStream(object : java.io.FilterOutputStream(z) {
+                override fun write(b: ByteArray, off: Int, len: Int) = z.write(b, off, len)
+                override fun close() = Unit
+            })
+            val names = HashSet<String>()
+            icons { name, png -> if (names.add(name)) deflated(module, name, png) }
+            module.finish()
+            z.closeEntry()
+            for (path in PICTURES.keys) picture(path)?.let { deflated(z, path, it) }
         }
     }
 

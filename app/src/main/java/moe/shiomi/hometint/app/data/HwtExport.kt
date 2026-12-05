@@ -39,15 +39,8 @@ object HwtExport {
             val had = chosen[t]
             if (had == null || (icon.color && !had.color)) chosen[t] = icon
         }
-        val icons = ArrayList<Pair<String, ByteArray>>()
-        val shown = ArrayList<Bitmap>()
-        for ((target, icon) in chosen) {
-            val name = HwtTheme.iconName(target) ?: continue
-            val b = draw(ctx, icon) ?: continue
-            icons += name to Store.png(b)
-            if (shown.size < PREVIEW_ICONS) shown += b
-        }
-        if (icons.isEmpty()) throw Libraries.NoIconsException()
+        // (Only icons for an app can be named in a theme.)
+        if (chosen.keys.none { HwtTheme.iconName(it) != null }) throw Libraries.NoIconsException()
         val author = lib.author.ifEmpty { "HomeTint" }
         val description = HwtTheme.Description(
             title = lib.name,
@@ -58,14 +51,27 @@ object HwtExport {
             brief = lib.description,
         )
         val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
-        val pictures = HwtTheme.PICTURES.mapValues { (path, size) ->
-            val withIcons = path == "preview/cover.jpg" || path == "preview/icon_small.jpg" || path == "preview/icon_small_1.jpg" ||
-                path == "preview/preview_icons_0.jpg"
-            jpeg(picture(size.first, size.second, from, to, if (withIcons) shown else emptyList()))
+        // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
+        val shown = ArrayList<Bitmap>()
+        var written = 0
+        HwtTheme.write(out, description, { put ->
+            for ((target, icon) in chosen) {
+                val name = HwtTheme.iconName(target) ?: continue
+                val b = draw(ctx, icon) ?: continue
+                put(name, Store.png(b))
+                written++
+                if (shown.size < PREVIEW_ICONS) shown += b
+            }
+        }) { path ->
+            val (w, h) = HwtTheme.PICTURES.getValue(path)
+            jpeg(picture(w, h, from, to, if (path in WITH_ICONS) shown else emptyList()))
         }
-        HwtTheme.write(HwtTheme.Theme(description, icons, pictures), out)
-        return icons.size
+        if (written == 0) throw Libraries.NoIconsException()
+        return written
     }
+
+    /** The previews that show icons; the others (lock screen, widgets) show the wallpaper. */
+    private val WITH_ICONS = setOf("preview/cover.jpg", "preview/icon_small.jpg", "preview/icon_small_1.jpg", "preview/preview_icons_0.jpg")
 
     /** File name for library [lib]'s theme (plain ASCII; today's date when its name has none). */
     fun fileName(lib: LibraryRef): String =
