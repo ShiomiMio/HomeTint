@@ -140,6 +140,7 @@
             android:permission="moe.shiomi.hometint.permission.MOVE_SETTINGS"
             android:targetActivity=".app.ui.SettingsActivity" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.IconPacksActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.ThemesActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.PackEditActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.AboutActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.CommunityActivity" android:exported="false" />

@@ -81,6 +81,7 @@ import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.LauncherOverrides
 import moe.shiomi.hometint.app.data.LibSource
 import moe.shiomi.hometint.app.data.HwtExport
+import moe.shiomi.hometint.app.data.HwtThemes
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryMaker
 import moe.shiomi.hometint.app.data.LibraryPacks
@@ -416,6 +417,27 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             }.getOrDefault(emptySet())
         }
     }
+    // Library [lib] installed as a Huawei / Honor theme: in the theme folder (chosen first when there is none yet, or
+    // HomeTint may no longer write there), written on the themes page, which shows how it goes.
+    val themesOffered = remember(tick) { HwtThemes.offered(ctx) }
+    var themeOf by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickThemeFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val id = themeOf
+        themeOf = null
+        if (tree == null || id == null) return@rememberLauncherForActivityResult
+        HwtThemes.setFolder(ctx, tree)
+        HwtThemes.Job.start(ctx, HwtThemes.Op.Install(id))
+        nav.open(Dest.Themes)
+    }
+    fun installAsTheme(lib: LibraryRef) {
+        if (HwtThemes.folder(ctx) != null) {
+            HwtThemes.Job.start(ctx, HwtThemes.Op.Install(lib.id))
+            nav.open(Dest.Themes)
+            return
+        }
+        themeOf = lib.id
+        if (runCatching { pickThemeFolder.launch(HwtThemes.initialUri()) }.isFailure) themeOf = null
+    }
     /** Library [lib] as an icon pack of its own (made and installed on the icon pack page, which shows how it goes). */
     fun installAsPack(lib: LibraryRef) {
         LibraryPacks.install(ctx, lib.id)
@@ -668,6 +690,8 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                     if (lib.source != null) add(Triple(R.string.update, R.drawable.ic_refresh) { update(lib) })
                     // An icon pack of its own (one per library), which other launchers apply.
                     if (lib.id !in packed && lib.count + lib.color > 0) add(Triple(R.string.install_as_pack, R.drawable.ic_grid_view) { installAsPack(lib) })
+                    // A Huawei / Honor theme in the folder the theme app reads (on those phones, or once a folder was chosen).
+                    if (themesOffered && lib.count + lib.color > 0 && HwtThemes.Job.running == null) add(Triple(R.string.install_hwt, R.drawable.ic_file_open) { installAsTheme(lib) })
                     add(Triple(R.string.rename, R.drawable.ic_edit) { dialog = LibDialog.Name(lib.id, lib.title(locale)) })
                     add(Triple(R.string.share, R.drawable.ic_share) { share(lib) })
                     // Installed from a community: its page there (ratings, reviews, its uploader).

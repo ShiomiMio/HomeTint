@@ -92,7 +92,7 @@ internal object Embedding {
                 .setSticky(true)
                 .build()
             val pages = listOf(AppsActivity::class.java, ChainActivity::class.java, LibraryActivity::class.java,
-                IconPacksActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java)
+                IconPacksActivity::class.java, ThemesActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java)
             RuleController.getInstance(app).setRules(
                 pages.map { pair(starts, it) }.toSet() + pair(listOf(c(AppsActivity::class.java)), AppDetailActivity::class.java) + home,
             )

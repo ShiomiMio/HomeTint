@@ -21,7 +21,8 @@ import moe.shiomi.hometint.format.HwtTheme
 
 /**
  * A library written as a Huawei / Honor theme ([HwtTheme]): one icon for each app it has an icon for, the colour icon
- * where there is one, else the Monet icon drawn in the wallpaper's colours as HomeTint shows it now. The wallpapers and
+ * where there is one, else the Monet icon drawn in the wallpaper's colours as HomeTint shows it now. A library imported
+ * from a theme is written over that theme: its icons change, everything else in it stays. Otherwise the wallpapers and
  * previews a theme needs are made of the same colours and the first icons; the description takes the library's name
  * (its Chinese name as the Chinese title), author, version and description.
  */
@@ -29,17 +30,19 @@ object HwtExport {
     /** Icons shown on the previews, at most. */
     private const val PREVIEW_ICONS = 24
 
-    /** Writes library [lib] to [out] as a theme. Returns the icons written; [Libraries.NoIconsException] when none is for an app. */
+    /** Most bytes read from a theme written over ([HwtTheme.rewrite]): its wallpapers, fonts, videos. */
+    private const val REWRITE_BUDGET = 512L shl 20
+
+    /**
+     * Writes library [lib] to [out] as a theme: over the theme it was imported from when it was (only the icons
+     * change), else a theme of its own. Returns the icons written; [Libraries.NoIconsException] when none is for an app.
+     */
     @WorkerThread
     fun write(ctx: Context, lib: LibraryRef, out: OutputStream): Int {
-        // One icon per app or activity: the colour icon when there is one (the Monet icon when its file is gone).
-        val chosen = LinkedHashMap<String, MutableList<LibIcon>>()
-        for (icon in Store.libraryIcons(lib.id)) {
-            val t = icon.target ?: continue
-            chosen.getOrPut(t) { ArrayList(2) } += icon
-        }
+        val chosen = chosen(lib)
         // (Only icons for an app can be named in a theme.)
         if (chosen.keys.none { HwtTheme.iconName(it) != null }) throw Libraries.NoIconsException()
+        Store.themeOriginal(lib.id)?.let { base -> return rewrite(ctx, base, chosen, out) }
         val author = lib.author.ifEmpty { "HomeTint" }
         val description = HwtTheme.Description(
             title = lib.name,
@@ -56,7 +59,7 @@ object HwtExport {
         HwtTheme.write(out, description, { put ->
             for ((target, icons) in chosen) {
                 val name = HwtTheme.iconName(target) ?: continue
-                val b = icons.sortedBy { !it.color }.firstNotNullOfOrNull { draw(ctx, it) } ?: continue
+                val b = icons.firstNotNullOfOrNull { draw(ctx, it) } ?: continue
                 // (A name already in the theme, as a package and an activity of that name can give: not counted again.)
                 if (!put(name, Store.png(b))) continue
                 written++
@@ -68,6 +71,46 @@ object HwtExport {
         }
         if (written == 0) throw Libraries.NoIconsException()
         return written
+    }
+
+    /**
+     * Theme [base] written to [out] with library [lib]'s icons in place of its own and the ones it lacks added; the
+     * rest of it as it is (HwtTheme.rewrite). Returns the icons written.
+     */
+    @WorkerThread
+    fun rewrite(ctx: Context, base: File, lib: LibraryRef, out: OutputStream): Int = rewrite(ctx, base, chosen(lib), out)
+
+    /** One icon per app or activity (target -> its icons): the colour icon first, the Monet icon if its file is gone. */
+    private fun chosen(lib: LibraryRef): Map<String, List<LibIcon>> {
+        val chosen = LinkedHashMap<String, MutableList<LibIcon>>()
+        for (icon in Store.libraryIcons(lib.id)) {
+            val t = icon.target ?: continue
+            chosen.getOrPut(t) { ArrayList(2) } += icon
+        }
+        for (l in chosen.values) l.sortBy { !it.color }
+        return chosen
+    }
+
+    private fun rewrite(ctx: Context, base: File, chosen: Map<String, List<LibIcon>>, out: OutputStream): Int {
+        // By the name a theme gives an icon (package or class name).
+        val byName = LinkedHashMap<String, List<LibIcon>>()
+        for ((t, icons) in chosen) HwtTheme.iconName(t)?.let { byName.putIfAbsent(it.removeSuffix(".png"), icons) }
+        if (byName.isEmpty()) throw Libraries.NoIconsException()
+        val done = HashSet<String>()
+        fun picture(name: String): ByteArray? {
+            val icons = byName[name] ?: return null
+            done += name
+            val b = icons.firstNotNullOfOrNull { draw(ctx, it) } ?: return null
+            return Store.png(b).also { b.recycle() }
+        }
+        val r = moe.shiomi.hometint.format.LibraryZip.open(base).use { z ->
+            HwtTheme.rewrite(z, out, REWRITE_BUDGET, ::picture) { put ->
+                for (name in byName.keys) if (name !in done) picture(name)?.let { put("$name.png", it) }
+            }
+        }
+        val n = r.replaced + r.added
+        if (n == 0) throw Libraries.NoIconsException()
+        return n
     }
 
     /** The previews that show icons; the others (lock screen, widgets) show the wallpaper. */
@@ -88,7 +131,8 @@ object HwtExport {
             return out
         }
         val mask = Store.mask(icon.file) ?: return null
-        return Previews.themed(ctx, mask.toDrawable(ctx.resources), side)
+        // (In the light theme's colours, as the theme's stamp counts them: HwtThemes.stamp.)
+        return Previews.themed(ctx, mask.toDrawable(ctx.resources), side, dark = false)
     }
 
     /** A picture of [w] × [h]: a diagonal gradient from [from] to [to], [icons] in a grid in its middle. */

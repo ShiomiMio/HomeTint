@@ -183,10 +183,11 @@ object Libraries {
                         Store.holdingFiles {
                             val made = job { n -> main.post { progress = n } }
                             if (made.icons.isEmpty()) throw NoIconsException()
-                            if (replace != null) replaceLibrary(replace, made).let { (ref, u) -> undo = u; ref }
+                            if (replace != null) replaceLibrary(replace, made).let { (ref, u) -> undo = u; made.keep?.let { k -> runCatching { k(ref.id) } }; ref }
                             else {
                                 val id = newId()
                                 Store.writeLibrary(id, made.icons)
+                                made.keep?.let { k -> runCatching { k(id) } }
                                 made.entry(id, null).also { ref -> Store.update { it.copy(libraries = it.libraries + ref) } }
                             }
                         }
@@ -260,7 +261,7 @@ object Libraries {
     }
 
     /** Whether an inspection still alive reads [file]. */
-    internal fun inUse(file: File): Boolean = synchronized(open) { open.keys.any { it.file == file } }
+    internal fun inUse(file: File): Boolean = synchronized(open) { open.keys.any { it.file == file || it.original == file } }
 
     /** Deletes copies in [dir] older than an hour that no inspection reads any more ([now]: the time). */
     internal fun cleanIncoming(dir: File, now: Long = System.currentTimeMillis()) {
@@ -271,6 +272,7 @@ object Libraries {
     fun discard(s: Inspection) {
         synchronized(open) { open.remove(s) }
         s.file.delete()
+        s.original?.delete()
     }
 
     /**
@@ -281,6 +283,8 @@ object Libraries {
         val icons: List<LibIcon>,
         val zip: Boolean = false,
         val edited: Boolean = false,
+        /** Run once the library has its id, before it is in the list (a theme it was imported from kept with it). */
+        val keep: ((id: String) -> Unit)? = null,
         val entry: (id: String, old: LibraryRef?) -> LibraryRef,
     )
 
@@ -474,6 +478,8 @@ object Libraries {
         val matched: Int,
         /** Converted from a Huawei / Honor theme ([HwtTheme]): its icons are in [color]; installing may make Monet icons of them. */
         val theme: Boolean = false,
+        /** The theme itself (a copy in the cache), when [theme]. */
+        val original: File? = null,
     ) {
         /** The name to show in [locale] (the info's translation, if any). */
         fun title(locale: java.util.Locale) = local(locale)?.name ?: name
@@ -525,12 +531,12 @@ object Libraries {
         val activities = launcherActivities(ctx)
         val theme = LibraryZip.open(file).use(HwtTheme::isTheme)
         if (!theme) return read(file, fallbackName, activities, false)
-        // A Huawei / Honor theme: its icons as a library zip of their own, read as any other (the theme's copy goes).
+        // A Huawei / Honor theme: its icons as a library zip of their own, read as any other; the theme's copy stays
+        // with the inspection (installing keeps it with the library: what a theme written from it keeps).
         val converted = File(file.parentFile, newId() + ".zip")
         try {
             convertTheme(file, converted, activities)
-            file.delete()
-            return read(converted, fallbackName, activities, true)
+            return read(converted, fallbackName, activities, true, original = file)
         } catch (t: Throwable) {
             converted.delete()
             throw t
@@ -554,7 +560,7 @@ object Libraries {
         }
     }
 
-    private fun read(file: File, fallbackName: String, activities: Map<String, List<String>>, theme: Boolean): Inspection {
+    private fun read(file: File, fallbackName: String, activities: Map<String, List<String>>, theme: Boolean, original: File? = null): Inspection {
         val installed = activities.keys
         LibraryZip.open(file).use { z ->
             // (Image headers checked here, so the preview's counts are what installing brings.)
@@ -568,7 +574,7 @@ object Libraries {
             val matched = (mono.mapNotNull { it.target } + color.mapNotNull { it.target })
                 .mapTo(HashSet()) { it.substringBefore('/') }.count { it in installed }
             val name = meta.name?.takeIf { it.isNotBlank() } ?: fallbackName
-            return track(Inspection(file, name, meta, mono, color, cover, matched, theme).also { it.leftOut = leftOut })
+            return track(Inspection(file, name, meta, mono, color, cover, matched, theme, original).also { it.leftOut = leftOut })
         }
     }
 
@@ -621,6 +627,7 @@ object Libraries {
         val installed = launcherActivities(ctx).keys
         val icons = ArrayList<LibIcon>()
         var cover: String? = null
+        var kept: File? = null
         try {
             ZipFile(s.file).use { z ->
                 val reader = ZipPictures(MAX_TOTAL_BYTES) { path -> z.getEntry(path)?.let(z::getInputStream) }
@@ -652,11 +659,18 @@ object Libraries {
                 }
                 cover = s.cover?.let { reader.stored(it, color = true) }
             }
+            // The theme it was imported from, kept for the library (taken out before the inspection is discarded).
+            kept = s.original?.takeIf { s.theme && it.isFile }?.let { o ->
+                val k = File(Store.themesDir, newId() + ".pending")
+                k.takeIf { o.renameTo(it) || runCatching { o.copyTo(it); true }.getOrDefault(false) }
+            }
         } finally {
             discard(s)
         }
         val matched = icons.mapNotNullTo(HashSet()) { it.target?.substringBefore('/')?.takeIf(installed::contains) }.size
-        return Made(icons) { id, _ ->
+        val theme = kept
+        val keep: ((String) -> Unit)? = theme?.let { k -> { id -> if (!k.renameTo(File(Store.themesDir, "$id.hwt"))) k.delete() } }
+        return Made(icons, keep = keep) { id, _ ->
             LibraryRef(
                 id, s.name, false, icons.count { !it.color }, matched,
                 author = s.meta.author, description = s.meta.description, version = s.meta.version,

@@ -10,6 +10,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -271,5 +272,84 @@ class HwtThemeTest {
         assertEquals("com.a.png", HwtTheme.iconName("com.a"))
         assertEquals("com.a.ui.Main.png", HwtTheme.iconName("com.a/.ui.Main"))
         assertNull(HwtTheme.iconName("not a target"))
+    }
+
+    private fun bytesOf(z: ZipFile, name: String) = z.getInputStream(z.getEntry(name)).use { it.readBytes() }
+
+    private fun moduleOf(z: ZipFile): LinkedHashMap<String, ByteArray> {
+        val out = LinkedHashMap<String, ByteArray>()
+        ZipInputStream(z.getInputStream(z.getEntry("icons"))).use { i ->
+            while (true) {
+                val e = i.nextEntry ?: break
+                out[e.name] = i.readBytes()
+            }
+        }
+        return out
+    }
+
+    private fun rewritten(f: File, budget: Long = 64L shl 20, replace: (String) -> ByteArray?, extra: List<Pair<String, ByteArray>>): Pair<HwtTheme.Rewritten, File> {
+        val out = File.createTempFile("rewritten", ".hwt", dir)
+        val r = ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, budget, replace) { put -> for ((n, b) in extra) put(n, b) } } }
+        return r to out
+    }
+
+    @Test
+    fun rewritingChangesOnlyTheIcons() {
+        val wallpaper = ByteArray(5000) { (it % 251).toByte() }
+        val module = listOf("icon_mask.png" to png(), "com.a.png" to png(), "com.b.webp" to png(), "com.c.png" to png())
+        val f = file(zipBytes(listOf(
+            "description.xml" to description,
+            "unlock/theme.xml" to "<x/>".toByteArray(),
+            "wallpaper/home_wallpaper_0.jpg" to wallpaper,
+            "icons" to zipBytes(module),
+            "fonts/x.ttf" to byteArrayOf(9, 9),
+        )))
+        val new = png(side = 64)
+        val (r, out) = rewritten(f, replace = { if (it == "com.a" || it == "com.b") new else null },
+            extra = listOf("com.a.png" to new, "com.d.png" to new))
+        assertEquals(2, r.replaced)
+        assertEquals(1, r.added)
+        ZipFile(out).use { z ->
+            assertEquals(listOf("description.xml", "unlock/theme.xml", "wallpaper/home_wallpaper_0.jpg", "icons", "fonts/x.ttf"),
+                z.entries().asSequence().map { it.name }.toList())
+            assertArrayEquals(description, bytesOf(z, "description.xml"))
+            assertArrayEquals(wallpaper, bytesOf(z, "wallpaper/home_wallpaper_0.jpg"))
+            assertArrayEquals(byteArrayOf(9, 9), bytesOf(z, "fonts/x.ttf"))
+            val m = moduleOf(z)
+            assertEquals(listOf("icon_mask.png", "com.a.png", "com.b.webp", "com.c.png", "com.d.png"), m.keys.toList())
+            assertArrayEquals(new, m["com.a.png"])
+            assertArrayEquals(new, m["com.b.webp"])
+            assertArrayEquals(png(), m["com.c.png"])
+            assertArrayEquals(png(), m["icon_mask.png"])
+            assertTrue(HwtTheme.isTheme(z))
+        }
+    }
+
+    @Test
+    fun aFolderModuleStaysAFolderAndAThemeWithoutOneGetsOne() {
+        val new = png(side = 64)
+        val folder = file(zipBytes(listOf("description.xml" to description, "icons/com.a.png" to png(), "icons/readme.txt" to "x".toByteArray())))
+        val (r, out) = rewritten(folder, replace = { if (it == "com.a") new else null }, extra = listOf("com.b.png" to new))
+        assertEquals(1, r.replaced)
+        assertEquals(1, r.added)
+        ZipFile(out).use { z ->
+            assertEquals(listOf("description.xml", "icons/com.a.png", "icons/readme.txt", "icons/com.b.png"), z.entries().asSequence().map { it.name }.toList())
+            assertArrayEquals(new, bytesOf(z, "icons/com.a.png"))
+        }
+        val bare = file(zipBytes(listOf("description.xml" to description, "preview/cover.jpg" to ByteArray(3))))
+        val (r2, out2) = rewritten(bare, replace = { null }, extra = listOf("com.b.png" to new, "com.b.png" to new))
+        assertEquals(1, r2.added)
+        ZipFile(out2).use { z ->
+            assertEquals(listOf("description.xml", "preview/cover.jpg", "icons"), z.entries().asSequence().map { it.name }.toList())
+            assertEquals(listOf("com.b.png"), moduleOf(z).keys.toList())
+        }
+    }
+
+    @Test
+    fun rewritingKeepsTheLimits() {
+        val escaping = file(zipBytes(listOf("description.xml" to description, "../evil.txt" to ByteArray(1), "icons" to zipBytes(listOf("com.a.png" to png())))))
+        assertThrows(Safe.UnsafeZipException::class.java) { rewritten(escaping, replace = { null }, extra = emptyList()) }
+        val big = file(zipBytes(listOf("description.xml" to description, "wallpaper/w.jpg" to ByteArray(2_000_000), "icons" to zipBytes(listOf("com.a.png" to png())))))
+        assertThrows(HwtTheme.TooLargeException::class.java) { rewritten(big, budget = 1_000_000, replace = { null }, extra = emptyList()) }
     }
 }

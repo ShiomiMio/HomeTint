@@ -71,6 +71,14 @@ object Store {
     val colorsDir get() = File(app.filesDir, "colors").apply { mkdirs() }
     val sourcesDir get() = File(app.filesDir, "sources").apply { mkdirs() }
     val librariesDir get() = File(app.filesDir, "libraries").apply { mkdirs() }
+    /**
+     * The Huawei / Honor themes libraries were imported from, by library id ("<id>.hwt"): what a theme written from that
+     * library keeps (its wallpapers, lock screen, everything but the icons). Not in backups (a theme may be large).
+     */
+    val themesDir get() = File(app.filesDir, "themes").apply { mkdirs() }
+
+    /** The theme library [id] was imported from, if it was. */
+    fun themeOriginal(id: String): File? = File(themesDir, "$id.hwt").takeIf { it.isFile }
     private val configFile get() = File(app.filesDir, "config.json")
     private fun state() = app.getSharedPreferences("publish", Context.MODE_PRIVATE)
 
@@ -714,5 +722,7 @@ object Store {
         sweep(sourcesDir, ".png", keepSources)
         sweep(colorsDir, ".png", keepColors)
         sweep(librariesDir, ".json", c.libraries.mapTo(HashSet()) { it.id })
+        // (Also a theme kept for an install that never finished: "<id>.pending".)
+        sweep(themesDir, ".hwt", c.libraries.mapTo(HashSet()) { it.id })
     }
 }

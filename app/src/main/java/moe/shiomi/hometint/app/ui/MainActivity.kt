@@ -275,6 +275,9 @@ fun MainScreen(nav: Nav) {
         value = withContext(Dispatchers.IO) { moe.shiomi.hometint.app.data.IconPackExport.records(ctx).size }
     }
     val packSummary = if (packCount == 0) null else pluralStringResource(R.plurals.pack_count, packCount, packCount)
+    val themesTick = moe.shiomi.hometint.app.data.HwtThemes.tick.intValue
+    val themesOffered = remember(resumed, themesTick) { moe.shiomi.hometint.app.data.HwtThemes.offered(ctx) }
+    val themesSummary = remember(resumed, themesTick) { moe.shiomi.hometint.app.data.HwtThemes.folderLabel(ctx) }
     // Settings moved here from the other edition, still installed: offered to uninstall, with what that means for the
     // packs it made (they stay its own: signed with its key, only it can update them).
     var movedTick by remember { mutableIntStateOf(0) }
@@ -408,15 +411,18 @@ fun MainScreen(nav: Nav) {
         libraryNotices(notices, resources)
         // (The community libraries, unless switched off: beside the libraries they add to.)
         val community = CommunityFeature.enabled
-        group(iconsHeader, if (community) 5 else 4) { i, shapes ->
-            when (if (!community && i >= 3) i + 1 else i) {
+        // (Huawei / Honor themes: on those phones, and wherever a theme folder was chosen.)
+        val iconRows = listOfNotNull(0, 1, 2, if (community) 3 else null, 4, if (themesOffered) 5 else null)
+        group(iconsHeader, iconRows.size) { i, shapes ->
+            when (iconRows[i]) {
                 0 -> NavItem(R.drawable.ic_apps, stringResource(R.string.apps), rulesSummary, shapes, sel(Dest.Apps)) { nav.open(Dest.Apps) }
                 1 -> NavItem(R.drawable.ic_reorder, stringResource(R.string.chain), stageNames.joinToString(" › "), shapes, sel(Dest.Chain)) { nav.open(Dest.Chain) }
                 2 -> NavItem(R.drawable.ic_collections, stringResource(R.string.libraries), libSummary, shapes, sel(Dest.Libraries)) { nav.open(Dest.Libraries) }
                 3 -> NavItem(R.drawable.ic_cloud_download, stringResource(R.string.community), CommunityFeature.summary(ctx), shapes,
                     sel(Dest.Community)) { nav.open(Dest.Community) }
                 // HomeTint's icons as an icon pack app, for launchers that use icon packs (no root needed there).
-                else -> NavItem(R.drawable.ic_grid_view, stringResource(R.string.icon_packs), packSummary, shapes, sel(Dest.IconPacks)) { nav.open(Dest.IconPacks) }
+                4 -> NavItem(R.drawable.ic_grid_view, stringResource(R.string.icon_packs), packSummary, shapes, sel(Dest.IconPacks)) { nav.open(Dest.IconPacks) }
+                else -> NavItem(R.drawable.ic_file_open, stringResource(R.string.themes), themesSummary, shapes, sel(Dest.Themes)) { nav.open(Dest.Themes) }
             }
         }
         group(moreHeader, 2) { i, shapes ->
