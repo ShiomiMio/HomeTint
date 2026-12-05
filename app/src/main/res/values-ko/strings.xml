@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">선택 안 됨</string>
     <string name="no_icon_packs">설치된 아이콘 팩이 없습니다</string>
     <string name="pack_apps">이 아이콘 팩이 지원하는 앱</string>
+    <string name="pack_masked_apps">이 아이콘 팩의 마스크를 적용할 다른 앱</string>
     <string name="no_pack_apps">이 아이콘 팩에는 이 기기의 앱에 맞는 아이콘이 없습니다</string>
     <string name="pack_description">아이콘 팩 ‘%1$s’에서 변환</string>
     <string name="pack_copyright">아이콘 팩의 아이콘은 해당 제작자의 소유입니다. 변환한 라이브러리는 본인만 사용하고, 공유하기 전에 제작자의 허락을 받으세요.</string>

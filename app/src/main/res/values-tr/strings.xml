@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">Seçilmedi</string>
     <string name="no_icon_packs">Yüklü simge paketi yok</string>
     <string name="pack_apps">Bu paketteki uygulamalar</string>
+    <string name="pack_masked_apps">Bu paketin maskesiyle diğer uygulamalar</string>
     <string name="no_pack_apps">Bu simge paketinde bu cihazdaki uygulamalar için simge yok</string>
     <string name="pack_description">“%1$s” simge paketinden dönüştürüldü</string>
     <string name="pack_copyright">Simge paketindeki simgeler paketin yazarına aittir. Dönüştürülen kitaplığı yalnızca kendiniz için kullanın ve paylaşmadan önce yazardan izin alın.</string>

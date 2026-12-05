@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">尚未選擇</string>
     <string name="no_icon_packs">未安裝任何圖示包</string>
     <string name="pack_apps">此圖示包涵蓋的應用程式</string>
+    <string name="pack_masked_apps">套用此圖示包遮罩的其他應用程式</string>
     <string name="no_pack_apps">此圖示包沒有適用於本機應用程式的圖示</string>
     <string name="pack_description">由圖示包「%1$s」轉換</string>
     <string name="pack_copyright">圖示包中的圖示版權屬其作者所有。轉換後的圖示庫請只供個人使用；如需分享，請先取得圖示包作者的同意。</string>

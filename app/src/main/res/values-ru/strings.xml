@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">Не выбран</string>
     <string name="no_icon_packs">Наборы значков не установлены</string>
     <string name="pack_apps">Приложения в этом наборе значков</string>
+    <string name="pack_masked_apps">Другие приложения с маской этого набора значков</string>
     <string name="no_pack_apps">В этом наборе нет значков для приложений на этом устройстве</string>
     <string name="pack_description">Преобразовано из набора значков «%1$s»</string>
     <string name="pack_copyright">Значки из набора принадлежат его автору. Используйте преобразованную библиотеку только для себя и получите разрешение автора, прежде чем делиться ею.</string>

@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">Chưa chọn</string>
     <string name="no_icon_packs">Chưa cài đặt gói biểu tượng nào</string>
     <string name="pack_apps">Ứng dụng được gói biểu tượng này hỗ trợ</string>
+    <string name="pack_masked_apps">Ứng dụng khác, dùng mặt nạ của gói biểu tượng này</string>
     <string name="no_pack_apps">Gói biểu tượng này không có biểu tượng cho các ứng dụng trên thiết bị này</string>
     <string name="pack_description">Chuyển đổi từ gói biểu tượng “%1$s”</string>
     <string name="pack_copyright">Biểu tượng trong gói biểu tượng thuộc về tác giả của gói. Chỉ dùng thư viện đã chuyển đổi cho riêng bạn và hãy xin phép tác giả trước khi chia sẻ.</string>

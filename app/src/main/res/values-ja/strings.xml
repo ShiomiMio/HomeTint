@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">未選択</string>
     <string name="no_icon_packs">アイコンパックがインストールされていません</string>
     <string name="pack_apps">このアイコンパックに含まれるアプリ</string>
+    <string name="pack_masked_apps">このアイコンパックのマスクを適用するその他のアプリ</string>
     <string name="no_pack_apps">このアイコンパックには、この端末のアプリ用のアイコンがありません</string>
     <string name="pack_description">アイコンパック「%1$s」から変換</string>
     <string name="pack_copyright">アイコンパックのアイコンの著作権は、その作者に帰属します。変換したライブラリは個人での利用にとどめ、共有する場合は事前に作者の許可を得てください。</string>

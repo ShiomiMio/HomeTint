@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">Belum dipilih</string>
     <string name="no_icon_packs">Tidak ada paket ikon yang terinstal</string>
     <string name="pack_apps">Aplikasi yang dicakup paket ikon ini</string>
+    <string name="pack_masked_apps">Aplikasi lain, dengan mask paket ikon ini</string>
     <string name="no_pack_apps">Paket ikon ini tidak memiliki ikon untuk aplikasi di perangkat ini</string>
     <string name="pack_description">Dikonversi dari paket ikon “%1$s”</string>
     <string name="pack_copyright">Ikon dalam paket ikon adalah milik pembuatnya. Gunakan pustaka hasil konversi hanya untuk diri sendiri, dan dapatkan izin pembuatnya sebelum membagikannya.</string>

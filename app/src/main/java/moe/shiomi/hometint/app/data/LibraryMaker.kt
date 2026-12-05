@@ -79,9 +79,12 @@ object LibraryMaker {
         val made = lib.source?.takeIf { it.kind == LibSource.PACK } ?: return null
         val pack = made.pack ?: return null
         val meta = IconPacks.meta(ctx, pack) ?: return null
-        val items = runCatching { IconPacks.items(ctx, pack) }.getOrDefault(emptyList())
-        val apps = Apps.load(ctx).filter { e -> items.any { IconPacks.matches(it, e.pkg, e.component.className) } }
+        val contents = runCatching { IconPacks.contents(ctx, pack) }.getOrNull()
+        val index = IconPacks.Index(contents?.items.orEmpty())
         val content = Content.of(made.mono, made.color)
+        // (Colour icons: apps the pack has no icon for may have its back plate and mask (masked).)
+        val masks = content.color && contents?.fallback != null
+        val apps = Apps.load(ctx).filter { e -> masks || index.item(e.pkg, e.component.className) != null }
         val all = made.whole && content == Content.MONO
         val covered = Store.libraryIcons(lib.id).mapNotNullTo(HashSet()) { it.target }
         val chosen = apps.filter { it.activityTarget in covered || it.pkg in covered }
@@ -158,12 +161,16 @@ object LibraryMaker {
      * [Content.mono] a Monet icon: the drawable itself when the pack's icons are monochrome ([PackOptions.direct], e.g.
      * Lawnicons), else generated from it (the global generation mode), as an app page does with a pack icon. The apps on
      * this phone that the pack covers, or with [PackOptions.whole] every icon in it (matched by package, so apps
-     * installed later are covered too).
+     * installed later are covered too). Colour icons of [apps] the pack has no icon for: their own icons as the pack draws
+     * such apps (its back plate and mask, [masked]), when it has that.
      */
     @WorkerThread
     internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Int) -> Unit): Made {
         val pack = o.pack
-        val items = IconPacks.items(ctx, pack)
+        val contents = IconPacks.contents(ctx, pack)
+        val items = contents.items
+        val index = IconPacks.Index(items)
+        val fallback = contents.fallback?.takeIf { content.color }
         // A themed-icon map (Lawnicons) names each package's glyph; the first entry for a package counts.
         val themed = if (o.direct && content.mono) IconPacks.themed(ctx, pack).reversed().associateBy { it.pkg } else emptyMap()
         val mode = Store.config.genMode
@@ -186,9 +193,12 @@ object LibraryMaker {
             }
         } else {
             for ((n, e) in apps.withIndex()) {
-                val item = items.firstOrNull { IconPacks.matches(it, e.pkg, e.component.className) }
-                if (item == null && e.pkg !in themed) continue
-                make(Apps.targetOf(e), e.label, item, useThemed = true)
+                val item = index.item(e.pkg, e.component.className)
+                val target = Apps.targetOf(e)
+                if (item != null || e.pkg in themed) make(target, e.label, item, useThemed = true)
+                if (item == null && fallback != null) {
+                    masked(ctx, pack, fallback, e, PACK_SIZE)?.let { icons += LibIcon(e.label, Store.saveColor(Store.png(it)), target, color = true) }
+                }
                 if (n % 10 == 0) progress(icons.size)
             }
         }
@@ -215,15 +225,20 @@ object LibraryMaker {
      * themed colours; colour icons only, the pack's drawable. Null when the pack has no icon for it.
      */
     @WorkerThread
-    fun packPreview(ctx: Context, pack: String, items: List<IconPacks.Item>, themed: Map<String, IconPacks.Themed>, e: AppEntry,
+    fun packPreview(ctx: Context, pack: String, index: IconPacks.Index, themed: Map<String, IconPacks.Themed>, e: AppEntry,
                     content: Content, direct: Boolean, size: Int): Bitmap? {
-        val item = items.firstOrNull { IconPacks.matches(it, e.pkg, e.component.className) }
+        val item = index.item(e.pkg, e.component.className)
         val full = item?.let { IconPacks.drawable(ctx, pack, it.drawable) }
         if (!content.mono) return full?.let { draw(it, size) }
         val glyph = themed[e.pkg]?.takeIf { direct }?.let { IconPacks.drawable(ctx, pack, it.drawable) }
         val mask = packMask(full, glyph, direct, Store.config.genMode) ?: return null
         return Previews.themed(ctx, mask.toDrawable(ctx.resources), size)
     }
+
+    /** App [e]'s own icon as pack [pack] draws apps it has no icon for ([f]: its back plate, mask…), at [size]. */
+    @WorkerThread
+    fun masked(ctx: Context, pack: String, f: IconPacks.Fallback, e: AppEntry, size: Int): Bitmap? =
+        Resolver.rawIcon(ctx.packageManager, e.info)?.let { IconPacks.masked(ctx, pack, f, it, size, e.pkg) }
 
     /** App [e]'s own icon in full colour, as a library's colour icon takes it, at [size]. */
     @WorkerThread

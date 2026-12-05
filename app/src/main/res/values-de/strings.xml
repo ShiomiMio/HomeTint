@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">Nicht ausgewählt</string>
     <string name="no_icon_packs">Keine Symbolpakete installiert</string>
     <string name="pack_apps">Apps in diesem Symbolpaket</string>
+    <string name="pack_masked_apps">Weitere Apps mit der Maske dieses Symbolpakets</string>
     <string name="no_pack_apps">Dieses Symbolpaket hat keine Symbole für die Apps auf diesem Gerät</string>
     <string name="pack_description">Konvertiert aus dem Symbolpaket „%1$s“</string>
     <string name="pack_copyright">Die Symbole eines Symbolpakets gehören seinem Autor. Verwende die konvertierte Bibliothek nur für dich selbst und hole vor dem Teilen die Erlaubnis des Autors ein.</string>

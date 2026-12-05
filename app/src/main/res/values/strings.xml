@@ -241,6 +241,7 @@
     <string name="pack_not_chosen">Not selected</string>
     <string name="no_icon_packs">No icon packs are installed</string>
     <string name="pack_apps">Apps this icon pack covers</string>
+    <string name="pack_masked_apps">Other apps, with this icon pack\'s mask</string>
     <string name="no_pack_apps">This icon pack has no icons for the apps on this device</string>
     <string name="pack_description">Converted from the icon pack “%1$s”</string>
     <string name="pack_copyright">The icons in an icon pack belong to its author. Use the converted library only for yourself, and obtain the author’s permission before sharing it.</string>

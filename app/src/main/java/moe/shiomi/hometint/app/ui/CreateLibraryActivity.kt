@@ -116,13 +116,16 @@ private class Candidate(val entry: AppEntry, val source: Resolver.Source)
 private class Candidates(val custom: List<Candidate>, val other: List<Candidate>, val rules: Rules, val revision: Long)
 
 /**
- * The apps on this phone an icon pack has an icon for, the pack's items (read once), and how many icons "every icon"
- * brings ([whole]).
+ * The apps on this phone an icon pack has an icon for, the pack's icons by package (read once), and how many icons
+ * "every icon" brings ([whole]); the other apps ([masked]) when the pack draws such apps ([fallback]: its back plate,
+ * mask…), for colour icons.
  */
 private class PackCandidates(
     val pack: String,
-    val items: List<IconPacks.Item>,
+    val index: IconPacks.Index,
     val apps: List<AppEntry>,
+    val masked: List<AppEntry>,
+    val fallback: IconPacks.Fallback?,
     val whole: Int,
     /** Its themed-icon map by package (the first entry for a package counts, as the conversion takes it). */
     val themed: Map<String, IconPacks.Themed>,
@@ -145,11 +148,14 @@ private fun loadCandidates(ctx: Context): Candidates {
 
 @WorkerThread
 private fun loadPackCandidates(ctx: Context, pack: String): PackCandidates {
-    val items = runCatching { IconPacks.items(ctx, pack) }.getOrDefault(emptyList())
-    val apps = Apps.load(ctx).filter { e -> items.any { IconPacks.matches(it, e.pkg, e.component.className) } }
+    val contents = runCatching { IconPacks.contents(ctx, pack) }.getOrNull()
+    val items = contents?.items.orEmpty()
+    val index = IconPacks.Index(items)
+    val (apps, rest) = Apps.load(ctx).partition { e -> index.item(e.pkg, e.component.className) != null }
+    val fallback = contents?.fallback
     val themed = IconPacks.themed(ctx, pack)
     val whole = LibraryMaker.wholeTargets(items, themed.associateBy { it.pkg }).size
-    return PackCandidates(pack, items, apps, whole, themed.reversed().associateBy { it.pkg })
+    return PackCandidates(pack, index, apps, if (fallback != null) rest else emptyList(), fallback, whole, themed.reversed().associateBy { it.pkg })
 }
 
 private fun authorPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
@@ -292,7 +298,7 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
     }
     LaunchedEffect(pd, covered) {
         if (pd != null && covered != null && pickedPack == null) {
-            pickedPack = pd.apps.filter { updating == null || made?.pack != pd.pack || coveredTarget(it) }.map { it.activityTarget }
+            pickedPack = (pd.apps + pd.masked).filter { updating == null || made?.pack != pd.pack || coveredTarget(it) }.map { it.activityTarget }
         }
     }
     // A new version of a converted pack takes the pack's own version (the pack may have been updated since).
@@ -324,7 +330,9 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
     val allIcons = source == IconSource.PACK && whole && content == LibraryMaker.Content.MONO
     // Current icons: a Monet icon needs a glyph (any source but the ART+ icon); a colour icon every app has.
     val currentApps = cur?.let { it.custom + it.other }.orEmpty().filter { content.color || it.source != Resolver.Source.ORIGINAL }
-    val shownTargets = if (source == IconSource.PACK) pd?.apps.orEmpty().map { it.activityTarget } else currentApps.map { it.entry.activityTarget }
+    // A pack's apps: with colour icons, also those it has no icon for, drawn with its mask (when it has one).
+    val packApps = pd?.let { it.apps + if (content.color) it.masked else emptyList() }.orEmpty()
+    val shownTargets = if (source == IconSource.PACK) packApps.map { it.activityTarget } else currentApps.map { it.entry.activityTarget }
     val picked = if (source == IconSource.PACK) pickedPack else pickedCurrent
     val chosen = picked.orEmpty().toSet()
     val chosenShown = shownTargets.count { it in chosen }
@@ -366,7 +374,7 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
                     )
                     if (source == IconSource.PACK && pd != null) {
                         val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = meta?.mono == true && content.mono)
-                        Libraries.Task.create(ctx, info, content, pd.apps.filter { it.activityTarget in chosen }, options, replace = updating?.id)
+                        Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id)
                     } else {
                         Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id)
                     }
@@ -571,11 +579,34 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
                     // The icon the library will hold for it (in the wallpaper's colours when it is a Monet icon).
                     leadingContent = {
                         PreviewImage("pack:${pd.pack}:${meta?.versionCode}:$target:$size:${content.name}:$direct:${Store.config.genMode.id}", Spacing.Space700) {
-                            LibraryMaker.packPreview(ctx, pd.pack, pd.items, pd.themed, e, content, direct, size)
+                            LibraryMaker.packPreview(ctx, pd.pack, pd.index, pd.themed, e, content, direct, size)
                         }
                     },
                     trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
                 ) { Text(e.label) }
+            }
+            val masked = pd.masked
+            val fallback = pd.fallback
+            if (content.color && fallback != null) {
+                group(resources.getString(R.string.pack_masked_apps), masked.size, key = { masked[it].activityTarget }, id = "masked") { i, shapes ->
+                    val e = masked[i]
+                    val target = e.activityTarget
+                    val on = target in chosen
+                    SegmentedListItem(
+                        checked = on,
+                        onCheckedChange = { now -> setPicked(if (now) picked.orEmpty() + target else picked.orEmpty() - target) },
+                        shapes = shapes,
+                        colors = segmentedColors(),
+                        verticalAlignment = listItemAlignment(),
+                        // Its colour icon as the library will hold it: its own icon with the pack's back plate and mask.
+                        leadingContent = {
+                            PreviewImage("pack-masked:${pd.pack}:${meta?.versionCode}:$target:$size", Spacing.Space700) {
+                                LibraryMaker.masked(ctx, pd.pack, fallback, e, size)
+                            }
+                        },
+                        trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
+                    ) { Text(e.label) }
+                }
             }
         } else if (cur != null) {
             val custom = currentApps.filter { c -> cur.custom.any { it === c } }

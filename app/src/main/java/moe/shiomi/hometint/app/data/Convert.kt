@@ -225,16 +225,11 @@ object Convert {
     @WorkerThread
     fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Int) -> Unit = {}): Int {
         val a = IconPacks.archive(ctx, apk) ?: throw UnknownException()
-        // Its components by package (as IconPacks.matches reads them), the first entry for an app counting.
-        val byPkg = HashMap<String, MutableList<Pair<String, IconPacks.Item>>>()
-        for (item in IconPacks.items(a.res, a.pkg)) for (c in item.components) {
-            val inner = c.removePrefix("ComponentInfo{").removeSuffix("}")
-            byPkg.getOrPut(inner.substringBefore('/')) { ArrayList(1) } += inner.substringAfter('/', "") to item
-        }
+        // (Its icon for each app as launchers pick it: the entry point's own, else one for the package.)
+        val index = IconPacks.Index(IconPacks.items(a.res, a.pkg))
         val chosen = LinkedHashMap<String, IconPacks.Item>()
         for (e in Apps.load(ctx)) {
-            val act = e.component.className
-            val item = byPkg[e.pkg]?.firstOrNull { (cls, _) -> cls.isEmpty() || cls == act || (cls.startsWith(".") && e.pkg + cls == act) }?.second ?: continue
+            val item = index.item(e.pkg, e.component.className) ?: continue
             chosen.putIfAbsent(Apps.targetOf(e), item)
         }
         if (chosen.isEmpty()) throw Libraries.NoIconsException()

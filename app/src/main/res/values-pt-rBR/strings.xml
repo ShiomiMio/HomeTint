@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">Nenhum selecionado</string>
     <string name="no_icon_packs">Nenhum pacote de ícones instalado</string>
     <string name="pack_apps">Apps incluídos no pacote</string>
+    <string name="pack_masked_apps">Outros apps, com a máscara do pacote</string>
     <string name="no_pack_apps">Este pacote de ícones não tem ícones para os apps deste dispositivo</string>
     <string name="pack_description">Convertida do pacote de ícones “%1$s”</string>
     <string name="pack_copyright">Os ícones de um pacote de ícones pertencem ao autor do pacote. Use a biblioteca convertida apenas para uso próprio e obtenha a permissão do autor antes de compartilhá-la.</string>

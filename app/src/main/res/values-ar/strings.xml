@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">لم يتم الاختيار</string>
     <string name="no_icon_packs">لم يتم تثبيت أي حزمة أيقونات</string>
     <string name="pack_apps">التطبيقات التي تشملها حزمة الأيقونات هذه</string>
+    <string name="pack_masked_apps">تطبيقات أخرى بقناع حزمة الأيقونات هذه</string>
     <string name="no_pack_apps">لا تحتوي حزمة الأيقونات هذه على أيقونات للتطبيقات على هذا الجهاز</string>
     <string name="pack_description">محوّلة من حزمة الأيقونات «%1$s»</string>
     <string name="pack_copyright">الأيقونات في حزمة الأيقونات ملك لمؤلف الحزمة. استخدم المكتبة المحوّلة لنفسك فقط، واحصل على إذن المؤلف قبل مشاركتها.</string>

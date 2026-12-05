@@ -237,6 +237,7 @@
     <string name="pack_not_chosen">Non sélectionné</string>
     <string name="no_icon_packs">Aucun pack d\'icônes installé</string>
     <string name="pack_apps">Applications de ce pack d\'icônes</string>
+    <string name="pack_masked_apps">Autres applications, avec le masque de ce pack d\'icônes</string>
     <string name="no_pack_apps">Ce pack d\'icônes n\'a aucune icône pour les applications de cet appareil</string>
     <string name="pack_description">Convertie à partir du pack d\'icônes « %1$s »</string>
     <string name="pack_copyright">Les icônes d\'un pack appartiennent à son auteur. N\'utilisez la bibliothèque convertie que pour vous-même, et obtenez l\'autorisation de l\'auteur avant de la partager.</string>

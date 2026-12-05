@@ -9,8 +9,12 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.util.TypedValue
@@ -271,6 +275,13 @@ object IconPacks {
     @WorkerThread
     fun items(ctx: Context, pkg: String): List<Item> = items(resources(ctx, pkg), pkg)
 
+    /** Pack [pkg]'s icons and what it draws for apps it has no icon for, read in one go. */
+    @WorkerThread
+    fun contents(ctx: Context, pkg: String): Contents = contents(resources(ctx, pkg), pkg)
+
+    /** A pack's icon map: its [items], and its [fallback] for apps it has no icon for (null when it has none). */
+    class Contents(val items: List<Item>, val fallback: Fallback?)
+
     /** Most components read from a pack's icon map (the largest packs map a few tens of thousands). */
     private const val MAX_COMPONENTS = 200_000
 
@@ -278,20 +289,123 @@ object IconPacks {
 
     /** The icons of pack [pkg] whose resources are [res] (installed or an [Archive]). */
     @WorkerThread
-    fun items(res: Resources, pkg: String): List<Item> {
+    fun items(res: Resources, pkg: String): List<Item> = contents(res, pkg).items
+
+    /** [contents] of pack [pkg] whose resources are [res]. */
+    @WorkerThread
+    fun contents(res: Resources, pkg: String): Contents {
         val byDrawable = LinkedHashMap<String, MutableList<String>>()
         val names = HashMap<String, String>()
+        val fallback = Fallback.Reader()
         var count = 0
         try {
-            parse(res, pkg) { component, drawable, name ->
+            parse(res, pkg, fallback::tag) { component, drawable, name ->
                 byDrawable.getOrPut(drawable) { mutableListOf() } += component
                 if (name != null) names.putIfAbsent(drawable, name)
                 if (++count >= MAX_COMPONENTS) throw Enough()
             }
         } catch (_: Enough) {
         }
-        return byDrawable.map { Item(it.key, it.value, names[it.key]) }
+        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result())
     }
+
+    /**
+     * What a pack draws for an app it has no icon for, as launchers do (ADW's iconback, iconmask, iconupon and scale):
+     * one of its back plates ([backs]), the app's own icon at [scale] with [mask]'s opaque parts cut out of it, and
+     * [upon] on top. Drawable names.
+     */
+    data class Fallback(val backs: List<String>, val mask: String?, val upon: String?, val scale: Float) {
+        /** Collects the fallback tags of an icon map ([tag]: a tag's name and its attributes, in order). */
+        class Reader {
+            private val backs = ArrayList<String>()
+            private var mask: String? = null
+            private var upon: String? = null
+            private var scale = 1f
+
+            fun tag(name: String, attrs: List<Pair<String, String>>) {
+                // (Several back plates: img1, img2…; one mask and one picture on top: the first named counts.)
+                fun images() = attrs.filter { it.first.startsWith("img") }.map { it.second }.filter { DRAWABLE_NAME.matches(it) }
+                when (name) {
+                    "iconback" -> images().forEach { if (it !in backs && backs.size < MAX_BACKS) backs += it }
+                    "iconmask" -> if (mask == null) mask = images().firstOrNull()
+                    "iconupon" -> if (upon == null) upon = images().firstOrNull()
+                    "scale" -> attrs.firstOrNull { it.first == "factor" }?.second?.trim()?.toFloatOrNull()
+                        ?.takeIf { it > 0f && it <= MAX_SCALE }?.let { scale = it }
+                }
+            }
+
+            /** The fallback read, or null when the map has no back plate, mask or picture on top (a scale alone draws nothing). */
+            fun result(): Fallback? = if (backs.isEmpty() && mask == null && upon == null) null else Fallback(backs.toList(), mask, upon, scale)
+        }
+
+        companion object {
+            private val DRAWABLE_NAME = Regex("[A-Za-z0-9_]{1,200}")
+            private const val MAX_BACKS = 32
+            private const val MAX_SCALE = 2f
+
+            /** Which of [count] back plates app [seed] gets: the same one every time. */
+            fun backIndex(seed: String, count: Int): Int = Math.floorMod(seed.hashCode(), count)
+        }
+    }
+
+    /**
+     * A pack's icons by the package they are for. An app takes the icon named for its own entry point; else one named
+     * for its package alone; else one named for another of its package's entry points, as launchers fall back (system
+     * apps' entry points differ between ROMs and versions, while packs keep one name for each).
+     */
+    class Index(items: List<Item>) {
+        private val byPkg = HashMap<String, MutableList<Pair<String, Item>>>()
+
+        init {
+            for (item in items) for (c in item.components) {
+                val inner = c.trim().removePrefix("ComponentInfo{").removeSuffix("}")
+                val pkg = inner.substringBefore('/')
+                if (pkg.isEmpty()) continue
+                byPkg.getOrPut(pkg) { ArrayList(1) } += inner.substringAfter('/', "") to item
+            }
+        }
+
+        /** The icon for app [pkg] whose entry point is [act] (null: any of the package's), or null if the pack has none. */
+        fun item(pkg: String, act: String?): Item? {
+            val list = byPkg[pkg] ?: return null
+            if (act != null) list.firstOrNull { (a, _) -> a == act || (a.startsWith(".") && pkg + a == act) }?.let { return it.second }
+            return (list.firstOrNull { it.first.isEmpty() } ?: list.first()).second
+        }
+    }
+
+    /**
+     * App icon [icon] as pack [pkg] draws an app it has no icon for ([f]), [size] a side; [seed] (the app) picks one of
+     * several back plates, the same one every time. Null when it can't be drawn.
+     */
+    @WorkerThread
+    fun masked(ctx: Context, pkg: String, f: Fallback, icon: Drawable, size: Int, seed: String): Bitmap? = runCatching {
+        val res = resources(ctx, pkg)
+        val out = createBitmap(size, size)
+        val canvas = Canvas(out)
+        f.backs.takeIf { it.isNotEmpty() }?.let { drawable(res, pkg, it[Fallback.backIndex(seed, it.size)]) }?.let {
+            it.setBounds(0, 0, size, size)
+            it.draw(canvas)
+        }
+        // The app's icon on a layer of its own, so the mask cuts it alone, not the back plate.
+        val layer = createBitmap(size, size)
+        val lc = Canvas(layer)
+        val side = (size * f.scale).toInt().coerceAtLeast(1)
+        val at = (size - side) / 2
+        icon.setBounds(at, at, at + side, at + side)
+        icon.draw(lc)
+        f.mask?.let { drawable(res, pkg, it) }?.let { m ->
+            val mb = createBitmap(size, size)
+            m.setBounds(0, 0, size, size)
+            m.draw(Canvas(mb))
+            lc.drawBitmap(mb, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) })
+        }
+        canvas.drawBitmap(layer, 0f, 0f, null)
+        f.upon?.let { drawable(res, pkg, it) }?.let {
+            it.setBounds(0, 0, size, size)
+            it.draw(canvas)
+        }
+        out
+    }.getOrNull()
 
     /**
      * Whether drawable [id] of a pack can be decoded: a picture at most [Libraries.MAX_IMAGE_SIDE] on a side (read from
@@ -308,19 +422,22 @@ object IconPacks {
     }
 
     @SuppressLint("DiscouragedApi")
-    private fun parse(res: Resources, pkg: String, item: (String, String, String?) -> Unit) {
+    private fun parse(res: Resources, pkg: String, other: (String, List<Pair<String, String>>) -> Unit, item: (String, String, String?) -> Unit) {
         val xmlId = res.getIdentifier("appfilter", "xml", pkg)
         // Closed after reading (the resource parser and the asset stream hold native resources).
         if (xmlId != 0) {
-            res.getXml(xmlId).use { read(it, item) }
+            res.getXml(xmlId).use { read(it, other, item) }
         } else {
             res.assets.open("appfilter.xml").use { input ->
-                read(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, null) }, item)
+                read(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, null) }, other, item)
             }
         }
     }
 
-    private fun read(parser: XmlPullParser, item: (String, String, String?) -> Unit) {
+    /** Fallback tags read from an icon map (see [Fallback]). */
+    private val FALLBACK_TAGS = setOf("iconback", "iconmask", "iconupon", "scale")
+
+    private fun read(parser: XmlPullParser, other: (String, List<Pair<String, String>>) -> Unit, item: (String, String, String?) -> Unit) {
         var ev = parser.eventType
         while (ev != XmlPullParser.END_DOCUMENT) {
             if (ev == XmlPullParser.START_TAG && parser.name == "item") {
@@ -328,6 +445,8 @@ object IconPacks {
                 val drawable = parser.getAttributeValue(null, "drawable")
                 val name = parser.getAttributeValue(null, "name")?.let { Safe.text(it, 120) }?.ifEmpty { null }
                 if (component != null && !drawable.isNullOrEmpty()) item(component, drawable, name)
+            } else if (ev == XmlPullParser.START_TAG && parser.name in FALLBACK_TAGS) {
+                other(parser.name, (0 until minOf(parser.attributeCount, 64)).map { parser.getAttributeName(it) to parser.getAttributeValue(it) })
             }
             ev = parser.next()
         }
