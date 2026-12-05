@@ -67,7 +67,7 @@ HomeTint 为类原生 Android（Pixel 及其他基于 AOSP 的系统）带来图
 
 - **逐应用设置**：选择来源（应用自带、系统重绘、四种生成方式、图标库、图标包中的图标、图片、借用其他应用的图层、原图标）和大小（30%–150%）。
 - **ColorOS 和 OxygenOS**（LSPosed 版）：莫奈图标只用于主屏幕、主屏幕文件夹和底栏，应用抽屉、搜索和最近任务保留 ART+ 图标。打开、关闭应用的动画也使用主题图标。可选：设置、分享菜单等系统界面也使用彩色图标。
-- **Pixel Launcher（Android 13–17）和 AOSP Launcher3（Android 16–17）**（LSPosed 版）：莫奈图标在哪里显示由系统的主题图标开关决定。更改即时生效，无需重启桌面；桌面连续崩溃时，模块会自动停用。
+- **Pixel Launcher 和 AOSP Launcher3（Android 13–17）**（LSPosed 版）：莫奈图标在哪里显示由系统的主题图标开关决定。更改即时生效，无需重启桌面；桌面连续崩溃时，模块会自动停用。
 - **迁移**：Lawnchair（及 Neo Launcher）和 Kvaesitso 中逐个应用设置的图标可以迁移到 HomeTint。
 - **应用本身**：Material 3 Expressive，跟随壁纸配色；平板和展开的折叠屏上分为两栏；支持键盘、鼠标、拖放和 TalkBack。所有设置和自定义图标备份为一个 zip，可以手动备份，也可以在每次更改后自动备份。
 - **语言**：English（US / UK）、简体中文、繁體中文（台灣 / 香港）、日本語、한국어、Deutsch、Español、Français、Português (Brasil)、Русский、Türkçe、العربية、Tiếng Việt、Bahasa Indonesia。图标包页面同样支持这些语言。

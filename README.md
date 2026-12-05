@@ -90,9 +90,9 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 - **ColorOS and OxygenOS** (LSPosed edition): Monet icons on the home screen, in home-screen folders and in the dock
   only; the drawer, search and recents keep the ART+ icons. App open and close animations use the themed icon too.
   Optionally, colour icons in Settings, the share sheet and other system screens.
-- **Pixel Launcher (Android 13–17) and AOSP Launcher3 (Android 16–17)** (LSPosed edition): the system's themed-icon
-  switch decides where Monet icons show. Changes apply in place, without restarting the launcher; if the launcher keeps
-  crashing, the module turns itself off.
+- **Pixel Launcher and AOSP Launcher3 (Android 13–17)** (LSPosed edition): the system's themed-icon switch decides where
+  Monet icons show. Changes apply in place, without restarting the launcher; if the launcher keeps crashing, the module
+  turns itself off.
 - **Move over**: icons set app by app in Lawnchair (and Neo Launcher) and Kvaesitso.
 - **The app**: Material 3 Expressive in your wallpaper's colours; two panes on tablets and unfolded foldables;
   keyboard, mouse, drag and drop and TalkBack. Backup of all settings and custom icons in one zip, by hand or after

@@ -2,7 +2,7 @@
 
 ## 1.0.1 (unreleased)
 
-- LSPosed 版：Android 13、14、15 上的 Pixel Launcher 也能使用 HomeTint 的图标。Android 16 上更改即时生效，不用再重启桌面。
+- LSPosed 版：Android 13、14、15 上的 Pixel Launcher 和 AOSP Launcher3 也能使用 HomeTint 的图标。Android 16 上更改即时生效，不用再重启桌面。
 
 ## 1.0.0 (2026-12-05)
 
