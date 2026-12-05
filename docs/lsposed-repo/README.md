@@ -14,8 +14,9 @@ Changes apply in place, without restarting the launcher. If the launcher keeps c
 ## Icon libraries
 
 A library is a zip with Monet icons and colour icons, matched to apps by package name. Get libraries from the
-community, move over Lawnicons, Arcticons and other themed-icon packs, import any library zip, or pick icons app by app
-and make your own. HomeTint bundles no third-party icons.
+community, move over Lawnicons, Arcticons and other themed-icon packs, import any library zip or Huawei / Honor theme
+(.hwt), convert an icon pack for personal use (installed, or straight from its APK file), or pick icons app by app and
+make your own. HomeTint bundles no third-party icons. A library can also be exported as a Huawei / Honor theme.
 
 Apps the library doesn't cover get the system's redrawn icon or one generated from the app icon. Per app, pick the
 source (app's own, system redraw, four ways of generating, icon library, an icon-pack icon, an image, another app's
