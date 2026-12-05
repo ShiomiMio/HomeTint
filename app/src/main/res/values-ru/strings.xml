@@ -201,6 +201,16 @@
     <string name="theme_library_gone">Её библиотека значков удалена</string>
     <string name="theme_too_large">Эта тема слишком большая</string>
     <string name="theme_unreadable">Не удалось прочитать эту тему</string>
+    <string name="themes_setting_summary">Установка и обновление тем в папке приложения «Темы»</string>
+    <string name="convert_files">Преобразовать файл APK или темы</string>
+    <string name="converting">Преобразование…</string>
+    <string name="convert_unknown">Это не набор значков и не тема Huawei/Honor</string>
+    <string name="convert_not_pack">Это не набор значков</string>
+    <string name="convert_no_icons">В нём нет значков для приложений на этом устройстве</string>
+    <string name="convert_too_large">Этот файл слишком большой</string>
+    <string name="new_theme_library">Из библиотеки значков</string>
+    <string name="new_theme_pack">Из файла набора значков</string>
+    <string name="theme_restore_failed">Не удалось вернуть тему</string>
     <string name="library_exported">Библиотека значков экспортирована</string>
     <string name="theme_exported">Тема экспортирована</string>
     <string name="library_actions">Добавить библиотеку значков</string>

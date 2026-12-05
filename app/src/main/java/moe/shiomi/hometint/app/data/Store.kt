@@ -411,6 +411,13 @@ object Store {
         }
     }
 
+    /** Library [id]'s file gone, and what was read of it: a library that was never added (Convert's). */
+    @WorkerThread
+    internal fun dropLibrary(id: String) {
+        libIndex.remove(id)
+        File(librariesDir, "$id.json").delete()
+    }
+
     @WorkerThread
     fun writeLibrary(id: String, icons: List<LibIcon>) {
         val f = File(librariesDir, "$id.json")

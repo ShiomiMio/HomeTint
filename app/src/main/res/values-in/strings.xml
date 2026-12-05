@@ -201,6 +201,16 @@
     <string name="theme_library_gone">Pustaka ikonnya telah dihapus</string>
     <string name="theme_too_large">Tema ini terlalu besar</string>
     <string name="theme_unreadable">Tidak dapat membaca tema ini</string>
+    <string name="themes_setting_summary">Instal dan perbarui tema di folder aplikasi Tema</string>
+    <string name="convert_files">Konversi file APK atau tema</string>
+    <string name="converting">Mengonversi…</string>
+    <string name="convert_unknown">Bukan paket ikon atau tema Huawei/Honor</string>
+    <string name="convert_not_pack">Bukan paket ikon</string>
+    <string name="convert_no_icons">Tidak ada ikonnya untuk aplikasi di perangkat ini</string>
+    <string name="convert_too_large">File ini terlalu besar</string>
+    <string name="new_theme_library">Dari pustaka ikon</string>
+    <string name="new_theme_pack">Dari file paket ikon</string>
+    <string name="theme_restore_failed">Tidak dapat mengembalikan tema</string>
     <string name="library_exported">Pustaka ikon diekspor</string>
     <string name="theme_exported">Tema diekspor</string>
     <string name="library_actions">Tambahkan pustaka ikon</string>

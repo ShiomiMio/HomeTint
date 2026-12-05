@@ -17,7 +17,7 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import moe.shiomi.hometint.format.Safe
 
-/** Installed icon packs (ADW / Nova format): appfilter.xml maps components to drawables. */
+/** Icon packs (ADW / Nova format), installed or in an APK file: appfilter.xml maps components to drawables. */
 object IconPacks {
     data class Pack(val pkg: String, val label: String)
     /** One drawable and the components it is for; [name]: the app name some packs (Lawnicons) give with it. */
@@ -86,10 +86,7 @@ object IconPacks {
         val pm = ctx.packageManager
         val pi = pm.getPackageInfo(pkg, 0)
         val res = pm.getResourcesForApplication(pkg)
-        fun string(vararg names: String): String? = names.firstNotNullOfOrNull { n ->
-            val id = res.getIdentifier(n, "string", pkg)
-            if (id == 0) null else runCatching { res.getString(id) }.getOrNull()?.takeIf { it.isNotBlank() }
-        }
+        fun string(vararg names: String): String? = string(res, pkg, *names)
         val known = KNOWN[pkg]
         Meta(
             name = Safe.text(pi.applicationInfo?.loadLabel(pm)?.toString(), LibraryRef.NAME_MAX),
@@ -101,6 +98,40 @@ object IconPacks {
             homepage = Safe.https(string("authorLink", "developer_link")) ?: known?.homepage,
             license = known?.license.orEmpty(),
             mono = known != null || res.getIdentifier(THEMED_MAP, "xml", pkg) != 0,
+        )
+    }.getOrNull()
+
+    /** The first of string resources [names] pack [pkg] has with some text in it. */
+    @SuppressLint("DiscouragedApi")
+    private fun string(res: Resources, pkg: String, vararg names: String): String? = names.firstNotNullOfOrNull { n ->
+        val id = res.getIdentifier(n, "string", pkg)
+        if (id == 0) null else runCatching { res.getString(id) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * An icon pack in an APK file, read as it is without installing it: nothing of it runs, only its resources are read
+     * ([res]); [name], [version], [author] and [description] as [meta] gives them for an installed pack.
+     */
+    class Archive(val pkg: String, val name: String, val version: String, val author: String, val description: String, val res: Resources)
+
+    /** The app in APK [apk], read without installing it; null when it isn't one the system can read. */
+    @WorkerThread
+    fun archive(ctx: Context, apk: java.io.File): Archive? = runCatching {
+        val pm = ctx.packageManager
+        val pi = pm.getPackageArchiveInfo(apk.path, 0) ?: return@runCatching null
+        val ai = pi.applicationInfo ?: return@runCatching null
+        // (Where its resources are: the system looks there only for installed apps otherwise.)
+        ai.sourceDir = apk.path
+        ai.publicSourceDir = apk.path
+        val res = pm.getResourcesForApplication(ai)
+        val pkg = pi.packageName
+        Archive(
+            pkg,
+            Safe.text(runCatching { ai.loadLabel(pm).toString() }.getOrNull(), LibraryRef.NAME_MAX).ifEmpty { pkg },
+            Safe.text(pi.versionName, LibraryRef.VERSION_MAX),
+            Safe.text(string(res, pkg, "theme_author", "authorName", "developer_name") ?: KNOWN[pkg]?.author, LibraryRef.AUTHOR_MAX),
+            Safe.text(string(res, pkg, "theme_description"), LibraryRef.DESCRIPTION_MAX, multiline = true),
+            res,
         )
     }.getOrNull()
 
@@ -138,8 +169,11 @@ object IconPacks {
     }.getOrNull()
 
     @WorkerThread
-    fun items(ctx: Context, pkg: String): List<Item> {
-        val res = ctx.packageManager.getResourcesForApplication(pkg)
+    fun items(ctx: Context, pkg: String): List<Item> = items(ctx.packageManager.getResourcesForApplication(pkg), pkg)
+
+    /** The icons of pack [pkg] whose resources are [res] (installed or an [Archive]). */
+    @WorkerThread
+    fun items(res: Resources, pkg: String): List<Item> {
         val byDrawable = LinkedHashMap<String, MutableList<String>>()
         val names = HashMap<String, String>()
         parse(res, pkg) { component, drawable, name ->
@@ -193,9 +227,13 @@ object IconPacks {
         list(ctx).filter { it.pkg !in converted && !PackNames.isHomeTintPack(ctx, it.pkg) }
             .mapNotNull { p -> meta(ctx, p.pkg)?.takeIf { it.mono }?.let { p to it } }
 
-    @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
     fun drawable(ctx: Context, pkg: String, name: String): Drawable? = runCatching {
-        val res = ctx.packageManager.getResourcesForApplication(pkg)
+        drawable(ctx.packageManager.getResourcesForApplication(pkg), pkg, name)
+    }.getOrNull()
+
+    /** Drawable [name] of pack [pkg] whose resources are [res] (installed or an [Archive]). */
+    @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
+    fun drawable(res: Resources, pkg: String, name: String): Drawable? = runCatching {
         val id = res.getIdentifier(name, "drawable", pkg)
         if (id == 0) null else res.getDrawable(id, null)
     }.getOrNull()

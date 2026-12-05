@@ -678,10 +678,12 @@ object IconPackExport {
 
     // ---- making a pack (IconPackBuild.kt) ------------------------------------------------------------------
 
-    /** Makes pack [r]: the APK file and the record as made (IconPackBuild). */
-    /** Makes pack [r]; the APK passes PackGuard (HomeTint's template and data only) or nothing comes out. */
-    fun build(ctx: Context, r: Record, progress: (Int) -> Unit): Pair<File, Record> =
-        IconPackBuild.build(ctx, r, progress).also { (apk, made) ->
+    /**
+     * Makes pack [r]: the APK file and the record as made (IconPackBuild); it passes PackGuard (HomeTint's template and
+     * data only) or nothing comes out. [config]: what it is made from, when not [configFor] (a library never added).
+     */
+    fun build(ctx: Context, r: Record, config: Config? = null, progress: (Int) -> Unit): Pair<File, Record> =
+        IconPackBuild.build(ctx, r, progress, config = config).also { (apk, made) ->
             try {
                 PackGuard.check(ctx, apk, made.pkg)
             } catch (e: Throwable) {

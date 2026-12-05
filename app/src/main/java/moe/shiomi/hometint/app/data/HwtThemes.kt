@@ -19,6 +19,7 @@ import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
 import org.json.JSONObject
@@ -34,11 +35,17 @@ object HwtThemes {
     private const val EXTERNAL = "com.android.externalstorage.documents"
     private const val TYPE = "application/octet-stream"
 
-    /** Huawei's theme app. */
-    const val HUAWEI_THEMES = "com.huawei.android.thememanager"
+    /** The theme apps that apply themes from the folder: Huawei's, Honor's (not checked on a phone of either). */
+    private val THEME_APPS = listOf("com.huawei.android.thememanager", "com.hihonor.android.thememanager")
+
+    /** System properties that give the system's version: EMUI (HarmonyOS 2–4 keep it too), HarmonyOS, MagicOS. */
+    private val SYSTEM_PROPS = listOf("ro.build.version.emui", "hw_sc.build.platform.version", "ro.build.version.magic")
 
     /** Most bytes of a theme copied to be written over (as much as HwtExport reads from one). */
     private const val MAX_THEME_BYTES = 512L shl 20
+
+    /** Most bytes unpacked from a theme to find its description or cover (a theme can't make listing hang). */
+    private const val MAX_SCAN_BYTES = 128L shl 20
 
     /** How long a removed theme can be brought back (its file set aside meanwhile). */
     private const val UNDO_MS = 5 * 60_000L
@@ -56,8 +63,24 @@ object HwtThemes {
     /** Where the folder picker opens: that folder, when there is one. */
     fun initialUri(): Uri = DocumentsContract.buildDocumentUri(EXTERNAL, "primary:" + defaultFolder())
 
-    /** Whether the themes page is offered: on Huawei and Honor phones, and anywhere once a folder was chosen. */
-    fun offered(ctx: Context): Boolean = brand("HUAWEI") || brand("HONOR") || prefs(ctx).getString("tree", null) != null
+    @Volatile private var detectedOnce: Boolean? = null
+
+    /**
+     * Whether this phone runs EMUI, HarmonyOS or MagicOS, whose theme app applies these themes: a version in the
+     * system's properties, that theme app, or a Huawei or Honor phone. (Read once.)
+     */
+    fun detected(ctx: Context): Boolean = detectedOnce ?: (SYSTEM_PROPS.any { !systemProperty(it).isNullOrBlank() } || hasThemeApp(ctx) ||
+        brand("HUAWEI") || brand("HONOR")).also { detectedOnce = it }
+
+    private fun systemProperty(key: String): String? = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, key) as? String
+    }.getOrNull()
+
+    /**
+     * Whether the themes page and "Install as theme" are offered: as set in Settings, else where the phone's system has
+     * the theme app ([detected]). Exporting a library as a theme and importing one are always there.
+     */
+    fun shown(ctx: Context): Boolean = UiPrefs.themes ?: detected(ctx)
 
     /** The chosen folder, while HomeTint may still write there. */
     fun folder(ctx: Context): Uri? {
@@ -78,7 +101,8 @@ object HwtThemes {
     fun setFolder(ctx: Context, tree: Uri) {
         val c = ctx.applicationContext
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        runCatching { c.contentResolver.takePersistableUriPermission(tree, flags) }
+        // (The folder before is let go only once the new one is HomeTint's to keep.)
+        if (runCatching { c.contentResolver.takePersistableUriPermission(tree, flags) }.isFailure) return
         prefs(c).getString("tree", null)?.let(Uri::parse)?.takeIf { it != tree }?.let { old ->
             runCatching { c.contentResolver.releasePersistableUriPermission(old, flags) }
         }
@@ -103,17 +127,21 @@ object HwtThemes {
     /**
      * A theme HomeTint wrote from library [library], as that library and the colours were then ([stamp]); [generated]:
      * a theme of HomeTint's own making (its wallpapers and previews too); [own]: installed as that library's theme (not
-     * another theme whose icons were replaced with it).
+     * another theme whose icons were replaced with it); [size]: its file's size then (another file of that name later,
+     * written by something else, isn't taken for it).
      */
-    data class Record(val library: String, val stamp: String, val generated: Boolean, val own: Boolean)
+    data class Record(val library: String, val stamp: String, val generated: Boolean, val own: Boolean, val size: Long = -1)
 
     private fun record(ctx: Context, file: String): Record? = prefs(ctx).getString("rec:$file", null)?.let {
-        runCatching { JSONObject(it).let { j -> Record(j.getString("lib"), j.optString("stamp"), j.optBoolean("gen"), j.optBoolean("own")) } }.getOrNull()
+        runCatching {
+            JSONObject(it).let { j -> Record(j.getString("lib"), j.optString("stamp"), j.optBoolean("gen"), j.optBoolean("own"), j.optLong("size", -1)) }
+        }.getOrNull()
     }
 
     private fun setRecord(ctx: Context, file: String, r: Record?) = prefs(ctx).edit {
         if (r == null) remove("rec:$file")
-        else putString("rec:$file", JSONObject().put("lib", r.library).put("stamp", r.stamp).put("gen", r.generated).put("own", r.own).toString())
+        else putString("rec:$file", JSONObject().put("lib", r.library).put("stamp", r.stamp).put("gen", r.generated).put("own", r.own)
+            .put("size", r.size).toString())
     }
 
     /**
@@ -155,6 +183,12 @@ object HwtThemes {
     /** A theme is being written ([Job]): its unfinished files in the folder are not leftovers. */
     @Volatile private var writing = false
 
+    /**
+     * HomeTint's own files in the folder: ".<name>.hwt.deleted" (set aside for an Undo), ".part" (being written),
+     * ".old" (the theme a write replaces, until it is in place); the folder may have added " (1)" when the name was taken.
+     */
+    private val LEFTOVER = Regex("""^\.(.+\.hwt)( \(\d+\))?\.(deleted|part|old)$""", RegexOption.IGNORE_CASE)
+
     /** The themes in the folder (by title); null when it can't be read (none chosen, or no longer allowed). */
     @WorkerThread
     fun list(ctx: Context): List<Installed>? {
@@ -162,12 +196,14 @@ object HwtThemes {
         val cr = ctx.contentResolver
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val out = ArrayList<Installed>()
-        val leftovers = ArrayList<Pair<String, Uri>>()
+        val leftovers = ArrayList<Pair<MatchResult, Uri>>()
         val columns = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
+        // (Read before the folder: a write that starts meanwhile finds its files kept.)
+        val busy = writing
         val c = runCatching { cr.query(children, columns, null, null, null) }.getOrNull() ?: return null
         c.use {
             while (it.moveToNext()) {
@@ -175,27 +211,75 @@ object HwtThemes {
                 val name = it.getString(1) ?: continue
                 if (it.getString(4) == DocumentsContract.Document.MIME_TYPE_DIR) continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                // HomeTint's own leftovers: themes set aside for an Undo that is over, files a write didn't finish.
-                if (name.startsWith(".") && (name.endsWith(".hwt.deleted") || name.endsWith(".hwt.part") || name.endsWith(".hwt.old"))) {
-                    leftovers += name to uri
+                LEFTOVER.matchEntire(name)?.let { m ->
+                    leftovers += m to uri
                     continue
                 }
                 if (!name.endsWith(".hwt", ignoreCase = true)) continue
                 val size = it.getLong(2)
                 val modified = it.getLong(3)
-                out += Installed(uri, name, size, modified, description(ctx, uri, id, "$size:$modified"), record(ctx, name))
+                // (A record of another file that had this name: not this one's.)
+                val record = record(ctx, name)?.takeIf { r -> r.size < 0 || r.size == size }
+                out += Installed(uri, name, size, modified, description(ctx, uri, id, "$size:$modified"), record)
             }
         }
+        if (busy || writing) return sorted(ctx, out)
+        val names = out.mapTo(HashSet()) { it.file.lowercase() }
         val now = SystemClock.elapsedRealtime()
-        for ((name, uri) in leftovers) {
-            val at = synchronized(setAside) { setAside[name.removePrefix(".").removeSuffix(".deleted")] }
-            if (name.endsWith(".deleted") && at != null && now - at < UNDO_MS) continue
-            if (!name.endsWith(".deleted") && writing) continue
+        for ((m, uri) in leftovers) {
+            val name = m.value
+            when (m.groupValues[3].lowercase()) {
+                "deleted" -> {
+                    val at = synchronized(setAside) { setAside[name] }
+                    if (at != null && now - at < UNDO_MS) continue
+                }
+                // A theme set aside by a write that was stopped before the new one was in place: put back.
+                "old" -> if (m.groupValues[1].lowercase() !in names) {
+                    val back = runCatching { DocumentsContract.renameDocument(cr, uri, m.groupValues[1]) }.getOrNull()
+                    if (back != null) {
+                        names += m.groupValues[1].lowercase()
+                        tick.intValue++
+                        continue
+                    }
+                }
+            }
             runCatching { DocumentsContract.deleteDocument(cr, uri) }
         }
-        val chinese = ctx.resources.configuration.locales[0].language == "zh"
-        return out.sortedBy { t -> t.title(chinese).lowercase() }
+        // Records of themes no longer there (removed in the theme app or a file manager), or of another file that had
+        // a theme's name.
+        val ours = out.filter { it.record != null }.mapTo(HashSet()) { "rec:" + it.file }
+        val stale = prefs(ctx).all.keys.filter { it.startsWith("rec:") && it !in ours }
+        if (stale.isNotEmpty()) prefs(ctx).edit { stale.forEach(::remove) }
+        return sorted(ctx, out)
     }
+
+    private fun sorted(ctx: Context, themes: List<Installed>): List<Installed> {
+        val chinese = ctx.resources.configuration.locales[0].language == "zh"
+        return themes.sortedBy { t -> t.title(chinese).lowercase() }
+    }
+
+    /**
+     * Entries of the theme read from [input] up to the first [wanted] says it is the one ([read] then reads it), at most
+     * [MAX_SCAN_BYTES] unpacked on the way (an entry that unpacks to a great deal can't keep the listing busy).
+     */
+    private fun <T> scan(input: java.io.InputStream, wanted: (String) -> Boolean, read: (java.util.zip.ZipInputStream) -> T?): T? =
+        java.util.zip.ZipInputStream(input.buffered()).use { z ->
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val e = z.nextEntry ?: return@use null
+                if (!e.isDirectory && wanted(e.name.replace('\\', '/'))) return@use read(z)
+                // (Skipped by reading it here, counted: nextEntry would unpack the rest of it uncounted.)
+                while (true) {
+                    val n = z.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_SCAN_BYTES) return@use null
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            null
+        }
 
     /** Theme [uri]'s description, read once for each [version] of the file. */
     private fun description(ctx: Context, uri: Uri, id: String, version: String): HwtTheme.Description? {
@@ -203,15 +287,7 @@ object HwtThemes {
         val d = runCatching {
             ctx.contentResolver.openInputStream(uri)?.use { input ->
                 // (Read as a stream up to the description: nothing else of the theme is looked at.)
-                java.util.zip.ZipInputStream(input.buffered()).use { z ->
-                    while (true) {
-                        val e = z.nextEntry ?: break
-                        if (e.name.replace('\\', '/') == HwtTheme.DESCRIPTION && !e.isDirectory) {
-                            return@use LibraryZip.readLimited(z, 64 shl 10)?.let(HwtTheme::description)
-                        }
-                    }
-                    null
-                }
+                scan(input, { it == HwtTheme.DESCRIPTION }) { z -> LibraryZip.readLimited(z, 64 shl 10)?.let(HwtTheme::description) }
             }
         }.getOrNull()
         synchronized(descriptions) { descriptions[id] = version to d }
@@ -221,29 +297,20 @@ object HwtThemes {
     /** Theme [t]'s cover (its preview picture), [px] wide, or null. */
     @WorkerThread
     fun cover(ctx: Context, t: Installed, px: Int): android.graphics.Bitmap? = runCatching {
-        ctx.contentResolver.openInputStream(t.uri)?.use { input ->
-            java.util.zip.ZipInputStream(input.buffered()).use { z ->
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    val n = e.name.replace('\\', '/')
-                    if (n == "preview/cover.jpg" || n == "preview/cover.png") {
-                        val bytes = LibraryZip.readLimited(z, 16 shl 20) ?: return@use null
-                        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-                        if (o.outWidth <= 0 || o.outHeight <= 0) return@use null
-                        // A square from its middle.
-                        var sample = 1
-                        while (o.outWidth / (sample * 2) >= px) sample *= 2
-                        val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
-                            android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@use null
-                        val side = minOf(b.width, b.height)
-                        val square = android.graphics.Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
-                        return@use android.graphics.Bitmap.createScaledBitmap(square, px, px, true)
-                    }
-                }
-                null
-            }
-        }
+        val bytes = ctx.contentResolver.openInputStream(t.uri)?.use { input ->
+            scan(input, { it == "preview/cover.jpg" || it == "preview/cover.png" }) { z -> LibraryZip.readLimited(z, 16 shl 20) }
+        } ?: return@runCatching null
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return@runCatching null
+        // A square from its middle.
+        var sample = 1
+        while (o.outWidth / (sample * 2) >= px) sample *= 2
+        val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+            android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching null
+        val side = minOf(b.width, b.height)
+        val square = android.graphics.Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
+        android.graphics.Bitmap.createScaledBitmap(square, px, px, true)
     }.getOrNull()
 
     // ---- writing ---------------------------------------------------------------------------------------------------
@@ -264,6 +331,9 @@ object HwtThemes {
 
         /** Theme [file]'s icons from library [library] (everything else in it stays). */
         data class Replace(val file: String, val library: String) : Op
+
+        /** The icon pack in APK [apk] (a copy in the cache, Convert.inspect) as a new theme named [name]. */
+        data class FromPack(val apk: String, val name: String) : Op
     }
 
     /** Writing a theme, one at a time, outside the page (a rotation doesn't stop it). */
@@ -280,7 +350,10 @@ object HwtThemes {
         private val main = Handler(Looper.getMainLooper())
 
         fun start(ctx: Context, op: Op) {
-            if (running != null) return
+            if (running != null) {
+                if (op is Op.FromPack) File(op.apk).delete()
+                return
+            }
             running = op
             val app = ctx.applicationContext
             Thread({
@@ -296,15 +369,15 @@ object HwtThemes {
 
     @WorkerThread
     private fun run(ctx: Context, op: Op): String {
-        val tree = folder(ctx) ?: throw FolderException()
-        // (Read first: what an earlier write left unfinished is cleared then, and not while this one writes.)
-        val themes = list(ctx) ?: throw FolderException()
-        fun library(id: String) = Store.config.libraries.firstOrNull { it.id == id } ?: throw LibraryGoneException()
         val work = File(ctx.cacheDir, "themes").apply { mkdirs() }
         val temp = File(work, "out-" + System.nanoTime() + ".hwt")
         val base = File(work, "base-" + System.nanoTime() + ".hwt")
-        writing = true
         try {
+            val tree = folder(ctx) ?: throw FolderException()
+            // (Read first: what an earlier write left unfinished is cleared then, and not while this one writes.)
+            val themes = list(ctx) ?: throw FolderException()
+            fun library(id: String) = Store.config.libraries.firstOrNull { it.id == id } ?: throw LibraryGoneException()
+            writing = true
             when (op) {
                 is Op.Install -> {
                     val lib = library(op.library)
@@ -315,7 +388,7 @@ object HwtThemes {
                     val name = unique(HwtExport.fileName(lib), themes.mapTo(HashSet()) { it.file.lowercase() })
                     val placed = place(ctx, tree, name, null, temp)
                     val generated = Store.themeOriginal(lib.id) == null
-                    setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated), generated, own = true))
+                    setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated), generated, own = true, size = temp.length()))
                     return placed
                 }
                 is Op.Update -> {
@@ -329,30 +402,45 @@ object HwtThemes {
                     copy(ctx, t.uri, base)
                     temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it) }
                     val placed = place(ctx, tree, t.file, t.uri, temp)
-                    setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated = false), generated = false, own = false))
+                    if (placed != t.file) setRecord(ctx, t.file, null)
+                    // (Its own library's icons put back in: still that library's theme.)
+                    val own = t.record?.own == true && t.record.library == lib.id
+                    setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated = false), generated = false, own = own, size = temp.length()))
                     return placed
+                }
+                is Op.FromPack -> {
+                    temp.outputStream().use { Convert.packTheme(ctx, File(op.apk), it) }
+                    val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
+                    val name = unique(HwtTheme.fileName(op.name, date), themes.mapTo(HashSet()) { it.file.lowercase() })
+                    return place(ctx, tree, name, null, temp)
                 }
             }
         } finally {
             writing = false
             temp.delete()
             base.delete()
+            if (op is Op.FromPack) File(op.apk).delete()
         }
     }
 
     /**
      * Theme [t] (HomeTint's, from [lib]) written again from [lib] as it is now: a theme of HomeTint's own making all
-     * anew (its pictures in the colours of now), else only its icons.
+     * anew (its pictures in the colours of now); the library's theme, when it was imported from one, from that theme
+     * again (icons the library no longer has are that theme's own again); else only its icons.
      */
     private fun write(ctx: Context, tree: Uri, t: Installed, lib: LibraryRef, temp: File, base: File): String {
-        val generated = t.record?.generated == true && Store.themeOriginal(lib.id) == null
-        if (generated) temp.outputStream().use { HwtExport.write(ctx, lib, it) }
+        val original = Store.themeOriginal(lib.id)
+        val own = t.record?.own == true
+        val generated = t.record?.generated == true && original == null
+        // (HwtExport.write writes over the theme the library came from, when there is one.)
+        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it) }
         else {
             copy(ctx, t.uri, base)
             temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it) }
         }
         val placed = place(ctx, tree, t.file, t.uri, temp)
-        setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated), generated, t.record?.own == true))
+        if (placed != t.file) setRecord(ctx, t.file, null)
+        setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated), generated, own, size = temp.length()))
         return placed
     }
 
@@ -381,6 +469,11 @@ object HwtThemes {
         }
     }
 
+    private fun nameOf(ctx: Context, doc: Uri): String? = runCatching {
+        ctx.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull()
+
     /**
      * [temp] put in the folder as [name]: a new file, or over theme [existing]; written beside it first under a hidden
      * name and then renamed (the theme app never finds half a theme). Returns the file's name as the folder has it.
@@ -388,13 +481,10 @@ object HwtThemes {
     private fun place(ctx: Context, tree: Uri, name: String, existing: Uri?, temp: File): String {
         val cr = ctx.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        fun fill(doc: Uri) {
+        fun fill(doc: Uri, from: File = temp) {
             val o = cr.openOutputStream(doc, "wt") ?: throw IOException("can't write $doc")
-            o.use { out -> temp.inputStream().use { it.copyTo(out, 64 * 1024) } }
+            o.use { out -> from.inputStream().use { it.copyTo(out, 64 * 1024) } }
         }
-        fun nameOf(doc: Uri): String = runCatching {
-            cr.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        }.getOrNull() ?: name
         val part = DocumentsContract.createDocument(cr, parent, TYPE, ".$name.part") ?: throw IOException("can't create $name")
         try {
             fill(part)
@@ -403,7 +493,7 @@ object HwtThemes {
             throw t
         }
         if (existing == null) {
-            runCatching { DocumentsContract.renameDocument(cr, part, name) }.getOrNull()?.let { return nameOf(it) }
+            runCatching { DocumentsContract.renameDocument(cr, part, name) }.getOrNull()?.let { return nameOf(ctx, it) ?: name }
             // (A folder that can't rename: written under its name.)
             runCatching { DocumentsContract.deleteDocument(cr, part) }
             val doc = DocumentsContract.createDocument(cr, parent, TYPE, name) ?: throw IOException("can't create $name")
@@ -413,13 +503,25 @@ object HwtThemes {
                 runCatching { DocumentsContract.deleteDocument(cr, doc) }
                 throw t
             }
-            return nameOf(doc)
+            return nameOf(ctx, doc) ?: name
         }
         val aside = runCatching { DocumentsContract.renameDocument(cr, existing, ".$name.old") }.getOrNull()
         if (aside == null) {
-            // (A folder that can't rename: written over in place.)
+            // (A folder that can't rename: written over in place, the theme as it was copied first and written back
+            // when that fails.)
             runCatching { DocumentsContract.deleteDocument(cr, part) }
-            fill(existing)
+            val keep = File(temp.parentFile, "keep-" + System.nanoTime() + ".hwt")
+            try {
+                copy(ctx, existing, keep)
+                try {
+                    fill(existing)
+                } catch (t: Throwable) {
+                    runCatching { fill(existing, keep) }
+                    throw t
+                }
+            } finally {
+                keep.delete()
+            }
             return name
         }
         val placed = runCatching { DocumentsContract.renameDocument(cr, part, name) }.getOrNull()
@@ -429,43 +531,54 @@ object HwtThemes {
             throw IOException("can't put $name in place")
         }
         runCatching { DocumentsContract.deleteDocument(cr, aside) }
-        return nameOf(placed)
+        return nameOf(ctx, placed) ?: name
     }
 
     // ---- removing --------------------------------------------------------------------------------------------------
 
-    /** A theme set aside to be removed, for [restore]: its file name and where it is now. */
-    class Removed(val file: String, val aside: Uri, internal val record: Record?)
+    /** A theme set aside to be removed, for [restore]: its file name and where it is now ([asideName]: its name there). */
+    class Removed(val file: String, val aside: Uri, internal val asideName: String, internal val record: Record?)
 
     /** Removes theme [t] from the folder: set aside (hidden from the theme app) until its Undo is over. */
     @WorkerThread
     fun remove(ctx: Context, t: Installed): Removed? {
-        val aside = runCatching { DocumentsContract.renameDocument(ctx.contentResolver, t.uri, ".${t.file}.deleted") }.getOrNull() ?: return null
-        synchronized(setAside) { setAside[t.file] = SystemClock.elapsedRealtime() }
+        val name = ".${t.file}.deleted"
+        // (Kept before the rename: a listing meanwhile finds it set aside, not a leftover to delete.)
+        synchronized(setAside) { setAside[name] = SystemClock.elapsedRealtime() }
+        val aside = runCatching { DocumentsContract.renameDocument(ctx.contentResolver, t.uri, name) }.getOrNull()
+        if (aside == null) {
+            synchronized(setAside) { setAside.remove(name) }
+            return null
+        }
+        // (The folder may have named it otherwise, when that name was taken.)
+        val actual = nameOf(ctx, aside) ?: name
+        if (actual != name) synchronized(setAside) { setAside[actual] = SystemClock.elapsedRealtime() }
         val r = t.record
         setRecord(ctx, t.file, null)
         tick.intValue++
-        return Removed(t.file, aside, r)
+        return Removed(t.file, aside, actual, r)
     }
 
-    /** Brings back theme [r] (Undo). */
+    /** Brings back theme [r] (Undo); false when it couldn't be. */
     @WorkerThread
-    fun restore(ctx: Context, r: Removed) {
-        val back = runCatching { DocumentsContract.renameDocument(ctx.contentResolver, r.aside, r.file) }.getOrNull() ?: return
-        synchronized(setAside) { setAside.remove(r.file) }
-        val name = runCatching {
-            ctx.contentResolver.query(back, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        }.getOrNull() ?: r.file
+    fun restore(ctx: Context, r: Removed): Boolean {
+        val back = runCatching { DocumentsContract.renameDocument(ctx.contentResolver, r.aside, r.file) }.getOrNull() ?: return false
+        synchronized(setAside) {
+            setAside.remove(r.asideName)
+            setAside.remove(".${r.file}.deleted")
+        }
+        val name = nameOf(ctx, back) ?: r.file
         r.record?.let { setRecord(ctx, name, it) }
         tick.intValue++
+        return true
     }
 
-    /** Opens Huawei's theme app (where themes in the folder are applied); false when it isn't installed. */
+    /** Opens the theme app (where themes in the folder are applied); false when there is none. */
     fun openThemeApp(ctx: Context): Boolean {
-        val i = ctx.packageManager.getLaunchIntentForPackage(HUAWEI_THEMES) ?: return false
+        val i = THEME_APPS.firstNotNullOfOrNull { ctx.packageManager.getLaunchIntentForPackage(it) } ?: return false
         return runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
-    /** Whether Huawei's theme app is installed. */
-    fun hasThemeApp(ctx: Context): Boolean = ctx.packageManager.getLaunchIntentForPackage(HUAWEI_THEMES) != null
+    /** Whether Huawei's or Honor's theme app is installed. */
+    fun hasThemeApp(ctx: Context): Boolean = THEME_APPS.any { ctx.packageManager.getLaunchIntentForPackage(it) != null }
 }

@@ -201,6 +201,16 @@
     <string name="theme_library_gone">Simge kitaplığı silindi</string>
     <string name="theme_too_large">Bu tema çok büyük</string>
     <string name="theme_unreadable">Bu tema okunamadı</string>
+    <string name="themes_setting_summary">Temalar uygulamasının klasöründe tema yükler ve günceller</string>
+    <string name="convert_files">APK veya tema dosyasını dönüştür</string>
+    <string name="converting">Dönüştürülüyor…</string>
+    <string name="convert_unknown">Simge paketi veya Huawei/Honor teması değil</string>
+    <string name="convert_not_pack">Simge paketi değil</string>
+    <string name="convert_no_icons">Simgelerinin hiçbiri bu cihazdaki bir uygulamaya ait değil</string>
+    <string name="convert_too_large">Bu dosya çok büyük</string>
+    <string name="new_theme_library">Simge kitaplığından</string>
+    <string name="new_theme_pack">Simge paketi dosyasından</string>
+    <string name="theme_restore_failed">Tema geri getirilemedi</string>
     <string name="library_exported">Simge kitaplığı dışa aktarıldı</string>
     <string name="theme_exported">Tema dışa aktarıldı</string>
     <string name="library_actions">Simge kitaplığı ekle</string>

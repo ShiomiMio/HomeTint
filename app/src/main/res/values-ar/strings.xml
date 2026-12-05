@@ -201,6 +201,16 @@
     <string name="theme_library_gone">تم حذف مكتبة الأيقونات الخاصة بها</string>
     <string name="theme_too_large">هذه السمة كبيرة جدًا</string>
     <string name="theme_unreadable">تعذّرت قراءة هذه السمة</string>
+    <string name="themes_setting_summary">تثبيت السمات وتحديثها في مجلد تطبيق السمات</string>
+    <string name="convert_files">تحويل ملف APK أو ملف سمة</string>
+    <string name="converting">جارٍ التحويل…</string>
+    <string name="convert_unknown">ليست حزمة أيقونات ولا سمة Huawei/Honor</string>
+    <string name="convert_not_pack">ليست حزمة أيقونات</string>
+    <string name="convert_no_icons">لا توجد فيها أيقونة لأي تطبيق على هذا الجهاز</string>
+    <string name="convert_too_large">هذا الملف كبير جدًا</string>
+    <string name="new_theme_library">من مكتبة أيقونات</string>
+    <string name="new_theme_pack">من ملف حزمة أيقونات</string>
+    <string name="theme_restore_failed">تعذّرت استعادة السمة</string>
     <string name="library_exported">تم تصدير مكتبة الأيقونات</string>
     <string name="theme_exported">تم تصدير السمة</string>
     <string name="library_actions">إضافة مكتبة أيقونات</string>

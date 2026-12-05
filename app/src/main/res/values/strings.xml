@@ -205,6 +205,16 @@
     <string name="theme_library_gone">Its icon library was deleted</string>
     <string name="theme_too_large">This theme is too large</string>
     <string name="theme_unreadable">Couldn\'t read this theme</string>
+    <string name="themes_setting_summary">Install and update themes in the Themes app\'s folder</string>
+    <string name="convert_files">Convert APK or theme file</string>
+    <string name="converting">Converting…</string>
+    <string name="convert_unknown">Not an icon pack or a Huawei/Honor theme</string>
+    <string name="convert_not_pack">Not an icon pack</string>
+    <string name="convert_no_icons">None of its icons is for an app on this device</string>
+    <string name="convert_too_large">This file is too large</string>
+    <string name="new_theme_library">From an icon library</string>
+    <string name="new_theme_pack">From an icon pack file</string>
+    <string name="theme_restore_failed">Couldn\'t bring the theme back</string>
     <string name="library_exported">Icon library exported</string>
     <string name="theme_exported">Theme exported</string>
     <string name="library_actions">Add an icon library</string>

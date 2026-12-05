@@ -49,6 +49,10 @@ object UiPrefs {
     var community by mutableStateOf(true)
         private set
 
+    /** Whether the Huawei / Honor themes page is offered; null: where the phone's system has their theme app (HwtThemes.shown). */
+    var themes by mutableStateOf<Boolean?>(null)
+        private set
+
     private fun p(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     fun load(ctx: Context) {
@@ -57,6 +61,12 @@ object UiPrefs {
         colorMode = ColorMode.entries.firstOrNull { it.key == p.getString("color_mode", null) } ?: ColorMode.SYSTEM
         style = SchemeStyle.entries.firstOrNull { it.key == p.getString("scheme_style", null) } ?: SchemeStyle.AUTO
         community = p.getBoolean("community", true)
+        themes = if (p.contains("themes")) p.getBoolean("themes", false) else null
+    }
+
+    fun setThemes(ctx: Context, on: Boolean) {
+        themes = on
+        p(ctx).edit { putBoolean("themes", on) }
     }
 
     fun setCommunity(ctx: Context, on: Boolean) {

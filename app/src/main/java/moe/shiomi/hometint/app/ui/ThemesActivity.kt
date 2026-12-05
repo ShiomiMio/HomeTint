@@ -4,6 +4,7 @@
 
 package moe.shiomi.hometint.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,24 +14,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,24 +45,27 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.HwtThemes
 import moe.shiomi.hometint.app.data.HwtThemes.Op
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.format.HwtTheme
 
 /**
  * Huawei / Honor themes (app/data/HwtThemes.kt): the folder the theme app reads them from, chosen once (newer Android
  * versions let an app write there only so); the themes in it; libraries installed there as themes, updated when the
- * library or its colours changed; other themes' icons replaced with a library's (all else in them kept); a theme
- * imported as a library; removed (with Undo).
+ * library or its colours changed; icon packs installed there from their APK files (not installed themselves); other
+ * themes' icons replaced with a library's (all else in them kept); a theme imported as a library; removed (with Undo).
  */
 class ThemesActivity : ComposeActivity() {
     override val dest get() = Dest.Themes
@@ -68,6 +76,9 @@ class ThemesActivity : ComposeActivity() {
 
 /** A theme in the folder: whether HomeTint's theme of it is behind its library ([outdated]), and that library. */
 private class ThemeRow(val theme: HwtThemes.Installed, val outdated: Boolean, val library: LibraryRef?)
+
+/** The tag of a removed theme's message (its Undo). */
+private const val UNDO_TAG = "theme_undo"
 
 /** The libraries a theme can be made of (with icons). */
 private fun themeLibraries() = Store.config.libraries.filter { it.count + it.color > 0 }
@@ -101,6 +112,7 @@ fun ThemesScreen(nav: Nav) {
             }
         }
     }
+    val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) HwtThemes.setFolder(ctx, tree)
     }
@@ -108,14 +120,17 @@ fun ThemesScreen(nav: Nav) {
         if (runCatching { pick.launch(HwtThemes.initialUri()) }.isFailure) say(R.string.theme_write_failed)
     }
 
-    // How a write went: handed to the held messages, which outlive this effect (clearing it changes this effect's key).
+    // How a write went: handed to the held messages, which outlive this effect (clearing it changes this effect's key);
+    // said once a theme's Undo is no longer offered (it would take that message's place).
     val finished = HwtThemes.Job.finished
-    LaunchedEffect(finished) {
+    val undoUp = UiTasks.messages[held]?.tag == UNDO_TAG
+    LaunchedEffect(finished, undoUp) {
         val f = finished ?: return@LaunchedEffect
+        if (undoUp) return@LaunchedEffect
         HwtThemes.Job.finished = null
         f.result.onSuccess {
             val text = when (f.op) {
-                is Op.Install -> R.string.theme_installed
+                is Op.Install, is Op.FromPack -> R.string.theme_installed
                 is Op.Update -> R.string.theme_updated
                 is Op.Replace -> R.string.theme_icons_replaced
             }
@@ -127,20 +142,45 @@ fun ThemesScreen(nav: Nav) {
             say(when (e) {
                 is HwtThemes.FolderException -> R.string.themes_folder_lost
                 is HwtThemes.LibraryGoneException -> R.string.theme_library_gone
-                is Libraries.TooLargeException -> R.string.theme_too_large
+                is Libraries.TooLargeException, is HwtTheme.TooLargeException -> R.string.theme_too_large
+                is Libraries.NoIconsException -> R.string.convert_no_icons
+                is Convert.UnknownException -> R.string.convert_unknown
                 else -> R.string.theme_write_failed
             })
         }
     }
 
     // Removing (swipe or menu) takes effect at once; the snackbar offers Undo (m3 lists: swipe, snackbar: undo).
-    fun delete(row: ThemeRow) {
+    // [failed]: the row's swipe put back when it couldn't be removed.
+    fun delete(row: ThemeRow, failed: () -> Unit = {}) {
         val title = row.theme.title(chinese)
         UiTasks.scope.launch {
             val removed = withContext(Dispatchers.IO) { runCatching { HwtThemes.remove(app, row.theme) }.getOrNull() }
-            if (removed == null) say(R.string.theme_write_failed)
-            else UiTasks.say(held, UiTasks.Message({ it.getString(R.string.theme_deleted, title) }, action = R.string.undo,
-                act = { withContext(Dispatchers.IO) { runCatching { HwtThemes.restore(app, removed) } } }))
+            if (removed == null) {
+                failed()
+                say(R.string.theme_write_failed)
+            } else UiTasks.say(held, UiTasks.Message({ it.getString(R.string.theme_deleted, title) }, action = R.string.undo, tag = UNDO_TAG,
+                act = {
+                    val back = withContext(Dispatchers.IO) { runCatching { HwtThemes.restore(app, removed) }.getOrDefault(false) }
+                    if (!back) say(R.string.theme_restore_failed)
+                }))
+        }
+    }
+
+    // An icon pack's APK, picked and copied (Convert.inspect), installed as a new theme; nothing of it is installed.
+    val pickPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        UiTasks.scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Convert.inspect(app, uri) } }
+            val s = r.getOrNull()
+            when {
+                s == null -> say(if (r.exceptionOrNull() is Libraries.TooLargeException) R.string.convert_too_large else R.string.convert_unknown)
+                s.kind != Convert.Kind.PACK -> {
+                    Convert.discard(s)
+                    say(R.string.convert_not_pack)
+                }
+                else -> HwtThemes.Job.start(app, Op.FromPack(s.file.path, s.name))
+            }
         }
     }
 
@@ -180,11 +220,45 @@ fun ThemesScreen(nav: Nav) {
         snackbar = snackbar,
         fabSpace = true,
         fab = {
-            if (canWrite && running == null && themeLibraries().isNotEmpty()) SmallExtendedFloatingActionButton(
-                text = { Text(newText) },
-                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = newText) },
-                onClick = { installing = true },
-            )
+            // A new theme: from a library, or from an icon pack's APK file (the Expressive FAB menu, as on Libraries).
+            // One write at a time: the button returns when it ends.
+            if (canWrite && running == null) {
+                var fabMenu by rememberSaveable { mutableStateOf(false) }
+                BackHandler(fabMenu) { fabMenu = false }
+                FloatingActionButtonMenu(
+                    expanded = fabMenu,
+                    button = {
+                        ToggleFloatingActionButton(
+                            checked = fabMenu,
+                            onCheckedChange = { fabMenu = it },
+                            modifier = Modifier.semantics { contentDescription = newText },
+                        ) {
+                            Icon(
+                                painterResource(if (checkedProgress > 0.5f) R.drawable.ic_close else R.drawable.ic_add),
+                                contentDescription = null,
+                                modifier = Modifier.animateIcon({ checkedProgress }),
+                            )
+                        }
+                    },
+                ) {
+                    if (themeLibraries().isNotEmpty()) FloatingActionButtonMenuItem(
+                        onClick = {
+                            fabMenu = false
+                            installing = true
+                        },
+                        icon = { Icon(painterResource(R.drawable.ic_collections), contentDescription = null) },
+                        text = { Text(stringResource(R.string.new_theme_library)) },
+                    )
+                    FloatingActionButtonMenuItem(
+                        onClick = {
+                            fabMenu = false
+                            if (runCatching { pickPack.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream")) }.isFailure) say(R.string.theme_write_failed)
+                        },
+                        icon = { Icon(painterResource(R.drawable.ic_grid_view), contentDescription = null) },
+                        text = { Text(stringResource(R.string.new_theme_pack)) },
+                    )
+                }
+            }
         },
     ) {
         // The folder: where it is, whether HomeTint may still write there, how a theme in it is applied.
@@ -218,7 +292,7 @@ fun ThemesScreen(nav: Nav) {
                 supportingContent = { Text(stringResource(R.string.themes_apply_hint)) },
             ) { Text(stringResource(R.string.open_theme_app)) }
         }
-        if (running is Op.Install) {
+        if (running is Op.Install || running is Op.FromPack) {
             group(null, 1, id = "installing") { _, shapes ->
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
@@ -242,7 +316,7 @@ fun ThemesScreen(nav: Nav) {
                 is Op.Update -> op.file == t.file
                 is Op.Replace -> op.file == t.file
                 is Op.Install -> t.record?.own == true && t.record.library == op.library
-                null -> false
+                is Op.FromPack, null -> false
             }
             var menu by remember { mutableStateOf(false) }
             // Not saveable: a theme brought back with Undo has the same key and must not come back dismissed.
@@ -252,7 +326,7 @@ fun ThemesScreen(nav: Nav) {
                 state = swipe,
                 enableDismissFromStartToEnd = false,
                 enableDismissFromEndToStart = !writing,
-                onDismiss = { delete(row) },
+                onDismiss = { delete(row) { scope.launch { swipe.reset() } } },
                 // Only while swiping: the row's pressed shape would show it at the corners otherwise.
                 backgroundContent = {
                     if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) SwipeAction(R.drawable.ic_delete, stringResource(R.string.delete)) { delete(row) }

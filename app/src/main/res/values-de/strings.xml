@@ -201,6 +201,16 @@
     <string name="theme_library_gone">Seine Symbolbibliothek wurde gelöscht</string>
     <string name="theme_too_large">Dieses Theme ist zu groß</string>
     <string name="theme_unreadable">Theme konnte nicht gelesen werden</string>
+    <string name="themes_setting_summary">Themes im Ordner der Themes-App installieren und aktualisieren</string>
+    <string name="convert_files">APK- oder Theme-Datei konvertieren</string>
+    <string name="converting">Wird konvertiert…</string>
+    <string name="convert_unknown">Weder ein Symbolpaket noch ein Huawei/Honor-Theme</string>
+    <string name="convert_not_pack">Kein Symbolpaket</string>
+    <string name="convert_no_icons">Keines der Symbole gehört zu einer App auf diesem Gerät</string>
+    <string name="convert_too_large">Diese Datei ist zu groß</string>
+    <string name="new_theme_library">Aus einer Symbolbibliothek</string>
+    <string name="new_theme_pack">Aus einer Symbolpaket-Datei</string>
+    <string name="theme_restore_failed">Theme konnte nicht wiederhergestellt werden</string>
     <string name="library_exported">Symbolbibliothek exportiert</string>
     <string name="theme_exported">Theme exportiert</string>
     <string name="library_actions">Symbolbibliothek hinzufügen</string>

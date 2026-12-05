@@ -119,7 +119,7 @@ object Libraries {
             val app = ctx.applicationContext
             val id = Safe.communityId(community)
             val then: ((LibraryRef) -> Unit)? = if (asPack) ({ ref -> LibraryPacks.install(app, ref.id) }) else null
-            run(if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, p).copy(zip = true) }
+            run(if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
         }
 
         /**
@@ -183,7 +183,14 @@ object Libraries {
                         Store.holdingFiles {
                             val made = job { n -> main.post { progress = n } }
                             if (made.icons.isEmpty()) throw NoIconsException()
-                            if (replace != null) replaceLibrary(replace, made).let { (ref, u) -> undo = u; made.keep?.let { k -> runCatching { k(ref.id) } }; ref }
+                            if (replace != null) replaceLibrary(replace, made).let { (ref, u) ->
+                                undo = u
+                                // (A new version from a zip that isn't a theme: the theme it was imported from no longer
+                                // goes with it, its wallpapers and the rest.)
+                                if (made.zip && made.keep == null) Store.themeOriginal(ref.id)?.delete()
+                                made.keep?.let { k -> runCatching { k(ref.id) } }
+                                ref
+                            }
                             else {
                                 val id = newId()
                                 Store.writeLibrary(id, made.icons)
@@ -527,6 +534,22 @@ object Libraries {
         }
     }
 
+    /** Reads [file] (a copy in the cache, the inspection's from now on) as [inspect] does: Convert's picked theme. */
+    @WorkerThread
+    internal fun inspectOwned(ctx: Context, file: File, fallbackName: String): Inspection = try {
+        read(ctx, file, fallbackName)
+    } catch (t: Throwable) {
+        file.delete()
+        throw t
+    }
+
+    /**
+     * [s]'s icons saved as HomeTint's own files (a theme's as colour icons), for a library that is never added: Convert
+     * makes an icon pack of them. [s] is discarded.
+     */
+    @WorkerThread
+    internal fun iconsOf(ctx: Context, s: Inspection, progress: (Int) -> Unit): Made = fromZip(ctx, s, null, Content.COLOR, keepOriginal = false, progress = progress)
+
     private fun read(ctx: Context, file: File, fallbackName: String): Inspection {
         val activities = launcherActivities(ctx)
         val theme = LibraryZip.open(file).use(HwtTheme::isTheme)
@@ -623,7 +646,8 @@ object Libraries {
      * icons ([Inspection.theme]) become what [content] says: colour icons, Monet icons generated from them, or both.
      */
     @WorkerThread
-    private fun fromZip(ctx: Context, s: Inspection, community: String?, content: Content = Content.COLOR, progress: (Int) -> Unit): Made {
+    private fun fromZip(ctx: Context, s: Inspection, community: String?, content: Content = Content.COLOR, keepOriginal: Boolean = true,
+                        progress: (Int) -> Unit): Made {
         val installed = launcherActivities(ctx).keys
         val icons = ArrayList<LibIcon>()
         var cover: String? = null
@@ -660,7 +684,7 @@ object Libraries {
                 cover = s.cover?.let { reader.stored(it, color = true) }
             }
             // The theme it was imported from, kept for the library (taken out before the inspection is discarded).
-            kept = s.original?.takeIf { s.theme && it.isFile }?.let { o ->
+            kept = s.original?.takeIf { keepOriginal && s.theme && it.isFile }?.let { o ->
                 val k = File(Store.themesDir, newId() + ".pending")
                 k.takeIf { o.renameTo(it) || runCatching { o.copyTo(it); true }.getOrDefault(false) }
             }
@@ -669,7 +693,13 @@ object Libraries {
         }
         val matched = icons.mapNotNullTo(HashSet()) { it.target?.substringBefore('/')?.takeIf(installed::contains) }.size
         val theme = kept
-        val keep: ((String) -> Unit)? = theme?.let { k -> { id -> if (!k.renameTo(File(Store.themesDir, "$id.hwt"))) k.delete() } }
+        val keep: ((String) -> Unit)? = theme?.let { k ->
+            { id ->
+                val to = File(Store.themesDir, "$id.hwt")
+                // (Made new for clean-up, which spares only files younger than a few minutes besides the libraries'.)
+                if (k.renameTo(to)) to.setLastModified(System.currentTimeMillis()) else k.delete()
+            }
+        }
         return Made(icons, keep = keep) { id, _ ->
             LibraryRef(
                 id, s.name, false, icons.count { !it.color }, matched,

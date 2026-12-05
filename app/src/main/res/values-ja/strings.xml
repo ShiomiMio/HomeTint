@@ -201,6 +201,16 @@
     <string name="theme_library_gone">元のアイコンライブラリは削除されています</string>
     <string name="theme_too_large">このテーマは大きすぎます</string>
     <string name="theme_unreadable">このテーマを読み込めませんでした</string>
+    <string name="themes_setting_summary">テーマアプリが読み込むフォルダーでテーマをインストール、更新します</string>
+    <string name="convert_files">APK またはテーマファイルを変換</string>
+    <string name="converting">変換しています…</string>
+    <string name="convert_unknown">アイコンパックでも Huawei/Honor テーマでもありません</string>
+    <string name="convert_not_pack">アイコンパックではありません</string>
+    <string name="convert_no_icons">この端末のアプリのアイコンがありません</string>
+    <string name="convert_too_large">このファイルは大きすぎます</string>
+    <string name="new_theme_library">アイコンライブラリから</string>
+    <string name="new_theme_pack">アイコンパックのファイルから</string>
+    <string name="theme_restore_failed">テーマを元に戻せませんでした</string>
     <string name="library_exported">アイコンライブラリをエクスポートしました</string>
     <string name="theme_exported">テーマをエクスポートしました</string>
     <string name="library_actions">アイコンライブラリを追加</string>

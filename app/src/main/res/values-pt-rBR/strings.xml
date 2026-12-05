@@ -201,6 +201,16 @@
     <string name="theme_library_gone">A biblioteca de ícones dele foi excluída</string>
     <string name="theme_too_large">Este tema é grande demais</string>
     <string name="theme_unreadable">Não foi possível ler este tema</string>
+    <string name="themes_setting_summary">Instala e atualiza temas na pasta do app Temas</string>
+    <string name="convert_files">Converter arquivo APK ou de tema</string>
+    <string name="converting">Convertendo…</string>
+    <string name="convert_unknown">Não é um pacote de ícones nem um tema Huawei/Honor</string>
+    <string name="convert_not_pack">Não é um pacote de ícones</string>
+    <string name="convert_no_icons">Nenhum dos ícones é de um app deste dispositivo</string>
+    <string name="convert_too_large">Este arquivo é grande demais</string>
+    <string name="new_theme_library">De uma biblioteca de ícones</string>
+    <string name="new_theme_pack">De um arquivo de pacote de ícones</string>
+    <string name="theme_restore_failed">Não foi possível restaurar o tema</string>
     <string name="library_exported">Biblioteca de ícones exportada</string>
     <string name="theme_exported">Tema exportado</string>
     <string name="library_actions">Adicionar biblioteca de ícones</string>

@@ -49,7 +49,9 @@ import any library zip or Huawei / Honor theme (.hwt; Monet icons can be generat
 installed icon pack for personal use. HomeTint bundles no third-party icons. A library can also become a Huawei /
 Honor theme: saved anywhere you choose, or installed in the folder the Themes app reads. There HomeTint shows which
 of its themes are behind their library and updates them, and can put a library's icons into any other theme in the
-folder, leaving everything else in it as it was (not yet tried on a Huawei or Honor phone).
+folder, leaving everything else in it as it was. An icon pack's APK file becomes a theme, and a theme an icon pack's
+APK, without installing either, with the icons for the apps on the phone. The themes page shows on EMUI, HarmonyOS and
+MagicOS, and anywhere once switched on in Settings (not yet tried on a Huawei or Honor phone).
 
 To make your own, pick the icons your apps show now, app by app, or follow
 [Creating icon libraries](docs/CREATING_LIBRARIES.md). [`hometint-libtools`](docs/LIBRARY_TOOLS.md) checks a

@@ -2,6 +2,7 @@ HomeTint makes icon packs from the apps on your phone: Monet icons that take you
 
 • Every app gets a Monet icon: its own monochrome layer, an icon from your icon libraries, or one HomeTint generates. Choose the source and size app by app.
 • Icon libraries: import a zip of icons, matched to apps by package name; make one from your current icons and share it; browse community libraries (optional, can be switched off).
+• Huawei and Honor themes (.hwt): import a theme's icons as a library; turn a library into a theme, saved anywhere or installed in the folder the Themes app reads, where it can be updated, or put a library's icons into another theme there, keeping the rest of it; convert an icon pack's APK file into a theme and a theme into an icon pack's APK without installing either (not yet tried on a Huawei or Honor phone).
 • Icon packs are made and installed on the phone, and update themselves when your icons or apps change.
 • Each pack has its own page: its icons, how many of the phone's apps it covers, author and licence details, and a short guide.
 • Share or sell your packs: your own package name, version and signing key, ways to support you, icon requests by e-mail, and export as an Android project to build an app bundle. Every pack is checked before it is installed or shared: HomeTint's template and your icons only, no permissions.

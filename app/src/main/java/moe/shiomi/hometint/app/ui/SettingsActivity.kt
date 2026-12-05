@@ -400,6 +400,7 @@ fun SettingsScreen(nav: Nav, handed: Handed? = null) {
         val general = buildList {
             if (UiPrefs.languageSupported) add("lang")
             add("community")
+            add("themes")
             // (Hidden, it opens from LSPosed's module list: offered while LSPosed is there, or to show it again.)
             if (moduleActive || hidden) add("hide")
             // (The start page's hint while no framework loads HomeTint: where "don't show again" is taken back.)
@@ -423,6 +424,19 @@ fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             } else if (general[i] == "lang") {
                 NavItem(R.drawable.ic_language, stringResource(R.string.language),
                     languages.firstOrNull { it.first == nearestLanguage(language) }?.second ?: language, shapes) { dialog = SettingsDialog.LANGUAGE }
+            } else if (general[i] == "themes") {
+                // The Huawei / Honor themes page and "Install as theme" (on by default where the system has the theme app).
+                val on = moe.shiomi.hometint.app.data.HwtThemes.shown(ctx)
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(),
+                    onClick = { UiPrefs.setThemes(ctx, !on) },
+                    shapes = shapes,
+                    colors = segmentedColors(),
+                    modifier = Modifier.switchRow(on),
+                    leadingContent = { IconRes(R.drawable.ic_file_open) },
+                    supportingContent = { Text(stringResource(R.string.themes_setting_summary)) },
+                    trailingContent = { SettingSwitch(on) },
+                ) { Text(stringResource(R.string.themes)) }
             } else if (general[i] == "community") {
                 // The community libraries, the network use one can switch off (About still loads the author's avatar).
                 val on = UiPrefs.community

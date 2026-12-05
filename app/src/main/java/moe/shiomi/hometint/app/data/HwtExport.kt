@@ -52,17 +52,30 @@ object HwtExport {
             version = HwtTheme.version(lib.version),
             brief = lib.description,
         )
+        return writeTheme(ctx, description, chosen.asSequence().map { (target, icons) -> target to { icons.firstNotNullOfOrNull { draw(ctx, it) } } }, out)
+    }
+
+    /**
+     * A theme of its own written to [out]: [description], and the icons [icons] give (app or activity -> its picture,
+     * [HwtTheme.ICON_SIDE] a side, drawn when its turn comes); its wallpapers and previews made of the wallpaper's
+     * colours and the first icons. Returns the icons written ([progress] says how many as it goes);
+     * [Libraries.NoIconsException] when none is for an app.
+     */
+    @WorkerThread
+    internal fun writeTheme(ctx: Context, description: HwtTheme.Description, icons: Sequence<Pair<String, () -> Bitmap?>>, out: OutputStream,
+                            progress: (Int) -> Unit = {}): Int {
         val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
         // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
         val shown = ArrayList<Bitmap>()
         var written = 0
         HwtTheme.write(out, description, { put ->
-            for ((target, icons) in chosen) {
+            for ((target, picture) in icons) {
                 val name = HwtTheme.iconName(target) ?: continue
-                val b = icons.firstNotNullOfOrNull { draw(ctx, it) } ?: continue
+                val b = picture() ?: continue
                 // (A name already in the theme, as a package and an activity of that name can give: not counted again.)
                 if (!put(name, Store.png(b))) continue
                 written++
+                if (written % 10 == 0) progress(written)
                 if (shown.size < PREVIEW_ICONS) shown += b
             }
         }) { path ->

@@ -276,7 +276,7 @@ fun MainScreen(nav: Nav) {
     }
     val packSummary = if (packCount == 0) null else pluralStringResource(R.plurals.pack_count, packCount, packCount)
     val themesTick = moe.shiomi.hometint.app.data.HwtThemes.tick.intValue
-    val themesOffered = remember(resumed, themesTick) { moe.shiomi.hometint.app.data.HwtThemes.offered(ctx) }
+    val themesOffered = moe.shiomi.hometint.app.data.HwtThemes.shown(ctx)
     val themesSummary = remember(resumed, themesTick) { moe.shiomi.hometint.app.data.HwtThemes.folderLabel(ctx) }
     // Settings moved here from the other edition, still installed: offered to uninstall, with what that means for the
     // packs it made (they stay its own: signed with its key, only it can update them).

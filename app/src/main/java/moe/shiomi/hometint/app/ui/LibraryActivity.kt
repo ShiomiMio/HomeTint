@@ -405,6 +405,9 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     // rotation keeps them (UiTasks).
     val held = heldKey("libraries")
     HeldMessages(held, snackbar)
+    // Icon pack APK <-> theme, without installing either (always here, whether the themes page is offered or not).
+    val convert = rememberConverter(held)
+    val converting = moe.shiomi.hometint.app.data.Convert.running
     // Library updates, as on the start page (outcomes of jobs started here are said here).
     val notices = rememberLibraryNotices(snackbar, null, held)
     // The libraries an icon pack was made of (one pack each).
@@ -419,7 +422,7 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     }
     // Library [lib] installed as a Huawei / Honor theme: in the theme folder (chosen first when there is none yet, or
     // HomeTint may no longer write there), written on the themes page, which shows how it goes.
-    val themesOffered = remember(tick) { HwtThemes.offered(ctx) }
+    val themesOffered = HwtThemes.shown(ctx)
     var themeOf by rememberSaveable { mutableStateOf<String?>(null) }
     val pickThemeFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         val id = themeOf
@@ -541,6 +544,14 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                         icon = { Icon(painterResource(R.drawable.ic_file_open), contentDescription = null) },
                         text = { Text(stringResource(R.string.import_zip)) },
                     )
+                    if (converting == null) FloatingActionButtonMenuItem(
+                        onClick = {
+                            fabMenu = false
+                            convert()
+                        },
+                        icon = { Icon(painterResource(R.drawable.ic_sync), contentDescription = null) },
+                        text = { Text(stringResource(R.string.convert_files)) },
+                    )
                     // A launcher read before: its icons set app by app again (after more were set there).
                     if (readLaunchers.isNotEmpty() && reading == null) FloatingActionButtonMenuItem(
                         onClick = {
@@ -569,6 +580,18 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                         else -> stringResource(R.string.importing)
                     })
                 }
+            }
+        }
+        if (converting != null) {
+            group(null, 1, id = "converting") { _, shapes ->
+                val done = moe.shiomi.hometint.app.data.Convert.progress
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(),
+                    shapes = shapes,
+                    colors = segmentedColors(),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    leadingContent = { LoadingIndicator(Modifier.size(Spacing.Space300)) },
+                ) { Text(if (done > 0) pluralStringResource(R.plurals.icon_count, done, done) else stringResource(R.string.converting)) }
             }
         }
         libraryNotices(notices, resources)

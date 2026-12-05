@@ -101,10 +101,11 @@ internal object IconPackBuild {
 
     /**
      * Builds pack [r] as a signed APK in the cache; returns it and the record with what it holds. With [project], the
-     * APK is left unsigned (only checked) and the pack's own files go into [project] as source too.
+     * APK is left unsigned (only checked) and the pack's own files go into [project] as source too. [config]: what it is
+     * made from, when not IconPackExport.configFor (a library that was never added: Convert).
      */
     @WorkerThread
-    fun build(ctx: Context, input: Record, progress: (Int) -> Unit, project: Project? = null): Pair<File, Record> {
+    fun build(ctx: Context, input: Record, progress: (Int) -> Unit, project: Project? = null, config: Config? = null): Pair<File, Record> {
         // (What it is made with; [input] is what is kept as its record.)
         var r = input
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -117,7 +118,7 @@ internal object IconPackBuild {
             mkdirs()
         }
         // (A pack of one library: that library alone, and what the record leaves empty said as the library says it.)
-        val c = configFor(r) ?: error(ctx.getString(R.string.pack_library_removed))
+        val c = config ?: configFor(r) ?: error(ctx.getString(R.string.pack_library_removed))
         val lib = r.library?.let { id -> c.libraries.firstOrNull { it.id == id } }
         if (lib != null) r = r.copy(
             author = r.author.ifEmpty { lib.author },

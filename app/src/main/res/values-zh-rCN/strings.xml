@@ -201,6 +201,16 @@
     <string name="theme_library_gone">其图标库已删除</string>
     <string name="theme_too_large">此主题过大</string>
     <string name="theme_unreadable">无法读取此主题</string>
+    <string name="themes_setting_summary">在主题应用读取的文件夹中安装和更新主题</string>
+    <string name="convert_files">转换 APK 或主题文件</string>
+    <string name="converting">正在转换…</string>
+    <string name="convert_unknown">不是图标包，也不是华为/荣耀主题</string>
+    <string name="convert_not_pack">不是图标包</string>
+    <string name="convert_no_icons">其中没有本机应用的图标</string>
+    <string name="convert_too_large">此文件过大</string>
+    <string name="new_theme_library">从图标库</string>
+    <string name="new_theme_pack">从图标包文件</string>
+    <string name="theme_restore_failed">无法恢复主题</string>
     <string name="library_exported">已导出图标库</string>
     <string name="theme_exported">已导出主题</string>
     <string name="library_actions">添加图标库</string>

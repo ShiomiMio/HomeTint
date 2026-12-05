@@ -201,6 +201,16 @@
     <string name="theme_library_gone">其圖示庫已刪除</string>
     <string name="theme_too_large">此主題過大</string>
     <string name="theme_unreadable">無法讀取此主題</string>
+    <string name="themes_setting_summary">在主題應用程式讀取的資料夾中安裝和更新主題</string>
+    <string name="convert_files">轉換 APK 或主題檔案</string>
+    <string name="converting">正在轉換…</string>
+    <string name="convert_unknown">不是圖示包，也不是華為/榮耀主題</string>
+    <string name="convert_not_pack">不是圖示包</string>
+    <string name="convert_no_icons">其中沒有本機應用程式的圖示</string>
+    <string name="convert_too_large">此檔案過大</string>
+    <string name="new_theme_library">從圖示庫</string>
+    <string name="new_theme_pack">從圖示包檔案</string>
+    <string name="theme_restore_failed">無法還原主題</string>
     <string name="library_exported">已匯出圖示庫</string>
     <string name="theme_exported">已匯出主題</string>
     <string name="library_actions">新增圖示庫</string>
