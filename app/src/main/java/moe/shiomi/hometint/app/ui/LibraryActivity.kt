@@ -254,10 +254,13 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { ctx.contentResolver.openOutputStream(uri)?.use { HwtExport.write(ctx, lib, it) } ?: error("no stream") }
-                    .onFailure { Log.w("HomeTint", "theme export failed", it) }.isSuccess
+                    .onFailure {
+                        Log.w("HomeTint", "theme export failed", it)
+                        // (A file that couldn't be written in full is not left behind as a theme: removed here, also
+                        // when the page was closed or turned meanwhile.)
+                        runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+                    }.isSuccess
             }
-            // (A file that couldn't be written in full is not left behind as a theme.)
-            if (!ok) withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
             snackbar.currentSnackbarData?.dismiss()
             if (ok) snackbar.showSnackbar(resources.getString(R.string.theme_exported))
             else snackbar.showSnackbar(exportFailed, withDismissAction = true, duration = SnackbarDuration.Long)

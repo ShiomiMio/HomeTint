@@ -162,12 +162,55 @@ class HwtThemeTest {
         }
         // One picture past a library's own limit: left out.
         val one = theme(listOf("com.a.png" to png(pad = LibraryZip.MAX_ENTRY_BYTES), "com.b.png" to png()))
-        assertEquals(listOf("com.b"), ZipFile(one).use { z -> HwtTheme.icons(z, 64L shl 20) }.map { it.stem })
+        assertEquals(listOf("com.b"), ZipFile(one).use { z -> HwtTheme.icons(z, 64L shl 20) })
         // Files skipped in the module count too (getting past them inflates them).
         val junk = theme(listOf("readme.txt" to ByteArray(900_000), "com.a.png" to png(pad = 200_000)))
         assertThrows(HwtTheme.TooLargeException::class.java) {
             ZipFile(junk).use { z -> HwtTheme.icons(z, 1_000_000) }
         }
+        // And folders (an entry with data is inflated all the same).
+        val folder = theme(listOf("x/" to ByteArray(900_000), "com.a.png" to png(pad = 200_000)))
+        assertThrows(HwtTheme.TooLargeException::class.java) {
+            ZipFile(folder).use { z -> HwtTheme.icons(z, 1_000_000) }
+        }
+        // Bytes taken from the module count apart from what its entries hold: empty entries with large extra fields
+        // give nothing and still cost reading.
+        val module = ByteArrayOutputStream().also { o ->
+            ZipOutputStream(o).use { z ->
+                for (i in 0 until 10) {
+                    val extra = ByteArray(60_000).also { b -> b[0] = 0xFE.toByte(); b[1] = 0xCA.toByte(); b[2] = (59_996 and 0xFF).toByte(); b[3] = (59_996 shr 8).toByte() }
+                    z.putNextEntry(ZipEntry("x$i.txt").apply { setExtra(extra) })
+                    z.closeEntry()
+                }
+            }
+        }.toByteArray()
+        val padded = file(zipBytes(listOf("description.xml" to description, "icons" to module)))
+        assertEquals(emptyList<String>(), ZipFile(padded).use { z -> HwtTheme.icons(z, 2_000_000) })
+        assertThrows(HwtTheme.TooLargeException::class.java) {
+            ZipFile(padded).use { z -> HwtTheme.icons(z, 200_000) }
+        }
+    }
+
+    @Test
+    fun namesLeavingTheModuleAreRefused() {
+        val bad = theme(listOf("../com.a.png" to png(), "com.b.png" to png()))
+        assertThrows(Safe.UnsafeZipException::class.java) {
+            ZipFile(bad).use { z -> HwtTheme.icons(z, 64L shl 20) }
+        }
+    }
+
+    @Test
+    fun aDescriptionOfUnclosedTagsIsReadQuickly() {
+        val text = ("<HwTheme>" + "<title> <title-cn x=\"1\"><![CDATA[".repeat(3000)).toByteArray()
+        val start = System.nanoTime()
+        val d = HwtTheme.description(text)
+        assertEquals("", d.title)
+        assertTrue((System.nanoTime() - start) < 2_000_000_000L)
+        // Attributes, spaces before the end tag's ">", and a name that only starts the same.
+        val ok = HwtTheme.description("<HwTheme><title-cn>中</title-cn><title lang=\"en\">A</title ><author>B</author${"\n"}></HwTheme>".toByteArray())
+        assertEquals("A", ok.title)
+        assertEquals("中", ok.titleCn)
+        assertEquals("B", ok.author)
     }
 
     @Test

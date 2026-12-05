@@ -318,8 +318,10 @@ fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: Str
         // What it is: its picture, what it holds and what it covers here, in a group of its own (a picture is wider than
         // an icon: the other rows' text would not line up with it); then what its author says about it, as text to read.
         group(null, 1, id = "summary") { _, shapes ->
-            val mono = if (s.theme) (if (content.mono) s.color.size else 0) else s.mono.size
-            val color = if (s.theme && !content.color) 0 else s.color.size
+            // (Both kinds made of a theme's icons share what a library holds, as installing them does.)
+            val each = if (s.theme && content.mono && content.color) moe.shiomi.hometint.app.data.Config.MAX_LIBRARY_ICONS / 2 else Int.MAX_VALUE
+            val mono = if (s.theme) (if (content.mono) minOf(s.color.size, each) else 0) else s.mono.size
+            val color = if (s.theme && !content.color) 0 else minOf(s.color.size, each)
             val parts = buildList {
                 if (mono > 0) add(pluralStringResource(R.plurals.mono_count, mono, mono))
                 if (color > 0) add(pluralStringResource(R.plurals.color_count, color, color))

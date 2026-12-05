@@ -32,12 +32,11 @@ object HwtExport {
     /** Writes library [lib] to [out] as a theme. Returns the icons written; [Libraries.NoIconsException] when none is for an app. */
     @WorkerThread
     fun write(ctx: Context, lib: LibraryRef, out: OutputStream): Int {
-        // One icon per app or activity: the colour icon when there is one.
-        val chosen = LinkedHashMap<String, LibIcon>()
+        // One icon per app or activity: the colour icon when there is one (the Monet icon when its file is gone).
+        val chosen = LinkedHashMap<String, MutableList<LibIcon>>()
         for (icon in Store.libraryIcons(lib.id)) {
             val t = icon.target ?: continue
-            val had = chosen[t]
-            if (had == null || (icon.color && !had.color)) chosen[t] = icon
+            chosen.getOrPut(t) { ArrayList(2) } += icon
         }
         // (Only icons for an app can be named in a theme.)
         if (chosen.keys.none { HwtTheme.iconName(it) != null }) throw Libraries.NoIconsException()
@@ -55,10 +54,11 @@ object HwtExport {
         val shown = ArrayList<Bitmap>()
         var written = 0
         HwtTheme.write(out, description, { put ->
-            for ((target, icon) in chosen) {
+            for ((target, icons) in chosen) {
                 val name = HwtTheme.iconName(target) ?: continue
-                val b = draw(ctx, icon) ?: continue
-                put(name, Store.png(b))
+                val b = icons.sortedBy { !it.color }.firstNotNullOfOrNull { draw(ctx, it) } ?: continue
+                // (A name already in the theme, as a package and an activity of that name can give: not counted again.)
+                if (!put(name, Store.png(b))) continue
                 written++
                 if (shown.size < PREVIEW_ICONS) shown += b
             }

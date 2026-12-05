@@ -3,10 +3,12 @@
 package moe.shiomi.hometint.format
 
 import java.io.ByteArrayOutputStream
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -60,14 +62,13 @@ object HwtTheme {
 
     /**
      * The description's fields, read as text: each element's content up to its end tag, the five XML entities and
-     * character references replaced, CDATA kept as it is; nothing else in it is followed.
+     * character references replaced, CDATA kept as it is; nothing else in it is followed. (Searched without
+     * backtracking: a description of unclosed tags takes as long as any other.)
      */
     fun description(bytes: ByteArray): Description {
         val text = decode(bytes)
-        fun field(tag: String, max: Int, multiline: Boolean = false): String {
-            val m = Regex("<$tag(?:\\s[^>]*)?>(.*?)</$tag\\s*>", RegexOption.DOT_MATCHES_ALL).find(text) ?: return ""
-            return Safe.text(unescape(m.groupValues[1]), max, multiline)
-        }
+        fun field(tag: String, max: Int, multiline: Boolean = false): String =
+            element(text, tag)?.let { Safe.text(unescape(it), max, multiline) } ?: ""
         return Description(
             title = field("title", Limits.NAME_MAX),
             titleCn = field("title-cn", Limits.NAME_MAX),
@@ -78,21 +79,49 @@ object HwtTheme {
         )
     }
 
+    /** The content of [text]'s first <[tag]> element (attributes allowed) up to its end tag; null when it has none. */
+    private fun element(text: String, tag: String): String? {
+        var at = 0
+        while (true) {
+            val i = text.indexOf("<$tag", at)
+            if (i < 0) return null
+            val after = i + 1 + tag.length
+            val c = text.getOrNull(after) ?: return null
+            if (c != '>' && !c.isWhitespace()) {
+                // (Another element whose name starts the same: "<title-cn>" for "title".)
+                at = after
+                continue
+            }
+            val start = text.indexOf('>', after).takeIf { it >= 0 }?.plus(1) ?: return null
+            var from = start
+            while (true) {
+                val k = text.indexOf("</$tag", from)
+                if (k < 0) return null
+                var e = k + 2 + tag.length
+                while (e < text.length && text[e].isWhitespace()) e++
+                if (e < text.length && text[e] == '>') return text.substring(start, k)
+                from = k + 2 + tag.length
+            }
+        }
+    }
+
     /** UTF-8 (with or without its BOM) or UTF-16 with a BOM. */
     private fun decode(b: ByteArray): String {
         if (b.size >= 2 && b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte()) return String(b, 2, b.size - 2, Charsets.UTF_16BE)
         if (b.size >= 2 && b[0] == 0xFF.toByte() && b[1] == 0xFE.toByte()) return String(b, 2, b.size - 2, Charsets.UTF_16LE)
-        return String(b, Charsets.UTF_8).removePrefix("﻿")
+        return String(b, Charsets.UTF_8).removePrefix("\uFEFF")
     }
 
     private fun unescape(s: String): String {
-        val cdata = Regex("<!\\[CDATA\\[(.*?)]]>", RegexOption.DOT_MATCHES_ALL)
         val out = StringBuilder()
         var at = 0
-        for (m in cdata.findAll(s)) {
-            out.append(entities(s.substring(at, m.range.first)))
-            out.append(m.groupValues[1])
-            at = m.range.last + 1
+        while (true) {
+            val i = s.indexOf("<![CDATA[", at)
+            if (i < 0) break
+            val end = s.indexOf("]]>", i + 9)
+            if (end < 0) break
+            out.append(entities(s.substring(at, i))).append(s, i + 9, end)
+            at = end + 3
         }
         out.append(entities(s.substring(at)))
         return out.toString()
@@ -111,54 +140,59 @@ object HwtTheme {
         }
     }
 
-    /** One icon of a theme: the name it has there without ".png" (a package or class name) and its picture. */
-    class Icon(val stem: String, val bytes: ByteArray)
-
-    /** Thrown when a theme's icons are past a limit ([LibraryZip.MAX_ENTRIES] files, [budget] bytes). */
+    /** Thrown when a theme's icons are past a limit ([LibraryZip.MAX_ENTRIES] files, the budget's bytes). */
     class TooLargeException : IllegalArgumentException("theme too large")
 
     /**
-     * The icons of [zip]'s icons module, in its order: top-level PNG and WebP files whose name is a package or class
-     * name, each at most [LibraryZip.MAX_ENTRY_BYTES] and with a usable image header (others skipped), a name given
-     * twice only once. More than [LibraryZip.MAX_ENTRIES] files, or more than [budget] bytes read in all, refuse it
-     * ([TooLargeException]). The module may be a zip inside the theme (read as a stream, nothing unpacked) or a folder.
-     * In the stream every entry counts against [budget], also one that is skipped: getting past it inflates it all.
+     * The icons of [zip]'s icons module, in its order, by the names they have there without ".png" (package or class
+     * names): top-level PNG and WebP files, each at most [LibraryZip.MAX_ENTRY_BYTES] and with a usable image header
+     * (others skipped), a name given twice only once. Read one at a time, none kept; limits as [walk] has them.
      */
-    fun icons(zip: ZipFile, budget: Long): List<Icon> {
-        val out = ArrayList<Icon>()
-        val seen = HashSet<String>()
+    fun icons(zip: ZipFile, budget: Long): List<String> {
+        val out = LinkedHashSet<String>()
+        walk(zip, budget, { it !in out }) { stem, bytes -> if (ImageHeader.usable(bytes.inputStream())) out += stem }
+        return out.toList()
+    }
+
+    /**
+     * Goes through [zip]'s icons module (a zip inside the theme, read as a stream and nothing unpacked, or a folder) and
+     * hands each file whose name [want]s, with its bytes, to [got]: files in it with a package or class name, at most
+     * [LibraryZip.MAX_ENTRY_BYTES] each (a larger one left out). More than [LibraryZip.MAX_ENTRIES] entries, or more than
+     * [budget] bytes, refuse the theme ([TooLargeException]). In the stream everything counts: each entry's contents,
+     * also of one that is skipped or a folder (getting past it inflates it all), and apart from that every byte taken
+     * from the module itself (what a name, an extra field or an empty block costs without giving anything).
+     */
+    private fun walk(zip: ZipFile, budget: Long, want: (String) -> Boolean, got: (String, ByteArray) -> Unit) {
         var files = 0
         var read = 0L
         val chunk = ByteArray(16 * 1024)
-        fun take(name: String, input: InputStream, streamed: Boolean) {
+        fun take(name: String?, input: InputStream, streamed: Boolean) {
             if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
-            val stem = stemOf(name)?.takeIf { it !in seen }
+            val stem = name?.let(::stemOf)?.takeIf(want)
             if (stem == null && !streamed) return
+            val buf = if (stem == null) null else ByteArrayOutputStream()
             val keep = if (stem == null) 0 else LibraryZip.MAX_ENTRY_BYTES
-            val buf = ByteArrayOutputStream()
             var size = 0L
             while (true) {
                 val n = input.read(chunk)
                 if (n < 0) break
                 size += n
                 if (read + size > budget) throw TooLargeException()
-                if (size <= keep) buf.write(chunk, 0, n)
+                if (size <= keep) buf?.write(chunk, 0, n)
                 // (A file in a folder past its limit: left out, not read on.)
                 else if (!streamed) break
             }
             read += size
-            if (stem == null || size > keep) return
-            val bytes = buf.toByteArray()
-            if (!ImageHeader.usable(bytes.inputStream())) return
-            seen += stem
-            out += Icon(stem, bytes)
+            if (buf != null && stem != null && size <= keep) got(stem, buf.toByteArray())
         }
         val module = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == ICONS && !it.isDirectory }
         if (module != null) {
-            ZipInputStream(zip.getInputStream(module)).use { z ->
+            ZipInputStream(Capped(zip.getInputStream(module), budget)).use { z ->
                 while (true) {
-                    val e = z.nextEntry ?: break
-                    if (!e.isDirectory) take(e.name, z, streamed = true)
+                    // (A name that leaves its folder: Android refuses it since 14, refused here the same way before.)
+                    val e = (try { z.nextEntry } catch (x: ZipException) { throw Safe.zipError(x) }) ?: break
+                    if (Safe.escapes(e.name)) throw Safe.UnsafeZipException()
+                    take(if (e.isDirectory) null else e.name, z, streamed = true)
                 }
             }
         } else {
@@ -168,7 +202,21 @@ object HwtTheme {
                 zip.getInputStream(e).use { take(name.removePrefix("$ICONS/"), it, streamed = false) }
             }
         }
-        return out
+    }
+
+    /** [input], refused once more than [max] bytes are taken from it ([TooLargeException]). */
+    private class Capped(input: InputStream, private val max: Long) : FilterInputStream(input) {
+        private var taken = 0L
+
+        private fun count(n: Long) {
+            if (n <= 0) return
+            taken += n
+            if (taken > max) throw TooLargeException()
+        }
+
+        override fun read(): Int = super.read().also { if (it >= 0) count(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { count(it.toLong()) }
+        override fun skip(n: Long): Long = super.skip(n).also(::count)
     }
 
     /** "com.example.png" -> "com.example"; null for files in a folder, other kinds of files and other names. */
@@ -209,16 +257,22 @@ object HwtTheme {
      * Theme [zip] as a library zip on [out] (docs/LIBRARY_FORMAT.md): its info from the description (the title, the
      * Chinese title as a translation, author or else designer, version, brief), each icon as a colour icon of the app
      * [target] gives it ("<package>/icon.png", "<package>/<Activity>_icon.png"), the first for a target counting.
-     * [installed] as [target] takes it; [budget] as [icons] takes it.
+     * [installed] as [target] takes it; [budget] as [icons] takes it. The module is read twice (the names first, then
+     * the icons kept), so no more than one icon is held at a time.
      */
     fun toLibrary(zip: ZipFile, out: OutputStream, budget: Long, installed: (String) -> String?): Converted {
         val d = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == DESCRIPTION && !it.isDirectory }
             ?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_DESCRIPTION_BYTES) } }
             ?.let(::description) ?: Description()
-        val icons = icons(zip, budget)
-        val stems = icons.mapTo(HashSet()) { it.stem }
+        val stems = icons(zip, budget)
+        val all = stems.toHashSet()
+        val targets = HashMap<String, String>()
         val used = HashSet<String>()
-        var skipped = 0
+        for (stem in stems) {
+            val t = target(stem, all, installed) ?: continue
+            if (used.add(t)) targets[stem] = t
+        }
+        val written = HashSet<String>()
         ZipOutputStream(out).use { z ->
             val info = LinkedHashMap<String, Any?>()
             info["format"] = LibraryZip.FORMAT
@@ -230,19 +284,17 @@ object HwtTheme {
             if (d.version.isNotEmpty()) info["version"] = d.version
             if (d.titleCn.isNotEmpty() && d.titleCn != name) info["translations"] = mapOf("zh" to mapOf("name" to d.titleCn))
             put(z, LibraryZip.INFO, Json.write(info).toByteArray())
-            for (icon in icons) {
-                val t = target(icon.stem, stems, installed)
-                if (t == null || t in used) {
-                    skipped++
-                    continue
-                }
-                used += t
+            // (The same picture [icons] chose for each name: the first usable one.)
+            walk(zip, budget, { it in targets && it !in written }) { stem, bytes ->
+                if (!ImageHeader.usable(bytes.inputStream())) return@walk
+                written += stem
+                val t = targets.getValue(stem)
                 val pkg = t.substringBefore('/')
                 val act = t.substringAfter('/', "")
-                put(z, if (act.isEmpty()) "$pkg/icon.png" else "$pkg/${act}_icon.png", icon.bytes)
+                put(z, if (act.isEmpty()) "$pkg/icon.png" else "$pkg/${act}_icon.png", bytes)
             }
         }
-        return Converted(used.size, skipped)
+        return Converted(written.size, stems.size - written.size)
     }
 
     // ---- writing a theme -------------------------------------------------------------------------------------------
@@ -275,12 +327,12 @@ object HwtTheme {
 
     /**
      * Writes a theme file to [out]: the folders as entries, [description], the lock screen's "slide" style, the icons
-     * module (a zip of the icons [icons] puts, each a name in the module and a PNG, a name given twice only once), then
-     * the pictures [picture] gives for [PICTURES] (asked after the icons). Every entry deflated, as in Huawei's own
-     * themes. The icons go straight into the file: none is held once it is put.
+     * module (a zip of the icons [icons] puts, each a name in the module and a PNG; putting says whether it went in, a
+     * name given twice only the first time), then the pictures [picture] gives for [PICTURES] (asked after the icons).
+     * Every entry deflated, as in Huawei's own themes. The icons go straight into the file: none is held once it is put.
      */
-    fun write(out: OutputStream, description: Description, icons: ((String, ByteArray) -> Unit) -> Unit, picture: (String) -> ByteArray?) {
-        ZipOutputStream(out).use { z ->
+    fun write(out: OutputStream, description: Description, icons: ((String, ByteArray) -> Boolean) -> Unit, picture: (String) -> ByteArray?) {
+        ZipOutputStream(out.buffered(64 shl 10)).use { z ->
             z.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
             for (f in FOLDERS) {
                 z.putNextEntry(ZipEntry(f))
@@ -295,8 +347,9 @@ object HwtTheme {
                 override fun close() = Unit
             })
             val names = HashSet<String>()
-            icons { name, png -> if (names.add(name)) deflated(module, name, png) }
-            module.finish()
+            icons { name, png -> names.add(name).also { if (it) deflated(module, name, png) } }
+            // (Closing it finishes it and frees its deflater; the file stays open.)
+            module.close()
             z.closeEntry()
             for (path in PICTURES.keys) picture(path)?.let { deflated(z, path, it) }
         }

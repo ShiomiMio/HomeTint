@@ -539,11 +539,12 @@ object Libraries {
 
     /**
      * Theme [file]'s icons written to [out] as a library zip ([HwtTheme.toLibrary]): each icon for the installed app or
-     * activity its name gives ([activities]), else for the package it names.
+     * activity its name gives ([activities]), else for the package it names. (A class more than one app has, as a game
+     * engine's own activity, tells no app.)
      */
     private fun convertTheme(file: File, out: File, activities: Map<String, List<String>>) {
-        val byClass = HashMap<String, String>()
-        for ((pkg, list) in activities) for (cls in list) byClass.putIfAbsent(cls, "$pkg/$cls")
+        val byClass = HashMap<String, String?>()
+        for ((pkg, list) in activities) for (cls in list.toSet()) byClass[cls] = if (cls in byClass) null else "$pkg/$cls"
         try {
             LibraryZip.open(file).use { z ->
                 out.outputStream().use { o -> HwtTheme.toLibrary(z, o, MAX_TOTAL_BYTES) { stem -> if (stem in activities) stem else byClass[stem] } }
@@ -627,8 +628,9 @@ object Libraries {
                     // (Each picture read once for both kinds; Monet icons first, as in every library.)
                     val mono = ArrayList<LibIcon>()
                     val color = ArrayList<LibIcon>()
+                    val each = (if (content.mono) 1 else 0) + (if (content.color) 1 else 0)
                     for (e in s.color) {
-                        if (mono.size + color.size >= Config.MAX_LIBRARY_ICONS) break
+                        if (mono.size + color.size + each > Config.MAX_LIBRARY_ICONS) break
                         if (content.mono) reader.generated(e.path)?.let { mono += LibIcon(e.name, it, e.target) }
                         if (content.color) reader.stored(e.path, color = true)?.let { color += LibIcon(e.name, it, e.target, color = true) }
                         if ((mono.size + color.size) % 25 == 0) progress(mono.size + color.size)
