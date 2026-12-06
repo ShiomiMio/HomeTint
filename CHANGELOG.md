@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.4 (unreleased)
+## 1.0.4 (2026-12-06)
 
 - An alias in an icon library also takes its app's calendars, clock and calendar background where it has none of its
   own ([library format](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_FORMAT.md) §4.3); earlier versions
