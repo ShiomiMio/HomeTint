@@ -4,8 +4,8 @@
 
 - An alias in an icon library also takes its app's calendars, clock and calendar background where it has none of its
   own ([library format](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_FORMAT.md) §4.3); earlier versions
-  give aliases icons and layers only. An exported library makes an app an alias only when those are the same too:
-  before, an app whose icons matched another's lost its own calendars, clock and layers.
+  give aliases icons and layers only. An exported library leaves out an alias's copies of these when they are the same
+  as its app's, so the zip is smaller.
 - Library zips: an empty folder zipped beside the library's folder no longer hides its information file, and a colour
   icon named `icon.PNG` keeps its layers. An exported library no longer names an icon past the format's 240 characters,
   where it couldn't be read back; such an icon stays as one to pick by hand.
@@ -13,7 +13,8 @@
   - `check` no longer stops on an information file over 1 MB, judges Monet icons' transparency exactly as HomeTint does,
     and tells more: an information file that isn't UTF-8, clocks, calendars, categories, keywords or icons past their
     limits, pictures over 256 MB, misspelt names starting with `.`, and entry points of packages without icons.
-  - `pack` keeps the colours of Monet icons HomeTint reads as pictures, leaves out aliases' calendars, clocks and layers
+  - `pack` keeps the colours of Monet icons HomeTint reads as pictures, no longer makes an app whose layers differ an
+    alias (it lost its own layers), leaves out aliases' calendars, clocks and layers
     and unused entry points, compares an app with two icons of one kind by the one readers use, stays within the room of
     the information file, and leaves a file `--force` would replace as it was when its check fails.
   - `unpack --expand-aliases` writes out aliases' layers, calendars, clocks and calendar backgrounds. `unpack` keeps an
