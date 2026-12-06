@@ -24,6 +24,7 @@
 
 - 「圖示包 › 選單 › 分享安裝檔」匯出 APK，HomeTint 會先用 PackGuard 再檢查一遍（只含 HomeTint 的範本和資料、不要求任何權限）。
 - 收到圖示包的人可以在 HomeTint 裡「驗證」它：未經改動、由其他版本的 HomeTint 產生，還是含有圖示包不該有的內容。
+- 用單個圖示庫產生的圖示包裡帶有完整的圖示庫：在 HomeTint 中轉換這個圖示包，得到的就是同一個圖示庫，包括它的資訊和授權條款。
 - 接受 APK 的管道（自己的網站、GitHub Releases、部分應用程式商店等）可以直接上傳這個 APK。
 - Google Play 只接受 AAB 格式。在「圖示包 › 選單 › 匯出 Android 專案」中匯出專案後，可以用 Android Studio 或命令列建構 AAB，建構和簽署方法見專案內的 README。
 - 使用 HomeTint 產生的套件名稱（`moe.shiomi.hometint.iconpack.…`）的圖示包適合直接分享；上架應用程式商店時，請新增一個使用自己套件名稱的圖示包。

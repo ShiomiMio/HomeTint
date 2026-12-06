@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.3 (unreleased)
+## 1.0.3 (2026-12-06)
 
 - Icon libraries, icon packs and Huawei/Honor themes convert into each other keeping everything the other side can
   hold:

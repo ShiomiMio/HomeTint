@@ -68,7 +68,8 @@ SeaSalt/
 - `cover.png` is the library's cover and is optional. Without it, HomeTint builds one from the first few icons.
 - For an icon used by only one entry point of an app, name the file `<full activity class name>_monochrome.png` or
   `<full activity class name>_icon.png` and put it in that app's folder.
-- Monet icons that belong to no particular app can go in an `icons/` folder; users can pick them by hand.
+- Icons that belong to no particular app go in an `icons/` folder, a Monet icon as `<name>.png` and a colour icon as
+  `.<name>_icon.png` (a name not starting with `.` or `_`); users can pick them by hand.
 
 ## Step 5: Write the information file
 
@@ -103,6 +104,7 @@ A typical complete file:
 | `name` | Yes | Library name, up to 80 characters |
 | `id` | No | The library's identity, the same in every version (see Releasing a new version) |
 | `author` | No | Author, up to 80 characters |
+| `designer` | No | Who drew the icons, when not the author, up to 80 characters |
 | `description` | No | Description, up to 500 characters; line breaks allowed |
 | `version` | No | Version, up to 20 characters, such as `1.0` or `1.2.3` |
 | `license` | No | Licence terms, such as `CC BY 4.0` or `All rights reserved`, up to 80 characters |
@@ -185,6 +187,13 @@ The app on the left uses all icons from the folder of the app on the right; no i
 the right must have images in the zip. Aliases are optional: copying the images into each app's folder works just as
 well. When HomeTint exports a library, and when the [library tool](LIBRARY_TOOLS.md#aliases-optional) packs one,
 apps whose icons are all the same become aliases by themselves.
+
+### Clocks, calendars and other icon pack features
+
+Calendars with an icon for each day, clocks whose hands turn, adaptive colour icons, icons for launcher keywords
+(such as `:BROWSER`) and a list of icons to pick with its categories are files of their own beside the icons: see the
+[format specification](LIBRARY_FORMAT.md) §2.4–§2.10. HomeTint keeps them when it converts an icon pack, and the icon packs
+and Huawei/Honor themes it makes of the library use them.
 
 ### Notes for yourself
 
