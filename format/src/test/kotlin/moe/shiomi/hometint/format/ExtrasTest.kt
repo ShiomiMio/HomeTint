@@ -3,6 +3,7 @@
 package moe.shiomi.hometint.format
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +63,13 @@ class ExtrasTest {
         assertNull(LibraryZip.layerPaths("com.a/monochrome.png"))
         assertEquals(LibraryZip.Kind.LAYER, LibraryZip.kind("com.a/.icon_background.png", true))
         assertTrue(LibraryZip.layerOf("icons/.star_icon_foreground.png")!!.let { it.foreground && "icons/.star_icon.png" in it.icons })
+        // (An icon whose extension is in capitals has its layers too.)
+        val caps = LibraryZip.Scan("", LibraryInfo.PLAIN, listOf("com.a/icon.PNG", "com.a/.icon_foreground.png").map { LibraryZip.Item(it, it, LibraryZip.kind(it, true)!!) })
+        assertEquals(listOf("com.a/icon.PNG" to "com.a/.icon_foreground.png"), LibraryZip.layered(caps).map { it.icon.path to it.foreground?.path })
+        // Transparency as readers judge a Monet icon (§3): alpha under 250 on a grid of about 32 × 32 points.
+        assertTrue(LibraryZip.hasTransparency(64, 64) { x, y -> if (x == 0 && y == 0) 249 else 255 })
+        assertFalse(LibraryZip.hasTransparency(64, 64) { _, _ -> 250 })
+        assertFalse(LibraryZip.hasTransparency(64, 64) { x, y -> if (x == 1 && y == 1) 0 else 255 })
         // Clocks (§2.8) and calendars' backgrounds (§2.9).
         assertEquals(LibraryZip.ClockLayer("com.a", false, 1), LibraryZip.clockOf("com.a/.clock_1.png"))
         assertEquals(LibraryZip.ClockLayer("com.a/com.a.Clock", true, 16), LibraryZip.clockOf("com.a/.com.a.Clock_clock_mono_16.png"))
@@ -124,6 +132,34 @@ class ExtrasTest {
         assertEquals(".iconmask.png", fb.mask?.path)
         assertNull(fb.upon)
         assertNull(LibraryZip.fallback(LibraryZip.Scan("", LibraryInfo(2, "T"), emptyList())))
+    }
+
+    /** An alias takes its app's calendars, clock and calendar background where it has none of its own (§4.3). */
+    @Test
+    fun aliasesTakeTheirAppsExtras() {
+        fun item(path: String) = LibraryZip.Item(path, path, LibraryZip.kind(path, true)!!)
+        val items = (1..31).map { item("com.a/.icon_$it.png") } + (1..31).map { item("com.a/.monochrome_$it.png") } +
+            (1..31).map { item("com.c/.icon_$it.png") } +
+            listOf(item("com.a/icon.png"), item("com.a/.calendar_background.png"), item("com.k/icon.png"), item("com.k/.clock_1.png"), item("com.k/.clock_2.png"),
+                item("com.a/.icon_foreground.png"), item(".iconmask.png"), item("icons/.star_icon_background.png"))
+        val clock = LibraryZip.Clock(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR), emptyList(), 10, 10, 30)
+        val aliases = mapOf("com.b" to "com.a", "com.c" to "com.a", "com.k2" to "com.k", "com.chain" to "com.b")
+        val scan = LibraryZip.Scan("", LibraryInfo(2, "T", aliases = aliases), items, packData = LibraryZip.PackData(clocks = mapOf("com.k" to clock)))
+        // Own first, then aliases'; com.c keeps its own colour calendar; aliases don't chain.
+        assertEquals(listOf("com.a", "com.c", "com.b"), LibraryZip.calendars(scan).map { it.target })
+        assertEquals("com.c/.icon_1.png", LibraryZip.calendars(scan).first { it.target == "com.c" }.days[0].path)
+        assertEquals("com.a/.icon_1.png", LibraryZip.calendars(scan).first { it.target == "com.b" }.days[0].path)
+        assertEquals(listOf("com.a", "com.b", "com.c"), LibraryZip.calendars(scan, mono = true).map { it.target })
+        assertEquals(listOf("com.k", "com.k2"), LibraryZip.clocks(scan).map { it.target })
+        assertEquals(listOf("com.k/.clock_1.png", "com.k/.clock_2.png"), LibraryZip.clocks(scan)[1].layers.map { it.second.path })
+        assertEquals(setOf("com.a", "com.b", "com.c"), LibraryZip.dateBackgrounds(scan).keys)
+        // Whose each extra is.
+        assertEquals("com.a", LibraryZip.extraAppOf(item("com.a/.icon_foreground.png")))
+        assertEquals("com.k", LibraryZip.extraAppOf(item("com.k/.clock_2.png")))
+        assertEquals("com.a", LibraryZip.extraAppOf(item("com.a/.calendar_background.png")))
+        assertNull(LibraryZip.extraAppOf(item(".iconmask.png")))
+        assertNull(LibraryZip.extraAppOf(item("icons/.star_icon_background.png")))
+        assertNull(LibraryZip.extraAppOf(item("com.a/icon.png")))
     }
 
     @Test

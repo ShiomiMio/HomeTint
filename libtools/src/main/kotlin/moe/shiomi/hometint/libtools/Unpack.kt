@@ -11,10 +11,13 @@ import moe.shiomi.hometint.format.Safe
 /**
  * A library zip as a folder to edit: its info file (written readably) and images, from the library's top. With
  * [expandAliases] every alias becomes copies of its app's files under the alias's own names (the plain layout, one
- * folder per app) and the info file loses "aliases"; `pack` writes them again.
+ * folder per app): its icons, their adaptive layers, and its calendars, clock (with its entry in the pack data file)
+ * and calendar background where the alias has none of its own (§4.3); the info file loses "aliases". `pack` writes
+ * them again.
  */
 object Unpack {
-    class Result(val files: Int, val expanded: Int)
+    /** [clocksLeft]: aliases' clocks not written out, the pack data file naming at most [LibraryZip.MAX_CLOCKS]. */
+    class Result(val files: Int, val expanded: Int, val clocksLeft: Int = 0)
 
     fun run(lib: Library, dest: File, expandAliases: Boolean, force: Boolean): Result {
         if (!lib.isZip) throw UserError(Msg.t("unpack takes a zip", "unpack 需要一个 zip 文件"))
@@ -25,12 +28,27 @@ object Unpack {
             throw UserError(Msg.t("$dest is not empty (use --force to write into it)", "$dest 不是空文件夹（加 --force 写入）"))
         dest.mkdirs()
         val root = dest.canonicalFile
+        val written = HashMap<File, String>()
         fun write(path: String, bytes: ByteArray) {
-            val f = File(root, path).canonicalFile
+            val f = try {
+                File(root, path).canonicalFile
+            } catch (e: Exception) {
+                // (A name a zip allows but this system's files don't, e.g. "a:b.png" or a trailing dot on Windows.)
+                throw UserError(Msg.t("$path can't be a file name on this system: rename it in the zip, or unpack on another system", "$path 不能在这个系统上用作文件名：请在压缩包里改名，或在其他系统上解压"))
+            }
             // (Paths were checked already; this keeps every write inside the folder whatever happens.)
             check(f.toPath().startsWith(root.toPath())) { "outside the folder: $path" }
-            f.parentFile.mkdirs()
-            f.writeBytes(bytes)
+            // (Names that differ only in case are one file where case doesn't count, as on Windows and macOS. The same name
+            // again is the pack data file written anew.)
+            written.put(f, path)?.takeIf { it != path }?.let { other ->
+                throw UserError(Msg.t("$path and $other are the same file on this system (names differ only in case): rename one in the zip", "$path 和 $other 在这个系统上是同一个文件（名称只有大小写不同）：请在压缩包里改掉其中一个"))
+            }
+            try {
+                f.parentFile.mkdirs()
+                f.writeBytes(bytes)
+            } catch (e: java.nio.file.InvalidPathException) {
+                throw UserError(Msg.t("$path can't be a file name on this system: rename it in the zip, or unpack on another system", "$path 不能在这个系统上用作文件名：请在压缩包里改名，或在其他系统上解压"))
+            }
         }
         var files = 0
         val info = lib.infoJson?.let { LinkedHashMap(it) }
@@ -46,9 +64,18 @@ object Unpack {
             files++
         }
         var expanded = 0
+        var clocksLeft = 0
+        var packData: String? = null
         if (expandAliases && lib.info.aliases.isNotEmpty() && info != null) {
-            val scan = LibraryZip.Scan(lib.base, lib.info, lib.images.map { it.item })
+            val data = lib.packData?.takeIf { it.size <= LibraryZip.MAX_PACK_DATA_BYTES }?.let { LibraryZip.packData(it.read()) } ?: LibraryZip.PackData()
+            val scan = LibraryZip.Scan(lib.base, lib.info, lib.images.map { it.item }, packData = data)
             val byPath = lib.images.associateBy { it.path }
+            fun copy(path: String?, from: LibraryZip.Item) {
+                if (path == null || Safe.zipPath(path) == null || File(root, path).exists()) return
+                write(path, byPath.getValue(from.path).read())
+                expanded++
+            }
+            val layered = LibraryZip.layered(scan).associateBy { it.icon }
             for ((alias, item) in LibraryZip.aliased(scan)) {
                 val ext = item.path.substringAfterLast('.')
                 val suffix = if (item.kind == LibraryZip.Kind.COLOR) "icon" else "monochrome"
@@ -58,17 +85,47 @@ object Unpack {
                 if (Safe.zipPath(path) == null || File(root, path).exists()) continue
                 write(path, byPath.getValue(item.path).read())
                 expanded++
+                // (The icon's layers beside its copy, each keeping its own extension.)
+                val l = layered[item] ?: continue
+                val (fg, bg) = LibraryZip.layerPaths("$pkg/" + path.substringAfter('/').substringBeforeLast('.') + ".png") ?: continue
+                l.foreground?.let { copy(fg.removeSuffix(".png") + "." + it.path.substringAfterLast('.'), it) }
+                l.background?.let { copy(bg.removeSuffix(".png") + "." + it.path.substringAfterLast('.'), it) }
+            }
+            // What an alias takes of its app besides icons (LibraryZip.calendars and the rest list it under the alias).
+            val aliases = lib.info.aliases.keys
+            for (mono in listOf(false, true)) for (c in LibraryZip.calendars(scan, mono)) {
+                if (c.target !in aliases || LibraryZip.dayOf(c.days[0].path, mono)?.first == c.target) continue
+                c.days.forEachIndexed { i, d -> copy(LibraryZip.appExtraPath(c.target, (if (mono) "monochrome_" else "icon_") + "${i + 1}." + d.path.substringAfterLast('.')), d) }
+            }
+            val clocks = LinkedHashMap(data.clocks)
+            for (c in LibraryZip.clocks(scan)) {
+                // (An alias's own clock has its own layers; one taken from its app has the app's.)
+                val first = (c.layers + c.monoLayers).first().second
+                if (c.target !in aliases || LibraryZip.clockOf(first.path)?.target == c.target) continue
+                // (The pack data file names at most 64 clocks: the rest stay with their aliases' apps.)
+                if (c.target !in clocks && clocks.size >= LibraryZip.MAX_CLOCKS) { clocksLeft++; continue }
+                c.layers.forEachIndexed { i, (_, item) -> copy(LibraryZip.appExtraPath(c.target, "clock_${i + 1}." + item.path.substringAfterLast('.')), item) }
+                c.monoLayers.forEachIndexed { i, (_, item) -> copy(LibraryZip.appExtraPath(c.target, "clock_mono_${i + 1}." + item.path.substringAfterLast('.')), item) }
+                clocks[c.target] = c.clock
+            }
+            if (clocks.size > data.clocks.size) packData = pretty(Json.parse(LibraryZip.packDataJson(data.copy(clocks = clocks)).toByteArray())) + "\n"
+            for ((t, item) in LibraryZip.dateBackgrounds(scan)) {
+                if (t !in aliases || LibraryZip.dateBackgroundOf(item.path) == t) continue
+                copy(LibraryZip.appExtraPath(t, "calendar_background." + item.path.substringAfterLast('.')), item)
             }
             info.remove("aliases")
         }
+        packData?.let { write(LibraryZip.PACK_DATA, it.toByteArray()) }
+        val rawInfo = lib.infoBytes ?: lib.entries.firstOrNull { it.name == lib.base + LibraryZip.INFO }?.let { it.read() }
         if (info != null) {
             write(LibraryZip.INFO, (pretty(info) + "\n").toByteArray())
             files++
-        } else if (lib.infoBytes != null) {
-            write(LibraryZip.INFO, lib.infoBytes)
+        } else if (rawInfo != null) {
+            // (An info file HomeTint can't read, too large or not JSON, as it is: the folder stays a library to fix.)
+            write(LibraryZip.INFO, rawInfo)
             files++
         }
-        return Result(files, expanded)
+        return Result(files, expanded, clocksLeft)
     }
 
     /** JSON for people to edit: two spaces a level, one field a line. */

@@ -448,7 +448,7 @@ object Libraries {
     // Layout and limits of a library zip: the shared format module (the community server checks the same).
     private const val MAX_ENTRY_BYTES = LibraryZip.MAX_ENTRY_BYTES
     /** The most bytes an import reads of a zip (its pictures, each counted once). */
-    internal const val MAX_TOTAL_BYTES = 256L shl 20
+    internal const val MAX_TOTAL_BYTES = LibraryZip.MAX_PICTURE_BYTES
     /** Images declaring a larger side are refused unread (a small file can declare an enormous picture). */
     const val MAX_IMAGE_SIDE = LibraryZip.MAX_IMAGE_SIDE
     /** Largest side of a stored colour icon. */
@@ -916,11 +916,13 @@ object Libraries {
             entries += ZipIcon(path, icon.file, icon.color)
         }
         val n = entries.size
-        val (aliases, kept) = dedupe(entries)
+        val allExtras = Store.packExtras(lib.id)
+        val (aliases, kept) = dedupe(entries, allExtras)
         val files = ArrayList<Pair<String, File>>()
         lib.cover?.let { File(Store.colorsDir, "$it.png") }?.takeIf { it.isFile }?.let { files += "cover.png" to it }
         for (e in kept) files += e.path to File(if (e.color) Store.colorsDir else Store.iconsDir, "${e.file}.png")
-        val extras = Store.packExtras(lib.id)
+        // (An alias takes its app's calendars, clock and calendar background, the same as its own: §4.3.)
+        val extras = allExtras?.withoutTargets(aliases.keys)
         val iconPaths = HashMap<String, String>()
         for (e in kept) iconPaths.putIfAbsent(e.file, e.path)
         files += extrasFiles(extras, iconPaths) { id -> File(if (Config.isColorId(id)) Store.colorsDir else Store.iconsDir, "$id.png").takeIf { it.isFile } }
@@ -1035,12 +1037,27 @@ object Libraries {
      * taken out, and those apps as aliases of it (§4.3: an alias uses all of its app's icons, so only apps alike in
      * every icon qualify). The rule is :format's [Dedupe] (the library tool writes aliases by it too).
      */
-    internal fun dedupe(entries: List<ZipIcon>): Pair<Map<String, String>, List<ZipIcon>> {
+    internal fun dedupe(entries: List<ZipIcon>, extras: PackExtras? = null): Pair<Map<String, String>, List<ZipIcon>> {
         val pictures = entries.map { Dedupe.Picture(it.path, it.color, it.file) }
-        val aliases = Dedupe.aliases(pictures)
+        val aliases = Dedupe.aliases(pictures, extras = extras?.let(::extrasKeys).orEmpty())
         if (aliases.isEmpty()) return emptyMap<String, String>() to entries
         val kept = Dedupe.kept(pictures, aliases).mapTo(HashSet()) { it.path }
         return aliases to entries.filter { it.path in kept }
+    }
+
+    /**
+     * A key of each target's calendars, clock and calendar background in [extras] ([Dedupe.aliases]): apps with the same
+     * key have the same of each (files are ids: the same picture, the same id).
+     */
+    internal fun extrasKeys(extras: PackExtras): Map<String, String> {
+        val parts = HashMap<String, MutableList<String>>()
+        fun add(t: String, part: String) { parts.getOrPut(t) { ArrayList() } += part }
+        for ((t, days) in extras.calendars) add(t, "day:" + days.joinToString(","))
+        for ((t, days) in extras.monoCalendars) add(t, "monoday:" + days.joinToString(","))
+        for ((t, c) in extras.clocks) add(t, "clock:" + c.layers.joinToString(",") { "${it.role.id}=${it.file}" } + ";" +
+            c.monoLayers.joinToString(",") { "${it.role.id}=${it.file}" } + ";${c.hour}:${c.minute}:${c.second}")
+        for ((t, f) in extras.dateBackgrounds) add(t, "background:$f")
+        return parts.mapValues { (_, p) -> Dedupe.extrasKey(p) }
     }
 
     /** The info file (compact JSON: it goes out with every copy), with [aliases] in order and the fallback's [scale] (§4.5). */
@@ -1074,7 +1091,8 @@ object Libraries {
             val pkg = t.substringBefore('/')
             val act = t.substringAfter('/', "").let { if (it.startsWith(".")) pkg + it else it }
             val p = if (act.isEmpty()) "$pkg/$suffix.png" else "$pkg/${act}_$suffix.png"
-            if (PACKAGE.matches(pkg) && p !in used) return p
+            // (A path past the format's limit would be written but never read: such an icon goes as one to pick by hand.)
+            if (PACKAGE.matches(pkg) && p !in used && p.length <= Safe.MAX_ZIP_PATH) return p
         }
         // Icons without an app, to be picked by hand: under "icons/", a colour one as ".<name>_icon.png" (§2.6; not
         // "._…", a macOS resource file's name).

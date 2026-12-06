@@ -2,12 +2,15 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.libtools
 
+import moe.shiomi.hometint.format.Dedupe
 import moe.shiomi.hometint.format.ImageHeader
+import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.Limits
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
 import moe.shiomi.hometint.format.asObject
+import moe.shiomi.hometint.format.obj
 
 /**
  * Everything HomeTint (and the community server) would do differently from what the author meant, found before
@@ -62,7 +65,39 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         images()
         aliases()
         extras()
+        totals()
+        dedupable()
         return this
+    }
+
+    /** What a reader keeps of the library in all: icons with what aliases add, bytes of pictures (§6). */
+    private fun totals() {
+        val own = monoByApp.values.sumOf { it.size } + colorByApp.values.sumOf { it.size } + extraIcons + extraColorIcons
+        if (aliasAdded <= LibraryZip.MAX_ALIASED && own + aliasAdded > LibraryZip.MAX_ICONS)
+            warn("icon_count", LibraryZip.INFO, "${own + aliasAdded} icons with what aliases add: HomeTint keeps ${LibraryZip.MAX_ICONS}, aliases' last, so ${own + aliasAdded - LibraryZip.MAX_ICONS} are left out",
+                "算上别名添加的共有 ${own + aliasAdded} 个图标：HomeTint 只保留 ${LibraryZip.MAX_ICONS} 个（别名的排在最后），会省去 ${own + aliasAdded - LibraryZip.MAX_ICONS} 个")
+        if (imageBytes > LibraryZip.MAX_PICTURE_BYTES)
+            error("picture_bytes", null, "the pictures take ${imageBytes shr 20} MB uncompressed, over ${LibraryZip.MAX_PICTURE_BYTES shr 20} MB: HomeTint refuses the import (`pack` makes them much smaller)",
+                "图片解压后共 ${imageBytes shr 20} MB，超过 ${LibraryZip.MAX_PICTURE_BYTES shr 20} MB：HomeTint 会拒绝导入（`pack` 能大幅缩小它们）")
+    }
+
+    private fun utf8(b: ByteArray): Boolean = try {
+        Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(b))
+        true
+    } catch (e: java.nio.charset.CharacterCodingException) {
+        false
+    }
+
+    /** Icons and extras of apps by content, for what `pack` would write as aliases ([Dedupe], as `pack` applies it). */
+    private val pictures = ArrayList<Dedupe.Picture>()
+    private val extraKeys = ArrayList<Pair<LibraryZip.Item, String>>()
+    private var packDataRead = LibraryZip.PackData()
+
+    private fun dedupable() {
+        val existing = lib.info.aliases
+        val candidates = pictures.filter { p -> Dedupe.appOf(p).let { it == null || it !in existing } }
+        dedupable = Dedupe.aliases(candidates, fixed = existing.values.toSet(), extras = Dedupe.extrasKeys(extraKeys, packDataRead)).size
     }
 
     private fun structure() {
@@ -83,8 +118,10 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     private fun info() {
         val json = lib.infoJson
         when {
-            lib.infoBytes == null && lib.entries.any { it.name == lib.base + LibraryZip.INFO } ->
-                error("info_size", LibraryZip.INFO, "larger than 1 MB: not read (the library loses its name and colour icons)", "超过 1 MB，不会被读取（图标库会失去名称和彩色图标）")
+            lib.infoBytes == null && lib.entries.any { it.name == lib.base + LibraryZip.INFO } -> {
+                error("info_size", LibraryZip.INFO, "larger than 1 MB: not read (the library loses its name, id, aliases and translations)", "超过 1 MB，不会被读取（图标库会失去名称、id、别名和翻译）")
+                return
+            }
             lib.infoBytes == null -> {
                 note("no_info", null, "no ${LibraryZip.INFO}: read as a System redraw zip (Monet icons only, named after the file). `pack --name …` or `init` adds one",
                     "没有 ${LibraryZip.INFO}：按 System redraw 压缩包读取（只有莫奈图标，名称取文件名）。可以用 `pack --name …` 或 `init` 添加")
@@ -96,6 +133,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
             }
         }
         json!!
+        if (!utf8(lib.infoBytes!!)) warn("info_encoding", LibraryZip.INFO, "not UTF-8: names and descriptions come out garbled. Save it as UTF-8", "不是 UTF-8 编码：名称和描述会显示成乱码。请以 UTF-8 保存")
         if (lib.info.format > LibraryZip.FORMAT) note("format", LibraryZip.INFO, "\"format\" ${lib.info.format} is newer than this tool knows (${LibraryZip.FORMAT}): checked by the rules it knows", "\"format\" ${lib.info.format} 比本工具认识的（${LibraryZip.FORMAT}）新：按本工具已知的规则检查")
 
         text(json, "name", Limits.NAME_MAX, false, lib.info.name ?: "")
@@ -177,7 +215,6 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
 
     private fun images() {
         val seenApps = HashMap<String, String>()
-        val keys = LinkedHashMap<String, Array<String?>>()
         for (img in lib.images) {
             val item = img.item
             if (img.size > LibraryZip.MAX_ENTRY_BYTES) {
@@ -207,16 +244,20 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 continue
             }
             if (pixels?.bitDepth16 == true) note("png16", img.path, "16 bits per channel: readers use 8 (`pack` converts it)", "每通道 16 位：读取时按 8 位处理（`pack` 会转换）")
+            if (img.kind.extra) extraKeys += item to Pictures.sha256(bytes)
             when (img.kind) {
                 LibraryZip.Kind.COVER -> cover = true
                 LibraryZip.Kind.MONO -> {
-                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint draws a shape from it instead of using it as it is", "${w}×$h 不是正方形：HomeTint 会根据它重新生成图形，而不是直接使用")
+                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint centres it on a square as wide as its longer side, so it no longer matches the 108 dp canvas", "${w}×$h 不是正方形：HomeTint 会把它居中放到边长等于长边的正方形上，图形就不再对应 108 dp 画布")
                     else if (w > Pictures.MONO_MAX) { oversized++; note("mono_size", img.path, "${w} px: HomeTint keeps ${Pictures.MONO_MAX} px (`pack` scales it ahead, for a smaller zip)", "${w} px：HomeTint 保存为 ${Pictures.MONO_MAX} px（`pack` 会提前缩小，压缩包更小）") }
                     if (pixels != null && !pixels.hasTransparency())
-                        warn("mono_opaque", img.path, "no transparent pixels: read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有透明像素：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
+                        warn("mono_opaque", img.path, "no transparency HomeTint counts (alpha under ${LibraryZip.TRANSPARENT_ALPHA}): read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有 HomeTint 认可的透明区域（alpha 低于 ${LibraryZip.TRANSPARENT_ALPHA}）：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
                     val file = img.path.substringAfterLast('/').substringBeforeLast('.')
-                    if ((file == "icon" || file.endsWith("_icon")) && LibraryZip.colorTarget(img.path) == null && lib.described)
-                        warn("color_place", img.path, "named like a colour icon, but colour icons must be in a package folder (<package>/icon.png): read as a Monet icon", "名称像彩色图标，但彩色图标必须放在包名文件夹中（<包名>/icon.png）：会被当作莫奈图标")
+                    val inPackage = img.path.split('/').let { it.size == 2 && Safe.isPackage(it[0]) }
+                    if ((file == "icon" || file.endsWith("_icon")) && LibraryZip.colorTarget(img.path) == null && lib.described) {
+                        if (inPackage) warn("activity_name", img.path, "\"${file.removeSuffix("_icon")}\" is not a full Activity class name: not a colour icon, read as a Monet icon for no app", "\"${file.removeSuffix("_icon")}\" 不是完整的 Activity 类名：不会被当作彩色图标，而是当作不对应任何应用的莫奈图标")
+                        else warn("color_place", img.path, "named like a colour icon, but colour icons must be in a package folder (<package>/icon.png): read as a Monet icon", "名称像彩色图标，但彩色图标必须放在包名文件夹中（<包名>/icon.png）：会被当作莫奈图标")
+                    }
                     val app = LibraryZip.appOf(item)
                     if (app == null) {
                         extraIcons++
@@ -232,7 +273,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                             warn("mono_twice", img.path, "a second Monet icon for $app (also $first): only one is used", "$app 有第二个莫奈图标（另一个是 $first）：只会使用其中一个")
                         }
                     }
-                    LibraryZip.target(item)?.let { keys.getOrPut(it) { arrayOfNulls(2) }[0] = Pictures.sha256(bytes) }
+                    pictures += Dedupe.Picture(img.path, false, Pictures.sha256(bytes))
                 }
                 LibraryZip.Kind.COLOR -> {
                     if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
@@ -247,7 +288,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     seenApps.putIfAbsent("c:$app", img.path)?.let { first ->
                         warn("color_twice", img.path, "a second colour icon for $app (also $first): only one is used", "$app 有第二个彩色图标（另一个是 $first）：只会使用其中一个")
                     }
-                    LibraryZip.target(item)?.let { keys.getOrPut(it) { arrayOfNulls(2) }[1] = Pictures.sha256(bytes) }
+                    pictures += Dedupe.Picture(img.path, true, Pictures.sha256(bytes))
                 }
                 LibraryZip.Kind.DAY -> {
                     if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
@@ -255,9 +296,9 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     days.getOrPut(t) { java.util.TreeSet() } += day
                 }
                 LibraryZip.Kind.MONO_DAY -> {
-                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint draws a shape from it instead of using it as it is", "${w}×$h 不是正方形：HomeTint 会根据它重新生成图形，而不是直接使用")
+                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint centres it on a square as wide as its longer side, so it no longer matches the 108 dp canvas", "${w}×$h 不是正方形：HomeTint 会把它居中放到边长等于长边的正方形上，图形就不再对应 108 dp 画布")
                     if (pixels != null && !pixels.hasTransparency())
-                        warn("mono_opaque", img.path, "no transparent pixels: read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有透明像素：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
+                        warn("mono_opaque", img.path, "no transparency HomeTint counts (alpha under ${LibraryZip.TRANSPARENT_ALPHA}): read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有 HomeTint 认可的透明区域（alpha 低于 ${LibraryZip.TRANSPARENT_ALPHA}）：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
                     val (t, day) = LibraryZip.dayOf(img.path, mono = true) ?: continue
                     monoDays.getOrPut(t) { java.util.TreeSet() } += day
                 }
@@ -265,14 +306,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND ->
                     if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
                 LibraryZip.Kind.MONO_CLOCK -> {
-                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint draws a shape from it instead of using it as it is", "${w}×$h 不是正方形：HomeTint 会根据它重新生成图形，而不是直接使用")
+                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint centres it on a square as wide as its longer side, so it no longer matches the 108 dp canvas", "${w}×$h 不是正方形：HomeTint 会把它居中放到边长等于长边的正方形上，图形就不再对应 108 dp 画布")
                     if (pixels != null && !pixels.hasTransparency())
-                        warn("mono_opaque", img.path, "no transparent pixels: read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有透明像素：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
+                        warn("mono_opaque", img.path, "no transparency HomeTint counts (alpha under ${LibraryZip.TRANSPARENT_ALPHA}): read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有 HomeTint 认可的透明区域（alpha 低于 ${LibraryZip.TRANSPARENT_ALPHA}）：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
                 }
             }
         }
-        val firsts = HashSet<String>()
-        for ((app, k) in keys) if (app !in lib.info.aliases && !firsts.add(k[0] + "|" + k[1])) dedupable++
     }
 
     private fun aliases() {
@@ -337,6 +376,11 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         val given = json.values.sumOf { (it as? List<*>)?.size ?: 1 }
         if (given > entryPoints) warn("entry_points", e.name, "${given - entryPoints} entries are not a package name with full Activity class names (or are listed twice): ignored",
             "${given - entryPoints} 条不是“包名 → 完整 Activity 类名”的形式（或重复）：会被忽略")
+        val packages = apps().mapTo(HashSet()) { it.substringBefore('/') }
+        val unused = read.keys.filter { it !in packages }
+        if (unused.isNotEmpty()) note("entry_points_unused", e.name,
+            "${unused.size} packages have no icon in the library (${unused.take(3).joinToString()}${if (unused.size > 3) "…" else ""}): their entry points are not used (`pack` leaves them out)",
+            "${unused.size} 个包名在图标库中没有图标（${unused.take(3).joinToString("、")}${if (unused.size > 3) "……" else ""}）：它们的入口不会被使用（`pack` 会省去）")
     }
 
     /** Adaptive icons' layers, clocks, calendars' backgrounds (§2.7–§2.9) and the pack data file (§2.10). */
@@ -348,6 +392,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 else -> LibraryZip.packData(e.read()) ?: run { warn("pack_data", e.name, "not a JSON object: not read", "不是 JSON 对象：不会被读取"); null }
             }
         } ?: LibraryZip.PackData()
+        packDataRead = data
         val items = lib.images.map { it.item }
         val scan = LibraryZip.Scan(lib.base, lib.info, items, packData = data)
         val layeredIcons = LibraryZip.layered(scan)
@@ -370,16 +415,53 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 (c.layers.isNotEmpty() && used.layers.isEmpty()) || (c.monoLayers.isNotEmpty() && used.monoLayers.isEmpty()) ->
                     warn("clock_layers", t, "a layer of its colour or Monet set is missing: that set is not used", "彩色或莫奈图层中缺了一张：这一组不会被使用")
             }
-            if (used != null && t !in colorByApp && t !in monoByApp)
-                note("clock_icon", t, "$t has no icon of its own in the library: launchers that don't turn hands show nothing for it", "图标库中没有 $t 自己的图标：不会转动指针的启动器不会为它显示图标")
+            val alias = lib.info.aliases[t]
+            if (used != null && t !in colorByApp && t !in monoByApp && (alias == null || (alias !in colorByApp && alias !in monoByApp)))
+                note("clock_icon", t, "$t has no icon in the library: launchers that don't turn hands show nothing for it", "图标库中没有 $t 的图标：不会转动指针的启动器不会为它显示图标")
         }
         for (t in data.clocks.keys - clockTargets) note("clock_data", LibraryZip.PACK_DATA, "\"clocks\" names $t, which has no clock layers: ignored", "\"clocks\" 中的 $t 没有时钟图层：会被忽略")
         dateBackgrounds = LibraryZip.dateBackgrounds(scan).size
+        limits(scan)
         val listed = data.categories.sumOf { it.second.size } + data.special.values.sumOf { it.size }
         val found = LibraryZip.categories(scan).sumOf { it.second.size } + LibraryZip.special(scan).values.sumOf { it.size }
         categories = LibraryZip.categories(scan).size
         special = LibraryZip.special(scan).size
         if (found < listed) warn("pack_data_paths", LibraryZip.PACK_DATA, "${listed - found} paths name no icon in the library: ignored", "${listed - found} 个路径没有对应的图标：会被忽略")
+    }
+
+    /**
+     * What is read only up to a limit: clocks, categories and keywords the pack data file names past theirs are left out,
+     * and HomeTint keeps at most [LibraryZip.MAX_CALENDARS] calendars of each kind and calendars' backgrounds and
+     * [LibraryZip.MAX_CLOCKS] clocks, aliases' included (theirs last).
+     */
+    private fun limits(scan: LibraryZip.Scan) {
+        val raw = lib.packData?.takeIf { lib.described && it.size <= LibraryZip.MAX_PACK_DATA_BYTES }?.read()?.let(Json::obj)
+        val given = raw?.obj("clocks")?.size ?: 0
+        if (given > LibraryZip.MAX_CLOCKS) warn("clock_count", LibraryZip.PACK_DATA, "\"clocks\" names $given clocks: only the first ${LibraryZip.MAX_CLOCKS} are read",
+            "\"clocks\" 中有 $given 个时钟：只会读取前 ${LibraryZip.MAX_CLOCKS} 个")
+        else LibraryZip.clocks(scan).size.takeIf { it > LibraryZip.MAX_CLOCKS }?.let { n ->
+            warn("clock_count", LibraryZip.INFO, "$n clocks with aliases': HomeTint keeps the first ${LibraryZip.MAX_CLOCKS} (aliases' last)",
+                "算上别名共有 $n 个时钟：HomeTint 只保留前 ${LibraryZip.MAX_CLOCKS} 个（别名的排在最后）")
+        }
+        val categories = (raw?.get("categories") as? List<*>)?.size ?: 0
+        if (categories > LibraryZip.MAX_CATEGORIES) warn("category_count", LibraryZip.PACK_DATA, "$categories categories: only the first ${LibraryZip.MAX_CATEGORIES} are read",
+            "有 $categories 个分类：只会读取前 ${LibraryZip.MAX_CATEGORIES} 个")
+        val listed = (raw?.get("categories") as? List<*>).orEmpty().sumOf { ((it.asObject()?.get("icons")) as? List<*>)?.size ?: 0 }
+        if (listed > LibraryZip.MAX_CATEGORY_ICONS) warn("category_count", LibraryZip.PACK_DATA, "the categories list $listed icons: only the first ${LibraryZip.MAX_CATEGORY_ICONS} are read",
+            "分类中一共列出 $listed 个图标：只会读取前 ${LibraryZip.MAX_CATEGORY_ICONS} 个")
+        val keywords = raw?.obj("special")?.size ?: 0
+        if (keywords > LibraryZip.MAX_SPECIAL) warn("special_count", LibraryZip.PACK_DATA, "\"special\" names $keywords keywords: only the first ${LibraryZip.MAX_SPECIAL} are read",
+            "\"special\" 中有 $keywords 个关键字：只会读取前 ${LibraryZip.MAX_SPECIAL} 个")
+        for (mono in listOf(false, true)) {
+            val n = LibraryZip.calendars(scan, mono).size
+            if (n > LibraryZip.MAX_CALENDARS) warn("calendar_count", null,
+                "$n ${if (mono) "Monet" else "colour"} calendars with aliases': HomeTint keeps the first ${LibraryZip.MAX_CALENDARS} (aliases' last)",
+                "算上别名共有 $n 个${if (mono) "莫奈" else "彩色"}日历：HomeTint 只保留前 ${LibraryZip.MAX_CALENDARS} 个（别名的排在最后）")
+        }
+        val backgrounds = LibraryZip.dateBackgrounds(scan).size
+        if (backgrounds > LibraryZip.MAX_CALENDARS) warn("calendar_count", null,
+            "$backgrounds calendar backgrounds with aliases': HomeTint keeps the first ${LibraryZip.MAX_CALENDARS} (aliases' last)",
+            "算上别名共有 $backgrounds 个日历底图：HomeTint 只保留前 ${LibraryZip.MAX_CALENDARS} 个（别名的排在最后）")
     }
 
     /** Apps with any icon, aliases included. */

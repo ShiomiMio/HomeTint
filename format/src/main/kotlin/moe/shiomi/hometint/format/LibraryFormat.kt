@@ -167,6 +167,31 @@ object LibraryZip {
     /** Images declaring a larger side are refused unread (a small file can declare an enormous picture). */
     const val MAX_IMAGE_SIDE = 4096
     const val MIN_IMAGE_SIDE = 16
+    /** Icons (Monet and colour) a reader keeps of a library, its own first, then what its aliases add (§6). */
+    const val MAX_ICONS = MAX_ENTRIES
+    /** Bytes of pictures, uncompressed, a reader reads of a library: past them it refuses the import (§6). */
+    const val MAX_PICTURE_BYTES = 256L shl 20
+    /** Alpha below this is transparency, as readers tell a Monet icon's shape from a picture ([hasTransparency], §3). */
+    const val TRANSPARENT_ALPHA = 250
+
+    /**
+     * Whether a [width] × [height] Monet icon has transparency as readers judge it, its [alpha] (x, y -> 0–255) read on a
+     * grid of about 32 × 32 points: one below [TRANSPARENT_ALPHA] and it is a shape, used as it is; else a picture, from
+     * which readers generate a shape (§3). The one rule for it: the app's import and the library tool both use it.
+     */
+    fun hasTransparency(width: Int, height: Int, alpha: java.util.function.IntBinaryOperator): Boolean {
+        val step = maxOf(1, minOf(width, height) / 32)
+        var y = 0
+        while (y < height) {
+            var x = 0
+            while (x < width) {
+                if (alpha.applyAsInt(x, y) < TRANSPARENT_ALPHA) return true
+                x += step
+            }
+            y += step
+        }
+        return false
+    }
 
     /** Widget-size variants of the redraw layout, e.g. icon_1x2.png. */
     private val SIZE_VARIANT = Regex("_\\d+x\\d+")
@@ -267,7 +292,10 @@ object LibraryZip {
     /** A calendar's day icons (§2.4): the app's target and its 31 images, day 1 first. */
     class Calendar(val target: String, val days: List<Item>)
 
-    /** [scan]'s calendars: an app's day icons, those with all [DAYS] days; [mono]: its Monet ones, else its colour ones. */
+    /**
+     * [scan]'s calendars: an app's day icons, those with all [DAYS] days; [mono]: its Monet ones, else its colour ones.
+     * Then an alias's (§4.3): its app's calendar, where the alias has none of its own of that kind.
+     */
     fun calendars(scan: Scan, mono: Boolean = false): List<Calendar> {
         val byTarget = LinkedHashMap<String, Array<Item?>>()
         val kind = if (mono) Kind.MONO_DAY else Kind.DAY
@@ -276,7 +304,35 @@ object LibraryZip {
             val (t, day) = dayOf(item.path, mono) ?: continue
             byTarget.getOrPut(t) { arrayOfNulls(DAYS) }[day - 1] = item
         }
-        return byTarget.mapNotNull { (t, days) -> if (days.all { it != null }) Calendar(t, days.map { it!! }) else null }
+        val own = LinkedHashMap<String, List<Item>>()
+        for ((t, days) in byTarget) if (days.all { it != null }) own[t] = days.map { it!! }
+        return withAliases(scan, own).map { (t, days) -> Calendar(t, days) }
+    }
+
+    /**
+     * [own] (app -> what it has of one kind: a calendar, a clock, a calendar background) with what aliases take of it
+     * (§4.3): an alias without one of its own gets its app's. As with icons, aliases don't chain: an alias takes only
+     * what its app has of its own.
+     */
+    private fun <T> withAliases(scan: Scan, own: Map<String, T>): Map<String, T> {
+        if (scan.info.aliases.isEmpty() || own.isEmpty()) return own
+        val out = LinkedHashMap(own)
+        for ((alias, of) in scan.info.aliases) if (alias !in own) own[of]?.let { out[alias] = it }
+        return out
+    }
+
+    /**
+     * The app an image of what a library keeps of an icon pack belongs to (§2.4, §2.7–§2.9): a calendar's day icon's, a
+     * clock layer's, a calendar background's, an adaptive icon's layer's (its colour icon's app); null for the fallback's
+     * pictures, layers of icons not tied to an app and anything that isn't such an image.
+     */
+    fun extraAppOf(item: Item): String? = when (item.kind) {
+        Kind.DAY -> dayOf(item.path)?.first
+        Kind.MONO_DAY -> dayOf(item.path, mono = true)?.first
+        Kind.CLOCK, Kind.MONO_CLOCK -> clockOf(item.path)?.target
+        Kind.DATE_BACKGROUND -> dateBackgroundOf(item.path)
+        Kind.LAYER -> layerOf(item.path)?.icons?.firstNotNullOfOrNull { colorTarget(it) }
+        Kind.MONO, Kind.COLOR, Kind.COVER, Kind.FALLBACK -> null
     }
 
     /** The fallback's pictures (§2.4): back plates in their numbers' order, the mask and the picture on top. */
@@ -387,6 +443,10 @@ object LibraryZip {
     const val MAX_CATEGORIES = 500
     const val MAX_CATEGORY_ICONS = 60_000
     const val MAX_SPECIAL = 200
+    /** Clocks a pack data file names that are read (§2.10); the rest are left out. */
+    const val MAX_CLOCKS = 64
+    /** Calendars HomeTint keeps of each kind (colour, Monet), and calendars' backgrounds, aliases' included (§2.4, §2.9). */
+    const val MAX_CALENDARS = 256
 
     /** What a clock's layers are (§2.10): drawn as they are, the adaptive icon's background, or a hand turning with the time. */
     enum class ClockRole(val id: String) {
@@ -441,7 +501,7 @@ object LibraryZip {
         }
         val clocks = LinkedHashMap<String, Clock>()
         for ((k, v) in o.obj("clocks").orEmpty()) {
-            if (clocks.size >= 64) break
+            if (clocks.size >= MAX_CLOCKS) break
             val t = Safe.target(k)?.takeIf { it == k } ?: continue
             val m = v.asObject() ?: continue
             fun roles(key: String) = (m[key] as? List<*>).orEmpty().take(MAX_CLOCK_LAYERS).map { ClockRole.of(it) ?: ClockRole.STATIC }
@@ -461,7 +521,8 @@ object LibraryZip {
 
     /** [scan]'s adaptive colour icons: each colour icon with a layer beside it, in the zip's order. */
     fun layered(scan: Scan): List<Layered> {
-        val byPath = scan.items.filter { it.kind == Kind.COLOR }.associateBy { it.path }
+        // (By path with the extension in small letters, as layerOf names the icon: "icon.PNG" has layers too.)
+        val byPath = scan.items.filter { it.kind == Kind.COLOR }.associateBy { it.path.substringBeforeLast('.') + "." + it.path.substringAfterLast('.').lowercase() }
         val fg = LinkedHashMap<Item, Item>()
         val bg = LinkedHashMap<Item, Item>()
         for (item in scan.items) {
@@ -478,9 +539,15 @@ object LibraryZip {
 
     /**
      * [scan]'s clocks: an app's clock layers with the roles the pack data gives them; a set of layers is used when there
-     * is an image for every role (else it is left out), a clock whose hands are all left out goes as a whole.
+     * is an image for every role (else it is left out), a clock whose hands are all left out goes as a whole. Then an
+     * alias's (§4.3): its app's clock, where the alias has none of its own.
      */
     fun clocks(scan: Scan): List<ClockIcon> {
+        val own = ownClocks(scan).associateBy { it.target }
+        return withAliases(scan, own).map { (t, c) -> if (c.target == t) c else ClockIcon(t, c.layers, c.monoLayers, c.clock) }
+    }
+
+    private fun ownClocks(scan: Scan): List<ClockIcon> {
         val colour = HashMap<String, HashMap<Int, Item>>()
         val mono = HashMap<String, HashMap<Int, Item>>()
         for (item in scan.items) {
@@ -500,11 +567,11 @@ object LibraryZip {
         }
     }
 
-    /** [scan]'s calendars' backgrounds (§2.9): app -> image. */
+    /** [scan]'s calendars' backgrounds (§2.9): app -> image; then an alias's (§4.3), where it has none of its own. */
     fun dateBackgrounds(scan: Scan): Map<String, Item> {
         val out = LinkedHashMap<String, Item>()
         for (item in scan.items) if (item.kind == Kind.DATE_BACKGROUND) dateBackgroundOf(item.path)?.let { out.putIfAbsent(it, item) }
-        return out
+        return withAliases(scan, out)
     }
 
     /** The icons (Monet or colour images) of [scan] at [paths], in order; paths naming anything else are left out. */
@@ -663,9 +730,11 @@ object LibraryZip {
         if (INFO in entries) return ""
         var folder: String? = null
         for ((name, e) in entries) {
+            // (Folders are no files: an empty one beside the top folder doesn't make it another top, §2.2.)
+            if (e.isDirectory) continue
             val first = name.substringBefore('/', "")
             if (first.isEmpty() || first == "__MACOSX") {
-                if (first.isEmpty() && !e.isDirectory) return ""
+                if (first.isEmpty()) return ""
                 continue
             }
             if (folder == null) folder = first else if (folder != first) return ""

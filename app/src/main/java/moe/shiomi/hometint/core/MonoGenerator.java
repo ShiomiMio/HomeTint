@@ -255,15 +255,9 @@ public final class MonoGenerator {
         return out;
     }
 
+    /** The format's rule (LibraryZip.hasTransparency), which the library tool's checks go by too. */
     public static boolean hasTransparency(Bitmap b) {
         if (!b.hasAlpha()) return false;
-        int w = b.getWidth(), h = b.getHeight();
-        int step = Math.max(1, Math.min(w, h) / 32);
-        for (int y = 0; y < h; y += step) {
-            for (int x = 0; x < w; x += step) {
-                if ((b.getPixel(x, y) >>> 24) < 250) return true;
-            }
-        }
-        return false;
+        return moe.shiomi.hometint.format.LibraryZip.INSTANCE.hasTransparency(b.getWidth(), b.getHeight(), (x, y) -> b.getPixel(x, y) >>> 24);
     }
 }

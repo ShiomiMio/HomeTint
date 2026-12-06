@@ -97,16 +97,20 @@ class LibtoolsTest {
         val days = (1..31).map { "com.a/.icon_$it.png" to opaque(64 + it, 60) }.toTypedArray()
         val dir = folder(
             info("""{"format":2,"name":"T","fallback":{"scale":0.75}}"""),
-            "com.a/icon.png" to icon, "com.b/icon.png" to icon, *days,
+            "com.a/icon.png" to icon, "com.b/icon.png" to icon, *days, "com.x/icon.png" to opaque(48),
             ".iconback_1.png" to opaque(), ".iconmask.png" to shape(), ".DS_Store" to byteArrayOf(1),
-            LibraryZip.ENTRY_POINTS to """{"com.x":["com.x.Main"],"bad":["y"]}""".toByteArray(),
+            LibraryZip.ENTRY_POINTS to """{"com.x":["com.x.Main"],"com.y":["com.y.Main"],"bad":["y"]}""".toByteArray(),
         )
         val c = Check(Library.open(dir)).run()
         assertEquals(1, c.calendars)
         assertEquals(2, c.fallbackPictures)
-        assertEquals(1, c.entryPoints)
+        assertEquals(2, c.entryPoints)
         assertTrue(c.findings.any { it.code == "entry_points" })
-        val (_, out) = packed(dir)
+        // (com.y has no icon: its entry points are of no use.)
+        assertTrue(c.findings.any { it.code == "entry_points_unused" })
+        assertEquals(0, c.dedupable)
+        val (r, out) = packed(dir)
+        assertEquals(1, r.entryPointsDropped)
         val n = names(out)
         assertTrue(n.toString(), n.containsAll(listOf(LibraryZip.ENTRY_POINTS, ".iconback_1.png", ".iconmask.png", "com.a/.icon_31.png")))
         assertFalse(".DS_Store" in n)
@@ -114,8 +118,9 @@ class LibtoolsTest {
         image(out, "com.a/.icon_31.png").let { assertEquals(it.width, it.height) }
         val ep = ZipFile(out).use { z -> LibraryZip.entryPoints(z.getInputStream(z.getEntry(LibraryZip.ENTRY_POINTS)).readBytes()) }
         assertEquals(mapOf("com.x" to listOf("com.x.Main")), ep)
-        // (com.b becomes an alias of com.a; the calendar stays com.a's own files.)
-        assertEquals(mapOf("com.b" to "com.a"), infoOf(out)["aliases"])
+        // (com.b has the same icon but no calendar: as an alias it would take com.a's, so it keeps its own file.)
+        assertNull(infoOf(out)["aliases"])
+        assertTrue("com.b/icon.png" in n)
         assertEquals(mapOf("scale" to 0.75), infoOf(out)["fallback"])
         val back = File(tmp.root, "back-extras")
         Unpack.run(Library.open(out), back, expandAliases = false, force = false)
@@ -281,6 +286,137 @@ class LibtoolsTest {
         assertTrue(File(back, LibraryZip.INFO).readText().contains("\n  \"name\": \"T\""))
         val (_, again) = packed(back)
         assertEquals(mapOf("com.b" to "com.a"), infoOf(again)["aliases"])
+    }
+
+    /**
+     * Apps alike in every icon, calendar, clock and calendar background become aliases without their own copies of
+     * those (an alias takes its app's, LIBRARY_FORMAT §4.3); unpack writes them out again, layers and clock entry
+     * included, and pack makes the same zip of that.
+     */
+    @Test
+    fun aliasesTakeCalendarsClocksAndLayers() {
+        val icon = opaque()
+        val days = (1..31).map { opaque(64 + it, 60) }
+        fun app(pkg: String) = listOf("$pkg/icon.png" to icon, "$pkg/.icon_foreground.png" to shape(seed = 3), "$pkg/.calendar_background.png" to opaque(40),
+            "$pkg/.clock_1.png" to opaque(50), "$pkg/.clock_2.png" to shape(seed = 4)) + days.mapIndexed { i, d -> "$pkg/.icon_${i + 1}.png" to d }
+        val clock = """{"layers":["background","hour"],"default":[10,10,30]}"""
+        val dir = folder(
+            info("""{"format":2,"name":"T"}"""), *app("com.a").toTypedArray(), *app("com.b").toTypedArray(),
+            LibraryZip.PACK_DATA to """{"clocks":{"com.a":$clock,"com.b":$clock}}""".toByteArray(),
+        )
+        assertEquals(1, Check(Library.open(dir)).run().dedupable)
+        val (r, out) = packed(dir)
+        assertEquals(mapOf("com.b" to "com.a"), infoOf(out)["aliases"])
+        assertEquals(1 + 1 + 2 + 31, r.aliasExtras)
+        assertFalse(names(out).any { it.startsWith("com.b/") })
+        val data = ZipFile(out).use { z -> LibraryZip.packData(z.getInputStream(z.getEntry(LibraryZip.PACK_DATA)).readBytes())!! }
+        assertEquals(setOf("com.a"), data.clocks.keys)
+        // Read back: com.b has com.a's calendar, clock and calendar background.
+        val c = Check(Library.open(out)).run()
+        assertTrue(c.findings.none { it.code == "clock_icon" || it.code == "layer_icon" })
+        LibraryZip.open(out).use { z ->
+            val scan = LibraryZip.scan(z) { true }
+            assertEquals(listOf("com.a", "com.b"), LibraryZip.calendars(scan).map { it.target })
+            assertEquals(listOf("com.a", "com.b"), LibraryZip.clocks(scan).map { it.target })
+            assertEquals(setOf("com.a", "com.b"), LibraryZip.dateBackgrounds(scan).keys)
+        }
+        // Written out again, every file of com.b's and its clock's entry; packed again, the same zip.
+        val back = File(tmp.root, "back-alias-extras")
+        val u = Unpack.run(Library.open(out), back, expandAliases = true, force = false)
+        assertEquals(1 + 1 + 31 + 2 + 1, u.expanded)
+        for (f in listOf("com.b/icon.png", "com.b/.icon_foreground.png", "com.b/.icon_31.png", "com.b/.clock_2.png", "com.b/.calendar_background.png"))
+            assertTrue(f, File(back, f).isFile)
+        assertEquals(setOf("com.a", "com.b"), LibraryZip.packData(File(back, LibraryZip.PACK_DATA).readBytes())!!.clocks.keys)
+        val (_, again) = packed(back)
+        assertEquals(names(out).sorted(), names(again).sorted())
+        assertEquals(mapOf("com.b" to "com.a"), infoOf(again)["aliases"])
+    }
+
+    /** A clock app that is an alias has its app's icon: no note that launchers show nothing for it. */
+    @Test
+    fun anAliasedClockHasAnIcon() {
+        val clock = """{"layers":["background","hour"]}"""
+        val dir = folder(
+            info("""{"format":2,"name":"T","aliases":{"com.k":"com.a"}}"""), "com.a/icon.png" to opaque(),
+            "com.k/.clock_1.png" to opaque(50), "com.k/.clock_2.png" to shape(),
+            LibraryZip.PACK_DATA to """{"clocks":{"com.k":$clock,"com.z":$clock}}""".toByteArray(),
+            "com.z/.clock_1.png" to opaque(50), "com.z/.clock_2.png" to shape(),
+        )
+        val notes = Check(Library.open(dir)).run().findings.filter { it.code == "clock_icon" }.map { it.path }
+        assertEquals(listOf("com.z"), notes)
+    }
+
+    /** What is read only up to a limit says so. */
+    @Test
+    fun checkWarnsPastTheLimits() {
+        val clocks = (0..LibraryZip.MAX_CLOCKS).joinToString(",") { """"com.c$it":{"layers":["hour"]}""" }
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/icon.png" to opaque(), LibraryZip.PACK_DATA to "{\"clocks\":{$clocks}}".toByteArray())
+        assertTrue(Check(Library.open(dir)).run().findings.any { it.code == "clock_count" })
+    }
+
+    private fun zipOf(vararg files: Pair<String, ByteArray>): File {
+        val f = File(tmp.root, "in${outs++}.zip")
+        ZipOutputStream(f.outputStream()).use { z ->
+            for ((name, bytes) in files) {
+                z.putNextEntry(ZipEntry(name))
+                z.write(bytes)
+                z.closeEntry()
+            }
+        }
+        return f
+    }
+
+    @Test
+    fun aTooLargeInfoFileIsAnErrorAndUnpackKeepsIt() {
+        val big = """{"format":2,"name":"T","x-pad":"${"a".repeat(LibraryZip.MAX_INFO_BYTES)}"}"""
+        val zip = zipOf(info(big), "com.a/monochrome.png" to shape())
+        val c = Check(Library.open(zip)).run()
+        assertTrue(c.findings.any { it.code == "info_size" && it.level == Check.Level.ERROR })
+        val dest = tmp.newFolder()
+        Unpack.run(Library.open(zip), dest, expandAliases = false, force = true)
+        assertEquals(big, File(dest, LibraryZip.INFO).readText())
+    }
+
+    @Test
+    fun monetIconsAreJudgedAsHomeTintJudgesThem() {
+        // 98 % opaque everywhere: no alpha under 250, so a picture to HomeTint. Check says so, and pack keeps its colours.
+        val nearly = png(64, 64) { x, y -> (250 shl 24) or ((x * 4) shl 16) or (y * 4) }
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/monochrome.png" to nearly)
+        assertTrue(Check(Library.open(dir)).run().findings.any { it.code == "mono_opaque" })
+        val (r, zip) = packed(dir)
+        assertEquals(0, r.reshaped)
+        assertTrue((image(zip, "com.a/monochrome.png").getRGB(10, 10) and 0xffffff) != 0xffffff)
+    }
+
+    @Test
+    fun misspeltDotNamesAreWarnings() {
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/icon.png" to opaque(), ".iconback.png" to opaque(), "com.a/.icon_01.png" to opaque(),
+            "com.a/.MainActivity_monochrome.png" to shape(), ".DS_Store" to "x".toByteArray())
+        val f = Check(Library.open(dir)).run().findings
+        assertTrue(f.any { it.code == "ignored" && it.path == ".iconback.png" && ".iconback_1.png" in it.message })
+        assertTrue(f.any { it.code == "ignored" && it.path == "com.a/.icon_01.png" && "leading zero" in it.message })
+        assertTrue(f.any { it.code == "ignored" && it.path == "com.a/.MainActivity_monochrome.png" && "full class" in it.message })
+        assertTrue(f.any { it.code == "hidden" })
+    }
+
+    @Test
+    fun ofTwoIconsPackGoesByTheOneReadersTake() {
+        val x = shape(seed = 1)
+        val y = shape(seed = 2)
+        // To readers com.a is X, the first; com.b, Y, is no alias of it. (A move to com.a/monochrome.png is blocked.)
+        val zip = zipOf(info("""{"format":2,"name":"T"}"""), "icons/com.a.png" to x, "com.a/monochrome.png" to y, "com.b/monochrome.png" to y)
+        assertTrue(Check(Library.open(zip)).run().findings.any { it.code == "mono_twice" })
+        val (r, out) = packed(zip)
+        assertEquals(0, r.aliasesAdded)
+        assertEquals(listOf(LibraryZip.INFO, "icons/com.a.png", "com.a/monochrome.png", "com.b/monochrome.png"), names(out))
+    }
+
+    @Test
+    fun anIncompleteActivityNameInAPackageFolderIsSaidSo() {
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/Main_icon.png" to opaque())
+        val f = Check(Library.open(dir)).run().findings
+        assertTrue(f.any { it.code == "activity_name" && it.path == "com.a/Main_icon.png" })
+        assertFalse(f.any { it.code == "color_place" })
     }
 
     @Test

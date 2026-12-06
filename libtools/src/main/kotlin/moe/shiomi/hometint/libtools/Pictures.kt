@@ -7,6 +7,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import javax.imageio.ImageIO
+import moe.shiomi.hometint.format.LibraryZip
 
 /** Pictures as pixels (PNG only: the JDK reads no WebP), and the sizes HomeTint keeps them at. */
 object Pictures {
@@ -18,7 +19,8 @@ object Pictures {
     /** Unpremultiplied ARGB, row by row. */
     class Pixels(val width: Int, val height: Int, val argb: IntArray, val bitDepth16: Boolean = false) {
         val square get() = width == height
-        fun hasTransparency() = argb.any { (it ushr 24) != 0xff }
+        /** Transparency as HomeTint judges a Monet icon by ([LibraryZip.hasTransparency]: a shape, else a picture). */
+        fun hasTransparency() = LibraryZip.hasTransparency(width, height) { x, y -> argb[y * width + x] ushr 24 }
     }
 
     fun isPng(b: ByteArray) = b.size >= 8 && (b[0].toInt() and 0xff) == 0x89 && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte() && b[3] == 'G'.code.toByte()

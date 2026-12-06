@@ -397,7 +397,7 @@ data class Config(
         private val SOURCE_ID = Regex("^s[0-9a-f]{40}$")
 
         /** More icons than any library holds; a longer list is cut. */
-        const val MAX_LIBRARY_ICONS = 20_000
+        const val MAX_LIBRARY_ICONS = moe.shiomi.hometint.format.LibraryZip.MAX_ICONS
 
         /** A borrowed icon's rule ("redraw:<package>" or "pkg:<target>"), or null. */
         private fun sourceOf(s: String?): String? = when {

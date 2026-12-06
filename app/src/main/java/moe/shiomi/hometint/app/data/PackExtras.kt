@@ -128,6 +128,11 @@ data class PackExtras(
         return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db).takeIf { !it.isEmpty }
     }
 
+    /** The same without the calendars, clocks and calendars' backgrounds of [targets] (aliases, which take their app's). */
+    fun withoutTargets(targets: Set<String>): PackExtras =
+        if (targets.isEmpty()) this
+        else copy(calendars = calendars - targets, monoCalendars = monoCalendars - targets, clocks = clocks - targets, dateBackgrounds = dateBackgrounds - targets)
+
     /**
      * What of it goes with a library of Monet icons ([mono]) and/or colour icons ([color]) for apps [targets] (null: every
      * one, and what isn't for an app too: launchers' keywords' icons, the list to pick from), the layers of its icons'
@@ -160,7 +165,7 @@ data class PackExtras(
         /** Days a calendar has an icon for (launchers add the day of the month, 1 to 31, to the pack's prefix). */
         const val DAYS = LibraryZip.DAYS
         private const val MAX_BACKS = LibraryZip.MAX_BACKS
-        internal const val MAX_CALENDARS = 256
+        internal const val MAX_CALENDARS = LibraryZip.MAX_CALENDARS
         /** Entry points in all (a whole pack names about as many as it has icons, rarely over 20,000). */
         internal const val MAX_COMPONENTS = LibraryZip.MAX_ENTRY_POINTS
         /** Categories of icons to pick, and icons listed in them in all. */
@@ -168,7 +173,7 @@ data class PackExtras(
         internal const val MAX_CATEGORY_FILES = 60_000
 
         internal const val MAX_LAYERED = LibraryZip.MAX_ENTRIES
-        internal const val MAX_CLOCKS = 64
+        internal const val MAX_CLOCKS = LibraryZip.MAX_CLOCKS
         internal const val MAX_SPECIAL = LibraryZip.MAX_SPECIAL
 
         /** A mask's file id: "i" + SHA-1 of its PNG. */

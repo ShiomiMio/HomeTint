@@ -93,6 +93,10 @@ class ZipNamesTest {
         val slash = scan(file(zipBytes(listOf("Sea Salt/" + LibraryZip.INFO to info, "Sea Salt/com.a/icon.png" to png(64)))))
         assertEquals("Sea Salt/", slash.base)
         assertEquals("L", slash.info.name)
+        // An empty folder beside the top one is no file: still the top folder (§2.2 "all files").
+        val withDir = scan(file(zipBytes(listOf("Sea Salt/" + LibraryZip.INFO to info, "Sea Salt/com.a/icon.png" to png(64), "Extras/" to ByteArray(0)))))
+        assertEquals("Sea Salt/", withDir.base)
+        assertEquals(listOf("com.a/icon.png" to LibraryZip.Kind.COLOR), withDir.items.map { it.path to it.kind })
         // A folder without the info file is no top folder.
         val plain = scan(file(zipBytes(listOf("x\\com.a\\monochrome.png" to png(64)))))
         assertEquals("", plain.base)

@@ -22,8 +22,10 @@ import moe.shiomi.hometint.format.Safe
  * - every PNG written again losslessly in its smallest form ([PngCompress], the app's own encoder);
  * - unless [Options.lossless]: Monet icons reduced to their shape (white on transparency: only their alpha is ever
  *   drawn) and scaled to the 432 px HomeTint keeps; colour icons made square and at most 512 px, as HomeTint stores them;
- * - apps whose icons are all the same as another app's written as aliases of it ([Dedupe], the app's export rule);
+ * - apps whose icons, calendars, clock and calendar background are all the same as another app's written as aliases of
+ *   it ([Dedupe], the app's export rule), without their own copies of those (an alias takes its app's, §4.3);
  * - System redraw's names ("com.example.png") moved into package folders, an info file added when there is none;
+ * - entry points (§2.5) of packages the library has no icon for left out (nothing uses them);
  * then the result is read back and compared app by app with what went in.
  */
 class Pack(private val lib: Library, private val o: Options, private val progress: ((done: Int, total: Int) -> Unit)? = null) {
@@ -48,6 +50,10 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         /** Older-layout "<package>/icon.png" files moved to "icons/" (Monet icons there; colour only with an info file). */
         val legacyIcons: Int,
         val skipped: List<Pair<String, String>>,
+        /** Pictures of aliases' calendars, clocks and calendar backgrounds left out: the same as their apps'. */
+        val aliasExtras: Int = 0,
+        /** Packages whose entry points were left out: the library has no icon for them. */
+        val entryPointsDropped: Int = 0,
     )
 
     private class Out(val path: String, val kind: LibraryZip.Kind, val bytes: ByteArray) {
@@ -99,46 +105,61 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             } else out
         }
 
+        // The pack data file (§2.10) as it is read.
+        val packDataIn = lib.packData?.takeIf { lib.described && it.size <= LibraryZip.MAX_PACK_DATA_BYTES }?.let { LibraryZip.packData(it.read()) }
+
         // Aliases: the app's rule; apps an alias already names keep their files (aliases don't chain).
         val existing = lib.info.aliases
         val pictures = placed.filter { it.kind == LibraryZip.Kind.MONO || it.kind == LibraryZip.Kind.COLOR }.map { Dedupe.Picture(it.path, it.kind == LibraryZip.Kind.COLOR, it.key) }
         // (An app that is already an alias and has files of its own too keeps them, and nothing is made an alias of it.)
         val candidates = pictures.filter { p -> Dedupe.appOf(p).let { it == null || it !in existing } }
-        val added = if (o.aliases) Dedupe.aliases(candidates, fixed = existing.values.toSet()) else emptyMap()
+        // (As many as the info file has room for beside what it holds already, and at most MAX_ALIASES in all.)
+        val budget = LibraryZip.MAX_INFO_BYTES - infoJson(existing).size - 16
+        val added = if (o.aliases) Dedupe.aliases(candidates, fixed = existing.values.toSet(), budget = budget, room = LibraryZip.MAX_ALIASES - existing.size,
+            extras = Dedupe.extrasKeys(placed.filter { it.kind.extra }.map { LibraryZip.Item(it.path, it.path, it.kind) to it.key }, packDataIn)) else emptyMap()
         val keptPaths = Dedupe.kept(pictures, added).mapTo(HashSet()) { it.path }
-        // (What it keeps of an icon pack, §2.4, §2.7–§2.9: always their own files.)
-        val written = placed.filter { it.kind == LibraryZip.Kind.COVER || it.kind.extra || it.path in keptPaths }
-            .sortedWith(compareBy({ it.kind != LibraryZip.Kind.COVER }, { it.path }))
-        // The entry points file (§2.5) as it is read: its valid entries, compact.
-        val entryPoints = lib.entryPoints?.takeIf { lib.described && it.size <= LibraryZip.MAX_ENTRY_POINTS_BYTES }
-            ?.let { LibraryZip.entryPoints(it.read()) }?.takeIf { it.isNotEmpty() }
-        // The pack data file (§2.10) as it is read, its icons' paths following the icons (a path moved above, or an
-        // app's picture now an alias's: the path of the same picture that stays).
-        val packData = lib.packData?.takeIf { lib.described && it.size <= LibraryZip.MAX_PACK_DATA_BYTES }
-            ?.let { LibraryZip.packData(it.read()) }?.let { d ->
-                val moves = outs.indices.associate { outs[it].path to placed[it].path }
-                val keptBy = HashMap<String, String>()
-                for (p in placed) if (p.path in keptPaths) keptBy.putIfAbsent("${p.kind}|${p.key}", p.path)
-                val byPath = placed.associateBy { it.path }
-                fun path(p: String): String? {
-                    val now = moves[p] ?: return null
-                    if (now in keptPaths) return now
-                    val out = byPath[now] ?: return null
-                    return keptBy["${out.kind}|${out.key}"]
-                }
-                LibraryZip.PackData(
-                    d.categories.map { (t, ps) -> t to ps.mapNotNull(::path).distinct() }.filter { it.second.isNotEmpty() },
-                    d.special.mapValues { (_, ps) -> ps.mapNotNull(::path).distinct() }.filterValues { it.isNotEmpty() },
-                    d.clocks,
-                )
-            }?.takeIf { !it.isEmpty }
+        // What it keeps of an icon pack (§2.4, §2.7–§2.9): its own files, but a new alias's calendars, clock and calendar
+        // background, the same as its app's (Dedupe made it an alias only then), which it takes from its app.
+        fun aliasExtra(out: Out) = out.kind.extra && LibraryZip.extraAppOf(LibraryZip.Item(out.path, out.path, out.kind))?.let { it in added } == true
+        val aliasExtras = placed.count(::aliasExtra)
+        val written = placed.filter { it.kind == LibraryZip.Kind.COVER || (it.kind.extra && !aliasExtra(it)) || it.path in keptPaths }
+            // (In the order read, cover first: where an app has two icons of one kind, readers take the same one as before.)
+            .sortedBy { it.kind != LibraryZip.Kind.COVER }
+        // The entry points file (§2.5) as it is read: its valid entries, compact, for the packages the library has icons
+        // for (its own or an alias's).
+        val packages = (placed.mapNotNull { LibraryZip.appOf(LibraryZip.Item(it.path, it.path, it.kind)) } + (existing + added).keys)
+            .mapTo(HashSet()) { it.substringBefore('/') }
+        val entryPointsAll = lib.entryPoints?.takeIf { lib.described && it.size <= LibraryZip.MAX_ENTRY_POINTS_BYTES }
+            ?.let { LibraryZip.entryPoints(it.read()) }.orEmpty()
+        val entryPoints = entryPointsAll.filterKeys { it in packages }.takeIf { it.isNotEmpty() }
+        // The pack data file, its icons' paths following the icons (a path moved above, or an app's picture now an
+        // alias's: the path of the same picture that stays), without a new alias's clock (it takes its app's).
+        val packData = packDataIn?.let { d ->
+            val moves = outs.indices.associate { outs[it].path to placed[it].path }
+            val keptBy = HashMap<String, String>()
+            for (p in placed) if (p.path in keptPaths) keptBy.putIfAbsent("${p.kind}|${p.key}", p.path)
+            val byPath = placed.associateBy { it.path }
+            fun path(p: String): String? {
+                val now = moves[p] ?: return null
+                if (now in keptPaths) return now
+                val out = byPath[now] ?: return null
+                return keptBy["${out.kind}|${out.key}"]
+            }
+            LibraryZip.PackData(
+                d.categories.map { (t, ps) -> t to ps.mapNotNull(::path).distinct() }.filter { it.second.isNotEmpty() },
+                d.special.mapValues { (_, ps) -> ps.mapNotNull(::path).distinct() }.filterValues { it.isNotEmpty() },
+                d.clocks - added.keys,
+            )
+        }?.takeIf { !it.isEmpty }
 
         val info = infoJson(existing + added)
         if (o.out.exists() && !o.force) throw UserError(Msg.t("${o.out} exists (use --force to replace it)", "${o.out} 已存在（加 --force 覆盖）"))
         o.out.absoluteFile.parentFile?.mkdirs()
         val tmp = File(o.out.absolutePath + ".part")
+        // (Checked before it takes FILE's place: a file --force would replace stays as it was when the check fails.)
         try {
             write(tmp, info, written, entryPoints, packData)
+            verify(tmp, placed, packDataIn ?: LibraryZip.PackData())
         } catch (e: Exception) {
             tmp.delete()
             throw e
@@ -150,14 +171,9 @@ class Pack(private val lib: Library, private val o: Options, private val progres
                 throw UserError(Msg.t("Can't write ${o.out}", "无法写入 ${o.out}"))
             }
         }
-        try {
-            verify(placed, existing + added)
-        } catch (e: Exception) {
-            o.out.delete()
-            throw e
-        }
         val inputBytes = if (lib.isZip) lib.source.length() else lib.entries.sumOf { it.size }
-        return Result(inputBytes, o.out.length(), written.size, added.size, reshaped, resized, webp, moved, legacyIcons, skipped)
+        return Result(inputBytes, o.out.length(), written.size, added.size, reshaped, resized, webp, moved, legacyIcons, skipped,
+            aliasExtras, entryPointsAll.size - (entryPoints?.size ?: 0))
     }
 
     private fun write(tmp: File, info: ByteArray, written: List<Out>, entryPoints: Map<String, List<String>>?, packData: LibraryZip.PackData?) {
@@ -239,8 +255,9 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         if (redraw && (LibraryZip.colorTarget(out.path) != null || out.path == "cover.png" || out.path == "cover.webp")) {
             // Without an info file "<package>/icon.png" (and "cover.png") is a Monet icon matching nothing: with the info
             // file added it would turn into a colour icon (a cover), so it moves to "icons/" (a Monet icon to pick by hand).
-            val p = "icons/" + out.path.replace('/', '-')
-            return if (p !in used) p else out.path
+            // (A name too long under "icons/" keeps its end, which says what it is.)
+            val p = "icons/" + out.path.replace('/', '-').takeLast(Safe.MAX_ZIP_PATH - 6).trimStart('.', '-')
+            return if (p !in used && Safe.zipPath(p) != null) p else out.path
         }
         if (LibraryZip.target(item) != null) return out.path
         val app = LibraryZip.appOf(item) ?: return out.path
@@ -268,38 +285,50 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         return Json.write(ordered).toByteArray()
     }
 
-    /** Reads the written zip back as HomeTint does and checks every app gets exactly the icons that went in. */
-    private fun verify(placed: List<Out>, aliases: Map<String, String>) {
-        val want = HashMap<String, String>()
-        fun add(map: HashMap<String, String>, app: String, kind: LibraryZip.Kind, key: String) { map.putIfAbsent("${kind.name}:$app", key) }
+    /**
+     * Reads the written zip back as HomeTint does and checks every app gets exactly what went in: its icons, an icon for
+     * no app at its path, the fallback's pictures, its adaptive icon's layers, its calendars, clock and calendar
+     * background, aliases' included (an alias takes its app's icons, and its app's calendars, clock and calendar
+     * background where it has none of its own).
+     */
+    private fun verify(zip: File, placed: List<Out>, packData: LibraryZip.PackData) {
         val byPath = placed.associateBy { it.path }
-        for (out in placed) {
-            if (out.kind == LibraryZip.Kind.COVER) continue
-            // (What it keeps of an icon pack by its paths: written as it is.)
-            if (out.kind.extra) { add(want, out.path, out.kind, out.key); continue }
-            val app = LibraryZip.appOf(LibraryZip.Item(out.path, out.path, out.kind)) ?: continue
-            add(want, app, out.kind, out.key)
-        }
-        // (What aliases add, with the same rule, over the pictures as they went in.)
-        val scanIn = LibraryZip.Scan("", lib.info.copy(aliases = aliases), placed.filter { it.kind == LibraryZip.Kind.MONO || it.kind == LibraryZip.Kind.COLOR }.map { LibraryZip.Item(it.path, it.path, it.kind) })
-        for ((alias, item) in LibraryZip.aliased(scanIn)) add(want, alias, item.kind, byPath.getValue(item.path).key)
-
-        val got = HashMap<String, String>()
-        LibraryZip.open(o.out).use { z ->
+        val scanIn = LibraryZip.Scan("", lib.info, placed.map { LibraryZip.Item(it.path, it.path, it.kind) }, packData = packData)
+        val want = readAs(scanIn) { byPath.getValue(it.path).key }
+        val got = LibraryZip.open(zip).use { z ->
             val scan = LibraryZip.scan(z) { e -> z.getInputStream(e).use(ImageHeader::usable) }
             val bytes = HashMap<String, String>()
-            fun key(item: LibraryZip.Item) = bytes.getOrPut(item.raw) { Pictures.sha256(z.getInputStream(z.getEntry(item.raw)).use { it.readBytes() }) }
-            for (item in scan.items) {
-                if (item.kind == LibraryZip.Kind.COVER) continue
-                if (item.kind.extra) { add(got, item.path, item.kind, key(item)); continue }
-                val app = LibraryZip.appOf(item) ?: continue
-                add(got, app, item.kind, key(item))
-            }
-            for ((alias, item) in LibraryZip.aliased(scan)) add(got, alias, item.kind, key(item))
+            readAs(scan) { item -> bytes.getOrPut(item.raw) { Pictures.sha256(z.getInputStream(z.getEntry(item.raw)).use { it.readBytes() }) } }
         }
         if (want != got) {
-            val missing = (want.keys - got.keys) + want.keys.filter { it in got && got[it] != want[it] }
+            val missing = (want.keys - got.keys) + (got.keys - want.keys) + want.keys.filter { it in got && got[it] != want[it] }
             throw IllegalStateException("verification failed: ${missing.take(5)}")
         }
+    }
+
+    /** What a reader gets of [scan], by app (or path, for what no app has) and part -> the picture's [key] (or the datum). */
+    private fun readAs(scan: LibraryZip.Scan, key: (LibraryZip.Item) -> String): Map<String, String> {
+        val m = HashMap<String, String>()
+        fun add(k: String, v: String) { m.putIfAbsent(k, v) }
+        fun app(item: LibraryZip.Item) = LibraryZip.appOf(item) ?: ("path:" + item.path)
+        val icons = ArrayList<Pair<String, LibraryZip.Item>>()
+        for (item in scan.items) if (item.kind == LibraryZip.Kind.MONO || item.kind == LibraryZip.Kind.COLOR) icons += app(item) to item
+        icons += LibraryZip.aliased(scan)
+        for ((a, item) in icons) add("${item.kind}:$a", key(item))
+        for (item in scan.items) if (item.kind == LibraryZip.Kind.FALLBACK) add("fallback:${item.path}", key(item))
+        // (An icon's layers go with it, to an alias too.)
+        val layered = LibraryZip.layered(scan).associateBy { it.icon }
+        for ((a, item) in icons) layered[item]?.let { l ->
+            l.foreground?.let { add("foreground:$a", key(it)) }
+            l.background?.let { add("background:$a", key(it)) }
+        }
+        for (mono in listOf(false, true)) for (c in LibraryZip.calendars(scan, mono)) c.days.forEachIndexed { i, d -> add("day:$mono:${c.target}:${i + 1}", key(d)) }
+        for (c in LibraryZip.clocks(scan)) {
+            add("clock:${c.target}", "${c.clock.hour}:${c.clock.minute}:${c.clock.second}")
+            c.layers.forEachIndexed { i, (role, item) -> add("clock:${c.target}:$i", "$role:" + key(item)) }
+            c.monoLayers.forEachIndexed { i, (role, item) -> add("clock_mono:${c.target}:$i", "$role:" + key(item)) }
+        }
+        for ((t, item) in LibraryZip.dateBackgrounds(scan)) add("date:$t", key(item))
+        return m
     }
 }

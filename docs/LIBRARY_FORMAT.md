@@ -40,6 +40,7 @@ MyLibrary.zip
 | `<package>/icon.png` | The app's colour icon |
 | `<package>/<full activity class name>_monochrome.png` | The Monet icon of one entry point of the app |
 | `<package>/<full activity class name>_icon.png` | The colour icon of one entry point of the app |
+| `com.android.contacts/dialer_monochrome.png` | The Monet icon of the phone's dialer, the entry point of `com.android.contacts` whose activity class name contains `Dialtacts` (its name differs between phones); on a phone without one, a Monet icon not tied to any app. Monet only: there is no colour form |
 | `<package>/.icon_<day>.png` | The app's colour icon for one day of the month, 1 to 31 (calendars, section 2.4) |
 | `<package>/.<full activity class name>_icon_<day>.png` | The same for one entry point of the app |
 | `<package>/.monochrome_<day>.png`, `<package>/.<full activity class name>_monochrome_<day>.png` | The same as Monet icons (section 2.4) |
@@ -51,7 +52,7 @@ MyLibrary.zip
 | `<package>/.calendar_background.png` | The app's calendar picture without the date (section 2.9) |
 | `hometint-icon-pack.json` (top level) | Categories, icons for launcher keywords and clocks (section 2.10) |
 | `cover.png` or `cover.webp` (top level) | The library's cover |
-| Any other `.png` / `.webp` file | A Monet icon not tied to any app; users can pick it by hand on an app's page |
+| Any other `.png` / `.webp` file | A Monet icon not tied to any app; users can pick it by hand on an app's page. One named after an app (`<folder>/<package>.png`, `<folder>/<package>_monochrome.png`) is that app's Monet icon, as in section 7 |
 
 - When an app has several entry points (for example, Phone and Contacts belong to the same package), files named with
   the activity class name set each one separately. An entry point without a file of its own uses the `monochrome.png` /
@@ -67,7 +68,8 @@ MyLibrary.zip
 
 All files should be directly at the top level of the zip.
 If the enclosing folder was compressed along with them (all files are inside one folder, and the information file is
-in it too), HomeTint treats that folder as the top level, with the same result.
+in it too), HomeTint treats that folder as the top level, with the same result. Entries for folders (empty ones too)
+and the `__MACOSX` folder don't count.
 
 ### 2.3 Path rules
 
@@ -77,8 +79,8 @@ in it too), HomeTint treats that folder as the top level, with the same result.
   version.
 - If the same path appears twice (paths that are the same once `\` is treated as `/` count too), the whole zip is
   likewise refused: different readers might each take a different one of them.
-- Paths may not contain empty segments or control characters, and are at most 240 characters long. Files that break
-  these rules are ignored.
+- Paths may not contain empty or `.` segments, control characters or invisible characters (those that change text
+  direction or hide text), and are at most 240 characters long. Files that break these rules are ignored.
 - Package names must be valid Android package names (at least two segments, each starting with a letter and containing
   only letters, digits and underscores).
 - Activity class names must be full Java class names (for example `com.example.app.MainActivity`).
@@ -95,7 +97,8 @@ pack or a theme into a library. Nothing else uses them: the library's icons work
 launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
 the app's colour icon in an icon pack comes from this library, and follow the image requirements of colour icons.
 `<package>/.monochrome_1.png` to `.monochrome_31.png` are the same as Monet icons (an icon pack's themed calendar), with
-the image requirements of Monet icons.
+the image requirements of Monet icons. At most 256 calendars of each kind are used, those aliases take (section 4.3)
+after the library's own.
 
 **Fallback.** What colour icon packs draw for an app they have no icon for:
 
@@ -124,6 +127,9 @@ not on the phone a pack is made on, HomeTint finds its entry points here, so the
 - Keys are package names; values are lists of full activity class names (section 2.3). Invalid entries are ignored.
 - At most 4 MB and 60,000 entry points.
 - Apps on the phone don't need it: HomeTint reads their entry points from the system.
+- Without it, an app that is not on the phone gets only its Monet icon in a pack made there (in the themed-icon map,
+  which names packages); its colour icon `<package>/icon.png` is left out, because appfilter names entry points.
+  Icons named by entry point (`<package>/<full activity class name>_icon.png`) name theirs themselves.
 
 ### 2.6 Colour icons not tied to any app
 
@@ -140,20 +146,28 @@ missing. The colour icon itself stays the flat picture every reader uses. Icon p
 as an `<adaptive-icon>` of the layers, so launchers give it their icon shape; Huawei/Honor themes get them as
 `<name>/foreground.png` and `<name>/background.png`.
 
+For example, `com.example/.icon_foreground.png` and `com.example/.icon_background.png` are the layers of
+`com.example/icon.png`, and `icons/.star_icon_foreground.png` those of `icons/.star_icon.png` (one leading dot, never
+two). Layers follow their icon: an alias (section 4.3) that uses the icon uses them too.
+
 ### 2.8 Clocks
 
-`<package>/.clock_<n>.png` (`<n>` from 1 to 16, drawn from 1 up) are the layers of the app's colour clock icon, in the
-colour icon's space; `<package>/.clock_mono_<n>.png` those of its Monet clock icon, on the Monet icon's 108 dp canvas.
+`<package>/.clock_<n>.png` (`<n>` from 1 to 16, drawn from 1 up) are the layers of the app's colour clock icon, each a
+picture like the colour icon: icon packs inset every colour layer, the background too, by a sixth on each side, into
+the middle 72 dp of the 108 dp adaptive icon that launchers show. `<package>/.clock_mono_<n>.png` are those of its Monet
+clock icon: 108 dp canvases like Monet icons, used as they are.
 What each layer is and the time the pictures show are in `hometint-icon-pack.json` (section 2.10); layers without an
 entry there are not used. The app's colour or Monet icon stays the picture readers that don't know clocks use. Icon
 packs made from the library turn the hands with the time (`<dynamic-clock>`, and the themed clock of Android 13 and
 later); Huawei/Honor themes get a dial and each hand pointing at 12 (`dynamic_icons/<package>/ic_deskclock_*.png`).
+At most 64 clocks are used, those aliases take after the library's own.
 
 ### 2.9 Calendar backgrounds
 
 `<package>/.calendar_background.png` is the app's calendar picture without the date, which the launcher draws on it, as
 Huawei/Honor themes have it (`dynamic_icons/<package>/calendar_background.png`). Only themes made from the library use
-it; it follows the image requirements of colour icons.
+it; it follows the image requirements of colour icons. At most 256 are used, those aliases take after the library's
+own.
 
 ### 2.10 `hometint-icon-pack.json`
 
@@ -185,7 +199,7 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
   `layers` for `.clock_<n>` and `monoLayers` for `.clock_mono_<n>`, in order, each `background` (an adaptive icon's
   background), `static` (drawn as it is), `hour`, `minute` or `second` (a hand, which turns about the middle); and
   `default`, the time the pictures show as `[hour 0–11, minute, second]`. A clock needs a hand and an image for every
-  layer it lists. At most 64 clocks.
+  layer it lists. At most 64 clocks are read; an alias that takes a clock (section 4.3) takes its entry too.
 - Paths that name no icon in the zip, and invalid entries, are ignored.
 
 ## 3. Image requirements
@@ -202,7 +216,10 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
   non-square colour icons are centred on a transparent square canvas. Other data in the original file (metadata,
   extra chunks and so on) is not kept.
 - A Monet icon without transparent areas is treated as a colour picture, and a monochrome shape is generated from it
-  automatically.
+  automatically. Transparent means alpha under 250, looked for on a grid of about 32 × 32 points over the image: a
+  picture that is 98% opaque everywhere counts as having none.
+- A Monet icon that isn't square is centred on a square as wide as its longer side, so its canvas no longer matches the
+  108 dp of an adaptive icon.
 - PNGs may use any standard colour type: palette (with or without transparency), greyscale, greyscale with alpha, RGB,
   RGBA, at bit depths 1–8. When HomeTint exports a library, it losslessly picks the smallest type for each image (Monet
   icons are usually greyscale with alpha or palette); readers need to support all types.
@@ -285,16 +302,23 @@ A JSON object encoded in UTF-8, at most 1 MB.
 
 - The key is the app that uses the icons (a package name, or `package/full activity class name`); the value is the app
   that provides them.
-- The app in the key uses all icons (Monet and colour) of the app in the value. Only exactly the same form is matched:
-  with the value `com.example`, `com.example/monochrome.png` and `com.example/icon.png` are used.
+- The app in the key uses all icons (Monet and colour) of the app in the value, with their adaptive layers (section
+  2.7). Only exactly the same form is matched: with the value `com.example`, `com.example/monochrome.png` and
+  `com.example/icon.png` are used.
+- It also takes the value app's calendars (colour and Monet, section 2.4), clock (section 2.8, with its entry under
+  `clocks` in `hometint-icon-pack.json`) and calendar background (section 2.9), each kind only where it has none of its
+  own: an alias with its own colour calendar keeps it and still takes a Monet calendar it lacks. What aliases take
+  counts toward the limits of those sections after the library's own. Versions of HomeTint before 1.0.4 give an alias
+  only icons and layers.
 - Entries whose key is the same as their value, or that are not in a valid form, are ignored. At most 20,000 entries.
-  All aliases together add at most 40,000 icons (readers expand no more, and the community server refuses libraries
-  that exceed this).
+  A zip whose aliases add more than 40,000 icons in all is refused, by HomeTint and the community server alike.
 - Aliases do not chain: the value must be an app with images in the zip. If the value is itself an alias, or has no
   images in the zip, the entry has no effect.
 - When HomeTint exports a library and all icons (Monet and colour) of an app are exactly the same as those of an
-  earlier app, only that earlier app's images are saved and this app is written as its alias, to make the zip smaller
-  (libraries converted from icon packs often have many apps sharing one image).
+  earlier app, and so are its calendars, clock, calendar background and layers (or, like that app, it has none), only
+  that earlier app's images are saved and this app is written as its alias, without its own copies of those files, to
+  make the zip smaller (libraries converted from icon packs often have many apps sharing one image). An app with two
+  icons of one kind is compared by the one readers use, the first in the zip.
   You can do the same when making a library by hand, but you don't have to: copying the images works just as well. The
   `pack` command of the [library tools](LIBRARY_TOOLS.md) writes aliases automatically by the same rule, and
   `unpack --expand-aliases` turns aliases back into copies of the images.
@@ -349,9 +373,11 @@ Icon libraries may come from anyone. When HomeTint imports one:
 
 - **It reads, never runs.** Nothing in the zip is run as code or a script, and nothing is written to a location the zip
   specifies. Icons are saved by their content in HomeTint's own folder.
-- **Sizes are limited.** The zip is at most 256 MB; at most 20,000 images are read, and aliases add at most 40,000
-  more; a single image is at most 2 MB uncompressed; the information file is at most 1 MB and the entry points file at
-  most 4 MB; images whose declared size exceeds 4096 px are not decoded.
+- **Sizes are limited.** The zip is at most 256 MB, and its pictures at most 256 MB uncompressed (a zip with more is
+  refused); at most 20,000 images are read; a zip whose aliases would add more than 40,000 icons is refused, and of the
+  icons, the library's own and its aliases' together, 20,000 are kept, its own first; a single image is at most 2 MB
+  uncompressed; the information file is at most 1 MB and the entry points file at most 4 MB; images whose declared size
+  exceeds 4096 px are not decoded.
 - **Paths that leave the zip are refused.** A zip containing a path that points outside it (starting with `/` or
   containing `..`) is refused as a whole, for icon libraries and backups alike.
 - **Names are checked.** Paths, package names and activity class names must follow the rules in section 2.3; other

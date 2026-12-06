@@ -23,7 +23,7 @@ class FormatTest {
 
     @Test
     fun jsonRefusesBadInput() {
-        for (bad in listOf("{", "[1,]", "{\"a\" 1}", "01", "\"\u0001\"", "nul", "{} x", "\"\\x\"", "1.", "-")) {
+        for (bad in listOf("{", "[1,]", "{\"a\" 1}", "01", "\"\u0001\"", "nul", "{} x", "\"\\x\"", "1.", "-", "1e999", "-1e999")) {
             try {
                 Json.parse(bad)
                 fail("accepted: $bad")

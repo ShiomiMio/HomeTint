@@ -70,6 +70,23 @@ class Library(
         /** Picture formats HomeTint doesn't read: an icon in one of them is worth a warning (convert it to PNG). */
         private val OTHER_PICTURES = setOf("jpg", "jpeg", "gif", "bmp", "svg", "avif", "heic", "heif", "tif", "tiff", "ico", "psd", "ai", "xcf", "kra")
 
+        /** Why the picture [file] at [path], named with a leading "." but as none of §2.1's files, isn't read. */
+        private fun dotName(path: String, file: String): String {
+            val stem = file.substringBeforeLast('.')
+            val dir = path.split('/').let { it.getOrNull(it.size - 2) }
+            val day = Regex("(?:^\\.|_)(?:icon|monochrome)_(\\d+)$").find(stem)?.groupValues?.get(1)
+            return when {
+                stem == ".iconback" -> Msg.t("back plates are numbered: .iconback_1.png", "底板需要编号：.iconback_1.png")
+                day != null && day.startsWith("0") -> Msg.t("day numbers have no leading zero: .icon_1.png to .icon_31.png", "日期没有前导零：.icon_1.png 到 .icon_31.png")
+                day != null && day.toIntOrNull() !in 1..LibraryZip.DAYS -> Msg.t("days go from 1 to 31", "日期从 1 到 31")
+                day != null -> Msg.t("day icons go in their app's package folder: <package>/.icon_$day.png", "日期图标要放在对应应用的包名文件夹中：<包名>/.icon_$day.png")
+                dir != null && Safe.isPackage(dir) && stem.endsWith("_monochrome") ->
+                    Msg.t("an entry point's icon has no leading \".\" and names the full class: <package>/com.example.app.MainActivity_monochrome.png",
+                        "入口的图标名称前面没有“.”，并且要写完整类名：<包名>/com.example.app.MainActivity_monochrome.png")
+                else -> Msg.t("named with a leading \".\" but none of the names of Library format §2.1", "名称以“.”开头，但不是图标库格式 §2.1 中的任何一种")
+            }
+        }
+
         /** [file] (a folder or a zip) as a library. */
         fun open(file: File): Library {
             if (!file.exists()) throw UserError(Msg.t("Not found: $file", "找不到：$file"))
@@ -98,12 +115,18 @@ class Library(
             val duplicates = ArrayList<String>()
             val seen = HashSet<String>()
             val entries = ArrayList<Entry>()
-            for (e in z.entries()) {
-                if (Safe.escapes(e.name)) escaping += e.name
-                val name = e.name.replace('\\', '/')
-                if (!seen.add(name)) duplicates += e.name
-                if (e.isDirectory) continue
-                entries += Entry(name, e.size) { z.getInputStream(e).use { it.readBytes() } }
+            try {
+                for (e in z.entries()) {
+                    if (Safe.escapes(e.name)) escaping += e.name
+                    val name = e.name.replace('\\', '/')
+                    if (!seen.add(name)) duplicates += e.name
+                    if (e.isDirectory) continue
+                    entries += Entry(name, e.size) { z.getInputStream(e).use { it.readBytes() } }
+                }
+            } catch (e: IllegalArgumentException) {
+                // (Names in a local code page, as Windows' own "compressed folder" may write them: not UTF-8, unreadable.)
+                throw UserError(Msg.t("File names in $file aren't UTF-8, so HomeTint can't read this zip: zip it again with 7-Zip, or `pack` the folder",
+                    "$file 中的文件名不是 UTF-8，HomeTint 无法读取这个压缩包：请用 7-Zip 重新压缩，或用 `pack` 打包文件夹"))
             }
             return classify(file, true, entries, escaping, duplicates)
         }
@@ -152,6 +175,8 @@ class Library(
                     val file = path.substringAfterLast('/')
                     val ext = file.substringAfterLast('.', "").lowercase()
                     ignored += when {
+                        // (A picture named with "." but none of the names of §2.1 is most likely a misspelt one: said, not hidden.)
+                        file.startsWith(".") && !file.startsWith("._") && ext in setOf("png", "webp") && !path.contains("__MACOSX") -> Ignored(path, dotName(path, file))
                         path.contains("__MACOSX") || file.startsWith(".") -> Ignored(path, Msg.t("hidden or system file", "隐藏文件或系统文件"), hidden = true)
                         Regex("_\\d+x\\d+").containsMatchIn(file.substringBeforeLast('.')) -> Ignored(path, Msg.t("widget size variant (_2x2 etc.)", "小部件尺寸变体（_2x2 等）"))
                         ext in OTHER_PICTURES -> Ignored(path, Msg.t("HomeTint reads PNG and WebP only: convert it to PNG", "HomeTint 只读取 PNG 和 WebP：请转换为 PNG"))

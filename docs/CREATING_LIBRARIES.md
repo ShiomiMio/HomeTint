@@ -183,10 +183,11 @@ Common codes: `en`, `en-GB`, `ja`, `zh-CN` (Simplified Chinese), `zh-TW` (Tradit
 }
 ```
 
-The app on the left uses all icons from the folder of the app on the right; no images need to be copied. The app on
-the right must have images in the zip. Aliases are optional: copying the images into each app's folder works just as
-well. When HomeTint exports a library, and when the [library tool](LIBRARY_TOOLS.md#aliases-optional) packs one,
-apps whose icons are all the same become aliases by themselves.
+The app on the left uses all icons from the folder of the app on the right, and its calendars, clock and calendar
+background where it has none of its own; no images need to be copied. The app on the right must have images in the
+zip. Aliases are optional: copying the images into each app's folder works just as well. When HomeTint exports a
+library, and when the [library tool](LIBRARY_TOOLS.md#aliases-optional) packs one, apps whose icons (and calendars,
+clocks and layers) are all the same become aliases by themselves.
 
 ### Clocks, calendars and other icon pack features
 

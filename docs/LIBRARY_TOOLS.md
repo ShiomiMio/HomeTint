@@ -137,7 +137,7 @@ Library: SeaSalt
   8 images, 60.0 KB
 
 Warnings (1)
-  com.example.notes/monochrome.png: no transparent pixels: read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency  [mono_opaque]
+  com.example.notes/monochrome.png: no transparency HomeTint counts (alpha under 250): read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency  [mono_opaque]
 
 Notes (4)
   README.md: not an image (fine to keep)  [side_file]
@@ -191,15 +191,17 @@ In one step `pack`:
 1. **Compresses losslessly**: every PNG is encoded again with HomeTint's own encoder, in the smallest colour type that
    holds it (Monet icons usually become greyscale with alpha).
 2. **Keeps only what is drawn**: a Monet icon keeps its shape; its visible pixels become white and its transparency
-   stays. HomeTint draws Monet icons from their transparency alone, so they look the same.
+   stays. HomeTint draws Monet icons from their transparency alone, so they look the same. A Monet icon HomeTint reads
+   as a picture (no alpha under 250, see `mono_opaque`) keeps its colours, since HomeTint makes its shape from them.
 3. **Scales to what HomeTint keeps**: Monet icons larger than 432 px become 432 px; colour icons larger than 512 px or
    not square are scaled and made square. HomeTint does this on import anyway; doing it first makes the zip much smaller.
-4. **Removes duplicates**: an app whose icons are all the same as another app's keeps no copy of its own and becomes an
-   alias (see the next section).
+4. **Removes duplicates**: an app whose icons are all the same as another app's, and whose calendars, clock, calendar
+   background and layers are too, keeps no copy of its own and becomes an alias (see the next section).
 5. **Tidies up**: adds an information file when there is none, and moves pictures named after a package (such as
    `com.example.png`) into package folders.
-6. **Checks the result**: reads the new zip as HomeTint does and compares every app's icons. On any difference it
-   deletes the output and reports an error.
+6. **Checks the result**: reads the new zip as HomeTint does and compares what every app gets: its icons, layers,
+   calendars, clock and calendar background, aliases' included, and the icons of no app. On any difference it deletes
+   the new zip, leaves a file it would have replaced as it was, and reports an error.
 
 Measured on a library of 14,372 icons: 57.4 MB of pictures became a 30.0 MB zip, with 4,152 apps written as aliases,
 in about 40 seconds.
@@ -207,7 +209,9 @@ in about 40 seconds.
 Files that only icon packs and themes made from the library use ([Library format §2.4 to §2.10](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
 go into the zip too: day icons, layers, clock layers and calendar backgrounds are scaled and made square as icons of
 their kind are, the fallback pictures stay as they are, and the entry points file and `hometint-icon-pack.json` are
-written again without the entries HomeTint wouldn't read (the latter's paths following the icons they name).
+written again without the entries HomeTint wouldn't read (the latter's paths following the icons they name). An alias
+takes its app's calendars, clock and calendar background, so a new alias's own copies are left out, its clock's entry
+too; so are the entry points of packages that have no icon in the library, since nothing uses them.
 
 What `pack` doesn't do:
 
@@ -217,6 +221,8 @@ What `pack` doesn't do:
 - It doesn't drop any field of the information file, your own `x-` fields included; it only adds a missing `format` or
   `name` and writes the new aliases.
 - It doesn't overwrite a file unless you add `--force`, and it never changes your source folder.
+- It doesn't write more aliases than the information file has room for (1 MB, with everything else in it) or than 20,000
+  in all; the remaining apps keep their pictures.
 
 To keep every pixel as it is (for example, when the library is also the design source), add `--lossless`: lossless
 compression and duplicates only, no shape reduction, no scaling. The scaling uses a different algorithm from
@@ -266,6 +272,8 @@ The rules (all of them in the [format specification §4.3](LIBRARY_FORMAT.md#43-
 
 - An app becomes an alias only when **all** its icons (Monet and colour) are the same as another app's. An app with the
   same Monet icon but another colour icon keeps its own pictures.
+- An alias also takes its app's calendars, clock and calendar background (where it has none of its own), and an icon's
+  layers go with the icon. So `pack` makes an app an alias only when those are the same too, or neither app has them.
 - Aliases don't chain: the app on the right must have pictures in the zip.
 - `pack` keeps aliases you wrote yourself, and an app an alias points to always keeps its pictures.
 - At most 20,000 aliases, adding at most 40,000 icons in all.
@@ -278,16 +286,20 @@ The rules (all of them in the [format specification §4.3](LIBRARY_FORMAT.md#43-
 hometint-libtools unpack SeaSalt.zip
 ```
 
-Unpacks into a folder named after the zip, with the information file written one field a line for editing. Day icons,
-fallback pictures and the entry points file are unpacked too. Pack it again with `pack` when you're done.
+Unpacks into a folder named after the zip, with the information file written one field a line for editing. Every
+other file of the library is unpacked as it is: day icons, layers, clock layers, calendar backgrounds, fallback pictures,
+the entry points file and `hometint-icon-pack.json`. An information file HomeTint can't read (over 1 MB, or not valid
+JSON) is unpacked as it is, to fix. Pack it again with `pack` when you're done.
 
 | Option | |
 |---|---|
 | `-o, --out FOLDER` | Where to unpack (default: a folder named after the zip) |
-| `--expand-aliases` | Write every alias out as copies (one folder per app) and drop `aliases` from the information file |
+| `--expand-aliases` | Write every alias out as copies (one folder per app): its icons with their layers, and the calendars, clock (with its entry in `hometint-icon-pack.json`) and calendar background it takes. Drops `aliases` from the information file. `hometint-icon-pack.json` names at most 64 clocks: past them an alias's clock isn't written out, and `unpack` says how many |
 | `--force` | Write into a folder that isn't empty |
 
-`unpack` refuses zips with paths that point outside the archive, and it writes only inside the target folder.
+`unpack` refuses zips with paths that point outside the archive, and it writes only inside the target folder. It stops
+with a message when a name in the zip can't be a file name on your system (such as `a:b.png` on Windows), or when two
+names differ only in case (`Icon.png` and `icon.png`), which are one file on Windows and macOS.
 
 ## In CI
 
@@ -346,15 +358,17 @@ language and version.
 | `duplicate` | One path is in the zip twice | As above |
 | `zip_size` | The zip is larger than 256 MB | Pack it with `pack`; it usually shrinks a lot |
 | `too_many` | More than 20,000 pictures; the rest aren't read | Remove duplicates with `pack` first; split the library if it is still too many |
-| `info_size` | The information file is larger than 1 MB and isn't read | Usually too many aliases: write fewer by hand |
+| `info_size` | The information file is larger than 1 MB and isn't read: the library loses its name, `id`, aliases and translations | Usually too many aliases: write fewer by hand |
 | `info_json` | The information file isn't valid JSON | Check commas, quotes (straight ones) and the encoding (UTF-8) |
 | `alias_count` | Aliases add more than 40,000 icons in all | Write fewer aliases, or let some apps keep their own pictures (`pack --no-aliases`) |
+| `picture_bytes` | The pictures take more than 256 MB uncompressed | Pack it with `pack`, which makes them much smaller |
 
 ### Warnings
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `ignored` | A file isn't read: its name breaks a rule, it is a widget size variant (`_2x2`), or it is a picture format HomeTint doesn't read (JPG, SVG and others) | Rename it as the message says, or convert it to PNG |
+| `ignored` | A file isn't read: its name breaks a rule, it starts with `.` but is none of the names of [Library format §2.1](LIBRARY_FORMAT.md#21-file-locations) (such as `.iconback.png` or `.icon_01.png`), it is a widget size variant (`_2x2`), or it is a picture format HomeTint doesn't read (JPG, SVG and others) | Rename it as the message says, or convert it to PNG |
+| `info_encoding` | The information file isn't UTF-8, so names and descriptions come out garbled | Save it as UTF-8 (Notepad: "Save as", encoding UTF-8) |
 | `name` | `name` is missing; HomeTint shows the file name | Add a name |
 | `field_type` | A text field holds a number, a list or the like | Write it as text in quotes |
 | `too_long` | A text is over its limit and is cut | Shorten it (name and author 80 characters, description 500, version 20, licence 80) |
@@ -370,11 +384,11 @@ language and version.
 | `image_large` | A picture is larger than 4096 px | Make it smaller |
 | `image_small` | A picture is smaller than 16 px | Use a larger one |
 | `image_broken` | The PNG is damaged and can't be decoded | Export it again |
-| `mono_square` | A Monet icon isn't square; HomeTint draws a new shape from it | Export it square |
-| `mono_opaque` | A Monet icon has no transparent pixels; HomeTint treats it as a picture and generates a shape | Export a white shape on transparency |
+| `mono_square` | A Monet icon isn't square; HomeTint centres it on a square as wide as its longer side, so it no longer matches the 108 dp canvas | Export it square |
+| `mono_opaque` | A Monet icon has no transparency HomeTint counts (alpha under 250, on a grid of about 32 × 32 points); HomeTint treats it as a picture and generates a shape | Export a white shape on transparency |
 | `color_place` | Named like a colour icon but not in a package folder, so read as a Monet icon | Move it to `<package>/icon.png` |
 | `package_name` | A folder name isn't a valid package name; its icon matches no app | Use the app's package name (case matters) |
-| `activity_name` | The activity class name in a file name isn't complete; the icon matches no app | Write the full class name, e.g. `com.example.app.MainActivity_monochrome.png` |
+| `activity_name` | The activity class name in a file name isn't complete; the icon matches no app (a colour one is read as a Monet icon) | Write the full class name, e.g. `com.example.app.MainActivity_monochrome.png` |
 | `mono_twice`, `color_twice` | An app has two Monet (or colour) icons; only one is used | Remove one |
 | `alias_chain` | The app an alias points to is an alias itself, so it does nothing | Point it to an app with pictures |
 | `alias_target` | The app an alias points to has no pictures in the zip, so it does nothing | As above |
@@ -389,6 +403,11 @@ language and version.
 | `pack_data_paths` | Paths in `hometint-icon-pack.json` name no icon in the library and are ignored | Fix the paths, or add the icons |
 | `clock_data` | Clock layers (`.clock_<n>.png`) without an entry under `clocks`, so they aren't used | Add the clock to `clocks` |
 | `clock_layers` | A layer `clocks` lists has no picture, or no hand turns: that set (or the clock) isn't used | Add the missing `.clock_<n>.png`, or fix the roles |
+| `clock_count` | More than 64 clocks (in `clocks`, or with those aliases take): the rest aren't used | Keep the clocks that matter most |
+| `calendar_count` | More than 256 calendars of one kind, or calendar backgrounds, with those aliases take: the rest aren't used | As above |
+| `category_count` | More than 500 categories, or 60,000 icons in them: the rest aren't read | Merge categories |
+| `special_count` | More than 200 launcher keywords: the rest aren't read | Keep the keywords that matter most |
+| `icon_count` | With what aliases add, more than 20,000 icons: HomeTint keeps 20,000, aliases' last | Write fewer aliases, or split the library |
 
 ### Notes
 
@@ -396,7 +415,7 @@ language and version.
 |---|---|
 | `top_folder` | Everything is in one folder; HomeTint reads it as the top, which is fine |
 | `side_file` | A file that isn't a picture (README and such) isn't read; it's fine to keep |
-| `hidden` | Hidden and system files (`.DS_Store`, `__MACOSX` and such) aren't read |
+| `hidden` | Hidden and system files (`.DS_Store`, `__MACOSX` and such, files starting with `.` that aren't pictures) aren't read |
 | `no_info` | No information file: read as a System redraw zip (Monet icons only, named after the file). `init` or `pack --name` adds one |
 | `format` | `format` is newer than this tool knows: checked by the rules it knows |
 | `version` | No `version`; adding one lets versions be compared |
@@ -408,13 +427,18 @@ language and version.
 | `color_square` | A colour icon that isn't square; HomeTint centres it on a transparent square (`pack` does it first) |
 | `calendar_icon` | A calendar for an app with no colour icon in the library: its day icons are used only when that app's colour icon comes from this library |
 | `fallback_files` | `fallback` is written, but there are no fallback pictures (`.iconback_<n>.png`, `.iconmask.png`, `.iconupon.png`), so it does nothing |
-| `clock_icon` | A clock for an app with no icon of its own in the library: launchers that don't turn hands show nothing for it |
+| `clock_icon` | A clock for an app with no icon in the library, of its own or through an alias: launchers that don't turn hands show nothing for it |
 | `clock_data` | `clocks` names an app with no clock layers; the entry is ignored |
+| `entry_points_unused` | The entry points file names packages with no icon in the library; nothing uses their entry points (`pack` leaves them out) |
 
 ## Questions
 
 **The terminal can't find `java`?**
 Java isn't installed, or the terminal was open before it was. Install it, open a new terminal and run `java -version`.
+
+**`check` says the zip's file names aren't UTF-8?**
+Windows' own "Send to › Compressed folder" may write names in the system's code page, which HomeTint can't read. Zip
+the folder with 7-Zip, or let `pack` make the zip.
 
 **Chinese messages are garbled in a Windows terminal?**
 Use Windows Terminal, or run `chcp 65001` first; `--lang en` switches the messages to English.

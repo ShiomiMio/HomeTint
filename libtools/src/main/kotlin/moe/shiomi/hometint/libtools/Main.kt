@@ -8,6 +8,7 @@ import java.util.Locale
 import java.util.concurrent.ExecutionException
 import kotlin.system.exitProcess
 import moe.shiomi.hometint.format.Json
+import moe.shiomi.hometint.format.LibraryZip
 
 fun main(args: Array<String>) {
     exitProcess(Cli(System.out, System.err).run(args))
@@ -276,6 +277,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         val counts = ArrayList<String>()
         counts += t("${n(r.pictures, "image")}", "${r.pictures} 张图片")
         if (r.aliasesAdded > 0) counts += t("${n(r.aliasesAdded, "app")} written as aliases", "${r.aliasesAdded} 个应用写成了别名")
+        if (r.aliasExtras > 0) counts += t("${n(r.aliasExtras, "image")} of aliases' calendars, clocks and layers left out (aliases take their app's)", "省去了别名的 ${r.aliasExtras} 张日历、时钟和图层图片（别名会使用对应应用的）")
+        if (r.entryPointsDropped > 0) counts += t("entry points of ${n(r.entryPointsDropped, "package")} without icons left out", "${r.entryPointsDropped} 个没有图标的包名的入口已省去")
         if (r.reshaped > 0) counts += t("${n(r.reshaped, "Monet icon")} reduced to their shape", "${r.reshaped} 个莫奈图标只保留了图形")
         if (r.resized > 0) counts += t("${n(r.resized, "image")} scaled down", "${r.resized} 张图片已缩小")
         if (r.moved > 0) counts += t("${n(r.moved, "file")} moved into package folders", "${r.moved} 个文件移入了包名文件夹")
@@ -314,9 +317,13 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         val dest = a.values["-o"]?.let(::File) ?: File(lib.source.absoluteFile.parentFile ?: File("."), lib.source.nameWithoutExtension)
         val r = Unpack.run(lib, dest, "--expand-aliases" in a.flags, "--force" in a.flags)
         out.println(t("Unpacked ${n(r.files, "file")} into ${dest.path}", "已把 ${r.files} 个文件解压到 ${dest.path}"))
+        if (r.clocksLeft > 0) out.println(t(
+            "Warning: ${n(r.clocksLeft, "alias's clock", "aliases' clocks")} not written out: ${LibraryZip.PACK_DATA} names at most ${LibraryZip.MAX_CLOCKS} clocks.",
+            "警告：${r.clocksLeft} 个别名的时钟没有写出：${LibraryZip.PACK_DATA} 最多列出 ${LibraryZip.MAX_CLOCKS} 个时钟。",
+        ))
         if (r.expanded > 0) out.println("  " + t(
-            "${n(r.expanded, "icon")} written out from aliases as plain files; $INFO no longer lists aliases (`pack` writes them again).",
-            "别名对应的 ${r.expanded} 个图标已写成普通文件；$INFO 中不再列出别名（`pack` 会重新写入）。",
+            "${n(r.expanded, "file")} written out from aliases as plain files (icons, and their layers, calendars, clocks and calendar backgrounds); $INFO no longer lists aliases (`pack` writes them again).",
+            "别名对应的 ${r.expanded} 个文件已写成普通文件（图标及其图层、日历、时钟和日历底图）；$INFO 中不再列出别名（`pack` 会重新写入）。",
         ))
         else if (lib.info.aliases.isNotEmpty()) out.println("  " + t(
             "The library has ${n(lib.info.aliases.size, "alias", "aliases")} (kept in $INFO). --expand-aliases writes them out as plain files.",

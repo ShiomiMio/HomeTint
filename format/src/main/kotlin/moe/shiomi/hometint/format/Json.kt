@@ -171,7 +171,10 @@ object Json {
             }
             val t = s.substring(start, i)
             if (t.length > 40) throw SyntaxException("number too long", start)
-            return if (integer) t.toLongOrNull() ?: t.toDouble() else t.toDouble()
+            // (A number past a double's range, such as 1e999, can't be written back: refused as the out-of-range value it is.)
+            val v: Any = if (integer) t.toLongOrNull() ?: t.toDouble() else t.toDouble()
+            if (v is Double && !v.isFinite()) throw SyntaxException("number out of range", start)
+            return v
         }
     }
 
