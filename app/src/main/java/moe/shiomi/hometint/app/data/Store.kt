@@ -437,6 +437,8 @@ object Store {
     internal fun dropLibrary(id: String) {
         libIndex.remove(id)
         File(librariesDir, "$id.json").delete()
+        File(librariesDir, "$id$EXTRAS").delete()
+        extrasIndex.remove(id)
     }
 
     @WorkerThread
@@ -755,7 +757,7 @@ object Store {
         c.libraries.forEach { lib ->
             libraryIcons(lib.id).forEach { if (it.color) keepColors += it.file else keepIcons += it.file }
             lib.cover?.let(keepColors::add)
-            packExtras(lib.id)?.let { keepColors += it.files }
+            packExtras(lib.id)?.files?.forEach { if (Config.isColorId(it)) keepColors += it else keepIcons += it }
         }
         c.colorRules.values.forEach { r -> r.file?.let(keepColors::add) }
         if (c.libraries.any { it.id in unreadable }) return

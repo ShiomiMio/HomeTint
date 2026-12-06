@@ -187,7 +187,7 @@ Wrote D:\icons\SeaSalt.zip in 0.3 s
 
 14372 個のアイコンを含むアイコンライブラリで実測したところ、画像は合計 57.4 MB、パック後の zip は 30.0 MB で、そのうち 4152 個のアプリが自動でエイリアスとして書き込まれ、所要時間は約 40 秒でした。
 
-アイコンライブラリから作ったアイコンパックだけが使うファイル（[フォーマット仕様 §2.4、§2.5](LIBRARY_FORMAT.ja.md#24-アイコンパックの追加要素カレンダーとフォールバック)）も zip に入れます。日付アイコンはカラーアイコンと同じように縮小して正方形に補い、フォールバックの画像はそのまま残し、エントリファイルは HomeTint が読み取らない項目を除いて書き直します。
+アイコンライブラリから作ったアイコンパックやテーマだけが使うファイル（[フォーマット仕様 §2.4〜§2.10](LIBRARY_FORMAT.ja.md#24-アイコンパックの追加要素カレンダーとフォールバック)）も zip に入れます。日付アイコン、レイヤー、時計のレイヤー、カレンダーの背景は同じ種類のアイコンと同じように縮小して正方形に補い、フォールバックの画像はそのまま残し、エントリファイルと `hometint-icon-pack.json` は HomeTint が読み取らない項目を除いて書き直します（後者のパスは指しているアイコンに合わせます）。
 
 `pack` が行わないこと：
 
@@ -298,7 +298,7 @@ jobs:
 | `ok` | 合格したかどうか（終了コードと一致） |
 | `errors`、`warnings`、`notes` | 各レベルの結果の件数 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages`、`calendars`（完全なカレンダーの数）、`fallbackPictures`、`entryPoints`（読み取った Activity 名の数） |
+| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages`、`calendars`（完全なカレンダーの数）、`fallbackPictures`、`entryPoints`（読み取った Activity 名の数）、`extraColorIcons`、`layeredIcons`、`clocks`、`calendarBackgrounds`、`categories`、`launcherKeywords` |
 | `findings` | 各結果：`level`（`error` / `warning` / `note`）、`code`、`path`（`null` の場合あり）、`message` |
 | `apps` | カバーするアプリの一覧（`--list` を付けた場合のみ） |
 
@@ -351,6 +351,12 @@ jobs:
 | `fallback` | `fallback` がオブジェクトではないか、その `scale` が 0.01〜2 の数値ではありません。1 として扱われます | `"fallback": {"scale": 0.8}` のような書き方に変えます |
 | `entry_points` | エントリファイルが読み取られない（情報ファイルがない、または JSON オブジェクトではない）か、その一部の項目が無視されます | 情報ファイルと同じ場所に `"パッケージ名": ["完全な Activity クラス名"]` の形で書きます |
 | `entry_points_size` | エントリファイルが 4 MB を超えており、読み取られません | アイコンライブラリに必要なパッケージだけを残します |
+| `layer_icon` | レイヤー（`.<基本名>_foreground.png`）の隣にカラーアイコンがないため、使われません | 隣にアイコン `<基本名>.png` を置きます |
+| `pack_data` | `hometint-icon-pack.json` が読み取られません（情報ファイルがない、または JSON オブジェクトではない） | [フォーマット仕様 §2.10](LIBRARY_FORMAT.ja.md#210-hometint-icon-packjson) のとおりに書きます |
+| `pack_data_size` | `hometint-icon-pack.json` が 4 MB を超えており、読み取られません | 小さくします |
+| `pack_data_paths` | `hometint-icon-pack.json` のパスがアイコンライブラリ内のどのアイコンも指しておらず、無視されます | パスを直すか、アイコンを追加します |
+| `clock_data` | 時計のレイヤー（`.clock_<n>.png`）に `clocks` の項目がないため、使われません | `clocks` にその時計を追加します |
+| `clock_layers` | `clocks` に挙げたレイヤーの画像がない、または回る針がないため、その組（または時計全体）が使われません | 足りない `.clock_<n>.png` を追加するか、役割を直します |
 
 ### 注記
 
@@ -370,6 +376,8 @@ jobs:
 | `color_square` | カラーアイコンが正方形ではありません。HomeTint は透明な正方形の中央に配置します（`pack` が事前に処理します） |
 | `calendar_icon` | アイコンライブラリにカラーアイコンのないアプリのカレンダーです。その日付アイコンは、そのアプリのカラーアイコンがこのアイコンライブラリのものである場合にだけ使われます |
 | `fallback_files` | `fallback` が書かれていますが、フォールバックの画像（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`）がないため、機能しません |
+| `clock_icon` | 時計のアプリにアイコンライブラリ内の独自のアイコンがありません。針を回さないランチャーでは何も表示されません |
+| `clock_data` | `clocks` に挙げたアプリに時計のレイヤーがないため、その項目は無視されます |
 
 ## よくある質問
 

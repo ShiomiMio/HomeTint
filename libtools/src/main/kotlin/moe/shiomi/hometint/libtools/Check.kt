@@ -26,6 +26,8 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     val monoByApp = LinkedHashMap<String, MutableList<String>>()
     val colorByApp = LinkedHashMap<String, MutableList<String>>()
     var extraIcons = 0
+    /** Colour icons for no app (§2.6). */
+    var extraColorIcons = 0
     var aliasAdded = 0L
     var usableImages = 0
     var imageBytes = 0L
@@ -35,9 +37,17 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     var oversized = 0
     /** An icon pack's extras (§2.4, §2.5): complete calendars, the fallback's pictures, entry points read. */
     var calendars = 0
+    /** Apps with a complete calendar, colour or Monet (one calendar each). */
+    private val calendarApps = HashSet<String>()
     var fallbackPictures = 0
     var entryPoints = 0
+    var layered = 0
+    var clocks = 0
+    var dateBackgrounds = 0
+    var categories = 0
+    var special = 0
     private val days = LinkedHashMap<String, MutableSet<Int>>()
+    private val monoDays = LinkedHashMap<String, MutableSet<Int>>()
 
     val errors get() = findings.count { it.level == Level.ERROR }
     val warnings get() = findings.count { it.level == Level.WARNING }
@@ -91,6 +101,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         text(json, "name", Limits.NAME_MAX, false, lib.info.name ?: "")
         if (lib.info.name == null) warn("name", LibraryZip.INFO, "no \"name\": HomeTint shows the file name instead", "没有 \"name\"：HomeTint 会改用文件名")
         text(json, "author", Limits.AUTHOR_MAX, false, lib.info.author)
+        text(json, "designer", Limits.AUTHOR_MAX, false, lib.info.designer)
         text(json, "description", Limits.DESCRIPTION_MAX, true, lib.info.description)
         text(json, "version", Limits.VERSION_MAX, false, lib.info.version)
         text(json, "license", Limits.LICENSE_MAX, false, lib.info.license)
@@ -145,7 +156,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     warn("fallback", LibraryZip.INFO, "\"fallback\": \"scale\" is a number from 0.01 to 2: read as 1", "\"fallback\"：\"scale\" 必须是 0.01 到 2 之间的数字：会按 1 处理")
             }
         }
-        val known = setOf("format", "name", "id", "author", "description", "version", "license", "homepage", "shape", "translations", "aliases", "fallback", "app", "app_version")
+        val known = setOf("format", "name", "id", "author", "designer", "description", "version", "license", "homepage", "shape", "translations", "aliases", "fallback", "app", "app_version")
         for (k in json.keys) if (k !in known && !k.startsWith("x-"))
             note("unknown_field", LibraryZip.INFO, "\"$k\" is not a known field (ignored). Own fields are best named \"x-…\" so a future field can't clash", "\"$k\" 不是已知字段（会被忽略）。自用的字段建议以 \"x-\" 开头，以免与将来的字段重名")
     }
@@ -226,7 +237,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 LibraryZip.Kind.COLOR -> {
                     if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
                     else if (w > Pictures.COLOR_MAX) { oversized++; note("color_size", img.path, "${w} px: HomeTint keeps ${Pictures.COLOR_MAX} px (`pack` scales it ahead, for a smaller zip)", "${w} px：HomeTint 保存为 ${Pictures.COLOR_MAX} px（`pack` 会提前缩小，压缩包更小）") }
-                    val app = LibraryZip.appOf(item) ?: continue
+                    val app = LibraryZip.appOf(item)
+                    if (app == null) {
+                        // (".<name>_icon.png": a colour icon to pick by hand, §2.6.)
+                        extraColorIcons++
+                        continue
+                    }
                     colorByApp.getOrPut(app) { ArrayList() } += img.path
                     seenApps.putIfAbsent("c:$app", img.path)?.let { first ->
                         warn("color_twice", img.path, "a second colour icon for $app (also $first): only one is used", "$app 有第二个彩色图标（另一个是 $first）：只会使用其中一个")
@@ -238,7 +254,21 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     val (t, day) = LibraryZip.dayOf(img.path) ?: continue
                     days.getOrPut(t) { java.util.TreeSet() } += day
                 }
+                LibraryZip.Kind.MONO_DAY -> {
+                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint draws a shape from it instead of using it as it is", "${w}×$h 不是正方形：HomeTint 会根据它重新生成图形，而不是直接使用")
+                    if (pixels != null && !pixels.hasTransparency())
+                        warn("mono_opaque", img.path, "no transparent pixels: read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有透明像素：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
+                    val (t, day) = LibraryZip.dayOf(img.path, mono = true) ?: continue
+                    monoDays.getOrPut(t) { java.util.TreeSet() } += day
+                }
                 LibraryZip.Kind.FALLBACK -> fallbackPictures++
+                LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND ->
+                    if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
+                LibraryZip.Kind.MONO_CLOCK -> {
+                    if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint draws a shape from it instead of using it as it is", "${w}×$h 不是正方形：HomeTint 会根据它重新生成图形，而不是直接使用")
+                    if (pixels != null && !pixels.hasTransparency())
+                        warn("mono_opaque", img.path, "no transparent pixels: read as a picture, and HomeTint generates a shape from it. A Monet icon is a white shape on transparency", "没有透明像素：会被当作普通图片，由 HomeTint 生成图形。莫奈图标应为白色图形加透明背景")
+                }
             }
         }
         val firsts = HashSet<String>()
@@ -264,20 +294,26 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
 
     /** An icon pack's extras (§2.4, §2.5): calendars with every day, the fallback, the entry points file. */
     private fun extras() {
-        for ((t, d) in days) {
-            val path = (if ('/' in t) t.substringBefore('/') + "/." + t.substringAfter('/') + "_icon_" else "$t/.icon_") + "<day>.png"
+        for ((mono, all) in listOf(false to days, true to monoDays)) for ((t, d) in all) {
+            val suffix = if (mono) "monochrome" else "icon"
+            val path = (if ('/' in t) t.substringBefore('/') + "/." + t.substringAfter('/') + "_${suffix}_" else "$t/.${suffix}_") + "<day>.png"
+            val byApp = if (mono) monoByApp else colorByApp
             when {
                 d.size < LibraryZip.DAYS -> warn("calendar_days", path, "${d.size} of ${LibraryZip.DAYS} day icons for $t: a calendar needs all of them, so none is used",
                     "$t 只有 ${d.size} / ${LibraryZip.DAYS} 张日期图标：日历需要全部 31 张，否则一张都不会使用")
                 else -> {
-                    calendars++
+                    if (calendarApps.add(t)) calendars++
                     val alias = lib.info.aliases[t]
-                    if (!colorByApp.containsKey(t) && (alias == null || !colorByApp.containsKey(alias)))
-                        note("calendar_icon", path, "$t has no colour icon in the library: its day icons are used only where its colour icon comes from this library",
+                    if (!byApp.containsKey(t) && (alias == null || !byApp.containsKey(alias))) {
+                        if (mono) note("calendar_icon", path, "$t has no Monet icon in the library: its day icons are used only where its Monet icon comes from this library",
+                            "图标库中没有 $t 的莫奈图标：只有当它的莫奈图标来自这个图标库时，日期图标才会被使用")
+                        else note("calendar_icon", path, "$t has no colour icon in the library: its day icons are used only where its colour icon comes from this library",
                             "图标库中没有 $t 的彩色图标：只有当它的彩色图标来自这个图标库时，日期图标才会被使用")
+                    }
                 }
             }
         }
+        packExtras()
         if (fallbackPictures == 0 && lib.infoJson?.get("fallback") != null)
             note("fallback_files", LibraryZip.INFO, "\"fallback\" without .iconback_<n>.png, .iconmask.png or .iconupon.png does nothing",
                 "没有 .iconback_<n>.png、.iconmask.png 或 .iconupon.png 时，\"fallback\" 不起作用")
@@ -301,6 +337,49 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         val given = json.values.sumOf { (it as? List<*>)?.size ?: 1 }
         if (given > entryPoints) warn("entry_points", e.name, "${given - entryPoints} entries are not a package name with full Activity class names (or are listed twice): ignored",
             "${given - entryPoints} 条不是“包名 → 完整 Activity 类名”的形式（或重复）：会被忽略")
+    }
+
+    /** Adaptive icons' layers, clocks, calendars' backgrounds (§2.7–§2.9) and the pack data file (§2.10). */
+    private fun packExtras() {
+        val data = lib.packData?.let { e ->
+            when {
+                !lib.described -> { warn("pack_data", e.name, "without ${LibraryZip.INFO} this file is not read", "没有 ${LibraryZip.INFO} 时，这个文件不会被读取"); null }
+                e.size > LibraryZip.MAX_PACK_DATA_BYTES -> { warn("pack_data_size", e.name, "larger than 4 MB: not read", "超过 4 MB：不会被读取"); null }
+                else -> LibraryZip.packData(e.read()) ?: run { warn("pack_data", e.name, "not a JSON object: not read", "不是 JSON 对象：不会被读取"); null }
+            }
+        } ?: LibraryZip.PackData()
+        val items = lib.images.map { it.item }
+        val scan = LibraryZip.Scan(lib.base, lib.info, items, packData = data)
+        val layeredIcons = LibraryZip.layered(scan)
+        layered = layeredIcons.size
+        val withIcon = layeredIcons.flatMap { listOfNotNull(it.foreground, it.background) }.mapTo(HashSet()) { it.path }
+        for (item in items) if (item.kind == LibraryZip.Kind.LAYER && item.path !in withIcon)
+            warn("layer_icon", item.path, "no colour icon beside it (${LibraryZip.layerOf(item.path)?.icons?.first()}): this layer is not used",
+                "旁边没有对应的彩色图标（${LibraryZip.layerOf(item.path)?.icons?.first()}）：这个图层不会被使用")
+        val clockIcons = LibraryZip.clocks(scan)
+        clocks = clockIcons.size
+        val clockTargets = items.mapNotNull { if (it.kind == LibraryZip.Kind.CLOCK || it.kind == LibraryZip.Kind.MONO_CLOCK) LibraryZip.clockOf(it.path)?.target else null }.toSet()
+        for (t in clockTargets) {
+            val c = data.clocks[t]
+            val used = clockIcons.firstOrNull { it.target == t }
+            when {
+                c == null -> warn("clock_data", t, "clock layers without an entry under \"clocks\" in ${LibraryZip.PACK_DATA}: they are not used",
+                    "有时钟图层，但 ${LibraryZip.PACK_DATA} 的 \"clocks\" 中没有它：这些图层不会被使用")
+                used == null -> warn("clock_layers", t, "a layer for each role in ${LibraryZip.PACK_DATA} is missing, or no hand turns: the clock is not used",
+                    "缺少 ${LibraryZip.PACK_DATA} 中某个角色对应的图层，或没有会转动的指针：这个时钟不会被使用")
+                (c.layers.isNotEmpty() && used.layers.isEmpty()) || (c.monoLayers.isNotEmpty() && used.monoLayers.isEmpty()) ->
+                    warn("clock_layers", t, "a layer of its colour or Monet set is missing: that set is not used", "彩色或莫奈图层中缺了一张：这一组不会被使用")
+            }
+            if (used != null && t !in colorByApp && t !in monoByApp)
+                note("clock_icon", t, "$t has no icon of its own in the library: launchers that don't turn hands show nothing for it", "图标库中没有 $t 自己的图标：不会转动指针的启动器不会为它显示图标")
+        }
+        for (t in data.clocks.keys - clockTargets) note("clock_data", LibraryZip.PACK_DATA, "\"clocks\" names $t, which has no clock layers: ignored", "\"clocks\" 中的 $t 没有时钟图层：会被忽略")
+        dateBackgrounds = LibraryZip.dateBackgrounds(scan).size
+        val listed = data.categories.sumOf { it.second.size } + data.special.values.sumOf { it.size }
+        val found = LibraryZip.categories(scan).sumOf { it.second.size } + LibraryZip.special(scan).values.sumOf { it.size }
+        categories = LibraryZip.categories(scan).size
+        special = LibraryZip.special(scan).size
+        if (found < listed) warn("pack_data_paths", LibraryZip.PACK_DATA, "${listed - found} paths name no icon in the library: ignored", "${listed - found} 个路径没有对应的图标：会被忽略")
     }
 
     /** Apps with any icon, aliases included. */

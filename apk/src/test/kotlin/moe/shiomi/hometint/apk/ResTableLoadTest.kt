@@ -201,6 +201,8 @@ class ResTableLoadTest {
         t.colorRef("pack_bg", SYSTEM_NEUTRAL1_800, ResConfig.NIGHT)
         assertEquals(accent, t.color("accent", 0xff99ccff.toInt(), ResConfig.NIGHT)) // night variant of an old entry
         val columns = t.integer("pack_columns", 5)
+        val days = t.array("pack_days", listOf(ResValue.reference(glyph), ResValue.reference(icon), ResValue.reference(glyph))) // a type the template lacks
+        expectFailure { t.array("pack_none", emptyList()) }
         expectFailure { t.string("title", "again") } // the template already has a default value
         expectFailure { t.string("title", "again", ResConfig.parse("ja")) }
         expectFailure { t.id("style", "not a name") }
@@ -254,7 +256,9 @@ class ResTableLoadTest {
         assertEquals(listOf("(nodpi) (file) res/drawable-nodpi/pack_glyph.png type=PNG"), after.getValue(glyph).drop(1).map { it.trim() })
         assertEquals(listOf("() (file) res/xml/appfilter.xml type=XML"), after.getValue(filter).drop(1).map { it.trim() })
         assertEquals(listOf("() 5"), after.getValue(columns).drop(1).map { it.trim() })
-        assertEquals(before.size + 6, after.size)
+        assertEquals(listOf("() (array) size=3", "[@drawable/pack_glyph, @mipmap/pack_icon, @drawable/pack_glyph]"),
+            after.getValue(days).drop(1).map { it.trim() })
+        assertEquals(before.size + 7, after.size)
 
         val overlays = Sdk.run(apk.parentFile, Sdk.aapt2!!.path, "dump", "overlayable", apk.name)
         println("aapt2 dump overlayable $outName.apk:\n${overlays.output}")

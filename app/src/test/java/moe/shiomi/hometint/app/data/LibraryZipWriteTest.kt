@@ -80,4 +80,13 @@ class LibraryZipWriteTest {
             assertEquals(setOf("com.a", "com.b", "com.c/com.c.Main", "com.d"), apps.toSet())
         }
     }
+
+    @Test
+    fun colourIconsForNoAppAreReadBackWhateverTheirNames() {
+        // (A name starting with "_" or "." would make "._…", which readers skip as a macOS resource file.)
+        for (name in listOf("_star", "*star", "..x", "._y", "___", "plain")) {
+            val path = Libraries.zipPath(LibIcon(name, "c1", null, color = true), emptySet())!!
+            assertTrue(path, LibraryZip.pickColorName(path) != null)
+        }
+    }
 }

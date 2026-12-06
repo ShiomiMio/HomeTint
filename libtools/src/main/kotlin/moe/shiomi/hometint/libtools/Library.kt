@@ -49,6 +49,8 @@ class Library(
     val overLimit: Int,
     /** The entry points file (§2.5), if there is one. */
     val entryPoints: Entry? = null,
+    /** The pack data file (§2.10), if there is one. */
+    val packData: Entry? = null,
 ) {
     /** An image of the library: its path from the top, its kind, its size, its bytes. */
     class Image(val path: String, val kind: LibraryZip.Kind, val size: Long, val read: () -> ByteArray) {
@@ -124,6 +126,7 @@ class Library(
             val base = baseFolder(entries.map { it.name })
             val infoEntry = entries.firstOrNull { it.name == base + LibraryZip.INFO }
             val entryPoints = entries.firstOrNull { it.name == base + LibraryZip.ENTRY_POINTS }
+            val packData = entries.firstOrNull { it.name == base + LibraryZip.PACK_DATA }
             val infoBytes = infoEntry?.takeIf { it.size <= LibraryZip.MAX_INFO_BYTES }?.read?.invoke()
             val infoJson = infoBytes?.let(Json::obj)
             val info = when {
@@ -136,7 +139,7 @@ class Library(
             var count = 0
             var over = 0
             for (e in entries) {
-                if (e === infoEntry || e === entryPoints) continue
+                if (e === infoEntry || e === entryPoints || e === packData) continue
                 // (As the reader: only __MACOSX can be outside the top folder, and that is left out below.)
                 val rel = e.name.removePrefix(base)
                 val path = Safe.zipPath(rel)
@@ -163,7 +166,7 @@ class Library(
                 }
                 images += Image(path, kind, e.size, e.read)
             }
-            return Library(source, isZip, entries, escaping, duplicates, base, infoBytes, infoJson, info, images, ignored, over, entryPoints)
+            return Library(source, isZip, entries, escaping, duplicates, base, infoBytes, infoJson, info, images, ignored, over, entryPoints, packData)
         }
     }
 }

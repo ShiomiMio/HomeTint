@@ -19,14 +19,48 @@ data class PackExtras(
     val fallback: Fallback? = null,
     val calendars: Map<String, List<String>> = emptyMap(),
     val components: Map<String, List<String>> = emptyMap(),
+    /** Calendars' Monet icons for each day: target -> the mask files of days 1 to 31. */
+    val monoCalendars: Map<String, List<String>> = emptyMap(),
+    /**
+     * The pack's list of icons to pick by hand, in its order and categories (its drawable.xml): each category's title
+     * ("" for icons listed before any) and its icons' files (colour or mask), the library's own.
+     */
+    val categories: List<Category> = emptyList(),
+    /** Adaptive colour icons' layers: the icon's colour file -> its foreground's and background's colour files. */
+    val layers: Map<String, Layers> = emptyMap(),
+    /** Clocks whose hands turn with the time: target -> their layers and the time the pictures show. */
+    val clocks: Map<String, Clock> = emptyMap(),
+    /** Icons for launchers' keywords instead of apps (":BROWSER" -> the icons' files, colour or mask). */
+    val special: Map<String, List<String>> = emptyMap(),
+    /** Calendars' backgrounds the launcher draws the date on (an hwt theme's): target -> colour file. */
+    val dateBackgrounds: Map<String, String> = emptyMap(),
 ) {
+    /** A category of icons to pick (drawable.xml's `<category title>`) and its icons' files. */
+    data class Category(val title: String, val files: List<String>)
+
+    /** An adaptive icon's two layers (colour files; one may be missing). */
+    data class Layers(val foreground: String?, val background: String?) {
+        val files: List<String> get() = listOfNotNull(foreground, background)
+    }
+
+    /** One layer of a clock: what it is and its picture (colour file, or mask for a Monet clock). */
+    data class ClockLayer(val role: LibraryZip.ClockRole, val file: String)
+
+    /** A clock's colour and Monet layers, drawn first to last, and the time ([hour] 0–11, [minute], [second]) they show as they are. */
+    data class Clock(val layers: List<ClockLayer>, val monoLayers: List<ClockLayer>, val hour: Int, val minute: Int, val second: Int) {
+        val files: List<String> get() = layers.map { it.file } + monoLayers.map { it.file }
+    }
+
     /** The pack's back plates, mask and picture on top (colour files) and the [scale] of the app's icon (IconPacks.Fallback). */
     data class Fallback(val backs: List<String>, val mask: String?, val upon: String?, val scale: Float)
 
-    /** The colour files it refers to. */
-    val files: List<String> get() = fallback?.let { f -> f.backs + listOfNotNull(f.mask, f.upon) }.orEmpty() + calendars.values.flatten()
+    /** The files it refers to: colour files ("c…") and masks ("i…"). */
+    val files: List<String> get() = fallback?.let { f -> f.backs + listOfNotNull(f.mask, f.upon) }.orEmpty() + calendars.values.flatten() +
+        monoCalendars.values.flatten() + categories.flatMap { it.files } + layers.flatMap { (icon, l) -> listOf(icon) + l.files } +
+        clocks.values.flatMap { it.files } + special.values.flatten() + dateBackgrounds.values
 
-    val isEmpty: Boolean get() = fallback == null && calendars.isEmpty() && components.isEmpty()
+    val isEmpty: Boolean get() = fallback == null && calendars.isEmpty() && components.isEmpty() && monoCalendars.isEmpty() && categories.isEmpty() &&
+        layers.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty()
 
     fun toJson(): JSONObject = JSONObject().apply {
         fallback?.let { f ->
@@ -39,6 +73,22 @@ data class PackExtras(
         }
         if (calendars.isNotEmpty()) put("calendars", JSONObject().apply { calendars.forEach { (t, days) -> put(t, JSONArray(days)) } })
         if (components.isNotEmpty()) put("components", JSONObject().apply { components.forEach { (p, acts) -> put(p, JSONArray(acts)) } })
+        if (monoCalendars.isNotEmpty()) put("monoCalendars", JSONObject().apply { monoCalendars.forEach { (t, days) -> put(t, JSONArray(days)) } })
+        if (categories.isNotEmpty()) put("categories", JSONArray().apply {
+            categories.forEach { c -> put(JSONObject().put("title", c.title).put("files", JSONArray(c.files))) }
+        })
+        if (layers.isNotEmpty()) put("layers", JSONObject().apply {
+            layers.forEach { (icon, l) -> put(icon, JSONObject().apply { l.foreground?.let { put("foreground", it) }; l.background?.let { put("background", it) } }) }
+        })
+        if (clocks.isNotEmpty()) put("clocks", JSONObject().apply {
+            fun list(ls: List<ClockLayer>) = JSONArray().apply { ls.forEach { put(JSONObject().put("role", it.role.id).put("file", it.file)) } }
+            clocks.forEach { (t, c) ->
+                put(t, JSONObject().put("layers", list(c.layers)).put("monoLayers", list(c.monoLayers))
+                    .put("default", JSONArray(listOf(c.hour, c.minute, c.second))))
+            }
+        })
+        if (special.isNotEmpty()) put("special", JSONObject().apply { special.forEach { (k, fs) -> put(k, JSONArray(fs)) } })
+        if (dateBackgrounds.isNotEmpty()) put("dateBackgrounds", JSONObject().apply { dateBackgrounds.forEach { (t, f) -> put(t, f) } })
     }
 
     /**
@@ -50,12 +100,60 @@ data class PackExtras(
         val f = fallback?.let { f ->
             Fallback(f.backs.mapNotNull(id), f.mask?.let(id), f.upon?.let(id), f.scale).takeIf { it.backs.isNotEmpty() || it.mask != null || it.upon != null }
         }
-        val cals = LinkedHashMap<String, List<String>>()
-        for ((t, days) in calendars) {
-            val mapped = days.mapNotNull(id)
-            if (mapped.size == DAYS) cals[t] = mapped
+        fun days(m: Map<String, List<String>>): Map<String, List<String>> {
+            val out = LinkedHashMap<String, List<String>>()
+            for ((t, days) in m) {
+                val mapped = days.mapNotNull(id)
+                if (mapped.size == DAYS) out[t] = mapped
+            }
+            return out
         }
-        return PackExtras(f, cals, components).takeIf { !it.isEmpty }
+        val cats = categories.map { Category(it.title, it.files.mapNotNull(id)) }.filter { it.files.isNotEmpty() }
+        val ls = LinkedHashMap<String, Layers>()
+        for ((icon, l) in layers) {
+            val i = id(icon) ?: continue
+            Layers(l.foreground?.let(id), l.background?.let(id)).takeIf { it.files.isNotEmpty() }?.let { ls[i] = it }
+        }
+        val cs = LinkedHashMap<String, Clock>()
+        for ((t, c) in clocks) {
+            // (A clock missing a layer would draw its hands in the wrong places: it goes as a whole.)
+            val a = c.layers.map { l -> ClockLayer(l.role, id(l.file) ?: return@map null) }
+            val m = c.monoLayers.map { l -> ClockLayer(l.role, id(l.file) ?: return@map null) }
+            val layers = if (a.all { it != null }) a.filterNotNull() else emptyList()
+            val mono = if (m.all { it != null }) m.filterNotNull() else emptyList()
+            Clock(layers, mono, c.hour, c.minute, c.second).takeIf { it.turns }?.let { cs[t] = it }
+        }
+        val sp = special.mapValues { (_, fs) -> fs.mapNotNull(id) }.filterValues { it.isNotEmpty() }
+        val db = dateBackgrounds.mapNotNull { (t, f) -> id(f)?.let { t to it } }.toMap()
+        return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db).takeIf { !it.isEmpty }
+    }
+
+    /**
+     * What of it goes with a library of Monet icons ([mono]) and/or colour icons ([color]) for apps [targets] (null: every
+     * one, and what isn't for an app too: launchers' keywords' icons, the list to pick from), the layers of its icons'
+     * [files] (null: all). Null when nothing is left.
+     */
+    fun only(mono: Boolean, color: Boolean, targets: Set<String>? = null, files: Set<String>? = null): PackExtras? {
+        fun kind(f: String) = if (Config.isColorId(f)) color else mono
+        fun target(t: String) = targets == null || t in targets
+        val cs = LinkedHashMap<String, Clock>()
+        for ((t, c) in clocks) {
+            if (!target(t)) continue
+            Clock(if (color) c.layers else emptyList(), if (mono) c.monoLayers else emptyList(), c.hour, c.minute, c.second)
+                .takeIf { it.turns }?.let { cs[t] = it }
+        }
+        val packages = targets?.mapTo(HashSet()) { it.substringBefore('/') }
+        return PackExtras(
+            fallback.takeIf { color },
+            if (color) calendars.filterKeys(::target) else emptyMap(),
+            if (packages == null) components else components.filterKeys { it in packages },
+            if (mono) monoCalendars.filterKeys(::target) else emptyMap(),
+            if (targets != null) emptyList() else categories.map { Category(it.title, it.files.filter(::kind)) }.filter { it.files.isNotEmpty() },
+            if (color) layers.filterKeys { files == null || it in files } else emptyMap(),
+            cs,
+            if (targets != null) emptyMap() else special.mapValues { (_, fs) -> fs.filter(::kind) }.filterValues { it.isNotEmpty() },
+            if (color) dateBackgrounds.filterKeys(::target) else emptyMap(),
+        ).takeIf { !it.isEmpty }
     }
 
     companion object {
@@ -65,6 +163,24 @@ data class PackExtras(
         internal const val MAX_CALENDARS = 256
         /** Entry points in all (a whole pack names about as many as it has icons, rarely over 20,000). */
         internal const val MAX_COMPONENTS = LibraryZip.MAX_ENTRY_POINTS
+        /** Categories of icons to pick, and icons listed in them in all. */
+        internal const val MAX_CATEGORIES = 500
+        internal const val MAX_CATEGORY_FILES = 60_000
+
+        internal const val MAX_LAYERED = LibraryZip.MAX_ENTRIES
+        internal const val MAX_CLOCKS = 64
+        internal const val MAX_SPECIAL = LibraryZip.MAX_SPECIAL
+
+        /** A mask's file id: "i" + SHA-1 of its PNG. */
+        fun isMaskId(s: String?) = s != null && s.length == 41 && s[0] == 'i' && s.drop(1).all { it in '0'..'9' || it in 'a'..'f' }
+
+        private fun isFileId(s: String?) = Config.isColorId(s) || isMaskId(s)
+
+        /** True when a hand of [c] turns (a clock without one is just an icon). */
+        private val Clock.turns: Boolean get() = (layers + monoLayers).any { it.role.turns }
+
+        internal val LibraryZip.ClockRole.turns: Boolean
+            get() = this == LibraryZip.ClockRole.HOUR || this == LibraryZip.ClockRole.MINUTE || this == LibraryZip.ClockRole.SECOND
 
         /**
          * Read back as [toJson] writes it; anything that isn't valid is left out (a file that isn't a colour file, a
@@ -80,14 +196,37 @@ data class PackExtras(
                 val scale = j.optDouble("scale", 1.0).toFloat().takeIf { it >= LibraryZip.MIN_FALLBACK_SCALE && it <= LibraryZip.MAX_FALLBACK_SCALE } ?: 1f
                 Fallback(backs, mask, upon, scale).takeIf { backs.isNotEmpty() || mask != null || upon != null }
             }
-            val cals = LinkedHashMap<String, List<String>>()
-            o.optJSONObject("calendars")?.let { j ->
-                for (key in j.keys()) {
-                    if (cals.size >= MAX_CALENDARS) break
-                    val t = Safe.target(key) ?: continue
-                    val a = j.optJSONArray(key) ?: continue
-                    val days = (0 until minOf(a.length(), DAYS)).map { a.optString(it) }
-                    if (days.size == DAYS && days.all(Config::isColorId)) cals[t] = days
+            fun days(name: String, valid: (String?) -> Boolean): Map<String, List<String>> {
+                val out = LinkedHashMap<String, List<String>>()
+                o.optJSONObject(name)?.let { j ->
+                    for (key in j.keys()) {
+                        if (out.size >= MAX_CALENDARS) break
+                        val t = Safe.target(key) ?: continue
+                        val a = j.optJSONArray(key) ?: continue
+                        val days = (0 until minOf(a.length(), DAYS)).map { a.optString(it) }
+                        if (days.size == DAYS && days.all(valid)) out[t] = days
+                    }
+                }
+                return out
+            }
+            val cals = days("calendars", Config::isColorId)
+            val monoCals = days("monoCalendars", ::isMaskId)
+            val cats = ArrayList<Category>()
+            var listed = 0
+            o.optJSONArray("categories")?.let { a ->
+                for (i in 0 until minOf(a.length(), MAX_CATEGORIES)) {
+                    val c = a.optJSONObject(i) ?: continue
+                    val files = c.optJSONArray("files") ?: continue
+                    val ids = ArrayList<String>()
+                    for (k in 0 until files.length()) {
+                        if (listed >= MAX_CATEGORY_FILES) break
+                        val f = files.optString(k)
+                        if (Config.isColorId(f) || isMaskId(f)) {
+                            ids += f
+                            listed++
+                        }
+                    }
+                    if (ids.isNotEmpty()) cats += Category(Safe.text(c.optString("title"), 80), ids)
                 }
             }
             val comps = LinkedHashMap<String, List<String>>()
@@ -109,7 +248,57 @@ data class PackExtras(
                     if (n >= MAX_COMPONENTS) break
                 }
             }
-            return PackExtras(f, cals, comps)
+            val ls = LinkedHashMap<String, Layers>()
+            o.optJSONObject("layers")?.let { j ->
+                for (icon in j.keys()) {
+                    if (ls.size >= MAX_LAYERED) break
+                    if (!Config.isColorId(icon)) continue
+                    val l = j.optJSONObject(icon) ?: continue
+                    Layers(l.optString("foreground").takeIf(Config::isColorId), l.optString("background").takeIf(Config::isColorId))
+                        .takeIf { it.files.isNotEmpty() }?.let { ls[icon] = it }
+                }
+            }
+            val cs = LinkedHashMap<String, Clock>()
+            o.optJSONObject("clocks")?.let { j ->
+                for (key in j.keys()) {
+                    if (cs.size >= MAX_CLOCKS) break
+                    val t = Safe.target(key)?.takeIf { it == key } ?: continue
+                    val c = j.optJSONObject(key) ?: continue
+                    fun list(name: String, valid: (String?) -> Boolean): List<ClockLayer>? {
+                        val a = c.optJSONArray(name) ?: return emptyList()
+                        if (a.length() > LibraryZip.MAX_CLOCK_LAYERS) return null
+                        return (0 until a.length()).map { i ->
+                            val l = a.optJSONObject(i) ?: return null
+                            val file = l.optString("file").takeIf(valid) ?: return null
+                            ClockLayer(LibraryZip.ClockRole.of(l.optString("role")) ?: return null, file)
+                        }
+                    }
+                    val time = c.optJSONArray("default")
+                    val clock = Clock(
+                        list("layers", Config::isColorId).orEmpty(), list("monoLayers", ::isMaskId).orEmpty(),
+                        Math.floorMod(time?.optInt(0) ?: 0, 12), Math.floorMod(time?.optInt(1) ?: 0, 60), Math.floorMod(time?.optInt(2) ?: 0, 60),
+                    )
+                    if (clock.turns) cs[t] = clock
+                }
+            }
+            val sp = LinkedHashMap<String, List<String>>()
+            o.optJSONObject("special")?.let { j ->
+                for (k in j.keys()) {
+                    if (sp.size >= MAX_SPECIAL) break
+                    if (!LibraryZip.SPECIAL.matches(k)) continue
+                    val a = j.optJSONArray(k) ?: continue
+                    (0 until minOf(a.length(), 2)).map { a.optString(it) }.filter(::isFileId).distinct().takeIf { it.isNotEmpty() }?.let { sp[k] = it }
+                }
+            }
+            val db = LinkedHashMap<String, String>()
+            o.optJSONObject("dateBackgrounds")?.let { j ->
+                for (key in j.keys()) {
+                    if (db.size >= MAX_CALENDARS) break
+                    val t = Safe.target(key)?.takeIf { it == key } ?: continue
+                    j.optString(key).takeIf(Config::isColorId)?.let { db[t] = it }
+                }
+            }
+            return PackExtras(f, cals, comps, monoCals, cats, ls, cs, sp, db)
         }
     }
 }

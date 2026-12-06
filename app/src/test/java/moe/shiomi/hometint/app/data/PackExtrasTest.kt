@@ -79,6 +79,120 @@ class PackExtrasTest {
         assertNull(PackExtras(PackExtras.Fallback(listOf(color(1)), null, null, 1f)).mapFiles { null })
     }
 
+    private fun mask(n: Int) = "i" + n.toString(16).padStart(40, '0')
+    private val masks = (1..PackExtras.DAYS).map { mask(200 + it) }
+    private val role = moe.shiomi.hometint.format.LibraryZip.ClockRole.entries.associateBy { it.id }
+
+    /** Everything a pack, a theme or a library has beside its icons. */
+    private val full = PackExtras(
+        PackExtras.Fallback(listOf(color(1)), null, null, 1f),
+        mapOf("com.cal/com.cal.Main" to days),
+        mapOf("com.a" to listOf("com.a.Main")),
+        mapOf("com.cal/com.cal.Main" to masks),
+        listOf(PackExtras.Category("", listOf(color(5), mask(5))), PackExtras.Category("System", listOf(color(6)))),
+        mapOf(color(7) to PackExtras.Layers(color(8), color(9))),
+        mapOf("com.clock/com.clock.Main" to PackExtras.Clock(
+            listOf(PackExtras.ClockLayer(role.getValue("background"), color(12)), PackExtras.ClockLayer(role.getValue("hour"), color(13))),
+            listOf(PackExtras.ClockLayer(role.getValue("minute"), mask(14))), 10, 10, 30)),
+        mapOf(":BROWSER" to listOf(color(15), mask(15))),
+        mapOf("com.cal/com.cal.Main" to color(16)),
+    )
+
+    @Test
+    fun everythingBesidesIconsReadsBack() {
+        val back = PackExtras.fromJson(JSONObject(full.toJson().toString()))
+        assertEquals(full, back)
+        assertEquals(full.files.toSet(), back.files.toSet())
+        assertFalse(back.isEmpty)
+    }
+
+    @Test
+    fun invalidNewPartsLeftOut() {
+        val o = JSONObject()
+            .put("monoCalendars", JSONObject().put("com.cal/com.cal.Main", JSONArray(days)))
+            .put("layers", JSONObject().put(color(7), JSONObject().put("foreground", "../x")).put("x", JSONObject().put("foreground", color(8))))
+            .put("clocks", JSONObject()
+                // (Nothing that turns: just an icon.)
+                .put("com.c/com.c.A", JSONObject().put("layers", JSONArray().put(JSONObject().put("role", "background").put("file", color(1)))))
+                .put("com.c/com.c.B", JSONObject().put("layers", JSONArray().put(JSONObject().put("role", "spin").put("file", color(1)))))
+                .put("com.c/com.c.C", JSONObject().put("layers", JSONArray().put(JSONObject().put("role", "hour").put("file", color(1))))
+                    .put("default", JSONArray(listOf(13, 61, -1)))))
+            .put("special", JSONObject().put("BROWSER", JSONArray(listOf(color(1)))).put(":CAMERA", JSONArray(listOf(color(1), mask(1), color(2)))))
+            .put("dateBackgrounds", JSONObject().put("com.cal/com.cal.Main", mask(1)).put("com.d/com.d.Main", color(3)))
+        val x = PackExtras.fromJson(o)
+        // Monet calendar days are masks, not colour files.
+        assertTrue(x.monoCalendars.isEmpty())
+        assertTrue(x.layers.isEmpty())
+        assertEquals(setOf("com.c/com.c.C"), x.clocks.keys)
+        x.clocks.getValue("com.c/com.c.C").let { assertEquals(listOf(1, 1, 59), listOf(it.hour, it.minute, it.second)) }
+        // Two pictures at most for a keyword (colour and Monet).
+        assertEquals(mapOf(":CAMERA" to listOf(color(1), mask(1))), x.special)
+        assertEquals(mapOf("com.d/com.d.Main" to color(3)), x.dateBackgrounds)
+    }
+
+    @Test
+    fun colourLibraryKeepsColourParts() {
+        val c = full.only(mono = false, color = true)!!
+        assertEquals(full.fallback, c.fallback)
+        assertEquals(full.calendars, c.calendars)
+        assertTrue(c.monoCalendars.isEmpty())
+        assertEquals(listOf(PackExtras.Category("", listOf(color(5))), PackExtras.Category("System", listOf(color(6)))), c.categories)
+        assertEquals(full.layers, c.layers)
+        // The clock keeps its colour layers only.
+        assertEquals(full.clocks.getValue("com.clock/com.clock.Main").layers, c.clocks.getValue("com.clock/com.clock.Main").layers)
+        assertTrue(c.clocks.getValue("com.clock/com.clock.Main").monoLayers.isEmpty())
+        assertEquals(mapOf(":BROWSER" to listOf(color(15))), c.special)
+        assertEquals(full.dateBackgrounds, c.dateBackgrounds)
+    }
+
+    @Test
+    fun monetLibraryKeepsMonetParts() {
+        val m = full.only(mono = true, color = false)!!
+        assertNull(m.fallback)
+        assertTrue(m.calendars.isEmpty())
+        assertEquals(full.monoCalendars, m.monoCalendars)
+        assertEquals(listOf(PackExtras.Category("", listOf(mask(5)))), m.categories)
+        assertTrue(m.layers.isEmpty())
+        assertTrue(m.clocks.getValue("com.clock/com.clock.Main").layers.isEmpty())
+        assertEquals(mapOf(":BROWSER" to listOf(mask(15))), m.special)
+        assertTrue(m.dateBackgrounds.isEmpty())
+        // A clock whose only turning hand is a colour one is no clock in a Monet library.
+        val noMonoHand = full.copy(clocks = mapOf("com.clock/com.clock.Main" to full.clocks.getValue("com.clock/com.clock.Main").copy(monoLayers = emptyList())))
+        assertTrue(noMonoHand.only(mono = true, color = false)!!.clocks.isEmpty())
+    }
+
+    @Test
+    fun someAppsKeepTheirPartsOnly() {
+        val s = full.only(mono = true, color = true, targets = setOf("com.cal/com.cal.Main"), files = emptySet())!!
+        assertEquals(full.calendars, s.calendars)
+        assertEquals(full.monoCalendars, s.monoCalendars)
+        assertEquals(full.dateBackgrounds, s.dateBackgrounds)
+        assertTrue(s.clocks.isEmpty())
+        assertTrue(s.components.isEmpty())
+        // What isn't for an app goes with a part of a library.
+        assertTrue(s.categories.isEmpty())
+        assertTrue(s.special.isEmpty())
+        assertTrue(s.layers.isEmpty())
+        assertEquals(full.layers, full.only(mono = false, color = true, files = setOf(color(7)))!!.layers)
+        assertNull(full.copy(fallback = null).only(mono = false, color = true, targets = setOf("com.none/com.none.Main"), files = emptySet()))
+    }
+
+    @Test
+    fun renamedFilesDropBrokenClocksAndKeepTheRest() {
+        val lost = setOf(color(13), mask(15), color(9))
+        val r = full.mapFiles { if (it in lost) null else it }!!
+        // The clock's colour layers lost their hour hand: they go; its Monet layers stay.
+        val clock = r.clocks.getValue("com.clock/com.clock.Main")
+        assertTrue(clock.layers.isEmpty())
+        assertEquals(full.clocks.getValue("com.clock/com.clock.Main").monoLayers, clock.monoLayers)
+        assertEquals(mapOf(":BROWSER" to listOf(color(15))), r.special)
+        assertEquals(mapOf(color(7) to PackExtras.Layers(color(8), null)), r.layers)
+        assertEquals(full.categories, r.categories)
+        assertEquals(full.dateBackgrounds, r.dateBackgrounds)
+        // Without the Monet minute hand too, nothing of the clock turns.
+        assertTrue(full.mapFiles { if (it in lost + mask(14)) null else it }!!.clocks.isEmpty())
+    }
+
     @Test
     fun calendarsAndEntryPointsOfAPack() {
         assertEquals(IconPacks.Item("cal_", listOf("ComponentInfo{com.a/com.a.Cal}")),

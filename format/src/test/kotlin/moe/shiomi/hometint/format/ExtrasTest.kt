@@ -42,6 +42,64 @@ class ExtrasTest {
     }
 
     @Test
+    fun locationsOfWhatPacksAndThemesHaveBeyondIcons() {
+        // Monet day icons.
+        assertEquals(LibraryZip.Kind.MONO_DAY, LibraryZip.kind("com.a/.monochrome_3.png", true))
+        assertEquals("com.a/com.a.Cal" to 31, LibraryZip.dayOf("com.a/.com.a.Cal_monochrome_31.png", mono = true))
+        assertNull(LibraryZip.dayOf("com.a/.monochrome_3.png"))
+        // Colour icons of no app (§2.6), in a package's folder too.
+        for (path in listOf("icons/.star_icon.png", ".star_icon.webp", "com.a/.star_icon.png")) {
+            val item = LibraryZip.Item(path, path, LibraryZip.kind(path, true)!!)
+            assertEquals(path, LibraryZip.Kind.COLOR, item.kind)
+            assertNull(path, LibraryZip.appOf(item))
+        }
+        assertNull(LibraryZip.kind("icons/._star_icon.png", true))
+        assertNull(LibraryZip.kind("icons/.star_icon.png", false))
+        // Layers (§2.7), beside an app's icon and beside one of no app.
+        assertEquals("com.a/.icon_foreground.png" to "com.a/.icon_background.png", LibraryZip.layerPaths("com.a/icon.png"))
+        assertEquals("com.a/.com.a.Main_icon_foreground.png" to "com.a/.com.a.Main_icon_background.png", LibraryZip.layerPaths("com.a/com.a.Main_icon.png"))
+        assertEquals("icons/.star_icon_foreground.png" to "icons/.star_icon_background.png", LibraryZip.layerPaths("icons/.star_icon.png"))
+        assertNull(LibraryZip.layerPaths("com.a/monochrome.png"))
+        assertEquals(LibraryZip.Kind.LAYER, LibraryZip.kind("com.a/.icon_background.png", true))
+        assertTrue(LibraryZip.layerOf("icons/.star_icon_foreground.png")!!.let { it.foreground && "icons/.star_icon.png" in it.icons })
+        // Clocks (§2.8) and calendars' backgrounds (§2.9).
+        assertEquals(LibraryZip.ClockLayer("com.a", false, 1), LibraryZip.clockOf("com.a/.clock_1.png"))
+        assertEquals(LibraryZip.ClockLayer("com.a/com.a.Clock", true, 16), LibraryZip.clockOf("com.a/.com.a.Clock_clock_mono_16.png"))
+        assertNull(LibraryZip.clockOf("com.a/.clock_17.png"))
+        assertNull(LibraryZip.clockOf("com.a/.clock_0.png"))
+        assertEquals(LibraryZip.Kind.MONO_CLOCK, LibraryZip.kind("com.a/.clock_mono_2.png", true))
+        assertEquals("com.a/.clock_1.png", LibraryZip.appExtraPath("com.a", "clock_1.png"))
+        assertEquals("com.a/.com.a.Cal_calendar_background.png", LibraryZip.appExtraPath("com.a/.Cal", "calendar_background.png"))
+        assertEquals("com.a/com.a.Cal", LibraryZip.dateBackgroundOf("com.a/.com.a.Cal_calendar_background.png"))
+        assertEquals(LibraryZip.Kind.DATE_BACKGROUND, LibraryZip.kind("com.a/.calendar_background.png", true))
+        for (path in listOf("com.a/.clock_1.png", "com.a/.calendar_background.png", "com.a/.icon_foreground.png", "com.a/.monochrome_1.png")) {
+            assertNull(path, LibraryZip.appOf(LibraryZip.Item(path, path, LibraryZip.kind(path, true)!!)))
+        }
+    }
+
+    @Test
+    fun packDataIsReadPartByPart() {
+        val d = LibraryZip.PackData(
+            categories = listOf("" to listOf("icons/a.png"), "System" to listOf("com.a/icon.png", "icons/.b_icon.png")),
+            special = mapOf(":BROWSER" to listOf("icons/.b_icon.png", "icons/b.png")),
+            clocks = mapOf("com.c" to LibraryZip.Clock(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR), emptyList(), 10, 10, 30)),
+        )
+        assertEquals(d, LibraryZip.packData(LibraryZip.packDataJson(d).toByteArray()))
+        val odd = """{"categories":[{"title":"x","icons":[]},{"icons":["../a.png","icons/b.png","icons/b.png"]}],
+            "special":{"browser":["a.png"],":CAMERA":["a.png","b.png","c.png"]},
+            "clocks":{"com.c":{"layers":["static"],"default":[1,2,3]},"com.d":{"layers":["what","minute"],"default":[25,-1]},"bad name":{"layers":["hour"]}}}"""
+        val r = LibraryZip.packData(odd.toByteArray())!!
+        // (An empty category goes; a path leaving the zip and one given twice too; the title "" when missing.)
+        assertEquals(listOf("" to listOf("icons/b.png")), r.categories)
+        assertEquals(mapOf(":CAMERA" to listOf("a.png", "b.png")), r.special)
+        // (A clock with no hand goes; an unknown role is drawn as it is; the time within the clock's.)
+        assertEquals(mapOf("com.d" to LibraryZip.Clock(listOf(LibraryZip.ClockRole.STATIC, LibraryZip.ClockRole.MINUTE), emptyList(), 1, 59, 0)), r.clocks)
+        assertNull(LibraryZip.packData("[]".toByteArray()))
+        assertTrue(LibraryZip.SPECIAL.matches(":LAUNCHER_ACTION_APP_DRAWER"))
+        assertTrue(!LibraryZip.SPECIAL.matches(":1A") && !LibraryZip.SPECIAL.matches("BROWSER"))
+    }
+
+    @Test
     fun scaleWithinItsRangeOnly() {
         fun scale(json: String) = LibraryInfo.parse(json.toByteArray())!!.fallbackScale
         assertEquals(0.75f, scale("{\"format\":2,\"fallback\":{\"scale\":0.75}}"))

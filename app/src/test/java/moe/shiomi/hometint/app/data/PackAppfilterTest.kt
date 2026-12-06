@@ -56,6 +56,21 @@ class PackAppfilterTest {
         assertEquals("0.3333", IconPackBuild.PackFallback(emptyList(), "m", null, 1f / 3).factor)
     }
 
+    /** Launchers' keywords and clocks, after the apps' items, as the text map writes them (clockText). */
+    @Test
+    fun keywordsAndClocks() {
+        val clock = IconPackBuild.PackClock("ht_k_com_k", 1, 2, -1, 10, 10, 0)
+        val tree = IconPackBuild.appfilterTree(
+            listOf(Triple("com.a/com.a.Main", "ht_a_com_a", "A")), emptyList(), ids::getValue,
+            specials = listOf(":BROWSER" to "ht_sp_browser"), clocks = listOf(clock),
+        )
+        val text = tree.toText(names).replace(Regex("""\s+"""), " ")
+        assertTrue(text, text.contains("<item component=\":BROWSER\" drawable=\"ht_sp_browser\" />"))
+        assertTrue(text, text.indexOf(":BROWSER") > text.indexOf("com.a/com.a.Main"))
+        assertTrue(text, text.contains(IconPackBuild.clockText(clock).trim().replace(Regex("""\s+"""), " ")))
+        assertEquals(0x03, tree.toByteArray()[0].toInt())
+    }
+
     /** The attribute's name is the one the template reads (iconpack/…/Pack.java, DRAWABLE_ID). */
     @Test
     fun theTemplateReadsTheSameAttribute() {

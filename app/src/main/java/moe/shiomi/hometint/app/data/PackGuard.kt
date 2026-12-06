@@ -143,8 +143,11 @@ object PackGuard {
                     // Written by HomeTint (checked as the system reads them: manifest below, resources by their header).
                     name == "AndroidManifest.xml" -> expect(zip, e, name, xml = true)
                     name == "resources.arsc" -> expectTable(zip, e)
-                    // The icon map as text, for launchers that read it from assets: line by line as HomeTint writes it.
-                    name == "assets/appfilter.xml" -> checkAppfilter(zip.getInputStream(e).use { upTo(it, MAX_ENTRY.toInt() + 1) })
+                    // The icon map as text, for launchers that read it from assets or res/raw: line by line as HomeTint writes it.
+                    name == "assets/appfilter.xml" || name == RAW_APPFILTER ->
+                        checkAppfilter(zip.getInputStream(e).use { upTo(it, MAX_ENTRY.toInt() + 1) }, name)
+                    // The library a pack of one library is made of (PackAsset): data, a JSON object only HomeTint reads.
+                    name == ASSET -> checkAsset(zip.getInputStream(e).use { upTo(it, MAX_ENTRY.toInt() + 1) })
                     // The template's own files, unchanged: its code among them.
                     known != null -> {
                         val (size, crc) = read(zip, e)
@@ -201,6 +204,12 @@ object PackGuard {
     private const val VALUE = "(?:[^\"<>&\\p{Cntrl}]|&(?:amp|lt|gt|quot|apos);)*"
     private val ITEM = Regex("^    <item component=\"ComponentInfo\\{$VALUE\\}\" drawable=\"[A-Za-z0-9_]{1,200}\" name=\"$VALUE\" />$")
     private val CALENDAR = Regex("^    <calendar component=\"ComponentInfo\\{$VALUE\\}\" prefix=\"[A-Za-z0-9_]{1,200}\" />$")
+    /** A launcher keyword's icon (":BROWSER") and a clock (IconPackBuild.clockText): the pack's own drawables and small numbers. */
+    private val SPECIAL = Regex("^    <item component=\":[A-Z][A-Z0-9_]{0,63}\" drawable=\"ht_[a-z0-9_]{1,160}\" />$")
+    private val CLOCK = Regex(
+        "^    <dynamic-clock drawable=\"ht_[a-z0-9_]{1,160}\" hourLayerIndex=\"(-1|[0-9]{1,2})\" minuteLayerIndex=\"(-1|[0-9]{1,2})\" " +
+            "secondLayerIndex=\"(-1|[0-9]{1,2})\" defaultHour=\"[0-9]{1,2}\" defaultMinute=\"[0-9]{1,2}\" defaultSecond=\"[0-9]{1,2}\" />$",
+    )
     /** What a colour pack draws for apps it has no icon for (IconPackBuild.fallbackText): its own drawables and a scale. */
     private val FALLBACK = listOf(
         Regex("^    <iconback( img([1-9]|[12][0-9]|3[0-2])=\"ht_[a-z0-9_]{1,160}\"){1,32} />$"),
@@ -208,18 +217,35 @@ object PackGuard {
         Regex("^    <scale factor=\"[0-9](\\.[0-9]{1,8})?\" />$"),
     )
 
-    /** The text icon map: its header, then item, calendar and fallback lines only, then its end; nothing else in between. */
-    internal fun checkAppfilter(bytes: ByteArray) {
-        if (bytes.size > MAX_ENTRY) refuse("assets/appfilter.xml too large")
+    /** The text icon map: its header, then item, calendar, keyword, clock and fallback lines only, then its end; nothing else in between. */
+    internal fun checkAppfilter(bytes: ByteArray, name: String = "assets/appfilter.xml") {
+        if (bytes.size > MAX_ENTRY) refuse("$name too large")
         val text = String(bytes, Charsets.UTF_8)
-        if (!text.toByteArray(Charsets.UTF_8).contentEquals(bytes)) refuse("assets/appfilter.xml is not UTF-8")
+        if (!text.toByteArray(Charsets.UTF_8).contentEquals(bytes)) refuse("$name is not UTF-8")
         val lines = text.split('\n')
         if (lines.size < 4 || lines[0] != "<?xml version=\"1.0\" encoding=\"utf-8\"?>" || lines[1] != "<resources>" ||
             lines[lines.size - 2] != "</resources>" || lines.last().isNotEmpty()
-        ) refuse("assets/appfilter.xml is not HomeTint's")
+        ) refuse("$name is not HomeTint's")
         for (line in lines.subList(2, lines.size - 2)) {
-            if (!ITEM.matches(line) && !CALENDAR.matches(line) && FALLBACK.none { it.matches(line) }) refuse("assets/appfilter.xml has a line HomeTint doesn't write")
+            if (!ITEM.matches(line) && !CALENDAR.matches(line) && !SPECIAL.matches(line) && !CLOCK.matches(line) && FALLBACK.none { it.matches(line) }) {
+                refuse("$name has a line HomeTint doesn't write")
+            }
         }
+    }
+
+    /** The text icon map's copy in res/raw (IconPackBuild). */
+    private const val RAW_APPFILTER = "res/raw/ht_appfilter.xml"
+
+    /** The library of a pack of one library (IconPacks.HOMETINT_ASSET). */
+    private const val ASSET = "assets/" + IconPacks.HOMETINT_ASSET
+
+    /** [ASSET]: UTF-8 text of one JSON object of PackAsset's format, within the size limit (HomeTint reads it as data). */
+    internal fun checkAsset(bytes: ByteArray) {
+        if (bytes.size > MAX_ENTRY) refuse("$ASSET too large")
+        val text = String(bytes, Charsets.UTF_8)
+        if (!text.toByteArray(Charsets.UTF_8).contentEquals(bytes)) refuse("$ASSET is not UTF-8")
+        val ok = runCatching { org.json.JSONObject(text).optInt("format", 0) == PackAsset.FORMAT }.getOrDefault(false)
+        if (!ok) refuse("$ASSET is not HomeTint's")
     }
 
     /** The resource table: RES_TABLE_TYPE with its 12-byte header. */

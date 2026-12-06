@@ -35,6 +35,9 @@ class HwtThemeTest {
     private fun png(side: Int = 192, pad: Int = 0) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
         0, 0, (side shr 8).toByte(), side.toByte(), 0, 0, (side shr 8).toByte(), side.toByte(), 8, 6, 0, 0, 0, 0, 0, 0) + ByteArray(pad)
 
+    /** A PNG header [w] by [h] px: a clock's hand as Huawei's themes have it, a strip as tall as the clock. */
+    private fun strip(w: Int, h: Int) = png(h).also { it[18] = (w shr 8).toByte(); it[19] = w.toByte() }
+
     private fun zipBytes(entries: List<Pair<String, ByteArray>>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z -> for ((n, b) in entries) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() } }
@@ -351,5 +354,116 @@ class HwtThemeTest {
         assertThrows(Safe.UnsafeZipException::class.java) { rewritten(escaping, replace = { null }, extra = emptyList()) }
         val big = file(zipBytes(listOf("description.xml" to description, "wallpaper/w.jpg" to ByteArray(2_000_000), "icons" to zipBytes(listOf("com.a.png" to png())))))
         assertThrows(HwtTheme.TooLargeException::class.java) { rewritten(big, budget = 1_000_000, replace = { null }, extra = emptyList()) }
+    }
+
+    /** Picture work as HomeTint's (HwtPictures), told apart by size: a flat icon 128 px, a squared hand 160, the fallback as it is, scale 0.8. */
+    private val pictures = object : HwtTheme.Pictures {
+        val asked = ArrayList<String>()
+        override fun flat(foreground: ByteArray?, background: ByteArray?): ByteArray = png(side = 128).also { asked += "flat ${foreground != null} ${background != null}" }
+        override fun square(hand: ByteArray): ByteArray = png(side = 160)
+        override fun fallback(backs: List<ByteArray>, mask: ByteArray?, border: ByteArray?): HwtTheme.Fallback {
+            asked += "fallback ${backs.size} ${mask != null} ${border != null}"
+            return HwtTheme.Fallback(backs, mask, border, 0.8f)
+        }
+    }
+
+    @Test
+    fun whatAThemeHasBesidesIconsIsKept() {
+        val f = theme(listOf(
+            "com.a.png" to png(),
+            "com.a/foreground.png" to png(side = 288),
+            "com.a/background.png" to png(side = 289),
+            // A layered icon without a picture of its own.
+            "com.b/background.png" to png(side = 290),
+            "com.b/foreground.png" to png(side = 291),
+            "dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png" to png(side = 200),
+            "dynamic_icons/com.huawei.deskclock/ic_deskclock_minute.png" to png(side = 201),
+            "dynamic_icons/com.huawei.deskclock/ic_deskclock_hour.png" to strip(12, 202),
+            "dynamic_icons/com.android.calendar/calendar_background.png" to png(side = 203),
+            "dynamic_icons/com.android.calendar/unknown.png" to png(),
+            ":CAMERA.png" to png(side = 204),
+            ":camera.png" to png(),
+            "icon_background_01.png" to png(side = 205),
+            "icon_background_02.png" to png(side = 206),
+            "icon_mask.png" to png(side = 207),
+            "icon_border.png" to png(side = 208),
+        ))
+        val (c, lib) = ZipFile(f).use { z ->
+            val out = File.createTempFile("lib", ".zip", dir)
+            out.outputStream().use { HwtTheme.toLibrary(z, it, 64L shl 20, { null }, pictures) } to out
+        }
+        assertEquals(2, c.icons)
+        assertEquals(listOf("flat true true", "fallback 2 true true"), pictures.asked)
+        val s = scan(lib)
+        assertEquals("Someone", s.info.designer)
+        assertEquals(0.8f, s.info.fallbackScale)
+        fun bytes(path: String) = ZipFile(lib).use { z -> bytesOf(z, path) }
+        assertArrayEquals(png(side = 128), bytes("com.b/icon.png"))
+        val layered = LibraryZip.layered(s).associate { it.icon.path to (it.foreground?.path to it.background?.path) }
+        assertEquals(mapOf(
+            "com.a/icon.png" to ("com.a/.icon_foreground.png" to "com.a/.icon_background.png"),
+            "com.b/icon.png" to ("com.b/.icon_foreground.png" to "com.b/.icon_background.png"),
+        ), layered)
+        assertArrayEquals(png(side = 291), bytes("com.b/.icon_foreground.png"))
+        // The clock: the dial, then the hands in their order, pointing at 12 (a strip narrower than a picture a library
+        // takes among them).
+        val clock = LibraryZip.clocks(s).single()
+        assertEquals("com.huawei.deskclock", clock.target)
+        assertEquals(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR, LibraryZip.ClockRole.MINUTE), clock.layers.map { it.first })
+        assertEquals(Triple(0, 0, 0), Triple(clock.clock.hour, clock.clock.minute, clock.clock.second))
+        assertArrayEquals(png(side = 200), bytes(clock.layers[0].second.path))
+        assertArrayEquals(png(side = 160), bytes(clock.layers[1].second.path))
+        assertEquals(mapOf("com.android.calendar" to "com.android.calendar/.calendar_background.png"), LibraryZip.dateBackgrounds(s).mapValues { it.value.path })
+        // The keyword's icon: a colour icon of no app.
+        val camera = LibraryZip.special(s)[":CAMERA"]!!.single()
+        assertEquals(LibraryZip.Kind.COLOR, camera.kind)
+        assertNull(LibraryZip.appOf(camera))
+        assertArrayEquals(png(side = 204), bytes(camera.path))
+        val fallback = LibraryZip.fallback(s)!!
+        assertEquals(listOf(".iconback_1.png", ".iconback_2.png"), fallback.backs.map { it.path })
+        assertEquals(".iconmask.png", fallback.mask?.path)
+        assertEquals(".iconupon.png", fallback.upon?.path)
+    }
+
+    @Test
+    fun withoutPicturesOnlyWhatNeedsNoneIsKept() {
+        val (c, lib) = libraryOf(theme(listOf(
+            "com.a/foreground.png" to png(), "com.a/background.png" to png(),
+            "dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png" to png(),
+            "dynamic_icons/com.huawei.deskclock/ic_deskclock_hour.png" to png(),
+            "icon_mask.png" to png(),
+        )))
+        assertEquals(0, c.icons)
+        val s = scan(lib)
+        // (No picture for the icon: its layers are left without one; no hand drawn square: no clock; no fallback.)
+        assertTrue(LibraryZip.layered(s).isEmpty())
+        assertTrue(LibraryZip.clocks(s).isEmpty())
+        assertNull(LibraryZip.fallback(s))
+    }
+
+    @Test
+    fun rewritingLeavesOutTheLayersOfReplacedIcons() {
+        val f = theme(listOf(
+            "com.a.png" to png(), "com.a/foreground.png" to png(), "com.a/background.png" to png(),
+            "com.b/foreground.png" to png(), "com.c/foreground.png" to png(),
+        ))
+        val new = png(side = 64)
+        val out = File.createTempFile("rewritten", ".hwt", dir)
+        val r = ZipFile(f).use { z ->
+            out.outputStream().use { o ->
+                HwtTheme.rewrite(z, o, 64L shl 20, { if (it == "com.a") new else null }, setOf("com.a", "com.b")::contains) { put ->
+                    put("com.a/foreground.png", new)
+                    put("com.b.png", new)
+                }
+            }
+        }
+        assertEquals(1, r.replaced)
+        // (A layer isn't an icon of its own.)
+        assertEquals(1, r.added)
+        ZipFile(out).use { z ->
+            val m = moduleOf(z)
+            assertEquals(listOf("com.a.png", "com.c/foreground.png", "com.a/foreground.png", "com.b.png"), m.keys.toList())
+            assertArrayEquals(new, m["com.a/foreground.png"])
+        }
     }
 }

@@ -62,7 +62,10 @@ object Axml {
                 for (a in e.attrs) {
                     if (omit(e.name, a.name)) continue
                     val prefix = a.ns?.let { (used[it] ?: error("namespace $it not declared")) + ":" } ?: ""
-                    val v = a.string?.let(ResText::attribute) ?: ResText.xml(ResText.value(a.value!!, names))
+                    // (An enum attribute takes its value's name in source.)
+                    val enum = if (a.ns == AndroidAttrs.NS) a.value?.takeIf { it.dataType == ResValue.TYPE_INT_DEC }
+                        ?.let { ENUMS[a.name]?.getOrNull(it.data) } else null
+                    val v = enum ?: a.string?.let(ResText::attribute) ?: ResText.xml(ResText.value(a.value!!, names))
                     attrs += "$prefix${a.name}=\"$v\""
                 }
                 val children = e.children.filterNot { omit(it.name, null) }
@@ -192,6 +195,9 @@ object Axml {
     private const val NODE_HEADER = 16 // ResXMLTree_node
     private const val ATTR_EXT = 20 // sizeof(ResXMLTree_attrExt): attributes start right after it
     private const val ATTR_SIZE = 20 // sizeof(ResXMLTree_attribute)
+
+    /** Enum attributes written here, by name: their values' names by value (aapt2 takes only the names in source). */
+    private val ENUMS = mapOf(AndroidAttrs.paddingMode.name to listOf("nest", "stack"))
 
     // aapt2's order: attributes with ids by id (the platform's attribute lookup relies on it), then the rest by name.
     private val ORDER = Comparator<Attribute> { a, b ->

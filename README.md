@@ -50,7 +50,7 @@ icon pack for personal use, installed or straight from its APK file. HomeTint bu
 Honor theme: saved anywhere you choose, or installed in the folder the Themes app reads. There HomeTint shows which
 of its themes are behind their library and updates them, and can put a library's icons into any other theme in the
 folder, leaving everything else in it as it was. An icon pack's APK file becomes a theme, and a theme an icon pack's
-APK, without installing either, with the icons for the apps on the phone. The themes page shows on EMUI, HarmonyOS and
+APK, without installing either. The themes page shows on EMUI, HarmonyOS and
 MagicOS, and anywhere once switched on in Settings (not yet tried on a Huawei or Honor phone).
 
 To make your own, pick the icons your apps show now, app by app, or follow

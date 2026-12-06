@@ -70,6 +70,11 @@ object AndroidAttrs {
     val autoMirrored = Attr("autoMirrored", 0x010103ea)
     val tintMode = Attr("tintMode", 0x010103fb)
     val inset = Attr("inset", 0x010104b5)
+    // <rotate> (a clock's hands).
+    val fromDegrees = Attr("fromDegrees", 0x010101b3)
+    val toDegrees = Attr("toDegrees", 0x010101b4)
+    // <layer-list> ("stack": each layer laid out in the whole bounds, not inside the layers' padding before it).
+    val paddingMode = Attr("paddingMode", 0x01010457)
 
     /** Every attribute above. */
     val all: List<Attr> = listOf(
@@ -80,6 +85,7 @@ object AndroidAttrs {
         compileSdkVersion, compileSdkVersionCodename,
         id, gravity, src, antialias, filter, dither, tint, height, width, drawable, color,
         insetLeft, insetRight, insetTop, insetBottom, tileMode, alpha, mipMap, autoMirrored, tintMode, inset,
+        fromDegrees, toDegrees, paddingMode,
     )
 
     private val byName = all.associateBy { it.name }

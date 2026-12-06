@@ -150,6 +150,12 @@ object ResText {
             if (a.isFile) continue
             val dir = if (a.config.qualifiers.isEmpty()) "values" else "values-" + a.config.qualifiers
             val b = byDir.getOrPut(dir) { StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n") }
+            a.items?.let { items ->
+                b.append("    <array name=\"").append(a.name).append("\">\n")
+                for (v in items) b.append("        <item>").append(xml(value(v, names))).append("</item>\n")
+                b.append("    </array>\n")
+                continue
+            }
             val text = a.string?.let(::string) ?: xml(value(a.value!!, names))
             when (a.type) {
                 "string" -> {

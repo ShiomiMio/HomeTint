@@ -77,7 +77,7 @@ object Backup {
                 lib.cover?.let(colors::add)
                 Store.packExtras(lib.id)?.let { x ->
                     put("libraries/${lib.id}.pack", x.toJson().toString().toByteArray())
-                    colors += x.files
+                    x.files.forEach { if (Config.isColorId(it)) colors += it else icons += it }
                 }
             }
             c.colorRules.values.forEach { r -> r.file?.let(colors::add) }

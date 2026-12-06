@@ -148,6 +148,39 @@ class PackGuardTest {
         }
     }
 
+    /** The icon map's copy in res/raw and the library of a pack of one library, as HomeTint writes them. */
+    @Test
+    fun rawMapAndLibraryAsset() {
+        val asset = "{\"format\":${PackAsset.FORMAT},\"library\":{\"name\":\"L\"},\"files\":{},\"icons\":[]}".toByteArray()
+        check(pack().apply { put("res/raw/ht_appfilter.xml", appfilter); put("assets/hometint-icons.json", asset) })
+        refused(pack().apply { put("res/raw/ht_appfilter.xml", "<resources><evil/></resources>".toByteArray()) })
+        refused(pack().apply { put("res/raw/other.xml", appfilter) })
+        refused(pack().apply { put("assets/hometint-icons.json", "{\"format\":99}".toByteArray()) })
+        refused(pack().apply { put("assets/hometint-icons.json", "[1]".toByteArray()) })
+        refused(pack().apply { put("assets/hometint-icons.json", byteArrayOf(0xC3.toByte(), 0x28)) })
+        refused(pack().apply { put("assets/hometint-icons.json", dex) })
+    }
+
+    /** Launchers' keywords and clocks as the builder writes them (IconPackBuild.clockText), and nothing else like them. */
+    @Test
+    fun keywordAndClockLinesAsWritten() {
+        val clock = IconPackBuild.clockText(IconPackBuild.PackClock("ht_k_com_k", 1, 2, -1, 10, 10, 0))
+        val keyword = "    <item component=\":BROWSER\" drawable=\"ht_sp_browser\" />\n"
+        PackGuard.checkAppfilter(String(appfilter).replace("</resources>\n", keyword + clock + "</resources>\n").toByteArray())
+        for (bad in listOf(
+            "    <item component=\":browser\" drawable=\"ht_sp_browser\" />\n",
+            "    <item component=\":BROWSER\" drawable=\"other\" />\n",
+            "    <item component=\":BROWSER\" drawable=\"ht_sp_browser\" name=\"x\" />\n",
+            clock.replace("hourLayerIndex=\"1\"", "hourLayerIndex=\"-2\""),
+            clock.replace("defaultHour=\"10\"", "defaultHour=\"100\""),
+            clock.replace("ht_k_com_k", "../k"),
+            clock.replace(" />", " evil=\"1\" />"),
+        )) {
+            val text = String(appfilter).replace("</resources>\n", bad + "</resources>\n")
+            assertThrows(bad, PackGuard.Refused::class.java) { PackGuard.checkAppfilter(text.toByteArray()) }
+        }
+    }
+
     private fun info(): PackageInfo = PackageInfo().apply {
         packageName = "moe.shiomi.hometint.iconpack.p01"
         applicationInfo = ApplicationInfo().apply { flags = ApplicationInfo.FLAG_HAS_CODE }

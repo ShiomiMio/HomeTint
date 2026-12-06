@@ -56,10 +56,18 @@ class ResTextTest {
         t.string("a", "五十", ResConfig(language = "zh", region = "CN"))
         t.bool("b", true, ResConfig(night = true))
         t.file("xml", "f", "res/xml/f.xml")
-        val v = ResText.values(t.added()) { null }
+        val png = t.file("drawable", "p", "res/drawable-nodpi/p.png", ResConfig(density = ResConfig.DENSITY_NONE))
+        t.array("days", listOf(ResValue.reference(png), ResValue.reference(png)))
+        val v = ResText.values(t.added()) { t.name(it) }
         assertEquals(setOf("values", "values-zh-rCN", "values-night"), v.keys)
         assertTrue(v.getValue("values"), "<string name=\"a\" formatted=\"false\">50%</string>" in v.getValue("values"))
-        assertFalse("files are files of their own", v.values.any { "\"f\"" in it })
+        val array = "    <array name=\"days\">\n        <item>@drawable/p</item>\n        <item>@drawable/p</item>\n    </array>\n"
+        assertTrue(v.getValue("values"), array in v.getValue("values"))
+        assertFalse("files are files of their own", v.values.any { "\"f\"" in it || "\"p\"" in it })
+        // An enum attribute is written by its value's name.
+        val list = Axml.tree { element("layer-list") { attr(AndroidAttrs.paddingMode, 1) } }
+        val text = list.toText({ null })
+        assertTrue(text, "android:paddingMode=\"stack\"" in text)
     }
 
     @Test

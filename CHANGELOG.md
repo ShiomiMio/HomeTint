@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.0.3 (unreleased)
+
+- Icon libraries, icon packs and Huawei/Honor themes convert into each other keeping everything the other side can
+  hold:
+  - Converting an icon pack keeps its adaptive icons' layers, its clocks with turning hands, its themed calendars and
+    clocks, its icons for launcher keywords (such as `:BROWSER`), and its list of icons to pick with its categories,
+    icons for no app among them. Colour icons keep the pack's own size, and colour icons can be taken for every icon
+    the pack has, not only for the apps on the phone. Monet icons come from the pack's themed icons and adaptive icons'
+    monochrome layers.
+  - Icon packs made in HomeTint carry all of that: adaptive icons, clocks, themed calendars, keyword icons, the list of
+    icons to pick with its categories, and the whole library, so converting one back gives the same library. The icon
+    map is also in res/raw, where some launchers look for it.
+  - Huawei/Honor themes: importing one keeps its layered icons, clocks, calendar backgrounds, keyword icons, its look
+    for apps without an icon and its designer; exporting writes them, with colour icons at their own size. Not yet
+    tried on a Huawei or Honor phone.
+  - An icon pack's APK file converted into a theme, or a theme into an icon pack, now has every icon, not only those
+    for the apps on the phone.
+  - Picking an icon from an icon pack also shows its icons for no app.
+- Converting a colour icon pack made in HomeTint no longer makes Monet icons of its colour icons.
+- Monet icon packs keep a library's Monet icons at their own size instead of enlarging them.
+- Library zips no longer lose colour icons for no app whose names start with "_" or a symbol such as "*".
+- Library format: files for these and a `designer` field
+  ([library format](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_FORMAT.md) §2.6–§2.10, §10); earlier
+  versions ignore them. hometint-libtools checks and packs them.
+
 ## 1.0.2 (2026-12-06)
 
 - Converting an icon pack: an app whose entry point the pack names differently (system apps differ between phones)

@@ -122,6 +122,7 @@ object LibraryUpdates {
         val earlier = old.firstOrNull { it.lib == r.lib && !it.seen }
         val merged = if (earlier == null) r else Record(r.lib, earlier.from, r.to, r.at, Libraries.UpdateUndo(
             earlier.undo.lib, earlier.undo.icons, combine(earlier.undo.rules, r.undo.rules), combine(earlier.undo.colorRules, r.undo.colorRules),
+            extras = earlier.undo.extras,
         ))
         write(ctx, listOf(merged) + old.filter { it.lib != r.lib })
     }
@@ -170,6 +171,7 @@ object LibraryUpdates {
             r.undo.lib.cover?.let(colors::add)
             r.undo.rules.values.forEach { (a, _) -> a?.takeIf { it.kind == moe.shiomi.hometint.core.Rules.Kind.FILE }?.arg?.let(masks::add) }
             r.undo.colorRules.values.forEach { (a, _) -> a?.file?.let(colors::add) }
+            r.undo.extras?.files?.forEach { if (Config.isColorId(it)) colors += it else masks += it }
         }
         return masks to colors
     }
@@ -184,6 +186,7 @@ object LibraryUpdates {
         return JSONObject().put("lib", r.lib).put("from", r.from).put("to", r.to).put("at", r.at).put("seen", r.seen)
             .put("keys", JSONArray(keys.toList())).put("before", before).put("after", after)
             .put("icons", Config.libIconsToJson(r.undo.icons))
+            .apply { r.undo.extras?.let { put("extras", it.toJson()) } }
     }
 
     private fun recordFrom(o: JSONObject): Record? {
@@ -197,7 +200,8 @@ object LibraryUpdates {
         val icons = Config.libIconsFromJson(o.optJSONObject("icons") ?: JSONObject())
         return Record(lib, moe.shiomi.hometint.format.Safe.text(o.optString("from"), LibraryRef.VERSION_MAX),
             moe.shiomi.hometint.format.Safe.text(o.optString("to"), LibraryRef.VERSION_MAX), o.optLong("at"),
-            Libraries.UpdateUndo(entry, icons, rules, colors), o.optBoolean("seen", false))
+            Libraries.UpdateUndo(entry, icons, rules, colors, extras = o.optJSONObject("extras")?.let(PackExtras::fromJson)?.takeIf { !it.isEmpty }),
+            o.optBoolean("seen", false))
     }
 
     // ---- checking -------------------------------------------------------------------------------------------------

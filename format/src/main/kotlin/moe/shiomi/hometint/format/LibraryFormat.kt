@@ -30,6 +30,8 @@ data class LibraryInfo(
     /** The library's own id: a newer version carries the same one (§4.4). */
     val id: String? = null,
     val author: String = "",
+    /** Who drew the icons, when not the author (an hwt theme's "designer"). */
+    val designer: String = "",
     val description: String = "",
     val version: String = "",
     val license: String = "",
@@ -69,6 +71,7 @@ data class LibraryInfo(
                 name = text("name", Limits.NAME_MAX).ifEmpty { null },
                 id = Safe.libraryId(o.str("id")),
                 author = text("author", Limits.AUTHOR_MAX),
+                designer = text("designer", Limits.AUTHOR_MAX),
                 description = text("description", Limits.DESCRIPTION_MAX, multiline = true),
                 version = text("version", Limits.VERSION_MAX),
                 license = text("license", Limits.LICENSE_MAX),
@@ -169,15 +172,37 @@ object LibraryZip {
     private val SIZE_VARIANT = Regex("_\\d+x\\d+")
 
     /**
-     * What an image is: a Monet icon, a colour icon, the cover, a colour icon of a calendar for one day ([DAY], §2.4) or
-     * a picture of the fallback ([FALLBACK], §2.4). Only the first three are icons.
+     * What an image is: a Monet icon, a colour icon, the cover, a colour icon of a calendar for one day ([DAY], §2.4), a
+     * Monet icon of a calendar for one day ([MONO_DAY], §2.4) or a picture of the fallback ([FALLBACK], §2.4). Only the
+     * first three are icons; a colour icon at "<folder>/.<name>_icon.png" is one not tied to any app (§2.6).
      */
-    enum class Kind { MONO, COLOR, COVER, DAY, FALLBACK }
+    enum class Kind {
+        MONO, COLOR, COVER, DAY, MONO_DAY, FALLBACK,
+        /** A layer of an adaptive colour icon (§2.7): its foreground or background, beside the icon. */
+        LAYER,
+        /** A layer of a clock's colour or Monet icon (§2.8). */
+        CLOCK, MONO_CLOCK,
+        /** A calendar's background, the launcher drawing the date on it (§2.9). */
+        DATE_BACKGROUND;
+
+        /** An image of what a library keeps of an icon pack (§2.4, §2.7–§2.9), not an icon itself. */
+        val extra: Boolean get() = this != MONO && this != COLOR && this != COVER
+
+        /** A colour picture (else a Monet one, or the cover). */
+        val color: Boolean get() = this == COLOR || this == DAY || this == FALLBACK || this == LAYER || this == CLOCK || this == DATE_BACKGROUND
+    }
 
     /** One image of a library: its name in the zip ([raw], to read it), its path from the library's top, its kind. */
     data class Item(val raw: String, val path: String, val kind: Kind)
 
-    class Scan(val base: String, val info: LibraryInfo, val items: List<Item>, val entryPoints: Map<String, List<String>> = emptyMap())
+    class Scan(
+        val base: String,
+        val info: LibraryInfo,
+        val items: List<Item>,
+        val entryPoints: Map<String, List<String>> = emptyMap(),
+        /** What the library keeps of an icon pack besides pictures (§2.10). */
+        val packData: PackData = PackData(),
+    )
 
     /** Thrown for an archive naming one entry twice (also as "a\b" and "a/b"): two readers could each take another one. */
     class DuplicateEntryException : Safe.UnsafeZipException("zip entry named twice")
@@ -198,6 +223,8 @@ object LibraryZip {
         val described = infoEntry != null
         val entryPoints = entries[base + ENTRY_POINTS]?.takeIf { described && !it.isDirectory }
             ?.let { e -> zip.getInputStream(e).use { readLimited(it, MAX_ENTRY_POINTS_BYTES) } }?.let(::entryPoints).orEmpty()
+        val packData = entries[base + PACK_DATA]?.takeIf { described && !it.isDirectory }
+            ?.let { e -> zip.getInputStream(e).use { readLimited(it, MAX_PACK_DATA_BYTES) } }?.let(::packData) ?: PackData()
         val items = ArrayList<Item>()
         var images = 0
         for ((name, e) in entries) {
@@ -209,7 +236,7 @@ object LibraryZip {
             if (e.size > MAX_ENTRY_BYTES || !usable(e)) continue
             items += Item(e.name, path, kind)
         }
-        return Scan(base, info, items, entryPoints)
+        return Scan(base, info, items, entryPoints, packData)
     }
 
     /**
@@ -240,12 +267,13 @@ object LibraryZip {
     /** A calendar's day icons (§2.4): the app's target and its 31 images, day 1 first. */
     class Calendar(val target: String, val days: List<Item>)
 
-    /** [scan]'s calendars: an app's day icons, those with all [DAYS] days. */
-    fun calendars(scan: Scan): List<Calendar> {
+    /** [scan]'s calendars: an app's day icons, those with all [DAYS] days; [mono]: its Monet ones, else its colour ones. */
+    fun calendars(scan: Scan, mono: Boolean = false): List<Calendar> {
         val byTarget = LinkedHashMap<String, Array<Item?>>()
+        val kind = if (mono) Kind.MONO_DAY else Kind.DAY
         for (item in scan.items) {
-            if (item.kind != Kind.DAY) continue
-            val (t, day) = dayOf(item.path) ?: continue
+            if (item.kind != kind) continue
+            val (t, day) = dayOf(item.path, mono) ?: continue
             byTarget.getOrPut(t) { arrayOfNulls(DAYS) }[day - 1] = item
         }
         return byTarget.mapNotNull { (t, days) -> if (days.all { it != null }) Calendar(t, days.map { it!! }) else null }
@@ -273,7 +301,9 @@ object LibraryZip {
     }
 
     private val FALLBACK_STEM = Regex("^\\.icon(back_([1-9]|[12][0-9]|3[0-2])|mask|upon)$")
-    private val DAY_STEM = Regex("^\\.(?:(.+)_)?icon_([1-9]|[12][0-9]|3[01])$")
+    private val DAY_STEM = Regex("^\\.(?:(.+)_)?(icon|monochrome)_([1-9]|[12][0-9]|3[01])$")
+    /** A colour icon not tied to any app (§2.6): ".<name>_icon"; "._…" is a macOS resource file, not an image. */
+    private val PICK_COLOR_STEM = Regex("^\\.([^._][^/]{0,199})_icon$")
 
     /** Which fallback picture [path] is ("back_<n>", "mask", "upon": "<top>/.iconback_<n>.png" and so on); null for any other path. */
     fun fallbackPart(path: String): String? {
@@ -281,14 +311,250 @@ object LibraryZip {
         return FALLBACK_STEM.find(path.substringBeforeLast('.'))?.groupValues?.get(1)
     }
 
-    /** The app and day of a calendar's day icon ("<package>/.icon_<day>.png", "<package>/.<Activity>_icon_<day>.png"). */
-    fun dayOf(path: String): Pair<String, Int>? {
+    /**
+     * The app and day of a calendar's day icon: colour ("<package>/.icon_<day>.png", "<package>/.<Activity>_icon_<day>.png")
+     * or, with [mono], Monet ("<package>/.monochrome_<day>.png", "<package>/.<Activity>_monochrome_<day>.png").
+     */
+    fun dayOf(path: String, mono: Boolean = false): Pair<String, Int>? {
         val parts = path.split('/').filter { it.isNotEmpty() }
         if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
         val m = DAY_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
+        if ((m.groupValues[2] == "monochrome") != mono) return null
         val act = m.groupValues[1]
         val t = if (act.isEmpty()) parts[0] else Safe.target("${parts[0]}/$act")?.takeIf { it == "${parts[0]}/$act" } ?: return null
-        return t to m.groupValues[2].toInt()
+        return t to m.groupValues[3].toInt()
+    }
+
+    /** The name of a colour icon not tied to any app (§2.6: "<folder>/.<name>_icon.png"); null for any other path. */
+    fun pickColorName(path: String): String? {
+        val stem = path.substringAfterLast('/').substringBeforeLast('.')
+        if (DAY_STEM.matches(stem) || FALLBACK_STEM.matches(stem)) return null
+        return PICK_COLOR_STEM.find(stem)?.groupValues?.get(1)
+    }
+
+    /**
+     * A layer of an adaptive colour icon (§2.7): "<folder>/.<stem>_foreground.png" or "…_background.png", where the icon
+     * is "<folder>/<stem>.png" (an app's: "icon", "<Activity>_icon") or "<folder>/.<stem>.png" (one not tied to an app:
+     * "<name>_icon"). [icons] are those two paths of the icon (with the layer's extension and with the other one).
+     */
+    class Layer(val icons: List<String>, val foreground: Boolean)
+
+    private val LAYER_STEM = Regex("^\\.([^._][^/]{0,199}_icon|icon)_(foreground|background)$")
+
+    fun layerOf(path: String): Layer? {
+        val file = path.substringAfterLast('/')
+        val m = LAYER_STEM.find(file.substringBeforeLast('.')) ?: return null
+        val dir = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+        val stem = m.groupValues[1]
+        val icons = listOf("png", "webp").flatMap { ext -> listOf("$dir$stem.$ext", "$dir.$stem.$ext") }
+        return Layer(icons, m.groupValues[2] == "foreground")
+    }
+
+    /** Most layers a clock's icon may have (§2.8). */
+    const val MAX_CLOCK_LAYERS = 16
+
+    private val CLOCK_STEM = Regex("^\\.(?:(.+)_)?clock_(mono_)?([1-9]|1[0-6])$")
+    private val DATE_BACKGROUND_STEM = Regex("^\\.(?:(.+)_)?calendar_background$")
+
+    /** A clock's layer (§2.8): its app, Monet or colour, and its number (1 drawn first). */
+    data class ClockLayer(val target: String, val mono: Boolean, val number: Int)
+
+    /** "<package>/.clock_<n>.png", "<package>/.clock_mono_<n>.png", "<package>/.<Activity>_clock_<n>.png"…; null for any other path. */
+    fun clockOf(path: String): ClockLayer? {
+        val parts = path.split('/').filter { it.isNotEmpty() }
+        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        val m = CLOCK_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
+        val t = appTarget(parts[0], m.groupValues[1]) ?: return null
+        return ClockLayer(t, m.groupValues[2].isNotEmpty(), m.groupValues[3].toInt())
+    }
+
+    /** The app of a calendar's background (§2.9: "<package>/.calendar_background.png", "<package>/.<Activity>_calendar_background.png"). */
+    fun dateBackgroundOf(path: String): String? {
+        val parts = path.split('/').filter { it.isNotEmpty() }
+        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        val m = DATE_BACKGROUND_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
+        return appTarget(parts[0], m.groupValues[1])
+    }
+
+    /** "<package>" or "<package>/<activity>" when [act] is a full class name; null when it isn't. */
+    private fun appTarget(pkg: String, act: String): String? =
+        if (act.isEmpty()) pkg else Safe.target("$pkg/$act")?.takeIf { it == "$pkg/$act" }
+
+    // ---- hometint-icon-pack.json (§2.10) ---------------------------------------------------------------------------
+
+    const val PACK_DATA = "hometint-icon-pack.json"
+    const val MAX_PACK_DATA_BYTES = 4 shl 20
+    const val MAX_CATEGORIES = 500
+    const val MAX_CATEGORY_ICONS = 60_000
+    const val MAX_SPECIAL = 200
+
+    /** What a clock's layers are (§2.10): drawn as they are, the adaptive icon's background, or a hand turning with the time. */
+    enum class ClockRole(val id: String) {
+        STATIC("static"), BACKGROUND("background"), HOUR("hour"), MINUTE("minute"), SECOND("second");
+
+        companion object {
+            fun of(s: Any?): ClockRole? = entries.firstOrNull { it.id == s }
+        }
+    }
+
+    /**
+     * A clock (§2.10): its colour layers' roles in order ([layers]: layer n is ".clock_<n>"), its Monet layers' roles
+     * ([monoLayers]: ".clock_mono_<n>"), and the time its pictures show as they are ([hour], [minute], [second]).
+     */
+    data class Clock(val layers: List<ClockRole>, val monoLayers: List<ClockRole>, val hour: Int, val minute: Int, val second: Int)
+
+    /**
+     * What a library keeps of an icon pack besides pictures (§2.10): the icons to pick by hand in their categories (title,
+     * paths of images in the zip), the icons for launchers' keywords (":BROWSER" -> paths), and its clocks by app.
+     */
+    data class PackData(
+        val categories: List<Pair<String, List<String>>> = emptyList(),
+        val special: Map<String, List<String>> = emptyMap(),
+        val clocks: Map<String, Clock> = emptyMap(),
+    ) {
+        val isEmpty: Boolean get() = categories.isEmpty() && special.isEmpty() && clocks.isEmpty()
+    }
+
+    /** A launcher keyword an icon pack names instead of an app (":BROWSER", ":LAUNCHER_ACTION_APP_DRAWER"). */
+    val SPECIAL = Regex("^:[A-Z][A-Z0-9_]{0,63}$")
+
+    /** [bytes] read as a pack data file (§2.10): invalid parts left out on their own; null when it isn't a JSON object. */
+    fun packData(bytes: ByteArray): PackData? {
+        val o = Json.obj(bytes) ?: return null
+        fun paths(v: Any?, room: Int): List<String> = (v as? List<*>).orEmpty().asSequence()
+            .mapNotNull { (it as? String)?.let(Safe::zipPath) }.distinct().take(room).toList()
+        val categories = ArrayList<Pair<String, List<String>>>()
+        var listed = 0
+        for (c in (o["categories"] as? List<*>).orEmpty()) {
+            if (categories.size >= MAX_CATEGORIES || listed >= MAX_CATEGORY_ICONS) break
+            val m = c.asObject() ?: continue
+            val icons = paths(m["icons"], MAX_CATEGORY_ICONS - listed)
+            if (icons.isEmpty()) continue
+            listed += icons.size
+            categories += Safe.text(m.str("title"), 80) to icons
+        }
+        val special = LinkedHashMap<String, List<String>>()
+        for ((k, v) in o.obj("special").orEmpty()) {
+            if (special.size >= MAX_SPECIAL) break
+            if (!SPECIAL.matches(k)) continue
+            paths(v, 2).takeIf { it.isNotEmpty() }?.let { special[k] = it }
+        }
+        val clocks = LinkedHashMap<String, Clock>()
+        for ((k, v) in o.obj("clocks").orEmpty()) {
+            if (clocks.size >= 64) break
+            val t = Safe.target(k)?.takeIf { it == k } ?: continue
+            val m = v.asObject() ?: continue
+            fun roles(key: String) = (m[key] as? List<*>).orEmpty().take(MAX_CLOCK_LAYERS).map { ClockRole.of(it) ?: ClockRole.STATIC }
+            val layers = roles("layers")
+            val mono = roles("monoLayers")
+            if (layers.none { it.turns } && mono.none { it.turns }) continue
+            val time = (m["default"] as? List<*>).orEmpty().map { (it as? Number)?.toInt() ?: 0 }
+            clocks[t] = Clock(layers, mono, Math.floorMod(time.getOrElse(0) { 0 }, 12), Math.floorMod(time.getOrElse(1) { 0 }, 60), Math.floorMod(time.getOrElse(2) { 0 }, 60))
+        }
+        return PackData(categories, special, clocks)
+    }
+
+    private val ClockRole.turns: Boolean get() = this == ClockRole.HOUR || this == ClockRole.MINUTE || this == ClockRole.SECOND
+
+    /** An adaptive colour icon (§2.7): the icon and its layers' images. */
+    class Layered(val icon: Item, val foreground: Item?, val background: Item?)
+
+    /** [scan]'s adaptive colour icons: each colour icon with a layer beside it, in the zip's order. */
+    fun layered(scan: Scan): List<Layered> {
+        val byPath = scan.items.filter { it.kind == Kind.COLOR }.associateBy { it.path }
+        val fg = LinkedHashMap<Item, Item>()
+        val bg = LinkedHashMap<Item, Item>()
+        for (item in scan.items) {
+            if (item.kind != Kind.LAYER) continue
+            val l = layerOf(item.path) ?: continue
+            val icon = l.icons.firstNotNullOfOrNull { byPath[it] } ?: continue
+            (if (l.foreground) fg else bg).putIfAbsent(icon, item)
+        }
+        return (fg.keys + bg.keys).distinct().map { Layered(it, fg[it], bg[it]) }
+    }
+
+    /** A clock (§2.8, §2.10): its app, its colour and Monet layers with their roles, drawn first to last, and its time. */
+    class ClockIcon(val target: String, val layers: List<Pair<ClockRole, Item>>, val monoLayers: List<Pair<ClockRole, Item>>, val clock: Clock)
+
+    /**
+     * [scan]'s clocks: an app's clock layers with the roles the pack data gives them; a set of layers is used when there
+     * is an image for every role (else it is left out), a clock whose hands are all left out goes as a whole.
+     */
+    fun clocks(scan: Scan): List<ClockIcon> {
+        val colour = HashMap<String, HashMap<Int, Item>>()
+        val mono = HashMap<String, HashMap<Int, Item>>()
+        for (item in scan.items) {
+            if (item.kind != Kind.CLOCK && item.kind != Kind.MONO_CLOCK) continue
+            val c = clockOf(item.path) ?: continue
+            (if (c.mono) mono else colour).getOrPut(c.target) { HashMap() }.putIfAbsent(c.number, item)
+        }
+        fun set(roles: List<ClockRole>, images: Map<Int, Item>?): List<Pair<ClockRole, Item>> {
+            if (roles.isEmpty() || images == null) return emptyList()
+            val out = roles.mapIndexed { i, r -> r to (images[i + 1] ?: return emptyList()) }
+            return if (out.any { it.first.turns }) out else emptyList()
+        }
+        return scan.packData.clocks.mapNotNull { (t, c) ->
+            val a = set(c.layers, colour[t])
+            val m = set(c.monoLayers, mono[t])
+            if (a.isEmpty() && m.isEmpty()) null else ClockIcon(t, a, m, c)
+        }
+    }
+
+    /** [scan]'s calendars' backgrounds (§2.9): app -> image. */
+    fun dateBackgrounds(scan: Scan): Map<String, Item> {
+        val out = LinkedHashMap<String, Item>()
+        for (item in scan.items) if (item.kind == Kind.DATE_BACKGROUND) dateBackgroundOf(item.path)?.let { out.putIfAbsent(it, item) }
+        return out
+    }
+
+    /** The icons (Monet or colour images) of [scan] at [paths], in order; paths naming anything else are left out. */
+    fun iconsAt(scan: Scan, paths: List<String>): List<Item> {
+        val byPath = scan.items.filter { it.kind == Kind.MONO || it.kind == Kind.COLOR }.associateBy { it.path }
+        return paths.mapNotNull { byPath[it] }
+    }
+
+    /** [scan]'s categories of icons to pick (§2.10): title and icons, empty ones left out. */
+    fun categories(scan: Scan): List<Pair<String, List<Item>>> =
+        scan.packData.categories.map { (title, paths) -> title to iconsAt(scan, paths) }.filter { it.second.isNotEmpty() }
+
+    /** [scan]'s icons for launchers' keywords (§2.10). */
+    fun special(scan: Scan): Map<String, List<Item>> =
+        scan.packData.special.mapValues { (_, paths) -> iconsAt(scan, paths) }.filterValues { it.isNotEmpty() }
+
+    /**
+     * Paths of the layers of an adaptive colour icon at [icon] (§2.7: "<folder>/.<stem>_foreground.png" and
+     * "…_background.png"); null when the icon's path can't have them (not a colour icon's, or too long).
+     */
+    fun layerPaths(icon: String): Pair<String, String>? {
+        val dir = icon.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+        val stem = icon.substringAfterLast('/').substringBeforeLast('.').removePrefix(".")
+        val fg = "$dir.${stem}_foreground.png"
+        val bg = "$dir.${stem}_background.png"
+        if (bg.length > Safe.MAX_ZIP_PATH || layerOf(fg)?.icons?.none { it == icon } != false) return null
+        return fg to bg
+    }
+
+    /** "<package>/.<file>" or "<package>/.<Activity>_<file>" for an image of [target]'s (§2.8, §2.9); null when too long. */
+    fun appExtraPath(target: String, file: String): String? {
+        val pkg = target.substringBefore('/')
+        val act = target.substringAfter('/', "").let { if (it.startsWith(".")) pkg + it else it }
+        val p = if (act.isEmpty()) "$pkg/.$file" else "$pkg/.${act}_$file"
+        return p.takeIf { it.length <= Safe.MAX_ZIP_PATH }
+    }
+
+    /** [d] as a pack data file writes it. */
+    fun packDataJson(d: PackData): String {
+        val o = LinkedHashMap<String, Any?>()
+        if (d.categories.isNotEmpty()) o["categories"] = d.categories.map { (title, icons) -> mapOf("title" to title, "icons" to icons) }
+        if (d.special.isNotEmpty()) o["special"] = d.special
+        if (d.clocks.isNotEmpty()) o["clocks"] = d.clocks.mapValues { (_, c) ->
+            LinkedHashMap<String, Any?>().apply {
+                if (c.layers.isNotEmpty()) put("layers", c.layers.map { it.id })
+                if (c.monoLayers.isNotEmpty()) put("monoLayers", c.monoLayers.map { it.id })
+                put("default", listOf(c.hour, c.minute, c.second))
+            }
+        }
+        return Json.write(o)
     }
 
     /**
@@ -313,7 +579,7 @@ object LibraryZip {
     fun appOf(item: Item, dialer: (String) -> String? = { null }): String? = when (item.kind) {
         Kind.COLOR -> colorTarget(item.path)
         Kind.MONO -> monoTarget(item.path, dialer)
-        Kind.COVER, Kind.DAY, Kind.FALLBACK -> null
+        Kind.COVER, Kind.DAY, Kind.MONO_DAY, Kind.FALLBACK, Kind.LAYER, Kind.CLOCK, Kind.MONO_CLOCK, Kind.DATE_BACKGROUND -> null
     }
 
     /**
@@ -417,11 +683,18 @@ object LibraryZip {
         if (path.contains("__MACOSX")) return null
         val lower = file.lowercase()
         if (!lower.endsWith(".png") && !lower.endsWith(".webp")) return null
-        // Files starting with "." are ignored, but for the icon pack extras (§2.4), which older versions ignore.
+        // Files starting with "." are ignored, but for the icon pack extras (§2.4, §2.7–§2.9) and the colour icons not
+        // tied to any app (§2.6), which older versions ignore.
         if (file.startsWith(".")) return when {
             !described -> null
             fallbackPart(path) != null -> Kind.FALLBACK
             dayOf(path) != null -> Kind.DAY
+            dayOf(path, mono = true) != null -> Kind.MONO_DAY
+            layerOf(path) != null -> Kind.LAYER
+            clockOf(path)?.mono == false -> Kind.CLOCK
+            clockOf(path)?.mono == true -> Kind.MONO_CLOCK
+            dateBackgroundOf(path) != null -> Kind.DATE_BACKGROUND
+            pickColorName(path) != null -> Kind.COLOR
             else -> null
         }
         if (SIZE_VARIANT.containsMatchIn(file.substringBeforeLast('.'))) return null
@@ -435,7 +708,8 @@ object LibraryZip {
         if (parts.size != 2) return null
         val dir = parts[0]
         val base = parts[1].substringBeforeLast('.')
-        if (!Safe.PACKAGE.matches(dir)) return null
+        // (".<name>_icon" is a colour icon not tied to any app, §2.6, also in a package's folder.)
+        if (!Safe.PACKAGE.matches(dir) || base.startsWith(".")) return null
         if (base == "icon") return dir
         if (base.endsWith("_icon")) return Safe.target("$dir/${base.removeSuffix("_icon")}")
         return null
@@ -463,6 +737,7 @@ object LibraryZip {
 
     /** A short name for an icon at [path]: "<package>/<file>" in a package folder, else the file name. */
     fun displayName(path: String): String {
+        pickColorName(path)?.let { return Safe.text(it, 120) }
         val parts = path.split('/').filter { it.isNotEmpty() }
         val file = parts.last().substringBeforeLast('.')
         val dir = parts.getOrNull(parts.size - 2)

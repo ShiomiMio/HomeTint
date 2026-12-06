@@ -154,8 +154,9 @@ private fun loadPackCandidates(ctx: Context, pack: String): PackCandidates {
     val (apps, rest) = Apps.load(ctx).partition { e -> index.item(e.pkg, e.component.className) != null }
     val fallback = contents?.fallback
     val themed = IconPacks.themed(ctx, pack)
-    val whole = LibraryMaker.wholeTargets(items, themed.associateBy { it.pkg }).size
-    return PackCandidates(pack, index, apps, if (fallback != null) rest else emptyList(), fallback, whole, themed.reversed().associateBy { it.pkg })
+    val packageGlyphs = themed.filter { it.component == null }.reversed().associateBy { it.pkg }
+    val whole = LibraryMaker.wholeTargets(items, packageGlyphs).size
+    return PackCandidates(pack, index, apps, if (fallback != null) rest else emptyList(), fallback, whole, IconPacks.themedByTarget(themed))
 }
 
 private fun authorPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
@@ -206,7 +207,7 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
         ?: updating?.let { LibraryMaker.Content.of(it.count > 0, it.color > 0) }
     var contentCurrent by rememberSaveable { mutableStateOf(madeContent?.takeIf { made?.kind != LibSource.PACK } ?: LibraryMaker.Content.MONO) }
     var contentPack by rememberSaveable { mutableStateOf(madeContent?.takeIf { made?.kind == LibSource.PACK } ?: LibraryMaker.Content.COLOR) }
-    // Every icon of the pack, or only this phone's apps (Monet icons only: colour icons of a whole pack would be huge).
+    // Every icon of the pack (what it has beyond icons for apps too), or only this phone's apps.
     var whole by rememberSaveable { mutableStateOf(made?.whole == true || (updateId == null && migrate != null)) }
     val defaultName = stringResource(R.string.default_library_name)
     val name = rememberTextFieldState(updating?.name ?: defaultName)
@@ -225,8 +226,9 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
     val metaRead = pack != null && packMeta?.first == packKey
     val meta = packMeta?.takeIf { metaRead }?.second
     val monoPack = source == IconSource.PACK && meta?.mono == true
-    // A monochrome pack's glyphs are taken as they are for Monet icons (as the create button passes it on).
-    val direct = meta?.mono == true
+    // A monochrome pack's glyphs are taken as they are for Monet icons (as the create button passes it on); HomeTint's
+    // own packs hold its masks as they are (LibraryMaker.createFromPack).
+    val direct = meta?.mono == true && !meta.hometint
 
     // An icon pack's APK file as the source: opened (copied into the cache, nothing installed); a new version of a library
     // takes only a file of the same pack.
@@ -327,7 +329,7 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
     }
 
     val content = if (source == IconSource.PACK) contentPack else contentCurrent
-    val allIcons = source == IconSource.PACK && whole && content == LibraryMaker.Content.MONO
+    val allIcons = source == IconSource.PACK && whole
     // Current icons: a Monet icon needs a glyph (any source but the ART+ icon); a colour icon every app has.
     val currentApps = cur?.let { it.custom + it.other }.orEmpty().filter { content.color || it.source != Resolver.Source.ORIGINAL }
     // A pack's apps: with colour icons, also those it has no icon for, drawn with its mask (when it has one).
@@ -373,7 +375,7 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
                         libId = updating?.libId,
                     )
                     if (source == IconSource.PACK && pd != null) {
-                        val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = meta?.mono == true && content.mono)
+                        val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = direct && content.mono)
                         Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id)
                     } else {
                         Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id)
@@ -444,9 +446,9 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
                 ) { shape = it }
             }
         }
-        // Where the icons come from (with the pack, when it is one), what the library holds, and for Monet icons from a
-        // pack how many of them.
-        val packRows = if (source == IconSource.PACK) (if (contentPack == LibraryMaker.Content.MONO) 4 else 3) else 2
+        // Where the icons come from (with the pack, when it is one), what the library holds, and from a pack how many
+        // of them.
+        val packRows = if (source == IconSource.PACK) 4 else 2
         group(null, packRows, id = "source") { i, shapes ->
             when {
                 // (A new version is made the way the library was: shown, not chosen.)
@@ -579,7 +581,7 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
                     // The icon the library will hold for it (in the wallpaper's colours when it is a Monet icon).
                     leadingContent = {
                         PreviewImage("pack:${pd.pack}:${meta?.versionCode}:$target:$size:${content.name}:$direct:${Store.config.genMode.id}", Spacing.Space700) {
-                            LibraryMaker.packPreview(ctx, pd.pack, pd.index, pd.themed, e, content, direct, size)
+                            LibraryMaker.packPreview(ctx, pd.pack, pd.index, pd.themed, e, content, direct, size, hometint = meta?.hometint == true)
                         }
                     },
                     trailingContent = { Checkbox(checked = on, onCheckedChange = null) },

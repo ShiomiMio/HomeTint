@@ -150,17 +150,17 @@ object HwtTheme {
      */
     fun icons(zip: ZipFile, budget: Long): List<String> {
         val out = LinkedHashSet<String>()
-        walk(zip, budget, { it !in out }) { stem, bytes -> if (ImageHeader.usable(bytes.inputStream())) out += stem }
+        walk(zip, budget, { n -> stemOf(n)?.let { it !in out } == true }) { n, bytes -> if (ImageHeader.usable(bytes.inputStream())) out += stemOf(n)!! }
         return out.toList()
     }
 
     /**
      * Goes through [zip]'s icons module (a zip inside the theme, read as a stream and nothing unpacked, or a folder) and
-     * hands each file whose name [want]s, with its bytes, to [got]: files in it with a package or class name, at most
-     * [LibraryZip.MAX_ENTRY_BYTES] each (a larger one left out). More than [LibraryZip.MAX_ENTRIES] entries, or more than
-     * [budget] bytes, refuse the theme ([TooLargeException]). In the stream everything counts: each entry's contents,
-     * also of one that is skipped or a folder (getting past it inflates it all), and apart from that every byte taken
-     * from the module itself (what a name, an extra field or an empty block costs without giving anything).
+     * hands each file whose name in it [want]s, with its bytes, to [got]: at most [LibraryZip.MAX_ENTRY_BYTES] each (a
+     * larger one left out). More than [LibraryZip.MAX_ENTRIES] entries, or more than [budget] bytes, refuse the theme
+     * ([TooLargeException]). In the stream everything counts: each entry's contents, also of one that is skipped or a
+     * folder (getting past it inflates it all), and apart from that every byte taken from the module itself (what a
+     * name, an extra field or an empty block costs without giving anything).
      */
     private fun walk(zip: ZipFile, budget: Long, want: (String) -> Boolean, got: (String, ByteArray) -> Unit) {
         var files = 0
@@ -168,7 +168,7 @@ object HwtTheme {
         val chunk = ByteArray(16 * 1024)
         fun take(name: String?, input: InputStream, streamed: Boolean) {
             if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
-            val stem = name?.let(::stemOf)?.takeIf(want)
+            val stem = name?.takeIf(want)
             if (stem == null && !streamed) return
             val buf = if (stem == null) null else ByteArrayOutputStream()
             val keep = if (stem == null) 0 else LibraryZip.MAX_ENTRY_BYTES
@@ -254,17 +254,105 @@ object HwtTheme {
     class Converted(val icons: Int, val skipped: Int)
 
     /**
-     * Theme [zip] as a library zip on [out] (docs/LIBRARY_FORMAT.md): its info from the description (the title, the
-     * Chinese title as a translation, author or else designer, version, brief), each icon as a colour icon of the app
-     * [target] gives it ("<package>/icon.png", "<package>/<Activity>_icon.png"), the first for a target counting.
-     * [installed] as [target] takes it; [budget] as [icons] takes it. The module is read twice (the names first, then
-     * the icons kept), so no more than one icon is held at a time.
+     * Picture work converting a theme needs that this module leaves to its caller (HomeTint draws them: HwtPictures).
+     * Each takes pictures as a theme has them and gives a PNG, or null when they can't be read.
      */
-    fun toLibrary(zip: ZipFile, out: OutputStream, budget: Long, installed: (String) -> String?): Converted {
+    interface Pictures {
+        /** A layered icon as the theme shows it, of its [foreground] and [background] layers (one may be missing). */
+        fun flat(foreground: ByteArray?, background: ByteArray?): ByteArray?
+
+        /** A clock's hand ([hand]: as tall as the clock, pointing at 12) on a square canvas, centred. */
+        fun square(hand: ByteArray): ByteArray?
+
+        /**
+         * The theme's look for apps it has no icon for ([backs]: its back plates in order, used only with a [border];
+         * [mask]: icon_mask.png, which keeps what it covers of the app's icon, the icon fitted to it; [border] drawn on top)
+         * as a library's (§2.4, §4.5: a mask that cuts out, the icon's scale); null when nothing is left.
+         */
+        fun fallback(backs: List<ByteArray>, mask: ByteArray?, border: ByteArray?): Fallback?
+    }
+
+    /** A library's fallback (§2.4, §4.5): back plates, mask, picture on top (PNGs) and the app icon's [scale]. */
+    class Fallback(val backs: List<ByteArray>, val mask: ByteArray?, val upon: ByteArray?, val scale: Float)
+
+    /** A layered icon's layer ("<name>/foreground.png", "…/background.png", EMUI 11): its name and whether it is the foreground. */
+    internal fun layerOf(name: String): Pair<String, Boolean>? {
+        val dir = name.substringBefore('/', "")
+        val file = name.substringAfter('/', "").lowercase()
+        if (dir.isEmpty() || '/' in file || !(file.endsWith(".png") || file.endsWith(".webp"))) return null
+        val foreground = when (file.substringBeforeLast('.')) {
+            "foreground" -> true
+            "background" -> false
+            else -> return null
+        }
+        return stemOf("$dir.png")?.let { it to foreground }
+    }
+
+    /** A dynamic icon's picture ("dynamic_icons/<package>/<file>.png"): the package and the file's name, lower case, without extension. */
+    internal fun dynamicOf(name: String): Pair<String, String>? {
+        val parts = name.split('/')
+        if (parts.size != 3 || parts[0] != DYNAMIC || !Safe.PACKAGE.matches(parts[1])) return null
+        val file = parts[2].lowercase()
+        if (!file.endsWith(".png") && !file.endsWith(".webp")) return null
+        return parts[1] to file.substringBeforeLast('.')
+    }
+
+    private const val DYNAMIC = "dynamic_icons"
+
+    /** Most dynamic clocks read from a theme. */
+    private const val MAX_CLOCKS = 64
+
+    /** The parts of a clock's dynamic icon (Huawei's clock), drawn in this order: its dial, then its hands. */
+    private val CLOCK_PARTS = linkedMapOf(
+        "ic_deskclock_dial" to LibraryZip.ClockRole.BACKGROUND, "ic_deskclock_hour" to LibraryZip.ClockRole.HOUR,
+        "ic_deskclock_minute" to LibraryZip.ClockRole.MINUTE, "ic_deskclock_second" to LibraryZip.ClockRole.SECOND,
+    )
+
+    /** A calendar's background, the launcher drawing the date on it. */
+    private const val CALENDAR_BACKGROUND = "calendar_background"
+
+    /** A launcher keyword's icon (Honor: ":CAMERA.png"): the keyword. */
+    internal fun keywordOf(name: String): String? {
+        val lower = name.lowercase()
+        if (!lower.endsWith(".png") && !lower.endsWith(".webp")) return null
+        return name.substringBeforeLast('.').takeIf(LibraryZip.SPECIAL::matches)
+    }
+
+    /** The theme's look for apps without an icon: which file of it [name] is ("back", "mask", "border"); null for others. */
+    internal fun fallbackOf(name: String): String? {
+        val lower = name.lowercase()
+        if ('/' in lower || !(lower.endsWith(".png") || lower.endsWith(".webp"))) return null
+        val stem = lower.substringBeforeLast('.')
+        return when {
+            stem == "icon_mask" -> "mask"
+            stem == "icon_border" -> "border"
+            stem.startsWith("icon_background") -> "back"
+            else -> null
+        }
+    }
+
+    /**
+     * Theme [zip] as a library zip on [out] (docs/LIBRARY_FORMAT.md): its info from the description (the title, the
+     * Chinese title as a translation, author or else designer, the designer, version, brief), each icon as a colour icon
+     * of the app [target] gives it ("<package>/icon.png", "<package>/<Activity>_icon.png"), the first for a target
+     * counting, a layered icon's layers beside it (§2.7; a layered icon alone made into one by [pictures]), its dynamic
+     * icons (a clock's dial and hands as a clock that shows 12:00, §2.8 and §2.10; a calendar's background, §2.9), its
+     * icons for launchers' keywords (§2.6, §2.10), and with [pictures] its look for apps it has no icon for (§2.4).
+     * [installed] as [target] takes it; [budget] as [icons] takes it. The module is read twice (the names first, then
+     * the pictures kept), so few pictures are held at a time.
+     */
+    fun toLibrary(zip: ZipFile, out: OutputStream, budget: Long, installed: (String) -> String?, pictures: Pictures? = null): Converted {
         val d = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == DESCRIPTION && !it.isDirectory }
             ?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_DESCRIPTION_BYTES) } }
             ?.let(::description) ?: Description()
-        val stems = icons(zip, budget)
+        // The names first: icons (pictures that can be read) and layered icons, in the module's order.
+        val flats = LinkedHashSet<String>()
+        val layered = LinkedHashSet<String>()
+        walk(zip, budget, { n ->
+            layerOf(n)?.let { layered += it.first }
+            stemOf(n)?.let { it !in flats } == true
+        }) { n, bytes -> if (ImageHeader.usable(bytes.inputStream())) flats += stemOf(n)!! }
+        val stems = flats + layered.filter { it !in flats }
         val all = stems.toHashSet()
         val targets = HashMap<String, String>()
         val used = HashSet<String>()
@@ -272,27 +360,121 @@ object HwtTheme {
             val t = target(stem, all, installed) ?: continue
             if (used.add(t)) targets[stem] = t
         }
+        fun iconPath(t: String): String {
+            val pkg = t.substringBefore('/')
+            val act = t.substringAfter('/', "")
+            return if (act.isEmpty()) "$pkg/icon.png" else "$pkg/${act}_icon.png"
+        }
         val written = HashSet<String>()
+        val paths = HashSet<String>()
+        // A layered icon without a picture of its own: its layers until both are read.
+        val pending = LinkedHashMap<String, Array<ByteArray?>>()
+        val clocks = LinkedHashMap<String, MutableMap<LibraryZip.ClockRole, ByteArray>>()
+        val special = LinkedHashMap<String, List<String>>()
+        val backs = ArrayList<ByteArray>()
+        var mask: ByteArray? = null
+        var border: ByteArray? = null
         ZipOutputStream(out).use { z ->
+            fun putOnce(path: String, bytes: ByteArray) {
+                if (paths.add(path)) put(z, path, bytes)
+            }
+            fun flat(stem: String, layers: Array<ByteArray?>) {
+                if (stem in written) return
+                val bytes = pictures?.flat(layers[0], layers[1]) ?: return
+                written += stem
+                putOnce(iconPath(targets.getValue(stem)), bytes)
+            }
+            walk(zip, budget, { n ->
+                if (fallbackOf(n) != null) return@walk true
+                stemOf(n)?.let { return@walk it in targets && it !in written }
+                // (A layered icon without a picture of its own needs [pictures] to make one: its layers are of no use without.)
+                layerOf(n)?.let { return@walk it.first in targets && (it.first in flats || pictures != null) }
+                dynamicOf(n)?.let { (_, file) -> return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND }
+                keywordOf(n) != null
+            }) { n, bytes ->
+                // (A clock's hand is a strip as tall as the clock, narrower than any picture a library takes: it is
+                // usable as the square it is put on, Pictures.square.)
+                val hand = dynamicOf(n)?.let { (_, file) -> CLOCK_PARTS[file] }.let { it != null && it != LibraryZip.ClockRole.BACKGROUND }
+                val size = ImageHeader.read(bytes.inputStream()) ?: return@walk
+                val range = LibraryZip.MIN_IMAGE_SIDE..LibraryZip.MAX_IMAGE_SIDE
+                if (!(if (hand) maxOf(size.first, size.second) in range else size.first in range && size.second in range)) return@walk
+                val part = fallbackOf(n)
+                if (part != null) {
+                    when (part) {
+                        "back" -> if (backs.size < LibraryZip.MAX_BACKS) backs += bytes
+                        "mask" -> if (mask == null) mask = bytes
+                        else -> if (border == null) border = bytes
+                    }
+                    return@walk
+                }
+                stemOf(n)?.let { stem ->
+                    // (The same picture the names' pass chose for each name: the first usable one.)
+                    written += stem
+                    putOnce(iconPath(targets.getValue(stem)), bytes)
+                    return@walk
+                }
+                layerOf(n)?.let { (stem, foreground) ->
+                    val (fg, bg) = LibraryZip.layerPaths(iconPath(targets.getValue(stem))) ?: return@walk
+                    putOnce(if (foreground) fg else bg, bytes)
+                    if (stem !in flats) {
+                        val layers = pending.getOrPut(stem) { arrayOfNulls(2) }
+                        layers[if (foreground) 0 else 1] = bytes
+                        if (layers[0] != null && layers[1] != null) {
+                            flat(stem, layers)
+                            pending.remove(stem)
+                        }
+                    }
+                    return@walk
+                }
+                dynamicOf(n)?.let { (pkg, file) ->
+                    val role = CLOCK_PARTS[file]
+                    if (role == null) LibraryZip.appExtraPath(pkg, "$CALENDAR_BACKGROUND.png")?.let { putOnce(it, bytes) }
+                    else if (pkg in clocks || clocks.size < MAX_CLOCKS) {
+                        val picture = if (role == LibraryZip.ClockRole.BACKGROUND) bytes else pictures?.square(bytes)
+                        picture?.let { clocks.getOrPut(pkg) { LinkedHashMap() }.putIfAbsent(role, it) }
+                    }
+                    return@walk
+                }
+                keywordOf(n)?.let { k ->
+                    if (k in special || special.size >= LibraryZip.MAX_SPECIAL) return@walk
+                    val path = "special/.${k.drop(1).lowercase()}_icon.png"
+                    putOnce(path, bytes)
+                    special[k] = listOf(path)
+                }
+            }
+            // A layered icon with one layer only: made of that one.
+            for ((stem, layers) in pending) flat(stem, layers)
+            // Clocks: the dial, then the hands as they stand at 12:00.
+            val clockData = LinkedHashMap<String, LibraryZip.Clock>()
+            for ((pkg, parts) in clocks) {
+                val roles = CLOCK_PARTS.values.filter { it in parts }
+                if (roles.none { it != LibraryZip.ClockRole.BACKGROUND }) continue
+                val files = roles.indices.map { LibraryZip.appExtraPath(pkg, "clock_${it + 1}.png") }
+                if (files.any { it == null }) continue
+                roles.forEachIndexed { i, r -> putOnce(files[i]!!, parts.getValue(r)) }
+                clockData[pkg] = LibraryZip.Clock(roles, emptyList(), 0, 0, 0)
+            }
+            // What it draws for apps it has no icon for (its back plates only with a border, as Huawei's launcher does).
+            val f = if (backs.isEmpty() && mask == null && border == null) null
+            else pictures?.fallback(if (border != null) backs else emptyList(), mask, border)
+            f?.backs?.take(LibraryZip.MAX_BACKS)?.forEachIndexed { i, b -> putOnce(".iconback_${i + 1}.png", b) }
+            f?.mask?.let { putOnce(".iconmask.png", it) }
+            f?.upon?.let { putOnce(".iconupon.png", it) }
+            if (special.isNotEmpty() || clockData.isNotEmpty()) {
+                putOnce(LibraryZip.PACK_DATA, LibraryZip.packDataJson(LibraryZip.PackData(special = special, clocks = clockData)).toByteArray())
+            }
             val info = LinkedHashMap<String, Any?>()
             info["format"] = LibraryZip.FORMAT
             val name = d.title.ifEmpty { d.titleCn }
             if (name.isNotEmpty()) info["name"] = name
             val author = d.author.ifEmpty { d.designer }
             if (author.isNotEmpty()) info["author"] = author
+            if (d.designer.isNotEmpty()) info["designer"] = d.designer
             if (d.brief.isNotEmpty()) info["description"] = d.brief
             if (d.version.isNotEmpty()) info["version"] = d.version
             if (d.titleCn.isNotEmpty() && d.titleCn != name) info["translations"] = mapOf("zh" to mapOf("name" to d.titleCn))
-            put(z, LibraryZip.INFO, Json.write(info).toByteArray())
-            // (The same picture [icons] chose for each name: the first usable one.)
-            walk(zip, budget, { it in targets && it !in written }) { stem, bytes ->
-                if (!ImageHeader.usable(bytes.inputStream())) return@walk
-                written += stem
-                val t = targets.getValue(stem)
-                val pkg = t.substringBefore('/')
-                val act = t.substringAfter('/', "")
-                put(z, if (act.isEmpty()) "$pkg/icon.png" else "$pkg/${act}_icon.png", bytes)
-            }
+            if (f != null && f.scale != 1f) info["fallback"] = mapOf("scale" to f.scale.toString().toDouble())
+            putOnce(LibraryZip.INFO, Json.write(info).toByteArray())
         }
         return Converted(written.size, stems.size - written.size)
     }
@@ -355,7 +537,7 @@ object HwtTheme {
         }
     }
 
-    /** What [rewrite] did to the icons: replaced (a picture the theme had for that app) and added. */
+    /** What [rewrite] did to the icons: replaced (a picture the theme had for that app) and added (layers not counted). */
     class Rewritten(val replaced: Int, val added: Int)
 
     /** Most entries a theme's top level may have (a real one has a few dozen). */
@@ -365,8 +547,11 @@ object HwtTheme {
      * Theme [source] written to [out] with other icons, everything else as it was: every entry in its order (the
      * description, wallpapers, lock screen, fonts, previews, other modules), and in the icons module its own files
      * (masks, backgrounds, icons [replace] has nothing for), except that each icon [replace] gives a picture for (by its
-     * name there without the extension) is that picture under the same name. Then the icons [extra] puts are added
-     * (putting says whether it went in: not for a name the module has). A module that is a folder ("icons/…") stays a
+     * name there without the extension) is that picture under the same name, and the layers of the icons [replaces]
+     * says are written, here or added (EMUI 11's "<name>/foreground.png", which the launcher would show instead), are
+     * left out. Then the icons
+     * [extra] puts are added (putting says whether it went in: not for a name the module has; layers of a replaced icon
+     * among them). A module that is a folder ("icons/…") stays a
      * folder; a theme without a module gets one. More than [budget] bytes read from [source] refuse it
      * ([TooLargeException]); names leaving the archive refuse it too ([Safe.UnsafeZipException]).
      */
@@ -375,6 +560,7 @@ object HwtTheme {
         out: OutputStream,
         budget: Long,
         replace: (String) -> ByteArray?,
+        replaces: (String) -> Boolean = { false },
         extra: ((String, ByteArray) -> Boolean) -> Unit,
     ): Rewritten {
         var read = 0L
@@ -426,6 +612,10 @@ object HwtTheme {
                             val ie = (try { zin.nextEntry } catch (x: ZipException) { throw Safe.zipError(x) }) ?: break
                             if (Safe.escapes(ie.name)) throw Safe.UnsafeZipException()
                             if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
+                            if (!ie.isDirectory && layerOf(ie.name)?.first?.let(replaces) == true) {
+                                copy(zin, null)
+                                continue
+                            }
                             if (!innerNames.add(ie.name)) continue
                             inner.putNextEntry(ZipEntry(ie.name))
                             if (!ie.isDirectory) {
@@ -450,7 +640,7 @@ object HwtTheme {
                             inner.putNextEntry(ZipEntry(n))
                             inner.write(png)
                             inner.closeEntry()
-                            added++
+                            if (stemOf(n) != null) added++
                             true
                         }
                     }
@@ -460,6 +650,11 @@ object HwtTheme {
                     continue
                 }
                 val inFolder = folder && name.replace('\\', '/').startsWith("$ICONS/")
+                if (inFolder && layerOf(name.replace('\\', '/').removePrefix("$ICONS/"))?.first?.let(replaces) == true) {
+                    // (Its name free again for the library's layer of that icon.)
+                    names.remove(name)
+                    continue
+                }
                 val stem = if (inFolder) stemOf(name.replace('\\', '/').removePrefix("$ICONS/")) else null
                 val picture = stem?.let(replace)
                 if (stem != null) present += stem
@@ -481,7 +676,7 @@ object HwtTheme {
                             entry("$ICONS/$n", compress = false)
                             z.write(png)
                             z.closeEntry()
-                            added++
+                            if (stemOf(n) != null) added++
                             true
                         }
                     }
@@ -496,7 +691,7 @@ object HwtTheme {
                         innerNames.add(n).also {
                             if (it) {
                                 deflated(inner, n, png)
-                                added++
+                                if (stemOf(n) != null) added++
                             }
                         }
                     }

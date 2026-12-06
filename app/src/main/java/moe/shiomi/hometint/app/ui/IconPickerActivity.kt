@@ -370,17 +370,27 @@ class IconPickerActivity : ComposeActivity() {
                     val key = ri.activityInfo.packageName + "/" + ri.activityInfo.name
                     return labels.getOrPut(key) { ri.loadLabel(pm).toString() }
                 }
-                val cells = runCatching { IconPacks.items(ctx, pkg) }.getOrElse { emptyList() }.map { item ->
+                fun picture(drawable: String) = IconPacks.drawable(ctx, pkg, drawable)?.let { d ->
+                    createBitmap(size, size).also { b ->
+                        d.setBounds(0, 0, size, size)
+                        d.draw(Canvas(b))
+                    }
+                }
+                val items = runCatching { IconPacks.items(ctx, pkg) }.getOrElse { emptyList() }
+                val cells = items.mapTo(ArrayList()) { item ->
                     val label = appLabel(item) ?: item.drawable
                     Cell("pack:$pkg:${item.drawable}", label, cn != null && IconPacks.matches(item, cn.packageName, cn.className),
                         Intent().putExtra(EXTRA_PACK, pkg).putExtra(EXTRA_DRAWABLE, item.drawable), terms = label + " " + item.drawable) {
-                        IconPacks.drawable(ctx, pkg, item.drawable)?.let { d ->
-                            createBitmap(size, size).also { b ->
-                                d.setBounds(0, 0, size, size)
-                                d.draw(Canvas(b))
-                            }
-                        }
+                        picture(item.drawable)
                     }
+                }
+                // Then the icons the pack lists to pick by hand (drawable.xml) that it names for no app.
+                val listed = items.mapTo(HashSet()) { it.drawable }
+                for (p in IconPacks.pickable(ctx, pkg)) {
+                    if (!listed.add(p.drawable)) continue
+                    val label = p.name ?: p.drawable
+                    cells += Cell("pack:$pkg:${p.drawable}", label, false, Intent().putExtra(EXTRA_PACK, pkg).putExtra(EXTRA_DRAWABLE, p.drawable),
+                        terms = label + " " + p.drawable + " " + p.category) { picture(p.drawable) }
                 }
                 Groups(packs.map { it.pkg to it.label }, cells)
             }

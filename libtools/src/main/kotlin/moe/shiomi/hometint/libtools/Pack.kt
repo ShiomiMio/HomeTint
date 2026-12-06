@@ -106,19 +106,39 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         val candidates = pictures.filter { p -> Dedupe.appOf(p).let { it == null || it !in existing } }
         val added = if (o.aliases) Dedupe.aliases(candidates, fixed = existing.values.toSet()) else emptyMap()
         val keptPaths = Dedupe.kept(pictures, added).mapTo(HashSet()) { it.path }
-        // (An icon pack's calendars and fallback, §2.4: always their own files.)
-        val written = placed.filter { it.kind == LibraryZip.Kind.COVER || it.kind == LibraryZip.Kind.DAY || it.kind == LibraryZip.Kind.FALLBACK || it.path in keptPaths }
+        // (What it keeps of an icon pack, §2.4, §2.7–§2.9: always their own files.)
+        val written = placed.filter { it.kind == LibraryZip.Kind.COVER || it.kind.extra || it.path in keptPaths }
             .sortedWith(compareBy({ it.kind != LibraryZip.Kind.COVER }, { it.path }))
         // The entry points file (§2.5) as it is read: its valid entries, compact.
         val entryPoints = lib.entryPoints?.takeIf { lib.described && it.size <= LibraryZip.MAX_ENTRY_POINTS_BYTES }
             ?.let { LibraryZip.entryPoints(it.read()) }?.takeIf { it.isNotEmpty() }
+        // The pack data file (§2.10) as it is read, its icons' paths following the icons (a path moved above, or an
+        // app's picture now an alias's: the path of the same picture that stays).
+        val packData = lib.packData?.takeIf { lib.described && it.size <= LibraryZip.MAX_PACK_DATA_BYTES }
+            ?.let { LibraryZip.packData(it.read()) }?.let { d ->
+                val moves = outs.indices.associate { outs[it].path to placed[it].path }
+                val keptBy = HashMap<String, String>()
+                for (p in placed) if (p.path in keptPaths) keptBy.putIfAbsent("${p.kind}|${p.key}", p.path)
+                val byPath = placed.associateBy { it.path }
+                fun path(p: String): String? {
+                    val now = moves[p] ?: return null
+                    if (now in keptPaths) return now
+                    val out = byPath[now] ?: return null
+                    return keptBy["${out.kind}|${out.key}"]
+                }
+                LibraryZip.PackData(
+                    d.categories.map { (t, ps) -> t to ps.mapNotNull(::path).distinct() }.filter { it.second.isNotEmpty() },
+                    d.special.mapValues { (_, ps) -> ps.mapNotNull(::path).distinct() }.filterValues { it.isNotEmpty() },
+                    d.clocks,
+                )
+            }?.takeIf { !it.isEmpty }
 
         val info = infoJson(existing + added)
         if (o.out.exists() && !o.force) throw UserError(Msg.t("${o.out} exists (use --force to replace it)", "${o.out} 已存在（加 --force 覆盖）"))
         o.out.absoluteFile.parentFile?.mkdirs()
         val tmp = File(o.out.absolutePath + ".part")
         try {
-            write(tmp, info, written, entryPoints)
+            write(tmp, info, written, entryPoints, packData)
         } catch (e: Exception) {
             tmp.delete()
             throw e
@@ -140,7 +160,7 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         return Result(inputBytes, o.out.length(), written.size, added.size, reshaped, resized, webp, moved, legacyIcons, skipped)
     }
 
-    private fun write(tmp: File, info: ByteArray, written: List<Out>, entryPoints: Map<String, List<String>>?) {
+    private fun write(tmp: File, info: ByteArray, written: List<Out>, entryPoints: Map<String, List<String>>?, packData: LibraryZip.PackData?) {
         ZipOutputStream(BufferedOutputStream(tmp.outputStream())).use { z ->
             z.setLevel(Deflater.BEST_COMPRESSION)
             z.putNextEntry(ZipEntry(LibraryZip.INFO))
@@ -149,6 +169,11 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             if (entryPoints != null) {
                 z.putNextEntry(ZipEntry(LibraryZip.ENTRY_POINTS))
                 z.write(LibraryZip.entryPointsJson(entryPoints).toByteArray())
+                z.closeEntry()
+            }
+            if (packData != null) {
+                z.putNextEntry(ZipEntry(LibraryZip.PACK_DATA))
+                z.write(LibraryZip.packDataJson(packData).toByteArray())
                 z.closeEntry()
             }
             // (A PNG deflated again gains nothing: stored as it is.)
@@ -183,14 +208,14 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         var reshaped = false
         var resized = false
         if (!o.lossless) when (img.kind) {
-            LibraryZip.Kind.MONO -> if (p.square && p.hasTransparency()) {
+            LibraryZip.Kind.MONO, LibraryZip.Kind.MONO_DAY, LibraryZip.Kind.MONO_CLOCK -> if (p.square && p.hasTransparency()) {
                 // (Opaque or not square: HomeTint generates a shape from the picture, so it stays as drawn.)
                 // (Counted when a visible pixel wasn't white: colours under full transparency were never seen.)
                 if (p.argb.any { (it ushr 24) != 0 && (it and 0xffffff) != 0xffffff }) reshaped = true
                 p = Pictures.shapeOnly(p)
                 if (p.width > Pictures.MONO_MAX) { p = Pictures.fit(p, Pictures.MONO_MAX); resized = true }
             }
-            LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY -> if (!p.square || p.width > Pictures.COLOR_MAX) {
+            LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND -> if (!p.square || p.width > Pictures.COLOR_MAX) {
                 p = Pictures.fit(p, minOf(Pictures.COLOR_MAX, maxOf(p.width, p.height)))
                 resized = true
             }
@@ -250,8 +275,8 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         val byPath = placed.associateBy { it.path }
         for (out in placed) {
             if (out.kind == LibraryZip.Kind.COVER) continue
-            // (Calendars and the fallback by their paths: written as they are.)
-            if (out.kind == LibraryZip.Kind.DAY || out.kind == LibraryZip.Kind.FALLBACK) { add(want, out.path, out.kind, out.key); continue }
+            // (What it keeps of an icon pack by its paths: written as it is.)
+            if (out.kind.extra) { add(want, out.path, out.kind, out.key); continue }
             val app = LibraryZip.appOf(LibraryZip.Item(out.path, out.path, out.kind)) ?: continue
             add(want, app, out.kind, out.key)
         }
@@ -266,7 +291,7 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             fun key(item: LibraryZip.Item) = bytes.getOrPut(item.raw) { Pictures.sha256(z.getInputStream(z.getEntry(item.raw)).use { it.readBytes() }) }
             for (item in scan.items) {
                 if (item.kind == LibraryZip.Kind.COVER) continue
-                if (item.kind == LibraryZip.Kind.DAY || item.kind == LibraryZip.Kind.FALLBACK) { add(got, item.path, item.kind, key(item)); continue }
+                if (item.kind.extra) { add(got, item.path, item.kind, key(item)); continue }
                 val app = LibraryZip.appOf(item) ?: continue
                 add(got, app, item.kind, key(item))
             }

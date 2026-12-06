@@ -8,9 +8,9 @@ import java.nio.ByteOrder
 /**
  * resources.arsc for one package, laid out as aapt2 writes it: table header, UTF-8 value pool, then the package with
  * its UTF-16 type pool, UTF-8 key pool and, per type, a typeSpec chunk followed by one dense type chunk per
- * configuration. New values are simple ones (no styles, arrays or plurals).
+ * configuration. New values are simple ones, or arrays of them ([array]); no styles or plurals.
  *
- * A new table ([ResTable] constructor) has fixed type ids from [TYPES] (drawable = 1 … integer = 8, whether used or
+ * A new table ([ResTable] constructor) has fixed type ids from [TYPES] (drawable = 1 … array = 9, whether used or
  * not); entries are numbered in the order they are first named, through [id] or a value, so [id] can be called before
  * the value is set (for example to reference a resource from binary XML) and the same calls always give the same ids.
  *
@@ -37,8 +37,11 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
         val oldConfigs = ArrayList<ByteArray>() // 64-byte configurations the loaded table has a value for
     }
 
-    /** Either a string (into the value pool) or a typed value. */
-    private class Value(val string: String?, val value: ResValue?)
+    /** A string (into the value pool), a typed value, or an array of typed values ([items]). */
+    private class Value(val string: String?, val value: ResValue?, val items: List<ResValue>? = null) {
+        /** Its entry's bytes: ResTable_entry and Res_value, or ResTable_map_entry and a ResTable_map per item. */
+        val size: Int get() = if (items == null) ENTRY_SIZE else MAP_ENTRY_SIZE + MAP_SIZE * items.size
+    }
 
     private class Parsed(
         val valuePool: StringPool, val typePool: StringPool, val keyPool: StringPool, val header: ByteArray,
@@ -104,6 +107,15 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
     fun value(type: String, name: String, value: ResValue, config: ResConfig = ResConfig.DEFAULT): Int =
         put(type, name, config, Value(null, value))
 
+    /**
+     * An `<array>` of typed values ([items], for example references to drawables), as aapt2 writes one: a map entry
+     * whose items are named ATTR_MIN + their index. Resources.obtainTypedArray reads it in this order.
+     */
+    fun array(name: String, items: List<ResValue>, config: ResConfig = ResConfig.DEFAULT): Int {
+        require(items.isNotEmpty() && items.size <= MAX_ARRAY) { "array $name: ${items.size} items" }
+        return put("array", name, config, Value(null, null, items))
+    }
+
     /** `type/name` of one of this table's own ids (a loaded table's too), or null for any other id. */
     fun name(id: Int): String? {
         if (id ushr 24 != packageId) return null
@@ -114,15 +126,18 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
 
     /**
      * A value added to this table, not one a loaded table had: a file ([isFile], [string] is its path in the APK), a
-     * string ([string]) or a typed [value].
+     * string ([string]), a typed [value] or an array of typed values ([items]).
      */
-    class Added(val type: String, val name: String, val config: ResConfig, val string: String?, val value: ResValue?) {
+    class Added(
+        val type: String, val name: String, val config: ResConfig, val string: String?, val value: ResValue?,
+        val items: List<ResValue>? = null,
+    ) {
         val isFile: Boolean get() = type in FILE_TYPES && string != null
     }
 
     /** Every value added here: by type id, then entry id, then in the order its configurations were added. */
     fun added(): List<Added> = types.flatMap { t ->
-        t.entries.filterNotNull().flatMap { e -> e.values.map { (c, v) -> Added(t.name, e.name, c, v.string, v.value) } }
+        t.entries.filterNotNull().flatMap { e -> e.values.map { (c, v) -> Added(t.name, e.name, c, v.string, v.value, v.items) } }
     }
 
     fun build(): ByteArray {
@@ -188,9 +203,10 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
                 check(size - typeStart == TYPE_HEADER)
                 var offset = 0
                 for (e in t.entries) {
-                    if (e != null && config in e.values) {
+                    val v = e?.values?.get(config)
+                    if (v != null) {
                         u32(offset)
-                        offset += ENTRY_SIZE
+                        offset += v.size
                     } else {
                         u32(NO_ENTRY)
                     }
@@ -198,6 +214,12 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
                 for (e in t.entries) {
                     if (e == null) continue
                     val v = e.values[config] ?: continue
+                    if (v.items != null) {
+                        // ResTable_map_entry: size, flags (complex), key, parent (none), count; then name + Res_value each.
+                        u16(MAP_ENTRY_SIZE).u16(FLAG_COMPLEX).u32(e.key).u32(0).u32(v.items.size)
+                        v.items.forEachIndexed { i, item -> u32(ATTR_MIN + i).u16(8).u8(0).u8(item.dataType).u32(item.data) }
+                        continue
+                    }
                     u16(8).u16(0).u32(e.key) // ResTable_entry: size, flags, key
                     if (v.string != null) {
                         u16(8).u8(0).u8(ResValue.TYPE_STRING).u32(valuePool.add(v.string))
@@ -264,14 +286,21 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
          */
         const val MAX_ENTRIES = 0xFFFF
 
-        /** Types of a new table in type-id order: drawable = 0x01, mipmap = 0x02 … integer = 0x08. */
-        val TYPES = listOf("drawable", "mipmap", "xml", "string", "color", "bool", "raw", "integer")
+        /** Types of a new table in type-id order: drawable = 0x01, mipmap = 0x02 … integer = 0x08, array = 0x09. */
+        val TYPES = listOf("drawable", "mipmap", "xml", "string", "color", "bool", "raw", "integer", "array")
+
+        /** Items an [array] holds at most. */
+        const val MAX_ARRAY = 1024
 
         private val FILE_TYPES = setOf("drawable", "mipmap", "xml", "raw", "color")
         private val NAME = Regex("^[A-Za-z_][A-Za-z0-9_.]*$")
         private const val PACKAGE_HEADER = 288 // ResTable_package with typeIdOffset
         private const val TYPE_HEADER = 20 + ResConfig.SIZE // ResTable_type
         private const val ENTRY_SIZE = 16 // ResTable_entry + Res_value
+        private const val MAP_ENTRY_SIZE = 16 // ResTable_map_entry
+        private const val MAP_SIZE = 12 // ResTable_map: name + Res_value
+        private const val FLAG_COMPLEX = 0x0001
+        private const val ATTR_MIN = 0x01000001 // ResTable_map::ATTR_MIN, the name of an array's first item
         private const val NO_ENTRY = -1
         private const val FLAG_SPARSE = 0x01
         private const val FLAG_OFFSET16 = 0x02

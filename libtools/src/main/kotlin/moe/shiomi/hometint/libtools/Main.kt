@@ -164,9 +164,15 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         out.println("  " + t("${n(c.apps().size, "app")}: ${c.monoByApp.size} with a Monet icon, ${c.colorByApp.size} with a colour icon", "覆盖 ${c.apps().size} 个应用：${c.monoByApp.size} 个有莫奈图标，${c.colorByApp.size} 个有彩色图标"))
         if (info.aliases.isNotEmpty()) out.println("  " + t("${n(info.aliases.size, "alias", "aliases")}, adding ${n(c.aliasAdded, "icon")}", "${info.aliases.size} 条别名，共添加 ${c.aliasAdded} 个图标"))
         if (c.extraIcons > 0) out.println("  " + t("${n(c.extraIcons, "more Monet icon")} to pick by hand", "另有 ${c.extraIcons} 个可手动选用的莫奈图标"))
-        if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0) {
+        if (c.extraColorIcons > 0) out.println("  " + t("${n(c.extraColorIcons, "more colour icon")} to pick by hand", "另有 ${c.extraColorIcons} 个可手动选用的彩色图标"))
+        if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0 || c.layered > 0 || c.clocks > 0 || c.dateBackgrounds > 0 || c.categories > 0 || c.special > 0) {
             val parts = ArrayList<String>()
             if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历")
+            if (c.dateBackgrounds > 0) parts += t(n(c.dateBackgrounds, "calendar background"), "${c.dateBackgrounds} 个日历底图")
+            if (c.clocks > 0) parts += t(n(c.clocks, "clock"), "${c.clocks} 个时钟")
+            if (c.layered > 0) parts += t(n(c.layered, "adaptive icon"), "${c.layered} 个分层图标")
+            if (c.categories > 0) parts += t(n(c.categories, "category", "categories"), "${c.categories} 个分类")
+            if (c.special > 0) parts += t(n(c.special, "launcher keyword"), "${c.special} 个启动器关键字")
             if (c.fallbackPictures > 0) parts += t("fallback (${n(c.fallbackPictures, "picture")})", "后备样式（${c.fallbackPictures} 张图片）")
             if (c.entryPoints > 0) parts += t(n(c.entryPoints, "entry point"), "${c.entryPoints} 个入口")
             out.println("  " + t("For icon packs made from it: ", "用于由它制作的图标包：") + parts.joinToString(t(", ", "，")))
@@ -210,10 +216,12 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         )
         m["stats"] = linkedMapOf(
             "apps" to c.apps().size, "monetApps" to c.monoByApp.size, "colorApps" to c.colorByApp.size,
-            "extraMonetIcons" to c.extraIcons, "aliases" to info.aliases.size, "aliasIcons" to c.aliasAdded,
+            "extraMonetIcons" to c.extraIcons, "extraColorIcons" to c.extraColorIcons, "aliases" to info.aliases.size, "aliasIcons" to c.aliasAdded,
             "images" to c.usableImages, "imageBytes" to c.imageBytes, "zipBytes" to if (lib.isZip) lib.source.length() else null,
             "cover" to c.cover, "dedupableApps" to c.dedupable, "oversizedImages" to c.oversized,
             "calendars" to c.calendars, "fallbackPictures" to c.fallbackPictures, "entryPoints" to c.entryPoints,
+            "layeredIcons" to c.layered, "clocks" to c.clocks, "calendarBackgrounds" to c.dateBackgrounds,
+            "categories" to c.categories, "launcherKeywords" to c.special,
         )
         m["findings"] = c.findings.map { linkedMapOf("level" to it.level.name.lowercase(), "code" to it.code, "path" to it.path, "message" to it.message) }
         if (list) m["apps"] = c.apps().sorted()

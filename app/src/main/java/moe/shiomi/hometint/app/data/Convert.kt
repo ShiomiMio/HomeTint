@@ -3,9 +3,6 @@
 package moe.shiomi.hometint.app.data
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -18,10 +15,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.graphics.createBitmap
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,8 +27,8 @@ import moe.shiomi.hometint.format.LibraryZip
 
 /**
  * Converting a file without installing anything: an icon pack's APK into a Huawei / Honor theme, and a theme into an
- * icon pack's APK, each with the icons for the apps on this phone (as every icon pack HomeTint makes). The APK is only
- * read: its resources, through the system; none of its code runs. One conversion at a time, outside the page (a
+ * icon pack's APK, each through a library made of it (so with everything of the one the other can say, as a library
+ * has it). The APK is only read: its resources, through the system; none of its code runs. One conversion at a time, outside the page (a
  * rotation doesn't stop it).
  */
 object Convert {
@@ -218,47 +215,40 @@ object Convert {
     }
 
     /**
-     * The icon pack in APK [apk] written to [out] as a theme of its own: the pack's icon for each app on this phone it
-     * has one for, [HwtTheme.ICON_SIDE] a side; named, credited and versioned as the pack says. Returns the icons
-     * written; [Libraries.NoIconsException] when it has none for an app here.
+     * The icon pack in APK [apk] written to [out] as a theme of its own: made into a library first, as converting it
+     * does (LibraryMaker.createFromPack: every colour icon it has, not only for the apps on this phone, and what else it
+     * has that a theme can say, HwtExport), named, credited and versioned as the pack says. Nothing is installed and no
+     * library is added: the icons are HomeTint's files only while the theme is made. Returns the icons written;
+     * [Libraries.NoIconsException] when it has none for an app.
      */
     @WorkerThread
     fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Int) -> Unit = {}): Int {
         val a = IconPacks.archive(ctx, apk) ?: throw UnknownException()
-        // (Its icon for each app as launchers pick it: the entry point's own, else one for the package.)
-        val index = IconPacks.Index(IconPacks.items(a.res, a.pkg))
-        val chosen = LinkedHashMap<String, IconPacks.Item>()
-        for (e in Apps.load(ctx)) {
-            val item = index.item(e.pkg, e.component.className) ?: continue
-            chosen.putIfAbsent(Apps.targetOf(e), item)
+        return IconPacks.reading(a) {
+            Store.holdingFiles {
+                val info = LibraryMaker.NewLibrary(a.name, a.author, a.description, a.version)
+                val made = LibraryMaker.createFromPack(ctx, info, LibraryMaker.Content.COLOR, LibraryMaker.PackOptions(a.pkg, whole = true),
+                    Apps.load(ctx), progress)
+                val lib = made.entry("convert", null)
+                // (A pack that names no author: HomeTint, which made the theme, as for a library's theme (HwtExport.write).)
+                val author = lib.author.ifEmpty { "HomeTint" }
+                val description = HwtTheme.Description(
+                    title = lib.name,
+                    titleCn = lib.title(Locale.SIMPLIFIED_CHINESE),
+                    author = author,
+                    designer = lib.designer.ifEmpty { author },
+                    version = HwtTheme.version(lib.version),
+                    brief = lib.description,
+                )
+                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out)
+            }
         }
-        if (chosen.isEmpty()) throw Libraries.NoIconsException()
-        // (A pack that names no author: HomeTint, which made the theme, as for a library's theme (HwtExport.write).)
-        val author = a.author.ifEmpty { "HomeTint" }
-        val description = HwtTheme.Description(
-            title = a.name,
-            titleCn = a.name,
-            author = author,
-            designer = author,
-            version = HwtTheme.version(a.version),
-            brief = a.description,
-        )
-        val icons = chosen.asSequence().map { (target, item) -> target to { IconPacks.drawable(a.res, a.pkg, item.drawable)?.let(::draw) } }
-        return HwtExport.writeTheme(ctx, description, icons, out, progress)
     }
 
-    private fun draw(d: Drawable): Bitmap? = runCatching {
-        val side = HwtTheme.ICON_SIDE
-        createBitmap(side, side).also { b ->
-            d.setBounds(0, 0, side, side)
-            d.draw(Canvas(b))
-        }
-    }.getOrNull()
-
     /**
-     * Theme [s] made into an icon pack's APK, in the cache (the caller deletes its folder), with the icons it holds:
-     * the theme's icons for the apps on this phone as colour icons, named and credited as the theme says, signed with
-     * this phone's pack key. Nothing is installed and no library is added: the icons are HomeTint's files only while
+     * Theme [s] made into an icon pack's APK, in the cache (the caller deletes its folder), as a library of it has it:
+     * its icons as colour icons, with its look for apps without an icon, adaptive layers, clocks and icons for
+     * launchers' keywords; named and credited as the theme says, signed with this phone's pack key. Nothing is installed and no library is added: the icons are HomeTint's files only while
      * the pack is made (then cleaned up with the rest nothing refers to).
      */
     @WorkerThread
@@ -269,6 +259,8 @@ object Convert {
                 val made = Libraries.iconsOf(ctx, inspection, progress)
                 val id = Libraries.newId()
                 Store.writeLibrary(id, made.icons)
+                // (What the theme has beyond its icons: its look for other apps, layers, clocks, keywords.)
+                Store.writePackExtras(id, made.extras)
                 try {
                     val lib = made.entry(id, null).copy(enabled = true)
                     val r = IconPackExport.Record(

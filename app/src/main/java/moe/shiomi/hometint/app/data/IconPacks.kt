@@ -28,6 +28,7 @@ import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Rules
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
 
 /** Icon packs (ADW / Nova format), installed or in an APK file: appfilter.xml maps components to drawables. */
@@ -46,6 +47,12 @@ object IconPacks {
         Intent(Intent.ACTION_MAIN).addCategory("com.teslacoilsw.launcher.THEME"),
         // Themed-icon sources (Lawnchair's filter; Lawnicons answers it, as some packs that only map glyphs do).
         Intent("app.lawnchair.icons.THEMED_ICON"),
+        // Older launchers' and dashboards' filters some packs declare alone.
+        Intent("org.adw.launcher.icons.ACTION_PICK_ICON"),
+        Intent("com.fede.launcher.THEME_ICONPACK"),
+        Intent("net.oneplus.launcher.icons.ACTION_PICK_ICON"),
+        Intent("ginlemon.smartlauncher.THEMES"),
+        Intent("ch.deletescape.lawnchair.ICONPACK"),
     )
 
     @WorkerThread
@@ -78,6 +85,8 @@ object IconPacks {
         val homepage: String?,
         val license: String,
         val mono: Boolean,
+        /** Made by HomeTint: its Monet icons are exactly those it has glyphs for (themed-icon map, monochrome layers). */
+        val hometint: Boolean = false,
     )
 
     private class Known(val author: String?, val license: String, val homepage: String)
@@ -106,6 +115,11 @@ object IconPacks {
         val pkg = pi.packageName
         fun string(vararg names: String): String? = string(res, pkg, *names)
         val known = KNOWN[pkg]
+        // (HomeTint's packs say what they are: a colour pack's themed-icon map is beside colour drawables.)
+        val hometint = string("hometint_made_with") != null
+        val monet = if (!hometint) null else runCatching {
+            res.getIdentifier("hometint_monet", "bool", pkg).takeIf { it != 0 }?.let(res::getBoolean)
+        }.getOrNull()
         return Meta(
             name = Safe.text(runCatching { ai?.loadLabel(pm)?.toString() }.getOrNull(), LibraryRef.NAME_MAX),
             version = Safe.text(pi.versionName, LibraryRef.VERSION_MAX),
@@ -115,7 +129,8 @@ object IconPacks {
             description = Safe.text(string("theme_description"), LibraryRef.DESCRIPTION_MAX, multiline = true),
             homepage = Safe.https(string("authorLink", "developer_link")) ?: known?.homepage,
             license = known?.license.orEmpty(),
-            mono = known != null || res.getIdentifier(THEMED_MAP, "xml", pkg) != 0,
+            mono = monet ?: (known != null || res.getIdentifier(THEMED_MAP, "xml", pkg) != 0),
+            hometint = hometint,
         )
     }
 
@@ -130,7 +145,7 @@ object IconPacks {
      * An icon pack in APK file [file], read as it is without installing it: nothing of it runs, only its resources are
      * read ([res]); [meta] as for an installed pack, its name the package when it has no label.
      */
-    class Archive(val pkg: String, val meta: Meta, val res: Resources, val file: File) {
+    class Archive(val pkg: String, val meta: Meta, val res: Resources, val file: File, val icon: Int = 0) {
         val name get() = meta.name.ifEmpty { pkg }
         val version get() = meta.version
         val author get() = meta.author
@@ -175,7 +190,7 @@ object IconPacks {
         ai.publicSourceDir = apk.path
         val res = pm.getResourcesForApplication(ai)
         if (!Safe.isPackage(pi.packageName)) return@runCatching null
-        Archive(pi.packageName, metaOf(pm, pi, ai, res), res, apk)
+        Archive(pi.packageName, metaOf(pm, pi, ai, res), res, apk, ai.icon)
     }.getOrNull()
 
     // ---- packs opened from APK files -------------------------------------------------------------------------------
@@ -236,14 +251,53 @@ object IconPacks {
         if (opened.remove(a.pkg, a)) a.file.delete()
     }
 
+    /**
+     * [block] run with pack [a] read from its file as if installed, as [open] does but for this while only (Convert):
+     * what was read for its package before is read again afterwards.
+     */
+    fun <T> reading(a: Archive, block: () -> T): T {
+        val before = opened.put(a.pkg, a)
+        try {
+            return block()
+        } finally {
+            if (before != null) opened.replace(a.pkg, a, before) else opened.remove(a.pkg, a)
+        }
+    }
+
     /** Pack [pkg]'s resources: the file it was opened from, else the installed app's. */
     private fun resources(ctx: Context, pkg: String): Resources = opened[pkg]?.res ?: ctx.packageManager.getResourcesForApplication(pkg)
 
     /** The themed-icon map (Android 12's Pixel format, which Lawnicons ships): package -> monochrome drawable. */
     private const val THEMED_MAP = "grayscale_icon_map"
 
-    /** One entry of a pack's themed-icon map: [drawable] is a resource id in the pack. */
-    data class Themed(val pkg: String, val drawable: Int, val name: String?)
+    /**
+     * One entry of a pack's themed-icon map: [drawable] is a resource id in the pack; [component], when given, the full
+     * class name of the one entry point it is for (as HomeTint writes for a package with several), else the package's.
+     */
+    data class Themed(
+        val pkg: String, val drawable: Int, val name: String?, val component: String? = null,
+        /** A calendar's glyphs, day 1 to 31 (the map names an array of 31 drawables instead of one). */
+        val days: List<Int> = emptyList(),
+        /** A clock's glyph whose layers turn (the map names an array saying which). */
+        val clock: ClockTag? = null,
+    ) {
+        /** What it is for: "<package>" or "<package>/<class>". */
+        val target: String get() = component?.let { "$pkg/$it" } ?: pkg
+    }
+
+    /**
+     * Themed-icon map entries [list] by target, as they count: the first entry for one, a glyph before a calendar's
+     * glyphs for each day (Launcher3's array, which count for the days; HomeTint writes the array first).
+     */
+    fun themedByTarget(list: List<Themed>): Map<String, Themed> =
+        (list.filter { it.days.isEmpty() } + list.filter { it.days.isNotEmpty() }).reversed().associateBy { it.target }
+
+    /**
+     * A clock icon's layers that turn with the time (`<dynamic-clock>` in the icon map, or a themed-icon map's clock
+     * array): the drawable, the indices of its hour, minute and second layers (-1: none) in its layer list (an adaptive
+     * icon's foreground), and the time it shows as drawn.
+     */
+    data class ClockTag(val drawable: String, val hourIndex: Int, val minuteIndex: Int, val secondIndex: Int, val hour: Int, val minute: Int, val second: Int)
 
     @SuppressLint("DiscouragedApi")
     @WorkerThread
@@ -258,13 +312,46 @@ object IconPacks {
                 if (ev == XmlPullParser.START_TAG && p.name == "icon") {
                     val app = p.getAttributeValue(null, "package")
                     val d = p.getAttributeResourceValue(null, "drawable", 0)
-                    if (d != 0 && Safe.isPackage(app)) out += Themed(app, d, p.getAttributeValue(null, "name")?.let { Safe.text(it, 120) })
+                    if (d != 0 && Safe.isPackage(app)) {
+                        // (".Main" made full; one that isn't a class name: the package's.)
+                        val c = p.getAttributeValue(null, "component")?.trim()?.takeIf { it.isNotEmpty() }
+                            ?.let { if (it.startsWith(".")) app + it else it }?.takeIf { Safe.target("$app/$it") == "$app/$it" }
+                        val name = p.getAttributeValue(null, "name")?.let { Safe.text(it, 120) }
+                        if (runCatching { res.getResourceTypeName(d) }.getOrNull() == "array") themedArray(res, d)?.let { (first, days, clock) ->
+                            out += Themed(app, first, name, c, days, clock)
+                        } else out += Themed(app, d, name, c)
+                    }
                 }
                 ev = p.next()
             }
         }
         out
     }.getOrElse { emptyList() }
+
+    /**
+     * A themed-icon map's array ([id]): 31 drawables, a calendar's glyphs for each day; or a clock's (Launcher3's
+     * LEVEL_PER_TICK_ICON_ROUND, its drawable and HOUR_LAYER_INDEX, MINUTE_LAYER_INDEX, SECOND_LAYER_INDEX,
+     * DEFAULT_HOUR… as name-value pairs, each name after a package, "com.android.launcher3." in Launcher3). The first
+     * drawable, the days and the clock; null for anything else.
+     */
+    private fun themedArray(res: Resources, id: Int): Triple<Int, List<Int>, ClockTag?>? = runCatching {
+        val a = res.obtainTypedArray(id)
+        try {
+            val n = minOf(a.length(), 64)
+            val drawables = (0 until n).map { a.getResourceId(it, 0) }.filter { it != 0 && runCatching { res.getResourceTypeName(it) }.getOrNull() == "drawable" }
+            if (drawables.size == LibraryZip.DAYS && n == LibraryZip.DAYS) return@runCatching Triple(drawables[0], drawables, null)
+            val d = drawables.firstOrNull() ?: return@runCatching null
+            // (Names as Launcher3 reads them, its package before them: "com.android.launcher3.HOUR_LAYER_INDEX".)
+            val values = HashMap<String, Int>()
+            for (i in 0 until n - 1) a.getString(i)?.let { k -> a.getString(i + 1)?.trim()?.toIntOrNull()?.let { values[k.trim().substringAfterLast('.')] = it } }
+            val name = runCatching { res.getResourceEntryName(d) }.getOrNull() ?: return@runCatching null
+            val clock = ClockTag(name, values["HOUR_LAYER_INDEX"] ?: -1, values["MINUTE_LAYER_INDEX"] ?: -1, values["SECOND_LAYER_INDEX"] ?: -1,
+                values["DEFAULT_HOUR"] ?: 0, values["DEFAULT_MINUTE"] ?: 0, values["DEFAULT_SECOND"] ?: 0)
+            Triple(d, emptyList(), clock.takeIf { it.hourIndex >= 0 || it.minuteIndex >= 0 || it.secondIndex >= 0 })
+        } finally {
+            a.recycle()
+        }
+    }.getOrNull()
 
     /** Drawable [id] of pack [pkg]. */
     @SuppressLint("UseCompatLoadingForDrawables")
@@ -283,7 +370,65 @@ object IconPacks {
      * A pack's icon map: its [items], its [fallback] for apps it has no icon for (null when it has none), and its
      * [calendars] (each an item whose "drawable" is the prefix of its 31 day drawables, launchers adding the day).
      */
-    class Contents(val items: List<Item>, val fallback: Fallback?, val calendars: List<Item> = emptyList())
+    class Contents(val items: List<Item>, val fallback: Fallback?, val calendars: List<Item> = emptyList(), val clocks: List<ClockTag> = emptyList())
+
+    /**
+     * The icons pack [pkg] offers to pick by hand (its drawable.xml, in res/xml or assets, as icon-pack dashboards write
+     * it), in the order given, each with the category it is listed under (`<category title="…"/>` names the items after
+     * it; a drawable may be listed in several, once in each) and the name the list gives it. Empty when the pack has no
+     * such list.
+     */
+    @WorkerThread
+    fun pickable(ctx: Context, pkg: String): List<Pickable> = pickable(resources(ctx, pkg), pkg)
+
+    /** One icon of a pack's drawable.xml: its drawable, the category it is listed under ("" before any) and its name, if given. */
+    data class Pickable(val drawable: String, val category: String, val name: String? = null)
+
+    /** Most icons read from a pack's drawable.xml. */
+    private const val MAX_PICKABLE = 60_000
+
+    @SuppressLint("DiscouragedApi")
+    @WorkerThread
+    fun pickable(res: Resources, pkg: String): List<Pickable> = runCatching {
+        val out = LinkedHashMap<Pair<String, String>, Pickable>()
+        fun read(p: XmlPullParser) {
+            var category = ""
+            var ev = p.eventType
+            while (ev != XmlPullParser.END_DOCUMENT && out.size < MAX_PICKABLE) {
+                if (ev == XmlPullParser.START_TAG) when (p.name) {
+                    // (A title may be a string resource, as Nova reads it.)
+                    "category" -> category = Safe.text(p.getAttributeValue(null, "title")?.let { t -> stringRef(res, t) ?: t }, 80)
+                    "item" -> p.getAttributeValue(null, "drawable")?.trim()?.removePrefix("@drawable/")?.takeIf(Fallback::isDrawableName)?.let { d ->
+                        val name = p.getAttributeValue(null, "name")?.let { Safe.text(it, 120) }?.ifEmpty { null }
+                        out.putIfAbsent(category to d, Pickable(d, category, name))
+                    }
+                }
+                ev = p.next()
+            }
+        }
+        val id = res.getIdentifier("drawable", "xml", pkg)
+        if (id != 0) res.getXml(id).use(::read)
+        else res.assets.open("drawable.xml").use { input -> read(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, null) }) }
+        out.values.toList()
+    }.getOrElse { emptyList() }
+
+    /** "@string/x" or "@<id>" (a compiled reference) as the string it names; null for plain text. */
+    private fun stringRef(res: Resources, s: String): String? = runCatching {
+        when {
+            s.startsWith("@string/") -> res.getIdentifier(s.removePrefix("@string/"), "string", null).takeIf { it != 0 }?.let(res::getString)
+            s.startsWith("@") && s.drop(1).all(Char::isDigit) -> res.getString(s.drop(1).toInt())
+            else -> null
+        }
+    }.getOrNull()
+
+    /** A `<dynamic-clock drawable hourLayerIndex …/>` entry ([attrs] in order); null if invalid. */
+    internal fun clockOf(attrs: List<Pair<String, String>>): ClockTag? {
+        fun int(name: String, default: Int) = attrs.firstOrNull { it.first == name }?.second?.trim()?.let { it.toIntOrNull() ?: it.toDoubleOrNull()?.toInt() } ?: default
+        val d = attrs.firstOrNull { it.first == "drawable" }?.second?.trim()?.removePrefix("@drawable/")?.takeIf(Fallback::isDrawableName) ?: return null
+        val c = ClockTag(d, int("hourLayerIndex", -1), int("minuteLayerIndex", -1), int("secondLayerIndex", -1),
+            Math.floorMod(int("defaultHour", 0), 12), Math.floorMod(int("defaultMinute", 0), 60), Math.floorMod(int("defaultSecond", 0), 60))
+        return c.takeIf { it.hourIndex >= 0 || it.minuteIndex >= 0 || it.secondIndex >= 0 }
+    }
 
     /** A `<calendar component="…" prefix="…"/>` entry ([attrs] in order) as an item named by its prefix; null if invalid. */
     internal fun calendarOf(attrs: List<Pair<String, String>>): Item? {
@@ -330,10 +475,15 @@ object IconPacks {
         val names = HashMap<String, String>()
         val fallback = Fallback.Reader()
         val calendars = ArrayList<Item>()
+        val clocks = ArrayList<ClockTag>()
         var count = 0
         try {
             parse(res, pkg, { tag, attrs ->
-                if (tag == "calendar") calendarOf(attrs)?.let { if (calendars.size < MAX_CALENDARS) calendars += it } else fallback.tag(tag, attrs)
+                when (tag) {
+                    "calendar" -> calendarOf(attrs)?.let { if (calendars.size < MAX_CALENDARS) calendars += it }
+                    "dynamic-clock" -> clockOf(attrs)?.let { if (clocks.size < MAX_CALENDARS && clocks.none { c -> c.drawable == it.drawable }) clocks += it }
+                    else -> fallback.tag(tag, attrs)
+                }
             }) { component, drawable, name ->
                 byDrawable.getOrPut(drawable) { mutableListOf() } += component
                 if (name != null) names.putIfAbsent(drawable, name)
@@ -341,7 +491,7 @@ object IconPacks {
             }
         } catch (_: Enough) {
         }
-        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result(), calendars)
+        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result(), calendars, clocks)
     }
 
     /**
@@ -464,18 +614,20 @@ object IconPacks {
     @SuppressLint("DiscouragedApi")
     private fun parse(res: Resources, pkg: String, other: (String, List<Pair<String, String>>) -> Unit, item: (String, String, String?) -> Unit) {
         val xmlId = res.getIdentifier("appfilter", "xml", pkg)
-        // Closed after reading (the resource parser and the asset stream hold native resources).
+        val rawId = res.getIdentifier("appfilter", "raw", pkg)
+        // Closed after reading (the resource parser and the streams hold native resources). Compiled in res/xml, else
+        // as text in res/raw (Smart Launcher reads only that one) or in assets.
         if (xmlId != 0) {
             res.getXml(xmlId).use { read(it, other, item) }
         } else {
-            res.assets.open("appfilter.xml").use { input ->
+            (if (rawId != 0) res.openRawResource(rawId) else res.assets.open("appfilter.xml")).use { input ->
                 read(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, null) }, other, item)
             }
         }
     }
 
-    /** Tags read from an icon map besides its items: the [Fallback]'s, and calendars ([calendarOf]). */
-    private val FALLBACK_TAGS = setOf("iconback", "iconmask", "iconupon", "scale", "calendar")
+    /** Tags read from an icon map besides its items: the [Fallback]'s, calendars ([calendarOf]) and clocks ([clockOf]). */
+    private val FALLBACK_TAGS = setOf("iconback", "iconmask", "iconupon", "scale", "calendar", "dynamic-clock")
 
     private fun read(parser: XmlPullParser, other: (String, List<Pair<String, String>>) -> Unit, item: (String, String, String?) -> Unit) {
         var ev = parser.eventType
@@ -519,6 +671,136 @@ object IconPacks {
     fun drawable(res: Resources, pkg: String, name: String): Drawable? = runCatching {
         val id = res.getIdentifier(name, "drawable", pkg)
         if (id == 0 || !fits(res, id)) null else res.getDrawable(id, null)
+    }.getOrNull()
+
+    /** A library's colour pictures are at most this a side (Libraries.normalizeColor); pack drawables are taken up to it. */
+    const val PICTURE_MAX = 512
+
+    /** [res] as a phone of the highest density sees it: each drawable from the densest file the pack has for it. */
+    private val dense = java.util.WeakHashMap<Resources, Resources>()
+
+    @Suppress("DEPRECATION")
+    private fun denseOf(res: Resources): Resources = synchronized(dense) {
+        dense.getOrPut(res) {
+            val metrics = android.util.DisplayMetrics().apply {
+                setTo(res.displayMetrics)
+                densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH
+                density = densityDpi / 160f
+                scaledDensity = density
+            }
+            val config = android.content.res.Configuration(res.configuration).apply { densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH }
+            Resources(res.assets, metrics, config)
+        }
+    }
+
+    /**
+     * Drawable [name] of pack [pkg] as a picture with nothing lost: a bitmap as the densest file the pack has for it holds
+     * it (its own pixels, not scaled to any density; larger than [PICTURE_MAX] scaled down), anything else drawn at its
+     * own size where it draws pictures (an adaptive icon of picture layers: their pixels as they are, [drawSide]), else
+     * (a vector) at [PICTURE_MAX]. Null when it can't be read or is past the size limits.
+     */
+    @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
+    fun picture(res: Resources, pkg: String, name: String): Bitmap? = runCatching {
+        val r = denseOf(res)
+        val id = r.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
+        if (!fits(r, id)) return@runCatching null
+        val v = TypedValue()
+        r.getValue(id, v, true)
+        val path = v.string?.toString()
+        if (path != null && !path.endsWith(".xml", ignoreCase = true)) {
+            val b = r.openRawResource(id).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false }) }
+                ?: return@runCatching null
+            val side = maxOf(b.width, b.height)
+            if (side <= PICTURE_MAX) return@runCatching b
+            val k = PICTURE_MAX / side.toFloat()
+            return@runCatching android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
+        }
+        val d = r.getDrawable(id, null)
+        val side = drawSide(d, PICTURE_MAX, PICTURE_MAX)
+        createBitmap(side, side).also { out ->
+            d.setBounds(0, 0, side, side)
+            d.draw(Canvas(out))
+        }
+    }.getOrNull()
+
+    /** Whether [d] draws a picture (a bitmap), through wrappers (inset, rotate…), layer lists and adaptive layers. */
+    internal fun hasPicture(d: Drawable?): Boolean = when (d) {
+        null -> false
+        is android.graphics.drawable.BitmapDrawable -> d.bitmap != null
+        is android.graphics.drawable.AdaptiveIconDrawable -> hasPicture(d.background) || hasPicture(d.foreground) ||
+            (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && hasPicture(d.monochrome))
+        is android.graphics.drawable.LayerDrawable -> (0 until d.numberOfLayers).any { hasPicture(d.getDrawable(it)) }
+        is android.graphics.drawable.DrawableWrapper -> hasPicture(d.drawable)
+        else -> false
+    }
+
+    /**
+     * The side to draw [d] at so the pictures in it keep their pixels: its own size where it draws one (insets and an
+     * adaptive icon's visible part counted, as Android sizes it), at most [max]; else (a vector, a colour) [fallback].
+     */
+    internal fun drawSide(d: Drawable, fallback: Int, max: Int): Int {
+        if (!hasPicture(d)) return fallback
+        val side = maxOf(d.intrinsicWidth, d.intrinsicHeight).takeIf { it >= 16 }?.coerceAtMost(max) ?: return fallback
+        // (A side counted through insets and an adaptive icon's visible part is rounded down: a picture's own side
+        // within a pixel or two of it is the one meant.)
+        val pictures = ArrayList<Int>().also { pictureSides(d, it) }
+        return pictures.filter { kotlin.math.abs(it - side) <= 2 && it <= max }.maxOrNull() ?: side
+    }
+
+    /** The sides of the pictures [d] draws (as Android sizes them), into [out]. */
+    private fun pictureSides(d: Drawable?, out: MutableList<Int>) {
+        when (d) {
+            is android.graphics.drawable.BitmapDrawable -> if (d.bitmap != null) out += maxOf(d.intrinsicWidth, d.intrinsicHeight)
+            is android.graphics.drawable.AdaptiveIconDrawable -> {
+                pictureSides(d.background, out)
+                pictureSides(d.foreground, out)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) pictureSides(d.monochrome, out)
+            }
+            is android.graphics.drawable.LayerDrawable -> for (i in 0 until d.numberOfLayers) pictureSides(d.getDrawable(i), out)
+            is android.graphics.drawable.DrawableWrapper -> pictureSides(d.drawable, out)
+            else -> {}
+        }
+    }
+
+    fun picture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching { picture(resources(ctx, pkg), pkg, name) }.getOrNull()
+
+    /**
+     * The file of drawable [name] of pack [pkg] as it is in the pack (a PNG or WebP picture, the densest one), at most
+     * [LibraryZip.MAX_ENTRY_BYTES]; null for a drawable in XML or one that can't be read.
+     */
+    @SuppressLint("DiscouragedApi")
+    fun file(ctx: Context, pkg: String, name: String): ByteArray? = runCatching {
+        val r = denseOf(resources(ctx, pkg))
+        val id = r.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
+        val v = TypedValue()
+        r.getValue(id, v, true)
+        val path = v.string?.toString() ?: return@runCatching null
+        if (path.endsWith(".xml", ignoreCase = true)) return@runCatching null
+        r.openRawResource(id).use { LibraryZip.readLimited(it, LibraryZip.MAX_ENTRY_BYTES) }
+    }.getOrNull()
+
+    /** The pack's own icon (its app icon), installed or in a file. */
+    @SuppressLint("UseCompatLoadingForDrawables")
+    fun appIcon(ctx: Context, pkg: String): Drawable? = runCatching {
+        opened[pkg]?.let { a -> if (a.icon != 0) denseOf(a.res).getDrawable(a.icon, null) else null } ?: ctx.packageManager.getApplicationIcon(pkg)
+    }.getOrNull()
+
+    /** What HomeTint writes into a pack it makes of one library (IconPackBuild): the library as it is, for an exact copy back. */
+    const val HOMETINT_ASSET = "hometint-icons.json"
+    private const val MAX_ASSET_BYTES = 16 shl 20
+
+    /** Pack [pkg]'s [HOMETINT_ASSET], or null when it has none (or it isn't a JSON object). */
+    @WorkerThread
+    fun hometintAsset(ctx: Context, pkg: String): org.json.JSONObject? = runCatching {
+        resources(ctx, pkg).assets.open(HOMETINT_ASSET).use { Libraries.readLimited(it, MAX_ASSET_BYTES) }?.let { org.json.JSONObject(String(it, Charsets.UTF_8)) }
+    }.getOrNull()
+
+    /** Drawable [name] of pack [pkg] as the densest file the pack has gives it (for layers to be read from it). */
+    @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
+    fun denseDrawable(ctx: Context, pkg: String, name: String): Drawable? = runCatching {
+        val r = denseOf(resources(ctx, pkg))
+        val id = r.getIdentifier(name, "drawable", pkg)
+        if (id == 0 || !fits(r, id)) null else r.getDrawable(id, null)
     }.getOrNull()
 
     /** Size a pack drawable is drawn at to generate a Monet icon from (kept as the rule's source picture). */

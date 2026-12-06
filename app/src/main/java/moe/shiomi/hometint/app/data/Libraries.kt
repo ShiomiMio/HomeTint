@@ -33,6 +33,7 @@ import moe.shiomi.hometint.app.data.LibraryMaker.PackOptions
 import moe.shiomi.hometint.app.data.LibraryMaker.create
 import moe.shiomi.hometint.app.data.LibraryMaker.createFromPack
 import moe.shiomi.hometint.app.data.LibraryMaker.packUpdate
+import moe.shiomi.hometint.app.data.PackExtras.Companion.turns
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Rules
@@ -476,11 +477,12 @@ object Libraries {
         val broken: Boolean = false,
         /** The library's own id (§4.4), if it has one. */
         val id: String? = null,
+        val designer: String = "",
     ) {
         companion object {
             fun of(i: LibraryInfo) = Meta(
                 i.format, i.name, i.author, i.description, i.version, i.license, i.homepage, ColorShape.of(i.shape),
-                i.translations, i.aliases, i.broken, i.id,
+                i.translations, i.aliases, i.broken, i.id, i.designer,
             )
         }
     }
@@ -586,7 +588,7 @@ object Libraries {
     }
 
     /**
-     * Theme [file]'s icons written to [out] as a library zip ([HwtTheme.toLibrary]): each icon for the installed app or
+     * Theme [file] written to [out] as a library zip ([HwtTheme.toLibrary], its pictures drawn by [HwtPictures]): each icon for the installed app or
      * activity its name gives ([activities]), else for the package it names. (A class more than one app has, as a game
      * engine's own activity, tells no app.)
      */
@@ -595,7 +597,9 @@ object Libraries {
         for ((pkg, list) in activities) for (cls in list.toSet()) byClass[cls] = if (cls in byClass) null else "$pkg/$cls"
         try {
             LibraryZip.open(file).use { z ->
-                out.outputStream().use { o -> HwtTheme.toLibrary(z, o, MAX_TOTAL_BYTES) { stem -> if (stem in activities) stem else byClass[stem] } }
+                out.outputStream().use { o ->
+                    HwtTheme.toLibrary(z, o, MAX_TOTAL_BYTES, { stem -> if (stem in activities) stem else byClass[stem] }, HwtPictures)
+                }
             }
         } catch (_: HwtTheme.TooLargeException) {
             throw TooLargeException("theme")
@@ -616,18 +620,35 @@ object Libraries {
             val matched = (mono.mapNotNull { it.target } + color.mapNotNull { it.target })
                 .mapTo(HashSet()) { it.substringBefore('/') }.count { it in installed }
             val name = meta.name?.takeIf { it.isNotBlank() } ?: fallbackName
-            val extras = ZipExtras(LibraryZip.calendars(scan).take(PackExtras.MAX_CALENDARS), LibraryZip.fallback(scan), scan.info.fallbackScale, scan.entryPoints)
-                .takeIf { !theme && !it.isEmpty }
+            val extras = zipExtras(scan).takeIf { !it.isEmpty }
             return track(Inspection(file, name, meta, mono, color, cover, matched, theme, original, extras).also { it.leftOut = leftOut })
         }
     }
 
-    /** What a library zip has of an icon pack (§2.4, §2.5), still in the zip: made into [PackExtras] when it is installed. */
+    /** What a library zip has of an icon pack (§2.4, §2.5, §2.7–§2.10), still in the zip: made into [PackExtras] when it is installed. */
     class ZipExtras(
         val calendars: List<LibraryZip.Calendar>, val fallback: LibraryZip.Fallback?, val scale: Float, val entryPoints: Map<String, List<String>>,
+        val monoCalendars: List<LibraryZip.Calendar> = emptyList(),
+        val categories: List<Pair<String, List<LibraryZip.Item>>> = emptyList(),
+        val layered: List<LibraryZip.Layered> = emptyList(),
+        val clocks: List<LibraryZip.ClockIcon> = emptyList(),
+        val special: Map<String, List<LibraryZip.Item>> = emptyMap(),
+        val dateBackgrounds: Map<String, LibraryZip.Item> = emptyMap(),
     ) {
-        val isEmpty: Boolean get() = calendars.isEmpty() && fallback == null && entryPoints.isEmpty()
+        val isEmpty: Boolean get() = calendars.isEmpty() && fallback == null && entryPoints.isEmpty() && monoCalendars.isEmpty() &&
+            categories.isEmpty() && layered.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty()
     }
+
+    /** What [scan] has of an icon pack. */
+    internal fun zipExtras(scan: LibraryZip.Scan) = ZipExtras(
+        LibraryZip.calendars(scan).take(PackExtras.MAX_CALENDARS), LibraryZip.fallback(scan), scan.info.fallbackScale, scan.entryPoints,
+        LibraryZip.calendars(scan, mono = true).take(PackExtras.MAX_CALENDARS),
+        LibraryZip.categories(scan).take(PackExtras.MAX_CATEGORIES),
+        LibraryZip.layered(scan).take(PackExtras.MAX_LAYERED),
+        LibraryZip.clocks(scan).take(PackExtras.MAX_CLOCKS),
+        LibraryZip.special(scan),
+        LibraryZip.dateBackgrounds(scan).entries.take(PackExtras.MAX_CALENDARS).associate { it.key to it.value },
+    )
 
     /** What [entries] makes of a scan: Monet and colour icons, the cover's entry, and how many icons didn't fit. */
     internal data class Entries(val mono: List<Entry>, val color: List<Entry>, val cover: String?, val leftOut: Int)
@@ -655,8 +676,9 @@ object Libraries {
             when (item.kind) {
                 LibraryZip.Kind.COVER -> cover = item.raw
                 LibraryZip.Kind.MONO, LibraryZip.Kind.COLOR -> add(item, Entry(item.raw, LibraryZip.displayName(item.path), LibraryZip.appOf(item, dialer)))
-                // (An icon pack's calendars and fallback: not icons, read on their own: ZipExtras.)
-                LibraryZip.Kind.DAY, LibraryZip.Kind.FALLBACK -> {}
+                // (What a library keeps of an icon pack: not icons, read on their own: ZipExtras.)
+                LibraryZip.Kind.DAY, LibraryZip.Kind.MONO_DAY, LibraryZip.Kind.FALLBACK, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK,
+                LibraryZip.Kind.MONO_CLOCK, LibraryZip.Kind.DATE_BACKGROUND -> {}
             }
         }
         for ((alias, item) in LibraryZip.aliased(scan, dialer)) add(item, Entry(item.raw, alias, alias))
@@ -664,21 +686,50 @@ object Libraries {
     }
 
     /**
-     * [x] as a library keeps it ([PackExtras]): its pictures stored as colour files by [store] (a zip entry's name -> the
-     * file's id, null when it can't be used; a calendar missing a day goes as a whole). Null when nothing is left.
+     * [x] as a library keeps it ([PackExtras]): its pictures stored by [store] (a zip entry's name and whether it is a
+     * colour picture -> the file's id, null when it can't be used; a calendar missing a day goes as a whole). Null when
+     * nothing is left.
      */
-    internal fun packExtras(x: ZipExtras, store: (String) -> String?): PackExtras? {
+    internal fun packExtras(x: ZipExtras, store: (String, Boolean) -> String?): PackExtras? {
         val f = x.fallback?.let { fb ->
-            PackExtras.Fallback(fb.backs.mapNotNull { store(it.raw) }, fb.mask?.let { store(it.raw) }, fb.upon?.let { store(it.raw) }, x.scale)
+            PackExtras.Fallback(fb.backs.mapNotNull { store(it.raw, true) }, fb.mask?.let { store(it.raw, true) }, fb.upon?.let { store(it.raw, true) }, x.scale)
                 .takeIf { it.backs.isNotEmpty() || it.mask != null || it.upon != null }
         }
-        val calendars = LinkedHashMap<String, List<String>>()
-        for (c in x.calendars) {
-            val days = ArrayList<String>(LibraryZip.DAYS)
-            for (d in c.days) days += store(d.raw) ?: break
-            if (days.size == LibraryZip.DAYS) calendars[c.target] = days
+        fun days(list: List<LibraryZip.Calendar>, color: Boolean): Map<String, List<String>> {
+            val out = LinkedHashMap<String, List<String>>()
+            for (c in list) {
+                val days = ArrayList<String>(LibraryZip.DAYS)
+                for (d in c.days) days += store(d.raw, color) ?: break
+                if (days.size == LibraryZip.DAYS) out[c.target] = days
+            }
+            return out
         }
-        return PackExtras(f, calendars, x.entryPoints).takeIf { !it.isEmpty }
+        fun icon(item: LibraryZip.Item) = store(item.raw, item.kind == LibraryZip.Kind.COLOR)
+        var listed = 0
+        val categories = x.categories.mapNotNull { (title, items) ->
+            val files = items.take(maxOf(0, PackExtras.MAX_CATEGORY_FILES - listed)).mapNotNull(::icon)
+            listed += files.size
+            files.takeIf { it.isNotEmpty() }?.let { PackExtras.Category(title, it) }
+        }
+        val layers = LinkedHashMap<String, PackExtras.Layers>()
+        for (l in x.layered) {
+            val icon = store(l.icon.raw, true) ?: continue
+            PackExtras.Layers(l.foreground?.let { store(it.raw, true) }, l.background?.let { store(it.raw, true) })
+                .takeIf { it.files.isNotEmpty() }?.let { layers.putIfAbsent(icon, it) }
+        }
+        val clocks = LinkedHashMap<String, PackExtras.Clock>()
+        for (c in x.clocks) {
+            fun set(list: List<Pair<LibraryZip.ClockRole, LibraryZip.Item>>, color: Boolean): List<PackExtras.ClockLayer> {
+                val out = list.map { (role, item) -> PackExtras.ClockLayer(role, store(item.raw, color) ?: return emptyList()) }
+                return if (out.any { it.role.turns }) out else emptyList()
+            }
+            val clock = PackExtras.Clock(set(c.layers, true), set(c.monoLayers, false), c.clock.hour, c.clock.minute, c.clock.second)
+            if (clock.layers.isNotEmpty() || clock.monoLayers.isNotEmpty()) clocks[c.target] = clock
+        }
+        val special = x.special.mapValues { (_, items) -> items.mapNotNull(::icon) }.filterValues { it.isNotEmpty() }
+        val dateBackgrounds = x.dateBackgrounds.mapNotNull { (t, item) -> store(item.raw, true)?.let { t to it } }.toMap()
+        return PackExtras(f, days(x.calendars, true), x.entryPoints, days(x.monoCalendars, false), categories, layers, clocks, special, dateBackgrounds)
+            .takeIf { !it.isEmpty }
     }
 
     /** A small image of one icon in an inspected zip, for the preview (Monet icons: the mask). */
@@ -733,7 +784,7 @@ object Libraries {
                     if (icons.size % 25 == 0) progress(icons.size)
                 }
                 cover = s.cover?.let { reader.stored(it, color = true) }
-                extras = s.extras?.let { x -> packExtras(x) { raw -> reader.stored(raw, color = true) } }
+                extras = s.extras?.let { x -> packExtras(x) { raw, color -> reader.stored(raw, color) } }
             }
             // The theme it was imported from, kept for the library (taken out before the inspection is discarded).
             kept = s.original?.takeIf { keepOriginal && s.theme && it.isFile }?.let { o ->
@@ -757,7 +808,7 @@ object Libraries {
                 id, s.name, false, icons.count { !it.color }, matched,
                 author = s.meta.author, description = s.meta.description, version = s.meta.version,
                 color = icons.count { it.color }, cover = cover, shape = s.meta.shape,
-                translations = s.meta.translations, license = s.meta.license, homepage = s.meta.homepage,
+                translations = s.meta.translations, license = s.meta.license, homepage = s.meta.homepage, designer = s.meta.designer,
                 community = community, libId = s.meta.id,
             )
         }
@@ -870,7 +921,10 @@ object Libraries {
         lib.cover?.let { File(Store.colorsDir, "$it.png") }?.takeIf { it.isFile }?.let { files += "cover.png" to it }
         for (e in kept) files += e.path to File(if (e.color) Store.colorsDir else Store.iconsDir, "${e.file}.png")
         val extras = Store.packExtras(lib.id)
-        files += extrasFiles(extras) { id -> File(Store.colorsDir, "$id.png").takeIf { it.isFile } }
+        val iconPaths = HashMap<String, String>()
+        for (e in kept) iconPaths.putIfAbsent(e.file, e.path)
+        files += extrasFiles(extras, iconPaths) { id -> File(if (Config.isColorId(id)) Store.colorsDir else Store.iconsDir, "$id.png").takeIf { it.isFile } }
+        val packData = extras?.let { packData(it, iconPaths, files.mapTo(HashSet()) { f -> f.first }) }?.takeIf { !it.isEmpty }
         val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
         try {
             val pictures = files.map { (path, f) -> path to pool.submit(java.util.concurrent.Callable { Store.smallest(f) }) }
@@ -881,6 +935,11 @@ object Libraries {
                 extras?.components?.takeIf { it.isNotEmpty() }?.let { c ->
                     z.putNextEntry(ZipEntry(LibraryZip.ENTRY_POINTS))
                     z.write(LibraryZip.entryPointsJson(c).toByteArray())
+                    z.closeEntry()
+                }
+                packData?.let { d ->
+                    z.putNextEntry(ZipEntry(LibraryZip.PACK_DATA))
+                    z.write(LibraryZip.packDataJson(d).toByteArray())
                     z.closeEntry()
                 }
                 for ((path, picture) in pictures) {
@@ -907,11 +966,13 @@ object Libraries {
     }
 
     /**
-     * The pictures of [extras] as a library zip holds them (§2.4), with their files ([file]: a colour file's id -> the
-     * file, null when it is gone): the fallback's (its order kept), and each calendar's 31 day icons (a calendar missing
-     * one, or whose paths would be too long to be read, is left out).
+     * The pictures of [extras] as a library zip holds them (§2.4, §2.7–§2.9), with their files ([file]: a file's id, colour
+     * or mask -> the file, null when it is gone): the fallback's (its order kept), each calendar's 31 day icons, colour and
+     * Monet (a calendar missing one, or whose paths would be too long to be read, is left out), the layers of adaptive
+     * colour icons beside the icons ([icons]: an icon's file -> its path in the zip), clocks' layers (a set missing one
+     * is left out) and calendars' backgrounds.
      */
-    internal fun extrasFiles(extras: PackExtras?, file: (String) -> File?): List<Pair<String, File>> {
+    internal fun extrasFiles(extras: PackExtras?, icons: Map<String, String> = emptyMap(), file: (String) -> File?): List<Pair<String, File>> {
         if (extras == null) return emptyList()
         val out = ArrayList<Pair<String, File>>()
         extras.fallback?.let { f ->
@@ -919,16 +980,51 @@ object Libraries {
             f.mask?.let(file)?.let { out += ".iconmask.png" to it }
             f.upon?.let(file)?.let { out += ".iconupon.png" to it }
         }
-        for ((t, days) in extras.calendars) {
+        for ((calendars, suffix) in listOf(extras.calendars to "icon", extras.monoCalendars to "monochrome")) for ((t, days) in calendars) {
             val pkg = t.substringBefore('/')
             val act = t.substringAfter('/', "")
-            val stem = if (act.isEmpty()) "$pkg/.icon_" else "$pkg/.${act}_icon_"
+            val stem = if (act.isEmpty()) "$pkg/.${suffix}_" else "$pkg/.${act}_${suffix}_"
             if (stem.length + "31.png".length > Safe.MAX_ZIP_PATH) continue
             val fs = ArrayList<File>(LibraryZip.DAYS)
             for (id in days) fs += file(id) ?: break
             if (fs.size == LibraryZip.DAYS) fs.forEachIndexed { i, f -> out += "$stem${i + 1}.png" to f }
         }
+        for ((icon, l) in extras.layers) {
+            val (fg, bg) = icons[icon]?.let(LibraryZip::layerPaths) ?: continue
+            l.foreground?.let(file)?.let { out += fg to it }
+            l.background?.let(file)?.let { out += bg to it }
+        }
+        for ((t, c) in extras.clocks) for ((layers, name) in listOf(c.layers to "clock_", c.monoLayers to "clock_mono_")) {
+            val fs = layers.mapNotNull { file(it.file) }
+            if (fs.size != layers.size) continue
+            val paths = fs.indices.map { LibraryZip.appExtraPath(t, "$name${it + 1}.png") }
+            if (paths.any { it == null }) continue
+            fs.forEachIndexed { i, f -> out += paths[i]!! to f }
+        }
+        for ((t, id) in extras.dateBackgrounds) {
+            val p = LibraryZip.appExtraPath(t, "calendar_background.png") ?: continue
+            file(id)?.let { out += p to it }
+        }
         return out
+    }
+
+    /**
+     * What a library zip says of [extras] in its pack data file (§2.10): categories and keywords' icons by their paths
+     * ([icons]: an icon's file -> its path in the zip; icons not in it are left out) and the clocks whose layers are
+     * among [written].
+     */
+    internal fun packData(extras: PackExtras, icons: Map<String, String>, written: Set<String>): LibraryZip.PackData {
+        val categories = extras.categories.map { c -> c.title to c.files.mapNotNull { icons[it] } }.filter { it.second.isNotEmpty() }
+        val special = extras.special.mapValues { (_, fs) -> fs.mapNotNull { icons[it] } }.filterValues { it.isNotEmpty() }
+        val clocks = LinkedHashMap<String, LibraryZip.Clock>()
+        for ((t, c) in extras.clocks) {
+            fun roles(layers: List<PackExtras.ClockLayer>, name: String) =
+                layers.map { it.role }.takeIf { r -> r.indices.all { LibraryZip.appExtraPath(t, "$name${it + 1}.png") in written } }.orEmpty()
+            val layers = roles(c.layers, "clock_")
+            val mono = roles(c.monoLayers, "clock_mono_")
+            if (layers.isNotEmpty() || mono.isNotEmpty()) clocks[t] = LibraryZip.Clock(layers, mono, c.hour, c.minute, c.second)
+        }
+        return LibraryZip.PackData(categories, special, clocks)
     }
 
     /** An icon as it goes into a zip: its path there, its file here (an id: the same picture, the same id), its kind. */
@@ -955,6 +1051,7 @@ object Libraries {
             put("name", lib.name)
             lib.libId?.let { put("id", it) }
             if (lib.author.isNotEmpty()) put("author", lib.author)
+            if (lib.designer.isNotEmpty()) put("designer", lib.designer)
             if (lib.description.isNotEmpty()) put("description", lib.description)
             if (lib.version.isNotEmpty()) put("version", lib.version)
             if (lib.license.isNotEmpty()) put("license", lib.license)
@@ -970,7 +1067,7 @@ object Libraries {
         z.closeEntry()
     }
 
-    private fun zipPath(icon: LibIcon, used: Set<String>): String? {
+    internal fun zipPath(icon: LibIcon, used: Set<String>): String? {
         val suffix = if (icon.color) "icon" else "monochrome"
         val t = icon.target
         if (t != null) {
@@ -979,12 +1076,13 @@ object Libraries {
             val p = if (act.isEmpty()) "$pkg/$suffix.png" else "$pkg/${act}_$suffix.png"
             if (PACKAGE.matches(pkg) && p !in used) return p
         }
-        // A colour icon without an app can't be used on another phone.
-        if (icon.color) return null
-        val base = icon.name.replace(UNSAFE, "_").trim().ifEmpty { "icon" }.take(80)
-        var p = "icons/$base.png"
+        // Icons without an app, to be picked by hand: under "icons/", a colour one as ".<name>_icon.png" (§2.6; not
+        // "._…", a macOS resource file's name).
+        val base = icon.name.replace(UNSAFE, "_").trim().trimStart('.', '_').ifEmpty { "icon" }.take(80)
+        fun path(n: String) = if (icon.color) "icons/.${n}_icon.png" else "icons/$n.png"
+        var p = path(base)
         var i = 2
-        while (p in used) p = "icons/$base (${i++}).png"
+        while (p in used) p = path("$base (${i++})")
         return p
     }
 

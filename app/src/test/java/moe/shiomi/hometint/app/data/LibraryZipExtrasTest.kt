@@ -44,7 +44,7 @@ class LibraryZipExtrasTest {
         val idOf = files.associate { (p, f) -> p to f.name.removeSuffix(".png") }
         val scan = LibraryZip.Scan("", LibraryInfo(2, "T", fallbackScale = 0.75f), paths.map(::item), mapOf("com.x" to listOf("com.x.Main")))
         val x = Libraries.ZipExtras(LibraryZip.calendars(scan), LibraryZip.fallback(scan), scan.info.fallbackScale, scan.entryPoints)
-        assertEquals(extras, Libraries.packExtras(x) { raw -> idOf[raw] })
+        assertEquals(extras, Libraries.packExtras(x) { raw, _ -> idOf[raw] })
     }
 
     @Test
@@ -54,10 +54,10 @@ class LibraryZipExtrasTest {
         val idOf = files.associate { (p, f) -> p to f.name.removeSuffix(".png") }
         val scan = LibraryZip.Scan("", LibraryInfo(2, "T"), files.map { item(it.first) })
         val x = Libraries.ZipExtras(LibraryZip.calendars(scan), LibraryZip.fallback(scan), 1f, emptyMap())
-        val px = Libraries.packExtras(x) { raw -> if (raw == "com.cal/.icon_9.png" || raw == ".iconback_1.png") null else idOf[raw] }!!
+        val px = Libraries.packExtras(x) { raw, _ -> if (raw == "com.cal/.icon_9.png" || raw == ".iconback_1.png") null else idOf[raw] }!!
         assertEquals(setOf("com.b/com.b.Cal"), px.calendars.keys)
         assertEquals(listOf(color(2)), px.fallback?.backs)
-        assertNull(Libraries.packExtras(Libraries.ZipExtras(emptyList(), null, 1f, emptyMap())) { it })
+        assertNull(Libraries.packExtras(Libraries.ZipExtras(emptyList(), null, 1f, emptyMap())) { raw, _ -> raw })
         // A file gone here: its calendar isn't written.
         assertTrue(Libraries.extrasFiles(extras) { id -> if (id == days[3]) null else File(id) }.none { it.first.startsWith("com.cal/") })
     }

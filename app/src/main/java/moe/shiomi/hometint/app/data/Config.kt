@@ -119,6 +119,8 @@ data class LibraryRef(
      * what was ignored (Provenance.token: its version, or the changed icons when it has none).
      */
     val skip: Map<String, String> = emptyMap(),
+    /** Who drew the icons, when not the author (an hwt theme's designer; "designer" in a library's info). */
+    val designer: String = "",
 ) {
     /** The name to show in [locale]: its translation if the library has one, else [name]. */
     fun title(locale: Locale): String = local(locale)?.name ?: name
@@ -292,6 +294,7 @@ data class Config(
                     .put("count", it.count).put("matched", it.matched).apply {
                         if (it.saved) put("saved", true)
                         if (it.author.isNotEmpty()) put("author", it.author)
+                        if (it.designer.isNotEmpty()) put("designer", it.designer)
                         if (it.description.isNotEmpty()) put("description", it.description)
                         if (it.version.isNotEmpty()) put("lib_version", it.version)
                         if (it.color > 0) put("color", it.color)
@@ -349,6 +352,7 @@ data class Config(
                         e.optInt("count").coerceAtLeast(0), e.optInt("matched").coerceAtLeast(0),
                         saved = e.optBoolean("saved", false) && libs.none { it.saved },
                         author = Safe.text(e.optString("author"), LibraryRef.AUTHOR_MAX),
+                        designer = Safe.text(e.optString("designer"), LibraryRef.AUTHOR_MAX),
                         description = Safe.text(e.optString("description"), LibraryRef.DESCRIPTION_MAX, multiline = true),
                         version = Safe.text(e.optString("lib_version"), LibraryRef.VERSION_MAX),
                         color = e.optInt("color").coerceAtLeast(0),

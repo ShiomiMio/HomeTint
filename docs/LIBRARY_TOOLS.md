@@ -204,9 +204,10 @@ In one step `pack`:
 Measured on a library of 14,372 icons: 57.4 MB of pictures became a 30.0 MB zip, with 4,152 apps written as aliases,
 in about 40 seconds.
 
-Files that only icon packs made from the library use ([Library format §2.4, §2.5](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
-go into the zip too: day icons are scaled and made square as colour icons are, the fallback pictures stay as they are,
-and the entry points file is written again without the entries HomeTint wouldn't read.
+Files that only icon packs and themes made from the library use ([Library format §2.4 to §2.10](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
+go into the zip too: day icons, layers, clock layers and calendar backgrounds are scaled and made square as icons of
+their kind are, the fallback pictures stay as they are, and the entry points file and `hometint-icon-pack.json` are
+written again without the entries HomeTint wouldn't read (the latter's paths following the icons they name).
 
 What `pack` doesn't do:
 
@@ -328,7 +329,7 @@ jobs:
 | `ok` | Whether the check passed (as the exit code says) |
 | `errors`, `warnings`, `notes` | How many findings of each level |
 | `library` | `name`, `id`, `version`, `author`, `format` |
-| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read) |
+| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read), `extraColorIcons`, `layeredIcons`, `clocks`, `calendarBackgrounds`, `categories`, `launcherKeywords` |
 | `findings` | Each finding: `level` (`error` / `warning` / `note`), `code`, `path` (may be `null`), `message` |
 | `apps` | The apps covered (with `--list` only) |
 
@@ -382,6 +383,12 @@ language and version.
 | `fallback` | `fallback` isn't an object, or its `scale` isn't a number from 0.01 to 2; read as 1 | Write it like `"fallback": {"scale": 0.8}` |
 | `entry_points` | The entry points file isn't read (no information file, or not a JSON object), or some of its entries are ignored | Write it as `"package": ["full.activity.ClassName"]` next to the information file |
 | `entry_points_size` | The entry points file is larger than 4 MB and isn't read | Keep only the packages the library needs |
+| `layer_icon` | A layer (`.<stem>_foreground.png`) has no colour icon beside it, so it isn't used | Put the icon `<stem>.png` next to it |
+| `pack_data` | `hometint-icon-pack.json` isn't read (no information file, or not a JSON object) | Write it as [Library format §2.10](LIBRARY_FORMAT.md#210-hometint-icon-packjson) shows |
+| `pack_data_size` | `hometint-icon-pack.json` is larger than 4 MB and isn't read | Make it smaller |
+| `pack_data_paths` | Paths in `hometint-icon-pack.json` name no icon in the library and are ignored | Fix the paths, or add the icons |
+| `clock_data` | Clock layers (`.clock_<n>.png`) without an entry under `clocks`, so they aren't used | Add the clock to `clocks` |
+| `clock_layers` | A layer `clocks` lists has no picture, or no hand turns: that set (or the clock) isn't used | Add the missing `.clock_<n>.png`, or fix the roles |
 
 ### Notes
 
@@ -401,6 +408,8 @@ language and version.
 | `color_square` | A colour icon that isn't square; HomeTint centres it on a transparent square (`pack` does it first) |
 | `calendar_icon` | A calendar for an app with no colour icon in the library: its day icons are used only when that app's colour icon comes from this library |
 | `fallback_files` | `fallback` is written, but there are no fallback pictures (`.iconback_<n>.png`, `.iconmask.png`, `.iconupon.png`), so it does nothing |
+| `clock_icon` | A clock for an app with no icon of its own in the library: launchers that don't turn hands show nothing for it |
+| `clock_data` | `clocks` names an app with no clock layers; the entry is ignored |
 
 ## Questions
 

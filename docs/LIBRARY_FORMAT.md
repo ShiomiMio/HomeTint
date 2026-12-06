@@ -42,15 +42,24 @@ MyLibrary.zip
 | `<package>/<full activity class name>_icon.png` | The colour icon of one entry point of the app |
 | `<package>/.icon_<day>.png` | The app's colour icon for one day of the month, 1 to 31 (calendars, section 2.4) |
 | `<package>/.<full activity class name>_icon_<day>.png` | The same for one entry point of the app |
+| `<package>/.monochrome_<day>.png`, `<package>/.<full activity class name>_monochrome_<day>.png` | The same as Monet icons (section 2.4) |
 | `.iconback_<number>.png`, `.iconmask.png`, `.iconupon.png` (top level) | What icon packs made from the library draw for apps without an icon (section 2.4) |
 | `hometint-entry-points.json` (top level) | The apps' entry points (section 2.5) |
+| `<folder>/.<name>_icon.png` | A colour icon not tied to any app (section 2.6) |
+| `<folder>/.<stem>_foreground.png`, `<folder>/.<stem>_background.png` | The layers of the adaptive colour icon `<folder>/<stem>.png` or `<folder>/.<stem>.png` (section 2.7) |
+| `<package>/.clock_<n>.png`, `<package>/.clock_mono_<n>.png` | The layers of the app's clock icon, colour and Monet (section 2.8) |
+| `<package>/.calendar_background.png` | The app's calendar picture without the date (section 2.9) |
+| `hometint-icon-pack.json` (top level) | Categories, icons for launcher keywords and clocks (section 2.10) |
 | `cover.png` or `cover.webp` (top level) | The library's cover |
 | Any other `.png` / `.webp` file | A Monet icon not tied to any app; users can pick it by hand on an app's page |
 
 - When an app has several entry points (for example, Phone and Contacts belong to the same package), files named with
   the activity class name set each one separately. An entry point without a file of its own uses the `monochrome.png` /
   `icon.png` in the package folder.
-- Colour icons can only be in package folders; images anywhere else are always treated as Monet icons.
+- Colour icons of apps can only be in package folders; other images whose names don't start with `.` are always
+  treated as Monet icons.
+- Clocks and calendar backgrounds of one entry point use `.<full activity class name>_clock_<n>.png` and
+  `.<full activity class name>_calendar_background.png`.
 - `_<number>x<number>` in a file name (for example `icon_2x2.png`) marks a widget size variant; such files are ignored.
 - Other files whose names start with `.`, and the `__MACOSX` folder, are ignored.
 
@@ -76,14 +85,17 @@ in it too), HomeTint treats that folder as the top level, with the same result.
 
 ### 2.4 Icon pack extras: calendars and fallback
 
-An icon pack can hold more than an icon for each app. These files keep that in a library, so the icon packs HomeTint
-makes from it have it too; HomeTint writes them when it converts an icon pack into a library. Nothing else uses them:
-the library's icons work as before, and versions of HomeTint before 1.0.2 ignore the files (their names start with
-`.`).
+An icon pack can hold more than an icon for each app. These files (sections 2.4 to 2.10) keep that in a library, so
+the icon packs and Huawei/Honor themes HomeTint makes from it have it too; HomeTint writes them when it converts an icon
+pack or a theme into a library. Nothing else uses them: the library's icons work as before. Versions of HomeTint before
+1.0.2 ignore the files (their names start with `.`), and versions before 1.0.3 also ignore Monet day icons and sections
+2.6 to 2.10.
 
 **Calendars.** `<package>/.icon_1.png` to `<package>/.icon_31.png` are the app's colour icon for each day of the month;
 launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
 the app's colour icon in an icon pack comes from this library, and follow the image requirements of colour icons.
+`<package>/.monochrome_1.png` to `.monochrome_31.png` are the same as Monet icons (an icon pack's themed calendar), with
+the image requirements of Monet icons.
 
 **Fallback.** What colour icon packs draw for an app they have no icon for:
 
@@ -112,6 +124,69 @@ not on the phone a pack is made on, HomeTint finds its entry points here, so the
 - Keys are package names; values are lists of full activity class names (section 2.3). Invalid entries are ignored.
 - At most 4 MB and 60,000 entry points.
 - Apps on the phone don't need it: HomeTint reads their entry points from the system.
+
+### 2.6 Colour icons not tied to any app
+
+`<folder>/.<name>_icon.png` is a colour icon users can pick by hand on an app's page, like a Monet icon not tied to any
+app; `<name>` is shown as its name and may not start with `.` or `_`. Any folder works (HomeTint writes `icons/`).
+Icon packs keep such icons for no app in their list of icons to pick (drawable.xml).
+
+### 2.7 Adaptive colour icons
+
+`<folder>/.<stem>_foreground.png` and `<folder>/.<stem>_background.png` are the layers of the colour icon
+`<folder>/<stem>.png` (an app's: `<stem>` is `icon` or `<full activity class name>_icon`) or `<folder>/.<stem>.png`
+(section 2.6). Each layer is a full adaptive icon layer, 108 dp, of which the icon shows the middle 72 dp; either may be
+missing. The colour icon itself stays the flat picture every reader uses. Icon packs made from the library draw the icon
+as an `<adaptive-icon>` of the layers, so launchers give it their icon shape; Huawei/Honor themes get them as
+`<name>/foreground.png` and `<name>/background.png`.
+
+### 2.8 Clocks
+
+`<package>/.clock_<n>.png` (`<n>` from 1 to 16, drawn from 1 up) are the layers of the app's colour clock icon, in the
+colour icon's space; `<package>/.clock_mono_<n>.png` those of its Monet clock icon, on the Monet icon's 108 dp canvas.
+What each layer is and the time the pictures show are in `hometint-icon-pack.json` (section 2.10); layers without an
+entry there are not used. The app's colour or Monet icon stays the picture readers that don't know clocks use. Icon
+packs made from the library turn the hands with the time (`<dynamic-clock>`, and the themed clock of Android 13 and
+later); Huawei/Honor themes get a dial and each hand pointing at 12 (`dynamic_icons/<package>/ic_deskclock_*.png`).
+
+### 2.9 Calendar backgrounds
+
+`<package>/.calendar_background.png` is the app's calendar picture without the date, which the launcher draws on it, as
+Huawei/Honor themes have it (`dynamic_icons/<package>/calendar_background.png`). Only themes made from the library use
+it; it follows the image requirements of colour icons.
+
+### 2.10 `hometint-icon-pack.json`
+
+What a library keeps of an icon pack besides pictures. A JSON object encoded in UTF-8, at most 4 MB:
+
+```json
+{
+  "categories": [
+    { "title": "System", "icons": ["com.android.settings/icon.png", "icons/.star_icon.png"] }
+  ],
+  "special": { ":BROWSER": ["icons/.browser_icon.png", "icons/browser.png"] },
+  "clocks": {
+    "com.google.android.deskclock": {
+      "layers": ["background", "hour", "minute", "second"],
+      "monoLayers": ["hour", "minute"],
+      "default": [10, 10, 30]
+    }
+  }
+}
+```
+
+- `categories`: the icons to pick by hand, in the icon pack's order and categories (its drawable.xml). `title` is the
+  category's name, `""` for icons listed before any category; `icons` are paths of icons in the zip, Monet or colour.
+  An icon may be in several categories. At most 500 categories and 60,000 entries.
+- `special`: icons for launcher keywords, which icon packs name instead of an app (`:BROWSER`, `:CAMERA`,
+  `:LAUNCHER_ACTION_APP_DRAWER` and so on; a Honor theme's `:CAMERA.png`). A keyword is `:` followed by a capital letter
+  and at most 63 capital letters, digits and `_`; its value is at most 2 icons (colour and Monet). At most 200 keywords.
+- `clocks`: by app (a package name, or `package/full activity class name`), what the layers of section 2.8 are:
+  `layers` for `.clock_<n>` and `monoLayers` for `.clock_mono_<n>`, in order, each `background` (an adaptive icon's
+  background), `static` (drawn as it is), `hour`, `minute` or `second` (a hand, which turns about the middle); and
+  `default`, the time the pictures show as `[hour 0–11, minute, second]`. A clock needs a hand and an image for every
+  layer it lists. At most 64 clocks.
+- Paths that name no icon in the zip, and invalid entries, are ignored.
 
 ## 3. Image requirements
 
@@ -165,6 +240,7 @@ A JSON object encoded in UTF-8, at most 1 MB.
 | `name` | Text | Yes | Name, up to 80 characters |
 | `id` | Text | No | The library's identity, the same in every version; see 4.4 |
 | `author` | Text | No | Author, up to 80 characters |
+| `designer` | Text | No | Who drew the icons, when not the author (a Huawei/Honor theme's designer), up to 80 characters |
 | `description` | Text | No | Description, up to 500 characters; line breaks allowed |
 | `version` | Text | No | Version, up to 20 characters; for how versions are compared, see 4.4 |
 | `license` | Text | No | Licence, for example `CC BY 4.0` or `All rights reserved`, up to 80 characters |
@@ -257,9 +333,10 @@ The format evolves by the following rules, so that newer and older versions can 
    fields; one that doesn't know `aliases` gives the alias apps no icons, but no error occurs).
 3. **`format` is raised only when the meaning of an existing field must change.** A reader that meets a higher
    `format` reads as much as it can by the rules it knows, and does not refuse the import.
-4. **Icons are written only the way section 2 describes.** There will be no icon location that only newer versions can
-   find, and older versions will not mistake colour icons for Monet icons. Files that only icon packs made from the
-   library use (section 2.4) have names starting with `.`, which older versions ignore.
+4. **Icons are written only the way section 2 describes.** There will be no location of an app's icon that only newer
+   versions can find, and older versions will not mistake colour icons for Monet icons. Colour icons not tied to any app
+   (section 2.6) and the files only icon packs and themes made from the library use (sections 2.4, 2.7 to 2.10) have
+   names starting with `.`, which older versions ignore.
 5. **Zips without an information file can be imported.** They are read in the folder layout of System redraw; see
    section 7.
 
@@ -332,3 +409,36 @@ not be read.
 - Libraries made in HomeTint or converted from an icon pack can be generated again from their original source as a new
   version; for those converted from an icon pack, HomeTint says a new version is available once the icon pack app's
   version changes.
+
+## 10. Icon packs and Huawei/Honor themes
+
+HomeTint converts libraries, icon packs and Huawei/Honor themes (.hwt) into each other through this format. What each
+part of a library becomes:
+
+| Library | Icon pack | Huawei/Honor theme |
+|---|---|---|
+| Colour icon of an entry point | appfilter item | `<full activity class name>.png` |
+| Colour icon of a package | appfilter item for each entry point known (section 2.5) | `<package>.png` |
+| Monet icon | grayscale_icon_map, and `<monochrome>` of an adaptive icon | Drawn in the wallpaper's colours where the app has no colour icon |
+| Icons not tied to any app, categories (2.6, 2.10) | drawable.xml | — |
+| Calendar day icons (2.4) | calendar items; Monet: calendar items of tinted icons in a Monet pack, a themed-icon map array in a colour pack | — |
+| Fallback (2.4, 4.5) | iconback, iconmask, iconupon, scale | icon_background_NN, icon_mask, icon_border |
+| Adaptive layers (2.7) | `<adaptive-icon>` | `<name>/foreground.png`, `background.png` |
+| Clocks (2.8) | `<dynamic-clock>`; Monet: themed clock | `dynamic_icons/<package>/ic_deskclock_*.png` |
+| Calendar backgrounds (2.9) | — | `dynamic_icons/<package>/calendar_background.png` |
+| Launcher keywords (2.10) | appfilter `:KEYWORD` items | `:KEYWORD.png` |
+| Name, author, designer, version, description | App name and strings | description.xml |
+
+- An icon pack HomeTint makes of one library also carries the whole library in `assets/hometint-icons.json`, so
+  converting it back gives the same library, with what the table shows as "—" and the fields packs have no place for
+  (translations, licence, homepage, `id`, `shape`, colour icons of packages whose entry points are unknown).
+- An icon pack of several libraries carries no copy of them. Each app has the one drawable launchers take, so a clock's
+  or layered icon's own flat picture, the other kind of a keyword's icon and calendar backgrounds stay behind; colour
+  icons of apps a Monet pack gives Monet icons come back as icons to pick.
+- Themes have no Monet icons. They have one picture for each hand, pointing at 12 (a clock read from a theme shows
+  12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. Huawei's launcher draws its fallback back plates by its own rule, so an app
+  may get another of them than in an icon pack.
+- Not carried into a library: ADW's shader.xml, LG's theme_resources wallpapers, Nova's theme_patterns and wallpapers,
+  icon colours of org.icontheme packs, Nova's `<calendar component=":CALENDAR">`; and everything of a theme that is not
+  icons (wallpapers, lock screen, fonts and so on), which stays only when HomeTint writes a library over the theme it
+  was imported from.

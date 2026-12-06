@@ -191,7 +191,7 @@ hometint-libtools pack 海盐图标
 
 以一个 14372 个图标的图标库实测：图片共 57.4 MB，打包后的压缩包为 30.0 MB，其中 4152 个应用自动写成了别名，用时约 40 秒。
 
-只有由图标库生成的图标包才会用到的文件（[格式规范 §2.4、§2.5](LIBRARY_FORMAT.zh-Hans.md#24-图标包附加内容日历和后备样式)）也会放入压缩包：日期图标像彩色图标一样缩小、补成正方形，后备样式的图片原样保留，入口文件重新写入，去掉 HomeTint 不会读取的条目。
+只有由图标库生成的图标包和主题才会用到的文件（[格式规范 §2.4 到 §2.10](LIBRARY_FORMAT.zh-Hans.md#24-图标包附加内容日历和后备样式)）也会放入压缩包：日期图标、图层、时钟图层和日历背景像同类图标一样缩小、补成正方形，后备样式的图片原样保留，入口文件和 `hometint-icon-pack.json` 重新写入，去掉 HomeTint 不会读取的条目（后者的路径跟随它所指的图标）。
 
 `pack` 不会做的事：
 
@@ -305,7 +305,7 @@ jobs:
 | `ok` | 是否通过（与退出码一致） |
 | `errors`、`warnings`、`notes` | 各级结果的数量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages`、`calendars`（完整的日历数）、`fallbackPictures`、`entryPoints`（读取到的 Activity 名称数） |
+| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages`、`calendars`（完整的日历数）、`fallbackPictures`、`entryPoints`（读取到的 Activity 名称数）、`extraColorIcons`、`layeredIcons`、`clocks`、`calendarBackgrounds`、`categories`、`launcherKeywords` |
 | `findings` | 每条结果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能为 `null`）、`message` |
 | `apps` | 覆盖的应用列表（仅在加 `--list` 时） |
 
@@ -358,6 +358,12 @@ jobs:
 | `fallback` | `fallback` 不是对象，或其中的 `scale` 不是 0.01 到 2 之间的数字；按 1 处理 | 改为 `"fallback": {"scale": 0.8}` 这样的写法 |
 | `entry_points` | 入口文件不会被读取（没有信息文件，或不是 JSON 对象），或其中部分条目被忽略 | 按 `"包名": ["完整 Activity 类名"]` 的格式编写，放在信息文件旁边 |
 | `entry_points_size` | 入口文件超过 4 MB，不会被读取 | 只保留图标库需要的包名 |
+| `layer_icon` | 图层（`.<主名>_foreground.png`）旁边没有彩色图标，不会被使用 | 在旁边放上图标 `<主名>.png` |
+| `pack_data` | `hometint-icon-pack.json` 不会被读取（没有信息文件，或不是 JSON 对象） | 按[格式规范 §2.10](LIBRARY_FORMAT.zh-Hans.md#210-hometint-icon-packjson) 的写法编写 |
+| `pack_data_size` | `hometint-icon-pack.json` 超过 4 MB，不会被读取 | 精简内容 |
+| `pack_data_paths` | `hometint-icon-pack.json` 中有路径没有对应的图标，会被忽略 | 改正路径，或补上图标 |
+| `clock_data` | 时钟图层（`.clock_<n>.png`）在 `clocks` 中没有条目，不会被使用 | 在 `clocks` 中加上这个时钟 |
+| `clock_layers` | `clocks` 列出的图层缺少图片，或没有会转动的指针：这一组（或整个时钟）不会被使用 | 补上缺少的 `.clock_<n>.png`，或改正图层类型 |
 
 ### 提示
 
@@ -377,6 +383,8 @@ jobs:
 | `color_square` | 彩色图标不是正方形，HomeTint 会居中放到透明的正方形上（`pack` 会提前处理） |
 | `calendar_icon` | 图标库中没有彩色图标的应用带有日历：只有该应用的彩色图标来自这个图标库时，才会使用它的日期图标 |
 | `fallback_files` | 写了 `fallback`，但没有后备样式的图片（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`），因此不起作用 |
+| `clock_icon` | 时钟所属的应用在图标库中没有自己的图标：不会转动指针的启动器不会为它显示图标 |
+| `clock_data` | `clocks` 中的应用没有时钟图层，这一条目会被忽略 |
 
 ## 常见问题
 
