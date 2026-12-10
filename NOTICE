@@ -4,6 +4,11 @@ Licensed under the GNU General Public License, version 3 or (at your option) any
 except the icon pack template in iconpack/, which is licensed under the Apache License, Version 2.0 (see
 iconpack/LICENSE and iconpack/NOTICE).
 
+The author's profile picture (app/src/main/res/drawable-nodpi/author_avatar.webp) is an illustration by あうち
+(https://www.pixiv.net/users/68895837; the work: https://www.pixiv.net/artworks/151687894). Copyright あうち.
+Used with the artist's permission. It is not covered by the GNU General Public License or any other licence of this
+repository and may not be used elsewhere without the artist's permission.
+
 This product includes software developed by third parties:
 
 material-color-utilities

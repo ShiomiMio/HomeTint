@@ -354,6 +354,7 @@
     <string name="source_code">ソースコード</string>
     <string name="about_translation">翻訳の問題を報告</string>
     <string name="about_support">開発を支援</string>
+    <string name="about_avatar_credit">プロフィール画像：%1$s</string>
     <string name="about_contributors">コントリビューター</string>
     <string name="license">ライセンス</string>
     <string name="open_source">オープンソース ライセンス</string>

@@ -19,8 +19,7 @@ import org.json.JSONObject
 
 /**
  * The people who worked on the app's repository, as GitHub lists them (its contributors, most contributions first): About
- * shows their avatars. Loaded the way the author's avatar is (AuthorAvatar): from GitHub at most once a week into the
- * app's cache, shown from there in between. Nothing is sent but the requests themselves (no token, nothing about the
+ * shows their avatars. Loaded from GitHub at most once a week into the app's cache, shown from there in between. Nothing is sent but the requests themselves (no token, nothing about the
  * user: docs/PRIVACY.md), and nothing at all while the copy is fresh. The author (on About's own card) and bots are left
  * out; whatever goes wrong leaves what was cached.
  */
@@ -51,7 +50,7 @@ object Contributors {
     /** GitHub's largest page; About shows the first one. */
     private const val MAX_PEOPLE = 100
 
-    /** Avatars are asked for at four times the list avatar's 40 dp (as AuthorAvatar asks for its 72 dp one). */
+    /** Avatars are asked for at four times the list avatar's 40 dp. */
     const val AVATAR_PX = 160
     private const val LIST_MAX_BYTES = 1 shl 20
     private const val AVATAR_MAX_BYTES = 256 * 1024

@@ -354,6 +354,7 @@
     <string name="source_code">الرمز المصدري</string>
     <string name="about_translation">الإبلاغ عن مشكلة في الترجمة</string>
     <string name="about_support">دعم التطوير</string>
+    <string name="about_avatar_credit">صورة الملف الشخصي: %1$s</string>
     <string name="about_contributors">المساهمون</string>
     <string name="license">الترخيص</string>
     <string name="open_source">تراخيص المصادر المفتوحة</string>

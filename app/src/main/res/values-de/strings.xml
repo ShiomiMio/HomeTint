@@ -354,6 +354,7 @@
     <string name="source_code">Quellcode</string>
     <string name="about_translation">Übersetzungsfehler melden</string>
     <string name="about_support">Entwicklung unterstützen</string>
+    <string name="about_avatar_credit">Profilbild: %1$s</string>
     <string name="about_contributors">Mitwirkende</string>
     <string name="license">Lizenz</string>
     <string name="open_source">Open-Source-Lizenzen</string>

@@ -9,7 +9,7 @@
 社区图标库是 HomeTint 的一部分，默认开启，可以在“设置 › 通用 › 社区图标库”中关闭。
 
 - 关闭后不显示社区入口，也不会连接社区服务器检查更新；从社区安装的图标库照常使用。
-- 社区之外，应用只在打开“关于”页时从 GitHub 读取作者头像（每周最多一次），见 [隐私政策](PRIVACY.zh-Hans.md)。
+- 社区之外，应用只在打开“关于”页时从 GitHub 读取贡献者列表及其头像（每周最多一次），见 [隐私政策](PRIVACY.zh-Hans.md)。
 - Android 10 起，申请了权限的应用在隐藏桌面入口后，系统会在桌面补一个“应用信息”图标，除非系统设置 `show_hidden_icon_apps_enabled` 为 0（LSPosed 管理器中有对应开关）。
 - 构建：`gradlew distApk` 生成 `dist/HomeTint-v<版本>.apk`。默认连接的服务器由 `gradle.properties` 中的 `hometint.communityServer` 决定；留空时，用户需要自行添加来源。
 

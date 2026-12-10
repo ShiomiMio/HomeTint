@@ -354,6 +354,7 @@
     <string name="source_code">Mã nguồn</string>
     <string name="about_translation">Báo lỗi bản dịch</string>
     <string name="about_support">Ủng hộ phát triển</string>
+    <string name="about_avatar_credit">Ảnh hồ sơ: %1$s</string>
     <string name="about_contributors">Người đóng góp</string>
     <string name="license">Giấy phép</string>
     <string name="open_source">Giấy phép nguồn mở</string>

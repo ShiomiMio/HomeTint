@@ -140,3 +140,5 @@ LSPosed 版也在 LSPosed 模組儲存庫中（`moe.shiomi.hometint`）。安裝
 © 2026 汐見未央（ShiomiMio）。[GPL-3.0-or-later](LICENSE)。第三方元件見 [NOTICE](NOTICE)。
 
 圖示包範本（`iconpack/`，即每個產生的圖示包裡的頁面和程式碼）另以 [Apache-2.0](iconpack/LICENSE) 授權，見 [iconpack/NOTICE](iconpack/NOTICE)。用 HomeTint 產生的圖示包可以依作者自訂的條款分享、發布和出售（見[發布圖示包](docs/PUBLISHING_PACKS.zh-Hant.md)），只需保留圖示包內附的授權聲明（圖示包頁面 › 關於 › 開放原始碼授權）。圖示包裡的圖示和文字屬於作者本人；收錄自其他圖示庫的圖示，以那些圖示庫的授權為準。
+
+「關於」頁面中的作者頭像（`app/src/main/res/drawable-nodpi/author_avatar.webp`）由 [あうち](https://www.pixiv.net/users/68895837) 繪製，© あうち，經繪師授權使用。它不適用 GPL 或本存放庫的任何其他授權，未經繪師許可不得另作他用。

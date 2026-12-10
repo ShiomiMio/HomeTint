@@ -189,3 +189,7 @@ The icon pack template (`iconpack/`: the page and code inside every pack HomeTin
 published and sold under the terms their authors choose (see [Publishing icon packs](docs/PUBLISHING_PACKS.md)),
 keeping the notice every pack carries (the pack's page › About › Open-source licenses). A pack's icons and texts are
 its author's; icons taken from other icon libraries keep those libraries' licences.
+
+The author's profile picture in About (`app/src/main/res/drawable-nodpi/author_avatar.webp`) is an illustration by [あうち](https://www.pixiv.net/users/68895837), © あうち, used with
+the artist's permission. It is not covered by the GPL or any other licence of this repository and may not be used
+elsewhere without the artist's permission.

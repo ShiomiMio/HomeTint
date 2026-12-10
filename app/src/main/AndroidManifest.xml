@@ -4,7 +4,7 @@
 
     <!--
         Installing and removing the icon packs HomeTint exports (the user confirms each first install and removal), and
-        network access for the community libraries (switched off in Settings) and the author's avatar in About. Android
+        network access for the community libraries (switched off in Settings) and the contributors shown in About. Android
         shows a stand-in "App info" icon for an app that requests permissions and hides its launcher entry; Settings names
         the LSPosed manager switch that stops it.
     -->

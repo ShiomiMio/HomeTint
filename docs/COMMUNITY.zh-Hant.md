@@ -9,7 +9,7 @@
 社群圖示庫是 HomeTint 的一部分，預設開啟，可以在「設定 › 一般 › 社群圖示庫」中關閉。
 
 - 關閉後不顯示社群入口，也不會連線至社群伺服器檢查更新；從社群安裝的圖示庫照常使用。
-- 社群之外，應用程式只在開啟「關於」頁面時從 GitHub 讀取作者頭像（每週最多一次），見[隱私權政策](PRIVACY.zh-Hant.md)。
+- 社群之外，應用程式只在開啟「關於」頁面時從 GitHub 讀取貢獻者清單及其頭像（每週最多一次），見[隱私權政策](PRIVACY.zh-Hant.md)。
 - 自 Android 10 起，申請了權限的應用程式在隱藏桌面入口後，系統會在桌面補上一個「應用程式資訊」圖示，除非系統設定 `show_hidden_icon_apps_enabled` 為 0（LSPosed 管理器中有對應開關）。
 - 建構：`gradlew distApk` 產生 `dist/HomeTint-v<版本>.apk`。預設連線的伺服器由 `gradle.properties` 中的 `hometint.communityServer` 決定；留空時，使用者需要自行新增來源。
 

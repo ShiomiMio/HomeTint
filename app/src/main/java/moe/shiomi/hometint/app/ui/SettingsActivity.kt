@@ -438,7 +438,7 @@ fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     trailingContent = { SettingSwitch(on) },
                 ) { Text(stringResource(R.string.themes)) }
             } else if (general[i] == "community") {
-                // The community libraries, the network use one can switch off (About still loads the author's avatar).
+                // The community libraries, the network use one can switch off (About still loads the contributors).
                 val on = UiPrefs.community
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),

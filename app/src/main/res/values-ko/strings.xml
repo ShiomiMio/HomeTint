@@ -354,6 +354,7 @@
     <string name="source_code">소스 코드</string>
     <string name="about_translation">번역 문제 신고</string>
     <string name="about_support">개발 후원</string>
+    <string name="about_avatar_credit">프로필 사진: %1$s</string>
     <string name="about_contributors">기여자</string>
     <string name="license">라이선스</string>
     <string name="open_source">오픈소스 라이선스</string>

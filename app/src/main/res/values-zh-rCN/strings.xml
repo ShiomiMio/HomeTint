@@ -354,6 +354,7 @@
     <string name="source_code">源代码</string>
     <string name="about_translation">报告翻译问题</string>
     <string name="about_support">支持开发</string>
+    <string name="about_avatar_credit">头像：%1$s</string>
     <string name="about_contributors">贡献者</string>
     <string name="license">许可协议</string>
     <string name="open_source">开放源代码许可</string>

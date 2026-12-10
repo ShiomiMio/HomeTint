@@ -134,3 +134,5 @@ Ethereum などの EVM チェーン：`0x065DD4B7409FCFC466373ed2E3b693a6262d0D0
 © 2026 汐見未央（ShiomiMio）。[GPL-3.0-or-later](LICENSE)。サードパーティのコンポーネント：[NOTICE](NOTICE)。
 
 アイコンパックのテンプレート（`iconpack/`：HomeTint が作るすべてのアイコンパックに含まれるページとコード）は別途 [Apache-2.0](iconpack/LICENSE) でライセンスされています（[iconpack/NOTICE](iconpack/NOTICE)）。HomeTint で作ったアイコンパックは、作者が決めた条件で共有・公開・販売できます（[アイコンパックの公開](docs/PUBLISHING_PACKS.ja.md)）。その際、各アイコンパックに含まれる表記（アイコンパックのページ › 情報 › オープンソース ライセンス）を残してください。アイコンパックのアイコンとテキストは作者のものです。ほかのアイコンライブラリから取り入れたアイコンには、そのライブラリのライセンスが適用されます。
+
+「概要」ページに表示される作者のプロフィール画像（`app/src/main/res/drawable-nodpi/author_avatar.webp`）は [あうち](https://www.pixiv.net/users/68895837) 氏によるイラストで（© あうち）、同氏の許諾を得て使用しています。GPL を含む本リポジトリのいずれのライセンスの対象でもなく、同氏の許諾なくほかで使用することはできません。

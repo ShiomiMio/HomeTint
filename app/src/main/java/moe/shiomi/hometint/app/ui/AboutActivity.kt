@@ -27,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.BuildConfig
 import moe.shiomi.hometint.R
-import moe.shiomi.hometint.app.AuthorAvatar
 import moe.shiomi.hometint.app.Contributors
 import moe.shiomi.hometint.app.Edition
 
@@ -46,12 +45,7 @@ fun AboutScreen(nav: Nav) {
     val openSource = stringResource(R.string.open_source)
     val copyright = stringResource(R.string.copyright)
     var supporting by rememberSaveable { mutableStateOf(false) }
-    // The author's GitHub picture: the copy cached last time, then a new one when that is a week old.
-    val avatar by produceState<ImageBitmap?>(null) {
-        value = withContext(Dispatchers.IO) { AuthorAvatar.cached(ctx) }?.asImageBitmap()
-        withContext(Dispatchers.IO) { AuthorAvatar.refresh(ctx) }?.let { value = it.asImageBitmap() }
-    }
-    // The repository's other contributors with their avatars, the same way: as cached, then again when that is a week old.
+    // The repository's other contributors with their avatars: as cached last time, then again when that is a week old.
     val avatarPx = with(LocalDensity.current) { LIST_AVATAR.roundToPx() }
     val contributors by produceState(emptyList<Pair<Contributors.Person, ImageBitmap?>>(), avatarPx) {
         val app = ctx.applicationContext
@@ -75,7 +69,7 @@ fun AboutScreen(nav: Nav) {
         item(key = "header") {
             AboutHeader(ltr("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") + "\n" + stringResource(Edition.label) + "\n" + copyright)
         }
-        item(key = "author") { AuthorCard(avatar, onSupport = if (support.isEmpty()) null else ({ supporting = true })) }
+        item(key = "author") { AuthorCard(onSupport = if (support.isEmpty()) null else ({ supporting = true })) }
         // (None to show, none loaded: no group.)
         if (contributors.isNotEmpty()) {
             item(key = "contributors:header", contentType = "header") { GroupHeader(stringResource(R.string.about_contributors)) }

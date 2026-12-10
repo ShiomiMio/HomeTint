@@ -138,3 +138,5 @@ LSPosed 版也在 LSPosed 模块仓库中（`moe.shiomi.hometint`）。安装步
 © 2026 汐見未央（ShiomiMio）。[GPL-3.0-or-later](LICENSE)。第三方组件见 [NOTICE](NOTICE)。
 
 图标包模板（`iconpack/`，即每个生成的图标包里的页面和代码）单独使用 [Apache-2.0](iconpack/LICENSE)，见 [iconpack/NOTICE](iconpack/NOTICE)。用 HomeTint 生成的图标包可以按作者自己定的条款分享、发布和出售（见[发布图标包](docs/PUBLISHING_PACKS.zh-Hans.md)），只需保留图标包里自带的许可声明（图标包页面 › 关于 › 开源许可）。图标包里的图标和文字来自作者本人；收录了来自其他图标库的图标时，以那些图标库的许可为准。
+
+“关于”页中的作者头像（`app/src/main/res/drawable-nodpi/author_avatar.webp`）由 [あうち](https://www.pixiv.net/users/68895837) 绘制，© あうち，经画师授权使用。它不适用 GPL 或本仓库的任何其他许可，未经画师许可不得另作他用。

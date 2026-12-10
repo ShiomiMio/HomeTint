@@ -12,8 +12,8 @@ Community libraries.
 
 - When they are off, the community entry is not shown and the app does not connect to community servers to check for
   updates; libraries installed from the community keep working.
-- Apart from the community, the app reads the author's avatar from GitHub only when the About page is opened (at most
-  once a week); see the [privacy policy](PRIVACY.md).
+- Apart from the community, the app connects to GitHub only when the About page is opened, for the list of
+  contributors and their avatars (at most once a week); see the [privacy policy](PRIVACY.md).
 - From Android 10, when an app that requests permissions hides its launcher entry, the system adds an "App info" icon
   to the launcher, unless the system setting `show_hidden_icon_apps_enabled` is 0 (the LSPosed manager has a switch for
   it).

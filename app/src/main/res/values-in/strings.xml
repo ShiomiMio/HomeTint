@@ -354,6 +354,7 @@
     <string name="source_code">Kode sumber</string>
     <string name="about_translation">Laporkan masalah terjemahan</string>
     <string name="about_support">Dukung pengembangan</string>
+    <string name="about_avatar_credit">Foto profil: %1$s</string>
     <string name="about_contributors">Kontributor</string>
     <string name="license">Lisensi</string>
     <string name="open_source">Lisensi open source</string>

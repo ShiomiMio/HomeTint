@@ -63,12 +63,18 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -86,10 +92,17 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Contributors
 import moe.shiomi.hometint.app.data.PackSupport
 
-/** The author as About shows them: name, GitHub account and profile (the avatar: AuthorAvatar, loaded from there). */
+/** The author as About shows them: name, GitHub account and profile. */
 const val AUTHOR_NAME = "汐見未央"
 const val AUTHOR_ACCOUNT = "ShiomiMio"
 const val AUTHOR_URL = "https://github.com/$AUTHOR_ACCOUNT"
+
+/**
+ * Who drew the author's profile picture (R.drawable.author_avatar, from pixiv.net/artworks/151687894), and their pixiv
+ * page: © あうち, used with the artist's permission and not under the app's licence (NOTICE). About names them under it.
+ */
+const val AVATAR_ARTIST = "あうち"
+const val AVATAR_ARTIST_URL = "https://www.pixiv.net/users/68895837"
 
 /**
  * The top of About: the app's icon, name and version with its copyright (GPL "appropriate legal notices"), centred.
@@ -114,22 +127,24 @@ private val HEADER_ICON = 96.dp
 /**
  * The author on a card of the list items' colour: "Author" over their name (emphasized type: m3's styles for
  * highlighted moments) and GitHub account, their avatar beside them (pressed, it morphs and opens the GitHub page), then
- * a GitHub button and, when there are ways to support them, a button that opens those ([onSupport]). [avatar]: their
- * GitHub picture once loaded, else their initial. The same as NavTint's.
+ * a GitHub button and, when there are ways to support them, a button that opens those ([onSupport]). Under the account,
+ * who drew the picture, their name a link to their page (the artist's credit wherever the picture is shown). The same
+ * as NavTint's.
  */
 @Composable
-fun AuthorCard(avatar: ImageBitmap?, onSupport: (() -> Unit)?) {
+fun AuthorCard(onSupport: (() -> Unit)?) {
     val ctx = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val openProfile = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, AUTHOR_URL.toUri())) }; Unit }
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(colors.surfaceBright).padding(Spacing.Space300)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LayeredAvatar(avatar, AVATAR, colors.tertiaryContainer, openProfile)
+            LayeredAvatar(ImageBitmap.imageResource(R.drawable.author_avatar), AVATAR, colors.tertiaryContainer, openProfile)
             Column(Modifier.padding(start = Spacing.Space200)) {
                 Text(stringResource(R.string.library_author), style = MaterialTheme.typography.labelLarge, color = colors.primary)
                 Text(AUTHOR_NAME, style = MaterialTheme.typography.headlineSmallEmphasized, color = colors.onSurface)
                 // (Kept left-to-right: in RTL languages the @ would otherwise move to the end.)
                 Text(ltr("@$AUTHOR_ACCOUNT"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                AvatarCredit()
             }
         }
         // (Side by side while they fit, else the second one goes under the first.)
@@ -247,14 +262,13 @@ fun ltr(text: String): String =
 
 /**
  * The author's avatar in two layers (m3 Shape: abstract shapes for "personalized avatar masking"; "apply motion and
- * shape differently on each layer"): the picture ([image], else the initial on the primary container) cut to the
- * nine-sided cookie, a larger twelve-sided cookie in [back]
+ * shape differently on each layer"): the picture ([image]) cut to the nine-sided cookie, a larger twelve-sided cookie in [back]
  * behind it turning slowly (as the empty states' shape; still with animations off). Pressed, the cookie morphs to a
  * circle and back (m3 Shape: shape morph responds to interaction) with the expressive fast spatial spring; a tap runs
  * [onClick] (decorative for screen readers: the card's GitHub button does the same).
  */
 @Composable
-private fun LayeredAvatar(image: ImageBitmap?, size: Dp, back: Color, onClick: () -> Unit) {
+private fun LayeredAvatar(image: ImageBitmap, size: Dp, back: Color, onClick: () -> Unit) {
     val turn by rememberInfiniteTransition(label = "avatar").animateFloat(
         0f, 360f, infiniteRepeatable(tween(TURN_MS, easing = LinearEasing)), label = "avatarTurn",
     )
@@ -267,15 +281,29 @@ private fun LayeredAvatar(image: ImageBitmap?, size: Dp, back: Color, onClick: (
         val front = Modifier.size(size).clip(MorphShape(morph, progress))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .clearAndSetSemantics {}
-        if (image != null) {
-            Image(image, contentDescription = null, modifier = front, contentScale = ContentScale.Crop)
-        } else {
-            val colors = MaterialTheme.colorScheme
-            Box(front.background(colors.primaryContainer), contentAlignment = Alignment.Center) {
-                Text(AUTHOR_NAME.take(1), style = MaterialTheme.typography.headlineLarge, color = colors.onPrimaryContainer)
+        Image(image, contentDescription = null, modifier = front, contentScale = ContentScale.Crop)
+    }
+}
+
+/**
+ * "Profile picture: あうち" in the account's type and colour, the name a link to the artist's page (opened by the
+ * system's browser; TalkBack lists it as a link).
+ */
+@Composable
+private fun AvatarCredit() {
+    val colors = MaterialTheme.colorScheme
+    val text = stringResource(R.string.about_avatar_credit, AVATAR_ARTIST)
+    val linked = remember(text, colors.primary) {
+        buildAnnotatedString {
+            append(text)
+            val start = text.indexOf(AVATAR_ARTIST)
+            if (start >= 0) {
+                val style = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline))
+                addLink(LinkAnnotation.Url(AVATAR_ARTIST_URL, style), start, start + AVATAR_ARTIST.length)
             }
         }
     }
+    Text(linked, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
 }
 
 /** One turn of the shape behind the avatar (as the empty states' one). */

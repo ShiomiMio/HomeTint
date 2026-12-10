@@ -96,3 +96,5 @@ unlike English's, or plural forms Android doesn't use for it.
   remove one; a label on a review its writer deleted (the server keeps a copy for administrators for 30 days).
 - `about_contributors`: About's section title over the GitHub avatars of the people who worked on the app's repository
   (GitHub's "Contributors"; glossary "Contributors").
+- `about_avatar_credit`: under the author's name on About, who drew the author's profile picture; `%1$s` is the
+  artist's name (あうち, kept as it is), shown as a link to their pixiv page. Use the word of `srv_avatar`.

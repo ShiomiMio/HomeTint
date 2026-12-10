@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5 (unreleased)
+
+- About shows the author's profile picture in every build without loading it from GitHub, and names the artist
+  who drew it, あうち, with a link to their page.
+
 ## 1.0.4 (2026-12-06)
 
 - An alias in an icon library also takes its app's calendars, clock and calendar background where it has none of its
