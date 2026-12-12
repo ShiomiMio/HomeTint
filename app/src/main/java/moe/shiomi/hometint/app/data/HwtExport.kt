@@ -351,7 +351,7 @@ object HwtExport {
          * that looks as the library's for any app of that kind stays too: the theme had two of them (as Honor's Email
          * and Android's), the library one for this phone's app, and the other would otherwise take its place.
          */
-        fun unchanged(name: String, theirs: HwtTheme.ThemeIcon): Boolean {
+        fun sameAsLibrary(name: String, theirs: HwtTheme.ThemeIcon): Boolean {
             if (!has(name)) return false
             val icon = done[name] ?: return false
             if (looksAs(theirs, icon) { pictures[name] ?: drawn(name)?.second }) return true
@@ -359,6 +359,14 @@ object HwtExport {
             return chosen.any { (target, icons) ->
                 SystemApps.roleOf(target) == role && icons.any { i -> i !== icon && looksAs(theirs, i) { picture(ctx, i) } }
             }
+        }
+        /** [sameAsLibrary], and for an entry point's icon in place of its package's, whether the package's stays. */
+        val stays = HashSet<String>()
+        fun unchanged(name: String, theirs: HwtTheme.ThemeIcon): Boolean {
+            // An entry point's icon in place of the package's stays with the package's (asked first): the theme's own
+            // icon for one of the package's entry points (Honor's SIM 2 toolkit) is not the library's to replace then.
+            keyOf(name)?.takeIf { it != name }?.let { return it in stays }
+            return sameAsLibrary(name, theirs).also { if (it) stays += name }
         }
         val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, ::unchanged) }
         val kept = survey.kept

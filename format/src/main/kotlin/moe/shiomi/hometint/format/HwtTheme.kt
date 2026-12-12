@@ -879,6 +879,7 @@ object HwtTheme {
      * [source]'s icons that would stay as they are: of those [candidates] says a library has, each whose picture and
      * layers [unchanged] finds the same as the library's (what it would write in their place), and the packages with
      * a calendar background of their own. [rewrite] then writes the theme's own files for those, not the library's.
+     * [unchanged] is asked for a package's icon before its entry points' (names that start with the package's).
      * More than [budget] bytes read refuse it ([TooLargeException]).
      */
     fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, unchanged: (String, ThemeIcon) -> Boolean): Survey {
@@ -907,7 +908,8 @@ object HwtTheme {
         }
         val keptSystem = HashMap<String, ThemeIcon>()
         val kept = HashSet<String>()
-        for ((key, f) in found) {
+        // (Shorter names first: a package's icon is decided before those of its entry points, whose names start with it.)
+        for ((key, f) in found.entries.sortedBy { it.key.length }) {
             val icon = ThemeIcon(f[0], f[1], f[2])
             if (!unchanged(key, icon)) continue
             kept += key
