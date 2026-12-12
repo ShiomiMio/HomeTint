@@ -87,7 +87,7 @@ object SystemApps {
         Role("clone", listOf("com.hicloud.android.clone", "com.hihonor.android.clone"),
             listOf("com.coloros.backuprestore", "com.oneplus.backuprestore", "com.vivo.easyshare", "com.sec.android.easyMover")),
         Role("manager", listOf("com.huawei.systemmanager", "com.hihonor.systemmanager"),
-            listOf("com.coloros.phonemanager", "com.oplus.phonemanager", "com.vivo.imanager", "com.samsung.android.lool")),
+            listOf("com.coloros.phonemanager", "com.oplus.phonemanager", "com.vivo.imanager", "com.samsung.android.lool", "com.samsung.android.sm_cn")),
         Role("tips", listOf("com.huawei.android.tips", "com.hihonor.tips"), listOf("com.oplus.tips", "com.vivo.Tips", "com.samsung.android.app.tips", "com.google.android.apps.tips")),
         Role("service", listOf("com.huawei.phoneservice", "com.hihonor.phoneservice"), listOf("com.samsung.android.voc")),
         Role("games", listOf("com.huawei.gamebox", "com.huawei.gamecenter", "com.hihonor.gamecenter"),

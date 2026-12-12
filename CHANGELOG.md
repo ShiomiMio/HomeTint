@@ -32,8 +32,9 @@
   pictures; the calendar text colours change only when none of the theme's own calendar backgrounds is left.
 - Kinds of system apps are matched across ColorOS, OxygenOS, One UI, OriginOS, AOSP and Pixel too (Notes, Recorder,
   Files, Weather, Compass, Themes, App Store, Games, Wallet, Find My Phone, Clone Phone, Phone Manager, Tips and more),
-  with names read from ColorOS and OxygenOS 17 firmware, AOSP sources and the Play Store and Galaxy Store, so a theme
-  made from a library made on one of those phones themes the Huawei or Honor app of that kind.
+  with names read from ColorOS and OxygenOS 17 firmware, One UI firmware (European and Chinese editions), AOSP
+  sources and the Play Store and Galaxy Store, so a theme made from a library made on one of those phones themes the
+  Huawei or Honor app of that kind.
 - Huawei/Honor themes: a theme written from a library and read back gives the library's apps again: the copies under
   other brands' names are written from the theme's own files, and a layered icon is the same as another when both its
   layers are. A theme without an icons module gets one only when there are icons to add.
