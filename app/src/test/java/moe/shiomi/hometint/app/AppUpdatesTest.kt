@@ -86,7 +86,7 @@ class AppUpdatesTest {
         assertEquals("zh-Hant", lang("zh-HK"))
         assertEquals("zh-Hant", lang("zh-Hant"))
         assertEquals("pt-BR", lang("pt-PT"))
-        assertEquals("id", AppUpdates.changelogLanguage(Locale("in", "ID")))
+        assertEquals("id", AppUpdates.changelogLanguage(Locale.Builder().setLanguage("in").setRegion("ID").build()))
         assertEquals("ja", lang("ja-JP"))
         assertEquals("en", lang("en-GB"))
         assertEquals("en", lang("nl"))

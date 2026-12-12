@@ -26,6 +26,18 @@ val distApk = tasks.register<Copy>("distApk") {
     into(layout.projectDirectory.dir("dist"))
 }
 
+// A compiler warning fails the build, so the project stays free of them; `-Phometint.allowWarnings` lets them through
+// for a local experiment.
+val allowWarnings = providers.gradleProperty("hometint.allowWarnings").isPresent
+subprojects {
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
+        compilerOptions.allWarningsAsErrors.set(!allowWarnings)
+    }
+    tasks.withType<JavaCompile>().configureEach {
+        if (!allowWarnings) options.compilerArgs.add("-Werror")
+    }
+}
+
 // A failed test says why in full (message and stack), also on CI where there is no report to open.
 subprojects {
     tasks.withType<Test>().configureEach {

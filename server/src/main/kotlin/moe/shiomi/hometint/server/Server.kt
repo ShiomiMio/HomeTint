@@ -3462,7 +3462,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "ratings" to mapOf("up" to up, "down" to down), "total" to list.size, "filter" to filter,
             "counts" to mapOf("all" to all.size, "up" to all.count { it.up }, "down" to all.count { !it.up }),
             "author" to (viewer != null && owns(viewer, l)),
-            "reviews" to list.drop(offset).take(REVIEWS_PAGE).map { if (admin) adminReviewJson(it, viewer!!) else reviewJson(it, viewer) },
+            "reviews" to list.drop(offset).take(REVIEWS_PAGE).map { if (admin) adminReviewJson(it, viewer) else reviewJson(it, viewer) },
             "mine" to viewer?.let { store.reviewBy(id, it.userId) }?.let { reviewJson(it, viewer) },
             "canReview" to why.isEmpty(), "why" to why.ifEmpty { null },
             "maxLength" to REVIEW_MAX, "maxLines" to REVIEW_LINES,

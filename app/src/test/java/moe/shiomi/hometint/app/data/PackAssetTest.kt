@@ -60,8 +60,8 @@ class PackAssetTest {
             back.icons,
         )
         assertEquals(mapOf(":BROWSER" to listOf(stored("ht_c2", true))), back.extras!!.special)
-        assertEquals(mapOf("com.cal/com.cal.Main" to stored("ht_c4", true)), back.extras!!.dateBackgrounds)
-        assertEquals(extras.calendarText, back.extras!!.calendarText)
+        assertEquals(mapOf("com.cal/com.cal.Main" to stored("ht_c4", true)), back.extras.dateBackgrounds)
+        assertEquals(extras.calendarText, back.extras.calendarText)
         assertEquals(stored("ht_c1", true), back.cover)
     }
 

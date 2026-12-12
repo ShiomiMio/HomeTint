@@ -1073,7 +1073,7 @@ fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = fals
             message = { message(it) },
         )
     }
-    if (policiesDue && dialog == null) source?.let { s ->
+    if (policiesDue && dialog == null) source.let { s ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false),
@@ -1143,7 +1143,7 @@ fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = fals
         ) { repo ->
             val linking = dialog == "repo_link"
             dialog = null
-            val s = source ?: return@RepoPickerDialog
+            val s = src
             val id = target
             scope.launch {
                 withContext(Dispatchers.IO) {

@@ -134,8 +134,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 return
             }
         }
-        json!!
-        if (!utf8(lib.infoBytes!!)) warn("info_encoding", LibraryZip.INFO, "not UTF-8: names and descriptions come out garbled. Save it as UTF-8", "不是 UTF-8 编码：名称和描述会显示成乱码。请以 UTF-8 保存")
+        if (!utf8(lib.infoBytes)) warn("info_encoding", LibraryZip.INFO, "not UTF-8: names and descriptions come out garbled. Save it as UTF-8", "不是 UTF-8 编码：名称和描述会显示成乱码。请以 UTF-8 保存")
         if (lib.info.format > LibraryZip.FORMAT) note("format", LibraryZip.INFO, "\"format\" ${lib.info.format} is newer than this tool knows (${LibraryZip.FORMAT}): checked by the rules it knows", "\"format\" ${lib.info.format} 比本工具认识的（${LibraryZip.FORMAT}）新：按本工具已知的规则检查")
 
         text(json, "name", Limits.NAME_MAX, false, lib.info.name ?: "")

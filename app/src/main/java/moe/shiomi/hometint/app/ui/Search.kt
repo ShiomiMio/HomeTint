@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.Scaffold
@@ -182,7 +182,7 @@ fun SearchPage(
             placeholder = { Text(hint, modifier = Modifier.clearAndSetSemantics {}) },
             leadingIcon = { SearchLeading(searchState) },
             trailingIcon = searchTrailing(text),
-            inputTransformation = InputTransformation.maxLength(Search.MAX_QUERY),
+            inputTransformation = InputTransformation.maxLengthReject(Search.MAX_QUERY),
         )
     }
     Box {

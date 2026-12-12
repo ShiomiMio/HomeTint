@@ -802,7 +802,7 @@ object HwtTheme {
         if (entries.any { Safe.escapes(it.name) }) throw Safe.UnsafeZipException()
         val module = entries.firstOrNull { it.name.replace('\\', '/') == ICONS && !it.isDirectory }
         val chunk = ByteArray(64 shl 10)
-        fun through(input: InputStream) { while (input.read(chunk) >= 0) Unit }
+        fun through(input: InputStream) { while (input.read(chunk) >= 0) { /* read to the end */ } }
         if (module != null) {
             var files = 0
             ZipInputStream(Capped(source.getInputStream(module), budget)).use { zin ->
@@ -914,7 +914,7 @@ object HwtTheme {
         fun drain(input: InputStream) {
             val c = counted(input)
             val chunk = ByteArray(64 shl 10)
-            while (c.read(chunk) >= 0) Unit
+            while (c.read(chunk) >= 0) { /* read to the end */ }
         }
         val entries = source.entries().toList()
         if (entries.size > MAX_TOP_ENTRIES) throw TooLargeException()

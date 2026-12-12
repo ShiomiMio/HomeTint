@@ -265,7 +265,7 @@ class ResTableLoadTest {
         assertEquals(overlays.output, 0, overlays.exit)
         assertTrue(overlays.output.contains("PackLook"))
         assertTrue(overlays.output.contains("color/accent"))
-        val badging = Sdk.run(apk.parentFile, Sdk.aapt2!!.path, "dump", "badging", apk.name)
+        val badging = Sdk.run(apk.parentFile, Sdk.aapt2.path, "dump", "badging", apk.name)
         println("aapt2 dump badging $outName.apk:\n${badging.output}")
         assertEquals(badging.output, 0, badging.exit)
         assertTrue(badging.output.contains("package: name='$PACK' versionCode='1' versionName='1'"))
