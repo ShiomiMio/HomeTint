@@ -4,8 +4,8 @@
 
 ## Reporting a vulnerability
 
-Report security vulnerabilities by email to mio@shiomi.moe, not in a public issue. Include the affected component and
-version, the steps to reproduce and the possible impact.
+Report security vulnerabilities privately, not in a public issue: use [Report a vulnerability](https://github.com/ShiomiMio/HomeTint/security/advisories/new) on GitHub, or
+email mio@shiomi.moe. Include the affected component and version, the steps to reproduce and the possible impact.
 
 This covers the HomeTint app (both editions), the LSPosed module, the icon pack template (`iconpack/`), the community
 server (`server/`, including https://icons.shiomi.moe/) and the library tools (`libtools/`). Fixes are made for the

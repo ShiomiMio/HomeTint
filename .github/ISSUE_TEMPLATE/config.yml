@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Report a security vulnerability / 报告安全漏洞
+    url: https://github.com/ShiomiMio/HomeTint/security/advisories/new
+    about: Report it privately, not in a public issue. / 请私下报告，不要提交公开 issue。
   - name: Report a community library / 举报社区图标库
     url: https://icons.shiomi.moe/
     about: Use Report on the library's page in the app or on the website. / 请在应用或网站的图标库页面使用「举报」。
