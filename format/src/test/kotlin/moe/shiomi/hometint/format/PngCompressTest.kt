@@ -186,4 +186,23 @@ class PngCompressTest {
         val ms = (System.nanoTime() - t0) / 1_000_000
         println("png samples: $n files, $before -> $after bytes (${after * 100 / maxOf(1, before)} %), $ms ms")
     }
+    @Test
+    fun aPictureThatSaysItsOwnColoursIsToldApart() {
+        val plain = PngCompress.encode(2, 2, IntArray(4) { 0xff336699.toInt() })
+        assertTrue(!PngCompress.hasColorProfile(plain))
+        /** [plain] with a chunk [type] of [data] put after its IHDR (as an encoder writing a profile does). */
+        fun with(type: String, data: ByteArray): ByteArray {
+            val body = type.toByteArray(Charsets.US_ASCII) + data
+            val crc = CRC32().apply { update(body) }.value.toInt()
+            fun int(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+            val ihdrEnd = 8 + 12 + 13
+            return plain.copyOf(ihdrEnd) + int(data.size) + body + int(crc) + plain.copyOfRange(ihdrEnd, plain.size)
+        }
+        assertTrue(PngCompress.hasColorProfile(with("iCCP", "Display P3".toByteArray() + byteArrayOf(0, 0, 1, 2, 3))))
+        assertTrue(PngCompress.hasColorProfile(with("cHRM", ByteArray(32))))
+        // (sRGB and gamma say the colours are sRGB's, which is what a picture without them is read as anyway.)
+        assertTrue(!PngCompress.hasColorProfile(with("sRGB", byteArrayOf(0))))
+        assertTrue(!PngCompress.hasColorProfile(ByteArray(0)))
+        assertTrue(!PngCompress.hasColorProfile(byteArrayOf(1, 2, 3)))
+    }
 }

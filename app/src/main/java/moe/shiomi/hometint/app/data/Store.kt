@@ -310,7 +310,7 @@ object Store {
     /**
      * HomeTint's PNG [f] as small as PngCompress makes it, without changing how a pixel looks: for what leaves the phone
      * (libraries shared, exported or uploaded, icon packs). Kept in the cache under its own name (a content hash: never
-     * stale); the file as it is when that is smaller or it can't be read.
+     * stale); the file as it is when that is smaller, it can't be read or it has its own colour profile.
      */
     @WorkerThread
     fun smallest(f: File): ByteArray = smallest(f.name) { f.readBytes() }
@@ -320,9 +320,12 @@ object Store {
     fun smallest(bytes: ByteArray, kind: Char): ByteArray = smallest(hash(kind, bytes) + ".png") { bytes }
 
     private fun smallest(name: String, read: () -> ByteArray): ByteArray {
+        val original = read()
+        // A picture with its own colour profile (a theme's Display P3 layers) as it is: decoded and written again here its
+        // colours would be read as sRGB's. (Checked before the cache, which may hold such a picture made smaller.)
+        if (moe.shiomi.hometint.format.PngCompress.hasColorProfile(original)) return original
         val cache = File(File(app.cacheDir, "png-min").apply { mkdirs() }, name)
         if (cache.isFile && cache.length() > 0) return cache.readBytes()
-        val original = read()
         // (Not premultiplied: the pixels exactly as the file has them.)
         val o = BitmapFactory.Options().apply {
             inPremultiplied = false

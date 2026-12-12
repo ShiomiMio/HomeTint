@@ -25,6 +25,26 @@ object PngCompress {
     const val MAX_SIDE = 4096
 
     /**
+     * Whether PNG [png] says its own colours (an ICC profile, or primaries: a theme's pictures in Display P3): written
+     * again here, without them, its colours would be read as sRGB (or, decoded on Android, made sRGB's), so such a
+     * picture is kept as it is unless it must change.
+     */
+    fun hasColorProfile(png: ByteArray): Boolean {
+        if (png.size < 8 || png[0] != 0x89.toByte() || png[1] != 'P'.code.toByte()) return false
+        var i = 8
+        while (i + 8 <= png.size) {
+            val length = ((png[i].toInt() and 0xff) shl 24) or ((png[i + 1].toInt() and 0xff) shl 16) or
+                ((png[i + 2].toInt() and 0xff) shl 8) or (png[i + 3].toInt() and 0xff)
+            val type = String(png, i + 4, 4, Charsets.ISO_8859_1)
+            if (type == "iCCP" || type == "cHRM") return true
+            // (Colour chunks come before the pixels.)
+            if (type == "IDAT" || length < 0) return false
+            i += 12 + length
+        }
+        return false
+    }
+
+    /**
      * The smallest PNG this encoder makes of [argb] ([width] × [height], row by row, 0xAARRGGBB, not premultiplied).
      * [thorough] also tries every filter on every candidate (slower; for few pictures).
      */

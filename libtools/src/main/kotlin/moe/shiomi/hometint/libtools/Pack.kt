@@ -243,6 +243,8 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             // (The fallback's pictures are laid over each other as drawn: left as they are.)
             LibraryZip.Kind.COVER, LibraryZip.Kind.FALLBACK -> {}
         }
+        // Unchanged with its own colour profile (a theme's Display P3 pictures): kept, as written again it would lose it.
+        if (!reshaped && !resized && PngCompress.hasColorProfile(bytes)) return Picture.Done(bytes)
         val encoded = PngCompress.encode(p.width, p.height, p.argb, o.thorough)
         // Lossless and already smaller as it was (rare): kept, the pixels are the same either way.
         val out = if (!reshaped && !resized && !p.bitDepth16 && bytes.size <= encoded.size) bytes else encoded
