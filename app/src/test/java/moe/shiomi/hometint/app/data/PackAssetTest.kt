@@ -29,6 +29,7 @@ class PackAssetTest {
     private val extras = PackExtras(
         special = mapOf(":BROWSER" to listOf(color(2), mask(9))),
         dateBackgrounds = mapOf("com.cal/com.cal.Main" to color(4)),
+        calendarText = moe.shiomi.hometint.format.LibraryZip.CalendarText(0xFFFF0000.toInt(), null, 0),
     )
     /** The pack's drawables: color(3) and mask(9) didn't make it in. */
     private val drawables = mapOf(color(1) to "ht_c1", mask(1) to "ht_m1", color(2) to "ht_c2", color(4) to "ht_c4")
@@ -60,6 +61,7 @@ class PackAssetTest {
         )
         assertEquals(mapOf(":BROWSER" to listOf(stored("ht_c2", true))), back.extras!!.special)
         assertEquals(mapOf("com.cal/com.cal.Main" to stored("ht_c4", true)), back.extras!!.dateBackgrounds)
+        assertEquals(extras.calendarText, back.extras!!.calendarText)
         assertEquals(stored("ht_c1", true), back.cover)
     }
 

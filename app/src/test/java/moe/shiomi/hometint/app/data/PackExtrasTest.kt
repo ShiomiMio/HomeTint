@@ -96,6 +96,7 @@ class PackExtrasTest {
             listOf(PackExtras.ClockLayer(role.getValue("minute"), mask(14))), 10, 10, 30)),
         mapOf(":BROWSER" to listOf(color(15), mask(15))),
         mapOf("com.cal/com.cal.Main" to color(16)),
+        moe.shiomi.hometint.format.LibraryZip.CalendarText(0xFF0A59F7.toInt(), 0xFF525458.toInt(), null),
     )
 
     @Test
@@ -143,6 +144,7 @@ class PackExtrasTest {
         assertTrue(c.clocks.getValue("com.clock/com.clock.Main").monoLayers.isEmpty())
         assertEquals(mapOf(":BROWSER" to listOf(color(15))), c.special)
         assertEquals(full.dateBackgrounds, c.dateBackgrounds)
+        assertEquals(full.calendarText, c.calendarText)
     }
 
     @Test
@@ -156,6 +158,7 @@ class PackExtrasTest {
         assertTrue(m.clocks.getValue("com.clock/com.clock.Main").layers.isEmpty())
         assertEquals(mapOf(":BROWSER" to listOf(mask(15))), m.special)
         assertTrue(m.dateBackgrounds.isEmpty())
+        assertNull(m.calendarText)
         // A clock whose only turning hand is a colour one is no clock in a Monet library.
         val noMonoHand = full.copy(clocks = mapOf("com.clock/com.clock.Main" to full.clocks.getValue("com.clock/com.clock.Main").copy(monoLayers = emptyList())))
         assertTrue(noMonoHand.only(mono = true, color = false)!!.clocks.isEmpty())

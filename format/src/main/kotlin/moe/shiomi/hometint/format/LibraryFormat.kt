@@ -464,16 +464,43 @@ object LibraryZip {
     data class Clock(val layers: List<ClockRole>, val monoLayers: List<ClockRole>, val hour: Int, val minute: Int, val second: Int)
 
     /**
+     * The colours (ARGB) a Huawei/Honor theme gives the text its launcher draws on calendars (§2.10): the day of the
+     * week, the date and their shadow; each may be missing.
+     */
+    data class CalendarText(val weekday: Int?, val date: Int?, val shadow: Int?) {
+        val isEmpty: Boolean get() = weekday == null && date == null && shadow == null
+    }
+
+    /**
      * What a library keeps of an icon pack besides pictures (§2.10): the icons to pick by hand in their categories (title,
-     * paths of images in the zip), the icons for launchers' keywords (":BROWSER" -> paths), and its clocks by app.
+     * paths of images in the zip), the icons for launchers' keywords (":BROWSER" -> paths), its clocks by app, and the
+     * colours of calendars' text.
      */
     data class PackData(
         val categories: List<Pair<String, List<String>>> = emptyList(),
         val special: Map<String, List<String>> = emptyMap(),
         val clocks: Map<String, Clock> = emptyMap(),
+        val calendarText: CalendarText? = null,
     ) {
-        val isEmpty: Boolean get() = categories.isEmpty() && special.isEmpty() && clocks.isEmpty()
+        val isEmpty: Boolean get() = categories.isEmpty() && special.isEmpty() && clocks.isEmpty() && calendarText == null
     }
+
+    /** "#RGB", "#ARGB", "#RRGGBB" or "#AARRGGBB" (as Android's colour resources) as ARGB; null for anything else. */
+    fun color(s: String?): Int? {
+        val h = s?.trim()?.takeIf { it.startsWith("#") }?.substring(1) ?: return null
+        if (h.isEmpty() || h.any { Character.digit(it, 16) < 0 }) return null
+        val full = when (h.length) {
+            3 -> "ff" + h.map { "$it$it" }.joinToString("")
+            4 -> h.map { "$it$it" }.joinToString("")
+            6 -> "ff$h"
+            8 -> h
+            else -> return null
+        }
+        return full.toLong(16).toInt()
+    }
+
+    /** [argb] as "#AARRGGBB". */
+    fun colorText(argb: Int): String = "#%08X".format(argb)
 
     /** A launcher keyword an icon pack names instead of an app (":BROWSER", ":LAUNCHER_ACTION_APP_DRAWER"). */
     val SPECIAL = Regex("^:[A-Z][A-Z0-9_]{0,63}$")
@@ -511,7 +538,10 @@ object LibraryZip {
             val time = (m["default"] as? List<*>).orEmpty().map { (it as? Number)?.toInt() ?: 0 }
             clocks[t] = Clock(layers, mono, Math.floorMod(time.getOrElse(0) { 0 }, 12), Math.floorMod(time.getOrElse(1) { 0 }, 60), Math.floorMod(time.getOrElse(2) { 0 }, 60))
         }
-        return PackData(categories, special, clocks)
+        val text = o.obj("calendarText")?.let { m ->
+            CalendarText(color(m["weekday"] as? String), color(m["date"] as? String), color(m["shadow"] as? String)).takeIf { !it.isEmpty }
+        }
+        return PackData(categories, special, clocks, text)
     }
 
     private val ClockRole.turns: Boolean get() = this == ClockRole.HOUR || this == ClockRole.MINUTE || this == ClockRole.SECOND
@@ -619,6 +649,13 @@ object LibraryZip {
                 if (c.layers.isNotEmpty()) put("layers", c.layers.map { it.id })
                 if (c.monoLayers.isNotEmpty()) put("monoLayers", c.monoLayers.map { it.id })
                 put("default", listOf(c.hour, c.minute, c.second))
+            }
+        }
+        d.calendarText?.let { t ->
+            o["calendarText"] = LinkedHashMap<String, Any?>().apply {
+                t.weekday?.let { put("weekday", colorText(it)) }
+                t.date?.let { put("date", colorText(it)) }
+                t.shadow?.let { put("shadow", colorText(it)) }
             }
         }
         return Json.write(o)

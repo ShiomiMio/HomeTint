@@ -149,6 +149,7 @@ class Pack(private val lib: Library, private val o: Options, private val progres
                 d.categories.map { (t, ps) -> t to ps.mapNotNull(::path).distinct() }.filter { it.second.isNotEmpty() },
                 d.special.mapValues { (_, ps) -> ps.mapNotNull(::path).distinct() }.filterValues { it.isNotEmpty() },
                 d.clocks - added.keys,
+                d.calendarText,
             )
         }?.takeIf { !it.isEmpty }
 

@@ -141,13 +141,15 @@
       "monoLayers": ["hour", "minute"],
       "default": [10, 10, 30]
     }
-  }
+  },
+  "calendarText": { "weekday": "#FFEE674B", "date": "#FF353535" }
 }
 ```
 
 - `categories`：可手動選用的圖示，依圖示包中的順序和分類排列（其 drawable.xml）。`title` 是分類名稱，排在所有分類之前的圖示為 `""`；`icons` 是壓縮檔中圖示的路徑，Monet 或彩色皆可。一個圖示可以出現在多個分類中。最多 500 個分類、60000 項。
 - `special`：桌面關鍵字的圖示，圖示包用它們代替應用程式（`:BROWSER`、`:CAMERA`、`:LAUNCHER_ACTION_APP_DRAWER` 等；榮耀主題中的 `:CAMERA.png`）。關鍵字由 `:` 加一個大寫字母，再加最多 63 個大寫字母、數字和 `_` 組成；值最多 2 個圖示（彩色和 Monet）。最多 200 個關鍵字。
 - `clocks`：依應用程式（套件名稱，或 `套件名稱/完整 Activity 類別名稱`）說明第 2.8 節的圖層：`layers` 對應 `.clock_<n>`，`monoLayers` 對應 `.clock_mono_<n>`，依序排列，每項為 `background`（自適應圖示的背景）、`static`（原樣繪製）、`hour`、`minute` 或 `second`（指針，繞中心轉動）；`default` 是圖片顯示的時間，寫作 `[時 0–11, 分, 秒]`。時鐘至少要有一根指針，並且列出的每個圖層都要有圖片。最多讀取 64 個時鐘；使用某個時鐘的別名（見第 4.3 節）也會使用它的項目。
+- `calendarText`：華為和榮耀桌面在日曆上繪製的文字顏色，與主題中的寫法對應（`calendar_dynamic`、`calendar_dynamic_date` 和 `calendar_dynamic_shadow`）：`weekday`（星期）、`date`（日期）和 `shadow`（陰影），每項為 `#RRGGBB` 或 `#AARRGGBB`（也可寫 `#RGB`、`#ARGB`）。只有由圖示庫產生的主題會用到；沒有給出的顏色由桌面決定。
 - 指向壓縮檔中不存在的圖示的路徑和不合法的項目會被忽略。
 
 ## 3. 圖片要求
@@ -345,6 +347,7 @@ HomeTint 透過這個格式在圖示庫、圖示包和華為/榮耀主題（.hwt
 | 自適應圖層（2.7） | `<adaptive-icon>` | `<名稱>/foreground.png`、`background.png` |
 | 時鐘（2.8） | `<dynamic-clock>`；Monet：主題化時鐘 | `dynamic_icons/<套件名稱>/ic_deskclock_*.png` |
 | 日曆背景（2.9） | — | `dynamic_icons/<套件名稱>/calendar_background.png` |
+| 日曆文字顏色（2.10） | — | 桌面模組 `com.huawei.android.launcher`、`com.hihonor.android.launcher`（`theme.xml`） |
 | 桌面關鍵字（2.10） | appfilter 中的 `:關鍵字` 項目 | `:關鍵字.png` |
 | 名稱、作者、設計師、版本、簡介 | 應用程式名稱和字串 | description.xml |
 

@@ -141,13 +141,15 @@
       "monoLayers": ["hour", "minute"],
       "default": [10, 10, 30]
     }
-  }
+  },
+  "calendarText": { "weekday": "#FFEE674B", "date": "#FF353535" }
 }
 ```
 
 - `categories`：可手动选用的图标，按图标包中的顺序和分类排列（其 drawable.xml）。`title` 是分类名称，排在所有分类之前的图标为 `""`；`icons` 是压缩包中图标的路径，莫奈或彩色均可。一个图标可以出现在多个分类中。最多 500 个分类、60000 项。
 - `special`：桌面关键字的图标，图标包用它们代替应用（`:BROWSER`、`:CAMERA`、`:LAUNCHER_ACTION_APP_DRAWER` 等；荣耀主题中的 `:CAMERA.png`）。关键字由 `:` 加一个大写字母，再加最多 63 个大写字母、数字和 `_` 组成；值最多 2 个图标（彩色和莫奈）。最多 200 个关键字。
 - `clocks`：按应用（包名，或 `包名/完整 Activity 类名`）说明第 2.8 节的图层：`layers` 对应 `.clock_<n>`，`monoLayers` 对应 `.clock_mono_<n>`，按顺序排列，每项为 `background`（自适应图标的背景）、`static`（原样绘制）、`hour`、`minute` 或 `second`（指针，绕中心转动）；`default` 是图片显示的时间，写作 `[时 0–11, 分, 秒]`。时钟至少要有一根指针，并且列出的每个图层都要有图片。最多读取 64 个时钟；使用某个时钟的别名（见第 4.3 节）也会使用它的条目。
+- `calendarText`：华为和荣耀桌面在日历上绘制的文字颜色，与主题中的写法对应（`calendar_dynamic`、`calendar_dynamic_date` 和 `calendar_dynamic_shadow`）：`weekday`（星期）、`date`（日期）和 `shadow`（阴影），每项为 `#RRGGBB` 或 `#AARRGGBB`（也可写 `#RGB`、`#ARGB`）。只有由图标库生成的主题会用到；没有给出的颜色由桌面决定。
 - 指向压缩包中不存在的图标的路径和不合法的条目会被忽略。
 
 ## 3. 图片要求
@@ -345,6 +347,7 @@ HomeTint 通过这个格式在图标库、图标包和华为/荣耀主题（.hwt
 | 自适应图层（2.7） | `<adaptive-icon>` | `<名称>/foreground.png`、`background.png` |
 | 时钟（2.8） | `<dynamic-clock>`；莫奈：主题化时钟 | `dynamic_icons/<包名>/ic_deskclock_*.png` |
 | 日历背景（2.9） | — | `dynamic_icons/<包名>/calendar_background.png` |
+| 日历文字颜色（2.10） | — | 桌面模块 `com.huawei.android.launcher`、`com.hihonor.android.launcher`（`theme.xml`） |
 | 桌面关键字（2.10） | appfilter 中的 `:关键字` 条目 | `:关键字.png` |
 | 名称、作者、设计师、版本、简介 | 应用名称和字符串 | description.xml |
 

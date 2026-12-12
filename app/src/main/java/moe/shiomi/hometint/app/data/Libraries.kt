@@ -642,9 +642,10 @@ object Libraries {
         val clocks: List<LibraryZip.ClockIcon> = emptyList(),
         val special: Map<String, List<LibraryZip.Item>> = emptyMap(),
         val dateBackgrounds: Map<String, LibraryZip.Item> = emptyMap(),
+        val calendarText: LibraryZip.CalendarText? = null,
     ) {
         val isEmpty: Boolean get() = calendars.isEmpty() && fallback == null && entryPoints.isEmpty() && monoCalendars.isEmpty() &&
-            categories.isEmpty() && layered.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty()
+            categories.isEmpty() && layered.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty() && calendarText == null
     }
 
     /** What [scan] has of an icon pack. */
@@ -656,6 +657,7 @@ object Libraries {
         LibraryZip.clocks(scan).take(PackExtras.MAX_CLOCKS),
         LibraryZip.special(scan),
         LibraryZip.dateBackgrounds(scan).entries.take(PackExtras.MAX_CALENDARS).associate { it.key to it.value },
+        scan.packData.calendarText,
     )
 
     /** What [entries] makes of a scan: Monet and colour icons, the cover's entry, and how many icons didn't fit. */
@@ -736,7 +738,8 @@ object Libraries {
         }
         val special = x.special.mapValues { (_, items) -> items.mapNotNull(::icon) }.filterValues { it.isNotEmpty() }
         val dateBackgrounds = x.dateBackgrounds.mapNotNull { (t, item) -> store(item.raw, true)?.let { t to it } }.toMap()
-        return PackExtras(f, days(x.calendars, true), x.entryPoints, days(x.monoCalendars, false), categories, layers, clocks, special, dateBackgrounds)
+        return PackExtras(f, days(x.calendars, true), x.entryPoints, days(x.monoCalendars, false), categories, layers, clocks, special, dateBackgrounds,
+            x.calendarText)
             .takeIf { !it.isEmpty }
     }
 
@@ -1034,7 +1037,7 @@ object Libraries {
             val mono = roles(c.monoLayers, "clock_mono_")
             if (layers.isNotEmpty() || mono.isNotEmpty()) clocks[t] = LibraryZip.Clock(layers, mono, c.hour, c.minute, c.second)
         }
-        return LibraryZip.PackData(categories, special, clocks)
+        return LibraryZip.PackData(categories, special, clocks, extras.calendarText)
     }
 
     /** An icon as it goes into a zip: its path there, its file here (an id: the same picture, the same id), its kind. */

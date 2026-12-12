@@ -185,7 +185,8 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
       "monoLayers": ["hour", "minute"],
       "default": [10, 10, 30]
     }
-  }
+  },
+  "calendarText": { "weekday": "#FFEE674B", "date": "#FF353535" }
 }
 ```
 
@@ -200,6 +201,10 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
   background), `static` (drawn as it is), `hour`, `minute` or `second` (a hand, which turns about the middle); and
   `default`, the time the pictures show as `[hour 0–11, minute, second]`. A clock needs a hand and an image for every
   layer it lists. At most 64 clocks are read; an alias that takes a clock (section 4.3) takes its entry too.
+- `calendarText`: the colours of the text Huawei's and Honor's launchers draw on calendars, as a theme gives them
+  (`calendar_dynamic`, `calendar_dynamic_date` and `calendar_dynamic_shadow`): `weekday`, `date` and `shadow`, each
+  `#RRGGBB` or `#AARRGGBB` (`#RGB` and `#ARGB` too). Only themes made from the library use them; a colour not given
+  is the launcher's own.
 - Paths that name no icon in the zip, and invalid entries, are ignored.
 
 ## 3. Image requirements
@@ -452,6 +457,7 @@ part of a library becomes:
 | Adaptive layers (2.7) | `<adaptive-icon>` | `<name>/foreground.png`, `background.png` |
 | Clocks (2.8) | `<dynamic-clock>`; Monet: themed clock | `dynamic_icons/<package>/ic_deskclock_*.png` |
 | Calendar backgrounds (2.9) | — | `dynamic_icons/<package>/calendar_background.png` |
+| Calendar text colours (2.10) | — | launcher modules `com.huawei.android.launcher`, `com.hihonor.android.launcher` (`theme.xml`) |
 | Launcher keywords (2.10) | appfilter `:KEYWORD` items | `:KEYWORD.png` |
 | Name, author, designer, version, description | App name and strings | description.xml |
 

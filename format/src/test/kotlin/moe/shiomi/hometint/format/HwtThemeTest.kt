@@ -564,4 +564,61 @@ class HwtThemeTest {
             assertArrayEquals(new, m["com.a/foreground.png"])
         }
     }
+
+    @Test
+    fun calendarTextColoursGoFromThemeToLibraryAndBack() {
+        // As HarmonyOS 4.2's preset themes have it: Huawei's launcher module, its own root element, a comment.
+        val huawei = zipBytes(listOf("res/" to ByteArray(0), "theme.xml" to """
+            <?xml version="1.0" encoding="utf-8"?>
+            <hwthemes>
+            <!-- 动态日历 -->
+            <color name="calendar_dynamic_date">#29363c</color>
+            <color name="calendar_dynamic">#ff0000</color>
+            <color name="calendar_dynamic_shadow">#00000000</color>
+            </hwthemes>
+        """.trimIndent().toByteArray()))
+        val f = file(zipBytes(listOf("com.huawei.android.launcher" to huawei, "description.xml" to description, "icons" to zipBytes(listOf("com.a.png" to png())))))
+        val (_, lib) = libraryOf(f)
+        val text = scan(lib).packData.calendarText
+        assertEquals(LibraryZip.CalendarText(0xFFFF0000.toInt(), 0xFF29363C.toInt(), 0), text)
+        // Honor's, as MagicOS 11's themes have it, without a shadow.
+        val honor = zipBytes(listOf("theme.xml" to "<resources>\n<color name=\"calendar_dynamic_date\">#46403B</color>\n<color name=\"calendar_dynamic\">#7F4E43</color>\n</resources>".toByteArray()))
+        val g = file(zipBytes(listOf("com.hihonor.android.launcher" to honor, "description.xml" to description, "icons" to zipBytes(listOf("com.a.png" to png())))))
+        assertEquals(LibraryZip.CalendarText(0xFF7F4E43.toInt(), 0xFF46403B.toInt(), null), scan(libraryOf(g).second).packData.calendarText)
+        // None without a launcher module.
+        assertNull(scan(libraryOf(theme(listOf("com.a.png" to png()))).second).packData.calendarText)
+
+        // A theme written with them has both launchers' modules, each with its own root element, read back the same.
+        val out = File(dir, "text.hwt")
+        out.outputStream().use { HwtTheme.write(HwtTheme.Theme(HwtTheme.Description(title = "T"), listOf("com.a.png" to png()), emptyMap(), text), it) }
+        ZipFile(out).use { z ->
+            assertEquals(text, HwtTheme.calendarText(z))
+            for ((name, root) in HwtTheme.LAUNCHERS) {
+                val inner = ZipInputStream(z.getInputStream(z.getEntry(name))).use { m -> m.nextEntry!!.name to String(m.readBytes()) }
+                assertEquals(HwtTheme.LAUNCHER_RESOURCES, inner.first)
+                assertTrue(inner.second, inner.second.contains("<$root>") && inner.second.contains("<color name=\"calendar_dynamic\">#FFFF0000</color>"))
+            }
+            assertEquals(listOf("description.xml", "icons"), z.entries().asSequence().map { it.name }.toList().takeLast(2))
+        }
+        // Without them, no launcher module.
+        val plain = File(dir, "plain.hwt")
+        plain.outputStream().use { HwtTheme.write(HwtTheme.Theme(HwtTheme.Description(title = "T"), listOf("com.a.png" to png()), emptyMap()), it) }
+        ZipFile(plain).use { z -> assertNull(z.getEntry("com.huawei.android.launcher")); assertNull(HwtTheme.calendarText(z)) }
+    }
+
+    @Test
+    fun coloursAreReadAsAndroidWritesThem() {
+        assertEquals(0xFFFF0000.toInt(), LibraryZip.color("#f00"))
+        assertEquals(0x88FF0000.toInt(), LibraryZip.color("#8f00"))
+        assertEquals(0xFF0A59F7.toInt(), LibraryZip.color(" #0a59f7 "))
+        assertEquals(0x00000000, LibraryZip.color("#00000000"))
+        for (bad in listOf(null, "", "#", "0a59f7", "#0a59f", "#0a59f7g", "#123456789")) assertNull(bad, LibraryZip.color(bad))
+        assertEquals("#FF0A59F7", LibraryZip.colorText(0xFF0A59F7.toInt()))
+        // In the pack data file and back; a bad colour on its own left out.
+        val d = LibraryZip.packData(LibraryZip.packDataJson(LibraryZip.PackData(calendarText = LibraryZip.CalendarText(1, null, 0xFF000000.toInt()))).toByteArray())
+        assertEquals(LibraryZip.CalendarText(1, null, 0xFF000000.toInt()), d?.calendarText)
+        assertEquals(LibraryZip.CalendarText(null, 0xFF112233.toInt(), null),
+            LibraryZip.packData("{\"calendarText\":{\"weekday\":\"red\",\"date\":\"#112233\"}}".toByteArray())?.calendarText)
+        assertNull(LibraryZip.packData("{\"calendarText\":{\"weekday\":\"red\"}}".toByteArray())?.calendarText)
+    }
 }

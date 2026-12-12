@@ -141,13 +141,15 @@
       "monoLayers": ["hour", "minute"],
       "default": [10, 10, 30]
     }
-  }
+  },
+  "calendarText": { "weekday": "#FFEE674B", "date": "#FF353535" }
 }
 ```
 
 - `categories`：手動で選べるアイコン。アイコンパックでの順番とカテゴリ（その drawable.xml）どおりに並びます。`title` はカテゴリ名で、どのカテゴリよりも前にあるアイコンは `""` です。`icons` は zip 内のアイコンのパスで、Monet でもカラーでもかまいません。1 つのアイコンが複数のカテゴリに入ることもあります。最大 500 カテゴリ、60,000 項目です。
 - `special`：ランチャーのキーワード用アイコン。アイコンパックはアプリの代わりにこれらを指定します（`:BROWSER`、`:CAMERA`、`:LAUNCHER_ACTION_APP_DRAWER` など。Honor のテーマの `:CAMERA.png`）。キーワードは `:` と大文字 1 文字、続く最大 63 文字の大文字・数字・`_` からなり、値は最大 2 つのアイコン（カラーと Monet）です。最大 200 キーワードです。
 - `clocks`：アプリ（パッケージ名、または `パッケージ名/完全な Activity クラス名`）ごとに、第 2.8 節のレイヤーが何かを示します。`layers` は `.clock_<n>`、`monoLayers` は `.clock_mono_<n>` に順に対応し、それぞれ `background`（アダプティブアイコンの背景）、`static`（そのまま描く）、`hour`、`minute`、`second`（中心を軸に回る針）のいずれかです。`default` は画像が示す時刻で、`[時 0〜11, 分, 秒]` と書きます。時計には針が 1 本以上必要で、挙げたすべてのレイヤーに画像が必要です。読み取るのは最大 64 個です。時計を使うエイリアス（第 4.3 節）はその項目も使います。
+- `calendarText`：Huawei と Honor のランチャーがカレンダーに描く文字の色で、テーマでの書き方（`calendar_dynamic`、`calendar_dynamic_date`、`calendar_dynamic_shadow`）に対応します。`weekday`（曜日）、`date`（日付）、`shadow`（影）で、それぞれ `#RRGGBB` または `#AARRGGBB`（`#RGB`、`#ARGB` も可）です。アイコンライブラリから作ったテーマだけが使い、指定のない色はランチャーが決めます。
 - zip 内のアイコンを指さないパスと、不正な項目は無視されます。
 
 ## 3. 画像の要件
@@ -345,6 +347,7 @@ HomeTint はこのフォーマットを通して、アイコンライブラリ�
 | アダプティブのレイヤー（2.7） | `<adaptive-icon>` | `<名前>/foreground.png`、`background.png` |
 | 時計（2.8） | `<dynamic-clock>`。Monet：テーマアイコンの時計 | `dynamic_icons/<パッケージ名>/ic_deskclock_*.png` |
 | カレンダーの背景（2.9） | — | `dynamic_icons/<パッケージ名>/calendar_background.png` |
+| カレンダーの文字色（2.10） | — | ランチャーのモジュール `com.huawei.android.launcher`、`com.hihonor.android.launcher`（`theme.xml`） |
 | ランチャーのキーワード（2.10） | appfilter の `:キーワード` の項目 | `:キーワード.png` |
 | 名前、作者、デザイナー、バージョン、説明 | アプリ名と文字列 | description.xml |
 

@@ -16,6 +16,10 @@
   and gives a Huawei or Honor system app's icon to this phone's app of that kind when it has none.
 - Huawei/Honor themes: reading a MagicOS theme keeps its calendar's and clock's plates, cut to the theme's icon shape
   with the clock's dial on its plate; they were left out before.
+- Huawei/Honor themes: the colours a theme gives the weekday and date launchers draw on calendars are kept in the
+  library and written back into themes made from it, for Huawei's and Honor's launchers both; before, a theme made
+  from it showed the launcher's own colours. Files, Video, Games, Find Device, Health, Wallet, FM Radio, Browser and
+  Music get their icons under the names HarmonyOS 4 and MagicOS 11 themes give them.
 
 ## 1.0.4 (2026-12-06)
 

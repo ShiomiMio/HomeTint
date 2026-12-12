@@ -37,6 +37,16 @@ object HwtTheme {
     /** Most bytes read from the description. */
     private const val MAX_DESCRIPTION_BYTES = 64 shl 10
 
+    /**
+     * Huawei's and Honor's launchers: a theme's module of that name (a zip) sets their resources with its "theme.xml",
+     * the colours of calendars' text among them ("calendar_dynamic" the day of the week, "calendar_dynamic_date" the
+     * date, "calendar_dynamic_shadow" their shadow). Its root element is Huawei's own ("hwthemes") or Android's
+     * ("resources", Honor's).
+     */
+    val LAUNCHERS: Map<String, String> = linkedMapOf("com.huawei.android.launcher" to "hwthemes", "com.hihonor.android.launcher" to "resources")
+    const val LAUNCHER_RESOURCES = "theme.xml"
+    private const val MAX_LAUNCHER_MODULE_BYTES = 16L shl 20
+
     /** What a theme says about itself. Every field is cleaned text, "" when missing. */
     data class Description(
         val title: String = "",
@@ -154,6 +164,37 @@ object HwtTheme {
             else -> "'"
         }
     }
+
+    /**
+     * The colours of calendars' text [zip]'s launcher module gives (Huawei's first, then Honor's): null when it has
+     * none, or no colour can be read.
+     */
+    fun calendarText(zip: ZipFile): LibraryZip.CalendarText? {
+        for (launcher in LAUNCHERS.keys) {
+            val e = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == launcher && !it.isDirectory } ?: continue
+            val xml = try {
+                ZipInputStream(Capped(zip.getInputStream(e), MAX_LAUNCHER_MODULE_BYTES)).use { z ->
+                    generateSequence { z.nextEntry }.firstOrNull { it.name.replace('\\', '/') == LAUNCHER_RESOURCES && !it.isDirectory }
+                        ?.let { LibraryZip.readLimited(z, MAX_DESCRIPTION_BYTES) }
+                }
+            } catch (x: Exception) { null } ?: continue
+            val text = decode(xml)
+            fun color(name: String) = Regex("<color\\s+name\\s*=\\s*[\"']" + name + "[\"']\\s*>\\s*([^<\\s]{1,10})\\s*</color\\s*>").find(text)
+                ?.groupValues?.get(1)?.let(LibraryZip::color)
+            val t = LibraryZip.CalendarText(color("calendar_dynamic"), color("calendar_dynamic_date"), color("calendar_dynamic_shadow"))
+            if (!t.isEmpty) return t
+        }
+        return null
+    }
+
+    /** [t] as a launcher's resources file whose root element is [root] (LAUNCHERS). */
+    fun launcherResources(t: LibraryZip.CalendarText, root: String): ByteArray = buildString {
+        append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<").append(root).append(">\n")
+        t.weekday?.let { append("  <color name=\"calendar_dynamic\">").append(LibraryZip.colorText(it)).append("</color>\n") }
+        t.date?.let { append("  <color name=\"calendar_dynamic_date\">").append(LibraryZip.colorText(it)).append("</color>\n") }
+        t.shadow?.let { append("  <color name=\"calendar_dynamic_shadow\">").append(LibraryZip.colorText(it)).append("</color>\n") }
+        append("</").append(root).append(">\n")
+    }.toByteArray()
 
     /** Thrown when a theme's icons are past a limit ([LibraryZip.MAX_ENTRIES] files, the budget's bytes). */
     class TooLargeException : IllegalArgumentException("theme too large")
@@ -541,8 +582,9 @@ object HwtTheme {
             f?.backs?.take(LibraryZip.MAX_BACKS)?.forEachIndexed { i, b -> putOnce(".iconback_${i + 1}.png", b) }
             f?.mask?.let { putOnce(".iconmask.png", it) }
             f?.upon?.let { putOnce(".iconupon.png", it) }
-            if (special.isNotEmpty() || clockData.isNotEmpty()) {
-                putOnce(LibraryZip.PACK_DATA, LibraryZip.packDataJson(LibraryZip.PackData(special = special, clocks = clockData)).toByteArray())
+            val text = calendarText(zip)
+            if (special.isNotEmpty() || clockData.isNotEmpty() || text != null) {
+                putOnce(LibraryZip.PACK_DATA, LibraryZip.packDataJson(LibraryZip.PackData(special = special, clocks = clockData, calendarText = text)).toByteArray())
             }
             val info = LinkedHashMap<String, Any?>()
             info["format"] = LibraryZip.FORMAT
@@ -631,7 +673,8 @@ object HwtTheme {
      * A theme to write: its description, its icons (file name in the icons module -> PNG), and its pictures (path ->
      * JPEG): the wallpapers and previews [PICTURES] lists, each at its size.
      */
-    class Theme(val description: Description, val icons: List<Pair<String, ByteArray>>, val pictures: Map<String, ByteArray>)
+    class Theme(val description: Description, val icons: List<Pair<String, ByteArray>>, val pictures: Map<String, ByteArray>,
+                val calendarText: LibraryZip.CalendarText? = null)
 
     /** The pictures a theme needs, with their sizes (width, height): the theme managers list a theme by them. */
     val PICTURES: Map<String, Pair<Int, Int>> = linkedMapOf(
@@ -658,17 +701,26 @@ object HwtTheme {
 
     /** Writes [theme] as a theme file (as [write] below does). */
     fun write(theme: Theme, out: OutputStream) =
-        write(out, theme.description, { put -> for ((name, png) in theme.icons) put(name, png) }) { theme.pictures[it] }
+        write(out, theme.description, { put -> for ((name, png) in theme.icons) put(name, png) }, theme.calendarText) { theme.pictures[it] }
+
+    /** Huawei's and Honor's launcher modules (LAUNCHERS) giving calendars' text the colours [t] has. */
+    fun launcherModules(t: LibraryZip.CalendarText): Map<String, ByteArray> = LAUNCHERS.mapValues { (_, root) ->
+        val b = ByteArrayOutputStream()
+        ThemeZipWriter(b).use { it.put(LAUNCHER_RESOURCES, launcherResources(t, root), java.util.zip.Deflater.DEFAULT_COMPRESSION) }
+        b.toByteArray()
+    }
 
     /**
      * Writes a theme file to [out] in the order Honor's theme app is known to list (as Magic Themer found on MagicOS
      * 10): each folder as an entry followed by its pictures (those [picture] gives for [PICTURES], asked after the
-     * icons), the lock screen's "slide" style, [description], then the icons module (a zip of the icons [icons] puts,
-     * each a name in the module and a PNG; putting says whether it went in, a name given twice only the first time).
+     * icons), the lock screen's "slide" style, Huawei's and Honor's launcher modules when [calendarText] gives
+     * calendars' text colours, [description], then the icons module (a zip of the icons [icons] puts, each a name in
+     * the module and a PNG; putting says whether it went in, a name given twice only the first time).
      * Every entry with its sizes in its header (ThemeZipWriter). The module is made in a temporary file: no icon is
      * held once it is put.
      */
-    fun write(out: OutputStream, description: Description, icons: ((String, ByteArray) -> Boolean) -> Unit, picture: (String) -> ByteArray?) {
+    fun write(out: OutputStream, description: Description, icons: ((String, ByteArray) -> Boolean) -> Unit, calendarText: LibraryZip.CalendarText?,
+              picture: (String) -> ByteArray?) {
         val module = File.createTempFile("hwt-icons", ".zip")
         try {
             ThemeZipWriter(FileOutputStream(module)).use { m ->
@@ -680,6 +732,7 @@ object HwtTheme {
                     for (path in PICTURES.keys) if (path.startsWith(f)) picture(path)?.let { z.put(path, it, java.util.zip.Deflater.DEFAULT_COMPRESSION) }
                     if (f == "unlock/") z.put("unlock/theme.xml", UNLOCK.toByteArray())
                 }
+                calendarText?.takeIf { !it.isEmpty }?.let { t -> for ((name, m) in launcherModules(t)) z.put(name, m, java.util.zip.Deflater.NO_COMPRESSION) }
                 z.put(DESCRIPTION, descriptionXml(description).toByteArray())
                 module.inputStream().use { z.put(ICONS, it, java.util.zip.Deflater.BEST_SPEED) }
             }

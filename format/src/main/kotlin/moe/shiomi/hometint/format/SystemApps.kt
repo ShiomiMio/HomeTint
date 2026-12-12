@@ -6,8 +6,9 @@ package moe.shiomi.hometint.format
  * The system apps each brand ships under its own package (Contacts, Camera, Clock…), so that a theme gets an icon
  * for the Huawei and Honor apps of a kind from an icon made on another phone, and a theme read on another phone gives
  * its icons to the apps of the same kind there. Huawei's and Honor's names are the ones their themes use (Huawei's
- * own themes give the EMUI and HarmonyOS names the same picture; Honor's are those of Honor's own MagicOS themes and
- * launcher, and the Huawei ones Honor's theme app renames); other brands' are their apps' packages.
+ * own themes give the EMUI and HarmonyOS names the same picture, as HarmonyOS 4's preset themes have them; Honor's are
+ * those of Honor's own MagicOS themes and launcher, and the Huawei ones Honor's theme app renames); other brands' are
+ * their apps' packages.
  */
 object SystemApps {
     /**
@@ -49,20 +50,25 @@ object SystemApps {
             listOf("com.miui.notes", "com.samsung.android.app.notes")),
         Role("recorder", listOf("com.android.soundrecorder", "com.huawei.soundrecorder", "com.hihonor.soundrecorder"),
             listOf("com.coloros.soundrecorder", "com.google.android.apps.recorder", "com.sec.android.app.voicenote")),
-        Role("files", listOf("com.huawei.hidisk", "com.hihonor.filemanager"),
+        Role("files", listOf("com.huawei.hidisk", "com.huawei.filemanager", "com.hihonor.filemanager"),
             listOf("com.google.android.apps.nbu.files", "com.coloros.filemanager", "com.android.fileexplorer", "com.sec.android.app.myfiles")),
         Role("documents", listOf("com.android.documentsui"), listOf("com.google.android.documentsui")),
         Role("browser", listOf("com.android.browser", "com.huawei.browser", "com.hihonor.android.browser", "com.honor.browser",
             "com.hihonor.baidu.browser"), listOf("com.heytap.browser", "com.sec.android.app.sbrowser")),
         Role("music", listOf("com.android.mediacenter", "com.huawei.music", "com.hihonor.cloudmusic"),
             listOf("com.heytap.music", "com.miui.player")),
-        Role("video", listOf("com.hihonor.video"), emptyList()),
+        Role("video", listOf("com.huawei.himovie", "com.huawei.himovie.overseas", "com.hihonor.video"), emptyList()),
         Role("radio", listOf("com.huawei.android.FMRadio", "com.hihonor.android.fmradio"), emptyList()),
         Role("health", listOf("com.huawei.health", "com.hihonor.health"),
             listOf("com.sec.android.app.shealth", "com.google.android.apps.fitness")),
         Role("wallet", listOf("com.huawei.wallet", "com.hihonor.wallet"),
             listOf("com.samsung.android.spay", "com.google.android.apps.walletnfcrel")),
-        Role("finder", listOf("com.hihonor.findmydevice", "com.hihonor.devicefinder"), listOf("com.google.android.apps.adm")),
+        Role("finder", listOf("com.huawei.android.findmyphone", "com.hihonor.findmydevice", "com.hihonor.devicefinder"), listOf("com.google.android.apps.adm")),
+        Role("measure", listOf("com.huawei.ar.measure", "com.hihonor.ar.measure"), emptyList()),
+        Role("thermometer", listOf("com.huawei.thermometer", "com.hihonor.thermometer"), emptyList()),
+        Role("remote", listOf("com.huawei.android.remotecontroller", "com.hihonor.android.remotecontroller"), emptyList()),
+        Role("pen", listOf("com.huawei.stylus.mpenzone", "com.hihonor.stylus.mpenzone"), emptyList()),
+        Role("mall", listOf("com.vmall.client", "com.hihonor.vmall"), emptyList()),
         Role("weather", listOf("com.huawei.android.totemweather", "com.huawei.android.totemweatherapp", "com.hihonor.android.totemweather",
             "com.hihonor.android.totemweatherapp"),
             listOf("com.coloros.weather2", "com.miui.weather2")),
@@ -74,7 +80,7 @@ object SystemApps {
         Role("manager", listOf("com.huawei.systemmanager", "com.hihonor.systemmanager"), emptyList()),
         Role("tips", listOf("com.huawei.android.tips", "com.hihonor.tips"), emptyList()),
         Role("service", listOf("com.huawei.phoneservice", "com.hihonor.phoneservice"), emptyList()),
-        Role("games", listOf("com.huawei.gamecenter", "com.hihonor.gamecenter"), emptyList()),
+        Role("games", listOf("com.huawei.gamebox", "com.huawei.gamecenter", "com.hihonor.gamecenter"), emptyList()),
     )
 
     private val byApp: Map<String, Role> = HashMap<String, Role>().apply { for (r in ROLES) for (a in r.apps) putIfAbsent(a, r) }

@@ -34,6 +34,8 @@ data class PackExtras(
     val special: Map<String, List<String>> = emptyMap(),
     /** Calendars' backgrounds the launcher draws the date on (an hwt theme's): target -> colour file. */
     val dateBackgrounds: Map<String, String> = emptyMap(),
+    /** The colours of the text Huawei's and Honor's launchers draw on calendars (an hwt theme's). */
+    val calendarText: LibraryZip.CalendarText? = null,
 ) {
     /** A category of icons to pick (drawable.xml's `<category title>`) and its icons' files. */
     data class Category(val title: String, val files: List<String>)
@@ -60,7 +62,7 @@ data class PackExtras(
         clocks.values.flatMap { it.files } + special.values.flatten() + dateBackgrounds.values
 
     val isEmpty: Boolean get() = fallback == null && calendars.isEmpty() && components.isEmpty() && monoCalendars.isEmpty() && categories.isEmpty() &&
-        layers.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty()
+        layers.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty() && calendarText == null
 
     fun toJson(): JSONObject = JSONObject().apply {
         fallback?.let { f ->
@@ -89,6 +91,13 @@ data class PackExtras(
         })
         if (special.isNotEmpty()) put("special", JSONObject().apply { special.forEach { (k, fs) -> put(k, JSONArray(fs)) } })
         if (dateBackgrounds.isNotEmpty()) put("dateBackgrounds", JSONObject().apply { dateBackgrounds.forEach { (t, f) -> put(t, f) } })
+        calendarText?.let { t ->
+            put("calendarText", JSONObject().apply {
+                t.weekday?.let { put("weekday", LibraryZip.colorText(it)) }
+                t.date?.let { put("date", LibraryZip.colorText(it)) }
+                t.shadow?.let { put("shadow", LibraryZip.colorText(it)) }
+            })
+        }
     }
 
     /**
@@ -125,7 +134,7 @@ data class PackExtras(
         }
         val sp = special.mapValues { (_, fs) -> fs.mapNotNull(id) }.filterValues { it.isNotEmpty() }
         val db = dateBackgrounds.mapNotNull { (t, f) -> id(f)?.let { t to it } }.toMap()
-        return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db).takeIf { !it.isEmpty }
+        return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db, calendarText).takeIf { !it.isEmpty }
     }
 
     /** The same without the calendars, clocks and calendars' backgrounds of [targets] (aliases, which take their app's). */
@@ -148,6 +157,7 @@ data class PackExtras(
                 .takeIf { it.turns }?.let { cs[t] = it }
         }
         val packages = targets?.mapTo(HashSet()) { it.substringBefore('/') }
+        val db = if (color) dateBackgrounds.filterKeys(::target) else emptyMap()
         return PackExtras(
             fallback.takeIf { color },
             if (color) calendars.filterKeys(::target) else emptyMap(),
@@ -157,7 +167,9 @@ data class PackExtras(
             if (color) layers.filterKeys { files == null || it in files } else emptyMap(),
             cs,
             if (targets != null) emptyMap() else special.mapValues { (_, fs) -> fs.filter(::kind) }.filterValues { it.isNotEmpty() },
-            if (color) dateBackgrounds.filterKeys(::target) else emptyMap(),
+            db,
+            // (The launcher's for every calendar: with some apps' only, it goes with their calendars' backgrounds.)
+            calendarText.takeIf { color && (targets == null || db.isNotEmpty()) },
         ).takeIf { !it.isEmpty }
     }
 
@@ -303,7 +315,11 @@ data class PackExtras(
                     j.optString(key).takeIf(Config::isColorId)?.let { db[t] = it }
                 }
             }
-            return PackExtras(f, cals, comps, monoCals, cats, ls, cs, sp, db)
+            val text = o.optJSONObject("calendarText")?.let { j ->
+                fun c(k: String) = LibraryZip.color(j.opt(k) as? String)
+                LibraryZip.CalendarText(c("weekday"), c("date"), c("shadow")).takeIf { !it.isEmpty }
+            }
+            return PackExtras(f, cals, comps, monoCals, cats, ls, cs, sp, db, text)
         }
     }
 }

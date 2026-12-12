@@ -70,6 +70,11 @@ class SystemAppsTest {
             "com.hihonor.wallet" to "wallet", "com.hihonor.findmydevice" to "finder", "com.hihonor.android.totemweatherapp" to "weather")) {
             assertEquals(name, key, SystemApps.roleOfThemeName(name)?.key)
         }
+        // Names HarmonyOS 4.2's preset themes give.
+        for ((name, key) in listOf("com.huawei.filemanager" to "files", "com.huawei.himovie" to "video", "com.huawei.gamebox" to "games",
+            "com.huawei.android.findmyphone" to "finder", "com.huawei.ar.measure" to "measure", "com.vmall.client" to "mall")) {
+            assertEquals(name, key, SystemApps.roleOfThemeName(name)?.key)
+        }
         assertEquals("messages", SystemApps.roleOf("com.google.android.apps.messaging")?.key)
         // No package is two kinds of app.
         val all = SystemApps.ROLES.flatMap { it.apps }

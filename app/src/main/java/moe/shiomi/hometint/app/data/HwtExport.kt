@@ -121,7 +121,7 @@ object HwtExport {
                 if (shown.size < PREVIEW_ICONS) Libraries.decodeSampled(png, HwtTheme.ICON_SIDE)?.let { shown += it }
             }
             if (written > 0) extras?.let { putExtras(ctx, it, put) }
-        }) { path ->
+        }, extras?.calendarText) { path ->
             val (w, h) = HwtTheme.PICTURES.getValue(path)
             jpeg(picture(w, h, from, to, if (path in WITH_ICONS) shown else emptyList()))
         }

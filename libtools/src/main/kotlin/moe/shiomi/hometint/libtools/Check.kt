@@ -436,6 +436,11 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
      */
     private fun limits(scan: LibraryZip.Scan) {
         val raw = lib.packData?.takeIf { lib.described && it.size <= LibraryZip.MAX_PACK_DATA_BYTES }?.read()?.let(Json::obj)
+        raw?.obj("calendarText")?.let { m ->
+            for ((k, v) in m) if (k !in listOf("weekday", "date", "shadow") || LibraryZip.color(v as? String) == null)
+                warn("calendar_text", LibraryZip.PACK_DATA, "\"calendarText\" has \"$k\", which is not weekday, date or shadow with a colour (#RRGGBB or #AARRGGBB): ignored",
+                    "\"calendarText\" 中的 \"$k\" 不是带颜色值（#RRGGBB 或 #AARRGGBB）的 weekday、date 或 shadow：会被忽略")
+        }
         val given = raw?.obj("clocks")?.size ?: 0
         if (given > LibraryZip.MAX_CLOCKS) warn("clock_count", LibraryZip.PACK_DATA, "\"clocks\" names $given clocks: only the first ${LibraryZip.MAX_CLOCKS} are read",
             "\"clocks\" 中有 $given 个时钟：只会读取前 ${LibraryZip.MAX_CLOCKS} 个")
