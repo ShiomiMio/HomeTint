@@ -9,7 +9,7 @@
   default styles. Do not add custom colours, shapes or spacing to them, and do not copy the look of other apps.
 - **Text.** Change interface text only in `tools/i18n/<language>.json` (`en.json` is the source), then run
   `python tools/strings_gen.py`. Never edit the generated `strings.xml` files. Follow `tools/i18n/NOTES.md` and
-  `tools/i18n/GLOSSARY.md`.
+  `tools/i18n/GLOSSARY.md`; `python tools/glossary_check.py` checks the glossary.
 - **Documentation.** Each document exists in English, Simplified Chinese, Traditional Chinese and Japanese. A change
   to one is made to all four in the same pull request; if you can't write one of the languages, say so in the pull
   request.

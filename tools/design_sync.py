@@ -14,11 +14,12 @@ what is left is what the user sees and does. Differences looked at and kept (eac
 thing) are recorded with --accept in tools/design_sync_accepted.json; a piece is reported again as soon as either app
 changes it. Reads the other repository only. Exit status 1 when a piece differs in a way not accepted, or is missing.
 """
-import hashlib
-import json
 import argparse
 import difflib
+import hashlib
+import json
 import os
+import pathlib
 import re
 import sys
 
@@ -125,7 +126,7 @@ def declarations(folder):
         if not name.endswith(".kt"):
             continue
         path = os.path.join(folder, name)
-        src = strip_comments(open(path, encoding="utf-8").read())
+        src = strip_comments(pathlib.Path(path).read_text(encoding="utf-8"))
         for m in re.finditer(r"^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:internal|private|public|inline|data|enum)\s+)*"
                              r"(?P<kw>fun|val|object|class)\s+(?:<[^>]+>\s*)?(?:[\w.]+\.)?(\w+)", src, re.M):
             # (Annotations on lines of their own come along; the end is looked for from the keyword on.)
@@ -155,7 +156,7 @@ def main():
     ap.add_argument("--accept", action="store_true", help="record the differences found now as looked at and kept")
     ap.add_argument("names", nargs="*", help="shared pieces to compare (default: all)")
     a = ap.parse_args()
-    accepted = json.load(open(ACCEPTED, encoding="utf-8")) if os.path.isfile(ACCEPTED) else {}
+    accepted = json.loads(pathlib.Path(ACCEPTED).read_text(encoding="utf-8")) if os.path.isfile(ACCEPTED) else {}
     nav = os.path.join(a.navtint, NAVTINT_UI)
     if not os.path.isdir(nav):
         sys.exit("no NavTint UI sources in %s" % nav)

@@ -12,6 +12,7 @@ Exits 1 when it finds any, printing language, key, the word and what to use inst
 import argparse
 import json
 import os
+import pathlib
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -23,7 +24,7 @@ GLOSSARY = os.path.join(I18N, "GLOSSARY.md")
 
 def rules():
     """language -> [(regex, use instead)] from the glossary's "Words not to use" table."""
-    text = open(GLOSSARY, encoding="utf-8").read()
+    text = pathlib.Path(GLOSSARY).read_text(encoding="utf-8")
     part = text.split("## Words not to use", 1)
     if len(part) < 2:
         sys.exit("GLOSSARY.md has no 'Words not to use' section")
@@ -52,7 +53,7 @@ def texts_from_json():
         if not name.endswith(".json"):
             continue
         tag = name[:-5]
-        d = json.load(open(os.path.join(I18N, name), encoding="utf-8"))
+        d = json.loads(pathlib.Path(I18N, name).read_text(encoding="utf-8"))
         for k, v in d.get("strings", {}).items():
             yield tag, "HomeTint:" + k, v
         for k, forms in d.get("plurals", {}).items():

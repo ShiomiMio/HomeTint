@@ -350,7 +350,7 @@
   "system_icons": "Use color icons in system screens",
   "system_icons_summary": "Applies to Settings, the share sheet and other system screens. Icons are cropped to the system icon shape.",
   "same_kind": "Icons of the same kind of system app",
-  "same_kind_summary": "When an icon library has no icon for this phone's Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other phones.",
+  "same_kind_summary": "When an icon library has no icon for this device's Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other devices.",
   "system_icons_no_root": "Root access is required. Grant it to HomeTint in your root manager.",
   "system_icons_art_off": "Turn on ART+ in the system's icon settings first.",
   "system_icons_theme": "Not available while a third-party theme or icon pack is applied.",

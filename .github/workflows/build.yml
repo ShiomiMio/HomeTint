@@ -53,6 +53,10 @@ jobs:
           python3 -I tools/strings_gen.py
           git diff --exit-code -- app/src iconpack/src server/src/main/resources
 
+      # Each language's fixed terms (tools/i18n/GLOSSARY.md).
+      - name: Glossary
+        run: python3 -I tools/glossary_check.py
+
       - name: Build
         env:
           HOMETINT_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
