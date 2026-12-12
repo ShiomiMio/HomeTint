@@ -6,8 +6,8 @@ package moe.shiomi.hometint.format
  * The system apps each brand ships under its own package (Contacts, Camera, Clock…), so that a theme gets an icon
  * for the Huawei and Honor apps of a kind from an icon made on another phone, and a theme read on another phone gives
  * its icons to the apps of the same kind there. Huawei's and Honor's names are the ones their themes use (Huawei's
- * own themes give the EMUI and HarmonyOS names the same picture; Honor's are the Huawei ones renamed, as
- * Huawei-To-Honor-Theme-Converter has them); other brands' are their apps' packages.
+ * own themes give the EMUI and HarmonyOS names the same picture; Honor's are those of Honor's own MagicOS themes and
+ * launcher, and the Huawei ones Honor's theme app renames); other brands' are their apps' packages.
  */
 object SystemApps {
     /**
@@ -29,7 +29,7 @@ object SystemApps {
             listOf("com.google.android.contacts", "com.samsung.android.app.contacts")),
         Role("dialer", listOf(DIALER_CLASS),
             listOf("com.google.android.dialer", "com.android.dialer", "com.samsung.android.dialer")),
-        Role("messages", listOf("com.android.mms"),
+        Role("messages", listOf("com.android.mms", "com.hihonor.mms"),
             listOf("com.google.android.apps.messaging", "com.android.messaging", "com.samsung.android.messaging")),
         Role("camera", listOf("com.huawei.camera", "com.hihonor.camera"),
             listOf("com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera", "com.oplus.camera",
@@ -52,9 +52,19 @@ object SystemApps {
         Role("files", listOf("com.huawei.hidisk", "com.hihonor.filemanager"),
             listOf("com.google.android.apps.nbu.files", "com.coloros.filemanager", "com.android.fileexplorer", "com.sec.android.app.myfiles")),
         Role("documents", listOf("com.android.documentsui"), listOf("com.google.android.documentsui")),
-        Role("browser", listOf("com.android.browser", "com.huawei.browser"), emptyList()),
-        Role("music", listOf("com.android.mediacenter", "com.huawei.music"), emptyList()),
-        Role("weather", listOf("com.huawei.android.totemweather", "com.huawei.android.totemweatherapp", "com.hihonor.android.totemweather"),
+        Role("browser", listOf("com.android.browser", "com.huawei.browser", "com.hihonor.android.browser", "com.honor.browser",
+            "com.hihonor.baidu.browser"), listOf("com.heytap.browser", "com.sec.android.app.sbrowser")),
+        Role("music", listOf("com.android.mediacenter", "com.huawei.music", "com.hihonor.cloudmusic"),
+            listOf("com.heytap.music", "com.miui.player")),
+        Role("video", listOf("com.hihonor.video"), emptyList()),
+        Role("radio", listOf("com.huawei.android.FMRadio", "com.hihonor.android.fmradio"), emptyList()),
+        Role("health", listOf("com.huawei.health", "com.hihonor.health"),
+            listOf("com.sec.android.app.shealth", "com.google.android.apps.fitness")),
+        Role("wallet", listOf("com.huawei.wallet", "com.hihonor.wallet"),
+            listOf("com.samsung.android.spay", "com.google.android.apps.walletnfcrel")),
+        Role("finder", listOf("com.hihonor.findmydevice", "com.hihonor.devicefinder"), listOf("com.google.android.apps.adm")),
+        Role("weather", listOf("com.huawei.android.totemweather", "com.huawei.android.totemweatherapp", "com.hihonor.android.totemweather",
+            "com.hihonor.android.totemweatherapp"),
             listOf("com.coloros.weather2", "com.miui.weather2")),
         Role("mirror", listOf("com.android.hwmirror", "com.huawei.mirror", "com.hihonor.mirror"), emptyList()),
         Role("compass", listOf("com.huawei.compass", "com.hihonor.compass"), emptyList()),

@@ -63,6 +63,20 @@ class SystemAppsTest {
     }
 
     @Test
+    fun honorsOwnNamesAreKnown() {
+        // Names Honor's own MagicOS 11 themes (Crown, Earth, Rebirth) give these apps' icons.
+        for ((name, key) in listOf("com.hihonor.mms" to "messages", "com.honor.browser" to "browser", "com.hihonor.baidu.browser" to "browser",
+            "com.hihonor.cloudmusic" to "music", "com.hihonor.android.fmradio" to "radio", "com.hihonor.health" to "health",
+            "com.hihonor.wallet" to "wallet", "com.hihonor.findmydevice" to "finder", "com.hihonor.android.totemweatherapp" to "weather")) {
+            assertEquals(name, key, SystemApps.roleOfThemeName(name)?.key)
+        }
+        assertEquals("messages", SystemApps.roleOf("com.google.android.apps.messaging")?.key)
+        // No package is two kinds of app.
+        val all = SystemApps.ROLES.flatMap { it.apps }
+        assertEquals(all.size, all.toSet().size)
+    }
+
+    @Test
     fun brandCopiesAreOneIconWhereNoneOfThemIsInstalled() {
         val (c, icons) = library(theme(listOf(
             "com.android.contacts.png" to png(1),
