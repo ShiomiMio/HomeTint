@@ -280,7 +280,7 @@ object Convert {
                     Apps.load(ctx), progress)
                 val lib = made.entry("convert", null)
                 // (A pack that names no author: HomeTint, which made the theme, as for a library's theme (HwtExport.write).)
-                val author = lib.author.ifEmpty { "HomeTint" }
+                val author = lib.author.ifEmpty { HwtTheme.WRITER }
                 val (title, titleCn) = HwtExport.unique(lib.name to lib.title(Locale.SIMPLIFIED_CHINESE), taken)
                 val description = HwtTheme.Description(
                     title = title,

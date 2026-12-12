@@ -73,7 +73,7 @@ object HwtExport {
             val titles = if (name.first.lowercase() in from || name.second.lowercase() in from) "${name.first} (HomeTint)" to "${name.second} (HomeTint)" else name
             return rewrite(ctx, base, chosen, extras, out, unique(titles, taken + from))
         }
-        val author = lib.author.ifEmpty { "HomeTint" }
+        val author = lib.author.ifEmpty { HwtTheme.WRITER }
         val (title, titleCn) = unique(name, taken)
         val description = HwtTheme.Description(
             title = title,
@@ -251,21 +251,21 @@ object HwtExport {
     /**
      * Clock [clock]'s colour layers as Huawei's clock has them ("dynamic_icons/<pkg>/ic_deskclock_dial.png" and a picture
      * for each hand pointing at 12): the layers that don't turn drawn together as the dial, each hand the first layer of
-     * its kind. Whether it was written (not without a hand).
+     * its kind. Whether it was written (not without an hour and a minute hand: Huawei's and Honor's launchers would not
+     * turn it).
      */
     private fun putClock(pkg: String, clock: PackExtras.Clock, put: (String, ByteArray) -> Boolean): Boolean {
         val layers = clock.layers.mapNotNull { l -> Store.color(l.file)?.let { l.role to it } }
         val hands = HANDS.mapNotNull { (role, file) -> layers.firstOrNull { it.first == role }?.let { Triple(role, file, it.second) } }
-        if (hands.isEmpty()) return false
+        // (Huawei's and Honor's launchers turn a clock only with its dial, hour hand and minute hand all there.)
+        if (hands.none { it.first == LibraryZip.ClockRole.HOUR } || hands.none { it.first == LibraryZip.ClockRole.MINUTE }) return false
         val side = layers.maxOf { maxOf(it.second.width, it.second.height) }
-        val dial = layers.filter { !it.first.turns }
-        if (dial.isNotEmpty()) {
-            val b = createBitmap(side, side)
-            val c = Canvas(b)
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-            for ((_, l) in dial) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
-            val _ = put("$DYNAMIC/$pkg/ic_deskclock_dial.png", Store.png(b))
-        }
+        // The layers that don't turn, drawn as one dial (a clear one when there are none: the hands alone).
+        val b = createBitmap(side, side)
+        val c = Canvas(b)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        for ((_, l) in layers.filter { !it.first.turns }) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
+        val _ = put("$DYNAMIC/$pkg/ic_deskclock_dial.png", Store.png(b))
         for ((role, file, b) in hands) {
             val degrees = when (role) {
                 LibraryZip.ClockRole.HOUR -> 30f * clock.hour + clock.minute / 2f
@@ -307,7 +307,25 @@ object HwtExport {
         val names = names(ctx, chosen)
         for ((name, named) in names) byName[name] = named.icons
         if (byName.isEmpty()) throw Libraries.NoIconsException()
-        fun drawn(name: String) = byName[name]?.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } }
+        /**
+         * The name of the library's icon the theme's icon [name] gives way to: its own; or, for an entry point of a
+         * package the library has an icon for (not Phone's, which shares Contacts' package), the package's. Launchers
+         * look up an entry point's name before its package's, so the theme's icon for one would stay in front.
+         */
+        fun keyOf(name: String): String? {
+            if (name in byName) return name
+            if (!name.substringAfterLast('.').first().isUpperCase()) return null
+            var dot = name.lastIndexOf('.')
+            while (dot > 0) {
+                val pkg = name.substring(0, dot)
+                if (names[pkg]?.app == true) {
+                    return pkg.takeIf { SystemApps.roleOf("$pkg/$name")?.key != "dialer" || SystemApps.roleOf(pkg)?.key == "dialer" }
+                }
+                dot = name.lastIndexOf('.', dot - 1)
+            }
+            return null
+        }
+        fun drawn(name: String) = keyOf(name)?.let(byName::get)?.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } }
         // (Each name drawn once: the icon written for it, or null when none could be; its picture kept until written.)
         val done = LinkedHashMap<String, LibIcon?>()
         val pictures = HashMap<String, ByteArray>()
@@ -342,7 +360,7 @@ object HwtExport {
                 SystemApps.roleOf(target) == role && icons.any { i -> i !== icon && looksAs(theirs, i) { picture(ctx, i) } }
             }
         }
-        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, byName::containsKey, ::unchanged) }
+        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, ::unchanged) }
         val kept = survey.kept
         for (k in kept) pictures.remove(k)
         /** Whether the theme's files for [name] give way to the library's: it has an icon for it, not the theme's own. */

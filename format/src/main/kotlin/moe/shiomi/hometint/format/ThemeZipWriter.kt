@@ -18,7 +18,8 @@ import java.util.zip.DeflaterOutputStream
  * A zip as Huawei's and Honor's own themes are written: every entry with its CRC and sizes in its local header (no
  * data descriptors after the data, which java.util.zip writes for compressed entries), folders as stored entries of
  * their own, the time of writing. Theme apps that read a theme as a stream find each entry's size where they look
- * for it. Each entry is compressed whole before it is written: in memory, or in a temporary file once it is large.
+ * for it. A file in a folder gets the folder's entry first when it has none yet: Huawei's and Honor's launchers take an
+ * icon's layers ("<name>/foreground.png") only when "<name>/" is an entry of its own. Each entry is compressed whole before it is written: in memory, or in a temporary file once it is large.
  * Not thread-safe; [close] writes the central directory (and closes the stream given).
  */
 class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis()) : Closeable {
@@ -56,6 +57,11 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
     /** What [input] gives (read to its end, not closed) as entry [name]; false (nothing read) when there is one already. */
     fun put(name: String, input: InputStream, level: Int = Deflater.BEST_COMPRESSION): Boolean {
         if (name in names) return false
+        var slash = name.indexOf('/')
+        while (slash > 0) {
+            val _ = folder(name.substring(0, slash + 1))
+            slash = name.indexOf('/', slash + 1)
+        }
         Spill().use { data ->
             val crc = CRC32()
             var size = 0L

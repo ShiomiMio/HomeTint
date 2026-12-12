@@ -315,12 +315,16 @@ object HwtTheme {
     /**
      * The app the icon named [stem] is for: [installed] says it first (an installed package, or the target of an
      * installed activity of that class name). Otherwise a package of an app that is not here, unless the name is one of
-     * an activity: one ending in "Activity", or one that adds parts to another icon's name in the theme ([stems]), as
-     * "com.android.stk.StkLauncherActivity" does to "com.android.stk". Null for those.
+     * an activity: one ending in "Activity", or one whose last part is a class's (a capital first) that adds parts to
+     * another icon's name in the theme ([stems]), as "com.android.stk.StkLauncherActivity2" does to "com.android.stk".
+     * Null for those. A last part in lower case is a package's, as "com.zhiliaoapp.musically.go" beside
+     * "com.zhiliaoapp.musically".
      */
     fun target(stem: String, stems: Set<String>, installed: (String) -> String?): String? {
         installed(stem)?.let { return Safe.target(it) }
-        if (stem.substringAfterLast('.').endsWith("Activity")) return null
+        val last = stem.substringAfterLast('.')
+        if (last.endsWith("Activity")) return null
+        if (!last.first().isUpperCase()) return Safe.target(stem)?.takeIf { '/' !in it }
         var dot = stem.lastIndexOf('.')
         while (dot > 0) {
             if (stem.substring(0, dot) in stems) return null
@@ -646,9 +650,11 @@ object HwtTheme {
             info["format"] = LibraryZip.FORMAT
             val name = d.title.ifEmpty { d.titleCn }
             if (name.isNotEmpty()) info["name"] = name
-            val author = d.author.ifEmpty { d.designer }
+            // (Without what a theme written here says for a library that names no one: HomeTint as its author, the
+            // author as its designer. A designer is who drew the icons when not the author.)
+            val author = d.author.takeIf { it != WRITER }.orEmpty().ifEmpty { d.designer.takeIf { it != WRITER }.orEmpty() }
             if (author.isNotEmpty()) info["author"] = author
-            if (d.designer.isNotEmpty()) info["designer"] = d.designer
+            if (d.designer.isNotEmpty() && d.designer != author && d.designer != WRITER) info["designer"] = d.designer
             if (d.brief.isNotEmpty()) info["description"] = d.brief
             // (Not the theme engine's version a theme written here gives.)
             if (d.version.isNotEmpty() && d.version != THEME_VERSION) info["version"] = d.version
@@ -671,7 +677,9 @@ object HwtTheme {
     internal fun copies(stems: Collection<String>, found: Map<String, String>, digests: Map<String, String>, installed: (String) -> String?): Set<String> {
         val out = HashSet<String>()
         val groups = LinkedHashMap<String, MutableList<String>>()
+        // (Only names an app is found for: a copy is left out for one kept, which must then give an icon.)
         for (stem in stems) {
+            if (stem !in found) continue
             val d = digests[stem] ?: continue
             val role = SystemApps.roleOfThemeName(stem) ?: found[stem]?.let(SystemApps::roleOf) ?: continue
             groups.getOrPut(role.key + "#" + d) { ArrayList(2) } += stem
@@ -815,6 +823,12 @@ object HwtTheme {
 
     /** Second level of the icons module whose folders belong to one app each: dynamic icons, Honor's animated icons. */
     private val APP_FOLDERS = setOf(DYNAMIC, "sentience")
+
+    /** The icon whose layer folder ("<name>/", "<name>/foreground.png") an entry of the icons module is in; null for others. */
+    internal fun iconFolderOf(name: String): String? {
+        val dir = name.replace('\\', '/').substringBefore('/', "")
+        return if (dir.isEmpty()) null else stemOf("$dir.png")
+    }
 
     /** The app an entry of the icons module belongs to by its folder ("dynamic_icons/<package>/…", "sentience/<package>/…"). */
     internal fun appFolderOf(name: String): String? {
@@ -972,7 +986,9 @@ object HwtTheme {
                                 val ie = (try { zin.nextEntry } catch (x: ZipException) { throw Safe.zipError(x) }) ?: break
                                 if (Safe.escapes(ie.name)) throw Safe.UnsafeZipException()
                                 if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
-                                val gone = appFolderOf(ie.name)?.let(replaces) == true
+                                // (A replaced app's layer folder goes whole: with its entry left, the launcher would
+                                // draw the icon of layers that are gone, a blank one.)
+                                val gone = appFolderOf(ie.name)?.let(replaces) == true || iconFolderOf(ie.name)?.let(replaces) == true
                                 if (ie.isDirectory) {
                                     if (!gone) inner.folder(ie.name)
                                     continue
@@ -1037,6 +1053,7 @@ object HwtTheme {
                 val inFolder = folder && path.startsWith("$ICONS/")
                 // (A replaced app's dynamic and animated icons: the launcher would show them instead.)
                 if (inFolder && appFolderOf(path.removePrefix("$ICONS/"))?.let(replaces) == true) continue
+                if (inFolder && iconFolderOf(path.removePrefix("$ICONS/"))?.let(replaces) == true) continue
                 if (e.isDirectory) {
                     z.folder(name)
                     continue
@@ -1198,6 +1215,9 @@ object HwtTheme {
         val n = name.lowercase()
         return listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".mp3", ".ogg", ".m4a", ".ttf", ".otf", ".zip").any(n::endsWith)
     }
+
+    /** The author a theme written here gives when its library names none (themes apps list a theme by its author). */
+    const val WRITER = "HomeTint"
 
     private const val UNLOCK = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<HWTheme>\n  <item style=\"slide\"/>\n</HWTheme>\n"
 

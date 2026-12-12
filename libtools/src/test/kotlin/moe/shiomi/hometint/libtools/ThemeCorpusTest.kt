@@ -89,6 +89,23 @@ class ThemeCorpusTest {
         return out
     }
 
+    /** The folder entries of [zip] and of its icons module ("icons!/<name>/"). */
+    private fun folders(zip: File): Set<String> {
+        val out = LinkedHashSet<String>()
+        ZipFile(zip).use { z ->
+            for (e in z.entries()) {
+                if (e.isDirectory) out += e.name
+                if (e.name == "icons" && !e.isDirectory) ZipInputStream(z.getInputStream(e)).use { n ->
+                    while (true) {
+                        val x = n.nextEntry ?: break
+                        if (x.isDirectory) out += "icons!/${x.name}"
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     private fun stemOf(n: String) = n.takeIf { '/' !in it && (it.endsWith(".png") || it.endsWith(".webp")) }?.substringBeforeLast('.')
     private fun appFolderOf(n: String) = n.split('/').takeIf { it.size > 2 && (it[0] == "dynamic_icons" || it[0] == "sentience") }?.get(1)
     private fun layerOf(n: String) = n.split('/').takeIf { it.size == 2 && it[1].substringBeforeLast('.').lowercase() in setOf("foreground", "background") }?.get(0)
@@ -139,12 +156,15 @@ class ThemeCorpusTest {
                 val after = files(same)
                 val changed = (orig.keys + after.keys).filter { k -> !(orig[k] contentEquals after[k]) }
                 if (changed.isNotEmpty()) problems += "$name: written over with nothing, changed ${changed.take(8)}"
+                val lost = folders(theme) - folders(same)
+                if (lost.isNotEmpty()) problems += "$name: written over with nothing, folders gone ${lost.take(8)}"
             } catch (e: Exception) {
                 problems += "$name: rewrite threw $e"
             }
             // Written over with a new Contacts and Calendar icon: those, their dynamic and animated icons, nothing else.
             val icon = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB), "png", it) }.toByteArray()
-            val stems = module.mapNotNull { stemOf(it) }.toSet()
+            // (Apps with layers and no picture of their own too, as every icon of Honor's own themes is.)
+            val stems = module.mapNotNull { stemOf(it) ?: layerOf(it) }.toSet()
             val targets = stems.filter { s -> SystemApps.roleOfThemeName(s)?.key in setOf("contacts", "calendar") }.toSet()
             if (targets.isEmpty()) continue
             val over = File(work, "${theme.nameWithoutExtension}-over.hwt")
@@ -155,13 +175,23 @@ class ThemeCorpusTest {
                     if (orig[k] contentEquals after[k]) continue
                     val inner = k.substringAfter("icons!/", k.removePrefix("icons/"))
                     val stem = stemOf(inner)
-                    val app = appFolderOf(inner) ?: layerOf(inner)
+                    // (A replaced app's layer folder goes whole, whatever else is in it.)
+                    val app = appFolderOf(inner) ?: inner.substringBefore('/', "").ifEmpty { null }
                     val expected = (stem in targets && after[k] contentEquals icon) || (app in targets && k !in after) || k.substringAfterLast('/') == "description.xml"
                     if (!expected) problems += "$name: writing Contacts/Calendar over changed $k"
                 }
                 for (t in targets) for (k in after.keys) {
                     val inner = k.substringAfter("icons!/", k.removePrefix("icons/"))
                     if (appFolderOf(inner) == t) problems += "$name: $k left in for a replaced app"
+                }
+                // A replaced app's layer folder is gone with its layers (left, launchers would draw a blank icon); every
+                // layer left has its folder's entry (without it, launchers don't take the layers).
+                val dirs = folders(over)
+                for (t in targets) if ("icons!/$t/" in dirs || "icons/$t/" in dirs) problems += "$name: layer folder of replaced $t left in"
+                for (k in after.keys) {
+                    val inner = k.substringAfter("icons!/", k.removePrefix("icons/"))
+                    val app = layerOf(inner) ?: continue
+                    if ("icons!/$app/" !in dirs && "icons/$app/" !in dirs) problems += "$name: layers of $app without their folder's entry"
                 }
             } catch (e: Exception) {
                 problems += "$name: rewrite over Contacts/Calendar threw $e"

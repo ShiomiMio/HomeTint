@@ -65,6 +65,18 @@ class HwtThemeTest {
         "preview/cover.jpg" to ByteArray(10),
     )))
 
+    @Test
+    fun whatAThemeWrittenHereSaysForNoOneIsLeftOutOfItsLibrary() {
+        fun info(author: String, designer: String) = scan(libraryOf(theme(listOf("com.a.png" to png()),
+            "<HwTheme><title>T</title><author>$author</author><designer>$designer</designer></HwTheme>".toByteArray())).second).info
+        // A library naming no one, written as a theme and read back: still no one.
+        assertEquals("" to "", info(HwtTheme.WRITER, HwtTheme.WRITER).let { it.author to it.designer })
+        // An author written as the designer too, read back: the author alone.
+        assertEquals("A" to "", info("A", "A").let { it.author to it.designer })
+        assertEquals("A" to "B", info("A", "B").let { it.author to it.designer })
+        assertEquals("B" to "", info(HwtTheme.WRITER, "B").let { it.author to it.designer })
+    }
+
     private fun libraryOf(f: File, installed: (String) -> String? = { null }): Pair<HwtTheme.Converted, File> {
         val out = File.createTempFile("lib", ".zip", dir)
         val c = ZipFile(f).use { z -> out.outputStream().use { HwtTheme.toLibrary(z, it, 64L shl 20, installed) } }
@@ -233,6 +245,11 @@ class HwtThemeTest {
         assertNull(HwtTheme.target("com.a.Second", stems) { null })
         assertNull(HwtTheme.target("com.b.MainActivity", stems) { null })
         assertEquals("com.a/com.a.Second", HwtTheme.target("com.a.Second", stems) { "com.a/com.a.Second" })
+        // A package that adds parts to another's name is still a package (TikTok Lite beside TikTok).
+        val apps = setOf("com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.huawei.himovie", "com.huawei.himovie.overseas")
+        assertEquals("com.zhiliaoapp.musically.go", HwtTheme.target("com.zhiliaoapp.musically.go", apps) { null })
+        assertEquals("com.huawei.himovie.overseas", HwtTheme.target("com.huawei.himovie.overseas", apps) { null })
+        assertEquals("com.UCMobile", HwtTheme.target("com.UCMobile", stems) { null })
     }
 
     @Test
@@ -397,7 +414,7 @@ class HwtThemeTest {
     fun aThemeWithoutIconsGetsAModuleOnlyForIconsAdded() {
         val f = file(zipBytes(listOf("description.xml" to description, "wallpaper/home_wallpaper_0.jpg" to ByteArray(40) { 7 })))
         val (_, none) = rewritten(f, replace = { null }, extra = emptyList())
-        assertEquals(listOf("description.xml", "wallpaper/home_wallpaper_0.jpg"), ZipFile(none).use { z -> z.entries().asSequence().map { it.name }.toList() })
+        assertEquals(listOf("description.xml", "wallpaper/", "wallpaper/home_wallpaper_0.jpg"), ZipFile(none).use { z -> z.entries().asSequence().map { it.name }.toList() })
         val (r, some) = rewritten(f, replace = { null }, extra = listOf("com.a.png" to png()))
         assertEquals(1, r.added)
         assertEquals(listOf("com.a.png"), ZipFile(some).use { z -> moduleOf(z).keys.toList() })
@@ -420,7 +437,8 @@ class HwtThemeTest {
         assertEquals(2, r.replaced)
         assertEquals(1, r.added)
         ZipFile(out).use { z ->
-            assertEquals(listOf("description.xml", "unlock/theme.xml", "wallpaper/home_wallpaper_0.jpg", "icons", "fonts/x.ttf"),
+            // (Each folder an entry of its own, as in Huawei's and Honor's themes.)
+            assertEquals(listOf("description.xml", "unlock/", "unlock/theme.xml", "wallpaper/", "wallpaper/home_wallpaper_0.jpg", "icons", "fonts/", "fonts/x.ttf"),
                 z.entries().asSequence().map { it.name }.toList())
             assertArrayEquals(description, bytesOf(z, "description.xml"))
             assertArrayEquals(wallpaper, bytesOf(z, "wallpaper/home_wallpaper_0.jpg"))
@@ -443,14 +461,14 @@ class HwtThemeTest {
         assertEquals(1, r.replaced)
         assertEquals(1, r.added)
         ZipFile(out).use { z ->
-            assertEquals(listOf("description.xml", "icons/com.a.png", "icons/readme.txt", "icons/com.b.png"), z.entries().asSequence().map { it.name }.toList())
+            assertEquals(listOf("description.xml", "icons/", "icons/com.a.png", "icons/readme.txt", "icons/com.b.png"), z.entries().asSequence().map { it.name }.toList())
             assertArrayEquals(new, bytesOf(z, "icons/com.a.png"))
         }
         val bare = file(zipBytes(listOf("description.xml" to description, "preview/cover.jpg" to ByteArray(3))))
         val (r2, out2) = rewritten(bare, replace = { null }, extra = listOf("com.b.png" to new, "com.b.png" to new))
         assertEquals(1, r2.added)
         ZipFile(out2).use { z ->
-            assertEquals(listOf("description.xml", "preview/cover.jpg", "icons"), z.entries().asSequence().map { it.name }.toList())
+            assertEquals(listOf("description.xml", "preview/", "preview/cover.jpg", "icons"), z.entries().asSequence().map { it.name }.toList())
             assertEquals(listOf("com.b.png"), moduleOf(z).keys.toList())
         }
     }
@@ -584,7 +602,7 @@ class HwtThemeTest {
     fun rewritingLeavesOutTheLayersOfReplacedIcons() {
         val f = theme(listOf(
             "com.a.png" to png(), "com.a/foreground.png" to png(), "com.a/background.png" to png(),
-            "com.b/foreground.png" to png(), "com.c/foreground.png" to png(),
+            "com.b/" to ByteArray(0), "com.b/foreground.png" to png(), "com.c/foreground.png" to png(),
         ))
         val new = png(side = 64)
         val out = File.createTempFile("rewritten", ".hwt", dir)
@@ -601,7 +619,9 @@ class HwtThemeTest {
         assertEquals(1, r.added)
         ZipFile(out).use { z ->
             val m = moduleOf(z)
-            assertEquals(listOf("com.a.png", "com.c/foreground.png", "com.a/foreground.png", "com.b.png"), m.keys.toList())
+            // A replaced app's layer folder goes whole (its entry left, launchers would draw a blank icon); layers
+            // written come with their folder's entry, without which launchers don't take them.
+            assertEquals(listOf("com.a.png", "com.c/", "com.c/foreground.png", "com.a/", "com.a/foreground.png", "com.b.png"), m.keys.toList())
             assertArrayEquals(new, m["com.a/foreground.png"])
         }
     }
@@ -651,8 +671,9 @@ class HwtThemeTest {
         }
         ZipFile(out).use { z ->
             val m = moduleOf(z)
-            assertEquals(listOf("com.a.png", "com.b.png", "dynamic_icons/", "dynamic_icons/com.b/sunny.png", "sentience/com.b/assets/data.json",
-                "icon_shortcut.png", "dynamic_icons/com.a/calendar_background.png"), m.keys.toList())
+            assertEquals(listOf("com.a.png", "com.b.png", "dynamic_icons/", "dynamic_icons/com.b/", "dynamic_icons/com.b/sunny.png", "sentience/",
+                "sentience/com.b/", "sentience/com.b/assets/", "sentience/com.b/assets/data.json", "icon_shortcut.png", "dynamic_icons/com.a/",
+                "dynamic_icons/com.a/calendar_background.png"), m.keys.toList())
             assertArrayEquals(png(pad = 9), m["icon_shortcut.png"])
             // Everything outside the icons module as it was.
             assertArrayEquals(ByteArray(10), z.getInputStream(z.getEntry("preview/cover.jpg")).readBytes())
@@ -677,7 +698,7 @@ class HwtThemeTest {
         ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { png(side = 64) }, calendarText = t) { } } }
         ZipFile(out).use { z ->
             // Honor's module added before the description; Huawei's kept where it was.
-            assertEquals(listOf("com.huawei.android.launcher", "com.hihonor.android.launcher", "description.xml", "icons", "wallpaper/home_wallpaper_0.jpg"),
+            assertEquals(listOf("com.huawei.android.launcher", "com.hihonor.android.launcher", "description.xml", "icons", "wallpaper/", "wallpaper/home_wallpaper_0.jpg"),
                 z.entries().toList().map { it.name })
             val inner = LinkedHashMap<String, ByteArray>()
             ZipInputStream(z.getInputStream(z.getEntry("com.huawei.android.launcher"))).use { i ->
