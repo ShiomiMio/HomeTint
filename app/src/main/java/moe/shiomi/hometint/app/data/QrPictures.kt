@@ -14,6 +14,7 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.multi.qrcode.QRCodeMultiReader
 import com.google.zxing.qrcode.QRCodeReader
 import moe.shiomi.hometint.format.QrCode
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Payment codes as QR Code text ([moe.shiomi.hometint.format.Support.Kind.QR]): read from a picked picture with ZXing
@@ -94,9 +95,9 @@ object QrPictures {
         val bitmap = BinaryBitmap(HybridBinarizer(source))
         val found = LinkedHashSet<String>()
         // (ZXing reports "not found" and a broken symbol by exceptions; a picture is never worth a crash.)
-        runCatching { QRCodeMultiReader().decodeMultiple(bitmap, HINTS).forEach { r -> r.text?.let(found::add) } }
+        bestEffort { QRCodeMultiReader().decodeMultiple(bitmap, HINTS).forEach { r -> r.text?.let(found::add) } }
         // (The multiple reader passes over some single codes the plain reader finds.)
-        if (found.isEmpty()) runCatching { QRCodeReader().decode(bitmap, HINTS).text?.let(found::add) }
+        if (found.isEmpty()) bestEffort { QRCodeReader().decode(bitmap, HINTS).text?.let(found::add) }
         return found
     }
 

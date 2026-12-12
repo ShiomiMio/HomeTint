@@ -33,6 +33,7 @@ import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.format.SystemApps
 import moe.shiomi.hometint.core.Rules
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONObject
 
 /**
@@ -323,7 +324,7 @@ object Store {
         val small = runCatching { moe.shiomi.hometint.format.PngCompress.encode(b.width, b.height, px) }.getOrNull()
         b.recycle()
         val best = if (small != null && small.size < original.size) small else original
-        runCatching { writeAtomic(cache, best) }
+        bestEffort { writeAtomic(cache, best) }
         return best
     }
 

@@ -360,7 +360,7 @@ class HwtThemeTest {
 
     private fun rewritten(f: File, budget: Long = 64L shl 20, replace: (String) -> ByteArray?, extra: List<Pair<String, ByteArray>>): Pair<HwtTheme.Rewritten, File> {
         val out = File.createTempFile("rewritten", ".hwt", dir)
-        val r = ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, budget, replace) { put -> for ((n, b) in extra) put(n, b) } } }
+        val r = ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, budget, replace) { put -> for ((n, b) in extra) { val _ = put(n, b) } } } }
         return r to out
     }
 
@@ -581,8 +581,8 @@ class HwtThemeTest {
         val r = ZipFile(f).use { z ->
             out.outputStream().use { o ->
                 HwtTheme.rewrite(z, o, 64L shl 20, { if (it == "com.a") new else null }, setOf("com.a", "com.b")::contains) { put ->
-                    put("com.a/foreground.png", new)
-                    put("com.b.png", new)
+                    val _ = put("com.a/foreground.png", new)
+                    val _ = put("com.b.png", new)
                 }
             }
         }
@@ -633,7 +633,7 @@ class HwtThemeTest {
         ZipFile(f).use { z ->
             out.outputStream().use { o ->
                 HwtTheme.rewrite(z, o, 64L shl 20, { if (it == "com.a") new else null }, setOf("com.a")::contains) { put ->
-                    put("dynamic_icons/com.a/calendar_background.png", new)
+                    val _ = put("dynamic_icons/com.a/calendar_background.png", new)
                     // (A file the theme keeps is not replaced.)
                     assertFalse(put("dynamic_icons/com.b/sunny.png", new))
                 }

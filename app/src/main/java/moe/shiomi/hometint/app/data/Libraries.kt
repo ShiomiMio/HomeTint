@@ -44,6 +44,7 @@ import moe.shiomi.hometint.format.LibraryInfo
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.SystemApps
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONObject
 
 /**
@@ -190,7 +191,7 @@ object Libraries {
                                 // version from a zip that isn't a theme no longer goes with it (its wallpapers and the
                                 // rest): set aside for the Undo.
                                 val aside = if (made.keep != null || made.zip) Store.setThemeAside(ref.id) else null
-                                made.keep?.let { k -> runCatching { k(ref.id) } }
+                                made.keep?.let { k -> bestEffort { k(ref.id) } }
                                 // (A theme that couldn't be kept: the one before stays.)
                                 if (made.keep != null && aside != null && Store.themeOriginal(ref.id) == null) Store.putThemeBack(ref.id, aside)
                                 undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras)
@@ -200,7 +201,7 @@ object Libraries {
                                 val id = newId()
                                 Store.writeLibrary(id, made.icons)
                                 Store.writePackExtras(id, made.extras)
-                                made.keep?.let { k -> runCatching { k(id) } }
+                                made.keep?.let { k -> bestEffort { k(id) } }
                                 made.entry(id, null).also { ref -> Store.update { it.copy(libraries = it.libraries + ref) } }
                             }
                         }

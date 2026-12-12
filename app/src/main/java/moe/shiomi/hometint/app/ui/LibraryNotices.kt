@@ -56,6 +56,7 @@ import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Provenance
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.format.bestEffort
 
 /** A newer version of [lib]: [version], from its community catalog ([community]) or the icon pack it was made from. */
 class LibraryOffer(val lib: LibraryRef, val version: String, val community: Boolean)
@@ -135,7 +136,7 @@ fun rememberLibraryNotices(snackbar: SnackbarHostState, owner: String?, held: St
         scope.launch {
             val intent = withContext(Dispatchers.IO) { CommunityFeature.downloadUpdate(ctx, o.lib.id) }
             downloading = null
-            if (intent != null) runCatching { ctx.startActivity(intent) }
+            if (intent != null) bestEffort { ctx.startActivity(intent) }
             else if (!CommunityFeature.signedIn(ctx)) {
                 // (Signed out, the server may ask for an account beyond a day's downloads.)
                 snackbar.currentSnackbarData?.dismiss()

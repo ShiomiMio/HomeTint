@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Converting a file without installing anything: an icon pack's APK into a Huawei / Honor theme, and a theme into an
@@ -194,7 +195,7 @@ object Convert {
                 if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
             }
         }.getOrNull()
-        if (size == 0L) runCatching { DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+        if (size == 0L) bestEffort { DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
     }
 
     // ---- converting ------------------------------------------------------------------------------------------------
@@ -252,7 +253,7 @@ object Convert {
             }.onFailure { Log.w("HomeTint", "conversion failed", it) }
             if (r.isFailure) {
                 val doc = (r.exceptionOrNull() as? DocumentException)?.doc ?: out
-                if (wrote) runCatching { DocumentsContract.deleteDocument(app.contentResolver, doc) } else deleteIfEmpty(app, out)
+                if (wrote) bestEffort { DocumentsContract.deleteDocument(app.contentResolver, doc) } else deleteIfEmpty(app, out)
             }
             s.file.delete()
             main.post {

@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import moe.shiomi.hometint.BuildConfig
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Keys
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Plain-text report for bug reports: device and launcher versions, LSPosed state, the module's state and log inside
@@ -90,7 +91,7 @@ object LogExport {
         val p = runCatching { ProcessBuilder(cmd).redirectErrorStream(true).start() }.getOrNull() ?: return null
         val out = StringBuilder()
         val reader = Thread({
-            runCatching {
+            bestEffort {
                 p.inputStream.bufferedReader().use { r ->
                     val buf = CharArray(8192)
                     while (true) {
@@ -104,11 +105,11 @@ object LogExport {
             isDaemon = true
             start()
         }
-        runCatching { p.outputStream.close() }
+        bestEffort { p.outputStream.close() }
         val exited = runCatching { p.waitFor(timeoutMs, TimeUnit.MILLISECONDS) }.getOrDefault(false)
-        if (!exited) runCatching { p.destroyForcibly() }
+        if (!exited) bestEffort { p.destroyForcibly() }
         // (After an exit the rest of the output comes at once; after a timeout only a moment more is waited for.)
-        runCatching { reader.join(if (exited) timeoutMs else 500) }
+        bestEffort { reader.join(if (exited) timeoutMs else 500) }
         return synchronized(out) { out.toString() }.takeIf { exited || it.isNotEmpty() }
     }
 }

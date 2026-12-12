@@ -36,6 +36,7 @@ import androidx.window.layout.WindowMetricsCalculator
 import moe.shiomi.hometint.app.NightMode
 import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * List–detail on large screens (Material 3 canonical layout, through Android's activity embedding), as in NavTint: in
@@ -63,7 +64,7 @@ internal object Embedding {
     // Each WindowManager extension call below is behind its own extension-level check (ext >= 2 / 6 / 7).
     @SuppressLint("RequiresWindowSdk")
     fun setUp(app: Application) {
-        runCatching {
+        bestEffort {
             val split = SplitController.getInstance(app)
             if (split.splitSupportStatus != SplitController.SplitSupportStatus.SPLIT_AVAILABLE) return
             fun c(cls: Class<*>) = ComponentName(app, cls)
@@ -103,7 +104,7 @@ internal object Embedding {
             // in the page's colour.
             // Extension levels as lint names them: the calculator needs 2, the divider 6, dragging to one pane 7.
             val ext = runCatching { WindowSdkExtensions.getInstance().extensionVersion }.getOrDefault(0)
-            if (ext >= 2) runCatching {
+            if (ext >= 2) bestEffort {
                 divider = ext >= 6
                 split.setSplitAttributesCalculator { p ->
                     if (!p.areDefaultConstraintsSatisfied) {
@@ -153,7 +154,7 @@ internal object Embedding {
     @SuppressLint("RequiresWindowSdk")
     fun themeChanged(ctx: Context) {
         // Runs the attributes calculator again for the splits on screen.
-        if (divider) runCatching { ActivityEmbeddingController.getInstance(ctx).invalidateVisibleActivityStacks() }
+        if (divider) bestEffort { ActivityEmbeddingController.getInstance(ctx).invalidateVisibleActivityStacks() }
     }
 
     /** Where an activity stands in a split. */
@@ -219,7 +220,7 @@ internal fun rememberPane(activity: Activity): State<PaneState> {
     // Kept across recreation: the apps list may stand in the list pane when the window turns (same as NavTint).
     var last by rememberSaveable { mutableStateOf<Embedding.Pane?>(null) }
     return produceState(PaneState(Embedding.initialPane(activity, last)), activity) {
-        runCatching {
+        bestEffort {
             SplitController.getInstance(activity).splitInfoList(activity).collect {
                 // A page being replaced (clearTop) leaves the split before its exit animation ends: it keeps its pane.
                 if (activity.isFinishing) return@collect

@@ -172,7 +172,7 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
         }
 
         override fun close() {
-            runCatching { stream?.close() }
+            bestEffort { stream?.close() }
             file?.delete()
         }
     }

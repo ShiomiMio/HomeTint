@@ -14,6 +14,7 @@ import java.net.URL
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import moe.shiomi.hometint.BuildConfig
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -271,7 +272,7 @@ object Contributors {
             file.parentFile?.mkdirs()
             tmp.writeBytes(bytes)
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        }.onFailure { runCatching { tmp.delete() } }.isSuccess
+        }.onFailure { bestEffort { tmp.delete() } }.isSuccess
     }
 
     /** Width and height of an image of sensible size, else null (whatever the server sent). */

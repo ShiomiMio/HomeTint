@@ -91,6 +91,7 @@ import kotlin.math.roundToInt
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Contributors
 import moe.shiomi.hometint.app.data.PackSupport
+import moe.shiomi.hometint.format.bestEffort
 
 /** The author as About shows them: name, GitHub account and profile. */
 private const val AUTHOR_NAME = "汐見未央"
@@ -135,7 +136,7 @@ private val HEADER_ICON = 96.dp
 fun AuthorCard(onSupport: (() -> Unit)?) {
     val ctx = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val openProfile = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, AUTHOR_URL.toUri())) }; Unit }
+    val openProfile = { bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, AUTHOR_URL.toUri())) }; Unit }
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(colors.surfaceBright).padding(Spacing.Space300)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LayeredAvatar(ImageBitmap.imageResource(R.drawable.author_avatar), AVATAR, colors.tertiaryContainer, openProfile)
@@ -196,7 +197,7 @@ fun ContributorsCard(people: List<Pair<Contributors.Person, ImageBitmap?>>) {
     ) {
         people.forEach { (p, picture) ->
             key(p.id) {
-                ContributorAvatar(p, picture) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, p.profile.toUri())) } }
+                ContributorAvatar(p, picture) { bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, p.profile.toUri())) } }
             }
         }
     }

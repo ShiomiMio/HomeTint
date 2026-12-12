@@ -78,6 +78,7 @@ import moe.shiomi.hometint.format.Versions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * The community libraries: a source's catalog, signing in with GitHub, the user's own uploads. With [EXTRA_OWNER], one
@@ -196,7 +197,7 @@ private fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolea
         }
     }
     fun open(url: String?) {
-        if (url != null) runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri())) }
+        if (url != null) bestEffort { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri())) }
     }
     val privacy = catalog?.getOrNull()?.privacy ?: source?.let { "${it}privacy" }
 
@@ -367,7 +368,7 @@ private fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolea
     // Opening the page checks for updates: libraries set to update by themselves install a newer version the catalog
     // now lists (the start page says so afterwards).
     LaunchedEffect(catalog) {
-        if (catalog?.isSuccess == true) withContext(Dispatchers.IO) { runCatching { LibraryUpdates.check(ctx.applicationContext, fetch = false) } }
+        if (catalog?.isSuccess == true) withContext(Dispatchers.IO) { bestEffort { LibraryUpdates.check(ctx.applicationContext, fetch = false) } }
     }
 
     val mineHeader = stringResource(R.string.community_mine)

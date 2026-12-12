@@ -6,6 +6,7 @@ import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.LibraryInfo
 import moe.shiomi.hometint.format.LocalText
 import moe.shiomi.hometint.format.asObject
+import moe.shiomi.hometint.format.bestEffort
 import moe.shiomi.hometint.format.bool
 import moe.shiomi.hometint.format.int
 import moe.shiomi.hometint.format.list
@@ -1359,7 +1360,7 @@ class Store(private val dir: File) {
         if (catalog) version++
         if (dirty) return
         dirty = true
-        flusher.schedule(Runnable { runCatching { flush() } }, SOON_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        flusher.schedule(Runnable { bestEffort { flush() } }, SOON_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
 
     /** Writes the changes [saveSoon] holds now (the server stopping). */
@@ -1445,7 +1446,7 @@ class Store(private val dir: File) {
             out.fd.sync()
         }
         // (The state before this change stays as a spare, read when state.json is missing or broken.)
-        if (stateFile.isFile) runCatching { Files.copy(stateFile.toPath(), spareFile.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+        if (stateFile.isFile) bestEffort { Files.copy(stateFile.toPath(), spareFile.toPath(), StandardCopyOption.REPLACE_EXISTING) }
         Files.move(tmp.toPath(), stateFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         sync(dir)
     }
@@ -1625,7 +1626,7 @@ class Store(private val dir: File) {
          * to the system (best effort; the server runs on Linux).
          */
         fun sync(f: File) {
-            runCatching {
+            bestEffort {
                 if (f.isDirectory) java.nio.channels.FileChannel.open(f.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
                 else java.nio.channels.FileChannel.open(f.toPath(), java.nio.file.StandardOpenOption.WRITE).use { it.force(true) }
             }

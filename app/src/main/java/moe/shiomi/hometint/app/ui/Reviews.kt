@@ -74,6 +74,7 @@ import moe.shiomi.hometint.app.data.RatingPrompt
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.format.RatingLevel
 import moe.shiomi.hometint.format.Safe
+import moe.shiomi.hometint.format.bestEffort
 
 /** What a review can be reported for (as the server takes them). */
 internal val REVIEW_REASONS = listOf(
@@ -632,7 +633,7 @@ private fun ReviewListScreen(nav: Nav, received: Boolean) {
             items = list
             total = n
             // Read: none of them is new any more (marked so on this page until it is read again).
-            withContext(Dispatchers.IO) { runCatching { if (received) Community.reviewsSeen(ctx, source) else Community.repliesSeen(ctx, source) } }
+            withContext(Dispatchers.IO) { bestEffort { if (received) Community.reviewsSeen(ctx, source) else Community.repliesSeen(ctx, source) } }
         }.onFailure { if (items == null) failedLoad = true else actions.failed(it) }
     }
     fun loadMore() {

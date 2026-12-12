@@ -84,6 +84,7 @@ import moe.shiomi.hometint.app.data.PackSupport
 import moe.shiomi.hometint.app.data.QrPictures
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Support
+import moe.shiomi.hometint.format.bestEffort
 
 /*
  * Ways to support an author, as icon packs and community accounts both have them: the list that edits them, the dialog
@@ -373,7 +374,7 @@ private fun SupportEntryItem(e: PackSupport.Entry, shapes: ListItemShapes, messa
     val name = supportName(e)
     when (e.kind) {
         PackSupport.Kind.PAGE -> NavItem(R.drawable.ic_volunteer_activism, name, e.value.toUri().host, shapes) {
-            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, e.value.toUri())) }
+            bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, e.value.toUri())) }
         }
         PackSupport.Kind.CODE, PackSupport.Kind.QR -> NavItem(R.drawable.ic_qr_code, name, null, shapes, onClick = showCode)
         PackSupport.Kind.ADDRESS -> SegmentedListItem(

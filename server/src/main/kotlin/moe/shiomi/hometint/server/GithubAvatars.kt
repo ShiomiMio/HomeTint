@@ -10,6 +10,7 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * People's GitHub pictures: asked of GitHub's picture host by user number, as anyone's browser asks (no token, no
@@ -30,7 +31,7 @@ internal class GithubAvatars(private val config: ServerConfig) {
             .header("User-Agent", USER_AGENT).timeout(Duration.ofSeconds(SECONDS)).build()
         val r = http.send(req, HttpResponse.BodyHandlers.ofInputStream())
         val body = r.body()
-        val timer = deadlines.schedule({ runCatching { body.close() } }, SECONDS, TimeUnit.SECONDS)
+        val timer = deadlines.schedule({ bestEffort { body.close() } }, SECONDS, TimeUnit.SECONDS)
         try {
             return body.use { input ->
                 if (r.statusCode() != 200) return null

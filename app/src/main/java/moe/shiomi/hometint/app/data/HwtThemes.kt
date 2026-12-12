@@ -24,6 +24,7 @@ import java.security.MessageDigest
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONObject
 
 /**
@@ -128,7 +129,7 @@ object HwtThemes {
         // (The folder before is let go only once the new one is HomeTint's to keep.)
         if (runCatching { c.contentResolver.takePersistableUriPermission(tree, flags) }.isFailure) return
         prefs(c).getString("tree", null)?.let(Uri::parse)?.takeIf { it != tree }?.let { old ->
-            runCatching { c.contentResolver.releasePersistableUriPermission(old, flags) }
+            bestEffort { c.contentResolver.releasePersistableUriPermission(old, flags) }
         }
         prefs(c).edit { putString("tree", tree.toString()) }
         tick.intValue++
@@ -290,7 +291,7 @@ object HwtThemes {
                     }
                 }
             }
-            runCatching { DocumentsContract.deleteDocument(cr, uri) }
+            bestEffort { DocumentsContract.deleteDocument(cr, uri) }
         }
         // Records of this folder's themes no longer there (removed in the theme app or a file manager), or of another
         // file that had a theme's name; those from before records were kept by folder ("rec:<file>").
@@ -551,18 +552,18 @@ object HwtThemes {
         try {
             fill(part)
         } catch (t: Throwable) {
-            runCatching { DocumentsContract.deleteDocument(cr, part) }
+            bestEffort { DocumentsContract.deleteDocument(cr, part) }
             throw t
         }
         if (existing == null) {
             runCatching { DocumentsContract.renameDocument(cr, part, name) }.getOrNull()?.let { return nameOf(ctx, it) ?: name }
             // (A folder that can't rename: written under its name.)
-            runCatching { DocumentsContract.deleteDocument(cr, part) }
+            bestEffort { DocumentsContract.deleteDocument(cr, part) }
             val doc = DocumentsContract.createDocument(cr, parent, TYPE, name) ?: throw IOException("can't create $name")
             try {
                 fill(doc)
             } catch (t: Throwable) {
-                runCatching { DocumentsContract.deleteDocument(cr, doc) }
+                bestEffort { DocumentsContract.deleteDocument(cr, doc) }
                 throw t
             }
             return nameOf(ctx, doc) ?: name
@@ -571,14 +572,14 @@ object HwtThemes {
         if (aside == null) {
             // (A folder that can't rename: written over in place, the theme as it was copied first and written back
             // when that fails.)
-            runCatching { DocumentsContract.deleteDocument(cr, part) }
+            bestEffort { DocumentsContract.deleteDocument(cr, part) }
             val keep = File(temp.parentFile, "keep-" + System.nanoTime() + ".hwt")
             try {
                 copy(ctx, existing, keep)
                 try {
                     fill(existing)
                 } catch (t: Throwable) {
-                    runCatching { fill(existing, keep) }
+                    bestEffort { fill(existing, keep) }
                     throw t
                 }
             } finally {
@@ -588,11 +589,11 @@ object HwtThemes {
         }
         val placed = runCatching { DocumentsContract.renameDocument(cr, part, name) }.getOrNull()
         if (placed == null) {
-            runCatching { DocumentsContract.renameDocument(cr, aside, name) }
-            runCatching { DocumentsContract.deleteDocument(cr, part) }
+            bestEffort { DocumentsContract.renameDocument(cr, aside, name) }
+            bestEffort { DocumentsContract.deleteDocument(cr, part) }
             throw IOException("can't put $name in place")
         }
-        runCatching { DocumentsContract.deleteDocument(cr, aside) }
+        bestEffort { DocumentsContract.deleteDocument(cr, aside) }
         return nameOf(ctx, placed) ?: name
     }
 

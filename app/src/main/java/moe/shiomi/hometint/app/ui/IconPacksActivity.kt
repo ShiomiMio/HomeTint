@@ -71,6 +71,7 @@ import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Keys
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Icon packs made from HomeTint's icons (app/data/IconPackExport.kt, IconPackBuild.kt): each one an app of its own that launchers using
@@ -141,7 +142,7 @@ private fun IconPacksScreen(nav: Nav) {
         }
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
             .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null)) }
+        bestEffort { ctx.startActivity(android.content.Intent.createChooser(send, null)) }
     }
     fun verify(pkg: String) = scope.launch {
         val v = withContext(Dispatchers.IO) {
@@ -254,7 +255,7 @@ private fun IconPacksScreen(nav: Nav) {
                 } finally {
                     password?.fill('\u0000')
                 }
-                if (!written) runCatching { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                if (!written) bestEffort { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
                 written
             }
             say(if (ok) R.string.pack_key_exported else R.string.export_failed, null, false)

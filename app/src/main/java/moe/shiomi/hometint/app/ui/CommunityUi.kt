@@ -77,6 +77,7 @@ import moe.shiomi.hometint.format.Safe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import moe.shiomi.hometint.format.bestEffort
 
 /** What went wrong, in words for the user (codes as in docs/COMMUNITY.md §4). */
 fun communityError(res: android.content.res.Resources, e: Throwable): String = res.getString(
@@ -247,7 +248,7 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
                     interval = s.interval
                     until = s.expiresAt
                     request = s.request
-                    page.get()?.let { p -> runCatching { p.startActivity(Intent(Intent.ACTION_VIEW, s.url.toUri())) } }
+                    page.get()?.let { p -> bestEffort { p.startActivity(Intent(Intent.ACTION_VIEW, s.url.toUri())) } }
                 }.onFailure(onError)
             }
         }.start()
@@ -345,10 +346,10 @@ fun PolicyLinks(source: String, text: Int) {
         for (part in whole.split(Regex("(?=[\u0001\u0002])|(?<=[\u0001\u0002])"))) {
             when (part) {
                 "\u0001" -> withLink(androidx.compose.ui.text.LinkAnnotation.Clickable("rules", link) {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, (source.trimEnd('/') + "/rules").toUri())) }
+                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, (source.trimEnd('/') + "/rules").toUri())) }
                 }) { append(rules) }
                 "\u0002" -> withLink(androidx.compose.ui.text.LinkAnnotation.Clickable("privacy", link) {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, (source.trimEnd('/') + "/privacy").toUri())) }
+                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, (source.trimEnd('/') + "/privacy").toUri())) }
                 }) { append(policy) }
                 else -> append(part)
             }

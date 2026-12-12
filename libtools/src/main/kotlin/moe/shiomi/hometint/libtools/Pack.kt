@@ -72,7 +72,10 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             val total = lib.images.size
             lib.images.map { img ->
                 img to pool.submit(Callable { picture(img).also { progress?.invoke(count.incrementAndGet(), total) } })
-            }.map { (img, f) -> img to f.get() }
+            }.map { (img, f) ->
+                val picture: Picture = f.get()
+                img to picture
+            }
         } finally {
             pool.shutdownNow()
         }

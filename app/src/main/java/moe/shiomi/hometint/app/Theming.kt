@@ -136,7 +136,7 @@ object Theming {
     /** The system's seed colour: the chosen palette, else the wallpaper-derived key colour. */
     fun seed(ctx: Context): Int {
         overlay(ctx)?.optString(PALETTE)?.takeIf { it.isNotBlank() }?.let { hex ->
-            runCatching { return (hex.removePrefix("#").toLong(16) or 0xFF000000).toInt() }
+            hex.removePrefix("#").toLongOrNull(16)?.let { return (it or 0xFF000000).toInt() }
         }
         if (Build.VERSION.SDK_INT >= 34) return ctx.getColor(android.R.color.system_palette_key_color_primary_light)
         runCatching {

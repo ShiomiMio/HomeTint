@@ -38,6 +38,7 @@ import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.util.Calendar
 import javax.security.auth.x500.X500Principal
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -388,7 +389,7 @@ object IconPackExport {
                     build(app, r.copy(versionCode = floor + 1)) { n -> main.post { progress = n } }
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
-                    runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
                     main.post {
                         running = null
                         states[r.pkg] = State.Failed(e.message ?: e.toString(), false)
@@ -402,7 +403,7 @@ object IconPackExport {
                     true
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: save failed", e)
-                    runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
                     false
                 } finally {
                     file.parentFile?.deleteRecursively()
@@ -444,9 +445,9 @@ object IconPackExport {
         appContext = ctx.applicationContext
         // Install sessions left by an earlier run of HomeTint wait for a confirmation nothing will show any more: given
         // up (a pack that still needs installing is made again).
-        runCatching {
+        bestEffort {
             val installer = ctx.packageManager.packageInstaller
-            installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+            installer.mySessions.forEach { bestEffort { installer.abandonSession(it.sessionId) } }
         }
         Store.observe { scheduleAuto() }
         scheduleAuto()
@@ -769,7 +770,7 @@ object IconPackExport {
                     lastCommit = android.os.SystemClock.uptimeMillis()
                 }
             } catch (t: Throwable) {
-                runCatching { installer.abandonSession(id) }
+                bestEffort { installer.abandonSession(id) }
                 throw t
             } finally {
                 // (The session holds its own copy.)
@@ -780,7 +781,7 @@ object IconPackExport {
         /** Asks the system to remove pack [pkg] (the user confirms). */
         fun uninstall(ctx: Context, pkg: String) {
             if (!PackNames.isHomeTintPack(ctx, pkg)) return
-            runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, "package:$pkg".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            bestEffort { ctx.startActivity(Intent(Intent.ACTION_DELETE, "package:$pkg".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
 
         /** Opens pack [pkg]'s own screen (its page, or its dialog when it has none). */

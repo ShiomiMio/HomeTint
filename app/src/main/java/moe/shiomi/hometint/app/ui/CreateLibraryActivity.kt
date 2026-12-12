@@ -76,6 +76,7 @@ import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * A new icon library to share, or a new version of one made here: its info (name, author, description, version, and
@@ -256,7 +257,7 @@ private fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, 
     }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) openFile(uri) }
     fun choosePackFile() {
-        runCatching { pickFile.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream")) }
+        bestEffort { pickFile.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream")) }
     }
     // The file is let go when the page is closed (not when it is only remade, as on rotation or after the system took it
     // away in the background), once a library being made from it is done.

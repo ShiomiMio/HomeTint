@@ -16,6 +16,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import moe.shiomi.hometint.app.data.IconPackExport.MIN_SDK
 import moe.shiomi.hometint.app.data.IconPackExport.Record
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * A pack as an Android project (Android Studio, Gradle), for stores that take app bundles only (Google Play) and for
@@ -49,7 +50,7 @@ internal object IconPackProject {
         val app = ctx.applicationContext
         synchronized(this) {
             if (running.value != null) {
-                runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
                 return
             }
             running.value = r.pkg
@@ -61,7 +62,7 @@ internal object IconPackProject {
             }.onFailure {
                 Log.w(IconPackExport.TAG, "project export failed", it)
                 // (Not a half-written zip left behind.)
-                runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
             }.isSuccess
             finished.value = ok
             running.value = null
@@ -70,7 +71,7 @@ internal object IconPackProject {
 
     /** A document made for an export that can't start (its pack is gone): removed again. */
     fun discard(ctx: Context, uri: Uri) {
-        runCatching { DocumentsContract.deleteDocument(ctx.applicationContext.contentResolver, uri) }
+        bestEffort { DocumentsContract.deleteDocument(ctx.applicationContext.contentResolver, uri) }
     }
 
     /** The project of pack [r] as a zip (a folder named after its package) into [out]. */

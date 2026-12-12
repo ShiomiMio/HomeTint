@@ -2,7 +2,7 @@
 [versions]
 agp = "9.5.3"
 # The Kotlin AGP compiles with (buildscript classpath) and the Compose compiler plugin: always the same version.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 libxposed = "102.0.0"
 junit = "4.13.2"
 zxing = "3.5.4"
@@ -14,7 +14,7 @@ libxposed-service = { module = "io.github.libxposed:service", version.ref = "lib
 androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.19.1" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.0" }
 androidx-window = { module = "androidx.window:window", version = "1.5.1" }
-compose-bom = { module = "androidx.compose:compose-bom", version = "2026.11.01" }
+compose-bom = { module = "androidx.compose:compose-bom", version = "2026.12.00" }
 # Newer than the BOM's: it carries the Expressive components.
 compose-material3 = { module = "androidx.compose.material3:material3", version = "1.5.0" }
 # Material Components for Views: the exported icon packs' screen (iconpack/, and the Android project it exports,

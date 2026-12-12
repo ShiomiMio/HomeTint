@@ -4,6 +4,7 @@ package moe.shiomi.hometint.server
 
 import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.asObject
+import moe.shiomi.hometint.format.bestEffort
 import moe.shiomi.hometint.format.bool
 import moe.shiomi.hometint.format.list
 import moe.shiomi.hometint.format.long
@@ -38,7 +39,7 @@ class GithubReleases(private val config: ServerConfig) {
 
     /** Reads [body] with [read], closing it after [seconds] whatever happens (the read then fails). */
     private fun <T> within(seconds: Long, body: InputStream, read: (InputStream) -> T): T {
-        val timer = deadlines.schedule({ runCatching { body.close() } }, seconds, java.util.concurrent.TimeUnit.SECONDS)
+        val timer = deadlines.schedule({ bestEffort { body.close() } }, seconds, java.util.concurrent.TimeUnit.SECONDS)
         try {
             return body.use(read)
         } catch (e: IOException) {

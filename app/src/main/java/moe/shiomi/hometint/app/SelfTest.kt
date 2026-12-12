@@ -12,6 +12,7 @@ import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.IconRender
+import moe.shiomi.hometint.format.bestEffort
 
 /** Off-screen check of the preview pipeline (called from adb through StatusProvider; writes PNGs to cache/selftest). */
 // Reads ColorOS' icon loader (framework internal) for the diagnostic report.
@@ -22,7 +23,7 @@ object SelfTest {
         val dir = File(ctx.cacheDir, "selftest").apply { deleteRecursively(); mkdirs() }
         fun save(b: Bitmap?, name: String) {
             if (b == null) return
-            runCatching { File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            bestEffort { File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         }
         val size = (48 * ctx.resources.displayMetrics.density).toInt()
         val t0 = SystemClock.elapsedRealtime()

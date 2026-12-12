@@ -91,6 +91,7 @@ import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.format.bestEffort
 
 /** Icon libraries: enable, order (first match wins), browse, rename, delete; import a zip. */
 class LibraryActivity : ComposeActivity() {
@@ -220,7 +221,7 @@ private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             val r = snackbar.showSnackbar(resources.getString(R.string.is_backup), actionLabel = resources.getString(R.string.restore),
                 withDismissAction = true, duration = SnackbarDuration.Long)
             handled()
-            if (r == SnackbarResult.ActionPerformed) runCatching { ctx.startActivity(SettingsActivity.restore(ctx, uri)) }
+            if (r == SnackbarResult.ActionPerformed) bestEffort { ctx.startActivity(SettingsActivity.restore(ctx, uri)) }
             return@launch
         }
         val name = withContext(Dispatchers.IO) { displayName(ctx, uri) } ?: resources.getString(R.string.libraries)
@@ -251,7 +252,7 @@ private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
         val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = android.content.ClipData.newRawUri(lib.name, uri)
-        runCatching { ctx.startActivity(Intent.createChooser(send, lib.name)) }
+        bestEffort { ctx.startActivity(Intent.createChooser(send, lib.name)) }
     }
     // Export: the library being saved while the file picker is open (by id, kept across rotation).
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -287,7 +288,7 @@ private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 }.onFailure {
                     Log.w("HomeTint", "theme export failed", it)
                     val doc = (it as? Convert.DocumentException)?.doc ?: uri
-                    if (wrote) runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, doc) }
+                    if (wrote) bestEffort { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, doc) }
                     else Convert.deleteIfEmpty(ctx, uri)
                 }.also { temp.delete() }.isSuccess
             }
@@ -478,7 +479,7 @@ private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     /** Whether [lib] (from a community catalog) installs its new versions by itself; switched on, one known now goes at once. */
     fun setAutoUpdate(lib: LibraryRef, on: Boolean) {
         Store.update { c -> c.copy(libraries = c.libraries.map { if (it.id == lib.id) it.copy(autoUpdate = on) else it }) }
-        if (on) Thread({ runCatching { LibraryUpdates.check(ctx.applicationContext, fetch = false) } }, "HomeTintLibraryUpdate").start()
+        if (on) Thread({ bestEffort { LibraryUpdates.check(ctx.applicationContext, fetch = false) } }, "HomeTintLibraryUpdate").start()
     }
 
     // Removing (swipe or menu) takes effect at once; the snackbar offers Undo (m3 lists: swipe, snackbar: undo).

@@ -10,6 +10,7 @@ import android.widget.Toast
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.Community
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * The browser's way back after GitHub confirmed a community sign-in: `<this app's package>:/community-login?request=…&code=…`
@@ -72,7 +73,7 @@ class SignInReturnActivity : Activity() {
             runCatching { val info = it.taskInfo; info != null && info.taskId != taskId && info.baseActivity?.packageName == packageName }.getOrDefault(false)
         }
         if (task != null) {
-            runCatching { task.moveToFront() }
+            bestEffort { task.moveToFront() }
         } else {
             startActivity(Intent(this, CommunityActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }

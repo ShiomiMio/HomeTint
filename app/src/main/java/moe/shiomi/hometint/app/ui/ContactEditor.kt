@@ -44,6 +44,7 @@ import androidx.core.net.toUri
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.Contacts.Kind
+import moe.shiomi.hometint.format.bestEffort
 
 /*
  * Ways to reach an author, as icon packs and community accounts both have them: the list that edits them, the dialogs
@@ -211,7 +212,7 @@ internal fun ContactItem(c: Contacts.Entry, shapes: ListItemShapes, message: (St
     SegmentedListItem(
         onClick = {
             val link = c.link
-            if (link != null) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
+            if (link != null) bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
             else {
                 ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(title, c.value))
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) message(copied)

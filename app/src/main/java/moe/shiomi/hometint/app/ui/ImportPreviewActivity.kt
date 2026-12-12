@@ -56,6 +56,7 @@ import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * A library zip before it is installed: its info, how many apps here it covers, and every icon (Monet icons drawn
@@ -187,7 +188,7 @@ private fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commun
         val i = s ?: return
         Inspections.take(token)
         Libraries.Task.install(ctx, i, community, replace, asPack, content = content)
-        if (asPack) runCatching { ctx.startActivity(Dest.IconPacks.intent(ctx)) }
+        if (asPack) bestEffort { ctx.startActivity(Dest.IconPacks.intent(ctx)) }
         installed()
     }
     // An update: what it changes against the installed version (worked out off the main thread; every picture made
@@ -390,7 +391,7 @@ private fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commun
             if (label == R.string.library_homepage) {
                 // The whole address is shown before it is opened (https only, see Safe.https).
                 SegmentedListItem(
-                    onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, value.toUri())) } },
+                    onClick = { bestEffort { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, value.toUri())) } },
                     shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
                     leadingContent = { IconRes(icon) },
                     supportingContent = { Text(value) },

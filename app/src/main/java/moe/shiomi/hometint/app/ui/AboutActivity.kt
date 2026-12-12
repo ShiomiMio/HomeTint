@@ -29,6 +29,7 @@ import moe.shiomi.hometint.BuildConfig
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Contributors
 import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.format.bestEffort
 
 class AboutActivity : ComposeActivity() {
     override val dest get() = Dest.About
@@ -78,7 +79,7 @@ private fun AboutScreen(nav: Nav) {
         group(null, app.size) { i, shapes ->
             when (app[i]) {
                 "source" -> NavItem(R.drawable.ic_code, stringResource(R.string.source_code), BuildConfig.REPO_URL, shapes) {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, BuildConfig.REPO_URL.toUri())) }
+                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, BuildConfig.REPO_URL.toUri())) }
                 }
                 // A word on the wording, in the language shown now (most translations had no native speaker yet): a new
                 // issue on GitHub from the translation form (.github/ISSUE_TEMPLATE/translation.yml), the language and
@@ -98,7 +99,7 @@ private fun AboutScreen(nav: Nav) {
                                 .putExtra(Intent.EXTRA_EMAIL, arrayOf(CONTACT))
                                 .putExtra(Intent.EXTRA_SUBJECT, "HomeTint $version translation: ${locale.toLanguageTag()}")
                         }
-                        runCatching { ctx.startActivity(open) }
+                        bestEffort { ctx.startActivity(open) }
                     }
                 }
                 // GPL "appropriate legal notices" (GPL-3.0-or-later): copyright (above), no warranty, may be shared, how to read it.

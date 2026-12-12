@@ -727,7 +727,7 @@ object HwtTheme {
 
     /** Writes [theme] as a theme file (as [write] below does). */
     fun write(theme: Theme, out: OutputStream) =
-        write(out, theme.description, { put -> for ((name, png) in theme.icons) put(name, png) }, theme.calendarText) { theme.pictures[it] }
+        write(out, theme.description, { put -> for ((name, png) in theme.icons) { val _ = put(name, png) } }, theme.calendarText) { theme.pictures[it] }
 
     /** Huawei's and Honor's launcher modules (LAUNCHERS) giving calendars' text the colours [t] has. */
     private fun launcherModules(t: LibraryZip.CalendarText): Map<String, ByteArray> = LAUNCHERS.mapValues { (_, root) ->

@@ -11,6 +11,7 @@ import moe.shiomi.hometint.format.LocalText
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Support
 import moe.shiomi.hometint.format.asObject
+import moe.shiomi.hometint.format.bestEffort
 import moe.shiomi.hometint.format.list
 import moe.shiomi.hometint.format.long
 import moe.shiomi.hometint.format.str
@@ -139,7 +140,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         limit("sun.net.httpserver.drainAmount", DRAIN_BYTES)
         limit("jdk.httpserver.maxConnections", MAX_CONNECTIONS)
         // (The country table read before the first request: blocking is never open while it loads.)
-        if (regions.active) runCatching { regions.loadNow() }
+        if (regions.active) bestEffort { regions.loadNow() }
         server = HttpServer.create(InetSocketAddress(config.bind, config.port), 64)
         // Requests handled [THREADS] at a time, the next [WAITING] in turn; beyond that a connection is closed at once (the
         // JDK server closes what its executor refuses). Memory is spent only on what is handled: a flood can't use it up,
@@ -159,30 +160,30 @@ class Server(private val config: ServerConfig, private val store: Store) {
                 ex.responseHeaders.add("X-Content-Type-Options", "nosniff")
                 if (entered) route(c) else busy(c)
             } catch (e: Rejected) {
-                runCatching { if (e.code == "busy") busy(c) else c.error(e.status, e.code) }
+                bestEffort { if (e.code == "busy") busy(c) else c.error(e.status, e.code) }
             } catch (e: Exception) {
                 // (The path as sent, cut, control characters replaced: a request can't write lines of its own into the log.)
                 val path = ex.requestURI.rawPath.orEmpty().take(200).map { if (it.isISOControl()) '?' else it }.joinToString("")
                 System.err.println("${ex.requestMethod} $path: ${e.javaClass.name}")
-                runCatching { c.error(500, "server_error") }
+                bestEffort { c.error(500, "server_error") }
             } finally {
                 // (A body left unread is read and dropped here, still counted as one of the client's requests: see
                 // drainAmount above.)
-                runCatching { ex.close() }
+                bestEffort { ex.close() }
                 if (entered) clients.leave(client)
             }
         }
         server.start()
         // Accounts whose deletion time came (also right away, for those due while the server was down).
         purger.scheduleWithFixedDelay({
-            runCatching { purgeDue() }
-            runCatching { pruneFiles() }
-            runCatching { flushDownloads() }
+            bestEffort { purgeDue() }
+            bestEffort { pruneFiles() }
+            bestEffort { flushDownloads() }
         }, 0, 10, java.util.concurrent.TimeUnit.MINUTES)
         // (The day's library bytes in all, kept: a restart, wanted or not, doesn't hand them out again.)
-        purger.scheduleWithFixedDelay({ runCatching { traffic.save() }; runCatching { stats.save() } }, 15, 15, java.util.concurrent.TimeUnit.SECONDS)
+        purger.scheduleWithFixedDelay({ bestEffort { traffic.save() }; bestEffort { stats.save() } }, 15, 15, java.util.concurrent.TimeUnit.SECONDS)
         // Libraries kept in GitHub repositories: each asked about its latest release every few hours.
-        syncer.scheduleWithFixedDelay({ runCatching { syncRepos() } }, 2, 30, java.util.concurrent.TimeUnit.MINUTES)
+        syncer.scheduleWithFixedDelay({ bestEffort { syncRepos() } }, 2, 30, java.util.concurrent.TimeUnit.MINUTES)
         return server
     }
 
@@ -192,17 +193,17 @@ class Server(private val config: ServerConfig, private val store: Store) {
         stopped = true
         server.stop(0)
         pool.shutdown()
-        runCatching { pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
+        bestEffort { pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
         pool.shutdownNow()
         purger.shutdownNow()
         syncer.shutdownNow()
         // (A picture still arriving is let go; one being saved is saved before the state is left to anyone else.)
         avatarFetcher.shutdownNow()
-        runCatching { avatarFetcher.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
-        runCatching { flushDownloads() }
-        runCatching { traffic.save() }
-        runCatching { stats.save(force = true) }
-        runCatching { store.flush() }
+        bestEffort { avatarFetcher.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
+        bestEffort { flushDownloads() }
+        bestEffort { traffic.save() }
+        bestEffort { stats.save(force = true) }
+        bestEffort { store.flush() }
     }
 
     /** Too much at once: come back in a moment (503 "busy"). */
@@ -1609,7 +1610,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
      */
     private fun revoke(token: String) {
         if (config.mockGithub) return
-        runCatching {
+        bestEffort {
             val auth = java.util.Base64.getEncoder().encodeToString("${config.githubClientId}:${config.githubClientSecret}".toByteArray())
             val req = HttpRequest.newBuilder(URI("https://api.github.com/applications/${config.githubClientId}/grant"))
                 .method("DELETE", HttpRequest.BodyPublishers.ofString(Json.write(mapOf("access_token" to token))))
@@ -2014,7 +2015,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
      */
     internal fun overview(days: Int): Overview {
         // (Downloads counted since the last save: in the totals too.)
-        runCatching { flushDownloads() }
+        bestEffort { flushDownloads() }
         val n = days.coerceIn(1, Stats.DAYS)
         val today = stats.today()
         fun s(key: String) = stats.series(key, n, today)
@@ -2127,7 +2128,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
     /** [PersonFile] of [userId]; null when the server knows nothing of them. */
     internal fun person(userId: Long): PersonFile? {
         val login = store.people()[userId] ?: return null
-        runCatching { flushDownloads() }
+        bestEffort { flushDownloads() }
         val now = System.currentTimeMillis()
         val libs = store.byOwnerId(userId, login).sortedByDescending { it.updated }
         val ids = libs.map { it.id }.toSet()
@@ -2166,7 +2167,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
 
     internal fun libraryFile(id: String): LibraryFile? {
         val l = store.get(id) ?: return null
-        runCatching { flushDownloads() }
+        bestEffort { flushDownloads() }
         val state = when {
             store.libraryBan(l.id) != null -> "taken-down"
             l.private -> "private"
@@ -3755,7 +3756,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
 
     /** [s]'s figures as [myStats] answers them (their web page shows the same). */
     private fun creatorStats(s: Session): Map<String, Any?> {
-        runCatching { flushDownloads() }
+        bestEffort { flushDownloads() }
         val today = System.currentTimeMillis() / 86_400_000
         val from = today - STATS_SPAN + 1
         val libs = store.byOwnerId(s.userId, s.login).sortedByDescending { it.updated }

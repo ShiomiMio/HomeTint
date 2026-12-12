@@ -20,6 +20,7 @@ import moe.shiomi.hometint.format.Limits
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Support
 import moe.shiomi.hometint.format.asObject
+import moe.shiomi.hometint.format.bestEffort
 import moe.shiomi.hometint.format.bool
 import moe.shiomi.hometint.format.int
 import moe.shiomi.hometint.format.list
@@ -348,7 +349,7 @@ object Community {
             }
         }
         fresh.getOrNull()?.let { return parse(source, it) }
-        if (cached.isFile) runCatching { return parse(source, cached.readBytes(), stale = true) }
+        if (cached.isFile) bestEffort { return parse(source, cached.readBytes(), stale = true) }
         throw UnavailableException(fresh.exceptionOrNull() ?: IOException("unavailable"))
     }
 
@@ -943,7 +944,7 @@ object Community {
 
     @WorkerThread
     fun logout(ctx: Context, source: String) {
-        session(ctx, source)?.let { s -> runCatching { call(source, "POST", "api/v1/logout", ByteArray(0), s) } }
+        session(ctx, source)?.let { s -> bestEffort { call(source, "POST", "api/v1/logout", ByteArray(0), s) } }
         forget(ctx, source)
     }
 
@@ -1538,7 +1539,7 @@ object Community {
 
     /** TLS sockets as [base] makes them, their send buffer [bytes] at most. */
     private class SmallSendBuffer(private val base: SSLSocketFactory, private val bytes: Int) : SSLSocketFactory() {
-        private fun Socket.small(): Socket = apply { runCatching { sendBufferSize = bytes } }
+        private fun Socket.small(): Socket = apply { bestEffort { sendBufferSize = bytes } }
         override fun getDefaultCipherSuites(): Array<String> = base.defaultCipherSuites
         override fun getSupportedCipherSuites(): Array<String> = base.supportedCipherSuites
         override fun createSocket(s: Socket, host: String?, port: Int, autoClose: Boolean): Socket = base.createSocket(s.small(), host, port, autoClose).small()

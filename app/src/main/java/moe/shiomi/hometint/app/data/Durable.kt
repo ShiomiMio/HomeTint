@@ -9,6 +9,7 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Files that must never be left half written (the configuration, library lists, pack records): written to a temporary
@@ -126,6 +127,6 @@ internal object Durable {
 
     /** The folder's entry for the moved file on storage too (best effort: not every system opens folders this way). */
     private fun syncDir(dir: File) {
-        runCatching { FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) } }
+        bestEffort { FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) } }
     }
 }

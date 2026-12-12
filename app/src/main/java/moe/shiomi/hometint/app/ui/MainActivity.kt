@@ -69,6 +69,7 @@ import moe.shiomi.hometint.app.data.LibraryMaker
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.format.bestEffort
 
 /** Start page. On large screens it is the list pane, with the page opened from it beside it (see [Embedding]). */
 class MainActivity : ComposeActivity() {
@@ -201,7 +202,7 @@ private fun MainScreen(nav: Nav) {
                     }
                 }
             }
-            StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { runCatching { ctx.startActivity(it) } }
+            StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { bestEffort { ctx.startActivity(it) } }
             StatusAction.EXPORT_LOG -> exportLog.launch(LogExport.fileName())
             StatusAction.THEMED_ON -> scope.launch {
                 val done = withContext(Dispatchers.IO) { LauncherBridge.themedOn(ctx) }
@@ -226,7 +227,7 @@ private fun MainScreen(nav: Nav) {
                     snackbar.showSnackbar(resources.getString(R.string.backup_failed), withDismissAction = true, duration = SnackbarDuration.Long)
                 }
             }
-            StatusAction.GET -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, (BuildConfig.REPO_URL + "/releases").toUri())) }
+            StatusAction.GET -> bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, (BuildConfig.REPO_URL + "/releases").toUri())) }
             StatusAction.NOT_AGAIN -> {
                 UiPrefs.setMoveHint(ctx, false)
                 hintTick++
@@ -331,7 +332,7 @@ private fun MainScreen(nav: Nav) {
         Store.unreadableLibraries.mapNotNull { id -> Store.config.libraries.firstOrNull { it.id == id }?.title(resources.configuration.locales[0]) }
     }
     val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching { ctx.startActivity(SettingsActivity.restore(ctx, uri)) }
+        if (uri != null) bestEffort { ctx.startActivity(SettingsActivity.restore(ctx, uri)) }
     }
     val trouble = when {
         problem == Store.Problem.UNREADABLE -> Trouble(R.string.settings_unreadable_title, stringResource(R.string.settings_unreadable_body), true) {
@@ -360,7 +361,7 @@ private fun MainScreen(nav: Nav) {
         movedFrom?.let { packs ->
             group(null, 1, id = "moved") { _, shapes ->
                 MovedItem(packs, shapes, onUninstall = {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, "package:${Edition.OTHER}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_DELETE, "package:${Edition.OTHER}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }) {
                     UiPrefs.setMovedFrom(ctx, null)
                     movedTick++

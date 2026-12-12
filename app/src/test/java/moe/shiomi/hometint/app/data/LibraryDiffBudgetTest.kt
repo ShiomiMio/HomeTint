@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import moe.shiomi.hometint.app.TestContext
+import moe.shiomi.hometint.format.bestEffort
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -47,7 +48,7 @@ class LibraryDiffBudgetTest {
         val pool = Executors.newFixedThreadPool(16)
         repeat(16) {
             pool.execute {
-                runCatching { while (true) b.read(10) { max -> ByteArray(minOf(10, max)).also { total.addAndGet(it.size.toLong()) } } }
+                bestEffort { while (true) b.read(10) { max -> ByteArray(minOf(10, max)).also { total.addAndGet(it.size.toLong()) } } }
             }
         }
         pool.shutdown()

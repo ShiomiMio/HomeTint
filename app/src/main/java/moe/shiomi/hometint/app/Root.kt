@@ -8,6 +8,7 @@ import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Shell scripts run as root (`su`), for the few things outside this app's sandbox (ColorOS' icon files). After
@@ -45,11 +46,11 @@ object Root {
         val err = StringBuilder()
         val outDone = drain(p.inputStream, out, MAX_OUTPUT)
         val errDone = drain(p.errorStream, err, 2048)
-        runCatching {
+        bestEffort {
             p.outputStream.use { it.write((script + "\nexit\n").toByteArray()) }
         }
         if (!p.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
-            runCatching { p.destroy() }
+            bestEffort { p.destroy() }
             Log.w(TAG, "su timed out")
             return@runCatching Result(null, "timed out")
         }

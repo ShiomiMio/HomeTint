@@ -40,6 +40,7 @@ import moe.shiomi.hometint.BuildConfig
 import moe.shiomi.hometint.app.AppUpdates
 import java.text.DateFormat
 import java.util.Date
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * A newer version of HomeTint ([AppUpdates.found]): which one, what changed since this one (the changelog in the user's
@@ -117,7 +118,7 @@ private fun UpdateScreen(nav: Nav, done: () -> Unit) {
                 ) { Text(stringResource(R.string.app_update_from_to, BuildConfig.VERSION_NAME, release.version)) }
             } else {
                 NavItem(R.drawable.ic_link, stringResource(R.string.app_update_release_page), release.page.removePrefix("https://"), shapes) {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, release.page.toUri())) }
+                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, release.page.toUri())) }
                 }
             }
         }

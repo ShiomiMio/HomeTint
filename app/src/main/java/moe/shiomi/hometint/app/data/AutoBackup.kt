@@ -18,6 +18,7 @@ import androidx.core.content.edit
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.Executors
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * A backup kept up to date in a folder the user chose (the system's folder picker; the permission is kept): after each
@@ -66,8 +67,8 @@ object AutoBackup {
     fun enable(ctx: Context, tree: Uri) {
         val c = ctx.applicationContext
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        runCatching { c.contentResolver.takePersistableUriPermission(tree, flags) }
-        folder(c)?.takeIf { it != tree }?.let { old -> runCatching { c.contentResolver.releasePersistableUriPermission(old, flags) } }
+        bestEffort { c.contentResolver.takePersistableUriPermission(tree, flags) }
+        folder(c)?.takeIf { it != tree }?.let { old -> bestEffort { c.contentResolver.releasePersistableUriPermission(old, flags) } }
         val name = runCatching { displayName(c, DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))) }.getOrNull()
         prefs(c).edit { putString("tree", tree.toString()); putString("name", name); putBoolean("failed", false) }
         folderName = name
@@ -78,7 +79,7 @@ object AutoBackup {
 
     fun disable(ctx: Context) {
         val c = ctx.applicationContext
-        folder(c)?.let { runCatching { c.contentResolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
+        folder(c)?.let { bestEffort { c.contentResolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
         prefs(c).edit { clear() }
         folderName = null
         failed = false
@@ -133,7 +134,7 @@ object AutoBackup {
         try {
             folder.write(new, content)
         } catch (t: Throwable) {
-            runCatching { folder.delete(new) }
+            bestEffort { folder.delete(new) }
             throw t
         }
         if (folder.canRename(new)) {

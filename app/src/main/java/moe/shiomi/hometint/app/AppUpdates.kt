@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import moe.shiomi.hometint.BuildConfig
 import moe.shiomi.hometint.format.Versions
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -435,7 +436,7 @@ object AppUpdates {
                 s.commit(pi.intentSender)
             }
         } catch (t: Throwable) {
-            runCatching { installer.abandonSession(id) }
+            bestEffort { installer.abandonSession(id) }
             throw t
         } finally {
             // (The session holds its own copy.)

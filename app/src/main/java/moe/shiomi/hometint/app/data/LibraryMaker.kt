@@ -297,7 +297,8 @@ object LibraryMaker {
             var n = 0
             for ((target, v) in todo) {
                 make(target, v.first, v.second, useThemed = '/' !in target)
-                covered.getOrPut(target.substringBefore('/')) { LinkedHashSet() }
+                val pkg = target.substringBefore('/')
+                if (pkg !in covered) covered[pkg] = LinkedHashSet()
                 if (++n % 25 == 0) progress(icons.size)
                 if (icons.size >= Config.MAX_LIBRARY_ICONS - 2) break
             }

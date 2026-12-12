@@ -187,8 +187,8 @@ object HwtExport {
     /** The layers of adaptive colour icon [file] (PackExtras.layers) as EMUI 11 has them, beside its icon [stem]. */
     private fun putLayers(extras: PackExtras?, file: String, stem: String, put: (String, ByteArray) -> Boolean) {
         val l = extras?.layers?.get(file) ?: return
-        l.foreground?.let(::colorFile)?.let { put("$stem/foreground.png", it) }
-        l.background?.let(::colorFile)?.let { put("$stem/background.png", it) }
+        l.foreground?.let(::colorFile)?.let { val _ = put("$stem/foreground.png", it) }
+        l.background?.let(::colorFile)?.let { val _ = put("$stem/background.png", it) }
     }
 
     /**
@@ -220,7 +220,7 @@ object HwtExport {
         }
         for ((keyword, files) in x.special) {
             if (!LibraryZip.SPECIAL.matches(keyword)) continue
-            files.sortedBy { !Config.isColorId(it) }.firstNotNullOfOrNull { f -> picture(ctx, f) }?.let { put("$keyword.png", it) }
+            files.sortedBy { !Config.isColorId(it) }.firstNotNullOfOrNull { f -> picture(ctx, f) }?.let { val _ = put("$keyword.png", it) }
         }
     }
 
@@ -243,9 +243,9 @@ object HwtExport {
         val first = backs.firstOrNull() ?: mask ?: upon
         val side = maxOf(first?.width ?: 0, HwtTheme.ICON_SIDE).coerceAtMost(MAX_FALLBACK_SIDE)
         val t = HwtPictures.themeFallback(backs, mask, upon, f.scale, side)
-        t.backs.forEachIndexed { i, b -> put(String.format(Locale.ROOT, "icon_background_%02d.png", i + 1), b) }
-        put("icon_mask.png", t.mask)
-        put("icon_border.png", t.border)
+        t.backs.forEachIndexed { i, b -> val _ = put(String.format(Locale.ROOT, "icon_background_%02d.png", i + 1), b) }
+        val _ = put("icon_mask.png", t.mask)
+        val _ = put("icon_border.png", t.border)
     }
 
     /**
@@ -264,7 +264,7 @@ object HwtExport {
             val c = Canvas(b)
             val paint = Paint(Paint.FILTER_BITMAP_FLAG)
             for ((_, l) in dial) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
-            put("$DYNAMIC/$pkg/ic_deskclock_dial.png", Store.png(b))
+            val _ = put("$DYNAMIC/$pkg/ic_deskclock_dial.png", Store.png(b))
         }
         for ((role, file, b) in hands) {
             val degrees = when (role) {
@@ -272,7 +272,7 @@ object HwtExport {
                 LibraryZip.ClockRole.MINUTE -> 6f * clock.minute
                 else -> 6f * clock.second
             }
-            put("$DYNAMIC/$pkg/$file.png", Store.png(HwtPictures.hand(HwtPictures.sized(b, side), degrees)))
+            val _ = put("$DYNAMIC/$pkg/$file.png", Store.png(HwtPictures.hand(HwtPictures.sized(b, side), degrees)))
         }
         return true
     }
@@ -371,7 +371,7 @@ object HwtExport {
                     if (name in kept || (name in done && name !in pictures)) continue
                     val theirs = theirsFor(name)
                     if (theirs == null) {
-                        named(name)?.let { put("$name.png", it) }
+                        named(name)?.let { val _ = put("$name.png", it) }
                         continue
                     }
                     var any = false
