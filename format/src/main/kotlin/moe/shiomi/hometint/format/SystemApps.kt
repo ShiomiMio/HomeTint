@@ -81,6 +81,10 @@ object SystemApps {
         Role("tips", listOf("com.huawei.android.tips", "com.hihonor.tips"), emptyList()),
         Role("service", listOf("com.huawei.phoneservice", "com.hihonor.phoneservice"), emptyList()),
         Role("games", listOf("com.huawei.gamebox", "com.huawei.gamecenter", "com.hihonor.gamecenter"), emptyList()),
+        Role("reader", listOf("com.huawei.hwireader", "com.huawei.hwread.al", "com.huawei.hwread.dz", "com.huawei.hwread.dznew",
+            "com.hihonor.dz.reader"), emptyList()),
+        Role("club", listOf("com.huawei.fans", "com.honor.club"), emptyList()),
+        Role("roaming", listOf("com.huawei.hiskytone", "com.hihonor.redteamobile.roaming"), emptyList()),
     )
 
     private val byApp: Map<String, Role> = HashMap<String, Role>().apply { for (r in ROLES) for (a in r.apps) putIfAbsent(a, r) }

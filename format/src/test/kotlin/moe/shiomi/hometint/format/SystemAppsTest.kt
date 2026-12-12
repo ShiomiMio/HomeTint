@@ -72,7 +72,12 @@ class SystemAppsTest {
         }
         // Names HarmonyOS 4.2's preset themes give.
         for ((name, key) in listOf("com.huawei.filemanager" to "files", "com.huawei.himovie" to "video", "com.huawei.gamebox" to "games",
-            "com.huawei.android.findmyphone" to "finder", "com.huawei.ar.measure" to "measure", "com.vmall.client" to "mall")) {
+            "com.huawei.android.findmyphone" to "finder", "com.huawei.ar.measure" to "measure", "com.vmall.client" to "mall",
+            "com.huawei.hwread.dz" to "reader", "com.huawei.fans" to "club", "com.huawei.hiskytone" to "roaming")) {
+            assertEquals(name, key, SystemApps.roleOfThemeName(name)?.key)
+        }
+        // Honor's for the same apps: its reader and roaming apps, and its fan club.
+        for ((name, key) in listOf("com.hihonor.dz.reader" to "reader", "com.honor.club" to "club", "com.hihonor.redteamobile.roaming" to "roaming")) {
             assertEquals(name, key, SystemApps.roleOfThemeName(name)?.key)
         }
         assertEquals("messages", SystemApps.roleOf("com.google.android.apps.messaging")?.key)
