@@ -1091,13 +1091,15 @@ internal object IconPackBuild {
     }
 
     /**
-     * The template APK out of HomeTint's assets, once per HomeTint version (it is stored compressed in the APK, so it
-     * can't be read in place); earlier versions' copies go.
+     * The template APK out of HomeTint's assets, once per install of HomeTint (it is stored compressed in the APK, so it
+     * can't be read in place); earlier installs' copies go. (Per install, not per version: a build installed over
+     * another of the same version has its own template, which the guard checks packs against.)
      */
     @Synchronized
     internal fun template(ctx: Context): File {
         val dir = File(ctx.cacheDir, "iconpack-template").apply { mkdirs() }
-        val file = File(dir, "${moe.shiomi.hometint.BuildConfig.VERSION_CODE}.apk")
+        val installed = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        val file = File(dir, "${moe.shiomi.hometint.BuildConfig.VERSION_CODE}-$installed.apk")
         if (file.isFile && file.length() > 0) return file
         dir.listFiles()?.forEach { it.delete() }
         val tmp = File(dir, "${file.name}.tmp")
