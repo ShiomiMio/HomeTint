@@ -54,6 +54,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
                 "from-theme" -> fromTheme(parse(rest, FROM_THEME_FLAGS, setOf("-o", "--out")))
                 "system-apps" -> systemApps(parse(rest, SYSTEM_APPS_FLAGS, emptySet()))
                 "upgrade" -> upgrade(parse(rest, UPGRADE_FLAGS, setOf("-o", "--out", "--version")))
+                "preview" -> preview(parse(rest, PREVIEW_FLAGS, setOf("-o", "--out")))
                 else -> usage(t("Unknown command \"$command\"", "未知命令 \"$command\""))
             }
         } catch (e: UsageError) {
@@ -420,6 +421,27 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         return 0
     }
 
+    // ---- preview ----
+
+    private fun preview(a: Args): Int {
+        if ("--help" in a.flags) { out.print(help("preview")); return 0 }
+        val src = one(a, t("folder or zip", "文件夹或 zip"))
+        Library.open(src).use { lib ->
+            val dest = a.values["-o"] ?: a.values["--out"]
+            val file = if (dest != null) File(dest) else {
+                val s = src
+                File(s.absoluteFile.parentFile ?: File("."), (if (lib.isZip) s.nameWithoutExtension else s.name) + "-preview.html")
+            }
+            if (file.exists() && "--force" !in a.flags) throw UserError(t("${file.path} exists (--force replaces it)", "${file.path} 已存在（--force 可覆盖）"))
+            val c = Check(lib).run()
+            val r = Preview.write(lib, c, file)
+            out.println(t("Wrote ${file.path}: ${n(r.apps, "app")}, ${size(r.bytes)}. Open it in a browser.",
+                "已写入 ${file.path}：${r.apps} 个应用，${size(r.bytes)}。请用浏览器打开。"))
+            if (c.errors > 0) out.println(t("The check found ${n(c.errors, "error")}; the page lists them.", "检查发现 ${c.errors} 个错误，页面中列出了它们。"))
+            return if (c.errors > 0) 1 else 0
+        }
+    }
+
     // ---- system-apps ----
 
     private fun systemApps(a: Args): Int {
@@ -602,6 +624,31 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  --force            覆盖已有文件
             |""",
         )
+        "preview" -> t(
+            """
+            |Usage: $TOOL preview <folder|zip> [-o page.html] [--force]
+            |
+            |Writes one HTML file that any browser opens without a network: every app's Monet icon on the
+            |light and dark themed-icon plates (AOSP Launcher3 colours, from a choice of sample wallpaper
+            |colours), its colour icon, the check's errors and warnings, and the library's information.
+            |
+            |  -o, --out <file>     Where to write it (default: <name>-preview.html beside the library)
+            |  --force              Replace the file if it exists
+            |
+            |Exit status: 0, or 1 if the check finds errors.
+            |""",
+            """
+            |用法：$TOOL preview <文件夹|zip> [-o 页面.html] [--force]
+            |
+            |生成一个无需联网、可用任何浏览器打开的 HTML 文件：每个应用的莫奈图标分别放在浅色和深色主题图标底板上
+            |（AOSP Launcher3 配色，可切换几种示例壁纸颜色），以及彩色图标、检查发现的错误和警告、图标库信息。
+            |
+            |  -o, --out <文件>     输出位置（默认：图标库旁的 <名称>-preview.html）
+            |  --force              文件已存在时覆盖
+            |
+            |退出码：0；检查发现错误时为 1。
+            |""",
+        )
         "upgrade" -> t(
             """
             |Usage: $TOOL upgrade <folder|zip> [-o library.zip] [options]
@@ -664,6 +711,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  unpack <zip>         Turn a library zip back into a folder to edit
             |  init <folder>        Start a new library
             |  upgrade <lib>        Bring a library made with an earlier version up to date
+            |  preview <folder|zip> Write an HTML page that shows every icon as phones draw it
             |  from-theme <theme>   Turn a Huawei/Honor theme into a library
             |  system-apps [<lib>]  Kinds of system app and their packages on each brand
             |  help <command>       Options of one command
@@ -683,6 +731,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  unpack <zip>         把图标库压缩包解压成可编辑的文件夹
             |  init <文件夹>        新建图标库
             |  upgrade <图标库>     把旧版制作的图标库升级到最新
+            |  preview <文件夹|zip> 生成 HTML 页面，按手机上的效果显示每个图标
             |  from-theme <主题>    把华为/荣耀主题转换成图标库
             |  system-apps [<图标库>]  各类系统应用及其在各品牌上的包名
             |  help <命令>          查看某个命令的选项
@@ -712,6 +761,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         private val INIT_FLAGS = setOf("--force")
         private val FROM_THEME_FLAGS = setOf("--force")
         private val SYSTEM_APPS_FLAGS = setOf("--copy", "--json")
+        private val PREVIEW_FLAGS = setOf("--force")
         private val UPGRADE_FLAGS = setOf("--keep-version", "--no-system-apps", "--lossless", "--force")
         /** Most bytes of a theme's icons read, as HomeTint reads one. */
         private const val MAX_THEME_BYTES = moe.shiomi.hometint.format.LibraryZip.MAX_PICTURE_BYTES

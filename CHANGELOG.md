@@ -49,6 +49,9 @@
   in one step for authors who want it to use what is new: today's format, unused layers left out, other phones' system
   apps added, the version raised, every app keeping its icons
   ([guide](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.md#upgrade-bring-an-older-library-up-to-date)).
+- hometint-libtools `preview` writes one HTML page that shows every icon of a library as phones draw it: Monet icons
+  on the light and dark themed-icon plates, colour icons, and the problems `check` finds
+  ([guide](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.md#preview-see-every-icon-in-a-browser)).
 
 ## 1.0.4 (2026-12-06)
 

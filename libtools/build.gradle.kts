@@ -28,6 +28,7 @@ application {
 
 dependencies {
     implementation(project(":format"))
+    implementation(project(":mcu"))
     testImplementation(libs.junit)
 }
 

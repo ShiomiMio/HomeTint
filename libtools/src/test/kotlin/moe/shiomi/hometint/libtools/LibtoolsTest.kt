@@ -562,4 +562,28 @@ class LibtoolsTest {
         assertEquals(setOf("com.google.android.contacts", "com.example.app"), Library.open(out).use { Check(it).run().apps() })
         assertEquals(2, cli(ByteArrayOutputStream(), "upgrade", zip.path, "-o", out.path, "--force", "--version", "3.0", "--keep-version"))
     }
+
+    /** `preview` writes one self-contained page: each picture once, aliases shown with their icons, findings listed. */
+    @Test
+    fun previewWritesOnePageWithEveryApp() {
+        val a = shape(seed = 1)
+        val dir = folder(
+            info("""{"format":2,"name":"Pre <view>","aliases":{"com.b":"com.a"}}"""),
+            "com.a/monochrome.png" to a, "com.a/icon.png" to opaque(),
+            "com.c/monochrome.png" to a,
+        )
+        val page = File(tmp.root, "p.html")
+        val out = ByteArrayOutputStream()
+        assertEquals(0, cli(out, "preview", dir.path, "-o", page.path, "--lang", "en"))
+        val html = page.readText()
+        for (app in listOf("com.a", "com.b", "com.c")) assertTrue(app, "<code>$app</code>" in html)
+        assertTrue("Pre &lt;view&gt;" in html)
+        assertFalse("http://" in html.replace("http://www.w3.org", "") || "https://" in html)
+        // The same Monet picture of com.a and com.c is in the page once; com.a's colour icon is the second.
+        assertEquals(2, Regex("data:image/png;base64,").findAll(html).count())
+        assertTrue(out.toString("UTF-8").contains("3 apps"))
+        // An existing page is replaced only with --force.
+        assertEquals(1, cli(ByteArrayOutputStream(), "preview", dir.path, "-o", page.path))
+        assertEquals(0, cli(ByteArrayOutputStream(), "preview", dir.path, "-o", page.path, "--force"))
+    }
 }

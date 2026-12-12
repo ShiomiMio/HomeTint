@@ -14,6 +14,7 @@
 - 图标库为其他手机上某类系统应用（联系人、相机、时钟、图库等）提供的图标，在已应用的图标库都没有本机同类应用的图标时，也会用于本机的这个应用；例如在三星手机上做的图标库，会把相机图标用于这里的“相机”。可在设置 › “同类系统应用使用相同图标”中关闭。图标库列表中“可用于本机 N 个应用”也会计入这些应用。
 - hometint-libtools：`system-apps` 会列出图标库有图标的每一类系统应用，以及其他手机上同类应用中还没有图标的包名；加 `--copy` 会把图标复制给这些包名（打包时写成别名）。`from-theme` 按 HomeTint 的方式把华为/荣耀主题转换成图标库（[使用指南](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.zh-Hans.md)）。
 - 为任何旧版 HomeTint 制作的图标库都可以照常使用。想用上新功能的作者可以用 hometint-libtools 的 `upgrade` 一步升级：采用当前格式，省去没有用到的图层，补上其他手机的系统应用，提高版本号，每个应用的图标都保留（[使用指南](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.zh-Hans.md#upgrade把旧图标库升级到最新)）。
+- hometint-libtools 新增 `preview`：生成一个 HTML 页面，按手机上的效果显示图标库的每个图标，包括浅色和深色主题图标底板上的莫奈图标、彩色图标，以及 `check` 发现的问题（[使用指南](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.zh-Hans.md#preview在浏览器中查看所有图标)）。
 
 ## 1.0.4 (2026-12-06)
 

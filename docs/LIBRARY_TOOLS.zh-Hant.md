@@ -2,15 +2,8 @@
 
 [English](LIBRARY_TOOLS.md) · [简体中文](LIBRARY_TOOLS.zh-Hans.md) · **繁體中文** · [日本語](LIBRARY_TOOLS.ja.md)
 
-`hometint-libtools` 是在電腦上製作圖示庫的命令列工具，可以新增、檢查、最佳化打包和解包圖示庫。
-它和 HomeTint 應用程式、社群伺服器使用同一套讀取程式碼，所以檢查結果就是 HomeTint 實際的讀取結果。
-
-不用這個工具也能製作圖示庫：依[圖示庫製作指南](CREATING_LIBRARIES.zh-Hant.md)手動壓縮成 zip 即可。以下情況用它會省事很多：
-
-- 圖示很多，想讓壓縮檔盡可能小；
-- 很多應用程式共用同一個圖示，不想手寫別名；
-- 發布前想確認沒有放錯位置、寫錯套件名稱或格式不對的圖片；
-- 想在 GitHub Actions 等 CI 中自動檢查和打包。
+`hometint-libtools` 是在電腦上新增、檢查、最佳化打包和解包圖示庫的命令列工具，與 HomeTint 應用程式、社群伺服器使用同一套讀取程式碼。
+圖示庫也可以依[圖示庫製作指南](CREATING_LIBRARIES.zh-Hant.md)手動壓縮成 zip。
 
 ## 目錄
 
@@ -24,24 +17,22 @@
 - [system-apps：其他手機上的系統應用程式](#system-apps其他手機上的系統應用程式)
 - [from-theme：從華為/榮耀主題開始](#from-theme從華為榮耀主題開始)
 - [upgrade：把舊圖示庫升級到最新](#upgrade把舊圖示庫升級到最新)
+- [preview：在瀏覽器中查看所有圖示](#preview在瀏覽器中查看所有圖示)
 - [在 CI 中使用](#在-ci-中使用)
 - [檢查結果一覽](#檢查結果一覽)
 - [常見問題](#常見問題)
 
 ## 安裝
 
-1. 安裝 Java 17 或更新版本。在終端機執行 `java -version` 可以查看已安裝的版本；
-   沒有的話，安裝任意一款 JDK 或 JRE 即可，例如 [Eclipse Temurin](https://adoptium.net/)。
+1. 安裝 Java 17 或更新版本（任意 JDK 或 JRE，例如 [Eclipse Temurin](https://adoptium.net/)）。`java -version` 顯示已安裝的版本。
 2. 從 HomeTint 的[發布頁面](https://github.com/ShiomiMio/HomeTint/releases/latest)下載 `hometint-libtools.jar`。
-3. 在終端機執行：
+3. 執行以下指令，會列出所有指令：
 
    ```
    java -jar hometint-libtools.jar
    ```
 
-   會列出所有指令。
-
-下文為了簡潔，把 `java -jar hometint-libtools.jar` 寫作 `hometint-libtools`。可以這樣設定成短指令：
+下文把 `java -jar hometint-libtools.jar` 寫作 `hometint-libtools`。設定這個指令的方法：
 
 Windows（PowerShell）：在 `notepad $PROFILE` 開啟的檔案中加入下面一行，重新開啟終端機後生效。
 
@@ -55,7 +46,7 @@ macOS / Linux：在 `~/.zshrc` 或 `~/.bashrc` 中加入：
 alias hometint-libtools='java -jar ~/tools/hometint-libtools.jar'
 ```
 
-提示語言預設跟隨系統，可以用 `--lang zh` 或 `--lang en` 指定。`hometint-libtools --version` 顯示工具版本。
+提示語言預設跟隨系統，可以用 `--lang zh` 或 `--lang en` 指定（`zh-hans`、`zh-cn`、`zh-hant`、`zh-tw` 均視為 `zh`）。`hometint-libtools --version` 顯示工具版本。
 
 從原始碼建構：在 HomeTint 原始碼目錄執行 `./gradlew :libtools:libtoolsJar`，產生 `libtools/build/libs/hometint-libtools.jar`。
 
@@ -65,25 +56,28 @@ alias hometint-libtools='java -jar ~/tools/hometint-libtools.jar'
 hometint-libtools init 海鹽圖示 --author 某某
 ```
 
-依提示把圖示放進 `海鹽圖示` 資料夾，每個應用程式一個以套件名稱命名的資料夾（見[製作指南第四步](CREATING_LIBRARIES.zh-Hant.md#第四步放到對應的資料夾)）。然後：
+把圖示放進 `海鹽圖示` 資料夾，每個應用程式一個以套件名稱命名的資料夾（見[製作指南第四步](CREATING_LIBRARIES.zh-Hant.md#第四步放到對應的資料夾)）。然後：
 
 ```
 hometint-libtools check 海鹽圖示
 hometint-libtools pack 海鹽圖示
 ```
 
-得到 `海鹽圖示.zip`，傳到手機後在 HomeTint 中匯入即可。
+在 HomeTint 中匯入產生的 `海鹽圖示.zip`。
 
 | 指令 | 作用 |
 |---|---|
-| `init <文件夹>` | 新增圖示庫：產生資訊檔案和 `icons/` 資料夾 |
-| `check <文件夹或 zip>` | 依 HomeTint 的讀取方式檢查 |
-| `pack <文件夹或 zip>` | 最佳化並打包成盡可能小的壓縮檔 |
+| `init <資料夾>` | 新增圖示庫：產生資訊檔案和 `icons/` 資料夾 |
+| `check <資料夾或 zip>` | 依 HomeTint 的讀取方式檢查 |
+| `pack <資料夾或 zip>` | 最佳化並打包成盡可能小的壓縮檔 |
 | `unpack <zip>` | 把圖示庫壓縮檔解成可編輯的資料夾 |
 | `upgrade <資料夾或 zip>` | 把為舊版 HomeTint 製作的圖示庫升級到最新 |
+| `preview <資料夾或 zip>` | 產生 HTML 頁面，依手機上的效果顯示每個圖示 |
+| `system-apps [<資料夾或 zip>]` | 列出各類系統應用程式及其在各品牌上的套件名稱 |
+| `from-theme <主題>` | 把華為/榮耀主題轉換成圖示庫 |
 | `help <命令>` | 查看某個指令的所有選項 |
 
-`check` 和 `pack` 既能處理資料夾，也能處理已經打包好的 zip，包括別人製作的圖示庫和 HomeTint 匯出的圖示庫。
+`check` 和 `pack` 可以處理資料夾或 zip，包括別人發布的圖示庫和 HomeTint 匯出的圖示庫。
 
 ## init：新增圖示庫
 
@@ -111,7 +105,7 @@ hometint-libtools init 海鹽圖示 --author 某某
 }
 ```
 
-`id` 是隨機產生的，不會與別人的圖示庫重複；之後發布新版本時保持不變即可。`description`（簡介）和 `license`（授權條款）請自行填寫。
+`id` 隨機產生，不會重複；之後的每個版本都應保持不變。請填寫 `description`（簡介）和 `license`（授權條款）。
 每個欄位的含義見[製作指南第五步](CREATING_LIBRARIES.zh-Hant.md#第五步編寫資訊檔案)。
 
 | 選項 | 說明 |
@@ -152,11 +146,11 @@ HomeTint 可以导入。警告说明了哪些内容不会被读取，或会被�
 
 | 級別 | 含義 |
 |---|---|
-| 錯誤 | HomeTint 會拒絕整個壓縮檔或其中一部分。發布前必須修正 |
+| 錯誤 | HomeTint 會拒絕整個壓縮檔或其中一部分 |
 | 警告 | 可以匯入，但有內容不會被讀取，或者讀取結果與你的本意不同 |
-| 提示 | 沒有問題，但值得了解；很多提示 `pack` 會自動處理 |
+| 提示 | 不是錯誤；很多提示 `pack` 會自動處理 |
 
-每條結果末尾方括號中是它的代碼，含義和處理方式見[檢查結果一覽](#檢查結果一覽)。同一類結果超過 5 條時只顯示前 3 條，加上 `--all` 可以全部列出。
+每條結果末尾方括號中是它的代碼，見[檢查結果一覽](#檢查結果一覽)。同一類結果超過 5 條時只顯示前 3 條，加上 `--all` 可以全部列出。
 
 | 選項 | 說明 |
 |---|---|
@@ -185,10 +179,9 @@ hometint-libtools pack 海鹽圖示
 
 `pack` 一步完成以下工作：
 
-1. **無損壓縮**：每張 PNG 都用 HomeTint 自己的編碼器重新編碼，自動選用最小的色彩類型（Monet 圖示通常是灰階加透明）。
-2. **只保留需要的像素**：Monet 圖示只保留圖形，可見的像素一律改為白色、保留透明度。HomeTint 繪製 Monet 圖示時只使用透明度，所以顯示效果不變。HomeTint 當作一般圖片讀取的 Monet 圖示（沒有低於 250 的 alpha，見 `mono_opaque`）保留原來的顏色，因為 HomeTint 要根據顏色產生圖形。
-3. **縮小到 HomeTint 儲存的尺寸**：大於 432 px 的 Monet 圖示縮小到 432 px，大於 512 px 或不是正方形的彩色圖示縮小、補成正方形。
-   HomeTint 匯入時本來也會這樣處理，提前處理可以讓壓縮檔小很多。
+1. **無損壓縮**：每張 PNG 都用 HomeTint 自己的編碼器重新編碼，選用最小的色彩類型。
+2. **只保留需要的像素**：Monet 圖示可見的像素一律改為白色、保留透明度；HomeTint 繪製 Monet 圖示時只使用透明度。HomeTint 當作一般圖片讀取的 Monet 圖示（沒有低於 250 的 alpha，見 `mono_opaque`）保留原來的顏色，因為 HomeTint 要根據顏色產生圖形。
+3. **縮小到 HomeTint 儲存的尺寸**：大於 432 px 的 Monet 圖示縮小到 432 px，大於 512 px 或不是正方形的彩色圖示縮小、補成正方形，與 HomeTint 匯入時的處理相同。
 4. **自動去除重複**：全部圖示都與另一個應用程式相同、日曆、時鐘、日曆背景、動態圖和圖層也相同的應用程式，不再保留自己的圖片，寫成別名（見下一節）。
 5. **整理結構**：沒有資訊檔案時自動新增；以套件名稱命名的圖片（例如 `com.example.png`）移入套件名稱資料夾。
 6. **打包後核對**：依 HomeTint 的方式重新讀取新壓縮檔，逐個應用程式核對它得到的內容：圖示、圖層、日曆、時鐘、日曆背景和動態圖（包括別名的），以及不對應任何應用程式的圖示。發現任何不一致時刪除新壓縮檔，原本要被取代的檔案保持不變，並回報錯誤。
@@ -197,22 +190,21 @@ hometint-libtools pack 海鹽圖示
 
 只有由圖示庫產生的圖示包和主題才會用到的檔案（[格式規範 §2.4 到 §2.11](LIBRARY_FORMAT.zh-Hant.md#24-圖示包附加內容日曆和備用樣式)）也會放入壓縮檔：日期圖示、圖層、時鐘圖層、日曆背景和動態圖像同類圖示一樣縮小、補成正方形，備用樣式的圖片原樣保留，入口檔案和 `hometint-icon-pack.json` 重新寫入，去掉 HomeTint 不會讀取的項目（後者的路徑跟隨它所指的圖示）。別名會使用對應應用程式的日曆、時鐘、日曆背景和動態圖，所以新別名自己的這些副本會省略，它的時鐘項目也一樣；圖示庫中沒有圖示的套件名稱，它們的入口沒有用處，也會省略。
 
-`pack` 不會做的事：
+其他規則：
 
-- 不會修改 WebP 圖片，它們會原樣放入壓縮檔。
-- 不會替你修正警告，例如沒有透明背景的 Monet 圖示、寫錯的套件名稱。原圖示庫有警告時，打包後會提醒你用 `check` 查看。
-- 不會刪除資訊檔案中的任何欄位，包括以 `x-` 開頭的自用欄位；只會補上缺少的 `format` 和 `name`，並寫入新增的別名。
-- 不會覆寫已有的檔案，除非加上 `--force`。也不會修改你的來源資料夾。
-- 寫入的別名不會超過資訊檔案的容量（1 MB，包括其中的其他內容），總數也不超過 20000 筆；其餘應用程式保留自己的圖片。
+- WebP 圖片原樣放入壓縮檔。
+- 警告不會被修正，例如沒有透明背景的 Monet 圖示、寫錯的套件名稱。原圖示庫有警告時，`pack` 會說明並提示用 `check` 查看。
+- 資訊檔案中的欄位全部保留，包括以 `x-` 開頭的自用欄位；`pack` 只補上缺少的 `format` 和 `name`，並寫入新增的別名。
+- 只有加上 `--force` 時才覆寫已有的檔案。來源資料夾始終不變。
+- 寫入別名時，資訊檔案不超過 1 MB（包括其中的其他內容），別名總數不超過 20000 筆；其餘應用程式保留自己的圖片。
 
-需要原樣保留每一個像素時（例如圖示庫要作為設計原稿散布），加上 `--lossless`：只做無損壓縮和去除重複，不精簡圖形、不縮小。
 縮小時使用的縮放演算法與 HomeTint 不同，像素可能有細微差別。
 
 | 選項 | 說明 |
 |---|---|
 | `-o, --out 文件` | 輸出位置。預設：資料夾 `海鹽圖示` → `海鹽圖示.zip`；壓縮檔 `海鹽圖示.zip` → `海鹽圖示-packed.zip` |
 | `--name 名称` | 圖示庫名稱（沒有資訊檔案時預設使用資料夾名稱） |
-| `--lossless` | 保留每一個像素：不精簡圖形，不縮小 |
+| `--lossless` | 保留每一個像素：只做無損壓縮和去除重複，不精簡圖形，不縮小 |
 | `--no-aliases` | 重複的圖示保留為副本，不寫別名 |
 | `--thorough` | 嘗試所有 PNG 濾波方式。上文的圖示庫實測再小約 1%（30.0 MB → 29.6 MB），耗時約為預設的 5 倍 |
 | `--force` | 輸出檔案已存在時覆寫 |
@@ -220,7 +212,7 @@ hometint-libtools pack 海鹽圖示
 
 ## 別名：可以用，也可以不用
 
-很多應用程式會共用同一套圖示，例如同一款應用程式的正式版和測試版。HomeTint 支援兩種寫法，讀取結果完全相同：
+多個應用程式共用同一套圖示時（例如同一款應用程式的正式版和測試版），圖示庫有兩種寫法，HomeTint 的讀取結果相同。
 
 **傳統寫法：複製圖片**
 
@@ -231,7 +223,7 @@ com.tencent.mm.lite/monochrome.png    同一張圖片的副本
 com.tencent.mm.lite/icon.png          同一張圖片的副本
 ```
 
-最直觀，不需要學任何語法。缺點是壓縮檔裡存了多份相同的圖片。
+壓縮檔裡存有多份相同的圖片。
 
 **別名寫法：在資訊檔案中寫 `aliases`**
 
@@ -243,8 +235,8 @@ com.tencent.mm.lite/icon.png          同一張圖片的副本
 
 左邊的應用程式使用右邊應用程式資料夾中的全部圖示，圖片只存一份。
 
-**你不需要手寫別名。** 依傳統寫法複製圖片即可，`pack` 會找出圖示完全相同的應用程式，自動寫成別名並去掉多餘的圖片。
-需要改回傳統寫法編輯時，`unpack --expand-aliases` 會把別名還原成圖片副本。HomeTint 匯出圖示庫時也會自動去除重複。
+複製圖片即可：`pack` 會找出圖示完全相同的應用程式，寫成別名並去掉多餘的圖片。
+`unpack --expand-aliases` 會把別名還原成圖片副本。HomeTint 匯出圖示庫時也會去除重複。
 
 規則（完整說明見[格式規範 §4.3](LIBRARY_FORMAT.zh-Hant.md#43-aliases)）：
 
@@ -262,11 +254,11 @@ com.tencent.mm.lite/icon.png          同一張圖片的副本
 hometint-libtools unpack 海鹽圖示.zip
 ```
 
-把壓縮檔解到同名資料夾，資訊檔案重新排版為每行一個欄位，方便編輯。圖示庫的其他檔案原樣解出：日期圖示、圖層、時鐘圖層、日曆背景、動態圖、備用樣式的圖片、入口檔案和 `hometint-icon-pack.json`。HomeTint 無法讀取的資訊檔案（超過 1 MB 或不是有效的 JSON）原樣解出，方便修改。改完後用 `pack` 重新打包。
+把壓縮檔解到同名資料夾，資訊檔案重新排版為每行一個欄位，方便編輯。圖示庫的其他檔案原樣解出：日期圖示、圖層、時鐘圖層、日曆背景、動態圖、備用樣式的圖片、入口檔案和 `hometint-icon-pack.json`。HomeTint 無法讀取的資訊檔案（超過 1 MB 或不是有效的 JSON）原樣解出，方便修改。
 
 | 選項 | 說明 |
 |---|---|
-| `-o, --out 文件夹` | 解壓縮位置，預設為與壓縮檔同名的資料夾 |
+| `-o, --out 資料夾` | 解壓縮位置，預設為與壓縮檔同名的資料夾 |
 | `--expand-aliases` | 把每筆別名寫成副本（每個應用程式一個資料夾）：它的圖示連同圖層，以及它使用的日曆、時鐘（連同 `hometint-icon-pack.json` 中的項目）、日曆背景和動態圖。從資訊檔案中去掉 `aliases`。`hometint-icon-pack.json` 最多列出 64 個時鐘：超出後別名的時鐘不會寫出，`unpack` 會說明有幾個 |
 | `--force` | 允許寫入非空的資料夾 |
 
@@ -312,8 +304,7 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 hometint-libtools upgrade SeaSalt.zip
 ```
 
-為任何舊版 HomeTint 製作的圖示庫都可以照常使用；`upgrade` 適合想讓自己的圖示庫用上新功能的作者。一步完成以下
-工作，每個應用程式的圖示都保留：
+一步完成以下工作，每個應用程式的圖示都保留：
 
 - 按目前的版面配置和格式重寫圖示庫；
 - 省去沒有圖示用到的圖層；
@@ -321,7 +312,7 @@ hometint-libtools upgrade SeaSalt.zip
 - 版本號最後一位加一（`1.2` → `1.3`，`2.0.9` → `2.0.10`）；
 - 按 `pack` 的方式打包。
 
-結果是原檔案旁邊的 `SeaSalt-upgraded.zip`，原檔案不變。圖示庫有 `check` 回報的錯誤時，工具不寫入就停止；
+結果是原檔案旁邊的 `SeaSalt-upgraded.zip`。圖示庫有 `check` 回報的錯誤時，工具不寫入就停止；
 如果有應用程式會失去圖示，工具會刪除輸出。請把結果作為同一個圖示庫的新版本發布：保留它的 `id`，已安裝的手機才會看到更新。
 
 | 選項 | |
@@ -333,10 +324,24 @@ hometint-libtools upgrade SeaSalt.zip
 | `--lossless` | 每個像素都保持原樣 |
 | `--force` | 覆寫現有檔案 |
 
+## preview：在瀏覽器中查看所有圖示
+
+```
+hometint-libtools preview SeaSalt
+```
+
+在圖示庫旁產生 `SeaSalt-preview.html`。這是一個單獨的檔案，任何瀏覽器都能在不連網的情況下開啟。頁面依應用程式依序顯示淺色和深色主題圖示底板上的 Monet 圖示，以及彩色圖示；別名會標出所指向的應用程式。底板顏色與 AOSP Launcher3 一致，依範例桌布顏色計算，可在頁面頂端切換。頁面還列出圖示庫資訊和 `check` 發現的錯誤與警告，並可依套件名稱篩選應用程式。
+
+| 選項 | |
+|---|---|
+| `-o, --out 檔案` | 頁面的輸出位置（預設：圖示庫旁的 `<名稱>-preview.html`） |
+| `--force` | 檔案已存在時覆寫 |
+
+`check` 發現錯誤時結束代碼為 1；無論如何都會產生頁面。
+
 ## 在 CI 中使用
 
-圖示庫放在 Git 存放庫中時，可以在每次推送時自動檢查並打包。`check` 和 `pack` 可以直接處理存放庫根目錄：
-`.git`、`.github` 等隱藏資料夾不會被讀取，README、LICENSE 這類檔案只會產生一條提示。
+`check` 和 `pack` 可以直接處理 Git 存放庫的根目錄：`.git`、`.github` 等隱藏資料夾不會被讀取，README、LICENSE 這類檔案只會產生一條提示。
 
 GitHub Actions 範例（`.github/workflows/library.yml`）：
 
@@ -365,18 +370,19 @@ jobs:
           path: ${{ runner.temp }}/library.zip
 ```
 
-`check --json` 輸出一個 JSON 物件，方便指令碼處理：
+`check --json` 輸出一個 JSON 物件：
 
 | 欄位 | 說明 |
 |---|---|
+| `tool`、`version`、`source` | 工具名稱、版本和所檢查的路徑 |
 | `ok` | 是否通過（與結束代碼一致） |
 | `errors`、`warnings`、`notes` | 各級結果的數量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages`、`calendars`（完整的日曆數）、`fallbackPictures`、`entryPoints`（讀取到的 Activity 名稱數）、`extraColorIcons`、`layeredIcons`、`clocks`、`calendarBackgrounds`、`categories`、`launcherKeywords` |
+| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages`、`calendars`（完整的日曆數）、`fallbackPictures`、`entryPoints`（讀取到的 Activity 名稱數）、`extraColorIcons`、`layeredIcons`、`clocks`、`calendarBackgrounds`、`dynamicApps`（含動態圖的應用程式）、`categories`、`launcherKeywords` |
 | `findings` | 每條結果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能為 `null`）、`message` |
 | `apps` | 涵蓋的應用程式清單（僅在加上 `--list` 時） |
 
-`code` 和欄位名稱是穩定的，可以在指令碼中使用；`message` 的文字隨語言和版本變化。
+`code` 和欄位名稱在各版本間保持不變；`message` 的文字隨語言和版本變化。
 
 ## 檢查結果一覽
 
@@ -444,8 +450,8 @@ jobs:
 
 | 代碼 | 含義 |
 |---|---|
-| `top_folder` | 所有檔案都在同一個資料夾中，HomeTint 會把它當作根目錄，沒有問題 |
-| `side_file` | 不是圖片的檔案（README 等），不會被讀取，保留也沒關係 |
+| `top_folder` | 所有檔案都在同一個資料夾中，HomeTint 會把它當作根目錄 |
+| `side_file` | 不是圖片的檔案（README 等），不會被讀取 |
 | `hidden` | 隱藏檔案和系統檔案（`.DS_Store`、`__MACOSX` 等，以及以 `.` 開頭且不是圖片的檔案）不會被讀取 |
 | `no_info` | 沒有資訊檔案，依系統重繪的結構讀取（只有 Monet 圖示，名稱取檔案名稱）。`init` 或 `pack --name` 可以新增 |
 | `format` | `format` 比本工具能辨識的版本新，依本工具能辨識的規則檢查 |
@@ -465,7 +471,7 @@ jobs:
 ## 常見問題
 
 **提示找不到 `java` 指令？**
-Java 沒有安裝，或安裝後沒有重新開啟終端機。安裝後執行 `java -version` 確認。
+Java 沒有安裝，或安裝後沒有重新開啟終端機。重新開啟終端機後執行 `java -version` 確認。
 
 **`check` 提示壓縮檔中的檔案名稱不是 UTF-8？**
 Windows 內建的「傳送到 › 壓縮的 (zipped) 資料夾」可能用系統字碼頁寫入檔案名稱，HomeTint 無法讀取。請用 7-Zip 壓縮資料夾，或讓 `pack` 產生壓縮檔。
@@ -477,7 +483,7 @@ Windows 內建的「傳送到 › 壓縮的 (zipped) 資料夾」可能用系統
 主要時間花在 PNG 壓縮上，最多同時使用 8 個 CPU 核心。幾百個圖示通常幾秒鐘；上萬個圖示約需一分鐘。
 
 **打包後的圖示庫可以再打包嗎？**
-可以，結果相同或更小。`pack` 也可以直接處理別人發布的 zip 和 HomeTint 匯出的圖示庫。
+可以，結果相同或更小。
 
 **檢查結果和手機上看到的不一樣？**
 請附上 `check --json` 的輸出，到 [HomeTint 的 Issues](https://github.com/ShiomiMio/HomeTint/issues) 回報。

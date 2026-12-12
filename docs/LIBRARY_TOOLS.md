@@ -2,17 +2,9 @@
 
 **English** · [简体中文](LIBRARY_TOOLS.zh-Hans.md) · [繁體中文](LIBRARY_TOOLS.zh-Hant.md) · [日本語](LIBRARY_TOOLS.ja.md)
 
-`hometint-libtools` is a command-line tool for making icon libraries on a computer: it starts, checks, packs and
-unpacks them. It reads libraries with the same code as the HomeTint app and the community server, so what it reports
-is what HomeTint does.
-
-You don't need it to make a library: zipping a folder by hand as in [Creating icon libraries](CREATING_LIBRARIES.md)
-works. The tool saves time when:
-
-- the library is large and you want the smallest zip;
-- many apps share one icon and you'd rather not write aliases;
-- you want to know before release that no icon is misplaced, misnamed or in the wrong format;
-- you want GitHub Actions or another CI to check and pack the library for you.
+`hometint-libtools` is a command-line tool that starts, checks, packs and unpacks icon libraries on a computer. It
+reads libraries with the same code as the HomeTint app and the community server. A library can also be zipped by hand
+as described in [Creating icon libraries](CREATING_LIBRARIES.md).
 
 ## Contents
 
@@ -26,24 +18,23 @@ works. The tool saves time when:
 - [system-apps: system apps on other phones](#system-apps-system-apps-on-other-phones)
 - [from-theme: start from a Huawei/Honor theme](#from-theme-start-from-a-huaweihonor-theme)
 - [upgrade: bring an older library up to date](#upgrade-bring-an-older-library-up-to-date)
+- [preview: see every icon in a browser](#preview-see-every-icon-in-a-browser)
 - [In CI](#in-ci)
 - [All findings](#all-findings)
 - [Questions](#questions)
 
 ## Install
 
-1. Install Java 17 or newer. `java -version` in a terminal shows the version you have; if there is none, any JDK or JRE
-   will do, such as [Eclipse Temurin](https://adoptium.net/).
+1. Install Java 17 or newer (any JDK or JRE, such as [Eclipse Temurin](https://adoptium.net/)). `java -version` shows
+   the installed version.
 2. Download `hometint-libtools.jar` from HomeTint's [releases](https://github.com/ShiomiMio/HomeTint/releases/latest).
-3. In a terminal, run:
+3. Run the following; it lists every command:
 
    ```
    java -jar hometint-libtools.jar
    ```
 
-   It lists every command.
-
-Below, `java -jar hometint-libtools.jar` is written as `hometint-libtools`. To make that short command yours:
+Below, `java -jar hometint-libtools.jar` is written as `hometint-libtools`. To define that command:
 
 Windows (PowerShell): add this line to the file `notepad $PROFILE` opens, then open a new terminal.
 
@@ -57,7 +48,7 @@ macOS / Linux: add this to `~/.zshrc` or `~/.bashrc`:
 alias hometint-libtools='java -jar ~/tools/hometint-libtools.jar'
 ```
 
-Messages follow the system language (English or Chinese); `--lang en` or `--lang zh` picks one.
+Messages follow the system language (English or Chinese); `--lang en` or `--lang zh` picks one (`zh-hans`, `zh-cn`, `zh-hant` and `zh-tw` are accepted as `zh`).
 `hometint-libtools --version` shows the tool's version.
 
 From source: run `./gradlew :libtools:libtoolsJar` in the HomeTint source folder; the jar is
@@ -77,7 +68,7 @@ hometint-libtools check SeaSalt
 hometint-libtools pack SeaSalt
 ```
 
-`SeaSalt.zip` is ready to send to the phone and import in HomeTint.
+Import the resulting `SeaSalt.zip` in HomeTint.
 
 | Command | What it does |
 |---|---|
@@ -86,9 +77,12 @@ hometint-libtools pack SeaSalt
 | `pack <folder or zip>` | Optimises it and packs it as small as it can be |
 | `unpack <zip>` | Turns a library zip into a folder to edit |
 | `upgrade <folder or zip>` | Brings a library made for an earlier HomeTint up to date |
+| `preview <folder or zip>` | Writes an HTML page that shows every icon as phones draw it |
+| `system-apps [<folder or zip>]` | Kinds of system app and their packages on each brand |
+| `from-theme <theme>` | Turns a Huawei/Honor theme into a library |
 | `help <command>` | Every option of one command |
 
-`check` and `pack` take a folder or a finished zip, including libraries made by others and libraries HomeTint exported.
+`check` and `pack` take a folder or a zip, including libraries others released and libraries HomeTint exported.
 
 ## init: start a library
 
@@ -116,9 +110,8 @@ SeaSalt/
 }
 ```
 
-The `id` is random, so it won't clash with anyone else's library; keep it for every later version. Fill in
-`description` and `license` yourself. Each field is explained in
-[Step 5 of the guide](CREATING_LIBRARIES.md#step-5-write-the-information-file).
+The `id` is random and unique; keep it for every later version. Fill in `description` and `license`. Each field is
+explained in [Step 5 of the guide](CREATING_LIBRARIES.md#step-5-write-the-information-file).
 
 | Option | |
 |---|---|
@@ -158,12 +151,12 @@ Findings come in three levels:
 
 | Level | Meaning |
 |---|---|
-| Error | HomeTint refuses the zip or part of it. Fix these before releasing |
+| Error | HomeTint refuses the zip or part of it |
 | Warning | It can be imported, but something is left out or read differently from what you meant |
-| Note | Nothing wrong, but worth knowing; `pack` takes care of many of them |
+| Note | Not a fault; `pack` handles many of them |
 
-The code in brackets at the end of each finding is explained in [All findings](#all-findings). When there are more
-than 5 findings of one kind, the first 3 are shown; `--all` lists every one.
+The code in brackets ends each finding; see [All findings](#all-findings). When there are more than 5 findings of one
+kind, the first 3 are shown; `--all` lists every one.
 
 | Option | |
 |---|---|
@@ -193,14 +186,14 @@ Wrote D:\icons\SeaSalt.zip in 0.3 s
 In one step `pack`:
 
 1. **Compresses losslessly**: every PNG is encoded again with HomeTint's own encoder, in the smallest colour type that
-   holds it (Monet icons usually become greyscale with alpha).
-2. **Keeps only what is drawn**: a Monet icon keeps its shape; its visible pixels become white and its transparency
-   stays. HomeTint draws Monet icons from their transparency alone, so they look the same. A Monet icon HomeTint reads
-   as a picture (no alpha under 250, see `mono_opaque`) keeps its colours, since HomeTint makes its shape from them.
+   holds it.
+2. **Keeps only what is drawn**: the visible pixels of a Monet icon become white and its transparency stays; HomeTint
+   draws Monet icons from their transparency alone. A Monet icon HomeTint reads as a picture (no alpha under 250, see
+   `mono_opaque`) keeps its colours, since HomeTint makes its shape from them.
 3. **Scales to what HomeTint keeps**: Monet icons larger than 432 px become 432 px; colour icons larger than 512 px or
-   not square are scaled and made square. HomeTint does this on import anyway; doing it first makes the zip much smaller.
+   not square are scaled and made square, as HomeTint does on import.
 4. **Removes duplicates**: an app whose icons are all the same as another app's, and whose calendars, clock, calendar
-   background and layers are too, keeps no copy of its own and becomes an alias (see the next section).
+   background, dynamic pictures and layers are too, keeps no copy of its own and becomes an alias (see the next section).
 5. **Tidies up**: adds an information file when there is none, and moves pictures named after a package (such as
    `com.example.png`) into package folders.
 6. **Checks the result**: reads the new zip as HomeTint does and compares what every app gets: its icons, layers,
@@ -217,26 +210,24 @@ written again without the entries HomeTint wouldn't read (the latter's paths fol
 takes its app's calendars, clock, calendar background and dynamic pictures, so a new alias's own copies are left out, its clock's entry
 too; so are the entry points of packages that have no icon in the library, since nothing uses them.
 
-What `pack` doesn't do:
+Further rules:
 
-- It doesn't change WebP pictures: they go into the zip as they are.
-- It doesn't fix warnings for you, such as Monet icons without transparency or wrong package names. When the original
-  has warnings, it reminds you to look at them with `check`.
-- It doesn't drop any field of the information file, your own `x-` fields included; it only adds a missing `format` or
+- WebP pictures go into the zip unchanged.
+- Warnings, such as Monet icons without transparency or wrong package names, are not fixed. When the original has
+  warnings, `pack` says so and refers to `check`.
+- Every field of the information file is kept, your own `x-` fields included; `pack` only adds a missing `format` or
   `name` and writes the new aliases.
-- It doesn't overwrite a file unless you add `--force`, and it never changes your source folder.
-- It doesn't write more aliases than the information file has room for (1 MB, with everything else in it) or than 20,000
+- An existing file is replaced only with `--force`. The source folder is never changed.
+- Aliases are written only while the information file stays within 1 MB (with everything else in it) and up to 20,000
   in all; the remaining apps keep their pictures.
 
-To keep every pixel as it is (for example, when the library is also the design source), add `--lossless`: lossless
-compression and duplicates only, no shape reduction, no scaling. The scaling uses a different algorithm from
-HomeTint's, so pixels may differ slightly.
+The scaling uses a different algorithm from HomeTint's, so pixels may differ slightly.
 
 | Option | |
 |---|---|
 | `-o, --out FILE` | Where to write. Default: folder `SeaSalt` → `SeaSalt.zip`; zip `SeaSalt.zip` → `SeaSalt-packed.zip` |
 | `--name NAME` | The library's name (without an information file, the folder's name is used) |
-| `--lossless` | Keep every pixel: no shape reduction, no scaling |
+| `--lossless` | Keep every pixel: lossless compression and duplicate removal only, no shape reduction, no scaling |
 | `--no-aliases` | Keep repeated icons as copies |
 | `--thorough` | Try every PNG filter. On the library above: about 1% smaller (30.0 MB → 29.6 MB), about 5 times slower |
 | `--force` | Replace FILE if it exists |
@@ -244,8 +235,8 @@ HomeTint's, so pixels may differ slightly.
 
 ## Aliases: optional
 
-Many apps share one set of icons, such as an app's stable and beta versions. HomeTint reads two ways of writing that,
-with exactly the same result:
+When apps share one set of icons, such as an app's stable and beta versions, a library can write that in two ways.
+HomeTint reads both with the same result.
 
 **The usual way: copy the images**
 
@@ -256,7 +247,7 @@ com.tencent.mm.lite/monochrome.png    a copy of the same image
 com.tencent.mm.lite/icon.png          a copy of the same image
 ```
 
-Nothing to learn. The zip holds the same picture several times.
+The zip holds the same picture several times.
 
 **Aliases: `aliases` in the information file**
 
@@ -268,9 +259,8 @@ Nothing to learn. The zip holds the same picture several times.
 
 The app on the left uses every icon of the app on the right; the pictures are stored once.
 
-**You don't have to write aliases.** Copy the images the usual way and `pack` finds apps with identical icons, writes
-them as aliases and leaves out the extra copies. To edit in the usual way again, `unpack --expand-aliases` turns aliases
-back into copies. HomeTint's own export removes duplicates too.
+Copies are enough: `pack` finds apps with identical icons, writes them as aliases and leaves out the extra copies.
+`unpack --expand-aliases` turns aliases back into copies. HomeTint's own export removes duplicates too.
 
 The rules (all of them in the [format specification §4.3](LIBRARY_FORMAT.md#43-aliases)):
 
@@ -293,12 +283,12 @@ hometint-libtools unpack SeaSalt.zip
 Unpacks into a folder named after the zip, with the information file written one field a line for editing. Every
 other file of the library is unpacked as it is: day icons, layers, clock layers, calendar backgrounds, dynamic pictures, fallback pictures,
 the entry points file and `hometint-icon-pack.json`. An information file HomeTint can't read (over 1 MB, or not valid
-JSON) is unpacked as it is, to fix. Pack it again with `pack` when you're done.
+JSON) is unpacked as it is, to fix.
 
 | Option | |
 |---|---|
 | `-o, --out FOLDER` | Where to unpack (default: a folder named after the zip) |
-| `--expand-aliases` | Write every alias out as copies (one folder per app): its icons with their layers, and the calendars, clock (with its entry in `hometint-icon-pack.json`) , calendar background and dynamic pictures it takes. Drops `aliases` from the information file. `hometint-icon-pack.json` names at most 64 clocks: past them an alias's clock isn't written out, and `unpack` says how many |
+| `--expand-aliases` | Write every alias out as copies (one folder per app): its icons with their layers, and the calendars, clock (with its entry in `hometint-icon-pack.json`), calendar background and dynamic pictures it takes. Drops `aliases` from the information file. `hometint-icon-pack.json` names at most 64 clocks: past them an alias's clock isn't written out, and `unpack` says how many |
 | `--force` | Write into a folder that isn't empty |
 
 `unpack` refuses zips with paths that point outside the archive, and it writes only inside the target folder. It stops
@@ -322,7 +312,7 @@ lists them all.
 | `--copy` | Copy each kind's folder to the packages without one (a folder only). `pack` then writes the copies as aliases, so the zip barely grows |
 | `--json` | Machine-readable output |
 
-Android's Contacts package (`com.android.contacts`) is not offered: on many phones it is the Phone app too.
+Android's Contacts package (`com.android.contacts`) is left out: on many phones it is the Phone app too.
 
 ## from-theme: start from a Huawei/Honor theme
 
@@ -347,8 +337,7 @@ share.
 hometint-libtools upgrade SeaSalt.zip
 ```
 
-Libraries made for any earlier HomeTint keep working as they are; `upgrade` is for authors who want theirs to use what
-is new. In one step, with every app keeping its icons:
+In one step, with every app keeping its icons:
 
 - the library is written in today's layout and format;
 - layers no icon uses are left out;
@@ -357,7 +346,7 @@ is new. In one step, with every app keeping its icons:
 - the version's last number is raised (`1.2` → `1.3`, `2.0.9` → `2.0.10`);
 - it is packed as `pack` packs it.
 
-The result is `SeaSalt-upgraded.zip` beside the original, which stays as it was. The tool stops without writing when
+The result is `SeaSalt-upgraded.zip` beside the original. The tool stops without writing when
 the library has an error `check` reports, and it deletes its output if any app would lose its icons. Publish the
 result as a new version of the same library: keep its `id`, so phones that have it see the update.
 
@@ -370,11 +359,29 @@ result as a new version of the same library: keep its `id`, so phones that have 
 | `--lossless` | Keep every pixel exactly as it is |
 | `--force` | Replace an existing file |
 
+## preview: see every icon in a browser
+
+```
+hometint-libtools preview SeaSalt
+```
+
+Writes `SeaSalt-preview.html` beside the library: one file that any browser opens without a network connection. It
+shows, for every app, the Monet icon on the light and dark themed-icon plates, then the colour icon; aliases appear
+with the app they point to. The plate colours are those of AOSP Launcher3, computed from a sample wallpaper colour;
+the colour can be switched at the top of the page. The page also lists the library's information and the errors and
+warnings `check` reports, and filters apps by package name.
+
+| Option | |
+|---|---|
+| `-o, --out FILE` | Where to write the page (default: `<name>-preview.html` beside the library) |
+| `--force` | Replace FILE if it exists |
+
+The exit code is 1 if `check` finds errors; the page is written either way.
+
 ## In CI
 
-When a library lives in a Git repository, it can be checked and packed on every push. `check` and `pack` take the
-repository's root as it is: hidden folders such as `.git` and `.github` aren't read, and files such as README or
-LICENSE give one note.
+`check` and `pack` take a Git repository's root as it is: hidden folders such as `.git` and `.github` aren't read, and
+files such as README or LICENSE give one note.
 
 A GitHub Actions example (`.github/workflows/library.yml`):
 
@@ -407,15 +414,15 @@ jobs:
 
 | Field | |
 |---|---|
+| `tool`, `version`, `source` | The tool's name and version, and the path checked |
 | `ok` | Whether the check passed (as the exit code says) |
 | `errors`, `warnings`, `notes` | How many findings of each level |
 | `library` | `name`, `id`, `version`, `author`, `format` |
-| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read), `extraColorIcons`, `layeredIcons`, `clocks`, `calendarBackgrounds`, `categories`, `launcherKeywords` |
+| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read), `extraColorIcons`, `layeredIcons`, `clocks`, `calendarBackgrounds`, `dynamicApps` (apps with dynamic pictures), `categories`, `launcherKeywords` |
 | `findings` | Each finding: `level` (`error` / `warning` / `note`), `code`, `path` (may be `null`), `message` |
 | `apps` | The apps covered (with `--list` only) |
 
-Codes and field names stay the same between versions, so scripts can rely on them; `message` changes with the
-language and version.
+Codes and field names are stable between versions; `message` changes with the language and version.
 
 ## All findings
 
@@ -483,8 +490,8 @@ language and version.
 
 | Code | Meaning |
 |---|---|
-| `top_folder` | Everything is in one folder; HomeTint reads it as the top, which is fine |
-| `side_file` | A file that isn't a picture (README and such) isn't read; it's fine to keep |
+| `top_folder` | Everything is in one folder; HomeTint reads it as the top |
+| `side_file` | A file that isn't a picture (README and such) isn't read |
 | `hidden` | Hidden and system files (`.DS_Store`, `__MACOSX` and such, files starting with `.` that aren't pictures) aren't read |
 | `no_info` | No information file: read as a System redraw zip (Monet icons only, named after the file). `init` or `pack --name` adds one |
 | `format` | `format` is newer than this tool knows: checked by the rules it knows |
@@ -504,7 +511,7 @@ language and version.
 ## Questions
 
 **The terminal can't find `java`?**
-Java isn't installed, or the terminal was open before it was. Install it, open a new terminal and run `java -version`.
+Java isn't installed, or the terminal was opened before it was installed. Open a new terminal and run `java -version`.
 
 **`check` says the zip's file names aren't UTF-8?**
 Windows' own "Send to › Compressed folder" may write names in the system's code page, which HomeTint can't read. Zip
@@ -518,10 +525,10 @@ Most of the time goes into PNG compression, on up to 8 CPU cores. A few hundred 
 about a minute.
 
 **Can a packed library be packed again?**
-Yes; the result is the same or smaller. `pack` also takes zips others released and libraries exported by HomeTint.
+Yes; the result is the same or smaller.
 
 **The check says something other than what the phone shows?**
-Please report it in [HomeTint's issues](https://github.com/ShiomiMio/HomeTint/issues) with the output of `check --json`.
+Report it in [HomeTint's issues](https://github.com/ShiomiMio/HomeTint/issues) with the output of `check --json`.
 
 ## See also
 

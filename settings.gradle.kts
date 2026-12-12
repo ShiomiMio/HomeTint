@@ -21,8 +21,12 @@ rootProject.name = "HomeTint"
 include(":format")
 // The community server (docs/COMMUNITY.md, docs/SELF_HOSTING.md); not part of the app.
 include(":server")
-// Command-line tools for library authors: check, pack (optimise + dedupe), unpack, init (docs/LIBRARY_TOOLS.md).
+// Command-line tools for library authors: check, pack (optimise + dedupe), unpack, init, preview (docs/LIBRARY_TOOLS.md).
 include(":libtools")
+// Vendored material-color-utilities (Apache-2.0), plain Java in a module of its own; see third_party/. The app themes
+// itself with it and libtools' preview colours Monet icons with it.
+include(":mcu")
+project(":mcu").projectDir = file("third_party/material-color-utilities")
 // `-Phometint.serverOnly=true` (or HOMETINT_SERVER_ONLY=1): the server and the format it checks only, so it builds where
 // there is no Android SDK (server/Dockerfile).
 val serverOnly = providers.gradleProperty("hometint.serverOnly").orNull == "true" || System.getenv("HOMETINT_SERVER_ONLY") == "1"
@@ -32,7 +36,4 @@ if (!serverOnly) {
     include(":apk")
     // The code inside every exported icon pack (only its classes.dex is used; see iconpack/build.gradle.kts).
     include(":iconpack")
-    // Vendored material-color-utilities (Apache-2.0), compiled as its own module; see third_party/.
-    include(":mcu")
-    project(":mcu").projectDir = file("third_party/material-color-utilities")
 }
