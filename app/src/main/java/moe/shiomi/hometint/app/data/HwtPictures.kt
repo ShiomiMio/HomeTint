@@ -11,7 +11,6 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.ColorDrawable
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import kotlin.math.roundToInt
@@ -43,7 +42,7 @@ internal object HwtPictures : HwtTheme.Pictures {
         val layer = maxOf(fg?.width ?: 0, fg?.height ?: 0, bg?.width ?: 0, bg?.height ?: 0)
         val side = (layer * 2 / 3).coerceIn(1, MAX_SIDE)
         val res = Resources.getSystem()
-        val d = AdaptiveIconDrawable(bg?.toDrawable(res) ?: ColorDrawable(Color.TRANSPARENT), fg?.toDrawable(res) ?: ColorDrawable(Color.TRANSPARENT))
+        val d = AdaptiveIconDrawable(bg?.toDrawable(res) ?: Color.TRANSPARENT.toDrawable(), fg?.toDrawable(res) ?: Color.TRANSPARENT.toDrawable())
         val out = createBitmap(side, side)
         d.setBounds(0, 0, side, side)
         d.draw(Canvas(out))

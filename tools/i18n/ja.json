@@ -1061,9 +1061,6 @@
   "set_apps": {
    "other": "個別に設定したアプリ %d 個"
   },
-  "app_count": {
-   "other": "%d 個のアプリ"
-  },
   "migrated_count": {
    "other": "%d 個のアイコンを移行しました"
   },

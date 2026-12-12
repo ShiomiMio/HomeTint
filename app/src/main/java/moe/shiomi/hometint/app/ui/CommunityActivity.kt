@@ -143,7 +143,7 @@ fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = fals
     var target by rememberSaveable { mutableStateOf<String?>(null) }
     var decisionId by rememberSaveable { mutableStateOf<String?>(null) }
     // (An appeal can be made once: what was typed is kept until it is sent.)
-    var drafts by rememberSaveable { mutableStateOf(HashMap<String, String>()) }
+    var drafts by rememberSaveable { mutableStateOf<Map<String, String>>(HashMap()) }
     var downloading by remember { mutableStateOf<String?>(null) }
     // The library whose uploader's ways to support them are shown.
     var supporting by rememberSaveable { mutableStateOf<String?>(null) }

@@ -82,7 +82,9 @@ SERVER = {"err_self", "err_own_library", "err_owner", "err_not_downloaded", "err
           "srv_admin_remove_avatar", "srv_admin_allow_avatar", "srv_admin_avatar_locked", "srv_admin_avatar_replaced",
           "srv_unavailable_title", "srv_unavailable_text", "srv_view_regions", "srv_regions_title", "srv_regions_text", "srv_regions_allowed", "srv_regions_none", "about_support"}
 SERVER_PLURALS = {"community_rating", "me_reviews_new", "me_replies_new", "srv_last_days", "community_delete_account_body", "community_likes", "mono_count", "color_count", "upload_private_summary", "library_count", "community_downloads", "community_followers"}
-SERVER_ONLY = {k for k in SERVER if k.startswith("srv_")}
+# Keys only the server's pages use: kept out of the app's strings.xml (Android Lint reports unused resources).
+SERVER_ONLY = {k for k in SERVER if k.startswith("srv_")} | {
+    "download", "mod_rule", "reason_repeated", "community_report_name", "community_unfollow", "repo_name"}
 SERVER_JSON = os.path.join(SRC, "..", "..", "server", "src", "main", "resources", "messages.json")
 
 NON_TRANSLATABLE = [

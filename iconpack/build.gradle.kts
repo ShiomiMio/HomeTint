@@ -11,6 +11,11 @@ plugins {
 }
 
 android {
+    lint {
+        // Lint warnings fail the build like compiler warnings (see the root build.gradle.kts).
+        warningsAsErrors = !providers.gradleProperty("hometint.allowWarnings").isPresent
+        abortOnError = true
+    }
     namespace = "moe.shiomi.hometint.iconpack"
     compileSdk {
         version = release(37) {
@@ -60,7 +65,7 @@ configurations.configureEach {
 }
 
 dependencies {
-    // Material Components (Material 3 Expressive themes and components for Views). Written out here, not in the version
-    // catalog: the exported Android project (project/app/build.gradle.kts.in) says the same (IconPackProjectTest).
-    implementation("com.google.android.material:material:1.14.0")
+    // Material Components (Material 3 Expressive themes and components for Views). The exported Android project
+    // (project/app/build.gradle.kts.in) names the same version (IconPackProjectTest).
+    implementation(libs.material)
 }

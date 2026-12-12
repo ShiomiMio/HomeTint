@@ -1061,9 +1061,6 @@
   "set_apps": {
    "other": "%d aplikasi dengan setelan tersendiri"
   },
-  "app_count": {
-   "other": "%d aplikasi"
-  },
   "migrated_count": {
    "other": "%d ikon dipindahkan"
   },

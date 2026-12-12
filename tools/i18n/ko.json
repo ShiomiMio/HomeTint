@@ -1061,9 +1061,6 @@
   "set_apps": {
    "other": "앱별 설정이 있는 앱 %d개"
   },
-  "app_count": {
-   "other": "앱 %d개"
-  },
   "migrated_count": {
    "other": "아이콘 %d개를 옮겨왔습니다"
   },

@@ -1061,9 +1061,6 @@
   "set_apps": {
    "other": "%d 个应用已单独设置"
   },
-  "app_count": {
-   "other": "%d 个应用"
-  },
   "migrated_count": {
    "other": "已迁移 %d 个图标"
   },

@@ -372,7 +372,6 @@
     <string name="community_mismatch">ダウンロードしたファイルがカタログの記録と一致しないため、破棄しました</string>
     <string name="downloading">ダウンロード中</string>
     <string name="installed">インストール済み</string>
-    <string name="download">ダウンロード</string>
     <string name="retry">再試行</string>
     <string name="not_set">未設定</string>
     <string name="save">保存</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">ログイン</string>
     <string name="mod_library_banned">「%s」は公開停止になりました</string>
     <string name="mod_account_banned">コミュニティのアカウントが停止されました</string>
-    <string name="mod_rule">利用ポリシー違反：%s</string>
-    <string name="reason_repeated">度重なる違反</string>
     <string name="mod_note">管理者からの説明</string>
     <string name="mod_your_appeal">あなたの異議申立て</string>
     <string name="mod_answer">回答</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">14 歳以上（お住まいの地域でより高い年齢が定められている場合はその年齢以上）であるか、保護者の同意を得ています</string>
     <string name="mod_name_removed">表示名「%s」は削除されました</string>
     <string name="err_taken_down">この内容は公開停止になっているため、再度アップロードできません</string>
-    <string name="community_report_name">表示名を報告</string>
     <string name="mod_view_reason">理由を見る</string>
     <string name="err_account_deleting">アカウントを削除中です。HomeTint で元に戻すとアップロードできます。</string>
     <string name="err_version_not_higher">新しいバージョンはコミュニティのバージョンより大きい番号にしてください。</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">フォロワー</string>
     <string name="value_detail">%1$s（%2$s）</string>
     <string name="community_follow">フォロー</string>
-    <string name="community_unfollow">フォローをやめる</string>
     <string name="community_profile">作者プロフィール</string>
     <string name="community_edit_profile">プロフィールを編集</string>
     <string name="community_bio">自己紹介</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">GitHub リポジトリを連携</string>
     <string name="repo_unlink">リポジトリの連携を解除</string>
     <string name="repo_check">新しいリリースを確認</string>
-    <string name="repo_name">リポジトリ（所有者/名前）</string>
     <string name="repo_rules">自分の公開リポジトリで、最新リリースにライブラリの .zip ファイルが添付されている必要があります。.zip が複数ある場合は、ライブラリのファイル名を ….hometint.zip にしてください。</string>
     <string name="repo_up_to_date">新しいリリースはありません</string>
     <string name="repo_updated">最新リリースから更新しました</string>
@@ -842,9 +836,6 @@
     </plurals>
     <plurals name="set_apps">
         <item quantity="other">個別に設定したアプリ %d 個</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="other">%d 個のアプリ</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="other">%d 個のアイコンを移行しました</item>

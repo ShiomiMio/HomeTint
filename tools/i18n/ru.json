@@ -935,7 +935,7 @@
   "review_reply_deleted": "Ответ удалён",
   "review_reply_title": "Ответ пользователю %s",
   "review_reply_send": "Ответить",
-  "review_too_long": "Не больше %1$d символов и %2$d строк",
+  "review_too_long": "Максимум символов: %1$d, строк: %2$d",
   "review_report": "Пожаловаться на отзыв",
   "review_report_reply": "Пожаловаться на ответ",
   "review_report_title": "Жалоба на отзыв",
@@ -944,7 +944,7 @@
   "review_choice": "Оценка",
   "review_text_label": "Отзыв (необязательно)",
   "review_counter": "%1$d/%2$d",
-  "review_too_many_lines": "Не больше %d строк",
+  "review_too_many_lines": "Максимум строк: %d",
   "review_anonymous_switch": "Опубликовать анонимно",
   "review_post": "Опубликовать",
   "review_posted": "Отзыв опубликован",
@@ -1120,12 +1120,6 @@
    "few": "%d приложения со своими настройками",
    "many": "%d приложений со своими настройками",
    "other": "%d приложения со своими настройками"
-  },
-  "app_count": {
-   "one": "%d приложение",
-   "few": "%d приложения",
-   "many": "%d приложений",
-   "other": "%d приложения"
   },
   "migrated_count": {
    "one": "Перенесён %d значок",

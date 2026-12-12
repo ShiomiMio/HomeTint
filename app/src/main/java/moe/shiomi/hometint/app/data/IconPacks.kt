@@ -412,7 +412,11 @@ object IconPacks {
         out.values.toList()
     }.getOrElse { emptyList() }
 
-    /** "@string/x" or "@<id>" (a compiled reference) as the string it names; null for plain text. */
+    /**
+     * "@string/x" or "@<id>" (a compiled reference) as the string it names; null for plain text. Another app's
+     * resources can only be looked up by name, hence getIdentifier.
+     */
+    @SuppressLint("DiscouragedApi")
     private fun stringRef(res: Resources, s: String): String? = runCatching {
         when {
             s.startsWith("@string/") -> res.getIdentifier(s.removePrefix("@string/"), "string", null).takeIf { it != 0 }?.let(res::getString)

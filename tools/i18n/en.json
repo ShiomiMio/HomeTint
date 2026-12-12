@@ -935,7 +935,7 @@
   "review_reply_deleted": "Reply deleted",
   "review_reply_title": "Reply to %s",
   "review_reply_send": "Reply",
-  "review_too_long": "At most %1$d characters and %2$d lines",
+  "review_too_long": "Character limit: %1$d, line limit: %2$d",
   "review_report": "Report review",
   "review_report_reply": "Report reply",
   "review_report_title": "Report this review",
@@ -944,7 +944,7 @@
   "review_choice": "Rating",
   "review_text_label": "Review (optional)",
   "review_counter": "%1$d/%2$d",
-  "review_too_many_lines": "At most %d lines",
+  "review_too_many_lines": "Line limit: %d",
   "review_anonymous_switch": "Post anonymously",
   "review_post": "Post",
   "review_posted": "Review posted",
@@ -1080,10 +1080,6 @@
   "set_apps": {
    "one": "%d app with individual settings",
    "other": "%d apps with individual settings"
-  },
-  "app_count": {
-   "one": "%d app",
-   "other": "%d apps"
   },
   "migrated_count": {
    "one": "Moved over %d icon",

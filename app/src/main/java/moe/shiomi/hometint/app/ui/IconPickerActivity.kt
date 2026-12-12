@@ -123,7 +123,7 @@ class IconPickerActivity : ComposeActivity() {
         val snackbar = remember { SnackbarHostState() }
         // The icon being replaced while the picker is open: library, icon (name, file, app, colour) and how, kept across
         // rotation; the outcome and its Undo are held outside the page (UiTasks).
-        var pending by rememberSaveable { mutableStateOf<ArrayList<String?>?>(null) }
+        var pending by rememberSaveable { mutableStateOf<List<String?>?>(null) }
         val held = heldKey("picker")
         HeldMessages(held, snackbar)
         val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

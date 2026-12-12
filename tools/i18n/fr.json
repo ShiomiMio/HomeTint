@@ -935,7 +935,7 @@
   "review_reply_deleted": "Réponse supprimée",
   "review_reply_title": "Répondre à %s",
   "review_reply_send": "Répondre",
-  "review_too_long": "%1$d caractères et %2$d lignes maximum",
+  "review_too_long": "Limite de caractères : %1$d, limite de lignes : %2$d",
   "review_report": "Signaler l'avis",
   "review_report_reply": "Signaler la réponse",
   "review_report_title": "Signaler cet avis",
@@ -944,7 +944,7 @@
   "review_choice": "Évaluation",
   "review_text_label": "Avis (facultatif)",
   "review_counter": "%1$d/%2$d",
-  "review_too_many_lines": "%d lignes maximum",
+  "review_too_many_lines": "Limite de lignes : %d",
   "review_anonymous_switch": "Publier anonymement",
   "review_post": "Publier",
   "review_posted": "Avis publié",
@@ -1100,11 +1100,6 @@
    "one": "%d application avec des paramètres individuels",
    "many": "%d applications avec des paramètres individuels",
    "other": "%d applications avec des paramètres individuels"
-  },
-  "app_count": {
-   "one": "%d application",
-   "many": "%d applications",
-   "other": "%d applications"
   },
   "migrated_count": {
    "one": "%d icône transférée",

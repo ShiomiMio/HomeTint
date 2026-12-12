@@ -91,7 +91,7 @@ class IconPackProjectTest {
         val project = File(root, "iconpack/project/app/build.gradle.kts.in").readText()
         fun pick(text: String, re: String) = Regex(re).findAll(text).map { it.value.trim() }.toList()
         for (re in listOf(
-            "implementation\\(\"[^\"]+\"\\)", "version = release\\(\\d+\\)", "minorApiLevel = \\d+", "targetSdk = \\d+",
+            "version = release\\(\\d+\\)", "minorApiLevel = \\d+", "targetSdk = \\d+",
             "namespace = \"[^\"]+\"", "isMinifyEnabled = \\w+", "isShrinkResources = \\w+", "proguardFiles\\([^)]*\\)",
             "JavaVersion\\.\\w+", "exclude\\([^)]*\\)",
         )) {
@@ -101,5 +101,10 @@ class IconPackProjectTest {
             assertEquals(re, t, p)
         }
         assertEquals("minSdk = ${IconPackExport.MIN_SDK}", pick(template, "minSdk = \\d+").single())
+        // The library the template takes from the version catalog, written out in the project.
+        val catalog = File(root, "gradle/libs.versions.toml").readText()
+        val material = Regex("""(?m)^material = \{ module = "([^"]+)", version = "([^"]+)" }""").find(catalog)!!.groupValues
+        assertTrue("implementation(libs.material)" in template)
+        assertEquals(listOf("implementation(\"${material[1]}:${material[2]}\")"), pick(project, "implementation\\(\"[^\"]+\"\\)"))
     }
 }

@@ -36,7 +36,7 @@ fun rememberConverter(held: String): () -> Unit {
     fun say(text: Int) = UiTasks.say(held, UiTasks.Message({ it.getString(text) }, dismissible = true))
     // The picked file waiting for where its conversion goes: kept with the page (across rotation, and the app being
     // stopped while the file picker is open).
-    var waiting by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var waiting by rememberSaveable { mutableStateOf<List<String>?>(null) }
     /** Where the waiting file's conversion goes ([uri]: the document just made; null: none chosen). */
     fun saved(uri: android.net.Uri?) {
         val s = Convert.Source.restore(app, waiting)

@@ -372,7 +372,6 @@
     <string name="community_mismatch">다운로드한 파일이 카탈로그와 일치하지 않아 삭제했습니다</string>
     <string name="downloading">다운로드 중</string>
     <string name="installed">설치됨</string>
-    <string name="download">다운로드</string>
     <string name="retry">다시 시도</string>
     <string name="not_set">설정 안 됨</string>
     <string name="save">저장</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">로그인</string>
     <string name="mod_library_banned">‘%s’ 게시가 중단되었습니다</string>
     <string name="mod_account_banned">커뮤니티 계정이 정지되었습니다</string>
-    <string name="mod_rule">이용 정책 위반: %s</string>
-    <string name="reason_repeated">반복 위반</string>
     <string name="mod_note">관리자 설명</string>
     <string name="mod_your_appeal">내 이의 제기</string>
     <string name="mod_answer">답변</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">만 14세 이상(거주 지역에서 더 높은 연령을 정한 경우 그 연령 이상)이거나 부모 또는 보호자의 동의를 받았습니다</string>
     <string name="mod_name_removed">표시 이름 ‘%s’이(가) 삭제되었습니다</string>
     <string name="err_taken_down">이 콘텐츠는 게시 중단되어 다시 업로드할 수 없습니다</string>
-    <string name="community_report_name">표시 이름 신고</string>
     <string name="mod_view_reason">사유 보기</string>
     <string name="err_account_deleting">계정이 삭제되는 중입니다. HomeTint에서 복구해야 업로드할 수 있습니다.</string>
     <string name="err_version_not_higher">새 버전의 버전 번호는 커뮤니티의 버전보다 높아야 합니다.</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">팔로워</string>
     <string name="value_detail">%1$s(%2$s)</string>
     <string name="community_follow">팔로우</string>
-    <string name="community_unfollow">팔로우 취소</string>
     <string name="community_profile">제작자 프로필</string>
     <string name="community_edit_profile">프로필 수정</string>
     <string name="community_bio">소개</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">GitHub 저장소 연결</string>
     <string name="repo_unlink">저장소 연결 해제</string>
     <string name="repo_check">새 릴리스 확인</string>
-    <string name="repo_name">저장소(소유자/이름)</string>
     <string name="repo_rules">본인의 공개 저장소여야 하며, 최신 릴리스에 라이브러리 .zip 파일이 첨부되어 있어야 합니다. .zip이 여러 개라면 라이브러리 파일 이름을 ….hometint.zip으로 지정하세요.</string>
     <string name="repo_up_to_date">새 릴리스가 없습니다</string>
     <string name="repo_updated">최신 릴리스로 업데이트했습니다</string>
@@ -842,9 +836,6 @@
     </plurals>
     <plurals name="set_apps">
         <item quantity="other">앱별 설정이 있는 앱 %d개</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="other">앱 %d개</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="other">아이콘 %d개를 옮겨왔습니다</item>

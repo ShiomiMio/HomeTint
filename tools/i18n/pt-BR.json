@@ -935,7 +935,7 @@
   "review_reply_deleted": "Resposta excluída",
   "review_reply_title": "Responder a %s",
   "review_reply_send": "Responder",
-  "review_too_long": "No máximo %1$d caracteres e %2$d linhas",
+  "review_too_long": "Limite de caracteres: %1$d, limite de linhas: %2$d",
   "review_report": "Denunciar resenha",
   "review_report_reply": "Denunciar resposta",
   "review_report_title": "Denunciar esta resenha",
@@ -944,7 +944,7 @@
   "review_choice": "Avaliação",
   "review_text_label": "Resenha (opcional)",
   "review_counter": "%1$d/%2$d",
-  "review_too_many_lines": "No máximo %d linhas",
+  "review_too_many_lines": "Limite de linhas: %d",
   "review_anonymous_switch": "Publicar anonimamente",
   "review_post": "Publicar",
   "review_posted": "Resenha publicada",
@@ -1100,11 +1100,6 @@
    "one": "%d app com configurações individuais",
    "many": "%d de apps com configurações individuais",
    "other": "%d apps com configurações individuais"
-  },
-  "app_count": {
-   "one": "%d app",
-   "many": "%d de apps",
-   "other": "%d apps"
   },
   "migrated_count": {
    "one": "%d ícone migrado",

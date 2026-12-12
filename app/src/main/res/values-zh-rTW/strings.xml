@@ -372,7 +372,6 @@
     <string name="community_mismatch">下載的檔案與目錄記錄不符，已捨棄</string>
     <string name="downloading">下載中</string>
     <string name="installed">已安裝</string>
-    <string name="download">下載</string>
     <string name="retry">再試一次</string>
     <string name="not_set">未填寫</string>
     <string name="save">儲存</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">登入</string>
     <string name="mod_library_banned">「%s」已被下架</string>
     <string name="mod_account_banned">社群帳號已遭停權</string>
-    <string name="mod_rule">違反使用政策：%s</string>
-    <string name="reason_repeated">多次違規</string>
     <string name="mod_note">管理員的說明</string>
     <string name="mod_your_appeal">你的申訴</string>
     <string name="mod_answer">審核回覆</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">我已年滿 14 歲（所在地區規定更高年齡者，已達該年齡），或已取得父母或其他監護人的同意</string>
     <string name="mod_name_removed">暱稱「%s」已被移除</string>
     <string name="err_taken_down">這份內容已被下架，無法再次上傳</string>
-    <string name="community_report_name">檢舉暱稱</string>
     <string name="mod_view_reason">查看原因</string>
     <string name="err_account_deleting">你的帳號正在刪除中，在 HomeTint 中復原後才能上傳。</string>
     <string name="err_version_not_higher">新版本的版本號必須高於社群中的版本。</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">追蹤者</string>
     <string name="value_detail">%1$s（%2$s）</string>
     <string name="community_follow">追蹤</string>
-    <string name="community_unfollow">取消追蹤</string>
     <string name="community_profile">作者資料</string>
     <string name="community_edit_profile">編輯資料</string>
     <string name="community_bio">簡介</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">連結 GitHub 存放庫</string>
     <string name="repo_unlink">取消連結存放庫</string>
     <string name="repo_check">檢查新版本</string>
-    <string name="repo_name">存放庫（擁有者/名稱）</string>
     <string name="repo_rules">存放庫須為你本人的公開存放庫，最新發行版須附上圖示庫 .zip 檔案；有多個 .zip 時，請將圖示庫檔案命名為 ….hometint.zip。</string>
     <string name="repo_up_to_date">沒有新版本</string>
     <string name="repo_updated">已從最新發行版更新</string>
@@ -842,9 +836,6 @@
     </plurals>
     <plurals name="set_apps">
         <item quantity="other">%d 個應用程式已個別設定</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="other">%d 個應用程式</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="other">已遷移 %d 個圖示</item>

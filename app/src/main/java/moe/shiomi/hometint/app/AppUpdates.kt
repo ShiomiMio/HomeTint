@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -62,7 +63,7 @@ object AppUpdates {
     var test by mutableStateOf(false)
         private set
     /** When GitHub was last asked (0: never) and what it said. */
-    var checked by mutableStateOf(0L)
+    var checked by mutableLongStateOf(0L)
         private set
     var last by mutableStateOf<Result?>(null)
         private set

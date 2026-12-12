@@ -17,6 +17,9 @@ androidx-window = { module = "androidx.window:window", version = "1.5.1" }
 compose-bom = { module = "androidx.compose:compose-bom", version = "2026.11.01" }
 # Newer than the BOM's: it carries the Expressive components.
 compose-material3 = { module = "androidx.compose.material3:material3", version = "1.5.0" }
+# Material Components for Views: the exported icon packs' screen (iconpack/, and the Android project it exports,
+# iconpack/project/app/build.gradle.kts.in, which writes the same version out: IconPackProjectTest compares them).
+material = { module = "com.google.android.material:material", version = "1.14.0" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }

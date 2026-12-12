@@ -376,7 +376,6 @@
     <string name="community_mismatch">The download didn\'t match the catalog and was discarded</string>
     <string name="downloading">Downloading</string>
     <string name="installed">Installed</string>
-    <string name="download">Download</string>
     <string name="retry">Try again</string>
     <string name="not_set">Not set</string>
     <string name="save">Save</string>
@@ -582,8 +581,6 @@
     <string name="community_sign_in_short">Sign in</string>
     <string name="mod_library_banned">“%s” has been taken down</string>
     <string name="mod_account_banned">Your community account has been banned</string>
-    <string name="mod_rule">Against the usage policy: %s</string>
-    <string name="reason_repeated">Repeated violations</string>
     <string name="mod_note">Administrator’s note</string>
     <string name="mod_your_appeal">Your appeal</string>
     <string name="mod_answer">Administrator’s reply</string>
@@ -605,7 +602,6 @@
     <string name="community_age_confirm">I’m 14 or older (or the higher age my country requires), or a parent or guardian has agreed</string>
     <string name="mod_name_removed">Your display name “%s” was removed</string>
     <string name="err_taken_down">This content was taken down and can’t be uploaded again</string>
-    <string name="community_report_name">Report display name</string>
     <string name="mod_view_reason">See why</string>
     <string name="err_account_deleting">Your account is being deleted; restore it in HomeTint to upload.</string>
     <string name="err_version_not_higher">A new version needs a higher version number than the one in the community.</string>
@@ -633,7 +629,6 @@
     <string name="stat_followers">Followers</string>
     <string name="value_detail">%1$s (%2$s)</string>
     <string name="community_follow">Follow</string>
-    <string name="community_unfollow">Unfollow</string>
     <string name="community_profile">Author profile</string>
     <string name="community_edit_profile">Edit profile</string>
     <string name="community_bio">About</string>
@@ -666,7 +661,6 @@
     <string name="repo_link">Link a GitHub repository</string>
     <string name="repo_unlink">Unlink the repository</string>
     <string name="repo_check">Check for a new release</string>
-    <string name="repo_name">Repository (owner/name)</string>
     <string name="repo_rules">The repository must be public and yours. Its latest release must carry the library as a .zip file; if the release has several, name the library\'s file ….hometint.zip.</string>
     <string name="repo_up_to_date">No new release</string>
     <string name="repo_updated">Updated from the latest release</string>
@@ -730,7 +724,7 @@
     <string name="review_reply_deleted">Reply deleted</string>
     <string name="review_reply_title">Reply to %s</string>
     <string name="review_reply_send">Reply</string>
-    <string name="review_too_long">At most %1$d characters and %2$d lines</string>
+    <string name="review_too_long">Character limit: %1$d, line limit: %2$d</string>
     <string name="review_report">Report review</string>
     <string name="review_report_reply">Report reply</string>
     <string name="review_report_title">Report this review</string>
@@ -739,7 +733,7 @@
     <string name="review_choice">Rating</string>
     <string name="review_text_label">Review (optional)</string>
     <string name="review_counter">%1$d/%2$d</string>
-    <string name="review_too_many_lines">At most %d lines</string>
+    <string name="review_too_many_lines">Line limit: %d</string>
     <string name="review_anonymous_switch">Post anonymously</string>
     <string name="review_post">Post</string>
     <string name="review_posted">Review posted</string>
@@ -864,10 +858,6 @@
     <plurals name="set_apps">
         <item quantity="one">%d app with individual settings</item>
         <item quantity="other">%d apps with individual settings</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="one">%d app</item>
-        <item quantity="other">%d apps</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="one">Moved over %d icon</item>

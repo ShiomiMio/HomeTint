@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.SnackbarDuration
@@ -266,7 +267,7 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
 fun ConsentDialog(source: String, signIn: Boolean = true, onDismiss: () -> Unit, onAgree: (version: String) -> Unit) {
     val ctx = LocalContext.current
     // Who runs the server and where it keeps data, as it says itself (PIPL Art. 39); the age asked (docs/PRIVACY.md §11).
-    var attempt by remember { mutableStateOf(0) }
+    var attempt by remember { mutableIntStateOf(0) }
     val asked by androidx.compose.runtime.produceState<Result<Community.Info?>?>(null, source, attempt) {
         value = null
         value = withContext(Dispatchers.IO) { runCatching { Community.info(source) } }
@@ -534,7 +535,7 @@ fun TextInputDialog(
 fun RepoPickerDialog(source: String, title: String, onDismiss: () -> Unit, onLink: (String) -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
-    var attempt by remember { mutableStateOf(0) }
+    var attempt by remember { mutableIntStateOf(0) }
     val repos by androidx.compose.runtime.produceState<Result<List<Community.GithubRepo>>?>(null, source, attempt) {
         value = null
         value = withContext(Dispatchers.IO) { runCatching { Community.myRepos(ctx, source) } }

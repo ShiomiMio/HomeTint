@@ -1061,9 +1061,6 @@
   "set_apps": {
    "other": "%d ứng dụng có cài đặt riêng"
   },
-  "app_count": {
-   "other": "%d ứng dụng"
-  },
   "migrated_count": {
    "other": "Đã chuyển %d biểu tượng"
   },

@@ -1081,10 +1081,6 @@
    "one": "Bireysel ayarları olan %d uygulama",
    "other": "Bireysel ayarları olan %d uygulama"
   },
-  "app_count": {
-   "one": "%d uygulama",
-   "other": "%d uygulama"
-  },
   "migrated_count": {
    "one": "%d simge taşındı",
    "other": "%d simge taşındı"

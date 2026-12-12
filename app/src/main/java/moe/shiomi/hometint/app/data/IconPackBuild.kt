@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.drawable.toDrawable
 import java.io.File
 import java.security.MessageDigest
 import moe.shiomi.hometint.R
@@ -1041,7 +1042,7 @@ internal object IconPackBuild {
     /** Monet icon [mask] at glyph size [scale], as the resolver places a library's (an inset of (1 - scale) / 2). */
     private fun scaledMask(ctx: Context, mask: ByteArray, scale: Float): ByteArray? = runCatching {
         val b = android.graphics.BitmapFactory.decodeByteArray(mask, 0, mask.size) ?: return null
-        Glyphs.render(android.graphics.drawable.InsetDrawable(android.graphics.drawable.BitmapDrawable(ctx.resources, b), (1f - scale) / 2f))
+        Glyphs.render(android.graphics.drawable.InsetDrawable(b.toDrawable(ctx.resources), (1f - scale) / 2f))
     }.getOrNull()
 
     /** [files]' pictures ([kinds]: path -> kind) through Store.smallest on every core (cached); one that fails as it was. */

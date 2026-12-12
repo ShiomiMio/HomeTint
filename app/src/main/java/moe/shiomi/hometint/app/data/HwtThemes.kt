@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import androidx.core.graphics.scale
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -92,6 +94,8 @@ object HwtThemes {
     fun detected(ctx: Context): Boolean = detectedOnce ?: (SYSTEM_PROPS.any { !systemProperty(it).isNullOrBlank() } || hasThemeApp(ctx) ||
         brand("HUAWEI") || brand("HONOR")).also { detectedOnce = it }
 
+    // android.os.SystemProperties has no public API; a missing class or method only means "not set" (runCatching).
+    @SuppressLint("PrivateApi")
     private fun systemProperty(key: String): String? = runCatching {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, key) as? String
     }.getOrNull()
@@ -358,7 +362,7 @@ object HwtThemes {
             android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching null
         val side = minOf(b.width, b.height)
         val square = android.graphics.Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
-        android.graphics.Bitmap.createScaledBitmap(square, px, px, true)
+        square.scale(px, px)
     }.getOrNull()
 
     // ---- writing ---------------------------------------------------------------------------------------------------

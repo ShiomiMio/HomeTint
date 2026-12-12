@@ -372,7 +372,6 @@
     <string name="community_mismatch">لم يتطابق التنزيل مع الفهرس، لذا تم التخلص منه</string>
     <string name="downloading">جارٍ التنزيل</string>
     <string name="installed">مثبّتة</string>
-    <string name="download">تنزيل</string>
     <string name="retry">إعادة المحاولة</string>
     <string name="not_set">غير محدّد</string>
     <string name="save">حفظ</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">تسجيل الدخول</string>
     <string name="mod_library_banned">أُزيلت «%s»</string>
     <string name="mod_account_banned">تم حظر حسابك في المجتمع</string>
-    <string name="mod_rule">مخالفة سياسة الاستخدام: %s</string>
-    <string name="reason_repeated">مخالفات متكررة</string>
     <string name="mod_note">ملاحظة المشرف</string>
     <string name="mod_your_appeal">طعنك</string>
     <string name="mod_answer">الرد</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">عمري 14 عامًا أو أكثر (أو السن الأعلى الذي يشترطه بلدي)، أو وافق أحد الوالدين أو الوصي</string>
     <string name="mod_name_removed">أُزيل اسمك المعروض «%s»</string>
     <string name="err_taken_down">أُزيل هذا المحتوى ولا يمكن رفعه مجددًا</string>
-    <string name="community_report_name">الإبلاغ عن الاسم المعروض</string>
     <string name="mod_view_reason">عرض السبب</string>
     <string name="err_account_deleting">يجري حذف حسابك؛ استعده في HomeTint لتتمكن من الرفع.</string>
     <string name="err_version_not_higher">يجب أن يكون رقم الإصدار الجديد أعلى من الموجود في المجتمع.</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">المتابعون</string>
     <string name="value_detail">%1$s (%2$s)</string>
     <string name="community_follow">متابعة</string>
-    <string name="community_unfollow">إلغاء المتابعة</string>
     <string name="community_profile">الملف الشخصي للمؤلف</string>
     <string name="community_edit_profile">تعديل الملف الشخصي</string>
     <string name="community_bio">نبذة</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">ربط مستودع على GitHub</string>
     <string name="repo_unlink">إلغاء ربط المستودع</string>
     <string name="repo_check">التحقق من وجود إصدار جديد</string>
-    <string name="repo_name">المستودع (المالك/الاسم)</string>
     <string name="repo_rules">يجب أن يكون المستودع عامًا ومملوكًا لك، وأن يتضمن أحدث إصدار فيه المكتبة كملف ‎.zip‎؛ وإذا كان فيه أكثر من ملف، فسمِّ ملف المكتبة ‎….hometint.zip‎.</string>
     <string name="repo_up_to_date">لا يوجد إصدار جديد</string>
     <string name="repo_updated">تم التحديث من أحدث إصدار</string>
@@ -932,14 +926,6 @@
         <item quantity="few">%d تطبيقات بإعدادات خاصة</item>
         <item quantity="many">%d تطبيقًا بإعدادات خاصة</item>
         <item quantity="other">%d تطبيق بإعدادات خاصة</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="zero">لا توجد تطبيقات</item>
-        <item quantity="one">تطبيق واحد</item>
-        <item quantity="two">تطبيقان</item>
-        <item quantity="few">%d تطبيقات</item>
-        <item quantity="many">%d تطبيقًا</item>
-        <item quantity="other">%d تطبيق</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="zero">لم يتم نقل أي أيقونة</item>

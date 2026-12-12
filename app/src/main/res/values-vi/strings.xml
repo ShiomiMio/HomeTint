@@ -372,7 +372,6 @@
     <string name="community_mismatch">Tệp tải xuống không khớp với danh mục nên đã bị loại bỏ</string>
     <string name="downloading">Đang tải xuống</string>
     <string name="installed">Đã cài đặt</string>
-    <string name="download">Tải xuống</string>
     <string name="retry">Thử lại</string>
     <string name="not_set">Chưa đặt</string>
     <string name="save">Lưu</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">Đăng nhập</string>
     <string name="mod_library_banned">“%s” đã bị gỡ</string>
     <string name="mod_account_banned">Tài khoản cộng đồng của bạn đã bị khóa</string>
-    <string name="mod_rule">Vi phạm chính sách sử dụng: %s</string>
-    <string name="reason_repeated">Vi phạm nhiều lần</string>
     <string name="mod_note">Ghi chú của quản trị viên</string>
     <string name="mod_your_appeal">Kháng nghị của bạn</string>
     <string name="mod_answer">Phản hồi</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">Tôi từ 14 tuổi trở lên (hoặc đủ độ tuổi cao hơn theo quy định nơi tôi sống), hoặc đã được cha mẹ hay người giám hộ đồng ý</string>
     <string name="mod_name_removed">Tên hiển thị “%s” của bạn đã bị gỡ</string>
     <string name="err_taken_down">Nội dung này đã bị gỡ và không thể tải lên lại</string>
-    <string name="community_report_name">Báo cáo tên hiển thị</string>
     <string name="mod_view_reason">Xem lý do</string>
     <string name="err_account_deleting">Tài khoản của bạn đang bị xóa; khôi phục trong HomeTint để tải lên.</string>
     <string name="err_version_not_higher">Phiên bản mới cần số phiên bản cao hơn bản trong cộng đồng.</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">Người theo dõi</string>
     <string name="value_detail">%1$s (%2$s)</string>
     <string name="community_follow">Theo dõi</string>
-    <string name="community_unfollow">Bỏ theo dõi</string>
     <string name="community_profile">Hồ sơ tác giả</string>
     <string name="community_edit_profile">Chỉnh sửa hồ sơ</string>
     <string name="community_bio">Giới thiệu</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">Liên kết kho GitHub</string>
     <string name="repo_unlink">Hủy liên kết kho</string>
     <string name="repo_check">Kiểm tra bản phát hành mới</string>
-    <string name="repo_name">Kho (chủ sở hữu/tên)</string>
     <string name="repo_rules">Kho phải công khai và thuộc về bạn. Bản phát hành mới nhất phải đính kèm thư viện dưới dạng tệp .zip; nếu có nhiều tệp, hãy đặt tên tệp thư viện là ….hometint.zip.</string>
     <string name="repo_up_to_date">Không có bản phát hành mới</string>
     <string name="repo_updated">Đã cập nhật từ bản phát hành mới nhất</string>
@@ -842,9 +836,6 @@
     </plurals>
     <plurals name="set_apps">
         <item quantity="other">%d ứng dụng có cài đặt riêng</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="other">%d ứng dụng</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="other">Đã chuyển %d biểu tượng</item>

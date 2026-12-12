@@ -372,7 +372,6 @@
     <string name="community_mismatch">File yang diunduh tidak cocok dengan katalog dan telah dibuang</string>
     <string name="downloading">Mengunduh</string>
     <string name="installed">Terinstal</string>
-    <string name="download">Unduh</string>
     <string name="retry">Coba lagi</string>
     <string name="not_set">Belum disetel</string>
     <string name="save">Simpan</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">Masuk</string>
     <string name="mod_library_banned">“%s” telah diturunkan</string>
     <string name="mod_account_banned">Akun komunitas Anda telah diblokir</string>
-    <string name="mod_rule">Melanggar kebijakan penggunaan: %s</string>
-    <string name="reason_repeated">Pelanggaran berulang</string>
     <string name="mod_note">Catatan administrator</string>
     <string name="mod_your_appeal">Banding Anda</string>
     <string name="mod_answer">Jawaban</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">Saya berusia 14 tahun atau lebih (atau usia lebih tinggi yang diwajibkan negara saya), atau orang tua atau wali telah menyetujui</string>
     <string name="mod_name_removed">Nama tampilan Anda “%s” telah dihapus</string>
     <string name="err_taken_down">Konten ini telah diturunkan dan tidak dapat diunggah lagi</string>
-    <string name="community_report_name">Laporkan nama tampilan</string>
     <string name="mod_view_reason">Lihat alasan</string>
     <string name="err_account_deleting">Akun Anda sedang dihapus; pulihkan di HomeTint untuk mengunggah.</string>
     <string name="err_version_not_higher">Versi baru perlu nomor versi lebih tinggi daripada yang di komunitas.</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">Pengikut</string>
     <string name="value_detail">%1$s (%2$s)</string>
     <string name="community_follow">Ikuti</string>
-    <string name="community_unfollow">Berhenti mengikuti</string>
     <string name="community_profile">Profil pembuat</string>
     <string name="community_edit_profile">Edit profil</string>
     <string name="community_bio">Tentang</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">Tautkan repositori GitHub</string>
     <string name="repo_unlink">Lepaskan tautan repositori</string>
     <string name="repo_check">Periksa rilis baru</string>
-    <string name="repo_name">Repositori (pemilik/nama)</string>
     <string name="repo_rules">Repositori harus publik dan milik Anda. Rilis terbarunya harus menyertakan pustaka sebagai file .zip; jika ada beberapa, beri nama file pustaka ….hometint.zip.</string>
     <string name="repo_up_to_date">Tidak ada rilis baru</string>
     <string name="repo_updated">Diperbarui dari rilis terbaru</string>
@@ -842,9 +836,6 @@
     </plurals>
     <plurals name="set_apps">
         <item quantity="other">%d aplikasi dengan setelan tersendiri</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="other">%d aplikasi</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="other">%d ikon dipindahkan</item>

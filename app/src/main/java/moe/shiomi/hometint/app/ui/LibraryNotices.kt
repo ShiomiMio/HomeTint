@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -92,7 +93,7 @@ fun rememberLibraryNotices(snackbar: SnackbarHostState, owner: String?, held: St
     val resumed = LocalResumeCount.current
     val records = LibraryUpdates.tick.intValue
     // (Asked again when the page comes back: a rating may have been given meanwhile.)
-    var ratingAnswered by remember { mutableStateOf(0) }
+    var ratingAnswered by remember { mutableIntStateOf(0) }
     val rating by produceState<LibraryRef?>(null, tick, resumed, ratingAnswered) {
         value = if (owner == null || !CommunityFeature.enabled) null else withContext(Dispatchers.IO) {
             runCatching { moe.shiomi.hometint.app.data.RatingPrompt.candidate(ctx, Store.config.libraries) }.getOrNull()

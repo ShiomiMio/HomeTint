@@ -935,7 +935,7 @@
   "review_reply_deleted": "Antwort gelöscht",
   "review_reply_title": "Antwort an %s",
   "review_reply_send": "Antworten",
-  "review_too_long": "Höchstens %1$d Zeichen und %2$d Zeilen",
+  "review_too_long": "Zeichenlimit: %1$d, Zeilenlimit: %2$d",
   "review_report": "Rezension melden",
   "review_report_reply": "Antwort melden",
   "review_report_title": "Diese Rezension melden",
@@ -944,7 +944,7 @@
   "review_choice": "Bewertung",
   "review_text_label": "Rezension (optional)",
   "review_counter": "%1$d/%2$d",
-  "review_too_many_lines": "Höchstens %d Zeilen",
+  "review_too_many_lines": "Zeilenlimit: %d",
   "review_anonymous_switch": "Anonym veröffentlichen",
   "review_post": "Veröffentlichen",
   "review_posted": "Rezension veröffentlicht",
@@ -1080,10 +1080,6 @@
   "set_apps": {
    "one": "%d App mit individuellen Einstellungen",
    "other": "%d Apps mit individuellen Einstellungen"
-  },
-  "app_count": {
-   "one": "%d App",
-   "other": "%d Apps"
   },
   "migrated_count": {
    "one": "%d Symbol übernommen",

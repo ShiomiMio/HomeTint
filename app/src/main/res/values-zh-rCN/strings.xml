@@ -372,7 +372,6 @@
     <string name="community_mismatch">下载的文件与目录记录不符，已丢弃</string>
     <string name="downloading">正在下载</string>
     <string name="installed">已安装</string>
-    <string name="download">下载</string>
     <string name="retry">重试</string>
     <string name="not_set">未填写</string>
     <string name="save">保存</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">登录</string>
     <string name="mod_library_banned">“%s”已被下架</string>
     <string name="mod_account_banned">社区账号已被封禁</string>
-    <string name="mod_rule">违反使用政策：%s</string>
-    <string name="reason_repeated">多次违规</string>
     <string name="mod_note">管理员的说明</string>
     <string name="mod_your_appeal">你的申诉</string>
     <string name="mod_answer">管理员的答复</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">我已满 14 周岁（或所在地区规定的更高年龄），或已取得监护人同意</string>
     <string name="mod_name_removed">昵称“%s”已被移除</string>
     <string name="err_taken_down">这份内容已被下架，不能再次上传</string>
-    <string name="community_report_name">举报昵称</string>
     <string name="mod_view_reason">查看原因</string>
     <string name="err_account_deleting">你的账号正在删除中，在 HomeTint 中撤销删除后才能上传。</string>
     <string name="err_version_not_higher">新版本的版本号须高于社区中的版本。</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">关注者</string>
     <string name="value_detail">%1$s（%2$s）</string>
     <string name="community_follow">关注</string>
-    <string name="community_unfollow">取消关注</string>
     <string name="community_profile">作者资料</string>
     <string name="community_edit_profile">编辑资料</string>
     <string name="community_bio">简介</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">连接 GitHub 仓库</string>
     <string name="repo_unlink">断开仓库</string>
     <string name="repo_check">检查新版本</string>
-    <string name="repo_name">仓库（用户名/仓库名）</string>
     <string name="repo_rules">仓库须为你本人的公开仓库，最新发行版须附有图标库 .zip 文件；有多个 .zip 时，请将图标库文件命名为 ….hometint.zip。</string>
     <string name="repo_up_to_date">没有新版本</string>
     <string name="repo_updated">已从最新发行版更新</string>
@@ -842,9 +836,6 @@
     </plurals>
     <plurals name="set_apps">
         <item quantity="other">%d 个应用已单独设置</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="other">%d 个应用</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="other">已迁移 %d 个图标</item>

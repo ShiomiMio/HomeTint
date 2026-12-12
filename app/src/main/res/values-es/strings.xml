@@ -372,7 +372,6 @@
     <string name="community_mismatch">La descarga no coincidía con el catálogo y se ha descartado</string>
     <string name="downloading">Descargando</string>
     <string name="installed">Instalada</string>
-    <string name="download">Descargar</string>
     <string name="retry">Reintentar</string>
     <string name="not_set">Sin definir</string>
     <string name="save">Guardar</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">Iniciar sesión</string>
     <string name="mod_library_banned">Se retiró «%s»</string>
     <string name="mod_account_banned">Tu cuenta de la comunidad ha sido suspendida</string>
-    <string name="mod_rule">Incumple la política de uso: %s</string>
-    <string name="reason_repeated">Infracciones reiteradas</string>
     <string name="mod_note">Nota del administrador</string>
     <string name="mod_your_appeal">Tu apelación</string>
     <string name="mod_answer">Respuesta</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">Tengo 14 años o más (o la edad mayor que exija mi país), o mi padre, madre o tutor lo ha aceptado</string>
     <string name="mod_name_removed">Se eliminó tu nombre visible «%s»</string>
     <string name="err_taken_down">Este contenido fue retirado y no se puede volver a subir</string>
-    <string name="community_report_name">Denunciar nombre visible</string>
     <string name="mod_view_reason">Ver el motivo</string>
     <string name="err_account_deleting">Tu cuenta se está eliminando; restáurala en HomeTint para subir.</string>
     <string name="err_version_not_higher">Una versión nueva necesita un número mayor que el de la comunidad.</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">Seguidores</string>
     <string name="value_detail">%1$s (%2$s)</string>
     <string name="community_follow">Seguir</string>
-    <string name="community_unfollow">Dejar de seguir</string>
     <string name="community_profile">Perfil de autor</string>
     <string name="community_edit_profile">Editar perfil</string>
     <string name="community_bio">Acerca de mí</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">Vincular un repositorio de GitHub</string>
     <string name="repo_unlink">Desvincular el repositorio</string>
     <string name="repo_check">Buscar una nueva versión</string>
-    <string name="repo_name">Repositorio (propietario/nombre)</string>
     <string name="repo_rules">El repositorio debe ser público y tuyo. Su última versión debe incluir la biblioteca como archivo .zip; si incluye varios, nombra el de la biblioteca ….hometint.zip.</string>
     <string name="repo_up_to_date">No hay versiones nuevas</string>
     <string name="repo_updated">Actualizado desde la última versión</string>
@@ -726,7 +720,7 @@
     <string name="review_reply_deleted">Respuesta eliminada</string>
     <string name="review_reply_title">Responder a %s</string>
     <string name="review_reply_send">Responder</string>
-    <string name="review_too_long">Máximo %1$d caracteres y %2$d líneas</string>
+    <string name="review_too_long">Límite de caracteres: %1$d; límite de líneas: %2$d</string>
     <string name="review_report">Denunciar reseña</string>
     <string name="review_report_reply">Denunciar respuesta</string>
     <string name="review_report_title">Denunciar esta reseña</string>
@@ -735,7 +729,7 @@
     <string name="review_choice">Valoración</string>
     <string name="review_text_label">Reseña (opcional)</string>
     <string name="review_counter">%1$d/%2$d</string>
-    <string name="review_too_many_lines">Máximo %d líneas</string>
+    <string name="review_too_many_lines">Límite de líneas: %d</string>
     <string name="review_anonymous_switch">Publicar de forma anónima</string>
     <string name="review_post">Publicar</string>
     <string name="review_posted">Reseña publicada</string>
@@ -878,11 +872,6 @@
         <item quantity="one">%d aplicación con ajustes individuales</item>
         <item quantity="many">%d de aplicaciones con ajustes individuales</item>
         <item quantity="other">%d aplicaciones con ajustes individuales</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="one">%d aplicación</item>
-        <item quantity="many">%d de aplicaciones</item>
-        <item quantity="other">%d aplicaciones</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="one">%d icono migrado</item>

@@ -372,7 +372,6 @@
     <string name="community_mismatch">İndirilen dosya katalogla eşleşmediği için silindi</string>
     <string name="downloading">İndiriliyor</string>
     <string name="installed">Yüklü</string>
-    <string name="download">İndir</string>
     <string name="retry">Tekrar dene</string>
     <string name="not_set">Belirtilmedi</string>
     <string name="save">Kaydet</string>
@@ -578,8 +577,6 @@
     <string name="community_sign_in_short">Giriş yap</string>
     <string name="mod_library_banned">“%s” yayından kaldırıldı</string>
     <string name="mod_account_banned">Topluluk hesabınız askıya alındı</string>
-    <string name="mod_rule">Kullanım politikası ihlali: %s</string>
-    <string name="reason_repeated">Tekrarlanan ihlaller</string>
     <string name="mod_note">Yönetici notu</string>
     <string name="mod_your_appeal">İtirazınız</string>
     <string name="mod_answer">Yanıt</string>
@@ -601,7 +598,6 @@
     <string name="community_age_confirm">14 yaşında veya daha büyüğüm (ülkem daha yüksek bir yaş istiyorsa o yaştayım) ya da ebeveynim veya vasim onay verdi</string>
     <string name="mod_name_removed">Görünen adınız “%s” kaldırıldı</string>
     <string name="err_taken_down">Bu içerik yayından kaldırıldı ve yeniden yüklenemez</string>
-    <string name="community_report_name">Görünen adı bildir</string>
     <string name="mod_view_reason">Nedeni gör</string>
     <string name="err_account_deleting">Hesabınız siliniyor; yüklemek için HomeTint\'te geri alın.</string>
     <string name="err_version_not_higher">Yeni sürümün numarası topluluktakinden yüksek olmalı.</string>
@@ -629,7 +625,6 @@
     <string name="stat_followers">Takipçi</string>
     <string name="value_detail">%1$s (%2$s)</string>
     <string name="community_follow">Takip et</string>
-    <string name="community_unfollow">Takibi bırak</string>
     <string name="community_profile">Yazar profili</string>
     <string name="community_edit_profile">Profili düzenle</string>
     <string name="community_bio">Hakkında</string>
@@ -662,7 +657,6 @@
     <string name="repo_link">GitHub deposu bağla</string>
     <string name="repo_unlink">Depo bağlantısını kaldır</string>
     <string name="repo_check">Yeni sürümü denetle</string>
-    <string name="repo_name">Depo (sahip/ad)</string>
     <string name="repo_rules">Depo herkese açık ve sana ait olmalı. En son sürümünde kitaplık .zip dosyası olarak bulunmalı; birden fazla varsa kitaplığın dosyasını ….hometint.zip olarak adlandır.</string>
     <string name="repo_up_to_date">Yeni sürüm yok</string>
     <string name="repo_updated">En son sürümden güncellendi</string>
@@ -860,10 +854,6 @@
     <plurals name="set_apps">
         <item quantity="one">Bireysel ayarları olan %d uygulama</item>
         <item quantity="other">Bireysel ayarları olan %d uygulama</item>
-    </plurals>
-    <plurals name="app_count">
-        <item quantity="one">%d uygulama</item>
-        <item quantity="other">%d uygulama</item>
     </plurals>
     <plurals name="migrated_count">
         <item quantity="one">%d simge taşındı</item>
