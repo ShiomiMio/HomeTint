@@ -230,7 +230,7 @@ private fun nearestLanguage(tag: String): String {
 }
 
 @Composable
-fun SettingsScreen(nav: Nav, handed: Handed? = null) {
+private fun SettingsScreen(nav: Nav, handed: Handed? = null) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val tick = Store.tick.intValue

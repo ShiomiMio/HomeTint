@@ -43,13 +43,7 @@ object PngCompress {
         val candidates = ArrayList<Raw>(2)
         palette(width, height, px)?.let { candidates += it }
         candidates += truecolor(width, height, px, opaque, gray)
-        var best: ByteArray? = null
-        for (raw in candidates) {
-            val idat = compress(raw, thorough)
-            val png = assemble(width, height, raw, idat)
-            if (best == null || png.size < best.size) best = png
-        }
-        return best!!
+        return candidates.asSequence().map { raw -> assemble(width, height, raw, compress(raw, thorough)) }.minBy { it.size }
     }
 
     /** Unfiltered rows of one colour type: [rows] each [stride] bytes, [bpp] bytes a pixel (at least 1) for filters. */
@@ -141,12 +135,7 @@ object PngCompress {
         val tries = if (thorough) {
             (-1..4).flatMap { f -> listOf(f to Deflater.DEFAULT_STRATEGY, f to Deflater.FILTERED) }
         } else listOf(0 to Deflater.DEFAULT_STRATEGY, -1 to Deflater.FILTERED)
-        var best: ByteArray? = null
-        for ((filter, strategy) in tries) {
-            val z = deflate(filtered(raw, filter), strategy)
-            if (best == null || z.size < best.size) best = z
-        }
-        return best!!
+        return tries.asSequence().map { (filter, strategy) -> deflate(filtered(raw, filter), strategy) }.minBy { it.size }
     }
 
     /** [raw]'s rows, each after its filter type byte: [filter] 0–4 for every row, or -1 to choose per row. */

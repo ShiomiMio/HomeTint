@@ -90,9 +90,9 @@ class Stats(private val file: File? = null, private val now: () -> Long = System
         /** Days kept: a year, and a little more to compare with. */
         const val DAYS = 400
         /** The file is written this often at most (a year of counts is a few hundred KB). */
-        const val SAVE_MS = 5 * 60_000L
+        private const val SAVE_MS = 5 * 60_000L
         /** Different sites, or app versions, a day. */
-        const val OPEN_MAX = 100
+        private const val OPEN_MAX = 100
         const val OTHER = "other"
         private val OPEN = setOf("ref", "app")
 

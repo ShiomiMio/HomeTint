@@ -140,7 +140,7 @@ class Regions(private val file: File, val blocked: Set<String>, val allowed: Set
         }
 
         /** "a.b.c.d" as a number, or null. */
-        internal fun v4(s: String): Long? {
+        private fun v4(s: String): Long? {
             val parts = s.split('.')
             if (parts.size != 4) return null
             var n = 0L
@@ -154,7 +154,7 @@ class Regions(private val file: File, val blocked: Set<String>, val allowed: Set
         }
 
         /** An IPv6 address's first 64 bits, sign bit flipped (null if it isn't one: only literal addresses are parsed, never names). */
-        internal fun v6Key(s: String): Long? {
+        private fun v6Key(s: String): Long? {
             if (s.length > 45 || !s.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' } || !s.contains(':')) return null
             val b = runCatching { InetAddress.getByName(s).address }.getOrNull()?.takeIf { it.size == 16 } ?: return null
             var n = 0L

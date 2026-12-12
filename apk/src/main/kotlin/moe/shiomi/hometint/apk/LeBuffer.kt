@@ -65,7 +65,7 @@ internal class LeBuffer(initial: Int = 256) {
 
     fun align4(): LeBuffer = zeros((4 - size % 4) % 4)
 
-    fun setU16(at: Int, v: Int) {
+    private fun setU16(at: Int, v: Int) {
         require(v in 0..0xFFFF && at + 2 <= size)
         bytes[at] = v.toByte()
         bytes[at + 1] = (v ushr 8).toByte()

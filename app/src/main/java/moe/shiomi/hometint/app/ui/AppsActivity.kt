@@ -103,7 +103,7 @@ private class AppsData(val items: List<AppItem>, val rules: Rules, val revision:
 
 /** [pick]: choose an app with its own monochrome layer and hand its component to [onPick]. */
 @Composable
-fun AppsScreen(nav: Nav, pick: Boolean = false, onPick: (String) -> Unit = {}) {
+private fun AppsScreen(nav: Nav, pick: Boolean = false, onPick: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     // Again on every return to the page: apps may have been installed or removed meanwhile (cheap when not).

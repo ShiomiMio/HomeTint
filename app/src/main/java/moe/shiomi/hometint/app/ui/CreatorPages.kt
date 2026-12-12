@@ -94,7 +94,7 @@ private fun FiguresItem(title: String, figures: List<Pair<Long, Int>>, shapes: a
 }
 
 @Composable
-fun CreatorStatsScreen(nav: Nav) {
+private fun CreatorStatsScreen(nav: Nav) {
     val ctx = LocalContext.current
     val source = remember { Community.current(ctx) }
     val signedIn = remember(source) { source != null && Community.login(ctx, source) != null }
@@ -162,7 +162,7 @@ fun CreatorStatsScreen(nav: Nav) {
 }
 
 @Composable
-fun CommunityAdminsScreen(nav: Nav) {
+private fun CommunityAdminsScreen(nav: Nav) {
     val ctx = LocalContext.current
     val res = LocalResources.current
     val source = remember { Community.current(ctx) }

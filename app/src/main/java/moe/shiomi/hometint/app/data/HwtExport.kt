@@ -323,7 +323,7 @@ object HwtExport {
             theirs.picture?.let { t -> if (!samePixels(t, picture() ?: return false)) return false }
             for ((t, mine) in listOf(theirs.foreground to layers?.foreground, theirs.background to layers?.background)) {
                 if ((t == null) != (mine == null)) return false
-                if (t != null && !samePixels(t, colorFile(mine!!) ?: return false)) return false
+                if (t != null && mine != null && !samePixels(t, colorFile(mine) ?: return false)) return false
             }
             return theirs.picture != null || theirs.foreground != null || theirs.background != null
         }

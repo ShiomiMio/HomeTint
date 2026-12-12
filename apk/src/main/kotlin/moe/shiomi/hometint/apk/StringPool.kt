@@ -118,8 +118,8 @@ internal class StringPool(private val utf8: Boolean) {
     }
 
     companion object {
-        const val HEADER_SIZE = 28
-        const val UTF8_FLAG = 1 shl 8
+        private const val HEADER_SIZE = 28
+        private const val UTF8_FLAG = 1 shl 8
         private const val SORTED_FLAG = 1
 
         /** Reads the pool chunk at [at] in [b]. */

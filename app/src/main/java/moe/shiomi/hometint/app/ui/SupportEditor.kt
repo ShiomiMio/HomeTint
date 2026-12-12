@@ -109,14 +109,14 @@ private val ALIPAY_NAMES = setOf("alipay", "支付宝", "支付寶", "アリペ�
 private val WECHAT_PAY_NAMES = setOf("wechatpay", "weixinpay", "微信支付", "微信收款", "ウィーチャットペイ", "위챗페이")
 
 @Composable
-internal fun supportKindName(kind: PackSupport.Kind): String = stringResource(when (kind) {
+private fun supportKindName(kind: PackSupport.Kind): String = stringResource(when (kind) {
     // (Kept as a picture or as its QR Code's text: a payment code either way.)
     PackSupport.Kind.CODE, PackSupport.Kind.QR -> R.string.support_kind_code
     PackSupport.Kind.ADDRESS -> R.string.support_kind_address
     PackSupport.Kind.PAGE -> R.string.support_kind_page
 })
 
-internal fun supportIcon(kind: PackSupport.Kind): Int = when (kind) {
+private fun supportIcon(kind: PackSupport.Kind): Int = when (kind) {
     PackSupport.Kind.CODE, PackSupport.Kind.QR -> R.drawable.ic_qr_code
     PackSupport.Kind.ADDRESS -> R.drawable.ic_content_copy
     PackSupport.Kind.PAGE -> R.drawable.ic_language
@@ -400,7 +400,7 @@ private const val QR_SAVE_SIDE = 1024
  * [label] names it for screen readers (the text itself is not shown as a link).
  */
 @Composable
-internal fun QrImage(text: String, label: String?, modifier: Modifier = Modifier) {
+private fun QrImage(text: String, label: String?, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         val px = constraints.maxWidth
         val picture by produceState<ImageBitmap?>(null, text, px) {

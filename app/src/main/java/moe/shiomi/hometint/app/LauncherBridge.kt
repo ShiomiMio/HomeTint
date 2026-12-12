@@ -18,7 +18,7 @@ import moe.shiomi.hometint.core.Keys
  */
 object LauncherBridge {
     /** Largest side of a picture the launcher sends (plates and drawer icons are at most a few hundred px). */
-    internal const val MAX_PICTURE_SIDE = 1024
+    private const val MAX_PICTURE_SIDE = 1024
 
     data class State(
         val version: Long,
@@ -50,7 +50,7 @@ object LauncherBridge {
     }
 
     /** [bytes] decoded when they are an image of sensible size (its size read first), else null. */
-    internal fun decodePicture(bytes: ByteArray, max: Int = MAX_PICTURE_SIDE): Bitmap? {
+    private fun decodePicture(bytes: ByteArray, max: Int = MAX_PICTURE_SIDE): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth !in 1..max || bounds.outHeight !in 1..max) return null

@@ -240,7 +240,7 @@ object PackGuard {
     private const val ASSET = "assets/" + IconPacks.HOMETINT_ASSET
 
     /** [ASSET]: UTF-8 text of one JSON object of PackAsset's format, within the size limit (HomeTint reads it as data). */
-    internal fun checkAsset(bytes: ByteArray) {
+    private fun checkAsset(bytes: ByteArray) {
         if (bytes.size > MAX_ENTRY) refuse("$ASSET too large")
         val text = String(bytes, Charsets.UTF_8)
         if (!text.toByteArray(Charsets.UTF_8).contentEquals(bytes)) refuse("$ASSET is not UTF-8")
@@ -263,7 +263,8 @@ object PackGuard {
      */
     internal fun checkInfo(info: PackageInfo, pkg: String, installed: Boolean = false) {
         if (info.packageName != pkg) refuse("package ${info.packageName}")
-        if (!info.requestedPermissions.isNullOrEmpty()) refuse("it asks for permissions: ${info.requestedPermissions!!.joinToString()}")
+        val requested = info.requestedPermissions
+        if (!requested.isNullOrEmpty()) refuse("it asks for permissions: ${requested.joinToString()}")
         if (!info.permissions.isNullOrEmpty()) refuse("it declares permissions")
         if (!info.services.isNullOrEmpty()) refuse("it has services")
         if (!info.providers.isNullOrEmpty()) refuse("it has content providers")

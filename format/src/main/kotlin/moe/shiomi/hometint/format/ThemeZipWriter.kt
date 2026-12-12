@@ -156,12 +156,11 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
 
         override fun write(b: ByteArray, off: Int, len: Int) {
             val m = memory
-            if (m != null && m.size() + len > IN_MEMORY) {
+            val out = if (m != null && m.size() + len > IN_MEMORY) {
                 val f = File.createTempFile("hwt", ".part").also { file = it }
-                stream = FileOutputStream(f).buffered(64 shl 10).also { m.writeTo(it) }
-                memory = null
-            }
-            memory?.write(b, off, len) ?: stream!!.write(b, off, len)
+                FileOutputStream(f).buffered(64 shl 10).also { m.writeTo(it); stream = it; memory = null }
+            } else m ?: checkNotNull(stream) { "written after copyTo" }
+            out.write(b, off, len)
             size += len
         }
 
@@ -169,7 +168,7 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
             memory?.let { it.writeTo(to); return }
             stream?.close()
             stream = null
-            file!!.inputStream().use { it.copyTo(to, 64 shl 10) }
+            checkNotNull(file) { "bytes not in memory are in a file" }.inputStream().use { it.copyTo(to, 64 shl 10) }
         }
 
         override fun close() {

@@ -308,7 +308,7 @@ object LibraryZip {
             byTarget.getOrPut(t) { arrayOfNulls(DAYS) }[day - 1] = item
         }
         val own = LinkedHashMap<String, List<Item>>()
-        for ((t, days) in byTarget) if (days.all { it != null }) own[t] = days.map { it!! }
+        for ((t, days) in byTarget) days.filterNotNull().takeIf { it.size == days.size }?.let { own[t] = it }
         return withAliases(scan, own).map { (t, days) -> Calendar(t, days) }
     }
 

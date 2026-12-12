@@ -12,9 +12,9 @@ object Contacts {
     /** Contacts one author may give. */
     const val MAX_ENTRIES = 8
     const val LABEL_MAX = 40
-    const val TEXT_MAX = 100
+    private const val TEXT_MAX = 100
     const val LINK_MAX = 300
-    const val EMAIL_MAX = 254
+    private const val EMAIL_MAX = 254
 
     enum class Kind(val id: String) {
         TELEGRAM("telegram"),

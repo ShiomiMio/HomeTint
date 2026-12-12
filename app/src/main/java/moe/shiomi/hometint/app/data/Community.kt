@@ -173,7 +173,7 @@ object Community {
     }
 
     /** The choices of picture a user has ([Avatar.choice]). */
-    val AVATAR_CHOICES = listOf("github", "custom", "none")
+    private val AVATAR_CHOICES = listOf("github", "custom", "none")
 
     /** An author's page: [author], their bio and contacts, whether the user follows them, their libraries. */
     class AuthorPage(
@@ -265,7 +265,7 @@ object Community {
     class ApiException(val code: String, val status: Int) : IOException("$status $code")
 
     /** The server could not be reached, or did not answer as a community server does. */
-    class UnavailableException(cause: Throwable) : IOException(cause)
+    private class UnavailableException(cause: Throwable) : IOException(cause)
 
     /** A download differs from what the catalog says (size or SHA-256): it is thrown away. */
     class MismatchException : IOException("download does not match the catalog")
@@ -522,7 +522,7 @@ object Community {
     }
 
     /** "owner/name" from what was typed (or the repository's github.com address); null if it is neither. */
-    fun repoName(s: String): String? {
+    private fun repoName(s: String): String? {
         val t = s.trim().removePrefix("https://").removePrefix("github.com/").removeSuffix("/").removeSuffix(".git")
         return t.takeIf { it.length <= 140 && REPO.matches(it) && !it.endsWith("/.") && !it.endsWith("/..") }
     }
@@ -1482,50 +1482,56 @@ object Community {
                 if (session != null && toSource) setRequestProperty("Authorization", "Bearer $session")
                 if (etag != null) setRequestProperty("If-None-Match", etag)
             }
-            when (body) {
-                is ByteArray -> {
-                    c.doOutput = true
-                    c.setRequestProperty("Content-Type", "application/json")
-                    c.setFixedLengthStreamingMode(body.size)
-                    c.outputStream.use { it.write(body) }
-                }
-                is Body -> {
-                    c.doOutput = true
-                    c.setRequestProperty("Content-Type", body.type)
-                    c.setFixedLengthStreamingMode(body.bytes.size)
-                    c.outputStream.use { it.write(body.bytes) }
-                }
-                is File -> {
-                    c.doOutput = true
-                    c.setRequestProperty("Content-Type", "application/zip")
-                    // (Otherwise the whole of a small zip fits in the socket's buffer at once: the bar would be full
-                    // long before the zip has left the phone.)
-                    if (c is HttpsURLConnection) c.sslSocketFactory = SmallSendBuffer(c.sslSocketFactory, SEND_BUFFER)
-                    val total = body.length()
-                    c.setFixedLengthStreamingMode(total)
-                    c.outputStream.use { out ->
-                        body.inputStream().use { input ->
-                            val buf = ByteArray(64 * 1024)
-                            var sent = 0L
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                sent += n
-                                progress(sent.toFloat() / total)
+            // (Sending the body or reading the status can fail: the connection is closed here then, since no caller has it yet.)
+            try {
+                when (body) {
+                    is ByteArray -> {
+                        c.doOutput = true
+                        c.setRequestProperty("Content-Type", "application/json")
+                        c.setFixedLengthStreamingMode(body.size)
+                        c.outputStream.use { it.write(body) }
+                    }
+                    is Body -> {
+                        c.doOutput = true
+                        c.setRequestProperty("Content-Type", body.type)
+                        c.setFixedLengthStreamingMode(body.bytes.size)
+                        c.outputStream.use { it.write(body.bytes) }
+                    }
+                    is File -> {
+                        c.doOutput = true
+                        c.setRequestProperty("Content-Type", "application/zip")
+                        // (Otherwise the whole of a small zip fits in the socket's buffer at once: the bar would be full
+                        // long before the zip has left the phone.)
+                        if (c is HttpsURLConnection) c.sslSocketFactory = SmallSendBuffer(c.sslSocketFactory, SEND_BUFFER)
+                        val total = body.length()
+                        c.setFixedLengthStreamingMode(total)
+                        c.outputStream.use { out ->
+                            body.inputStream().use { input ->
+                                val buf = ByteArray(64 * 1024)
+                                var sent = 0L
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    sent += n
+                                    progress(sent.toFloat() / total)
+                                }
                             }
                         }
                     }
                 }
-            }
-            val code = c.responseCode
-            if (code in 300..399 && code != HttpURLConnection.HTTP_NOT_MODIFIED && body == null) {
-                val next = c.getHeaderField("Location")
+                val code = c.responseCode
+                if (code in 300..399 && code != HttpURLConnection.HTTP_NOT_MODIFIED && body == null) {
+                    val next = c.getHeaderField("Location")
+                    c.disconnect()
+                    u = URL(u, next ?: throw IOException("redirect without an address"))
+                    return@repeat
+                }
+                return c
+            } catch (t: Throwable) {
                 c.disconnect()
-                u = URL(u, next ?: throw IOException("redirect without an address"))
-                return@repeat
+                throw t
             }
-            return c
         }
         throw IOException("too many redirects")
     }

@@ -82,7 +82,7 @@ class UploadActivity : ComposeActivity() {
 }
 
 @Composable
-fun UploadScreen(nav: Nav, libraryId: String?) {
+private fun UploadScreen(nav: Nav, libraryId: String?) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]

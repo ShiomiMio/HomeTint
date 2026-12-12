@@ -463,10 +463,13 @@ class Server(private val config: ServerConfig, private val store: Store) {
     }
 
     /** Who is looking at a page (signed in on the web), with what the page needs for them. */
-    private fun webViewer(c: Call): Web.Viewer? = webSession(c)?.let { s ->
+    private fun webViewer(c: Call): Web.Viewer? = webSession(c)?.let { webViewer(it) }
+
+    /** [webViewer] for web session [s], one a page already has. */
+    private fun webViewer(s: Session): Web.Viewer {
         // (Using the community under the policies as they are now: their GitHub picture is fetched if a day old.)
         refreshGithubAvatar(s.userId, s.login)
-        Web.Viewer(s.login, s.userId, store.profile(s.userId)?.name.orEmpty(), csrf(s), store.likedBy(s.userId).toSet(), store.favoritesOf(s.userId).toSet(),
+        return Web.Viewer(s.login, s.userId, store.profile(s.userId)?.name.orEmpty(), csrf(s), store.likedBy(s.userId).toSet(), store.favoritesOf(s.userId).toSet(),
             banned = store.banned(s.userId), admin = isAdmin(s), following = store.following(s.userId).toSet(), avatar = shownAvatar(store.profile(s.userId)))
     }
 
@@ -480,7 +483,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val warned = !store.banned(s.userId) && store.strikes(s.userId, now - STRIKE_MS) > 0
         val notices = store.decisionsOf(s.userId).filter { it.gone == 0L || it.kind == "account" }.sortedByDescending { it.at }
             .map { Web.Notice(it, it.status.isEmpty() && now <= it.at + APPEAL_MS, it.at + APPEAL_MS, warned) }
-        val viewer = webViewer(c)!!
+        val viewer = webViewer(s)
         val down = mine.map { it.lib.id }.filter { store.libraryBan(it) != null }.toSet()
         val repos = mine.mapNotNull { i -> store.repoLink(i.lib.id)?.let { i.lib.id to it } }.toMap()
         c.webHtml(200, web.page(lang, "$title · " + config.name, web.me(lang, viewer, mine, config.privateDays, notices, down, repos, ownProfile(s),
@@ -502,7 +505,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private fun webAccount(c: Call) {
         val lang = webLang(c)
         val s = webSession(c) ?: return redirect(c, "sign-in?next=/account")
-        val viewer = webViewer(c)!!
+        val viewer = webViewer(s)
         // (Their author page exists while others can see one of their libraries.)
         val authorPage = !viewer.banned && store.byOwnerId(s.userId, s.login).any(::listed)
         c.webHtml(200, web.page(lang, messages.text(lang.tag, "community_account") + " · " + config.name, web.account(lang, viewer, ownProfile(s), authorPage, standing(s)),
@@ -572,7 +575,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val path = if (received) "me/reviews" else "me/written"
         val s = webSession(c) ?: return redirect(c, "sign-in?next=/$path")
         limiter.check("me:" + s.userId, 300, 60_000)
-        val viewer = webViewer(c)!!
+        val viewer = webViewer(s)
         val offset = if (received) c.query["offset"]?.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0 else 0
         val page = if (received) {
             val m = receivedReviews(s, offset)
@@ -669,7 +672,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val lang = webLang(c)
         val s = webAdminOnly(c, "/admin") ?: return
         val q = queue()
-        webAdminPage(c, lang, null, web.admin(lang, webViewer(c)!!, q, REASONS, ACCOUNT_RULES, NAME_REASONS, q.reviews.map { webReview(adminReviewJson(it, s)) }),
+        webAdminPage(c, lang, null, web.admin(lang, webViewer(s), q, REASONS, ACCOUNT_RULES, NAME_REASONS, q.reviews.map { webReview(adminReviewJson(it, s)) }),
             back = "/account")
     }
 
@@ -684,7 +687,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
                 if (uid > 0) shownAvatar(store.profile(uid)) else null)
         }
         val resign = (store.appointment(s.userId)?.accepted ?: 0L) > 0L
-        webAdminPage(c, lang, messages.text(lang.tag, "me_admins"), web.admins(lang, webViewer(c)!!, rows, m["canAppoint"] == true, resign), back = "/admin")
+        webAdminPage(c, lang, messages.text(lang.tag, "me_admins"), web.admins(lang, webViewer(s), rows, m["canAppoint"] == true, resign), back = "/admin")
     }
 
     /** The overview of the last 7, 30 (unless asked), 90 or 365 days. */
@@ -709,14 +712,14 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private fun webAdminUser(c: Call, id: String) {
         val lang = webLang(c)
         val userId = id.toLongOrNull()
-        webAdminOnly(c, if (userId != null) "/admin/user/$userId" else "/admin") ?: return
+        val s = webAdminOnly(c, if (userId != null) "/admin/user/$userId" else "/admin") ?: return
         val p = userId?.let(::person)
             ?: return webAdminPage(c, lang, "404", web.notFound(lang), status = 404)
         // (Libraries named in the reports they sent: by id, any of them.)
         val names = (p.reportsBy + p.reportsAbout).mapNotNull { r -> store.get(r.library)?.let { it.id to it.name } }.toMap()
         val authorPage = p.libraries.any(::listed)
         val shown = p.profile?.name?.ifEmpty { null } ?: "@${p.login}"
-        webAdminPage(c, lang, shown, web.adminPerson(lang, webViewer(c)!!, p, avatarFileUrl(p.profile?.picture.orEmpty()), authorPage,
+        webAdminPage(c, lang, shown, web.adminPerson(lang, webViewer(s), p, avatarFileUrl(p.profile?.picture.orEmpty()), authorPage,
             p.libraries.associate { it.id to libraryState(it) }, names, ACCOUNT_RULES, NAME_REASONS))
     }
 
@@ -724,10 +727,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private fun webAdminLibrary(c: Call, id: String) {
         val lang = webLang(c)
         val known = id.matches(Regex("[0-9a-z-]{1,40}"))
-        webAdminOnly(c, if (known) "/admin/library/$id" else "/admin") ?: return
+        val s = webAdminOnly(c, if (known) "/admin/library/$id" else "/admin") ?: return
         val f = (if (known) libraryFile(id) else null)
             ?: return webAdminPage(c, lang, "404", web.notFound(lang, "err_not_found"), status = 404)
-        webAdminPage(c, lang, f.lib.name, web.adminLibrary(lang, webViewer(c)!!, f, f.sameContent.associate { it.id to libraryState(it) }, REASONS))
+        webAdminPage(c, lang, f.lib.name, web.adminLibrary(lang, webViewer(s), f, f.sameContent.associate { it.id to libraryState(it) }, REASONS))
     }
 
     /** The admins' log, [Web.ADMIN_LOG_PAGE] lines a page, narrowed by admin, action or target; each target linked to its file. */
@@ -761,7 +764,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val lang = webLang(c)
         val s = webSession(c) ?: return redirect(c, "sign-in?next=/me")
         val l = store.get(id)?.takeIf { owns(s, it) } ?: return redirect(c, "me")
-        c.webHtml(200, web.page(lang, config.name, web.deleteAsk(lang, webViewer(c)!!, l), webViewer(c), current = "mine", back = "/me"), lang.tag)
+        val viewer = webViewer(s)
+        c.webHtml(200, web.page(lang, config.name, web.deleteAsk(lang, viewer, l), viewer, current = "mine", back = "/me"), lang.tag)
     }
 
     /** A library uploaded from the web page (its script sends the zip as the body, with the form token). */
@@ -1206,7 +1210,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
      * would go on handing it out after a take-down, and around the day's download allowances); previews and pictures
      * for a day by anyone, so one taken down or removed is gone from caches within a day; any other zip not at all.
      */
-    internal fun cacheControl(zip: Boolean, restricted: Boolean, listed: Boolean): String = when {
+    private fun cacheControl(zip: Boolean, restricted: Boolean, listed: Boolean): String = when {
         restricted -> "private, no-store"
         zip -> if (listed) "private, max-age=31536000, immutable" else "no-store"
         else -> "public, max-age=86400"
@@ -1528,7 +1532,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private fun webSession(c: Call): Session? = webSecret(c)?.let(store::session)
 
     /** The form token that goes with web session [s]: other sites can't know it (defence besides SameSite and Origin). */
-    internal fun csrf(s: Session): String {
+    private fun csrf(s: Session): String {
         val mac = javax.crypto.Mac.getInstance("HmacSHA256")
         mac.init(javax.crypto.spec.SecretKeySpec(formKey, "HmacSHA256"))
         return mac.doFinal(("form\n" + s.hash).toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
@@ -1858,7 +1862,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val risks = HashMap<Long, Risk>()
         fun case(l: Library) = Case(l, reports[l.id].orEmpty(), risks.getOrPut(l.ownerId) { risk(l.ownerId, l.owner) })
         val review = store.all().filter { it.hidden && store.libraryBan(it.id) == null }.sortedByDescending { it.updated }.map(::case)
-        val reported = store.all().filter { !it.hidden && reports[it.id] != null }.sortedByDescending { reports[it.id]!!.size }.map(::case)
+        val reported = store.all().filter { !it.hidden && reports[it.id] != null }.sortedByDescending { reports.getValue(it.id).size }.map(::case)
         val appeals = store.decisions().filter { it.status == "pending" }
         val month = System.currentTimeMillis() - 30L * 86_400_000
         val done = store.decisions().filter { it.status != "pending" && it.gone == 0L && maxOf(it.at, it.answeredAt) >= month }.sortedByDescending { maxOf(it.at, it.answeredAt) }
@@ -1877,8 +1881,9 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val avatars = reports.filterKeys { it.startsWith("avatar:") }.mapNotNull { (key, rs) ->
             val uid = key.split(':').getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
             val sha = key.substringAfterLast(':').takeIf { SHA.matches(it) } ?: return@mapNotNull null
+            val url = avatarFileUrl(sha) ?: return@mapNotNull null
             val p = store.profile(uid)
-            AvatarCase(uid, p?.login ?: logins[uid].orEmpty(), sha, avatarFileUrl(sha)!!, p?.picture == sha, p != null && p.picture == sha && p.avatarHidden,
+            AvatarCase(uid, p?.login ?: logins[uid].orEmpty(), sha, url, p?.picture == sha, p != null && p.picture == sha && p.avatarHidden,
                 p?.avatarLocked == true, rs)
         }
         val reviewed = reports.keys.mapNotNull { Store.reviewOf(it) }.toSet()
@@ -2180,10 +2185,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
     }
 
     /** An admin action in the log, with the admin's user name as last seen. */
-    internal class AuditLine(val at: Long, val admin: Long, val adminLogin: String, val action: String, val target: String)
+    private class AuditLine(val at: Long, val admin: Long, val adminLogin: String, val action: String, val target: String)
 
     /** The audit log, newest first (see [Store.auditLog]; [n] at most [AUDIT_PAGE_MAX]). */
-    internal fun auditLines(n: Int, offset: Int = 0, admin: Long = 0, action: String = "", target: String = ""): List<AuditLine> {
+    private fun auditLines(n: Int, offset: Int = 0, admin: Long = 0, action: String = "", target: String = ""): List<AuditLine> {
         val names = store.people()
         return store.auditLog(n.coerceIn(1, AUDIT_PAGE_MAX), offset.coerceAtLeast(0), admin, action, target)
             .map { AuditLine(it.at, it.admin, names[it.admin].orEmpty(), it.action, it.target) }
@@ -2359,7 +2364,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private fun updateProfile(s: Session, o: Map<String, Any?>): Profile {
         limiter.check("profile:" + s.userId, 200, 86_400_000)
         // (Checked and changed on the profile as it is at this moment: a picture fetched meanwhile is not written over.)
-        return changeProfile(s.userId, s.login) { p -> changedProfile(s, p, o) }!!
+        return changeProfile(s.userId, s.login) { p -> changedProfile(s, p, o) } ?: throw Rejected("not_found", 404)
     }
 
     private fun changedProfile(s: Session, p: Profile, o: Map<String, Any?>): Profile {
@@ -2718,7 +2723,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
      * Every linked library whose time came ([REPO_EVERY_MS]): still its owner's public repository, its latest release
      * taken if new. Not for libraries taken down, accounts banned or leaving. Why a try failed is kept for the owner.
      */
-    internal fun syncRepos(now: Long = System.currentTimeMillis()) {
+    private fun syncRepos(now: Long = System.currentTimeMillis()) {
         for (link in store.repoLinks()) {
             if (now - link.checked < REPO_EVERY_MS) continue
             val l = store.get(link.library) ?: continue
@@ -2919,8 +2924,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
     /** Deleting one's account on the web: asked on a page of its own first. */
     private fun webDeleteAccountAsk(c: Call) {
         val lang = webLang(c)
-        webSession(c) ?: return redirect(c, "sign-in?next=/me")
-        val viewer = webViewer(c)!!
+        val s = webSession(c) ?: return redirect(c, "sign-in?next=/me")
+        val viewer = webViewer(s)
         c.webHtml(200, web.page(lang, config.name, web.deleteAccountAsk(lang, viewer, config.deleteAfterDays), viewer, back = "/account"), lang.tag)
     }
 
@@ -3645,7 +3650,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "remove-reply" -> {
                 if (rule !in REVIEW_REASONS) throw Rejected("bad_request")
                 if (r.replyRemovedBy.isNotEmpty()) throw Rejected("already_banned", 409)
-                val d = Decision(store.newId(), "reply", l!!.ownerId, l.owner, r.library, l.name, rule, said(rule, note), now, review = r.id)
+                val lib = l ?: throw Rejected("not_found", 404)
+                val d = Decision(store.newId(), "reply", lib.ownerId, lib.owner, r.library, lib.name, rule, said(rule, note), now, review = r.id)
                 audited(s, "reply:remove", id)
                 store.addDecision(d)
                 store.changeReview(id) { it.copy(replyRemovedBy = d.id, replyHidden = false) }
@@ -4028,7 +4034,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         fun header(name: String): String? = ex.requestHeaders.getFirst(name)
 
         /** Whether the request comes with a body (one that isn't empty). */
-        fun hasBody(): Boolean = header("Transfer-Encoding") != null || (header("Content-Length")?.trim()?.toLongOrNull() ?: 0L) > 0L
+        private fun hasBody(): Boolean = header("Transfer-Encoding") != null || (header("Content-Length")?.trim()?.toLongOrNull() ?: 0L) > 0L
 
         fun bearer(): String? = header("Authorization")?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")?.trim()?.takeIf { it.length in 8..200 }
 
@@ -4180,7 +4186,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
          * The privacy policy's and the Usage Policy's version (their "last updated" date): raised with every change
          * that people must agree to again (docs/PRIVACY*.md, docs/RULES*.md).
          */
-        const val POLICIES_VERSION = "2026-12-04.3"
+        private const val POLICIES_VERSION = "2026-12-04.3"
         /** What a library is reported for, and taken down for. */
         internal val REASONS = setOf("copyright", "inappropriate", "broken", "other")
         /** Rules an account is banned for: those a library breaks, or breaking them again and again. */
@@ -4190,7 +4196,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         /** How long a library taken down counts against its uploader. */
         private const val STRIKE_MS = 365L * 86_400_000
         /** How long the zips of deleted (replaced, expired) libraries are kept for admins ([KeptCopy]). */
-        internal const val KEPT_MS = 30L * 86_400_000
+        private const val KEPT_MS = 30L * 86_400_000
         /** What a display name is removed for. */
         private val NAME_REASONS = setOf("inappropriate", "other")
         /** What a review is reported for, and removed for. */
@@ -4255,7 +4261,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         const val NAME_MAX = 40
         /** A bio's length and lines at most. */
         const val BIO_MAX = 300
-        const val BIO_LINES = 6
+        private const val BIO_LINES = 6
         /** Ways to reach a user at most. */
         const val CONTACTS_MAX = Contacts.MAX_ENTRIES
         /** Longest report subject kept (a profile's text as it was). */
@@ -4403,7 +4409,7 @@ private fun publishChecked(store: Store, config: ServerConfig, checked: Checked,
     val now = System.currentTimeMillis()
     val info = checked.info
     val lib = Library(
-        id = replace?.id ?: store.newId(), owner = owner, ownerId = ownerId, name = info.name!!,
+        id = replace?.id ?: store.newId(), owner = owner, ownerId = ownerId, name = info.name ?: throw Rejected("no_name"),
         author = info.author, description = info.description, translations = withinBudget(info.translations),
         license = info.license, homepage = info.homepage, version = info.version, mono = checked.mono,
         color = checked.color, size = size, sha256 = sha, previews = previews, previewKinds = checked.kinds,
@@ -4438,7 +4444,7 @@ internal fun withVisibility(lib: Library, was: Library?, private: Boolean, priva
  * [translations] up to [TRANSLATIONS_BUDGET] characters in all (in their order; the rest left out): every library's are
  * sent to every app with the catalog, which apps refuse beyond a few megabytes.
  */
-internal fun withinBudget(translations: Map<String, LocalText>): Map<String, LocalText> {
+private fun withinBudget(translations: Map<String, LocalText>): Map<String, LocalText> {
     var left = TRANSLATIONS_BUDGET
     val out = LinkedHashMap<String, LocalText>()
     for ((tag, t) in translations) {
@@ -4450,5 +4456,5 @@ internal fun withinBudget(translations: Map<String, LocalText>): Map<String, Loc
     return out
 }
 
-internal const val TRANSLATIONS_BUDGET = 6000
+private const val TRANSLATIONS_BUDGET = 6000
 

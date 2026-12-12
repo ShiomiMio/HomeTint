@@ -39,7 +39,7 @@ object Backup {
     /** One icon in a library's list as HomeTint writes it: name, file, target, source and where it came from (~300 bytes). */
     private const val LIBRARY_ICON_BYTES = 1536
     /** A library's icon list: room for [Config.MAX_LIBRARY_ICONS] icons of [LIBRARY_ICON_BYTES] each. */
-    internal const val LIBRARY_MAX = Config.MAX_LIBRARY_ICONS * LIBRARY_ICON_BYTES
+    private const val LIBRARY_MAX = Config.MAX_LIBRARY_ICONS * LIBRARY_ICON_BYTES
     private const val MAX_ENTRIES = 50_000
     private const val MAX_TOTAL = 512L shl 20
     /** Largest side of a restored source image (they are only re-read to make a mask again). */

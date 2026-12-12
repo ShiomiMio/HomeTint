@@ -51,7 +51,7 @@ object Contributors {
     private const val MAX_PEOPLE = 100
 
     /** Avatars are asked for at four times the list avatar's 40 dp. */
-    const val AVATAR_PX = 160
+    private const val AVATAR_PX = 160
     private const val LIST_MAX_BYTES = 1 shl 20
     private const val AVATAR_MAX_BYTES = 256 * 1024
     private const val MAX_SIDE = 1024

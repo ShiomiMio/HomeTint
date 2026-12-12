@@ -634,7 +634,7 @@ object Store {
         main.postDelayed(gcTask, GC_DELAY_MS)
     }
 
-    fun schedulePublish() {
+    private fun schedulePublish() {
         scheduleGc()
         // (The no-root edition has no launcher side: its icons go out as icon packs.)
         if (!Edition.MODULE) return

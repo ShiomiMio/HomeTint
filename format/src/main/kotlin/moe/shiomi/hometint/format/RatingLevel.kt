@@ -35,9 +35,9 @@ enum class RatingLevel(val key: String) {
     val negative: Boolean get() = ordinal > MIXED.ordinal
 
     companion object {
-        const val MIN = 5
-        const val MANY = 50
-        const val MOST = 500
+        private const val MIN = 5
+        private const val MANY = 50
+        private const val MOST = 500
 
         /** The level for [up] ratings recommending a library and [down] not; null when there are too few. */
         fun of(up: Int, down: Int): RatingLevel? {

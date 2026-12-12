@@ -145,7 +145,7 @@ object Theming {
         return ctx.getColor(android.R.color.system_accent1_500)
     }
 
-    fun systemVariant(ctx: Context): Variant = when (overlay(ctx)?.optString(STYLE)) {
+    private fun systemVariant(ctx: Context): Variant = when (overlay(ctx)?.optString(STYLE)) {
         "VIBRANT" -> Variant.VIBRANT
         "EXPRESSIVE" -> Variant.EXPRESSIVE
         "SPRITZ" -> Variant.NEUTRAL

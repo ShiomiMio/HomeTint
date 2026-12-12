@@ -116,7 +116,7 @@ fun LazyListScope.expandableGroup(
  * catalog draws it, turning with the motion scheme's fast spatial spring.
  */
 @Composable
-fun ExpandIndicator(expanded: Boolean) {
+private fun ExpandIndicator(expanded: Boolean) {
     val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
     val turn by animateFloatAsState(if (expanded) 180f else 0f, motion.fastSpatialSpec(), label = "expand")

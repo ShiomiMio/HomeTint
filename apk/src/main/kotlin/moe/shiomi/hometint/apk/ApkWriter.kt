@@ -215,19 +215,19 @@ class ApkWriter(private val file: File, manifest: ByteArray) : Closeable {
         const val RESOURCES = "resources.arsc"
 
         /** Stored entries start on this boundary (resources.arsc must be 4-byte aligned for targetSdk ≥ 30). */
-        const val ALIGNMENT = 4
+        private const val ALIGNMENT = 4
 
         internal const val STORED = 0
         internal const val DEFLATED = 8
         internal const val LOCAL_HEADER = 30
         internal const val CENTRAL_HEADER = 46
-        internal const val ALIGNMENT_EXTRA_ID = 0xD935
+        private const val ALIGNMENT_EXTRA_ID = 0xD935
         private const val DOS_TIME = 0
         private const val DOS_DATE = (1 shl 5) or 1 // 1980-01-01, like aapt2
         private const val MAX_U32 = 0xFFFF_FFFFL
 
         /** resources.arsc and already-compressed images are stored, everything else deflated. */
-        fun compressByDefault(name: String): Boolean {
+        private fun compressByDefault(name: String): Boolean {
             if (name == RESOURCES) return false
             val ext = name.substringAfterLast('/').substringAfterLast('.', "").lowercase()
             return ext !in setOf("png", "jpg", "jpeg", "webp", "gif")

@@ -155,12 +155,12 @@ class RawZip(file: File) : Closeable {
     }
 
     private companion object {
-        const val LOCAL_SIGNATURE = 0x04034b50
-        const val CENTRAL_SIGNATURE = 0x02014b50
-        const val EOCD_SIGNATURE = 0x06054b50
+        private const val LOCAL_SIGNATURE = 0x04034b50
+        private const val CENTRAL_SIGNATURE = 0x02014b50
+        private const val EOCD_SIGNATURE = 0x06054b50
         const val LOCAL_HEADER = 30
         const val CENTRAL_HEADER = 46
-        const val EOCD_SIZE = 22
+        private const val EOCD_SIZE = 22
         const val MAX_U32 = 0xFFFF_FFFFL
 
         fun u16(b: ByteBuffer, at: Int) = b.getShort(at).toInt() and 0xFFFF

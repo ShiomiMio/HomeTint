@@ -116,7 +116,8 @@ object LibraryDiff {
                         job.get()
                     } catch (e: ExecutionException) {
                         // (A picture that can't be read is left out; a zip past the budget is not compared at all.)
-                        if (e.cause is Libraries.TooLargeException) throw e.cause!!
+                        val cause = e.cause
+                        if (cause is Libraries.TooLargeException) throw cause
                         null
                     }
                     id?.let { ids[p] = it }

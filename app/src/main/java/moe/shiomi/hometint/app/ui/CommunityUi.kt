@@ -235,16 +235,19 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
     fun begin() {
         if (source == null || starting || request != null) return
         starting = true
-        // (Started from a click: the coroutine of the page that asked runs it.)
+        // (Started from a click: the coroutine of the page that asked runs it. The page is held weakly: the request can
+        // take until its timeout, and a page closed by then opens no browser.)
+        val app = ctx.applicationContext
+        val page = java.lang.ref.WeakReference(ctx)
         Thread {
-            val r = runCatching { Community.startLogin(ctx.applicationContext, source) }
+            val r = runCatching { Community.startLogin(app, source) }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 starting = false
                 r.onSuccess { s ->
                     interval = s.interval
                     until = s.expiresAt
                     request = s.request
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, s.url.toUri())) }
+                    page.get()?.let { p -> runCatching { p.startActivity(Intent(Intent.ACTION_VIEW, s.url.toUri())) } }
                 }.onFailure(onError)
             }
         }.start()
@@ -399,7 +402,7 @@ fun SourceDialog(sources: List<String>, selected: String?, builtIn: String?, onD
 }
 
 /** Reasons a library can be reported for (the server's codes) and their labels. */
-val REPORT_REASONS = listOf(
+private val REPORT_REASONS = listOf(
     "copyright" to R.string.reason_copyright,
     "inappropriate" to R.string.reason_inappropriate,
     "broken" to R.string.reason_broken,
@@ -549,10 +552,11 @@ fun RepoPickerDialog(source: String, title: String, onDismiss: () -> Unit, onLin
                 Text(stringResource(R.string.repo_authorize_body))
                 Text(stringResource(R.string.repo_rules), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val r = repos
+                val failure = r?.exceptionOrNull()
                 when {
                     r == null -> LoadingIndicator(Modifier.size(Spacing.Space300))
-                    r.isFailure -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(communityError(resources, r.exceptionOrNull()!!), color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                    failure != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(communityError(resources, failure), color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                         TextButton(shapes = ButtonDefaults.shapes(), onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
                     }
                     r.getOrThrow().isEmpty() -> Text(stringResource(R.string.repo_none), color = MaterialTheme.colorScheme.onSurfaceVariant)

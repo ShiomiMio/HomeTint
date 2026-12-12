@@ -77,7 +77,7 @@ object Spacing {
     val Space100 = 8.dp
     val Space150 = 12.dp
     val Space200 = 16.dp
-    val Space250 = 20.dp
+    private val Space250 = 20.dp
     val Space300 = 24.dp
     val Space600 = 48.dp
     val Space700 = 56.dp

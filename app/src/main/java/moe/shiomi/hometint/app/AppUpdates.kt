@@ -48,7 +48,7 @@ object AppUpdates {
     enum class Result { UP_TO_DATE, NEWER, FAILED }
 
     /** The APK isn't this app, or not a newer version of it. */
-    class NotAnUpdateException : IOException("not an update of this app")
+    private class NotAnUpdateException : IOException("not an update of this app")
 
     /** Whether this build checks for updates at all (a build for a store sets hometint.selfUpdate=false). */
     val available get() = BuildConfig.SELF_UPDATE && repo != null

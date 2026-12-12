@@ -56,7 +56,7 @@ class ChainActivity : ComposeActivity() {
 }
 
 @Composable
-fun ChainScreen(nav: Nav) {
+private fun ChainScreen(nav: Nav) {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     val c = remember(tick) { Store.config }

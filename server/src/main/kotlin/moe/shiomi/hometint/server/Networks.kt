@@ -50,7 +50,7 @@ class Networks(private val file: File) {
     companion object {
         private const val MAX_BYTES = 32L shl 20
 
-        internal fun ipv4(s: String): Long? {
+        private fun ipv4(s: String): Long? {
             val parts = s.trim().split('.')
             if (parts.size != 4) return null
             var v = 0L

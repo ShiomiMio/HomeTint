@@ -561,7 +561,7 @@ object IconPackExport {
     }
 
     /** HomeTint is the pack's installer of record (so a new version installs without asking). */
-    fun installedByUs(ctx: Context, pkg: String): Boolean =
+    private fun installedByUs(ctx: Context, pkg: String): Boolean =
         runCatching { ctx.packageManager.getInstallSourceInfo(pkg).installingPackageName == ctx.packageName }.getOrDefault(false)
 
     // ---- what is installed ----------------------------------------------------------------------------------------

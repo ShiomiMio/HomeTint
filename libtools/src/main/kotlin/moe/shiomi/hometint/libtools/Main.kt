@@ -21,7 +21,7 @@ fun main(args: Array<String>) {
 class Cli(private val out: PrintStream, private val err: PrintStream, private val interactive: Boolean = System.console() != null) {
     private class Args(val positional: List<String>, val flags: Set<String>, val values: Map<String, String>)
 
-    private class UsageError(message: String) : Exception(message)
+    private class UsageError(override val message: String) : Exception(message)
 
     private val version = Cli::class.java.`package`?.implementationVersion ?: "dev"
 
@@ -58,7 +58,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
                 else -> usage(t("Unknown command \"$command\"", "未知命令 \"$command\""))
             }
         } catch (e: UsageError) {
-            usage(e.message!!, command)
+            usage(e.message, command)
         } catch (e: UserError) {
             err.println(t("Error: ", "错误：") + e.message)
             1

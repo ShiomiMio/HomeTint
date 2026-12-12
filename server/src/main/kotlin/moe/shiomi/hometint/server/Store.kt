@@ -72,7 +72,7 @@ data class Incident(val userId: Long, val kind: String, val at: Long)
  * Content [sha] (icons' fingerprint [print]) its uploader [userId] deleted while it was hidden, before anyone decided,
  * [at]: sent again (by anyone), it is hidden again for the admin it never reached.
  */
-data class Withdrawn(val sha: String, val print: String, val userId: Long, val at: Long)
+private data class Withdrawn(val sha: String, val print: String, val userId: Long, val at: Long)
 
 /**
  * The zip of a library its uploader deleted, replaced with a new version, let expire or deleted with their account ([why]
@@ -82,7 +82,7 @@ data class Withdrawn(val sha: String, val print: String, val userId: Long, val a
 data class KeptCopy(val sha: String, val library: String, val name: String, val ownerId: Long, val why: String, val at: Long, val size: Long)
 
 /** Reporters ("#<user number>", or a name for reports from before numbers were kept) an admin overruled, last [at]. */
-data class Overruled(val reporters: Set<String>, val at: Long)
+private data class Overruled(val reporters: Set<String>, val at: Long)
 
 /** A signed-in user's session; only its hash is kept. */
 /** [seasoned]: the GitHub account was older than a month when signing in (its reports count towards hiding). */
@@ -1603,13 +1603,13 @@ class Store(private val dir: File) {
 
     companion object {
         /** How many days of downloads are kept by day (for "this week"; the totals stay). */
-        const val DOWNLOAD_DAYS = 30L
+        private const val DOWNLOAD_DAYS = 30L
 
         /** How many days of likes and follows are kept by day (for the figures authors see). */
-        const val STATS_DAYS = 90L
+        private const val STATS_DAYS = 90L
 
         /** How long a change that only counts waits to be saved ([saveSoon]). */
-        const val SOON_MS = 2_000L
+        private const val SOON_MS = 2_000L
 
         /** Sessions one user keeps at most (the newest). */
         const val SESSIONS_PER_USER = 10
@@ -1671,7 +1671,7 @@ class Store(private val dir: File) {
                 }
             }
 
-        internal fun readReview(m: Map<String, Any?>): Review =
+        private fun readReview(m: Map<String, Any?>): Review =
             Review(m.str("id"), m.str("library"), m.long("user"), m.str("login"), m["up"] == true, m.str("text"),
                 m["anonymous"] == true, m.long("at"), m.long("edited"), m.str("version"), m["hidden"] == true, m.str("removedBy"),
                 m.str("reply"), m.long("repliedAt"), m.long("replyEdited"), m["replyHidden"] == true, m.str("replyRemovedBy"))

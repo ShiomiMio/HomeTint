@@ -43,6 +43,6 @@ object MoveSettings {
     }
 
     /** The other edition is installed and signed with the same key as this one. */
-    fun sameSigner(ctx: Context): Boolean =
+    private fun sameSigner(ctx: Context): Boolean =
         runCatching { ctx.packageManager.checkSignatures(ctx.packageName, Edition.OTHER) == PackageManager.SIGNATURE_MATCH }.getOrDefault(false)
 }

@@ -134,7 +134,7 @@ private class Status(val tone: Tone, val title: Int, val body: String?, val acti
 
 /** Module status and the menu; beside a page (large screens), that page's row shows as selected. */
 @Composable
-fun MainScreen(nav: Nav) {
+private fun MainScreen(nav: Nav) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val tick = Store.tick.intValue

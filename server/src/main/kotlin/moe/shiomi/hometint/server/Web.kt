@@ -1409,7 +1409,7 @@ $people$libraries$nothing
         val tags = buildList {
             if (p.admin) add(tag(lang.t("srv_admin_tag")))
             if (p.banned != null) add(tag(lang.t("srv_banned"), "error"))
-            if ((pr?.deleteAt ?: 0L) > 0L) add(tag(lang.t("community_deleting", lang.date(pr!!.deleteAt)), "tertiary"))
+            if (pr != null && pr.deleteAt > 0L) add(tag(lang.t("community_deleting", lang.date(pr.deleteAt)), "tertiary"))
         }.joinToString("")
         val actions = StringBuilder()
         if (authorPage) actions.append("""<a class="button tonal" href="${esc(base)}user/${esc(p.login)}">${lang.t("community_author_page")}</a>""")

@@ -71,15 +71,15 @@ data class ResConfig(
         val DEFAULT = ResConfig()
         val NIGHT = ResConfig(night = true)
 
-        const val DENSITY_ANY = 0xFFFE
+        private const val DENSITY_ANY = 0xFFFE
         const val DENSITY_NONE = 0xFFFF
 
         internal const val SIZE = 64
         private const val UI_MODE_NIGHT_NO = 0x10
         private const val UI_MODE_NIGHT_YES = 0x20
         internal const val CONFIG_LOCALE = 0x0004
-        internal const val CONFIG_DENSITY = 0x0100
-        internal const val CONFIG_VERSION = 0x0400
+        private const val CONFIG_DENSITY = 0x0100
+        private const val CONFIG_VERSION = 0x0400
         internal const val CONFIG_UI_MODE = 0x1000
 
         /**

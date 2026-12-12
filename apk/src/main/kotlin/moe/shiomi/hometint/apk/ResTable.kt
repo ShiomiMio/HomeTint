@@ -224,7 +224,8 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
                     if (v.string != null) {
                         u16(8).u8(0).u8(ResValue.TYPE_STRING).u32(valuePool.add(v.string))
                     } else {
-                        u16(8).u8(0).u8(v.value!!.dataType).u32(v.value.data)
+                        val typed = checkNotNull(v.value) { "a value without items has a string or a typed value" }
+                        u16(8).u8(0).u8(typed.dataType).u32(typed.data)
                     }
                 }
             }
@@ -290,7 +291,7 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
         val TYPES = listOf("drawable", "mipmap", "xml", "string", "color", "bool", "raw", "integer", "array")
 
         /** Items an [array] holds at most. */
-        const val MAX_ARRAY = 1024
+        private const val MAX_ARRAY = 1024
 
         private val FILE_TYPES = setOf("drawable", "mipmap", "xml", "raw", "color")
         private val NAME = Regex("^[A-Za-z_][A-Za-z0-9_.]*$")

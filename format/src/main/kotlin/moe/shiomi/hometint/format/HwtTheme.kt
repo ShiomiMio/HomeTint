@@ -188,7 +188,7 @@ object HwtTheme {
     }
 
     /** [t] as a launcher's resources file whose root element is [root] (LAUNCHERS). */
-    fun launcherResources(t: LibraryZip.CalendarText, root: String): ByteArray = buildString {
+    private fun launcherResources(t: LibraryZip.CalendarText, root: String): ByteArray = buildString {
         append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<").append(root).append(">\n")
         t.weekday?.let { append("  <color name=\"calendar_dynamic\">").append(LibraryZip.colorText(it)).append("</color>\n") }
         t.date?.let { append("  <color name=\"calendar_dynamic_date\">").append(LibraryZip.colorText(it)).append("</color>\n") }
@@ -206,7 +206,7 @@ object HwtTheme {
      */
     fun icons(zip: ZipFile, budget: Long): List<String> {
         val out = LinkedHashSet<String>()
-        walk(zip, budget, { n -> stemOf(n)?.let { it !in out } == true }) { n, bytes -> if (ImageHeader.usable(bytes.inputStream())) out += stemOf(n)!! }
+        walk(zip, budget, { n -> stemOf(n)?.let { it !in out } == true }) { n, bytes -> stemOf(n)?.let { if (ImageHeader.usable(bytes.inputStream())) out += it } }
         return out.toList()
     }
 
@@ -390,14 +390,14 @@ object HwtTheme {
         file !in CLOCK_PARTS && file != CALENDAR_BACKGROUND && file != CALENDAR_PLATE && file != CLOCK_PLATE && LibraryZip.DYNAMIC_NAME.matches(file)
 
     /** A launcher keyword's icon (Honor: ":CAMERA.png"): the keyword. */
-    internal fun keywordOf(name: String): String? {
+    private fun keywordOf(name: String): String? {
         val lower = name.lowercase()
         if (!lower.endsWith(".png") && !lower.endsWith(".webp")) return null
         return name.substringBeforeLast('.').takeIf(LibraryZip.SPECIAL::matches)
     }
 
     /** The theme's look for apps without an icon: which file of it [name] is ("back", "mask", "border"); null for others. */
-    internal fun fallbackOf(name: String): String? {
+    private fun fallbackOf(name: String): String? {
         val lower = name.lowercase()
         if ('/' in lower || !(lower.endsWith(".png") || lower.endsWith(".webp"))) return null
         val stem = lower.substringBeforeLast('.')
@@ -444,7 +444,7 @@ object HwtTheme {
                 layerDigests.getOrPut(layer.first) { arrayOfNulls(2) }[if (layer.second) 0 else 1] = digest(bytes)
                 return@walk
             }
-            val stem = stemOf(n)!!
+            val stem = stemOf(n) ?: return@walk
             flats += stem
             digests[stem] = digest(bytes)
         }
@@ -597,9 +597,9 @@ object HwtTheme {
             for ((pkg, parts) in clocks) {
                 val roles = CLOCK_PARTS.values.filter { it in parts }
                 if (roles.none { it != LibraryZip.ClockRole.BACKGROUND }) continue
-                val files = roles.indices.map { LibraryZip.appExtraPath(pkg, "clock_${it + 1}.png") }
-                if (files.any { it == null }) continue
-                roles.forEachIndexed { i, r -> putOnce(files[i]!!, parts.getValue(r)) }
+                val files = roles.indices.mapNotNull { LibraryZip.appExtraPath(pkg, "clock_${it + 1}.png") }
+                if (files.size != roles.size) continue
+                roles.forEachIndexed { i, r -> putOnce(files[i], parts.getValue(r)) }
                 clockData[pkg] = LibraryZip.Clock(roles, emptyList(), 0, 0, 0)
             }
             // What it draws for apps it has no icon for (its back plates only with a border, as Huawei's launcher does).
@@ -730,7 +730,7 @@ object HwtTheme {
         write(out, theme.description, { put -> for ((name, png) in theme.icons) put(name, png) }, theme.calendarText) { theme.pictures[it] }
 
     /** Huawei's and Honor's launcher modules (LAUNCHERS) giving calendars' text the colours [t] has. */
-    fun launcherModules(t: LibraryZip.CalendarText): Map<String, ByteArray> = LAUNCHERS.mapValues { (_, root) ->
+    private fun launcherModules(t: LibraryZip.CalendarText): Map<String, ByteArray> = LAUNCHERS.mapValues { (_, root) ->
         val b = ByteArrayOutputStream()
         ThemeZipWriter(b).use { it.put(LAUNCHER_RESOURCES, launcherResources(t, root), java.util.zip.Deflater.DEFAULT_COMPRESSION) }
         b.toByteArray()
@@ -853,7 +853,7 @@ object HwtTheme {
                 found.remove(key)
                 return@moduleFiles
             }
-            found.getOrPut(key) { arrayOfNulls(3) }[if (stem != null) 0 else if (layer!!.second) 1 else 2] = bytes
+            found.getOrPut(key) { arrayOfNulls(3) }[if (stem != null) 0 else if (layer?.second == true) 1 else 2] = bytes
         }
         val keptSystem = HashMap<String, ThemeIcon>()
         val kept = HashSet<String>()
@@ -1144,7 +1144,7 @@ object HwtTheme {
         }
         if (!changed) return bytes
         if (additions.isNotEmpty()) {
-            val at = rootEnd.find(text)!!.range.first
+            val at = rootEnd.find(text)?.range?.first ?: return null
             text = text.substring(0, at) + additions + text.substring(at)
         }
         text = text.replaceFirst(Regex("(<\\?xml[^>]*encoding\\s*=\\s*[\"'])[^\"']*([\"'])", RegexOption.IGNORE_CASE), "$1UTF-8$2")
@@ -1163,7 +1163,7 @@ object HwtTheme {
      * The description as the themes Honor's theme app lists have it: [THEME_VERSION] whatever [d] says, the default font,
      * no screen (as Magic Themer writes them; MagicOS 10 applies those on both screens of a foldable).
      */
-    internal fun descriptionXml(d: Description): String {
+    private fun descriptionXml(d: Description): String {
         fun x(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         return buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<HwTheme>\n")

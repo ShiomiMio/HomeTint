@@ -90,7 +90,7 @@ private class PackRow(val pkg: String, val record: Record?, val installed: IconP
                       val libraryGone: Boolean = false)
 
 @Composable
-fun IconPacksScreen(nav: Nav) {
+private fun IconPacksScreen(nav: Nav) {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     val resumed = LocalResumeCount.current

@@ -93,16 +93,16 @@ import moe.shiomi.hometint.app.Contributors
 import moe.shiomi.hometint.app.data.PackSupport
 
 /** The author as About shows them: name, GitHub account and profile. */
-const val AUTHOR_NAME = "汐見未央"
+private const val AUTHOR_NAME = "汐見未央"
 const val AUTHOR_ACCOUNT = "ShiomiMio"
-const val AUTHOR_URL = "https://github.com/$AUTHOR_ACCOUNT"
+private const val AUTHOR_URL = "https://github.com/$AUTHOR_ACCOUNT"
 
 /**
  * Who drew the author's profile picture (R.drawable.author_avatar, from pixiv.net/artworks/151687894), and their pixiv
  * page: © あうち, used with the artist's permission and not under the app's licence (NOTICE). About names them under it.
  */
-const val AVATAR_ARTIST = "あうち"
-const val AVATAR_ARTIST_URL = "https://www.pixiv.net/users/68895837"
+private const val AVATAR_ARTIST = "あうち"
+private const val AVATAR_ARTIST_URL = "https://www.pixiv.net/users/68895837"
 
 /**
  * The top of About: the app's icon, name and version with its copyright (GPL "appropriate legal notices"), centred.
@@ -319,10 +319,10 @@ private class MorphShape(private val morph: Morph, private val progress: Float) 
 }
 
 /** The author's Alipay payment code, as its QR Code's text (drawn again where it is shown, like a pack's [PackSupport.Kind.QR]). */
-const val ALIPAY_CODE = "https://qr.alipay.com/fkx10965yoxqgumgshyyyda"
+private const val ALIPAY_CODE = "https://qr.alipay.com/fkx10965yoxqgumgshyyyda"
 
 /** The author's wallet address on Ethereum and other EVM chains (EIP-55 checksum checked). */
-const val EVM_ADDRESS = "0x065DD4B7409FCFC466373ed2E3b693a6262d0D0E"
+private const val EVM_ADDRESS = "0x065DD4B7409FCFC466373ed2E3b693a6262d0D0E"
 
 /**
  * The ways to support the author, for the author card's "Support development" button and the sheet it opens (the one

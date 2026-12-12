@@ -22,9 +22,9 @@ class ResValue private constructor(val dataType: Int, val data: Int) {
         const val TYPE_INT_BOOLEAN = 0x12
         const val TYPE_INT_COLOR_ARGB8 = 0x1c
 
-        const val UNIT_PX = 0
+        private const val UNIT_PX = 0
         const val UNIT_DIP = 1
-        const val UNIT_SP = 2
+        private const val UNIT_SP = 2
 
         /** `@0xPPTTEEEE`: one of the package's own resources (0x7f…) or a framework one (0x01…). */
         fun reference(id: Int): ResValue {

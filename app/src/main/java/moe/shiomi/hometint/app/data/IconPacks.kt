@@ -196,7 +196,7 @@ object IconPacks {
     // ---- packs opened from APK files -------------------------------------------------------------------------------
 
     /** The file is not an icon pack the system can read (no icons mapped to apps). */
-    class NotPackException : IOException("not an icon pack")
+    private class NotPackException : IOException("not an icon pack")
 
     /**
      * Icon packs opened from APK files ([open]), by package: read as if installed (meta, items, drawables) for as long
@@ -728,7 +728,7 @@ object IconPacks {
     }.getOrNull()
 
     /** Whether [d] draws a picture (a bitmap), through wrappers (inset, rotate…), layer lists and adaptive layers. */
-    internal fun hasPicture(d: Drawable?): Boolean = when (d) {
+    private fun hasPicture(d: Drawable?): Boolean = when (d) {
         null -> false
         is android.graphics.drawable.BitmapDrawable -> d.bitmap != null
         is android.graphics.drawable.AdaptiveIconDrawable -> hasPicture(d.background) || hasPicture(d.foreground) ||

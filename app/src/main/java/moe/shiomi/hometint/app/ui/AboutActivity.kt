@@ -38,7 +38,7 @@ class AboutActivity : ComposeActivity() {
 }
 
 @Composable
-fun AboutScreen(nav: Nav) {
+private fun AboutScreen(nav: Nav) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }

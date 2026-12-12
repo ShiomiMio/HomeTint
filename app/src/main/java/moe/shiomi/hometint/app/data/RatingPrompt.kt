@@ -14,9 +14,9 @@ import androidx.core.content.edit
  */
 object RatingPrompt {
     private const val PREFS = "rating_prompt"
-    const val USE_MS = 3 * 86_400_000L
-    const val GAP_MS = 7 * 86_400_000L
-    const val SHOW_MS = 86_400_000L
+    private const val USE_MS = 3 * 86_400_000L
+    private const val GAP_MS = 7 * 86_400_000L
+    private const val SHOW_MS = 86_400_000L
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

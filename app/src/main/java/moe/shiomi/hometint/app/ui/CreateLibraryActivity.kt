@@ -162,7 +162,7 @@ private fun loadPackCandidates(ctx: Context, pack: String): PackCandidates {
 private fun authorPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
 @Composable
-fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate: String? = null, packFile: Uri? = null, done: () -> Unit) {
+private fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate: String? = null, packFile: Uri? = null, done: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -198,7 +198,7 @@ fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate:
     // (Kept with the pack it was read for: the previous pack's stays until the new one's is read.)
     val packMeta by produceState<Pair<String, IconPacks.Meta?>?>(null, packKey) {
         val key = packKey
-        value = pack?.let { p -> key!! to withContext(Dispatchers.IO) { reopen(); IconPacks.meta(ctx, p) } }
+        value = pack?.let { p -> key?.let { k -> k to withContext(Dispatchers.IO) { reopen(); IconPacks.meta(ctx, p) } } }
     }
     // Picked apps (activity targets) for each source, kept across rotation; null until a first choice is made for it.
     var pickedCurrent by rememberSaveable { mutableStateOf<List<String>?>(null) }

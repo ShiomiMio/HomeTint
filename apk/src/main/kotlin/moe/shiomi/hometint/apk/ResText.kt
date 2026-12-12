@@ -119,7 +119,7 @@ object ResText {
     private val COLOR = Regex("^#[0-9a-fA-F]+$")
 
     /** What aapt2 would read as a boolean, number, dimension, fraction or colour in a plain attribute (generously). */
-    internal fun looksTyped(s: String): Boolean {
+    private fun looksTyped(s: String): Boolean {
         val v = s.trim()
         return v.equals("true", true) || v.equals("false", true) || NUMBER.matches(v) || HEX.matches(v) || COLOR.matches(v)
     }
@@ -156,7 +156,7 @@ object ResText {
                 b.append("    </array>\n")
                 continue
             }
-            val text = a.string?.let(::string) ?: xml(value(a.value!!, names))
+            val text = a.string?.let(::string) ?: xml(value(checkNotNull(a.value) { "a value without items has a string or a typed value" }, names))
             when (a.type) {
                 "string" -> {
                     b.append("    <string name=\"").append(a.name).append('"')

@@ -107,7 +107,7 @@ private const val TAB_ME = 2
 internal val LOGIN_NAME = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
 
 @Composable
-fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = false) {
+private fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = false) {
     if (owner != null && !LOGIN_NAME.matches(owner)) {
         LaunchedEffect(Unit) { nav.back?.invoke() }
         return
@@ -683,6 +683,7 @@ fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = fals
     fun LazyListScope.authorsTab(source: String) {
         authorSorts(authorSort) { authorSort = it }
         val r = authors
+        val failure = r?.exceptionOrNull()
         when {
             r == null -> item(contentType = "loading") {
                 val loading = stringResource(R.string.loading)
@@ -690,8 +691,8 @@ fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = fals
                     LoadingIndicator(Modifier.semantics { contentDescription = loading })
                 }
             }
-            r.isFailure -> item(contentType = "empty") {
-                EmptyState(communityError(LocalResources.current, r.exceptionOrNull()!!), R.drawable.ic_error, error = true) {
+            failure != null -> item(contentType = "empty") {
+                EmptyState(communityError(LocalResources.current, failure), R.drawable.ic_error, error = true) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
                 }
             }
@@ -777,7 +778,7 @@ fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = fals
             }
             group(null, rows.size, key = { rows[it] }, id = "me") { i, shapes ->
                 when (rows[i]) {
-                    "deleting" -> SegmentedListItem(
+                    "deleting" -> if (account != null) SegmentedListItem(
                         verticalAlignment = listItemAlignment(),
                         shapes = shapes,
                         colors = segmentedColors(),
@@ -786,7 +787,7 @@ fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = fals
                             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = ::restoreAccount) { Text(stringResource(R.string.undo)) }
                         },
                     ) {
-                        Text(stringResource(R.string.community_deleting, date(account!!.deleteAt)), color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.community_deleting, date(account.deleteAt)), color = MaterialTheme.colorScheme.error)
                     }
                     "profile" -> NavItem(R.drawable.ic_edit, stringResource(R.string.community_profile),
                         lines(account?.bio?.lineSequence()?.firstOrNull(), listPhrase(account?.contacts.orEmpty().map { it.shown }))

@@ -9,7 +9,7 @@ package moe.shiomi.hometint.format
  */
 object Dedupe {
     /** Bytes the aliases may take in the info file, leaving room for the rest of it. */
-    const val INFO_BUDGET = LibraryZip.MAX_INFO_BYTES - (64 shl 10)
+    private const val INFO_BUDGET = LibraryZip.MAX_INFO_BYTES - (64 shl 10)
 
     /** One picture of the library: its path in the zip, whether it is a colour icon, its content (the same picture, the same key). */
     data class Picture(val path: String, val color: Boolean, val key: String)

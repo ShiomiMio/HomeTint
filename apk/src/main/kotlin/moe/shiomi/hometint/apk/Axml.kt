@@ -65,7 +65,7 @@ object Axml {
                     // (An enum attribute takes its value's name in source.)
                     val enum = if (a.ns == AndroidAttrs.NS) a.value?.takeIf { it.dataType == ResValue.TYPE_INT_DEC }
                         ?.let { ENUMS[a.name]?.getOrNull(it.data) } else null
-                    val v = enum ?: a.string?.let(ResText::attribute) ?: ResText.xml(ResText.value(a.value!!, names))
+                    val v = enum ?: a.string?.let(ResText::attribute) ?: ResText.xml(ResText.value(checkNotNull(a.value) { "an attribute has a string or a value" }, names))
                     attrs += "$prefix${a.name}=\"$v\""
                 }
                 val children = e.children.filterNot { omit(it.name, null) }
@@ -129,7 +129,7 @@ object Axml {
                             val s = pool.add(a.string)
                             u32(s).u16(8).u8(0).u8(ResValue.TYPE_STRING).u32(s) // raw value = the same string
                         } else {
-                            val v = a.value!!
+                            val v = checkNotNull(a.value) { "an attribute has a string or a value" }
                             u32(Chunk.NO_INDEX).u16(8).u8(0).u8(v.dataType).u32(v.data)
                         }
                     }

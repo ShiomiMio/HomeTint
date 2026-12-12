@@ -99,7 +99,7 @@ object LibraryMaker {
     }
 
     /** What an installed icon pack says about itself: its name and version (and its version code, to notice updates). */
-    data class PackInfo(val name: String, val version: String, val versionCode: Long) {
+    private data class PackInfo(val name: String, val version: String, val versionCode: Long) {
         companion object {
             fun of(ctx: Context, pkg: String): PackInfo? = runCatching {
                 val pm = ctx.packageManager

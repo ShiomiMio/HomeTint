@@ -91,7 +91,7 @@ object HwtThemes {
      * Whether this phone runs EMUI, HarmonyOS or MagicOS, whose theme app applies these themes: a version in the
      * system's properties, that theme app, or a Huawei or Honor phone. (Read once.)
      */
-    fun detected(ctx: Context): Boolean = detectedOnce ?: (SYSTEM_PROPS.any { !systemProperty(it).isNullOrBlank() } || hasThemeApp(ctx) ||
+    private fun detected(ctx: Context): Boolean = detectedOnce ?: (SYSTEM_PROPS.any { !systemProperty(it).isNullOrBlank() } || hasThemeApp(ctx) ||
         brand("HUAWEI") || brand("HONOR")).also { detectedOnce = it }
 
     // android.os.SystemProperties has no public API; a missing class or method only means "not set" (runCatching).

@@ -115,7 +115,7 @@ class CommunityLibraryActivity : ComposeActivity() {
         const val EXTRA_SOURCE = "source"
         const val EXTRA_ID = "id"
         const val EXTRA_NAME = "name"
-        const val EXTRA_COMPOSE = "compose"
+        private const val EXTRA_COMPOSE = "compose"
 
         /** Library [id] at [source] (the current source when null); [compose]: the rating dialog opens at once. */
         fun open(ctx: Context, id: String, source: String? = null, name: String? = null, compose: Boolean = false) =
@@ -130,7 +130,7 @@ class ReviewListActivity : ComposeActivity() {
     override fun Content() = CommunityFeature.Page(this) { ReviewListScreen(ActivityNav(this), intent.getBooleanExtra(EXTRA_RECEIVED, true)) }
 
     companion object {
-        const val EXTRA_RECEIVED = "received"
+        private const val EXTRA_RECEIVED = "received"
         fun open(ctx: Context, received: Boolean) = ctx.startActivity(Intent(ctx, ReviewListActivity::class.java).putExtra(EXTRA_RECEIVED, received))
     }
 }
@@ -143,7 +143,7 @@ private fun date(ms: Long) = java.text.DateFormat.getDateInstance(java.text.Date
  * (report, answer…) in a menu at the end.
  */
 @Composable
-internal fun ReviewItem(
+private fun ReviewItem(
     r: Community.Review, source: String, shapes: ListItemShapes, library: String? = null,
     actions: List<Triple<Int, Int, () -> Unit>> = emptyList(), onClick: (() -> Unit)? = null,
 ) {
@@ -232,7 +232,7 @@ internal fun ActionsMenu(actions: List<Triple<Int, Int, () -> Unit>>, enabled: B
  * switch). Only its buttons close it once something is typed.
  */
 @Composable
-internal fun ReviewDialog(
+private fun ReviewDialog(
     name: String, initial: Community.Review?, maxLength: Int, maxLines: Int,
     onDismiss: () -> Unit, onPost: (up: Boolean, text: String, anonymous: Boolean) -> Unit,
 ) {
@@ -396,7 +396,7 @@ private class ReviewActions(
  * catalog lists it (read off the main thread first).
  */
 @Composable
-fun CommunityLibraryScreen(nav: Nav, sourceArg: String?, id: String, name: String?, composeFirst: Boolean) {
+private fun CommunityLibraryScreen(nav: Nav, sourceArg: String?, id: String, name: String?, composeFirst: Boolean) {
     val ctx = LocalContext.current
     if (!Community.isId(id)) {
         LaunchedEffect(Unit) { nav.back?.invoke() }
@@ -604,7 +604,7 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
 }
 
 @Composable
-fun ReviewListScreen(nav: Nav, received: Boolean) {
+private fun ReviewListScreen(nav: Nav, received: Boolean) {
     val ctx = LocalContext.current
     val res = LocalResources.current
     val source = remember { Community.current(ctx) }
@@ -710,7 +710,7 @@ fun RatingLabel(up: Int, down: Int) {
 
 /** [level]'s words. */
 @Composable
-fun ratingLevelText(level: RatingLevel): String =
+private fun ratingLevelText(level: RatingLevel): String =
     stringResource(when (level) {
         RatingLevel.OVERWHELMINGLY_POSITIVE -> R.string.rating_level_overwhelmingly_positive
         RatingLevel.VERY_POSITIVE -> R.string.rating_level_very_positive

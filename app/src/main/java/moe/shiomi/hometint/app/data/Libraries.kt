@@ -331,20 +331,17 @@ object Libraries {
         Store.keepFilesForUndo()
         Store.writeLibrary(id, made.icons)
         Store.writePackExtras(id, made.extras)
-        var ref: LibraryRef? = null
-        var undo: UpdateUndo? = null
+        var done: Pair<LibraryRef, UpdateUndo>? = null
         Store.update { c ->
             val old = c.libraries.firstOrNull { it.id == id } ?: return@update c
             val r = merged(old, made.entry(id, old), made.zip, made.edited)
             val m = remap(c, id, oldIcons, made.icons)
-            ref = r
-            undo = UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras)
+            done = r to UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras)
             m.copy(libraries = c.libraries.map { if (it.id == id) r else it })
         }
         // The icons changed even when the entry didn't: previews and the launcher read them again.
         Store.touched()
-        val result = ref ?: throw IllegalStateException("library removed")
-        return result to undo!!
+        return done ?: throw IllegalStateException("library removed")
     }
 
     private fun <V> diff(before: Map<String, V>, after: Map<String, V>): Map<String, Pair<V?, V?>> =
@@ -360,9 +357,9 @@ object Libraries {
         Store.update { c ->
             if (c.libraries.none { it.id == u.lib.id }) return@update c
             val rules = LinkedHashMap(c.rules)
-            for ((k, v) in u.rules) if (rules[k] == v.second) { if (v.first == null) rules.remove(k) else rules[k] = v.first!! }
+            for ((k, v) in u.rules) if (rules[k] == v.second) { val before = v.first; if (before == null) rules.remove(k) else rules[k] = before }
             val colors = LinkedHashMap(c.colorRules)
-            for ((k, v) in u.colorRules) if (colors[k] == v.second) { if (v.first == null) colors.remove(k) else colors[k] = v.first!! }
+            for ((k, v) in u.colorRules) if (colors[k] == v.second) { val before = v.first; if (before == null) colors.remove(k) else colors[k] = before }
             c.copy(libraries = c.libraries.map { if (it.id == u.lib.id) u.lib else it }, rules = rules, colorRules = colors)
         }
         Store.touched()
@@ -650,7 +647,7 @@ object Libraries {
     }
 
     /** What [scan] has of an icon pack. */
-    internal fun zipExtras(scan: LibraryZip.Scan) = ZipExtras(
+    private fun zipExtras(scan: LibraryZip.Scan) = ZipExtras(
         LibraryZip.calendars(scan).take(PackExtras.MAX_CALENDARS), LibraryZip.fallback(scan), scan.info.fallbackScale, scan.entryPoints,
         LibraryZip.calendars(scan, mono = true).take(PackExtras.MAX_CALENDARS),
         LibraryZip.categories(scan).take(PackExtras.MAX_CATEGORIES),
@@ -1013,9 +1010,9 @@ object Libraries {
         for ((t, c) in extras.clocks) for ((layers, name) in listOf(c.layers to "clock_", c.monoLayers to "clock_mono_")) {
             val fs = layers.mapNotNull { file(it.file) }
             if (fs.size != layers.size) continue
-            val paths = fs.indices.map { LibraryZip.appExtraPath(t, "$name${it + 1}.png") }
-            if (paths.any { it == null }) continue
-            fs.forEachIndexed { i, f -> out += paths[i]!! to f }
+            val paths = fs.indices.mapNotNull { LibraryZip.appExtraPath(t, "$name${it + 1}.png") }
+            if (paths.size != fs.size) continue
+            fs.forEachIndexed { i, f -> out += paths[i] to f }
         }
         for ((t, id) in extras.dateBackgrounds) {
             val p = LibraryZip.appExtraPath(t, "calendar_background.png") ?: continue

@@ -52,12 +52,12 @@ internal object IconPackBuild {
         "com.dlto.atom.launcher.THEME",
     )
 
-    internal val MONET_CATEGORIES = listOf(
+    private val MONET_CATEGORIES = listOf(
         "org.icontheme.CHANGES_WITH_MATERIAL_YOU_COLORS", "org.icontheme.CHANGES_WITH_DARK_MODE", "org.icontheme.FALLBACK_TO_THEMED_ICON",
     )
 
     /** What Lawnchair lists themed-icon sources by (Lawnicons' filter). */
-    internal const val THEMED_ICON_ACTION = "app.lawnchair.icons.THEMED_ICON"
+    private const val THEMED_ICON_ACTION = "app.lawnchair.icons.THEMED_ICON"
 
     /** About how large a payment code kept as text is drawn for a pack (px a side, quiet zone included). */
     private const val QR_PNG_SIDE = 512
@@ -91,7 +91,7 @@ internal object IconPackBuild {
     )
 
     /** The themed-icon map's resource name (res/xml), as launchers look it up. */
-    internal const val GRAYSCALE_MAP = "grayscale_icon_map"
+    private const val GRAYSCALE_MAP = "grayscale_icon_map"
 
     /**
      * What a pack's Android project (IconPackProject) takes from its build: the pack's own files as source, by their
@@ -615,7 +615,7 @@ internal object IconPackBuild {
             val own = (ctx.packageManager.getApplicationIcon(ctx.packageName) as? AdaptiveIconDrawable)?.let {
                 (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) it.monochrome else null) ?: it.foreground
             }
-            own?.let { themed("icon", Glyphs.render(it)) } ?: themed("icon", Glyphs.render(ctx.getDrawable(R.drawable.ic_grid_view)!!))
+            own?.let { themed("icon", Glyphs.render(it)) } ?: themed("icon", Glyphs.render(ctx.resources.getDrawable(R.drawable.ic_grid_view, ctx.theme)))
         }
 
         // The name as the user gave it, the number of icons, and what the pack's page shows (the template says the
@@ -930,7 +930,7 @@ internal object IconPackBuild {
      * level is hours since that time × 60 + the minute (a turn in 720), the minute hand's the hour × 60 + minutes since that
      * time (a turn in 60), the second hand's seconds since that time × 10 (a turn in 600). Null: it doesn't turn.
      */
-    internal fun clockTurn(role: LibraryZip.ClockRole, minute: Int): Pair<Float, Float>? = when (role) {
+    private fun clockTurn(role: LibraryZip.ClockRole, minute: Int): Pair<Float, Float>? = when (role) {
         LibraryZip.ClockRole.HOUR -> (-minute / 2f).let { it to it + 5000f }
         LibraryZip.ClockRole.MINUTE -> 0f to 60000f
         LibraryZip.ClockRole.SECOND -> 0f to 6000f
@@ -1074,7 +1074,7 @@ internal object IconPackBuild {
         val res = "app/src/main/res-pack/"
         val added = table.added()
         for (a in added) if (a.isFile) {
-            val path = a.string!!
+            val path = a.string ?: continue
             val dir = path.removePrefix("res/").substringBefore('/')
             project.files[res + dir + "/" + a.name + "." + path.substringAfterLast('.')] =
                 docs[path]?.toText(names)?.toByteArray() ?: files.getValue(path)

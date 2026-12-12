@@ -97,7 +97,7 @@ fun searchBarColors(state: SearchBarState): Pair<AppBarWithSearchColors, SearchB
  * the tooltip below it as at the top of the window (m3 Tooltips › Placement).
  */
 @Composable
-fun SearchFieldButton(icon: Int, label: String, onClick: () -> Unit) {
+private fun SearchFieldButton(icon: Int, label: String, onClick: () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },

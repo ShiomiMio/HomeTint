@@ -61,7 +61,7 @@ class LibraryChangesActivity : ComposeActivity() {
 
     companion object {
         const val EXTRA_LIBRARY = "library"
-        const val EXTRA_AT = "at"
+        private const val EXTRA_AT = "at"
         const val EXTRA_SOURCE = "source"
         const val EXTRA_OWNER = "owner"
 

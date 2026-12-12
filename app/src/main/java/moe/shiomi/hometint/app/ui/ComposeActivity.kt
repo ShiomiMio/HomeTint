@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
  * mouse use, adaptive app quality). Only consumed while a search page of that activity listens (pages left open
  * behind it, or in another window, don't open theirs).
  */
-val LocalSearchRequests = staticCompositionLocalOf { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+private val LocalSearchRequests = staticCompositionLocalOf { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
 /** Opens [state] on Ctrl+F. */
 @Composable
@@ -42,7 +42,7 @@ fun SearchShortcutEffect(state: SearchBarState) {
 /** Every screen: edge-to-edge, Material 3 Expressive theme. */
 abstract class ComposeActivity : ComponentActivity() {
     /** Bumped on every resume, so screens can re-read state that changed elsewhere. */
-    val resumes = androidx.compose.runtime.mutableIntStateOf(0)
+    private val resumes = androidx.compose.runtime.mutableIntStateOf(0)
 
     /** The page a list opens here (its row shows as selected beside it, see [Embedding]); null for stacked pages. */
     protected open val dest: Dest? get() = null
@@ -119,7 +119,7 @@ abstract class ComposeActivity : ComponentActivity() {
 }
 
 /** The activity's snackbar hosts (see ComposeActivity.dispatchKeyEvent). */
-val LocalSnackbars = staticCompositionLocalOf<MutableList<SnackbarHostState>> { mutableListOf() }
+private val LocalSnackbars = staticCompositionLocalOf<MutableList<SnackbarHostState>> { mutableListOf() }
 
 /** Registers [host] for Ctrl+Z while it is on screen. */
 @Composable

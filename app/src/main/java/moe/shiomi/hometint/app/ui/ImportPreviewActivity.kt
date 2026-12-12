@@ -104,10 +104,10 @@ class ImportPreviewActivity : ComposeActivity() {
     companion object {
         private const val KEY_TOKEN = "inspection"
         const val EXTRA_NAME = "name"
-        const val EXTRA_COMMUNITY = "community"
+        private const val EXTRA_COMMUNITY = "community"
         const val EXTRA_OWNER = "owner"
-        const val EXTRA_OWNER_NAME = "owner_name"
-        const val EXTRA_OWNER_AVATAR = "owner_avatar"
+        private const val EXTRA_OWNER_NAME = "owner_name"
+        private const val EXTRA_OWNER_AVATAR = "owner_avatar"
 
         /**
          * [community]: the community catalog entry the zip was downloaded for; [owner] who uploaded it (a GitHub user
@@ -157,7 +157,7 @@ private object Inspections {
 }
 
 @Composable
-fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: String?, owner: String? = null, ownerName: String? = null,
+private fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: String?, owner: String? = null, ownerName: String? = null,
                         ownerAvatar: String? = null, token: String, installed: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current

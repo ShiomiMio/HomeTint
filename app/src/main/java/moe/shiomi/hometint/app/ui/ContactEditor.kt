@@ -52,7 +52,7 @@ import moe.shiomi.hometint.format.Contacts.Kind
 
 /** A kind's name: the service's own for Telegram, X and QQ; [Kind.LINK] and [Kind.TEXT] are "custom" to the user. */
 @Composable
-internal fun contactKindName(kind: Kind): String = when (kind) {
+private fun contactKindName(kind: Kind): String = when (kind) {
     Kind.TELEGRAM -> "Telegram"
     Kind.X -> "X"
     Kind.QQ -> "QQ"
@@ -71,7 +71,7 @@ internal fun contactTitle(c: Contacts.Entry): String = when {
 }
 
 /** What a tap does, as its icon: e-mail, a page opened, or the value copied. */
-internal fun contactIcon(kind: Kind): Int = when {
+private fun contactIcon(kind: Kind): Int = when {
     kind == Kind.EMAIL -> R.drawable.ic_mail
     Contacts.link(kind, "x") != null -> R.drawable.ic_link
     else -> R.drawable.ic_content_copy
