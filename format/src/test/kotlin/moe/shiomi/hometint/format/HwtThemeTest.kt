@@ -321,6 +321,12 @@ class HwtThemeTest {
         assertTrue(String(r, Charsets.UTF_8).contains("encoding=\"UTF-8\""))
         // Not a description: as it was.
         assertArrayEquals(byteArrayOf(1, 2), HwtTheme.retitled(byteArrayOf(1, 2), "T", "T"))
+        // In the charset its declaration names; text that isn't what it says it is stays as it was.
+        val gbk = "<?xml version=\"1.0\" encoding=\"GBK\"?><HwTheme><title>旧</title><author>作者</author></HwTheme>".toByteArray(charset("GBK"))
+        val g = HwtTheme.description(HwtTheme.retitled(gbk, "新", "新"))
+        assertEquals("新" to "作者", g.title to g.author)
+        val wrong = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><HwTheme><title>旧</title><author>作者</author></HwTheme>".toByteArray(charset("GBK"))
+        assertArrayEquals(wrong, HwtTheme.retitled(wrong, "新", "新"))
     }
 
     @Test

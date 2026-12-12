@@ -21,6 +21,7 @@ import moe.shiomi.hometint.app.data.PackExtras.Companion.turns
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
+import moe.shiomi.hometint.format.SystemApps
 
 /**
  * A library written as a Huawei / Honor theme ([HwtTheme]): one icon for each app it has an icon for, the colour icon
@@ -137,7 +138,9 @@ object HwtExport {
      * 11's HwThemeManagerImpl and HwResourcesImpl, as Magic Themer read them; MagicOS keeps that): Contacts, which
      * shares its package with Phone and has no icon of its own, is found by its package. So an entry point's icon goes
      * under its class name, and when nothing is for its package alone, also under the package's name: the icon of the
-     * first of its entry points without an icon of its own on this phone, else of its first one.
+     * first of its entry points without an icon of its own on this phone, else of its first one (not Phone's, which
+     * Huawei's and Honor's Contacts package has as an entry point of its own). And a system app's icon goes under the
+     * names Huawei's and Honor's themes give that kind of app too (SystemApps), when nothing else is under them.
      */
     private fun names(ctx: Context, chosen: Map<String, List<LibIcon>>): Map<String, Named> {
         val out = LinkedHashMap<String, Named>()
@@ -150,14 +153,33 @@ object HwtExport {
             if (act.isNotEmpty()) entries.getOrPut(t.substringBefore('/')) { ArrayList(2) } += act to icons
         }
         val pm = ctx.packageManager
-        for ((pkg, acts) in entries) {
+        for ((pkg, all) in entries) {
             if (pkg in out) continue
+            val acts = all.filter { (act, _) -> SystemApps.roleOf("$pkg/$act")?.key != "dialer" || SystemApps.roleOf(pkg)?.key == "dialer" }
+            if (acts.isEmpty()) continue
             val plain = acts.firstOrNull { (act, _) ->
                 runCatching {
                     pm.getActivityInfo(android.content.ComponentName(pkg, act), android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS).icon == 0
                 }.getOrDefault(false)
             }
             out[pkg] = Named((plain ?: acts.first()).second, app = false)
+        }
+        // A kind of system app: the library's icon for one under Huawei's and Honor's names for it first, then one for
+        // an app on this phone, then any (an app's own before an entry point's).
+        val byRole = HashMap<SystemApps.Role, MutableList<Pair<String, List<LibIcon>>>>()
+        for ((target, icons) in chosen) {
+            val t = Safe.target(target) ?: continue
+            SystemApps.roleOf(t)?.let { byRole.getOrPut(it) { ArrayList(2) } += t to icons }
+        }
+        fun installed(pkg: String) = runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+        for (r in SystemApps.ROLES) {
+            if (r.theme.all { it in out }) continue
+            val icons = byRole[r]?.minByOrNull { (t, _) ->
+                val pkg = t.substringBefore('/')
+                val rank = if (pkg in r.theme || t.substringAfter('/', "") in r.theme) 0 else if (installed(pkg)) 2 else 4
+                rank + if ('/' in t) 1 else 0
+            }?.second ?: continue
+            for (n in r.theme) if (n !in out) out[n] = Named(icons, app = false)
         }
         return out
     }
@@ -173,20 +195,25 @@ object HwtExport {
     private fun putExtras(ctx: Context, x: PackExtras, put: (String, ByteArray) -> Boolean) {
         x.fallback?.let { putFallback(it, put) }
         val clocks = HashSet<String>()
-        for ((target, clock) in x.clocks) {
-            val pkg = target.substringBefore('/')
-            if (pkg !in clocks && putClock(pkg, clock, put)) clocks += pkg
+        for ((target, clock) in x.clocks.entries.sortedBy { SystemApps.roleOfThemeName(it.key.substringBefore('/')) == null }) {
+            for (pkg in alsoAs(target)) if (pkg !in clocks && putClock(pkg, clock, put)) clocks += pkg
         }
         val calendars = HashSet<String>()
-        for ((target, file) in x.dateBackgrounds) {
-            val pkg = target.substringBefore('/')
-            if (pkg in calendars) continue
-            colorFile(file)?.let { if (put("$DYNAMIC/$pkg/calendar_background.png", it)) calendars += pkg }
+        for ((target, file) in x.dateBackgrounds.entries.sortedBy { SystemApps.roleOfThemeName(it.key.substringBefore('/')) == null }) {
+            val png = colorFile(file) ?: continue
+            for (pkg in alsoAs(target)) if (pkg !in calendars && put("$DYNAMIC/$pkg/calendar_background.png", png)) calendars += pkg
         }
         for ((keyword, files) in x.special) {
             if (!LibraryZip.SPECIAL.matches(keyword)) continue
             files.sortedBy { !Config.isColorId(it) }.firstNotNullOfOrNull { f -> picture(ctx, f) }?.let { put("$keyword.png", it) }
         }
+    }
+
+    /** [target]'s package, then the packages Huawei's and Honor's themes give that kind of system app (SystemApps). */
+    private fun alsoAs(target: String): List<String> {
+        val pkg = target.substringBefore('/')
+        val role = SystemApps.roleOf(target) ?: return listOf(pkg)
+        return (listOf(pkg) + role.theme.filter { Safe.target(it) == it && !it.endsWith("Activity") }).distinct()
     }
 
     /**

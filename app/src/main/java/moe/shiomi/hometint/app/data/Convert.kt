@@ -135,34 +135,59 @@ object Convert {
         s?.file?.delete()
     }
 
+    /** Writing to a document failed; [doc] is that document as it is now (to remove, written to: [writeDocument]). */
+    class DocumentException(val doc: Uri, cause: Throwable) : IOException(cause)
+
+    /**
+     * Finished file [from] written to document [uri] (one the user chose to save to). A theme in a folder on the phone's
+     * storage is set aside under a name no theme app reads (".<name>.part", which the theme folder's listing keeps
+     * meanwhile: HwtThemes.whileSaving) while it is written, and given its name back once it is complete: a theme app
+     * that read the document while it was still empty (as soon as it was made) and kept what it found would not list it
+     * (found with Honor's theme app, which listed themes moved into its folder at once and ones saved there only after
+     * it was restarted). Throws [DocumentException] when it can't be written or given its name back.
+     */
+    @WorkerThread
+    fun writeDocument(ctx: Context, uri: Uri, from: File) {
+        val cr = ctx.contentResolver
+        fun write(doc: Uri) {
+            try {
+                val o = cr.openOutputStream(doc, "wt") ?: throw IOException("no stream")
+                o.use { from.inputStream().use { i -> i.copyTo(o, 64 * 1024) } }
+            } catch (t: Throwable) {
+                throw t as? DocumentException ?: DocumentException(doc, t)
+            }
+        }
+        val name = runCatching {
+            cr.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
+                if (c.moveToFirst() && c.getInt(1) and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0) c.getString(0) else null
+            }
+        }.getOrNull()?.takeIf { uri.authority == EXTERNAL_STORAGE && HwtThemes.isThemeFile(it) }
+        if (name == null) return write(uri)
+        HwtThemes.whileSaving {
+            // (A renamed document has another id: the old Uri is no longer it.)
+            val aside = runCatching { DocumentsContract.renameDocument(cr, uri, ".$name.part") }.getOrNull()
+            if (aside == null) {
+                write(uri)
+            } else {
+                try {
+                    write(aside)
+                } catch (t: DocumentException) {
+                    throw DocumentException(runCatching { DocumentsContract.renameDocument(cr, aside, name) }.getOrNull() ?: aside, t.cause ?: t)
+                }
+                val done = runCatching { DocumentsContract.renameDocument(cr, aside, name) }
+                if (done.getOrNull() == null) throw DocumentException(aside, done.exceptionOrNull() ?: IOException("not renamed"))
+            }
+        }
+    }
+
+    /** The phone's storage as the file picker shows it (where theme folders are). */
+    private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
+
     /**
      * Deletes document [uri] when nothing is in it (one the file picker just made); an existing file chosen to be
      * written over stays.
      */
     @WorkerThread
-    /**
-     * Finished file [from] written to document [uri] (one the user chose to save to), which is returned as it is
-     * afterwards. Where the folder can rename it, it is set aside under a name no theme app reads (".<name>.part")
-     * while it is written and given its name back once it is complete: a theme app that read the document while it
-     * was still empty (as soon as it was made) and kept what it found would not list it (found with Honor's theme app,
-     * which listed themes moved into its folder at once and ones saved there only after it was restarted). Throws
-     * when it can't be written; the document is then removed by the caller.
-     */
-    fun writeDocument(ctx: Context, uri: Uri, from: File): Uri {
-        val cr = ctx.contentResolver
-        val name = runCatching {
-            cr.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
-                if (c.moveToFirst() && c.getInt(1) and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0) c.getString(0) else null
-            }
-        }.getOrNull()
-        val aside = name?.let { runCatching { DocumentsContract.renameDocument(cr, uri, ".$it.part") }.getOrNull() }
-        val doc = aside ?: uri
-        val o = cr.openOutputStream(doc, "wt") ?: throw IOException("no stream")
-        o.use { from.inputStream().use { i -> i.copyTo(o, 64 * 1024) } }
-        if (aside == null) return uri
-        return runCatching { DocumentsContract.renameDocument(cr, aside, name) }.getOrNull() ?: aside
-    }
-
     fun deleteIfEmpty(ctx: Context, uri: Uri) {
         val size = runCatching {
             ctx.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
@@ -226,7 +251,8 @@ object Convert {
                 icons
             }.onFailure { Log.w("HomeTint", "conversion failed", it) }
             if (r.isFailure) {
-                if (wrote) runCatching { DocumentsContract.deleteDocument(app.contentResolver, out) } else deleteIfEmpty(app, out)
+                val doc = (r.exceptionOrNull() as? DocumentException)?.doc ?: out
+                if (wrote) runCatching { DocumentsContract.deleteDocument(app.contentResolver, doc) } else deleteIfEmpty(app, out)
             }
             s.file.delete()
             main.post {

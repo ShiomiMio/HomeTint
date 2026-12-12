@@ -468,7 +468,14 @@ part of a library becomes:
   its own, else `<package>.png`: Contacts, which shares its package with Phone, is found by its package. So when
   nothing in the library is for an entry point's package, its icon is also written as `<package>.png`: that of the
   first of the package's entry points without an icon of its own on the phone that writes the theme, else of the
-  first.
+  first (not Phone's, which shares the package with Contacts).
+- A system app's icon is also written under the names Huawei's and Honor's themes give that kind of app (Contacts,
+  Phone, Messages, Camera, Gallery, Calendar, Clock, Calculator, Files and so on) when nothing in the library is under
+  them: a Google Contacts icon also becomes `com.android.contacts.png`, `com.huawei.contacts.png` and
+  `com.hihonor.contacts.png`, a Phone icon `com.android.contacts.activities.DialtactsActivity.png`; clocks and calendar
+  backgrounds go under those packages too. Reading a theme, the same picture under several of those names, or a
+  package's picture that is the same as one of its entry points', is one icon; the icon of a Huawei or Honor system app
+  that is not on the phone goes to the phone's app of that kind, when that has none.
 - A theme HomeTint writes gives `12` as its version in description.xml (the theme engine's version, as in the themes
   Honor's theme app lists), not the library's, and no screen. Its title is none of the titles of the themes in the
   themes folder HomeTint was given, as the theme app passes over a theme whose title it lists already; a theme written

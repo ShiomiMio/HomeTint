@@ -43,6 +43,7 @@ import moe.shiomi.hometint.format.ImageHeader
 import moe.shiomi.hometint.format.LibraryInfo
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
+import moe.shiomi.hometint.format.SystemApps
 import org.json.JSONObject
 
 /**
@@ -595,10 +596,17 @@ object Libraries {
     private fun convertTheme(file: File, out: File, activities: Map<String, List<String>>) {
         val byClass = HashMap<String, String?>()
         for ((pkg, list) in activities) for (cls in list.toSet()) byClass[cls] = if (cls in byClass) null else "$pkg/$cls"
+        // Huawei's and Honor's Phone ("com.android.contacts.activities.DialtactsActivity"): this phone's Phone where it is
+        // an entry point of the Contacts package under another class name (ColorOS, MIUI).
+        val dialer = SystemApps.ROLES.first { it.key == "contacts" }.apps.firstNotNullOfOrNull { pkg ->
+            activities[pkg]?.firstOrNull { SystemApps.roleOf("$pkg/$it")?.key == "dialer" }?.let { "$pkg/$it" }
+        }
         try {
             LibraryZip.open(file).use { z ->
                 out.outputStream().use { o ->
-                    HwtTheme.toLibrary(z, o, MAX_TOTAL_BYTES, { stem -> if (stem in activities) stem else byClass[stem] }, HwtPictures)
+                    HwtTheme.toLibrary(z, o, MAX_TOTAL_BYTES, { stem ->
+                        if (stem in activities) stem else byClass[stem] ?: dialer?.takeIf { stem == SystemApps.DIALER_CLASS }
+                    }, HwtPictures)
                 }
             }
         } catch (_: HwtTheme.TooLargeException) {

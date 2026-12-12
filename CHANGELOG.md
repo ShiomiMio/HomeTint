@@ -8,8 +8,12 @@
   entry point). A theme now gives the theme engine's version (12) and no screen size, is written with each file's
   size where theme apps read it, takes a title no other theme in the themes folder has (a theme written over the one
   a library came from gets the library's name), and is saved as .hnt on an Honor phone. A theme saved to a folder
-  you pick is written under a hidden name and renamed once complete, so the theme app doesn't take it for an empty
-  file.
+  you pick on the phone's storage is written under a hidden name and renamed once complete, so the theme app doesn't
+  take it for an empty file; a save that fails leaves nothing behind.
+- Huawei/Honor themes: a system app's icon also goes under the names Huawei's and Honor's themes give that kind of app
+  (Contacts, Phone, Messages, Camera, Gallery, Calendar, Clock and so on), so a library made on another phone themes
+  the Huawei or Honor app too; clocks and calendar backgrounds as well. Reading a theme takes those copies as one icon
+  and gives a Huawei or Honor system app's icon to this phone's app of that kind when it has none.
 
 ## 1.0.4 (2026-12-06)
 

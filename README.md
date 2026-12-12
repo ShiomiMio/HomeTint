@@ -176,6 +176,17 @@ or the environment variables `HOMETINT_STORE_FILE`, `HOMETINT_STORE_PASSWORD`, `
 - `format/`: the library format, shared by the app, the community server (`server/`) and the library tools
   (`libtools/`), so all three read a library the same way.
 
+## Acknowledgements
+
+HomeTint builds on the work and documentation of these projects:
+
+- [LSPosed](https://github.com/LSPosed/LSPosed) and [libxposed](https://github.com/libxposed): the framework the LSPosed edition runs on.
+- [material-color-utilities](https://github.com/material-foundation/material-color-utilities): the colours Monet icons are drawn in.
+- [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher), [Nova Launcher](https://novalauncher.com), [Lawnchair](https://github.com/LawnchairLauncher/lawnchair), [Kvaesitso](https://github.com/MM2-0/Kvaesitso) and [CandyBar](https://github.com/zixpo/candybar): the icon pack conventions HomeTint reads and writes.
+- [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) and [Arcticons](https://github.com/Arcticons-Team/Arcticons): open icon sets whose licences HomeTint shows when it makes a library from them.
+- [Magic Themer](https://github.com/tzii/magic-themer): its research on Honor MagicOS themes (how the launcher names icons, the description, titles and archive layout the theme app accepts).
+- [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) and [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x): the names Huawei and Honor themes give system apps' icons.
+
 ## Support
 
 Ethereum and other EVM chains: `0x065DD4B7409FCFC466373ed2E3b693a6262d0D0E`

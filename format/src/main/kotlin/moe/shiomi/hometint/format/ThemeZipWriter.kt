@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Calendar
+import java.util.GregorianCalendar
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
@@ -30,7 +31,8 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
     private val dosDate: Int
 
     init {
-        val c = Calendar.getInstance().apply { timeInMillis = time }
+        // (Gregorian whatever the locale: a zip's dates are.)
+        val c = GregorianCalendar().apply { timeInMillis = time }
         val year = c.get(Calendar.YEAR).coerceIn(1980, 2107)
         dosDate = ((year - 1980) shl 9) or ((c.get(Calendar.MONTH) + 1) shl 5) or c.get(Calendar.DAY_OF_MONTH)
         dosTime = (c.get(Calendar.HOUR_OF_DAY) shl 11) or (c.get(Calendar.MINUTE) shl 5) or (c.get(Calendar.SECOND) / 2)
@@ -102,12 +104,15 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
 
     override fun close() {
         if (closed) return
-        val start = out.count
-        central.writeTo(out)
-        if (start > MAX) throw HwtTheme.TooLargeException()
         closed = true
-        out.write(Le().i32(0x06054b50).i16(0).i16(0).i16(entries).i16(entries).i32(central.size().toLong()).i32(start).i16(0).bytes())
-        out.close()
+        try {
+            val start = out.count
+            if (start > MAX) throw HwtTheme.TooLargeException()
+            central.writeTo(out)
+            out.write(Le().i32(0x06054b50).i16(0).i16(0).i16(entries).i16(entries).i32(central.size().toLong()).i32(start).i16(0).bytes())
+        } finally {
+            out.close()
+        }
     }
 
     companion object {

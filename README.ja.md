@@ -125,6 +125,17 @@ UI のテキスト：言語ごとに `tools/i18n/<言語>.json` の 1 ファイ�
 - `app/`：設定アプリ。設定はアプリ内に保存され、LSPosed のリモート設定とリモートファイルでランチャーに渡されます。
 - `format/`：ライブラリのフォーマット。アプリ、コミュニティサーバー（`server/`）、ライブラリツール（`libtools/`）で共有しているので、3 つともライブラリを同じように読み取ります。
 
+## 謝辞
+
+HomeTint は、次のプロジェクトの成果とドキュメントを参考にし、または利用しています。
+
+- [LSPosed](https://github.com/LSPosed/LSPosed) と [libxposed](https://github.com/libxposed)：LSPosed 版が動作するフレームワーク。
+- [material-color-utilities](https://github.com/material-foundation/material-color-utilities)：Monet アイコンの配色。
+- [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher)、[Nova Launcher](https://novalauncher.com)、[Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Kvaesitso](https://github.com/MM2-0/Kvaesitso)、[CandyBar](https://github.com/zixpo/candybar)：HomeTint がアイコンパックの読み書きで従う慣例。
+- [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) と [Arcticons](https://github.com/Arcticons-Team/Arcticons)：オープンソースのアイコンセット。HomeTint はこれらからアイコンライブラリを作るとき、そのライセンスを表示します。
+- [Magic Themer](https://github.com/tzii/magic-themer)：Honor MagicOS のテーマに関する調査（ランチャーがアイコンを名前で探す方法、テーマアプリが受け付ける説明ファイル・タイトル・アーカイブ構成）。
+- [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) と [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x)：Huawei と Honor のテーマでシステムアプリのアイコンに使われるファイル名。
+
 ## 開発を支援
 
 Ethereum などの EVM チェーン：`0x065DD4B7409FCFC466373ed2E3b693a6262d0D0E`

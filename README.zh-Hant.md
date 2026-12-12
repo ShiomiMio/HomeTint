@@ -127,6 +127,17 @@ LSPosed 版也在 LSPosed 模組儲存庫中（`moe.shiomi.hometint`）。安裝
 - `app/`：設定應用程式。設定保存在應用程式內，透過 LSPosed 的遠端偏好設定和遠端檔案發布給桌面。
 - `format/`：圖示庫格式，由應用程式、社群伺服器（`server/`）和圖示庫工具（`libtools/`）共用，三者讀取圖示庫的方式完全一致。
 
+## 致謝
+
+HomeTint 的開發參考或使用了以下專案的成果和文件：
+
+- [LSPosed](https://github.com/LSPosed/LSPosed) 和 [libxposed](https://github.com/libxposed)：LSPosed 版執行所依賴的框架。
+- [material-color-utilities](https://github.com/material-foundation/material-color-utilities)：Monet 圖示的取色。
+- [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher)、[Nova Launcher](https://novalauncher.com)、[Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Kvaesitso](https://github.com/MM2-0/Kvaesitso) 和 [CandyBar](https://github.com/zixpo/candybar)：HomeTint 讀寫圖示包時遵循的慣例。
+- [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) 和 [Arcticons](https://github.com/Arcticons-Team/Arcticons)：開源圖示集，HomeTint 用它們製作圖示庫時會註明其授權條款。
+- [Magic Themer](https://github.com/tzii/magic-themer)：關於榮耀 MagicOS 主題的研究（桌面如何依名稱查找圖示，以及主題應用程式接受的描述檔、標題和壓縮檔結構）。
+- [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) 和 [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x)：華為和榮耀主題中系統應用程式圖示的檔名。
+
 ## 支持開發
 
 支付寶：

@@ -211,6 +211,19 @@ object HwtThemes {
     /** A theme is being written ([Job]): its unfinished files in the folder are not leftovers. */
     @Volatile private var writing = false
 
+    /** Themes being saved into a folder the user picked ([whileSaving]): theirs may be the theme folder. */
+    private val saving = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Runs [block] (saving a theme to a document) with unfinished files in the theme folder kept as they are. */
+    fun <T> whileSaving(block: () -> T): T {
+        saving.incrementAndGet()
+        try {
+            return block()
+        } finally {
+            saving.decrementAndGet()
+        }
+    }
+
     /**
      * HomeTint's own files in the folder: ".<name>.hwt.deleted" (set aside for an Undo), ".part" (being written),
      * ".old" (the theme a write replaces, until it is in place); the folder may have added " (1)" when the name was taken.
@@ -232,7 +245,7 @@ object HwtThemes {
         )
         // (Read before the folder: a write that starts meanwhile finds its files kept, and a record written meanwhile
         // isn't taken for a stale one.)
-        val busy = writing
+        val busy = writing || saving.get() > 0
         val records = prefs(ctx).all
         val c = runCatching { cr.query(children, columns, null, null, null) }.getOrNull() ?: return null
         c.use {
@@ -253,7 +266,7 @@ object HwtThemes {
                 out += Installed(uri, name, size, modified, description(ctx, uri, id, "$size:$modified"), record)
             }
         }
-        if (busy || writing) return sorted(ctx, out)
+        if (busy || writing || saving.get() > 0) return sorted(ctx, out)
         val names = out.mapTo(HashSet()) { it.file.lowercase() }
         val now = SystemClock.elapsedRealtime()
         for ((m, uri) in leftovers) {

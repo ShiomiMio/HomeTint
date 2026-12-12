@@ -125,6 +125,17 @@ LSPosed 版也在 LSPosed 模块仓库中（`moe.shiomi.hometint`）。安装步
 - `app/`：设置应用。配置保存在应用内，通过 LSPosed 的远程偏好和远程文件发布给桌面。
 - `format/`：图标库格式，由应用、社区服务器（`server/`）和图标库工具（`libtools/`）共用，三者读取图标库的方式完全一致。
 
+## 致谢
+
+HomeTint 的开发参考或使用了以下项目的成果和文档：
+
+- [LSPosed](https://github.com/LSPosed/LSPosed) 和 [libxposed](https://github.com/libxposed)：LSPosed 版运行所依赖的框架。
+- [material-color-utilities](https://github.com/material-foundation/material-color-utilities)：莫奈图标的取色。
+- [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher)、[Nova Launcher](https://novalauncher.com)、[Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Kvaesitso](https://github.com/MM2-0/Kvaesitso) 和 [CandyBar](https://github.com/zixpo/candybar)：HomeTint 读写图标包时遵循的约定。
+- [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) 和 [Arcticons](https://github.com/Arcticons-Team/Arcticons)：开源图标集，HomeTint 用它们制作图标库时会注明其许可协议。
+- [Magic Themer](https://github.com/tzii/magic-themer)：关于荣耀 MagicOS 主题的研究（桌面如何按名称查找图标，以及主题应用接受的描述文件、标题和压缩包结构）。
+- [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) 和 [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x)：华为和荣耀主题中系统应用图标的文件名。
+
 ## 支持开发
 
 支付宝：

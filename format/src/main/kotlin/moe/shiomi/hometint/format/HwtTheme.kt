@@ -115,6 +115,18 @@ object HwtTheme {
         return String(b, Charsets.UTF_8).removePrefix("\uFEFF")
     }
 
+    /** [b] as text in the charset its byte order mark or XML declaration says (UTF-8 if none); null if it isn't. */
+    private fun strictText(b: ByteArray): String? {
+        if (b.size >= 2 && (b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte() || b[0] == 0xFF.toByte() && b[1] == 0xFE.toByte())) return decode(b)
+        val head = String(b, 0, minOf(b.size, 256), Charsets.ISO_8859_1)
+        val declared = Regex("^(?:\uFEFF|\u00EF\u00BB\u00BF)?\\s*<\\?xml[^>]*encoding\\s*=\\s*[\"']([A-Za-z0-9._:-]+)[\"']").find(head)?.groupValues?.get(1)
+        val charset = declared?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() ?: return null } ?: Charsets.UTF_8
+        return runCatching {
+            charset.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(b)).toString().removePrefix("\uFEFF")
+        }.getOrNull()
+    }
+
     private fun unescape(s: String): String {
         val out = StringBuilder()
         var at = 0
@@ -348,21 +360,52 @@ object HwtTheme {
         val d = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == DESCRIPTION && !it.isDirectory }
             ?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_DESCRIPTION_BYTES) } }
             ?.let(::description) ?: Description()
-        // The names first: icons (pictures that can be read) and layered icons, in the module's order.
+        // The names first: icons (pictures that can be read, and what each picture is) and layered icons, in the
+        // module's order; the apps with dynamic icons.
         val flats = LinkedHashSet<String>()
         val layered = LinkedHashSet<String>()
+        val dynamic = LinkedHashSet<String>()
+        val digests = HashMap<String, String>()
         walk(zip, budget, { n ->
             layerOf(n)?.let { layered += it.first }
+            dynamicOf(n)?.let { dynamic += it.first }
             stemOf(n)?.let { it !in flats } == true
-        }) { n, bytes -> if (ImageHeader.usable(bytes.inputStream())) flats += stemOf(n)!! }
+        }) { n, bytes ->
+            if (ImageHeader.usable(bytes.inputStream())) {
+                val stem = stemOf(n)!!
+                flats += stem
+                digests[stem] = digest(bytes)
+            }
+        }
         val stems = flats + layered.filter { it !in flats }
         val all = stems.toHashSet()
+        val found = LinkedHashMap<String, String>()
+        for (stem in stems) target(stem, all, installed)?.let { found[stem] = it }
+        val copies = copies(stems, found, digests, installed)
         val targets = HashMap<String, String>()
         val used = HashSet<String>()
         for (stem in stems) {
-            val t = target(stem, all, installed) ?: continue
+            if (stem in copies) continue
+            val t = found[stem] ?: continue
             if (used.add(t)) targets[stem] = t
         }
+        // A kind of system app this phone has under another package (SystemApps): the theme's icon for one not on this
+        // phone (Huawei's and Honor's names first) goes to it, when the theme has none of its own for it.
+        val own = HashSet(used)
+        val moved = HashSet<String>()
+        for (pass in 0..1) for (stem in stems) {
+            if (stem in copies || installed(stem) != null) continue
+            val named = SystemApps.roleOfThemeName(stem)
+            if ((named != null) != (pass == 0)) continue
+            val role = named ?: found[stem]?.takeIf { '/' !in it }?.let(SystemApps::roleOf) ?: continue
+            if (role.key in moved) continue
+            val here = here(role, installed, own) ?: continue
+            moved += role.key
+            targets[stem]?.let(used::remove)
+            used += here
+            targets[stem] = here
+        }
+        val dynamicTargets = dynamicTargets(dynamic, installed, own)
         fun iconPath(t: String): String {
             val pkg = t.substringBefore('/')
             val act = t.substringAfter('/', "")
@@ -429,7 +472,8 @@ object HwtTheme {
                     }
                     return@walk
                 }
-                dynamicOf(n)?.let { (pkg, file) ->
+                dynamicOf(n)?.let { (named, file) ->
+                    val pkg = dynamicTargets[named] ?: return@walk
                     val role = CLOCK_PARTS[file]
                     if (role == null) LibraryZip.appExtraPath(pkg, "$CALENDAR_BACKGROUND.png")?.let { putOnce(it, bytes) }
                     else if (pkg in clocks || clocks.size < MAX_CLOCKS) {
@@ -474,12 +518,77 @@ object HwtTheme {
             if (author.isNotEmpty()) info["author"] = author
             if (d.designer.isNotEmpty()) info["designer"] = d.designer
             if (d.brief.isNotEmpty()) info["description"] = d.brief
-            if (d.version.isNotEmpty()) info["version"] = d.version
+            // (Not the theme engine's version a theme written here gives.)
+            if (d.version.isNotEmpty() && d.version != THEME_VERSION) info["version"] = d.version
             if (d.titleCn.isNotEmpty() && d.titleCn != name) info["translations"] = mapOf("zh" to mapOf("name" to d.titleCn))
             if (f != null && f.scale != 1f) info["fallback"] = mapOf("scale" to f.scale.toString().toDouble())
             putOnce(LibraryZip.INFO, Json.write(info).toByteArray())
         }
-        return Converted(written.size, stems.size - written.size)
+        return Converted(written.size, stems.size - written.size - copies.size)
+    }
+
+    /** A picture's SHA-256, to tell the same picture under two names. */
+    private fun digest(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /**
+     * The icons of [stems] that are copies a theme writer (HomeTint's, or a designer giving each name its icon) made of
+     * another icon for the same kind of system app (SystemApps): the same picture under a Huawei or Honor name of an app
+     * not on this phone ([found] says what each other name is for). One of them is kept when all are such names.
+     */
+    internal fun copies(stems: Collection<String>, found: Map<String, String>, digests: Map<String, String>, installed: (String) -> String?): Set<String> {
+        val out = HashSet<String>()
+        val groups = LinkedHashMap<String, MutableList<String>>()
+        for (stem in stems) {
+            val d = digests[stem] ?: continue
+            val role = SystemApps.roleOfThemeName(stem) ?: found[stem]?.let(SystemApps::roleOf) ?: continue
+            groups.getOrPut(role.key + "#" + d) { ArrayList(2) } += stem
+        }
+        fun copy(stem: String) = SystemApps.roleOfThemeName(stem) != null && installed(stem) == null
+        for (g in groups.values) {
+            if (g.size < 2) continue
+            val keep = g.filterNot(::copy).ifEmpty { listOf(g.first()) }
+            for (stem in g) if (stem !in keep) out += stem
+        }
+        return out
+    }
+
+    /**
+     * This phone's app of kind [role] that gets a theme's icon for one of that kind not on this phone: the first of
+     * [role]'s apps installed ([installed] as [toLibrary] takes it; the phone's own before Google's), unless the theme
+     * has an icon of its own for one of them ([own], the apps the theme's icons are for). Null when none.
+     */
+    private fun here(role: SystemApps.Role, installed: (String) -> String?, own: Set<String>): String? {
+        val apps = role.apps.mapNotNull { a -> installed(a)?.let(Safe::target) }
+        if (apps.isEmpty() || apps.any { a -> val pkg = a.substringBefore('/'); own.any { it == pkg || it.startsWith("$pkg/") } }) return null
+        return apps.first()
+    }
+
+    /**
+     * The app each package with dynamic icons ([named]) gives them to (null: left out), as for icons: of those for one
+     * kind of system app (SystemApps), the ones of apps on this phone; else one (not one of Huawei's or Honor's names,
+     * if any), for this phone's app of that kind when the theme has no icon of its own for that ([own], as [here] takes
+     * it).
+     */
+    internal fun dynamicTargets(named: Collection<String>, installed: (String) -> String?, own: Set<String> = emptySet()): Map<String, String?> {
+        val out = LinkedHashMap<String, String?>()
+        fun copy(pkg: String) = SystemApps.roleOfThemeName(pkg) != null && installed(pkg) == null
+        val groups = LinkedHashMap<SystemApps.Role, MutableList<String>>()
+        for (pkg in named) {
+            val role = SystemApps.roleOfThemeName(pkg) ?: SystemApps.roleOf(pkg)
+            if (role == null) out[pkg] = pkg else groups.getOrPut(role) { ArrayList(2) } += pkg
+        }
+        for ((role, g) in groups) {
+            val here = g.filter { installed(it) != null }
+            if (here.isNotEmpty()) {
+                for (pkg in g) out[pkg] = pkg.takeIf { it in here }
+                continue
+            }
+            val keep = g.firstOrNull { !copy(it) } ?: g.first()
+            val to = here(role, installed, own)?.substringBefore('/') ?: keep
+            for (pkg in g) out[pkg] = if (pkg == keep) to else null
+        }
+        return out
     }
 
     // ---- writing a theme -------------------------------------------------------------------------------------------
@@ -713,7 +822,8 @@ object HwtTheme {
      */
     internal fun retitled(bytes: ByteArray, title: String, titleCn: String): ByteArray {
         if (bytes.size > MAX_DESCRIPTION_BYTES) return bytes
-        var text = decode(bytes)
+        // (Text that can't be read in the charset it declares is left as it is, not rewritten with what was lost.)
+        var text = strictText(bytes) ?: return bytes
         if (Regex("</\\s*H[wn]Theme\\s*>", RegexOption.IGNORE_CASE).find(text) == null) return bytes
         fun x(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         var additions = ""

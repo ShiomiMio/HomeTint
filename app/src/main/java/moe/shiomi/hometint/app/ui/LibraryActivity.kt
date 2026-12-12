@@ -286,7 +286,8 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                     Convert.writeDocument(ctx, uri, temp)
                 }.onFailure {
                     Log.w("HomeTint", "theme export failed", it)
-                    if (wrote) runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+                    val doc = (it as? Convert.DocumentException)?.doc ?: uri
+                    if (wrote) runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, doc) }
                     else Convert.deleteIfEmpty(ctx, uri)
                 }.also { temp.delete() }.isSuccess
             }
