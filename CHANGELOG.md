@@ -14,6 +14,8 @@
   (Contacts, Phone, Messages, Camera, Gallery, Calendar, Clock and so on), so a library made on another phone themes
   the Huawei or Honor app too; clocks and calendar backgrounds as well. Reading a theme takes those copies as one icon
   and gives a Huawei or Honor system app's icon to this phone's app of that kind when it has none.
+- Huawei/Honor themes: reading a MagicOS theme keeps its calendar's and clock's plates, cut to the theme's icon shape
+  with the clock's dial on its plate; they were left out before.
 
 ## 1.0.4 (2026-12-06)
 

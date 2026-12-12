@@ -431,6 +431,38 @@ class HwtThemeTest {
             asked += "fallback ${backs.size} ${mask != null} ${border != null}"
             return HwtTheme.Fallback(backs, mask, border, 0.8f)
         }
+        override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray =
+            png(side = 170 + (upon?.let { 1 } ?: 0)).also { asked += "plate ${mask != null} ${upon != null}" }
+    }
+
+    @Test
+    fun magicOsPlatesAreCutToTheMask() {
+        val f = theme(listOf(
+            "dynamic_icons/com.android.calendar/calendar_background.png" to png(side = 203),
+            "dynamic_icons/com.android.calendar/ic_calendar_background.png" to png(side = 218),
+            "dynamic_icons/com.hihonor.deskclock/ic_deskclock_background.png" to png(side = 219),
+            "dynamic_icons/com.hihonor.deskclock/ic_deskclock_dial.png" to png(side = 200),
+            "dynamic_icons/com.hihonor.deskclock/ic_deskclock_hour.png" to png(side = 201),
+            // (The mask after the plates, as MagicOS's themes have it.)
+            "icon_mask.png" to png(side = 207),
+        ))
+        val (_, lib) = ZipFile(f).use { z ->
+            val out = File.createTempFile("lib", ".zip", dir)
+            out.outputStream().use { HwtTheme.toLibrary(z, it, 64L shl 20, { null }, pictures) } to out
+        }
+        assertEquals(listOf("plate true false", "plate true true", "fallback 0 true false"), pictures.asked)
+        val s = scan(lib)
+        fun bytes(path: String) = ZipFile(lib).use { z -> bytesOf(z, path) }
+        // The calendar: its plate (the launcher takes it first), not the background.
+        assertArrayEquals(png(side = 170), bytes(LibraryZip.dateBackgrounds(s).getValue("com.android.calendar").path))
+        // The clock: the dial on its plate, then the hand.
+        val clock = LibraryZip.clocks(s).single()
+        assertEquals(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR), clock.layers.map { it.first })
+        assertArrayEquals(png(side = 171), bytes(clock.layers[0].second.path))
+
+        // Without pictures: the plates left out, the calendar's background kept.
+        val (_, plain) = libraryOf(f)
+        assertArrayEquals(png(side = 203), ZipFile(plain).use { z -> bytesOf(z, "com.android.calendar/.calendar_background.png") })
     }
 
     @Test

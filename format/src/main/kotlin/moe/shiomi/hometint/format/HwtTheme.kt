@@ -285,6 +285,13 @@ object HwtTheme {
          * as a library's (§2.4, §4.5: a mask that cuts out, the icon's scale); null when nothing is left.
          */
         fun fallback(backs: List<ByteArray>, mask: ByteArray?, border: ByteArray?): Fallback?
+
+        /**
+         * A dynamic icon's plate as MagicOS's launcher draws it ([CALENDAR_PLATE], [CLOCK_PLATE]: a square it keeps of
+         * what the theme's [mask] covers), with [upon] (a clock's dial) drawn over it, all at the plate's size; without a
+         * mask, the plate as it is under [upon].
+         */
+        fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray?
     }
 
     /** A library's fallback (§2.4, §4.5): back plates, mask, picture on top (PNGs) and the app icon's [scale]. */
@@ -326,6 +333,13 @@ object HwtTheme {
     /** A calendar's background, the launcher drawing the date on it. */
     private const val CALENDAR_BACKGROUND = "calendar_background"
 
+    /**
+     * MagicOS's square plates under a calendar's date and under a clock's dial, cut to the theme's icon_mask.png by
+     * the launcher; it takes a calendar's plate before its [CALENDAR_BACKGROUND].
+     */
+    private const val CALENDAR_PLATE = "ic_calendar_background"
+    private const val CLOCK_PLATE = "ic_deskclock_background"
+
     /** A launcher keyword's icon (Honor: ":CAMERA.png"): the keyword. */
     internal fun keywordOf(name: String): String? {
         val lower = name.lowercase()
@@ -351,7 +365,8 @@ object HwtTheme {
      * Chinese title as a translation, author or else designer, the designer, version, brief), each icon as a colour icon
      * of the app [target] gives it ("<package>/icon.png", "<package>/<Activity>_icon.png"), the first for a target
      * counting, a layered icon's layers beside it (§2.7; a layered icon alone made into one by [pictures]), its dynamic
-     * icons (a clock's dial and hands as a clock that shows 12:00, §2.8 and §2.10; a calendar's background, §2.9), its
+     * icons (a clock's dial and hands as a clock that shows 12:00, §2.8 and §2.10; a calendar's background, §2.9; with
+     * [pictures], MagicOS's plates under them cut to the theme's mask), its
      * icons for launchers' keywords (§2.6, §2.10), and with [pictures] its look for apps it has no icon for (§2.4).
      * [installed] as [target] takes it; [budget] as [icons] takes it. The module is read twice (the names first, then
      * the pictures kept), so few pictures are held at a time.
@@ -416,6 +431,9 @@ object HwtTheme {
         // A layered icon without a picture of its own: its layers until both are read.
         val pending = LinkedHashMap<String, Array<ByteArray?>>()
         val clocks = LinkedHashMap<String, MutableMap<LibraryZip.ClockRole, ByteArray>>()
+        val clockPlates = LinkedHashMap<String, ByteArray>()
+        // A calendar's background and its plate (MagicOS), by the app they are for.
+        val calendars = LinkedHashMap<String, Array<ByteArray?>>()
         val special = LinkedHashMap<String, List<String>>()
         val backs = ArrayList<ByteArray>()
         var mask: ByteArray? = null
@@ -435,7 +453,9 @@ object HwtTheme {
                 stemOf(n)?.let { return@walk it in targets && it !in written }
                 // (A layered icon without a picture of its own needs [pictures] to make one: its layers are of no use without.)
                 layerOf(n)?.let { return@walk it.first in targets && (it.first in flats || pictures != null) }
-                dynamicOf(n)?.let { (_, file) -> return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND }
+                dynamicOf(n)?.let { (_, file) ->
+                    return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND || (pictures != null && (file == CALENDAR_PLATE || file == CLOCK_PLATE))
+                }
                 keywordOf(n) != null
             }) { n, bytes ->
                 // (A clock's hand is a strip as tall as the clock, narrower than any picture a library takes: it is
@@ -475,8 +495,13 @@ object HwtTheme {
                 dynamicOf(n)?.let { (named, file) ->
                     val pkg = dynamicTargets[named] ?: return@walk
                     val role = CLOCK_PARTS[file]
-                    if (role == null) LibraryZip.appExtraPath(pkg, "$CALENDAR_BACKGROUND.png")?.let { putOnce(it, bytes) }
-                    else if (pkg in clocks || clocks.size < MAX_CLOCKS) {
+                    when {
+                        file == CALENDAR_BACKGROUND -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[0] == null) it[0] = bytes }
+                        file == CALENDAR_PLATE -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[1] == null) it[1] = bytes }
+                        // (The plate is drawn with the dial once the mask is known: after the module.)
+                        file == CLOCK_PLATE -> if (pkg in clocks || clocks.size < MAX_CLOCKS) clockPlates.putIfAbsent(pkg, bytes)
+                    }
+                    if (role != null && (pkg in clocks || clocks.size < MAX_CLOCKS)) {
                         val picture = if (role == LibraryZip.ClockRole.BACKGROUND) bytes else pictures?.square(bytes)
                         picture?.let { clocks.getOrPut(pkg) { LinkedHashMap() }.putIfAbsent(role, it) }
                     }
@@ -491,8 +516,17 @@ object HwtTheme {
             }
             // A layered icon with one layer only: made of that one.
             for ((stem, layers) in pending) flat(stem, layers)
-            // Clocks: the dial, then the hands as they stand at 12:00.
+            // Calendars: the plate cut to the mask, as MagicOS's launcher takes it first; else the background.
+            for ((pkg, c) in calendars) {
+                val picture = c[1]?.let { pictures?.plate(it, mask, null) } ?: c[0] ?: continue
+                LibraryZip.appExtraPath(pkg, "$CALENDAR_BACKGROUND.png")?.let { putOnce(it, picture) }
+            }
+            // Clocks: the dial (on its plate, MagicOS), then the hands as they stand at 12:00.
             val clockData = LinkedHashMap<String, LibraryZip.Clock>()
+            for ((pkg, plate) in clockPlates) {
+                val parts = clocks[pkg] ?: continue
+                pictures?.plate(plate, mask, parts[LibraryZip.ClockRole.BACKGROUND])?.let { parts[LibraryZip.ClockRole.BACKGROUND] = it }
+            }
             for ((pkg, parts) in clocks) {
                 val roles = CLOCK_PARTS.values.filter { it in parts }
                 if (roles.none { it != LibraryZip.ClockRole.BACKGROUND }) continue

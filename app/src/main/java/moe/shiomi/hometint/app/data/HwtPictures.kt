@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
@@ -17,8 +19,8 @@ import moe.shiomi.hometint.format.HwtTheme
 
 /**
  * The pictures converting a Huawei / Honor theme into a library needs drawn (HwtTheme.toLibrary), and the same
- * conversions the other way for writing one (HwtExport): a layered icon made flat, a clock's hand on a square, and the
- * theme's look for apps without an icon as a library's fallback.
+ * conversions the other way for writing one (HwtExport): a layered icon made flat, a clock's hand on a square, MagicOS's
+ * plates under a calendar or a clock cut to the mask, and the theme's look for apps without an icon as a library's fallback.
  */
 internal object HwtPictures : HwtTheme.Pictures {
     /** Largest side a picture made here gets. */
@@ -79,6 +81,19 @@ internal object HwtPictures : HwtTheme.Pictures {
         }
         if (plates.isEmpty() && cut == null && upon == null && scale == 1f) return null
         return HwtTheme.Fallback(plates, cut, upon, scale.coerceIn(MIN_SCALE, MAX_SCALE))
+    }
+
+    override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray? {
+        val p = read(plate) ?: return null
+        val side = maxOf(p.width, p.height).coerceIn(1, MAX_SIDE)
+        val out = createBitmap(side, side)
+        val c = Canvas(out)
+        val box = RectF(0f, 0f, side.toFloat(), side.toFloat())
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        c.drawBitmap(p, null, box, paint)
+        read(mask)?.let { m -> c.drawBitmap(m, null, box, Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }) }
+        read(upon)?.let { c.drawBitmap(it, null, box, paint) }
+        return Store.png(out)
     }
 
     /** Whether nothing of [b] shows. */

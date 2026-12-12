@@ -464,6 +464,9 @@ part of a library becomes:
 - Themes have no Monet icons. They have one picture for each hand, pointing at 12 (a clock read from a theme shows
   12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. Huawei's launcher draws its fallback back plates by its own rule, so an app
   may get another of them than in an icon pack.
+- Reading a MagicOS theme, a calendar's `ic_calendar_background.png` and a clock's `ic_deskclock_background.png`
+  (squares the launcher cuts to the theme's `icon_mask.png`) are cut to that mask: the calendar's takes the place of
+  its `calendar_background.png`, which the launcher uses only without it, and the clock's dial is drawn on it.
 - Huawei's and Honor's launchers look up `<full activity class name>.png` only for an entry point that has an icon of
   its own, else `<package>.png`: Contacts, which shares its package with Phone, is found by its package. So when
   nothing in the library is for an entry point's package, its icon is also written as `<package>.png`: that of the
