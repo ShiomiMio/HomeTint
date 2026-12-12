@@ -21,6 +21,8 @@
 - [pack：最佳化並打包](#pack最佳化並打包)
 - [別名：可以用，也可以不用](#別名可以用也可以不用)
 - [unpack：解包](#unpack解包)
+- [system-apps：其他手機上的系統應用程式](#system-apps其他手機上的系統應用程式)
+- [from-theme：從華為/榮耀主題開始](#from-theme從華為榮耀主題開始)
 - [在 CI 中使用](#在-ci-中使用)
 - [檢查結果一覽](#檢查結果一覽)
 - [常見問題](#常見問題)
@@ -267,6 +269,40 @@ hometint-libtools unpack 海鹽圖示.zip
 | `--force` | 允許寫入非空的資料夾 |
 
 `unpack` 拒絕含有指向壓縮檔以外路徑的壓縮檔，所有檔案只會寫入目標資料夾。壓縮檔中的名稱不能在你的系統上用作檔案名稱（例如 Windows 上的 `a:b.png`），或者兩個名稱只有大小寫不同（`Icon.png` 和 `icon.png`，在 Windows 和 macOS 上是同一個檔案）時，它會停下並說明原因。
+
+## system-apps：其他手機上的系統應用程式
+
+```
+hometint-libtools system-apps SeaSalt
+```
+
+在手機上，應用程式按自己的套件名稱取用圖示；而聯絡人、相簿、時鐘等系統應用程式，每個品牌都有自己的套件名稱
+（`com.google.android.contacts`、`com.samsung.android.app.contacts`、`com.huawei.contacts`……）。
+對圖示庫裡有圖示的每一類系統應用程式，`system-apps` 會列出這一類中還沒有圖示的套件名稱。它認識華為、榮耀、ColorOS、
+OxygenOS、One UI、OriginOS、AOSP 和 Pixel 的套件名稱；不指定圖示庫時列出全部。
+
+| 選項 | |
+|---|---|
+| `--copy` | 把每類的資料夾複製給還沒有圖示的套件名稱（僅限資料夾）。之後 `pack` 會把這些副本寫成別名，壓縮檔幾乎不會變大 |
+| `--json` | 輸出機器可讀的格式 |
+
+Android 的聯絡人套件名稱（`com.android.contacts`）不會列出：在很多手機上它同時也是電話應用程式。
+
+## from-theme：從華為/榮耀主題開始
+
+```
+hometint-libtools from-theme Crown.hwt -o Crown.zip
+```
+
+按 HomeTint「匯入」的方式把 `.hwt` 或 `.hnt` 主題轉換成圖示庫：每個圖示作為彩色圖示（含分層），時鐘，日曆背景及其
+文字顏色，天氣圖示的各張圖片，以及主題中沒有圖示的應用程式的樣式。圖示保留主題中的套件名稱；之後可用
+`system-apps --copy` 補上其他手機的套件名稱。JDK 無法讀取 WebP：主題中的 WebP 圖片不會寫入（手機上的 HomeTint 會保留）。
+請只轉換你有權分享的主題。
+
+| 選項 | |
+|---|---|
+| `-o, --out 檔案` | 輸出的圖示庫 zip（預設：主題檔名，副檔名 `.zip`） |
+| `--force` | 覆寫已有檔案 |
 
 ## 在 CI 中使用
 

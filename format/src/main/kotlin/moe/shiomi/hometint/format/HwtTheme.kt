@@ -431,17 +431,24 @@ object HwtTheme {
         val layered = LinkedHashSet<String>()
         val dynamic = LinkedHashSet<String>()
         val digests = HashMap<String, String>()
+        // (A layered icon's layers too: one without a flat picture is the same as another when both its layers are.)
+        val layerDigests = HashMap<String, Array<String?>>()
         walk(zip, budget, { n ->
-            layerOf(n)?.let { layered += it.first }
+            val layer = layerOf(n)?.also { layered += it.first }
             dynamicOf(n)?.let { dynamic += it.first }
-            stemOf(n)?.let { it !in flats } == true
+            stemOf(n)?.let { it !in flats } == true || layer != null
         }) { n, bytes ->
-            if (ImageHeader.usable(bytes.inputStream())) {
-                val stem = stemOf(n)!!
-                flats += stem
-                digests[stem] = digest(bytes)
+            if (!ImageHeader.usable(bytes.inputStream())) return@walk
+            val layer = layerOf(n)
+            if (layer != null) {
+                layerDigests.getOrPut(layer.first) { arrayOfNulls(2) }[if (layer.second) 0 else 1] = digest(bytes)
+                return@walk
             }
+            val stem = stemOf(n)!!
+            flats += stem
+            digests[stem] = digest(bytes)
         }
+        for ((stem, l) in layerDigests) if (stem !in digests) digests[stem] = "layers:${l[0]}|${l[1]}"
         val stems = flats + layered.filter { it !in flats }
         val all = stems.toHashSet()
         val found = LinkedHashMap<String, String>()
@@ -767,10 +774,11 @@ object HwtTheme {
     class ThemeIcon(val picture: ByteArray?, val foreground: ByteArray?, val background: ByteArray?)
 
     /**
-     * What [survey] found in a theme: the icons [kept] as they are (the same as a library's), and the packages with a
-     * calendar background of their own ([calendars]).
+     * What [survey] found in a theme: the icons [kept] as they are (the same as a library's), those of them under a name
+     * Huawei's or Honor's themes give a kind of system app as the theme has them ([keptSystem], SystemApps), and the
+     * packages with a calendar background of their own ([calendars]).
      */
-    class Survey(val kept: Set<String>, val calendars: Set<String>)
+    class Survey(val kept: Set<String>, val calendars: Set<String>, val keptSystem: Map<String, ThemeIcon> = emptyMap())
 
     /** Most bytes of one icon or layer [survey] compares; a larger one is taken as changed. */
     private const val MAX_SURVEYED_BYTES = 16 shl 20
@@ -834,7 +842,7 @@ object HwtTheme {
         val tooLarge = HashSet<String>()
         val calendars = HashSet<String>()
         moduleFiles(source, budget) { name, input ->
-            dynamicOf(name)?.let { (pkg, file) -> if (file == CALENDAR_BACKGROUND) calendars += pkg }
+            dynamicOf(name)?.let { (pkg, file) -> if (file == CALENDAR_BACKGROUND || file == CALENDAR_PLATE) calendars += pkg }
             val stem = stemOf(name)
             val layer = if (stem == null) layerOf(name) else null
             val key = stem ?: layer?.first ?: return@moduleFiles
@@ -847,8 +855,15 @@ object HwtTheme {
             }
             found.getOrPut(key) { arrayOfNulls(3) }[if (stem != null) 0 else if (layer!!.second) 1 else 2] = bytes
         }
-        val kept = found.filter { (key, f) -> unchanged(key, ThemeIcon(f[0], f[1], f[2])) }.keys
-        return Survey(kept, calendars)
+        val keptSystem = HashMap<String, ThemeIcon>()
+        val kept = HashSet<String>()
+        for ((key, f) in found) {
+            val icon = ThemeIcon(f[0], f[1], f[2])
+            if (!unchanged(key, icon)) continue
+            kept += key
+            if (SystemApps.roleOfThemeName(key) != null) keptSystem[key] = icon
+        }
+        return Survey(kept, calendars, keptSystem)
     }
 
     /** Most entries a theme's top level may have (a real one has a few dozen). */
@@ -864,8 +879,8 @@ object HwtTheme {
      * "sentience/<name>/…"), which launchers would show instead. Then the icons [extra] puts are added (putting says
      * whether it went in: not for a name the module has; layers of a replaced icon among them, and the dynamic icons of
      * the apps [replaces] says). A module that is a folder ("icons/…") stays a folder; a theme without a module gets
-     * one. [titles] (title, Chinese title), when given, are the description's: Honor's theme app passes over a theme
-     * with the title of one it lists already, as the theme written over would be. [calendarText], when given, are the
+     * one when there are icons to add. [titles] (title, Chinese title), when given, are the description's: Honor's
+     * theme app passes over a theme with the title of one it lists already, as the theme written over would be. [calendarText], when given, are the
      * colours of calendars' text in Huawei's and Honor's launcher modules: those three colours set in the modules the
      * theme has (everything else in them as it was), the modules it lacks added. Every entry is written with its sizes
      * in its header (ThemeZipWriter). More than [budget] bytes read from [source] refuse it ([TooLargeException]);
@@ -908,8 +923,9 @@ object HwtTheme {
         val folder = module == null && entries.any { it.name.replace('\\', '/').startsWith("$ICONS/") }
         // Icon stems the module has (replaced or kept): an added icon of the same name is not put in.
         val present = HashSet<String>()
-        /** The icons module in a temporary file: the entries of module [from] (when there is one), then the icons added. */
-        fun moduleFile(from: ZipEntry?): File {
+        /** The icons module in a temporary file: the entries of module [from] (when there is one), then the icons added; null when it has none. */
+        fun moduleFile(from: ZipEntry?): File? {
+            var any = from != null
             val f = File.createTempFile("hwt-icons", ".zip")
             try {
                 ThemeZipWriter(FileOutputStream(f)).use { inner ->
@@ -946,6 +962,7 @@ object HwtTheme {
                         else {
                             present += stem
                             inner.put(n, png, Deflater.DEFAULT_COMPRESSION)
+                            any = true
                             if (stemOf(n) != null) added++
                             true
                         }
@@ -955,10 +972,13 @@ object HwtTheme {
                 f.delete()
                 throw t
             }
-            return f
+            if (!any) f.delete()
+            return f.takeIf { any }
         }
+        // (A theme without a module gets one only when there are icons for it: an empty module isn't nothing to a
+        // launcher.)
         fun putModule(z: ThemeZipWriter, from: ZipEntry?) {
-            val f = moduleFile(from)
+            val f = moduleFile(from) ?: return
             try {
                 f.inputStream().use { z.put(ICONS, it, Deflater.BEST_SPEED) }
             } finally {
@@ -1064,11 +1084,12 @@ object HwtTheme {
      * Launcher module [module] (a zip with [LAUNCHER_RESOURCES]) giving calendars' text [t]'s colours: those of its
      * three colours [t] has set where it has them, added before its root's end where it hasn't, everything else in it
      * as it was (resources it can't read as text too); one without the resources file gets one whose root is [root].
-     * Null when [module] can't be read as a zip.
+     * A module that gives those colours already is [module] itself. Null when [module] can't be read as a zip.
      */
     internal fun withCalendarText(module: ByteArray, t: LibraryZip.CalendarText, root: String): ByteArray? = try {
         val b = ByteArrayOutputStream()
         var found = false
+        var changed = false
         ThemeZipWriter(b).use { w ->
             ZipInputStream(Capped(module.inputStream(), MAX_LAUNCHER_MODULE_BYTES)).use { zin ->
                 var files = 0
@@ -1083,34 +1104,45 @@ object HwtTheme {
                     val bytes = LibraryZip.readLimited(zin, MAX_LAUNCHER_MODULE_BYTES.toInt()) ?: return null
                     if (e.name.replace('\\', '/') == LAUNCHER_RESOURCES && !found) {
                         found = true
-                        w.put(e.name, recoloured(bytes, t) ?: bytes, Deflater.DEFAULT_COMPRESSION)
+                        val r = recoloured(bytes, t) ?: bytes
+                        if (r !== bytes) changed = true
+                        w.put(e.name, r, Deflater.DEFAULT_COMPRESSION)
                     } else w.put(e.name, bytes, Deflater.DEFAULT_COMPRESSION)
                 }
             }
-            if (!found) w.put(LAUNCHER_RESOURCES, launcherResources(t, root), Deflater.DEFAULT_COMPRESSION)
+            if (!found) w.put(LAUNCHER_RESOURCES, launcherResources(t, root), Deflater.DEFAULT_COMPRESSION).also { changed = true }
         }
-        b.toByteArray()
+        // (A module that gives those colours already stays as it is.)
+        if (changed) b.toByteArray() else module
     } catch (x: TooLargeException) {
         null
     } catch (x: java.io.IOException) {
         null
     }
 
-    /** Resources [bytes] with calendars' text in [t]'s colours (see [withCalendarText]); null when it can't be read as text. */
+    /**
+     * Resources [bytes] with calendars' text in [t]'s colours (see [withCalendarText]): [bytes] itself when they give
+     * those already (however written); null when they can't be read as text.
+     */
     internal fun recoloured(bytes: ByteArray, t: LibraryZip.CalendarText): ByteArray? {
         if (bytes.size > MAX_DESCRIPTION_BYTES) return null
         var text = strictText(bytes) ?: return null
         val rootEnd = Regex("</\\s*[A-Za-z][\\w.:-]*\\s*>\\s*$")
         if (rootEnd.find(text) == null) return null
         var additions = ""
+        var changed = false
         for ((name, color) in listOf("calendar_dynamic" to t.weekday, "calendar_dynamic_date" to t.date, "calendar_dynamic_shadow" to t.shadow)) {
             color ?: continue
             val value = LibraryZip.colorText(color)
-            val r = Regex("(<color\\s+name\\s*=\\s*[\"']$name[\"']\\s*>)\\s*[^<]*?\\s*(</color\\s*>)")
+            val r = Regex("(<color\\s+name\\s*=\\s*[\"']$name[\"']\\s*>)\\s*([^<]*?)\\s*(</color\\s*>)")
             val m = r.find(text)
+            // (A colour the theme says already, however written, stays as it is written.)
+            if (m != null && LibraryZip.color(m.groupValues[2]) == color) continue
+            changed = true
             if (m == null) additions += "  <color name=\"$name\">$value</color>\n"
-            else text = text.substring(0, m.range.first) + m.groupValues[1] + value + m.groupValues[2] + text.substring(m.range.last + 1)
+            else text = text.substring(0, m.range.first) + m.groupValues[1] + value + m.groupValues[3] + text.substring(m.range.last + 1)
         }
+        if (!changed) return bytes
         if (additions.isNotEmpty()) {
             val at = rootEnd.find(text)!!.range.first
             text = text.substring(0, at) + additions + text.substring(at)

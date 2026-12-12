@@ -21,6 +21,8 @@
 - [pack：优化并打包](#pack优化并打包)
 - [别名：可以用，也可以不用](#别名可以用也可以不用)
 - [unpack：解包](#unpack解包)
+- [system-apps：其他手机上的系统应用](#system-apps其他手机上的系统应用)
+- [from-theme：从华为/荣耀主题开始](#from-theme从华为荣耀主题开始)
 - [在 CI 中使用](#在-ci-中使用)
 - [检查结果一览](#检查结果一览)
 - [常见问题](#常见问题)
@@ -267,6 +269,40 @@ hometint-libtools unpack 海盐图标.zip
 | `--force` | 允许写入非空的文件夹 |
 
 `unpack` 拒绝含有指向压缩包以外路径的压缩包，所有文件只会写入目标文件夹。压缩包中的名称不能在你的系统上用作文件名（例如 Windows 上的 `a:b.png`），或者两个名称只有大小写不同（`Icon.png` 和 `icon.png`，在 Windows 和 macOS 上是同一个文件）时，它会停下并说明原因。
+
+## system-apps：其他手机上的系统应用
+
+```
+hometint-libtools system-apps SeaSalt
+```
+
+在手机上，应用按自己的包名取用图标；而联系人、相册、时钟等系统应用，每个品牌都有自己的包名
+（`com.google.android.contacts`、`com.samsung.android.app.contacts`、`com.huawei.contacts`……）。
+对图标库里有图标的每一类系统应用，`system-apps` 会列出这一类中还没有图标的包名。它认识华为、荣耀、ColorOS、
+OxygenOS、One UI、OriginOS、AOSP 和 Pixel 的包名；不指定图标库时列出全部。
+
+| 选项 | |
+|---|---|
+| `--copy` | 把每类的文件夹复制给还没有图标的包名（仅限文件夹）。之后 `pack` 会把这些副本写成别名，压缩包几乎不会变大 |
+| `--json` | 输出机器可读的格式 |
+
+Android 的联系人包名（`com.android.contacts`）不会列出：在很多手机上它同时也是电话应用。
+
+## from-theme：从华为/荣耀主题开始
+
+```
+hometint-libtools from-theme Crown.hwt -o Crown.zip
+```
+
+按 HomeTint「导入」的方式把 `.hwt` 或 `.hnt` 主题转换成图标库：每个图标作为彩色图标（含分层），时钟，日历背景及其
+文字颜色，天气图标的各张图片，以及主题中没有图标的应用的样式。图标保留主题中的包名；之后可用
+`system-apps --copy` 补上其他手机的包名。JDK 无法读取 WebP：主题中的 WebP 图片不会写入（手机上的 HomeTint 会保留）。
+请只转换你有权分享的主题。
+
+| 选项 | |
+|---|---|
+| `-o, --out 文件` | 输出的图标库 zip（默认：主题文件名，扩展名 `.zip`） |
+| `--force` | 覆盖已有文件 |
 
 ## 在 CI 中使用
 

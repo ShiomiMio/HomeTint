@@ -304,7 +304,8 @@ object HwtExport {
                         titles: Pair<String, String>?): Int {
         // By the name a theme gives an icon (package or class name).
         val byName = LinkedHashMap<String, List<LibIcon>>()
-        for ((name, named) in names(ctx, chosen)) byName[name] = named.icons
+        val names = names(ctx, chosen)
+        for ((name, named) in names) byName[name] = named.icons
         if (byName.isEmpty()) throw Libraries.NoIconsException()
         fun drawn(name: String) = byName[name]?.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } }
         // (Each name drawn once: the icon written for it, or null when none could be; its picture kept until written.)
@@ -316,17 +317,30 @@ object HwtExport {
             return done[name] != null
         }
         fun named(name: String): ByteArray? = if (!has(name)) null else pictures.remove(name) ?: drawn(name)?.second
-        /** Whether the theme's icon [name] ([theirs]) looks as the library's would: then the theme's own files stay. */
-        fun unchanged(name: String, theirs: HwtTheme.ThemeIcon): Boolean {
-            if (!has(name)) return false
-            val icon = done[name] ?: return false
+        /** Whether [theirs] looks as library icon [icon] ([picture]: as a theme has it, drawn when needed). */
+        fun looksAs(theirs: HwtTheme.ThemeIcon, icon: LibIcon, picture: () -> ByteArray?): Boolean {
             val layers = if (icon.color) extras?.layers?.get(icon.file) else null
-            theirs.picture?.let { t -> if (!samePixels(t, pictures[name] ?: drawn(name)?.second ?: return false)) return false }
+            theirs.picture?.let { t -> if (!samePixels(t, picture() ?: return false)) return false }
             for ((t, mine) in listOf(theirs.foreground to layers?.foreground, theirs.background to layers?.background)) {
                 if ((t == null) != (mine == null)) return false
                 if (t != null && !samePixels(t, colorFile(mine!!) ?: return false)) return false
             }
             return theirs.picture != null || theirs.foreground != null || theirs.background != null
+        }
+        /**
+         * Whether the theme's icon [name] ([theirs]) looks as the library's would: then the theme's own files stay. Under
+         * a name the library has no icon of its own for, one of Huawei's or Honor's for a kind of system app, an icon
+         * that looks as the library's for any app of that kind stays too: the theme had two of them (as Honor's Email
+         * and Android's), the library one for this phone's app, and the other would otherwise take its place.
+         */
+        fun unchanged(name: String, theirs: HwtTheme.ThemeIcon): Boolean {
+            if (!has(name)) return false
+            val icon = done[name] ?: return false
+            if (looksAs(theirs, icon) { pictures[name] ?: drawn(name)?.second }) return true
+            val role = SystemApps.roleOfThemeName(name)?.takeIf { names[name]?.app == false } ?: return false
+            return chosen.any { (target, icons) ->
+                SystemApps.roleOf(target) == role && icons.any { i -> i !== icon && looksAs(theirs, i) { picture(ctx, i) } }
+            }
         }
         val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, byName::containsKey, ::unchanged) }
         val kept = survey.kept
@@ -337,11 +351,38 @@ object HwtExport {
         val text = extras?.calendarText?.takeIf { t ->
             !t.isEmpty && survey.calendars.all(::open) && extras.dateBackgrounds.keys.any { target -> alsoAs(target).any(::open) }
         }
+        /**
+         * The theme's own icon of a kind of system app that [name] (the theme lacks it: another of Huawei's and Honor's
+         * names for that kind, or this phone's app of that kind) gets too: a kept one that looks as the library's icon
+         * for [name]. Written as the theme has it, so the names read as one icon again (HwtTheme.copies) and nothing of
+         * it is drawn anew.
+         */
+        fun theirsFor(name: String): HwtTheme.ThemeIcon? {
+            val role = SystemApps.roleOfThemeName(name) ?: SystemApps.roleOf(name) ?: return null
+            val icon = byName[name]?.firstOrNull() ?: return null
+            return survey.keptSystem.entries.firstOrNull { (k, theirs) ->
+                SystemApps.roleOfThemeName(k) == role && looksAs(theirs, icon) { pictures[name] ?: drawn(name)?.second }
+            }?.value
+        }
+        val asTheirs = HashSet<String>()
         val r = LibraryZip.open(base).use { z ->
             HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text) { put ->
-                for (name in byName.keys) if (name !in kept && (name !in done || name in pictures)) named(name)?.let { put("$name.png", it) }
+                for (name in byName.keys) {
+                    if (name in kept || (name in done && name !in pictures)) continue
+                    val theirs = theirsFor(name)
+                    if (theirs == null) {
+                        named(name)?.let { put("$name.png", it) }
+                        continue
+                    }
+                    var any = false
+                    theirs.picture?.let { if (put("$name.png", it)) any = true }
+                    theirs.foreground?.let { if (put("$name/foreground.png", it)) any = true }
+                    theirs.background?.let { if (put("$name/background.png", it)) any = true }
+                    if (any) asTheirs += name
+                    pictures.remove(name)
+                }
                 // The layers of the icons written (the theme's own of those left out).
-                for ((name, icon) in done) if (name !in kept && icon?.color == true) putLayers(extras, icon.file, name, put)
+                for ((name, icon) in done) if (name !in kept && name !in asTheirs && icon?.color == true) putLayers(extras, icon.file, name, put)
                 // Their clocks, calendars' backgrounds and other dynamic pictures (the theme's own of those left out).
                 extras?.let { putExtras(ctx, it, put, ::open, fallback = false) }
             }

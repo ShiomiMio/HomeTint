@@ -473,4 +473,55 @@ class LibtoolsTest {
         assertTrue(guide().contains("docs/LIBRARY_TOOLS.ja.md"))
         assertTrue(guide("--lang", "en").contains("docs/LIBRARY_TOOLS.md"))
     }
+
+    @Test
+    fun systemAppsListsAKindsOtherPackagesAndCopiesTheFolder() {
+        val dir = folder(info("""{"format":2,"name":"T","id":"io.github.t.icons","version":"1.0"}"""),
+            "com.google.android.contacts/icon.png" to opaque(), "com.google.android.contacts/monochrome.png" to shape(),
+            "com.example.app/icon.png" to opaque(32))
+        val gaps = SystemAppKinds.gaps(Library.open(dir))
+        assertEquals(listOf("contacts"), gaps.map { it.role.key })
+        val missing = gaps[0].missing
+        assertTrue("com.huawei.contacts" in missing && "com.samsung.android.app.contacts" in missing)
+        // (Android's Contacts package is the Phone app too on many phones: not offered.)
+        assertFalse("com.android.contacts" in missing)
+        val buf = ByteArrayOutputStream()
+        assertEquals(0, cli(buf, "system-apps", "--copy", "--json", dir.path))
+        val copied = Json.obj(buf.toByteArray())!!["copied"] as List<*>
+        assertEquals(missing, copied)
+        for (pkg in missing) assertTrue(File(dir, "$pkg/icon.png").isFile && File(dir, "$pkg/monochrome.png").isFile)
+        assertTrue(SystemAppKinds.gaps(Library.open(dir)).isEmpty())
+        // Packed: the copies are aliases, and nothing is missing any more.
+        val (_, zip) = packed(dir)
+        val aliases = infoOf(zip)["aliases"] as Map<*, *>
+        for (pkg in missing) assertEquals("com.google.android.contacts", aliases[pkg])
+        assertTrue(SystemAppKinds.gaps(Library.open(zip)).isEmpty())
+        // --copy takes a folder only.
+        assertEquals(1, cli(ByteArrayOutputStream(), "system-apps", "--copy", zip.path))
+    }
+
+    @Test
+    fun fromThemeWritesALibraryHomeTintTakes() {
+        val module = ByteArrayOutputStream().also { b ->
+            ZipOutputStream(b).use { z ->
+                for ((n, bytes) in listOf("com.huawei.contacts.png" to opaque(), "com.example.app.png" to opaque(48))) {
+                    z.putNextEntry(ZipEntry(n)); z.write(bytes); z.closeEntry()
+                }
+            }
+        }.toByteArray()
+        val theme = File(tmp.root, "t.hwt")
+        ZipOutputStream(theme.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("description.xml")); z.write("<HwTheme><title>T</title><author>A</author></HwTheme>".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("icons")); z.write(module); z.closeEntry()
+        }
+        val out = File(tmp.root, "t.zip")
+        assertEquals(0, cli(ByteArrayOutputStream(), "from-theme", theme.path, "-o", out.path))
+        val lib = Library.open(out)
+        assertEquals(0, Check(lib).run().errors)
+        assertTrue(names(out).any { it.endsWith("com.huawei.contacts/icon.png") })
+        assertTrue(names(out).any { it.endsWith("com.example.app/icon.png") })
+        // Not again over it without --force; a file that is not a theme is refused.
+        assertEquals(1, cli(ByteArrayOutputStream(), "from-theme", theme.path, "-o", out.path))
+        assertEquals(1, cli(ByteArrayOutputStream(), "from-theme", out.path, "-o", File(tmp.root, "u.zip").path))
+    }
 }

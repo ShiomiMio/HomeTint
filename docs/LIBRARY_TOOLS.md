@@ -23,6 +23,8 @@ works. The tool saves time when:
 - [pack: optimise and pack](#pack-optimise-and-pack)
 - [Aliases: optional](#aliases-optional)
 - [unpack: unpack a zip](#unpack-unpack-a-zip)
+- [system-apps: system apps on other phones](#system-apps-system-apps-on-other-phones)
+- [from-theme: start from a Huawei/Honor theme](#from-theme-start-from-a-huaweihonor-theme)
 - [In CI](#in-ci)
 - [All findings](#all-findings)
 - [Questions](#questions)
@@ -300,6 +302,42 @@ JSON) is unpacked as it is, to fix. Pack it again with `pack` when you're done.
 `unpack` refuses zips with paths that point outside the archive, and it writes only inside the target folder. It stops
 with a message when a name in the zip can't be a file name on your system (such as `a:b.png` on Windows), or when two
 names differ only in case (`Icon.png` and `icon.png`), which are one file on Windows and macOS.
+
+## system-apps: system apps on other phones
+
+```
+hometint-libtools system-apps SeaSalt
+```
+
+On a phone an app gets an icon by its own package, and each brand gives its Contacts, Gallery, Clock and other system
+apps packages of its own (`com.google.android.contacts`, `com.samsung.android.app.contacts`, `com.huawei.contacts`…).
+For each kind of system app the library has an icon for, `system-apps` lists that kind's packages it has nothing for.
+It knows the packages of Huawei, Honor, ColorOS, OxygenOS, One UI, OriginOS, AOSP and Pixel; without a library it
+lists them all.
+
+| Option | |
+|---|---|
+| `--copy` | Copy each kind's folder to the packages without one (a folder only). `pack` then writes the copies as aliases, so the zip barely grows |
+| `--json` | Machine-readable output |
+
+Android's Contacts package (`com.android.contacts`) is not offered: on many phones it is the Phone app too.
+
+## from-theme: start from a Huawei/Honor theme
+
+```
+hometint-libtools from-theme Crown.hwt -o Crown.zip
+```
+
+Turns a `.hwt` or `.hnt` theme into a library the way HomeTint's "Import" does: each icon as a colour icon with its
+layers, the clock and the calendar background with its text colours, the weather icon's pictures, and the theme's look
+for apps without an icon. Icons keep the theme's package names; `system-apps --copy` then adds the other phones'. The
+JDK reads no WebP: a theme's WebP pictures are left out (HomeTint on a phone keeps them). Only convert themes you may
+share.
+
+| Option | |
+|---|---|
+| `-o, --out FILE` | The library zip (default: the theme's name with `.zip`) |
+| `--force` | Replace an existing file |
 
 ## In CI
 

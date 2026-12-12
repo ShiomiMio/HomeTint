@@ -25,7 +25,6 @@
   ([library format](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_FORMAT.md) §2.11) and written back
   into themes made from it, under Huawei's and Honor's names both; they were left out before. hometint-libtools
   checks, packs and unpacks them.
-
 - Huawei/Honor themes: writing a library over a theme changes only icons. Every other file stays byte for byte, and
   so do the icons module's masks, borders, shortcut badges and folder shapes and every icon that looks the same as the
   library's, with its layers and dynamic icons. An app whose icon is replaced loses the theme's dynamic and animated
@@ -35,6 +34,13 @@
   Files, Weather, Compass, Themes, App Store, Games, Wallet, Find My Phone, Clone Phone, Phone Manager, Tips and more),
   with names read from ColorOS and OxygenOS 17 firmware, AOSP sources and the Play Store and Galaxy Store, so a theme
   made from a library made on one of those phones themes the Huawei or Honor app of that kind.
+- Huawei/Honor themes: a theme written from a library and read back gives the library's apps again: the copies under
+  other brands' names are written from the theme's own files, and a layered icon is the same as another when both its
+  layers are. A theme without an icons module gets one only when there are icons to add.
+- hometint-libtools: `system-apps` lists the kinds of system app a library has an icon for and the other phones'
+  packages of that kind it has nothing for, and `--copy` copies the icons to them (packed as aliases); `from-theme`
+  turns a Huawei/Honor theme into a library as HomeTint does
+  ([guide](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.md)).
 
 ## 1.0.4 (2026-12-06)
 

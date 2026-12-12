@@ -365,6 +365,35 @@ class HwtThemeTest {
     }
 
     @Test
+    fun coloursATimeAlreadyGivesLeaveItsLauncherModuleAsItIs() {
+        val xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n<color name=\"calendar_dynamic_date\">#46403B</color>\n<color name=\"calendar_dynamic\">#7F4E43</color>\n</resources>\n".toByteArray()
+        val same = LibraryZip.CalendarText(0xFF7F4E43.toInt(), 0xFF46403B.toInt(), null)
+        assertTrue(HwtTheme.recoloured(xml, same) === xml)
+        val module = zipBytes(listOf("res/" to ByteArray(0), "theme.xml" to xml))
+        assertTrue(HwtTheme.withCalendarText(module, same, "resources") === module)
+        val other = HwtTheme.recoloured(xml, LibraryZip.CalendarText(0xFF000000.toInt(), 0xFF46403B.toInt(), null))!!.decodeToString()
+        assertTrue(other.contains("<color name=\"calendar_dynamic\">#FF000000</color>"))
+        assertTrue(other.contains("<color name=\"calendar_dynamic_date\">#46403B</color>"))
+    }
+
+    @Test
+    fun aMagicOsCalendarPlateIsTheThemesOwnCalendar() {
+        val f = theme(listOf("com.android.calendar.png" to png(), "dynamic_icons/com.android.calendar/ic_calendar_background.png" to png()))
+        val s = ZipFile(f).use { z -> HwtTheme.survey(z, 64L shl 20, { false }) { _, _ -> false } }
+        assertEquals(setOf("com.android.calendar"), s.calendars)
+    }
+
+    @Test
+    fun aThemeWithoutIconsGetsAModuleOnlyForIconsAdded() {
+        val f = file(zipBytes(listOf("description.xml" to description, "wallpaper/home_wallpaper_0.jpg" to ByteArray(40) { 7 })))
+        val (_, none) = rewritten(f, replace = { null }, extra = emptyList())
+        assertEquals(listOf("description.xml", "wallpaper/home_wallpaper_0.jpg"), ZipFile(none).use { z -> z.entries().asSequence().map { it.name }.toList() })
+        val (r, some) = rewritten(f, replace = { null }, extra = listOf("com.a.png" to png()))
+        assertEquals(1, r.added)
+        assertEquals(listOf("com.a.png"), ZipFile(some).use { z -> moduleOf(z).keys.toList() })
+    }
+
+    @Test
     fun rewritingChangesOnlyTheIcons() {
         val wallpaper = ByteArray(5000) { (it % 251).toByte() }
         val module = listOf("icon_mask.png" to png(), "com.a.png" to png(), "com.b.webp" to png(), "com.c.png" to png())

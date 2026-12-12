@@ -51,6 +51,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
                 "pack" -> pack(parse(rest, PACK_FLAGS, setOf("-o", "--out", "--name")))
                 "unpack" -> unpack(parse(rest, UNPACK_FLAGS, setOf("-o", "--out")))
                 "init" -> init(parse(rest, INIT_FLAGS, setOf("--name", "--author", "--id")))
+                "from-theme" -> fromTheme(parse(rest, FROM_THEME_FLAGS, setOf("-o", "--out")))
+                "system-apps" -> systemApps(parse(rest, SYSTEM_APPS_FLAGS, emptySet()))
                 else -> usage(t("Unknown command \"$command\"", "未知命令 \"$command\""))
             }
         } catch (e: UsageError) {
@@ -354,6 +356,82 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         return 0
     }
 
+    // ---- from-theme ----
+
+    private fun fromTheme(a: Args): Int {
+        if ("--help" in a.flags) { out.print(help("from-theme")); return 0 }
+        val theme = one(a, t("theme file", "主题文件"))
+        if (!theme.isFile) throw UserError(t("${theme.path} is not a file", "${theme.path} 不是文件"))
+        val dest = a.values["-o"]?.let(::File) ?: File(theme.parentFile, theme.nameWithoutExtension + ".zip")
+        if (dest.exists() && "--force" !in a.flags) throw UserError(t("${dest.path} exists (--force replaces it)", "${dest.path} 已存在（加 --force 覆盖）"))
+        val tmp = File.createTempFile("hometint-theme", ".zip", dest.absoluteFile.parentFile)
+        val converted = try {
+            val c = java.util.zip.ZipFile(theme).use { z ->
+                if (!moe.shiomi.hometint.format.HwtTheme.isTheme(z)) throw UserError(t("${theme.path} is not a Huawei/Honor theme", "${theme.path} 不是华为/荣耀主题"))
+                tmp.outputStream().use { o -> moe.shiomi.hometint.format.HwtTheme.toLibrary(z, o, MAX_THEME_BYTES, { null }, ThemePictures) }
+            }
+            java.nio.file.Files.move(tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            c
+        } catch (e: moe.shiomi.hometint.format.HwtTheme.TooLargeException) {
+            throw UserError(t("The theme is too large to read", "主题太大，无法读取"))
+        } catch (e: java.util.zip.ZipException) {
+            throw UserError(t("${theme.path} can't be read as a zip", "${theme.path} 无法作为 zip 读取"))
+        } finally {
+            tmp.delete()
+        }
+        out.println(t("Wrote ${dest.path}: ${n(converted.icons, "icon")}", "已写入 ${dest.path}：${converted.icons} 个图标"))
+        if (converted.skipped > 0) out.println(t("Left out ${n(converted.skipped, "icon")} no app could be told from (an entry point's name alone).",
+            "有 ${converted.skipped} 个图标无法判断属于哪个应用（只有入口名称），没有写入。"))
+        out.println(t("Icons keep the theme's package names (Huawei's or Honor's). `$TOOL system-apps <folder>` lists the other phones' apps of the same kinds.",
+            "图标保留主题里的包名（华为或荣耀的）。`$TOOL system-apps <文件夹>` 会列出其他手机上同类应用的包名。"))
+        return 0
+    }
+
+    // ---- system-apps ----
+
+    private fun systemApps(a: Args): Int {
+        if ("--help" in a.flags) { out.print(help("system-apps")); return 0 }
+        val json = "--json" in a.flags
+        if (a.positional.isEmpty()) {
+            val roles = moe.shiomi.hometint.format.SystemApps.ROLES
+            if (json) {
+                out.println(Json.write(roles.associate { it.key to SystemAppKinds.packages(it) }))
+                return 0
+            }
+            for (r in roles) out.println("${r.key}: " + SystemAppKinds.packages(r).joinToString(", "))
+            return 0
+        }
+        val src = one(a, t("folder or zip", "文件夹或 zip"))
+        val lib = Library.open(src)
+        val gaps = SystemAppKinds.gaps(lib)
+        val copy = "--copy" in a.flags
+        if (copy && lib.isZip) throw UserError(t("--copy needs a folder (`$TOOL unpack` makes one)", "--copy 只能用于文件夹（可用 `$TOOL unpack` 解压）"))
+        val made = if (copy) SystemAppKinds.copy(src, lib.base, gaps) else emptyList()
+        if (json) {
+            out.println(Json.write(mapOf(
+                "kinds" to gaps.map { g -> mapOf("kind" to g.role.key, "from" to g.from, "missing" to g.missing) },
+                "copied" to made,
+            )))
+            return 0
+        }
+        if (gaps.isEmpty()) {
+            out.println(t("Every kind of system app the library has an icon for has one under all its packages.", "图标库里的每一类系统应用，在所有包名下都有图标。"))
+            return 0
+        }
+        for (g in gaps) {
+            out.println(t("${g.role.key}: ${g.from} has icons; nothing for ${g.missing.size} more:", "${g.role.key}：${g.from} 有图标；另外 ${g.missing.size} 个没有："))
+            out.println("  " + g.missing.joinToString(", "))
+        }
+        out.println()
+        if (copy) {
+            out.println(t("Copied into ${n(made.size, "folder")}. `$TOOL pack` writes the copies as aliases.", "已复制到 ${made.size} 个文件夹。`$TOOL pack` 会把这些副本写成别名。"))
+        } else {
+            out.println(t("On a phone an app gets an icon by its own package. --copy copies each kind's folder to the others (a folder), and `pack` makes them aliases.",
+                "在手机上，应用按自己的包名取用图标。加 --copy 会把每类的文件夹复制给其他包名（仅限文件夹），`pack` 会把它们写成别名。"))
+        }
+        return 0
+    }
+
     // ---- help ----
 
     private fun help(command: String?): String = when (command) {
@@ -470,6 +548,48 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  --force          覆盖已有的 $INFO
             |""",
         )
+        "from-theme" -> t(
+            """
+            |Usage: $TOOL from-theme <theme.hwt|.hnt> [-o library.zip] [--force]
+            |
+            |Turns a Huawei/Honor theme into a library as HomeTint does: its icons as colour icons with their layers,
+            |clocks, calendar backgrounds and text colours, the weather icon's pictures, and its look for apps without
+            |an icon. Icons keep the theme's package names; PNG pictures only (the JDK reads no WebP).
+            |
+            |  -o, --out FILE     The library zip (default: the theme's name, .zip)
+            |  --force            Replace an existing file
+            |""",
+            """
+            |用法：$TOOL from-theme <主题.hwt|.hnt> [-o 图标库.zip] [--force]
+            |
+            |按 HomeTint 的方式把华为/荣耀主题转换成图标库：图标作为彩色图标（含分层）、时钟、日历背景和日历文字颜色、
+            |天气图标的各张图片，以及没有图标的应用的样式。图标保留主题中的包名；只读取 PNG 图片（JDK 无法读取 WebP）。
+            |
+            |  -o, --out 文件     输出的图标库 zip（默认：主题文件名，扩展名 .zip）
+            |  --force            覆盖已有文件
+            |""",
+        )
+        "system-apps" -> t(
+            """
+            |Usage: $TOOL system-apps [<folder|zip>] [--copy] [--json]
+            |
+            |Without a library: every kind of system app HomeTint knows, with its packages on Huawei, Honor, ColorOS,
+            |OxygenOS, One UI, OriginOS, AOSP and Pixel. With one: each kind it has an icon for, and that kind's
+            |packages it has nothing for.
+            |
+            |  --copy    Copy each kind's folder to the packages without one (a folder only); `pack` makes them aliases
+            |  --json    Machine-readable output
+            |""",
+            """
+            |用法：$TOOL system-apps [<文件夹|zip>] [--copy] [--json]
+            |
+            |不指定图标库时：列出 HomeTint 认识的每一类系统应用，以及它们在华为、荣耀、ColorOS、OxygenOS、One UI、
+            |OriginOS、AOSP 和 Pixel 上的包名。指定图标库时：列出图标库有图标的每一类，以及这一类中还没有图标的包名。
+            |
+            |  --copy    把每类的文件夹复制给没有图标的包名（仅限文件夹）；`pack` 会把它们写成别名
+            |  --json    输出机器可读的格式
+            |""",
+        )
         else -> t(
             """
             |HomeTint library tools $version
@@ -480,6 +600,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  pack <folder|zip>    Optimise it and pack it as small as it can be
             |  unpack <zip>         Turn a library zip back into a folder to edit
             |  init <folder>        Start a new library
+            |  from-theme <theme>   Turn a Huawei/Honor theme into a library
+            |  system-apps [<lib>]  Kinds of system app and their packages on each brand
             |  help <command>       Options of one command
             |
             |  --lang en|zh         Language of the messages (default: the system's)
@@ -496,6 +618,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  pack <文件夹|zip>    优化并打包成尽可能小的压缩包
             |  unpack <zip>         把图标库压缩包解压成可编辑的文件夹
             |  init <文件夹>        新建图标库
+            |  from-theme <主题>    把华为/荣耀主题转换成图标库
+            |  system-apps [<图标库>]  各类系统应用及其在各品牌上的包名
             |  help <命令>          查看某个命令的选项
             |
             |  --lang en|zh         提示语言（默认跟随系统）
@@ -521,6 +645,10 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         private val PACK_FLAGS = setOf("--lossless", "--no-aliases", "--thorough", "--force", "--all")
         private val UNPACK_FLAGS = setOf("--expand-aliases", "--force")
         private val INIT_FLAGS = setOf("--force")
+        private val FROM_THEME_FLAGS = setOf("--force")
+        private val SYSTEM_APPS_FLAGS = setOf("--copy", "--json")
+        /** Most bytes of a theme's icons read, as HomeTint reads one. */
+        private const val MAX_THEME_BYTES = moe.shiomi.hometint.format.LibraryZip.MAX_PICTURE_BYTES
 
         fun size(bytes: Long): String = when {
             bytes >= 1L shl 20 -> String.format(Locale.ROOT, "%.1f MB", bytes / 1048576.0)
