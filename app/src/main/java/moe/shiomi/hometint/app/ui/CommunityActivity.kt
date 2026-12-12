@@ -124,7 +124,7 @@ private fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolea
     val resumed = LocalResumeCount.current
     val sources = remember(reload, resumed) { Community.sources(ctx) }
     val source = remember(reload, resumed) { Community.current(ctx) }
-    val signOut = rememberSignOut(source, snackbar) { reload++ }
+    val signOut = rememberSignOut(source) { reload++ }
     val login = remember(reload, resumed, source) { source?.let { Community.login(ctx, it) } }.takeIf { !signOut.pending }
     val catalog by produceState<Result<Community.Catalog>?>(null, reload, source) {
         value = null

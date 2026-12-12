@@ -99,7 +99,7 @@ private fun UploadScreen(nav: Nav, libraryId: String?) {
     val resumed = LocalResumeCount.current
     val sources = remember(reload, resumed) { Community.sources(ctx) }
     val source = remember(reload, resumed) { Community.current(ctx) }
-    val signOut = rememberSignOut(source, snackbar) { reload++ }
+    val signOut = rememberSignOut(source) { reload++ }
     val login = remember(reload, resumed, source) { source?.let { Community.login(ctx, it) } }.takeIf { !signOut.pending }
     val me by produceState<Community.Me?>(null, reload, resumed, source, login) {
         if (source == null || login == null || !value?.login.equals(login, ignoreCase = true)) value = null

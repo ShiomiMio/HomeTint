@@ -2291,7 +2291,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         audited(s, "kept:download", name.removeSuffix(".zip"))
         c.ex.responseHeaders.add("Cache-Control", "no-store")
         c.ex.responseHeaders.add("Content-Disposition", "attachment")
-        c.send(200, "application/zip", f.readBytes())
+        c.sendFile("application/zip", f)
     }
 
     /** A library in admins' lists: enough to tell it apart and open its file. */
@@ -3942,7 +3942,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
             p.startsWith("/release-files/") -> {
                 val full = p.removePrefix("/release-files/").toLongOrNull()?.let { mockRepos[it] } ?: return c.error(404, "not_found")
                 val zip = mockZip(full) ?: return c.error(404, "not_found")
-                c.send(200, "application/octet-stream", zip.readBytes())
+                c.sendFile("application/octet-stream", zip)
             }
             p == "/login/oauth/authorize" -> {
                 val q = c.query
@@ -4061,6 +4061,20 @@ class Server(private val config: ServerConfig, private val store: Store) {
             // (Sent now: an unread body is read and dropped before the exchange ends, and the client gets the answer
             // meanwhile.)
             if (body.isNotEmpty()) ex.responseBody.apply { write(body); flush() }
+        }
+
+        /** [f] as the body, read as it is sent (a zip is not held in memory whole). */
+        fun sendFile(type: String, f: File) {
+            ex.responseHeaders.add("Content-Type", type)
+            if (method == "HEAD") {
+                ex.responseHeaders.set("Content-Length", f.length().toString())
+                ex.sendResponseHeaders(200, -1)
+                return
+            }
+            f.inputStream().use { input ->
+                ex.sendResponseHeaders(200, f.length())
+                val _ = input.copyTo(ex.responseBody, 64 * 1024)
+            }
         }
 
         fun json(status: Int, o: Any?) {

@@ -319,8 +319,8 @@ object HwtThemes {
         java.util.zip.ZipInputStream(input.buffered()).use { z ->
             val buf = ByteArray(64 * 1024)
             var total = 0L
-            while (true) {
-                val e = z.nextEntry ?: return@use null
+            var e = z.nextEntry
+            while (e != null) {
                 if (!e.isDirectory && wanted(e.name.replace('\\', '/'))) return@use read(z)
                 // (Skipped by reading it here, counted: nextEntry would unpack the rest of it uncounted.)
                 while (true) {
@@ -329,8 +329,8 @@ object HwtThemes {
                     total += n
                     if (total > MAX_SCAN_BYTES) return@use null
                 }
+                e = z.nextEntry
             }
-            @Suppress("UNREACHABLE_CODE")
             null
         }
 

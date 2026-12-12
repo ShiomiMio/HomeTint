@@ -36,7 +36,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.NonCancellable
@@ -140,7 +139,7 @@ fun communityError(res: android.content.res.Resources, e: Throwable): String = r
 class SignOut(val pending: Boolean, val start: () -> Unit, val now: () -> Unit)
 
 @Composable
-fun rememberSignOut(source: String?, @Suppress("UNUSED_PARAMETER") snackbar: SnackbarHostState, done: () -> Unit): SignOut {
+fun rememberSignOut(source: String?, done: () -> Unit): SignOut {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<String?>(null) }
