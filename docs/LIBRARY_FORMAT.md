@@ -478,7 +478,9 @@ part of a library becomes:
   or layered icon's own flat picture, the other kind of a keyword's icon and calendar backgrounds stay behind; colour
   icons of apps a Monet pack gives Monet icons come back as icons to pick.
 - Themes have no Monet icons. They have one picture for each hand, pointing at 12 (a clock read from a theme shows
-  12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. Huawei's launcher draws its fallback back plates by its own rule, so an app
+  12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. The
+  launchers turn a clock only with its dial, hour hand and minute hand, so a clock without an hour or a minute hand is
+  not written to a theme (the app gets its icon), and one without fixed layers gets a clear dial. Huawei's launcher draws its fallback back plates by its own rule, so an app
   may get another of them than in an icon pack.
 - Reading a MagicOS theme, a calendar's `ic_calendar_background.png` and a clock's `ic_deskclock_background.png`
   (squares the launcher cuts to the theme's `icon_mask.png`) are cut to that mask: the calendar's takes the place of
@@ -495,16 +497,22 @@ part of a library becomes:
   backgrounds go under those packages too. Reading a theme, the same picture under several of those names, or a
   package's picture that is the same as one of its entry points', is one icon; the icon of a Huawei or Honor system app
   that is not on the phone goes to the phone's app of that kind, when that has none.
+- The launchers take an icon's layers only when its folder (`<name>/`) is an entry of its own in the icons module,
+  as in Huawei's and Honor's themes: HomeTint writes each folder's entry before the files in it.
 - A theme HomeTint writes gives `12` as its version in description.xml (the theme engine's version, as in the themes
   Honor's theme app lists), not the library's, and no screen. Its title is none of the titles of the themes in the
   themes folder HomeTint was given, as the theme app passes over a theme whose title it lists already; a theme written
-  over the one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt`.
+  over the one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt`. For a
+  library that names no author it names HomeTint, and the author as the designer when the library names none; reading
+  a theme, neither is taken as the library's author or designer.
 - Writing a library over a theme (the one it was imported from, or one on the phone) changes only what is icons: every
   other entry stays byte for byte, and so do the icons module's own files (masks, borders, backgrounds, shortcut
   badges, folder shapes) and every icon that looks the same as the library's would, with its layers and dynamic icons.
-  An app whose icon the library's replaces loses the theme's layers, dynamic icons and animated icons for it
-  (`<name>/foreground.png`, `dynamic_icons/<package>/`, MagicOS's `sentience/<package>/`), which the launcher would
-  show instead, and gets the library's clock, calendar background and dynamic pictures, if it has them. The launcher
+  An app whose icon the library's replaces loses the theme's layers (their whole `<name>/` folder), dynamic icons and
+  animated icons for it (`dynamic_icons/<package>/`, MagicOS's `sentience/<package>/`), which the launcher would
+  show instead, and the theme's icons for its entry points (`<full activity class name>.png`), which the launcher looks
+  up before the package's, give way to the library's icon for the package (not Phone's, which shares Contacts' package);
+  the app gets the library's clock, calendar background and dynamic pictures, if it has them. The launcher
   modules get the library's calendar text colours (only those three colours) when no calendar background of the
   theme's own is left. The title changes only over the theme a library came from.
 - Not carried into a library: ADW's shader.xml, LG's theme_resources wallpapers, Nova's theme_patterns and wallpapers,
