@@ -161,19 +161,22 @@ class ExtrasTest {
                 item("com.a/.icon_foreground.png"), item(".iconmask.png"), item("icons/.star_icon_background.png"),
                 item("com.a/.dynamic_sunny.png"), item("com.a/.dynamic_rain.png"), item("com.c/.dynamic_snow.png"))
         val clock = LibraryZip.Clock(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR), emptyList(), 10, 10, 30)
-        val aliases = mapOf("com.b" to "com.a", "com.c" to "com.a", "com.k2" to "com.k", "com.chain" to "com.b")
+        val aliases = mapOf("com.b" to "com.a", "com.c" to "com.a", "com.k2" to "com.k", "com.chain" to "com.b", "com.e/com.e.Main" to "com.a",
+            "com.c/com.c.Main" to "com.a")
         val scan = LibraryZip.Scan("", LibraryInfo(2, "T", aliases = aliases), items, packData = LibraryZip.PackData(clocks = mapOf("com.k" to clock)))
         // Own first, then aliases'; com.c keeps its own colour calendar; aliases don't chain.
-        assertEquals(listOf("com.a", "com.c", "com.b"), LibraryZip.calendars(scan).map { it.target })
+        assertEquals(listOf("com.a", "com.c", "com.b", "com.e/com.e.Main", "com.c/com.c.Main"), LibraryZip.calendars(scan).map { it.target })
         assertEquals("com.c/.icon_1.png", LibraryZip.calendars(scan).first { it.target == "com.c" }.days[0].path)
         assertEquals("com.a/.icon_1.png", LibraryZip.calendars(scan).first { it.target == "com.b" }.days[0].path)
-        assertEquals(listOf("com.a", "com.b", "com.c"), LibraryZip.calendars(scan, mono = true).map { it.target })
+        assertEquals(listOf("com.a", "com.b", "com.c", "com.e/com.e.Main", "com.c/com.c.Main"), LibraryZip.calendars(scan, mono = true).map { it.target })
         assertEquals(listOf("com.k", "com.k2"), LibraryZip.clocks(scan).map { it.target })
         assertEquals(listOf("com.k/.clock_1.png", "com.k/.clock_2.png"), LibraryZip.clocks(scan)[1].layers.map { it.second.path })
-        assertEquals(setOf("com.a", "com.b", "com.c"), LibraryZip.dateBackgrounds(scan).keys)
+        assertEquals(setOf("com.a", "com.b", "com.c", "com.e/com.e.Main", "com.c/com.c.Main"), LibraryZip.dateBackgrounds(scan).keys)
         // An app's dynamic pictures go as a whole: com.c keeps its own, com.b takes com.a's.
         val dynamic = LibraryZip.dynamicPictures(scan)
-        assertEquals(listOf("com.a", "com.c", "com.b"), dynamic.keys.toList())
+        // An entry point's alias gives its package its app's (not over the package's own).
+        assertEquals(listOf("com.a", "com.c", "com.b", "com.e"), dynamic.keys.toList())
+        assertEquals(listOf("sunny", "rain"), dynamic.getValue("com.e").keys.toList())
         assertEquals(listOf("sunny", "rain"), dynamic.getValue("com.b").keys.toList())
         assertEquals(listOf("snow"), dynamic.getValue("com.c").keys.toList())
         assertEquals("com.a", LibraryZip.extraAppOf(item("com.a/.dynamic_rain.png")))

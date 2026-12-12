@@ -8,6 +8,7 @@ import moe.shiomi.hometint.app.TestContext
 import moe.shiomi.hometint.format.LibraryZip
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -87,6 +88,16 @@ class LibraryZipWriteTest {
         for (name in listOf("_star", "*star", "..x", "._y", "___", "plain")) {
             val path = Libraries.zipPath(LibIcon(name, "c1", null, color = true), emptySet())!!
             assertTrue(path, LibraryZip.pickColorName(path) != null)
+        }
+    }
+
+    @Test
+    fun monetIconsForNoAppAreReadBackAsIconsForNoApp() {
+        // (Not left out as a widget's size variant, nor read as an icon of the app a package-like name would give.)
+        for (name in listOf("weather_4x2", "com.y/com.y.Main_monochrome", "com.example.app", "plain", "a.b")) {
+            val path = Libraries.zipPath(LibIcon(name, "m1", null, color = false), emptySet())!!
+            assertEquals(path, LibraryZip.Kind.MONO, LibraryZip.kind(path, described = true))
+            assertNull(path, LibraryZip.monoTarget(path))
         }
     }
 }

@@ -193,8 +193,8 @@ object LibraryZip {
         return false
     }
 
-    /** Widget-size variants of the redraw layout, e.g. icon_1x2.png. */
-    private val SIZE_VARIANT = Regex("_\\d+x\\d+")
+    /** Widget-size variants of the redraw layout, e.g. icon_1x2.png: a name with one is not read. */
+    val SIZE_VARIANT = Regex("_(\\d+)x(\\d+)")
 
     /**
      * What an image is: a Monet icon, a colour icon, the cover, a colour icon of a calendar for one day ([DAY], §2.4), a
@@ -642,7 +642,11 @@ object LibraryZip {
             val pictures = out[d.target] ?: if (out.size < MAX_DYNAMIC_APPS) LinkedHashMap<String, Item>().also { out[d.target] = it } else continue
             if (pictures.size < MAX_DYNAMIC_PICTURES) pictures.putIfAbsent(d.name, item)
         }
-        return withAliases(scan, out).entries.take(MAX_DYNAMIC_APPS).associate { it.key to it.value }
+        // (Dynamic pictures are an app's, not an entry point's: an alias of an entry point gives its package what its app
+        // has, when the package has none of its own.)
+        val all = LinkedHashMap<String, Map<String, Item>>(out)
+        for ((alias, pictures) in withAliases(scan, out)) all.putIfAbsent(alias.substringBefore('/'), pictures)
+        return all.entries.take(MAX_DYNAMIC_APPS).associate { it.key to it.value }
     }
 
     /** The icons (Monet or colour images) of [scan] at [paths], in order; paths naming anything else are left out. */

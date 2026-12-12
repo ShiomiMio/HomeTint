@@ -797,6 +797,9 @@ object Libraries {
                 }
                 cover = s.cover?.let { reader.stored(it, color = true) }
                 extras = s.extras?.let { x -> packExtras(x) { raw, color -> reader.stored(raw, color) } }
+                    // (A theme's are its colour icons': with only Monet icons taken, those with no colour icon to go with
+                    // them aren't, as for an icon pack's.)
+                    ?.let { x -> if (s.theme) x.only(content.mono, content.color) else x }
             }
             // The theme it was imported from, kept for the library (taken out before the inspection is discarded).
             kept = s.original?.takeIf { keepOriginal && s.theme && it.isFile }?.let { o ->
@@ -1113,7 +1116,12 @@ object Libraries {
         }
         // Icons without an app, to be picked by hand: under "icons/", a colour one as ".<name>_icon.png" (§2.6; not
         // "._…", a macOS resource file's name).
-        val base = icon.name.replace(UNSAFE, "_").trim().trimStart('.', '_').ifEmpty { "icon" }.take(80)
+        val name = icon.name.replace(UNSAFE, "_").trim().trimStart('.', '_')
+            // (Read back as the icon it is: not as a widget's size variant ("_4x2", left out), nor, a Monet icon, as one
+            // of the app its name would be the package or class name of.)
+            .replace(LibraryZip.SIZE_VARIANT) { "_${it.groupValues[1]}-${it.groupValues[2]}" }
+        val base = (if (!icon.color && Safe.target(name.removeSuffix("_monochrome")) != null) name.replace('.', '_') else name)
+            .ifEmpty { "icon" }.take(80)
         fun path(n: String) = if (icon.color) "icons/.${n}_icon.png" else "icons/$n.png"
         var p = path(base)
         var i = 2
