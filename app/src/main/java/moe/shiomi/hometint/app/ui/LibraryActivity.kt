@@ -281,10 +281,9 @@ fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 val temp = File(ctx.cacheDir, "export-" + System.nanoTime() + ".hwt")
                 runCatching {
                     if (lib == null) error("library removed")
-                    temp.outputStream().use { HwtExport.write(ctx, lib, it) }
-                    val o = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("no stream")
+                    temp.outputStream().use { HwtExport.write(ctx, lib, it, HwtThemes.takenTitles(ctx)) }
                     wrote = true
-                    o.use { temp.inputStream().use { i -> i.copyTo(o) } }
+                    Convert.writeDocument(ctx, uri, temp)
                 }.onFailure {
                     Log.w("HomeTint", "theme export failed", it)
                     if (wrote) runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }

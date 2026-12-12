@@ -443,7 +443,7 @@ part of a library becomes:
 
 | Library | Icon pack | Huawei/Honor theme |
 |---|---|---|
-| Colour icon of an entry point | appfilter item | `<full activity class name>.png` |
+| Colour icon of an entry point | appfilter item | `<full activity class name>.png`, and `<package>.png` when nothing is for the package (below) |
 | Colour icon of a package | appfilter item for each entry point known (section 2.5) | `<package>.png` |
 | Monet icon | grayscale_icon_map, and `<monochrome>` of an adaptive icon | Drawn in the wallpaper's colours where the app has no colour icon |
 | Icons not tied to any app, categories (2.6, 2.10) | drawable.xml | — |
@@ -464,6 +464,15 @@ part of a library becomes:
 - Themes have no Monet icons. They have one picture for each hand, pointing at 12 (a clock read from a theme shows
   12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. Huawei's launcher draws its fallback back plates by its own rule, so an app
   may get another of them than in an icon pack.
+- Huawei's and Honor's launchers look up `<full activity class name>.png` only for an entry point that has an icon of
+  its own, else `<package>.png`: Contacts, which shares its package with Phone, is found by its package. So when
+  nothing in the library is for an entry point's package, its icon is also written as `<package>.png`: that of the
+  first of the package's entry points without an icon of its own on the phone that writes the theme, else of the
+  first.
+- A theme HomeTint writes gives `12` as its version in description.xml (the theme engine's version, as in the themes
+  Honor's theme app lists), not the library's, and no screen. Its title is none of the titles of the themes in the
+  themes folder HomeTint was given, as the theme app passes over a theme whose title it lists already; a theme written
+  over the one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt`.
 - Not carried into a library: ADW's shader.xml, LG's theme_resources wallpapers, Nova's theme_patterns and wallpapers,
   icon colours of org.icontheme packs, Nova's `<calendar component=":CALENDAR">`; and everything of a theme that is not
   icons (wallpapers, lock screen, fonts and so on), which stays only when HomeTint writes a library over the theme it

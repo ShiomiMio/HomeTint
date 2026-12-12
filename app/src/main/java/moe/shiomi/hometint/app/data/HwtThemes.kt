@@ -63,6 +63,23 @@ object HwtThemes {
     /** The folder the theme app reads on this phone's brand. */
     fun defaultFolder(): String = if (brand("HONOR")) "Honor/Themes" else "Huawei/Themes"
 
+    /**
+     * The extension of a theme written here: Honor's own ".hnt" on an Honor phone or MagicOS (the themes its theme app
+     * is known to list and apply), else ".hwt".
+     */
+    fun extension(): String = if (brand("HONOR") || !systemProperty("ro.build.version.magic").isNullOrBlank()) ".hnt" else ".hwt"
+
+    /** Whether [name] is a theme's file name (".hwt", ".hnt"). */
+    fun isThemeFile(name: String): Boolean = name.endsWith(".hwt", ignoreCase = true) || name.endsWith(".hnt", ignoreCase = true)
+
+    /**
+     * The titles (both kinds, lower case) of the themes in the folder but file [except]: a theme written here takes none
+     * of them, as the theme app passes over a theme whose title it lists already. Empty without a folder.
+     */
+    @WorkerThread
+    fun takenTitles(ctx: Context, except: String? = null): Set<String> =
+        if (folder(ctx) == null) emptySet() else titles(runCatching { list(ctx) }.getOrNull() ?: emptyList(), except)
+
     /** Where the folder picker opens: that folder, when there is one. */
     fun initialUri(): Uri = DocumentsContract.buildDocumentUri(EXTERNAL, "primary:" + defaultFolder())
 
@@ -124,7 +141,7 @@ object HwtThemes {
     ) {
         /** Its name: the description's title ([chinese]: its Chinese title first), else the file's name. */
         fun title(chinese: Boolean): String = description?.let { d -> (if (chinese) d.titleCn.ifEmpty { d.title } else d.title.ifEmpty { d.titleCn }) }
-            ?.ifEmpty { null } ?: file.removeSuffix(".hwt").removeSuffix(".HWT")
+            ?.ifEmpty { null } ?: file.substringBeforeLast('.')
     }
 
     /**
@@ -198,7 +215,7 @@ object HwtThemes {
      * HomeTint's own files in the folder: ".<name>.hwt.deleted" (set aside for an Undo), ".part" (being written),
      * ".old" (the theme a write replaces, until it is in place); the folder may have added " (1)" when the name was taken.
      */
-    private val LEFTOVER = Regex("""^\.(.+\.hwt)( \(\d+\))?\.(deleted|part|old)$""", RegexOption.IGNORE_CASE)
+    private val LEFTOVER = Regex("""^\.(.+\.h[wn]t)( \(\d+\))?\.(deleted|part|old)$""", RegexOption.IGNORE_CASE)
 
     /** The themes in the folder (by title); null when it can't be read (none chosen, or no longer allowed). */
     @WorkerThread
@@ -228,7 +245,7 @@ object HwtThemes {
                     leftovers += m to uri
                     continue
                 }
-                if (!name.endsWith(".hwt", ignoreCase = true)) continue
+                if (!isThemeFile(name)) continue
                 val size = it.getLong(2)
                 val modified = it.getLong(3)
                 // (A record of another file that had this name: not this one's.)
@@ -405,8 +422,8 @@ object HwtThemes {
                     val lib = library(op.library)
                     // The theme HomeTint installed from it before (still there): that one, as it is now.
                     val own = themes.firstOrNull { it.record?.library == lib.id && it.record.own }
-                    if (own != null) return write(ctx, tree, own, lib, temp, base)
-                    temp.outputStream().use { HwtExport.write(ctx, lib, it) }
+                    if (own != null) return write(ctx, tree, own, lib, temp, base, themes)
+                    temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, null)) }
                     val name = unique(HwtExport.fileName(lib), themes.mapTo(HashSet()) { it.file.lowercase() })
                     val placed = place(ctx, tree, name, null, temp)
                     val generated = Store.themeOriginal(lib.id) == null
@@ -416,7 +433,7 @@ object HwtThemes {
                 is Op.Update -> {
                     val t = themes.firstOrNull { it.file == op.file } ?: throw IOException("theme removed")
                     val lib = library(t.record?.library ?: throw LibraryGoneException())
-                    return write(ctx, tree, t, lib, temp, base)
+                    return write(ctx, tree, t, lib, temp, base, themes)
                 }
                 is Op.Replace -> {
                     val t = themes.firstOrNull { it.file == op.file } ?: throw IOException("theme removed")
@@ -431,9 +448,9 @@ object HwtThemes {
                     return placed
                 }
                 is Op.FromPack -> {
-                    temp.outputStream().use { Convert.packTheme(ctx, File(op.apk), it) }
+                    temp.outputStream().use { Convert.packTheme(ctx, File(op.apk), it, taken = titles(themes, null)) }
                     val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
-                    val name = unique(HwtTheme.fileName(op.name, date), themes.mapTo(HashSet()) { it.file.lowercase() })
+                    val name = unique(HwtTheme.fileName(op.name, date, extension()), themes.mapTo(HashSet()) { it.file.lowercase() })
                     return place(ctx, tree, name, null, temp)
                 }
             }
@@ -450,12 +467,12 @@ object HwtThemes {
      * anew (its pictures in the colours of now); the library's theme, when it was imported from one, from that theme
      * again (icons the library no longer has are that theme's own again); else only its icons.
      */
-    private fun write(ctx: Context, tree: Uri, t: Installed, lib: LibraryRef, temp: File, base: File): String {
+    private fun write(ctx: Context, tree: Uri, t: Installed, lib: LibraryRef, temp: File, base: File, themes: List<Installed>): String {
         val original = Store.themeOriginal(lib.id)
         val own = t.record?.own == true
         val generated = t.record?.generated == true && original == null
         // (HwtExport.write writes over the theme the library came from, when there is one.)
-        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it) }
+        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file)) }
         else {
             copy(ctx, t.uri, base)
             temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it) }
@@ -466,12 +483,18 @@ object HwtThemes {
         return placed
     }
 
-    /** [name], or with "-2", "-3"… before ".hwt" when the folder has a file of that name ([taken], in lower case). */
+    /** [name], or with "-2", "-3"… before its extension when the folder has a file of that name ([taken], in lower case). */
     private fun unique(name: String, taken: Set<String>): String {
         if (name.lowercase() !in taken) return name
-        val stem = name.removeSuffix(".hwt")
-        return (2..999).asSequence().map { "$stem-$it.hwt" }.first { it.lowercase() !in taken }
+        val stem = name.substringBeforeLast('.')
+        val ext = name.substring(stem.length)
+        return (2..999).asSequence().map { "$stem-$it$ext" }.first { it.lowercase() !in taken }
     }
+
+    /** The titles of [themes] but file [except] (lower case): see [takenTitles]. */
+    private fun titles(themes: List<Installed>, except: String?): Set<String> = themes.filter { it.file != except }
+        .flatMap { listOfNotNull(it.description?.title, it.description?.titleCn) }
+        .map { it.lowercase() }.filter { it.isNotEmpty() }.toSet()
 
     /** Document [uri] copied to [to], at most [MAX_THEME_BYTES]. */
     private fun copy(ctx: Context, uri: Uri, to: File) {

@@ -140,6 +140,29 @@ object Convert {
      * written over stays.
      */
     @WorkerThread
+    /**
+     * Finished file [from] written to document [uri] (one the user chose to save to), which is returned as it is
+     * afterwards. Where the folder can rename it, it is set aside under a name no theme app reads (".<name>.part")
+     * while it is written and given its name back once it is complete: a theme app that read the document while it
+     * was still empty (as soon as it was made) and kept what it found would not list it (found with Honor's theme app,
+     * which listed themes moved into its folder at once and ones saved there only after it was restarted). Throws
+     * when it can't be written; the document is then removed by the caller.
+     */
+    fun writeDocument(ctx: Context, uri: Uri, from: File): Uri {
+        val cr = ctx.contentResolver
+        val name = runCatching {
+            cr.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
+                if (c.moveToFirst() && c.getInt(1) and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0) c.getString(0) else null
+            }
+        }.getOrNull()
+        val aside = name?.let { runCatching { DocumentsContract.renameDocument(cr, uri, ".$it.part") }.getOrNull() }
+        val doc = aside ?: uri
+        val o = cr.openOutputStream(doc, "wt") ?: throw IOException("no stream")
+        o.use { from.inputStream().use { i -> i.copyTo(o, 64 * 1024) } }
+        if (aside == null) return uri
+        return runCatching { DocumentsContract.renameDocument(cr, aside, name) }.getOrNull() ?: aside
+    }
+
     fun deleteIfEmpty(ctx: Context, uri: Uri) {
         val size = runCatching {
             ctx.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
@@ -186,7 +209,7 @@ object Convert {
                     Kind.PACK -> {
                         val f = File(dir(app), "out-" + System.nanoTime() + ".hwt")
                         try {
-                            f to f.outputStream().use { o -> packTheme(app, s.file, o, step) }
+                            f to f.outputStream().use { o -> packTheme(app, s.file, o, step, HwtThemes.takenTitles(app)) }
                         } catch (t: Throwable) {
                             f.delete()
                             throw t
@@ -195,9 +218,8 @@ object Convert {
                     Kind.THEME -> themePack(app, s, step)
                 }
                 try {
-                    val o = app.contentResolver.openOutputStream(out, "wt") ?: throw IOException("no stream")
                     wrote = true
-                    o.use { made.inputStream().use { i -> i.copyTo(o) } }
+                    writeDocument(app, out, made)
                 } finally {
                     if (s.kind == Kind.THEME) made.parentFile?.deleteRecursively() else made.delete()
                 }
@@ -222,7 +244,7 @@ object Convert {
      * [Libraries.NoIconsException] when it has none for an app.
      */
     @WorkerThread
-    fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Int) -> Unit = {}): Int {
+    fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Int) -> Unit = {}, taken: Set<String> = emptySet()): Int {
         val a = IconPacks.archive(ctx, apk) ?: throw UnknownException()
         return IconPacks.reading(a) {
             Store.holdingFiles {
@@ -232,12 +254,12 @@ object Convert {
                 val lib = made.entry("convert", null)
                 // (A pack that names no author: HomeTint, which made the theme, as for a library's theme (HwtExport.write).)
                 val author = lib.author.ifEmpty { "HomeTint" }
+                val (title, titleCn) = HwtExport.unique(lib.name to lib.title(Locale.SIMPLIFIED_CHINESE), taken)
                 val description = HwtTheme.Description(
-                    title = lib.name,
-                    titleCn = lib.title(Locale.SIMPLIFIED_CHINESE),
+                    title = title,
+                    titleCn = titleCn,
                     author = author,
                     designer = lib.designer.ifEmpty { author },
-                    version = HwtTheme.version(lib.version),
                     brief = lib.description,
                 )
                 HwtExport.writeTheme(ctx, description, made.icons, made.extras, out)

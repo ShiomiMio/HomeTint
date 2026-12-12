@@ -20,6 +20,7 @@ import java.util.Locale
 import moe.shiomi.hometint.app.data.PackExtras.Companion.turns
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.Safe
 
 /**
  * A library written as a Huawei / Honor theme ([HwtTheme]): one icon for each app it has an icon for, the colour icon
@@ -51,26 +52,43 @@ object HwtExport {
     )
 
     /**
-     * Writes library [lib] to [out] as a theme: over the theme it was imported from when it was (only the icons
-     * change), else a theme of its own. Returns the icons written; [Libraries.NoIconsException] when none is for an app.
+     * Writes library [lib] to [out] as a theme: over the theme it was imported from when it was (only the icons and
+     * its title change), else a theme of its own. Its title is none of [taken] (titles in lower case: the themes the
+     * theme app lists already, which passes over another theme of the same title). Returns the icons written;
+     * [Libraries.NoIconsException] when none is for an app.
      */
     @WorkerThread
-    fun write(ctx: Context, lib: LibraryRef, out: OutputStream): Int {
+    fun write(ctx: Context, lib: LibraryRef, out: OutputStream, taken: Set<String> = emptySet()): Int {
         val chosen = chosen(Store.libraryIcons(lib.id))
         // (Only icons for an app can be named in a theme.)
         if (chosen.keys.none { HwtTheme.iconName(it) != null }) throw Libraries.NoIconsException()
         val extras = Store.packExtras(lib.id)
-        Store.themeOriginal(lib.id)?.let { base -> return rewrite(ctx, base, chosen, extras, out) }
+        val name = lib.name to lib.title(Locale.SIMPLIFIED_CHINESE)
+        Store.themeOriginal(lib.id)?.let { base ->
+            // (Not the title of the theme it came from, which may be listed too.)
+            val own = runCatching { LibraryZip.open(base).use { z -> z.getEntry(HwtTheme.DESCRIPTION)?.let { e ->
+                LibraryZip.readLimited(z.getInputStream(e), 64 shl 10)?.let(HwtTheme::description) } } }.getOrNull()
+            val from = setOfNotNull(own?.title, own?.titleCn).map { it.lowercase() }.filter { it.isNotEmpty() }
+            val titles = if (name.first.lowercase() in from || name.second.lowercase() in from) "${name.first} (HomeTint)" to "${name.second} (HomeTint)" else name
+            return rewrite(ctx, base, chosen, extras, out, unique(titles, taken + from))
+        }
         val author = lib.author.ifEmpty { "HomeTint" }
+        val (title, titleCn) = unique(name, taken)
         val description = HwtTheme.Description(
-            title = lib.name,
-            titleCn = lib.title(Locale.SIMPLIFIED_CHINESE),
+            title = title,
+            titleCn = titleCn,
             author = author,
             designer = lib.designer.ifEmpty { author },
-            version = HwtTheme.version(lib.version),
             brief = lib.description,
         )
         return writeTheme(ctx, description, chosen, extras, out)
+    }
+
+    /** [titles] (title, Chinese title), or both with " 2", " 3"… after them when either is one of [taken] (lower case). */
+    fun unique(titles: Pair<String, String>, taken: Set<String>): Pair<String, String> {
+        fun free(t: Pair<String, String>) = t.first.lowercase() !in taken && t.second.lowercase() !in taken
+        if (free(titles)) return titles
+        return (2..999).asSequence().map { "${titles.first} $it" to "${titles.second} $it" }.firstOrNull(::free) ?: titles
     }
 
     /**
@@ -90,15 +108,16 @@ object HwtExport {
         val shown = ArrayList<Bitmap>()
         var written = 0
         HwtTheme.write(out, description, { put ->
-            for ((target, icons) in chosen) {
-                val name = HwtTheme.iconName(target) ?: continue
-                val (icon, png) = icons.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } } ?: continue
+            for ((name, named) in names(ctx, chosen)) {
+                val (icon, png) = named.icons.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } } ?: continue
                 // (A name already in the theme, as a package and an activity of that name can give: not counted again.)
-                if (!put(name, png)) continue
+                if (!put("$name.png", png)) continue
+                if (icon.color) putLayers(extras, icon.file, name, put)
+                // (An entry point's icon under its package's name too: the same app.)
+                if (!named.app) continue
                 written++
                 if (written % 10 == 0) progress(written)
                 if (shown.size < PREVIEW_ICONS) Libraries.decodeSampled(png, HwtTheme.ICON_SIDE)?.let { shown += it }
-                if (icon.color) putLayers(extras, icon.file, name.removeSuffix(".png"), put)
             }
             if (written > 0) extras?.let { putExtras(ctx, it, put) }
         }) { path ->
@@ -107,6 +126,40 @@ object HwtExport {
         }
         if (written == 0) throw Libraries.NoIconsException()
         return written
+    }
+
+    /** Icons [icons] under a name in a theme; [app]: for an app or entry point of its own (else its package's name). */
+    private class Named(val icons: List<LibIcon>, val app: Boolean)
+
+    /**
+     * The names [chosen]'s icons go under in a theme (without ".png"). Huawei's and Honor's launchers look an icon up
+     * as "<activity class>.png" only when the launcher activity has an icon of its own, else as "<package>.png" (EMUI
+     * 11's HwThemeManagerImpl and HwResourcesImpl, as Magic Themer read them; MagicOS keeps that): Contacts, which
+     * shares its package with Phone and has no icon of its own, is found by its package. So an entry point's icon goes
+     * under its class name, and when nothing is for its package alone, also under the package's name: the icon of the
+     * first of its entry points without an icon of its own on this phone, else of its first one.
+     */
+    private fun names(ctx: Context, chosen: Map<String, List<LibIcon>>): Map<String, Named> {
+        val out = LinkedHashMap<String, Named>()
+        val entries = LinkedHashMap<String, MutableList<Pair<String, List<LibIcon>>>>()
+        for ((target, icons) in chosen) {
+            val t = Safe.target(target) ?: continue
+            val name = HwtTheme.iconName(t)?.removeSuffix(".png") ?: continue
+            if (name !in out) out[name] = Named(icons, app = true)
+            val act = t.substringAfter('/', "")
+            if (act.isNotEmpty()) entries.getOrPut(t.substringBefore('/')) { ArrayList(2) } += act to icons
+        }
+        val pm = ctx.packageManager
+        for ((pkg, acts) in entries) {
+            if (pkg in out) continue
+            val plain = acts.firstOrNull { (act, _) ->
+                runCatching {
+                    pm.getActivityInfo(android.content.ComponentName(pkg, act), android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS).icon == 0
+                }.getOrDefault(false)
+            }
+            out[pkg] = Named((plain ?: acts.first()).second, app = false)
+        }
+        return out
     }
 
     /** The layers of adaptive colour icon [file] (PackExtras.layers) as EMUI 11 has them, beside its icon [stem]. */
@@ -188,7 +241,7 @@ object HwtExport {
      */
     @WorkerThread
     fun rewrite(ctx: Context, base: File, lib: LibraryRef, out: OutputStream): Int =
-        rewrite(ctx, base, chosen(Store.libraryIcons(lib.id)), Store.packExtras(lib.id), out)
+        rewrite(ctx, base, chosen(Store.libraryIcons(lib.id)), Store.packExtras(lib.id), out, null)
 
     /** One icon per app or activity (target -> its icons): the colour icon first, the Monet icon if its file is gone. */
     private fun chosen(icons: List<LibIcon>): Map<String, List<LibIcon>> {
@@ -201,10 +254,12 @@ object HwtExport {
         return chosen
     }
 
-    private fun rewrite(ctx: Context, base: File, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, out: OutputStream): Int {
+    /** [titles]: the theme's title and Chinese title from now on (null: as they are). */
+    private fun rewrite(ctx: Context, base: File, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, out: OutputStream,
+                        titles: Pair<String, String>?): Int {
         // By the name a theme gives an icon (package or class name).
         val byName = LinkedHashMap<String, List<LibIcon>>()
-        for ((t, icons) in chosen) HwtTheme.iconName(t)?.let { byName.putIfAbsent(it.removeSuffix(".png"), icons) }
+        for ((name, named) in names(ctx, chosen)) byName[name] = named.icons
         if (byName.isEmpty()) throw Libraries.NoIconsException()
         fun drawn(name: String) = byName[name]?.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } }
         // (Each name drawn once: the icon written for it, or null when none could be; its picture kept until written.)
@@ -217,7 +272,7 @@ object HwtExport {
         }
         fun named(name: String): ByteArray? = if (!has(name)) null else pictures.remove(name) ?: drawn(name)?.second
         val r = LibraryZip.open(base).use { z ->
-            HwtTheme.rewrite(z, out, REWRITE_BUDGET, ::named, ::has) { put ->
+            HwtTheme.rewrite(z, out, REWRITE_BUDGET, ::named, ::has, titles) { put ->
                 for (name in byName.keys) if (name !in done || name in pictures) named(name)?.let { put("$name.png", it) }
                 // The layers of the icons written (the theme's own of those left out).
                 for ((name, icon) in done) if (icon?.color == true) putLayers(extras, icon.file, name, put)
@@ -231,9 +286,9 @@ object HwtExport {
     /** The previews that show icons; the others (lock screen, widgets) show the wallpaper. */
     private val WITH_ICONS = setOf("preview/cover.jpg", "preview/icon_small.jpg", "preview/icon_small_1.jpg", "preview/preview_icons_0.jpg")
 
-    /** File name for library [lib]'s theme (plain ASCII; today's date when its name has none). */
+    /** File name for library [lib]'s theme (plain ASCII; today's date when its name has none; ".hnt" on an Honor phone). */
     fun fileName(lib: LibraryRef): String =
-        HwtTheme.fileName(lib.name, java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(java.util.Date()))
+        HwtTheme.fileName(lib.name, java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(java.util.Date()), HwtThemes.extension())
 
     /** [icon] as a theme's icon (PNG): a colour icon as [colorIcon] has it, a Monet icon on the themed plate. */
     private fun picture(ctx: Context, icon: LibIcon): ByteArray? = picture(ctx, icon.file, icon.color)

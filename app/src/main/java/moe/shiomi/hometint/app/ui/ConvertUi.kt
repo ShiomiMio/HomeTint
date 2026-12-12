@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Convert
+import moe.shiomi.hometint.app.data.HwtThemes
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.UiTasks
@@ -73,7 +74,7 @@ fun rememberConverter(held: String): () -> Unit {
         val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
         val opened = runCatching {
             when (s.kind) {
-                Convert.Kind.PACK -> saveTheme.launch(HwtTheme.fileName(s.name, date))
+                Convert.Kind.PACK -> saveTheme.launch(HwtTheme.fileName(s.name, date, HwtThemes.extension()))
                 Convert.Kind.THEME -> savePack.launch(IconPackExport.apkName(s.name, s.version.ifEmpty { "1.0" }))
             }
         }

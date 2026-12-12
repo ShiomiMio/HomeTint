@@ -3,10 +3,13 @@
 package moe.shiomi.hometint.format
 
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.CRC32
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -501,39 +504,44 @@ object HwtTheme {
     )
 
     /** Folders named as entries of their own: Honor's theme manager doesn't find a local theme without "preview/". */
-    private val FOLDERS = listOf("unlock/", "wallpaper/", "preview/")
+    private val FOLDERS = listOf("preview/", "unlock/", "wallpaper/")
+
+    /**
+     * The version a theme written here says it is made for. A theme's version is the theme engine's, not the theme's
+     * own: Honor's theme app (MagicOS 10) lists themes that say 12 and passes over ones that said "8.0.0" (as the
+     * themes Magic Themer exported before it changed this).
+     */
+    const val THEME_VERSION = "12"
 
     /** Writes [theme] as a theme file (as [write] below does). */
     fun write(theme: Theme, out: OutputStream) =
         write(out, theme.description, { put -> for ((name, png) in theme.icons) put(name, png) }) { theme.pictures[it] }
 
     /**
-     * Writes a theme file to [out]: the folders as entries, [description], the lock screen's "slide" style, the icons
-     * module (a zip of the icons [icons] puts, each a name in the module and a PNG; putting says whether it went in, a
-     * name given twice only the first time), then the pictures [picture] gives for [PICTURES] (asked after the icons).
-     * Every entry deflated, as in Huawei's own themes. The icons go straight into the file: none is held once it is put.
+     * Writes a theme file to [out] in the order Honor's theme app is known to list (as Magic Themer found on MagicOS
+     * 10): each folder as an entry followed by its pictures (those [picture] gives for [PICTURES], asked after the
+     * icons), the lock screen's "slide" style, [description], then the icons module (a zip of the icons [icons] puts,
+     * each a name in the module and a PNG; putting says whether it went in, a name given twice only the first time).
+     * Every entry with its sizes in its header (ThemeZipWriter). The module is made in a temporary file: no icon is
+     * held once it is put.
      */
     fun write(out: OutputStream, description: Description, icons: ((String, ByteArray) -> Boolean) -> Unit, picture: (String) -> ByteArray?) {
-        ZipOutputStream(out.buffered(64 shl 10)).use { z ->
-            z.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
-            for (f in FOLDERS) {
-                z.putNextEntry(ZipEntry(f))
-                z.closeEntry()
+        val module = File.createTempFile("hwt-icons", ".zip")
+        try {
+            ThemeZipWriter(FileOutputStream(module)).use { m ->
+                icons { name, png -> m.put(name, png, java.util.zip.Deflater.DEFAULT_COMPRESSION) }
             }
-            deflated(z, DESCRIPTION, descriptionXml(description).toByteArray())
-            deflated(z, "unlock/theme.xml", UNLOCK.toByteArray())
-            z.putNextEntry(ZipEntry(ICONS))
-            // (The module is written into the entry as it is made; finishing it leaves the file open.)
-            val module = ZipOutputStream(object : java.io.FilterOutputStream(z) {
-                override fun write(b: ByteArray, off: Int, len: Int) = z.write(b, off, len)
-                override fun close() = Unit
-            })
-            val names = HashSet<String>()
-            icons { name, png -> names.add(name).also { if (it) deflated(module, name, png) } }
-            // (Closing it finishes it and frees its deflater; the file stays open.)
-            module.close()
-            z.closeEntry()
-            for (path in PICTURES.keys) picture(path)?.let { deflated(z, path, it) }
+            ThemeZipWriter(out).use { z ->
+                for (f in FOLDERS) {
+                    z.folder(f)
+                    for (path in PICTURES.keys) if (path.startsWith(f)) picture(path)?.let { z.put(path, it, java.util.zip.Deflater.DEFAULT_COMPRESSION) }
+                    if (f == "unlock/") z.put("unlock/theme.xml", UNLOCK.toByteArray())
+                }
+                z.put(DESCRIPTION, descriptionXml(description).toByteArray())
+                module.inputStream().use { z.put(ICONS, it, java.util.zip.Deflater.BEST_SPEED) }
+            }
+        } finally {
+            module.delete()
         }
     }
 
@@ -549,10 +557,11 @@ object HwtTheme {
      * (masks, backgrounds, icons [replace] has nothing for), except that each icon [replace] gives a picture for (by its
      * name there without the extension) is that picture under the same name, and the layers of the icons [replaces]
      * says are written, here or added (EMUI 11's "<name>/foreground.png", which the launcher would show instead), are
-     * left out. Then the icons
-     * [extra] puts are added (putting says whether it went in: not for a name the module has; layers of a replaced icon
-     * among them). A module that is a folder ("icons/…") stays a
-     * folder; a theme without a module gets one. More than [budget] bytes read from [source] refuse it
+     * left out. Then the icons [extra] puts are added (putting says whether it went in: not for a name the module has;
+     * layers of a replaced icon among them). A module that is a folder ("icons/…") stays a folder; a theme without a
+     * module gets one. [titles] (title, Chinese title), when given, are the description's: Honor's theme app passes over
+     * a theme with the title of one it lists already, as the theme written over would be. Every entry is written with
+     * its sizes in its header (ThemeZipWriter). More than [budget] bytes read from [source] refuse it
      * ([TooLargeException]); names leaving the archive refuse it too ([Safe.UnsafeZipException]).
      */
     fun rewrite(
@@ -561,146 +570,166 @@ object HwtTheme {
         budget: Long,
         replace: (String) -> ByteArray?,
         replaces: (String) -> Boolean = { false },
+        titles: Pair<String, String>? = null,
         extra: ((String, ByteArray) -> Boolean) -> Unit,
     ): Rewritten {
         var read = 0L
         var replaced = 0
         var added = 0
-        val chunk = ByteArray(64 * 1024)
-        /** [input] to [to] (null: read and counted only). */
-        fun copy(input: InputStream, to: OutputStream?) {
-            while (true) {
-                val n = input.read(chunk)
-                if (n < 0) break
+        /** [input] as it is read, counted against [budget]. */
+        fun counted(input: InputStream): InputStream = object : FilterInputStream(input) {
+            private fun count(n: Long) {
+                if (n <= 0) return
                 read += n
                 if (read > budget) throw TooLargeException()
-                to?.write(chunk, 0, n)
             }
+            override fun read(): Int = super.read().also { if (it >= 0) count(1) }
+            override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { count(it.toLong()) }
+            override fun skip(n: Long): Long = super.skip(n).also(::count)
+        }
+        /** The rest of [input] read for nothing (still counted: getting past it inflates it). */
+        fun drain(input: InputStream) {
+            val c = counted(input)
+            val chunk = ByteArray(64 shl 10)
+            while (c.read(chunk) >= 0) Unit
         }
         val entries = source.entries().toList()
         if (entries.size > MAX_TOP_ENTRIES) throw TooLargeException()
         if (entries.any { Safe.escapes(it.name) }) throw Safe.UnsafeZipException()
         val module = entries.firstOrNull { it.name.replace('\\', '/') == ICONS && !it.isDirectory }
         val folder = module == null && entries.any { it.name.replace('\\', '/').startsWith("$ICONS/") }
-        ZipOutputStream(out.buffered(64 shl 10)).use { z ->
-            val names = HashSet<String>()
-            // Icon stems the module has (replaced or kept): an added icon of the same name is not put in.
-            val present = HashSet<String>()
-            fun entry(name: String, compress: Boolean = true) {
-                z.setLevel(if (compress && !media(name)) java.util.zip.Deflater.DEFAULT_COMPRESSION else java.util.zip.Deflater.BEST_SPEED)
-                z.putNextEntry(ZipEntry(name))
-            }
-            for (e in entries) {
-                val name = e.name
-                if (!names.add(name)) continue
-                if (e.isDirectory) {
-                    z.putNextEntry(ZipEntry(name))
-                    z.closeEntry()
-                    continue
-                }
-                if (e === module) {
-                    entry(ICONS)
-                    val inner = ZipOutputStream(object : java.io.FilterOutputStream(z) {
-                        override fun write(b: ByteArray, off: Int, len: Int) = z.write(b, off, len)
-                        override fun close() = Unit
-                    })
-                    inner.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
-                    val innerNames = HashSet<String>()
-                    var files = 0
-                    ZipInputStream(Capped(source.getInputStream(e), budget)).use { zin ->
-                        while (true) {
-                            val ie = (try { zin.nextEntry } catch (x: ZipException) { throw Safe.zipError(x) }) ?: break
-                            if (Safe.escapes(ie.name)) throw Safe.UnsafeZipException()
-                            if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
-                            if (!ie.isDirectory && layerOf(ie.name)?.first?.let(replaces) == true) {
-                                copy(zin, null)
-                                continue
-                            }
-                            if (!innerNames.add(ie.name)) continue
-                            inner.putNextEntry(ZipEntry(ie.name))
-                            if (!ie.isDirectory) {
+        // Icon stems the module has (replaced or kept): an added icon of the same name is not put in.
+        val present = HashSet<String>()
+        /** The icons module in a temporary file: the entries of module [from] (when there is one), then the icons added. */
+        fun moduleFile(from: ZipEntry?): File {
+            val f = File.createTempFile("hwt-icons", ".zip")
+            try {
+                ThemeZipWriter(FileOutputStream(f)).use { inner ->
+                    if (from != null) {
+                        var files = 0
+                        ZipInputStream(Capped(source.getInputStream(from), budget)).use { zin ->
+                            while (true) {
+                                val ie = (try { zin.nextEntry } catch (x: ZipException) { throw Safe.zipError(x) }) ?: break
+                                if (Safe.escapes(ie.name)) throw Safe.UnsafeZipException()
+                                if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
+                                if (ie.isDirectory) {
+                                    inner.folder(ie.name)
+                                    continue
+                                }
+                                if (inner.has(ie.name) || layerOf(ie.name)?.first?.let(replaces) == true) {
+                                    drain(zin)
+                                    continue
+                                }
                                 val stem = stemOf(ie.name)
                                 val picture = stem?.let(replace)
                                 if (stem != null) present += stem
                                 if (picture != null) {
-                                    inner.write(picture)
+                                    inner.put(ie.name, picture, Deflater.DEFAULT_COMPRESSION)
                                     replaced++
-                                    // (Its own bytes skipped, still counted: getting past them inflates them.)
-                                    copy(zin, null)
-                                } else copy(zin, inner)
+                                    drain(zin)
+                                } else inner.put(ie.name, counted(zin), Deflater.DEFAULT_COMPRESSION)
                             }
-                            inner.closeEntry()
                         }
                     }
                     extra { n, png ->
                         val stem = n.substringBeforeLast('.')
-                        if (stem in present || !innerNames.add(n)) false
+                        if (stem in present || inner.has(n)) false
                         else {
                             present += stem
-                            inner.putNextEntry(ZipEntry(n))
-                            inner.write(png)
-                            inner.closeEntry()
+                            inner.put(n, png, Deflater.DEFAULT_COMPRESSION)
                             if (stemOf(n) != null) added++
                             true
                         }
                     }
-                    // (Closing it finishes it and frees its deflater; the file stays open.)
-                    inner.close()
-                    z.closeEntry()
+                }
+            } catch (t: Throwable) {
+                f.delete()
+                throw t
+            }
+            return f
+        }
+        fun putModule(z: ThemeZipWriter, from: ZipEntry?) {
+            val f = moduleFile(from)
+            try {
+                f.inputStream().use { z.put(ICONS, it, Deflater.BEST_SPEED) }
+            } finally {
+                f.delete()
+            }
+        }
+        ThemeZipWriter(out).use { z ->
+            for (e in entries) {
+                val name = e.name
+                if (z.has(name)) continue
+                if (e.isDirectory) {
+                    z.folder(name)
                     continue
                 }
-                val inFolder = folder && name.replace('\\', '/').startsWith("$ICONS/")
-                if (inFolder && layerOf(name.replace('\\', '/').removePrefix("$ICONS/"))?.first?.let(replaces) == true) {
-                    // (Its name free again for the library's layer of that icon.)
-                    names.remove(name)
+                if (e === module) {
+                    putModule(z, e)
                     continue
                 }
-                val stem = if (inFolder) stemOf(name.replace('\\', '/').removePrefix("$ICONS/")) else null
+                val path = name.replace('\\', '/')
+                val inFolder = folder && path.startsWith("$ICONS/")
+                // (Its name left free for the library's layer of that icon.)
+                if (inFolder && layerOf(path.removePrefix("$ICONS/"))?.first?.let(replaces) == true) continue
+                val stem = if (inFolder) stemOf(path.removePrefix("$ICONS/")) else null
                 val picture = stem?.let(replace)
                 if (stem != null) present += stem
-                entry(name)
+                val level = if (media(name)) Deflater.BEST_SPEED else Deflater.DEFAULT_COMPRESSION
                 if (picture != null) {
-                    z.write(picture)
+                    z.put(name, picture, level)
                     replaced++
-                } else source.getInputStream(e).use { copy(it, z) }
-                z.closeEntry()
+                    continue
+                }
+                if (titles != null && path == DESCRIPTION) {
+                    val bytes = source.getInputStream(e).use { counted(it).readBytes() }
+                    z.put(name, retitled(bytes, titles.first, titles.second), Deflater.BEST_COMPRESSION)
+                    continue
+                }
+                source.getInputStream(e).use { z.put(name, counted(it), level) }
             }
             if (module == null) {
                 // A folder gets the added icons in it; a theme without a module, a module of them.
                 if (folder) {
                     extra { n, png ->
                         val stem = n.substringBeforeLast('.')
-                        if (stem in present || !names.add("$ICONS/$n")) false
+                        if (stem in present || z.has("$ICONS/$n")) false
                         else {
                             present += stem
-                            entry("$ICONS/$n", compress = false)
-                            z.write(png)
-                            z.closeEntry()
+                            z.put("$ICONS/$n", png, Deflater.BEST_SPEED)
                             if (stemOf(n) != null) added++
                             true
                         }
                     }
-                } else {
-                    entry(ICONS)
-                    val inner = ZipOutputStream(object : java.io.FilterOutputStream(z) {
-                        override fun write(b: ByteArray, off: Int, len: Int) = z.write(b, off, len)
-                        override fun close() = Unit
-                    })
-                    val innerNames = HashSet<String>()
-                    extra { n, png ->
-                        innerNames.add(n).also {
-                            if (it) {
-                                deflated(inner, n, png)
-                                if (stemOf(n) != null) added++
-                            }
-                        }
-                    }
-                    inner.close()
-                    z.closeEntry()
-                }
+                } else putModule(z, null)
             }
         }
         return Rewritten(replaced, added)
+    }
+
+    /**
+     * Description [bytes] with [title] and [titleCn] as its title and Chinese title (each added when it has none),
+     * written as UTF-8; everything else in it as it was. A description that isn't one is kept as it is.
+     */
+    internal fun retitled(bytes: ByteArray, title: String, titleCn: String): ByteArray {
+        if (bytes.size > MAX_DESCRIPTION_BYTES) return bytes
+        var text = decode(bytes)
+        if (Regex("</\\s*H[wn]Theme\\s*>", RegexOption.IGNORE_CASE).find(text) == null) return bytes
+        fun x(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        var additions = ""
+        for ((tag, value) in listOf("title" to title, "title-cn" to titleCn.ifEmpty { title })) {
+            val r = Regex("(<$tag(?:\\s[^>]*)?>)(.*?)(</$tag\\s*>)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+            val m = r.find(text)
+            if (m == null) additions += "  <$tag>${x(value)}</$tag>\n"
+            else text = text.substring(0, m.range.first) + m.groupValues[1] + x(value) + m.groupValues[3] + text.substring(m.range.last + 1)
+        }
+        if (additions.isNotEmpty()) {
+            val at = Regex("</\\s*H[wn]Theme\\s*>", RegexOption.IGNORE_CASE).findAll(text).last().range.first
+            text = text.substring(0, at) + additions + text.substring(at)
+        }
+        // (Written as UTF-8, which the declaration then says.)
+        text = text.replaceFirst(Regex("(<\\?xml[^>]*encoding\\s*=\\s*[\"'])[^\"']*([\"'])", RegexOption.IGNORE_CASE), "$1UTF-8$2")
+        return text.toByteArray(Charsets.UTF_8)
     }
 
     /** A file already compressed (pictures, sound, video): deflated quickly, not hard. */
@@ -711,7 +740,10 @@ object HwtTheme {
 
     private const val UNLOCK = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<HWTheme>\n  <item style=\"slide\"/>\n</HWTheme>\n"
 
-    /** The description as Huawei's themes write it (screen FHD, the default font). */
+    /**
+     * The description as the themes Honor's theme app lists have it: [THEME_VERSION] whatever [d] says, the default font,
+     * no screen (as Magic Themer writes them; MagicOS 10 applies those on both screens of a foldable).
+     */
     internal fun descriptionXml(d: Description): String {
         fun x(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         return buildString {
@@ -720,8 +752,7 @@ object HwtTheme {
             append("  <title-cn>").append(x(d.titleCn.ifEmpty { d.title })).append("</title-cn>\n")
             append("  <author>").append(x(d.author)).append("</author>\n")
             append("  <designer>").append(x(d.designer.ifEmpty { d.author })).append("</designer>\n")
-            append("  <screen>FHD</screen>\n")
-            append("  <version>").append(x(d.version)).append("</version>\n")
+            append("  <version>").append(THEME_VERSION).append("</version>\n")
             append("  <font>Default</font>\n")
             append("  <font-cn>默认</font-cn>\n")
             if (d.brief.isNotEmpty()) append("  <briefinfo>").append(x(d.brief)).append("</briefinfo>\n")
@@ -741,12 +772,12 @@ object HwtTheme {
 
     /**
      * A theme's file name: Huawei's and Honor's theme managers want one in plain ASCII. Letters, digits and "-" of
-     * [name]; [fallback] when nothing is left.
+     * [name]; [fallback] when nothing is left; ending in [extension] (".hwt", or Honor's ".hnt").
      */
-    fun fileName(name: String, fallback: String): String {
+    fun fileName(name: String, fallback: String, extension: String = ".hwt"): String {
         val ascii = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD)
             .replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').take(60)
-        return "HomeTint-" + ascii.ifEmpty { fallback } + ".hwt"
+        return "HomeTint-" + ascii.ifEmpty { fallback } + extension
     }
 
     private fun put(z: ZipOutputStream, name: String, bytes: ByteArray) {
@@ -756,12 +787,6 @@ object HwtTheme {
             compressedSize = bytes.size.toLong()
             crc = CRC32().apply { update(bytes) }.value
         })
-        z.write(bytes)
-        z.closeEntry()
-    }
-
-    private fun deflated(z: ZipOutputStream, name: String, bytes: ByteArray) {
-        z.putNextEntry(ZipEntry(name))
         z.write(bytes)
         z.closeEntry()
     }

@@ -4,6 +4,12 @@
 
 - About shows the author's profile picture in every build without loading it from GitHub, and names the artist
   who drew it, あうち, with a link to their page.
+- Huawei/Honor themes: Contacts gets its icon (Huawei's and Honor's launchers find it by its package, not by its
+  entry point). A theme now gives the theme engine's version (12) and no screen size, is written with each file's
+  size where theme apps read it, takes a title no other theme in the themes folder has (a theme written over the one
+  a library came from gets the library's name), and is saved as .hnt on an Honor phone. A theme saved to a folder
+  you pick is written under a hidden name and renamed once complete, so the theme app doesn't take it for an empty
+  file.
 
 ## 1.0.4 (2026-12-06)
 

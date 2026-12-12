@@ -252,22 +252,82 @@ class HwtThemeTest {
             val d = HwtTheme.description(z.getInputStream(z.getEntry("description.xml")).readBytes())
             assertEquals("Mine <1>", d.title)
             assertEquals("我的", d.titleCn)
-            assertEquals("2.1", d.version)
-            val inner = ZipInputStream(z.getInputStream(z.getEntry("icons"))).use { i ->
+            // (The theme engine's version, not the library's; no screen.)
+            assertEquals(HwtTheme.THEME_VERSION, d.version)
+            assertFalse(String(z.getInputStream(z.getEntry("description.xml")).readBytes()).contains("<screen>"))
+            // Previews first, the description next to the icons at the end.
+            assertEquals("preview/", names.first())
+            assertEquals(listOf("description.xml", "icons"), names.takeLast(2))
+            val module = z.getInputStream(z.getEntry("icons")).readBytes()
+            val inner = ZipInputStream(module.inputStream()).use { i ->
                 generateSequence { i.nextEntry }.map { it.name }.toList()
             }
             assertEquals(listOf("com.a.png", "com.a.Main.png"), inner)
             assertTrue(HwtTheme.isTheme(z))
+            assertFullHeaders(module)
         }
+        assertFullHeaders(f.readBytes())
         // Read back as a library.
         val (c, _) = libraryOf(f) { if (it == "com.a.Main") "com.a/com.a.Main" else null }
         assertEquals(2, c.icons)
+    }
+
+    /**
+     * Every entry of zip [bytes] has its CRC and sizes in its local header and no data descriptor (each entry's data
+     * starts the next header), folders are stored and empty.
+     */
+    private fun assertFullHeaders(bytes: ByteArray) {
+        fun u16(at: Int) = (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
+        fun u32(at: Int) = u16(at).toLong() or (u16(at + 2).toLong() shl 16)
+        var at = 0
+        var n = 0
+        while (u32(at) == 0x04034b50L) {
+            val flags = u16(at + 6)
+            val method = u16(at + 8)
+            val csize = u32(at + 18)
+            val size = u32(at + 22)
+            val name = String(bytes, at + 30, u16(at + 26))
+            assertEquals(name, 0, flags and 8)
+            if (name.endsWith("/")) {
+                assertEquals(name, 0, method)
+                assertEquals(name, 0L, size)
+            } else assertTrue(name, size > 0 && csize > 0 && u32(at + 14) != 0L)
+            at += 30 + u16(at + 26) + u16(at + 28) + csize.toInt()
+            n++
+        }
+        assertEquals(0x02014b50L, u32(at))
+        assertTrue(n > 0)
+    }
+
+    @Test
+    fun rewritingCanRetitleTheTheme() {
+        val f = theme(listOf("com.a.png" to png()))
+        val out = File.createTempFile("retitled", ".hwt", dir)
+        ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { null }, titles = "New & <1>" to "新") { } } }
+        ZipFile(out).use { z ->
+            val d = HwtTheme.description(z.getInputStream(z.getEntry("description.xml")).readBytes())
+            assertEquals("New & <1>", d.title)
+            assertEquals("新", d.titleCn)
+            assertEquals(listOf("com.a.png"), moduleOf(z).keys.toList())
+        }
+        assertFullHeaders(out.readBytes())
+        // A title the description lacks is added; its other fields stay; written as UTF-8.
+        val bom = byteArrayOf(0xFE.toByte(), 0xFF.toByte()) +
+            "<?xml version=\"1.0\" encoding=\"UTF-16\"?><HnTheme><author>Me</author></HnTheme>".toByteArray(Charsets.UTF_16BE)
+        val r = HwtTheme.retitled(bom, "T", "")
+        val d = HwtTheme.description(r)
+        assertEquals("T" to "T", d.title to d.titleCn)
+        assertEquals("Me", d.author)
+        assertTrue(String(r, Charsets.UTF_8).contains("encoding=\"UTF-8\""))
+        // Not a description: as it was.
+        assertArrayEquals(byteArrayOf(1, 2), HwtTheme.retitled(byteArrayOf(1, 2), "T", "T"))
     }
 
     @Test
     fun fileNamesVersionsAndIconNames() {
         assertEquals("HomeTint-Pixel-Icons.hwt", HwtTheme.fileName("Pixel Icons!", "x"))
         assertEquals("HomeTint-Cafe.hwt", HwtTheme.fileName("Café", "x"))
+        assertEquals("HomeTint-Cafe.hnt", HwtTheme.fileName("Café", "x", ".hnt"))
         assertEquals("HomeTint-20261205.hwt", HwtTheme.fileName("莫奈图标", "20261205"))
         assertEquals("1.2.3", HwtTheme.version("1.2.3"))
         assertEquals("1.0.0", HwtTheme.version("2026-12"))
