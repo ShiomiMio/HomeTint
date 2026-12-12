@@ -46,6 +46,13 @@ jobs:
           echo "HOMETINT_STORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
+      # strings.xml, the icon pack's strings, the server's messages.json and locales_config.xml are generated from
+      # tools/i18n: a change made to one of them directly, or a JSON edit not regenerated, fails here.
+      - name: Generated text is up to date
+        run: |
+          python3 -I tools/strings_gen.py
+          git diff --exit-code -- app/src iconpack/src server/src/main/resources
+
       - name: Build
         env:
           HOMETINT_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
