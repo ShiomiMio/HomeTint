@@ -2,13 +2,9 @@
 
 **English** · [简体中文](COMMUNITY.zh-Hans.md) · [繁體中文](COMMUNITY.zh-Hant.md) · [日本語](COMMUNITY.ja.md)
 
-This document describes HomeTint's community features: how users browse, download and upload icon libraries, how the
-community server works and how to deploy it, and the related security and compliance points.
-
 ## 1. Network access and switch
 
-Community libraries are part of HomeTint and are on by default; they can be switched off under Settings › General ›
-Community libraries.
+Community libraries are on by default and can be switched off under Settings › General › Community libraries.
 
 - When they are off, the community entry is not shown and the app does not connect to community servers to check for
   updates; libraries installed from the community keep working.
@@ -24,10 +20,9 @@ Community libraries.
 
 On the Icon libraries page, tap + → Community libraries.
 
-- **Source**: the address of a community server. The app can add several sources (they must be `https://`) and switch
-  between them at any time.
+- **Source**: the address of a community server. Several sources can be added (`https://` only) and switched between.
 - **Browsing and downloading**: tap a library → Download. Once the download finishes, the file's size and SHA-256 are
-  checked against the catalogue; then the usual import preview opens, and the library is installed after you confirm.
+  checked against the catalogue; then the import preview opens, and the library is installed after confirmation.
 - **Signing in**: uploading, deleting and reporting require signing in with a GitHub account. The app opens a browser;
   after you confirm on GitHub's page, the browser brings you back to the app to complete the sign-in.
 - **Uploading**: on the Icon libraries page, tap a library → Upload to community. A licence must be given, and the
@@ -77,8 +72,6 @@ On the Icon libraries page, tap + → Community libraries.
   `seasonedDays` days ago, and is not kept), so no HomeTint authorisation remains in the GitHub account, and every
   sign-in asks again.
 - Text in the catalogue is cleaned and limited in length; addresses must be https or the source itself.
-- Payment code images are first scanned for a QR code on the phone; if one is found, only its text is sent, and the
-  image does not leave the phone. Profile pictures are cropped and shrunk on the phone before they are uploaded.
 - A downloaded file must match the size and SHA-256 in the catalogue, or it is discarded at once; then, like any
   imported library, it goes through every format and security check, and every image is redrawn.
 - The app never handles GitHub passwords or tokens. The session credential issued by the server is stored encrypted
@@ -126,8 +119,7 @@ On the Icon libraries page, tap + → Community libraries.
 - An upload can be set to "Only you": it is not listed in the catalogue, others cannot like, bookmark or report it, and
   it is deleted with its file once it has been "Only you" for `privateDays` (default 30) days in all: making it public
   stops the count and making it "Only you" again carries on from where it stopped (409 `private_used_up` once nothing
-  is left); a new version keeps the count. The server is not a cloud drive, and such uploads count towards the space
-  limit too.
+  is left); a new version keeps the count. Such uploads count towards the space limit.
 - When a library file is deleted (by its uploader, with their account, at the end of its "Only you" time, or replaced
   by a new version), the server keeps a copy in `kept/` (outside `files/`, never served) for 30 days, for
   administrators dealing with reports, appeals and requests from authorities; it does not count towards the space limit
@@ -247,8 +239,8 @@ uploads page only) script, and are shown in the browser's language (or the one c
   site, from another page of the same site or from the app, sign-in starts directly; requests for it as an image, frame
   or script from other sites are refused (403, by the browser's `Sec-Fetch-Dest`), and when it is opened from a link on
   another site (`Sec-Fetch-Site: cross-site`), a page is shown first and sign-in starts only when its button is tapped.
-- `/me`: My uploads, with upload-related content only: uploading (choose a file or drag a .zip onto the page, with
-  progress shown), new versions, visibility, GitHub repositories, deleting (a banner is shown after deletion).
+- `/me`: My uploads, with upload-related content only: uploading (choose a file or drag a .zip onto the page), new
+  versions, visibility, GitHub repositories, deleting.
 - `/account`: the account (opened from the profile picture menu at the top right): display name, about text and
   contacts (one per line, https links or e-mail addresses), author page, `/me/export` to download your data (the same
   as `GET /api/v1/me/export`), signing out, and `/me/delete-account` to delete the account after confirmation (during
@@ -261,13 +253,11 @@ uploads page only) script, and are shown in the browser's language (or the one c
   the site icon.
 
 Library pages and author pages can be shared (through the system share sheet where there is one, otherwise by copying
-the link). Pages that do not exist show "This page doesn't exist" (the API and files still return JSON errors). After
-signing in or switching language, the original page is shown again. Every change on the web pages is submitted with a
-form, which must carry the session's form token and come from this site (`Origin`). The web sign-in cookie is named
-`__Host-ht_session` when `publicUrl` is https (Secure, `Path=/`, without Domain, so no other site or subdomain can set
-or overwrite it), and `ht_session` in local http testing; since the switch to the prefix, anyone signed in on the web
-pages before needs to sign in once more. The `ht_login` cookie used during sign-in is likewise named `__Host-ht_login`
-over https (the old `Path=/login` cookie is cleared along with it). Pages seen while signed in carry
+the link). Pages that do not exist show "This page doesn't exist" (the API and files still return JSON errors). Every
+change on the web pages is submitted with a form, which must carry the session's form token and come from this site
+(`Origin`). The web sign-in cookie is named `__Host-ht_session` when `publicUrl` is https (Secure, `Path=/`, without
+Domain, so no other site or subdomain can set or overwrite it), and `ht_session` in local http testing. The `ht_login`
+cookie used during sign-in is likewise named `__Host-ht_login` over https. Pages seen while signed in carry
 `Cache-Control: private, no-cache` (they stay only in the user's own browser). Library pages and author pages carry
 link preview information (`og:title`, `og:description`, `og:image`).
 
@@ -431,7 +421,7 @@ icons.example.org {
 ### 6.5.1 Notices
 
 Put a `notice.json` in `dataDir`, and the app's community page and the web home page show a notice, which disappears
-by itself when it expires (for example to announce policy changes in advance):
+by itself when it expires:
 
 ```json
 { "until": "2026-12-31", "text": { "zh-CN": "……", "zh-Hant": "……", "en": "…", "ja": "…" } }

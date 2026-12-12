@@ -2,7 +2,6 @@
 
 **English** · [简体中文](LIBRARY_FORMAT.zh-Hans.md) · [繁體中文](LIBRARY_FORMAT.zh-Hant.md) · [日本語](LIBRARY_FORMAT.ja.md)
 
-This is the complete specification of the icon library format, for authors and developers who need to know every rule.
 If you are making an icon library for the first time, read [Creating icon libraries](CREATING_LIBRARIES.md) first.
 To check a library against this specification, use the `check` command of the [library tools](LIBRARY_TOOLS.md).
 
@@ -69,17 +68,16 @@ MyLibrary.zip
 
 All files should be directly at the top level of the zip.
 If the enclosing folder was compressed along with them (all files are inside one folder, and the information file is
-in it too), HomeTint treats that folder as the top level, with the same result. Entries for folders (empty ones too)
+in it too), HomeTint treats that folder as the top level. Entries for folders (empty ones too)
 and the `__MACOSX` folder don't count.
 
 ### 2.3 Path rules
 
 - Folders are separated by `/`; `\` is treated as `/`.
 - If even one file's path starts with `/` or contains a `..` segment (pointing outside the zip), the whole zip is
-  refused. Since Android 14 the system itself refuses such zips; HomeTint applies the same rule on every Android
-  version.
+  refused.
 - If the same path appears twice (paths that are the same once `\` is treated as `/` count too), the whole zip is
-  likewise refused: different readers might each take a different one of them.
+  likewise refused.
 - Paths may not contain empty or `.` segments, control characters or invisible characters (those that change text
   direction or hide text), and are at most 240 characters long. Files that break these rules are ignored.
 - Package names must be valid Android package names (at least two segments, each starting with a letter and containing
@@ -88,11 +86,10 @@ and the `__MACOSX` folder don't count.
 
 ### 2.4 Icon pack extras: calendars and fallback
 
-An icon pack can hold more than an icon for each app. These files (sections 2.4 to 2.10) keep that in a library, so
-the icon packs and Huawei/Honor themes HomeTint makes from it have it too; HomeTint writes them when it converts an icon
-pack or a theme into a library. Nothing else uses them: the library's icons work as before. Versions of HomeTint before
-1.0.2 ignore the files (their names start with `.`), and versions before 1.0.3 also ignore Monet day icons and sections
-2.6 to 2.10.
+These files (sections 2.4 to 2.11) keep in a library what an icon pack holds besides an icon for each app, so the icon
+packs and Huawei/Honor themes HomeTint makes from the library have it too. HomeTint writes them when it converts an icon
+pack or a theme into a library; nothing else uses them. Versions of HomeTint before 1.0.2 ignore the files (their names
+start with `.`), and versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10.
 
 **Calendars.** `<package>/.icon_1.png` to `<package>/.icon_31.png` are the app's colour icon for each day of the month;
 launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
@@ -214,7 +211,7 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
 them to, under the name the app gives it, as themes have it (`dynamic_icons/<package>/<name>.png`): the weather app's
 `sunny`, `most-cloudy-night`, `ic_weather_background` and so on. `<name>` is a lower-case letter or digit followed by
 at most 63 lower-case letters, digits, `_` and `-`, and does not end in `_icon`, `_icon_foreground` or
-`_icon_background` (those are colour icons not tied to any app and their layers, sections 2.6 and 2.7). Calendars and clocks have sections of their own (2.8, 2.9); their
+`_icon_background` (those are colour icons not tied to any app and their layers, sections 2.6 and 2.7). Clocks and calendars have sections of their own (2.8, 2.9); their
 pictures are not written this way. Only themes made from the library use these pictures; they follow the image
 requirements of colour icons. At most 64 pictures of an app and the pictures of 64 apps are used, those aliases take
 after the library's own.
@@ -238,8 +235,8 @@ after the library's own.
 - A Monet icon that isn't square is centred on a square as wide as its longer side, so its canvas no longer matches the
   108 dp of an adaptive icon.
 - PNGs may use any standard colour type: palette (with or without transparency), greyscale, greyscale with alpha, RGB,
-  RGBA, at bit depths 1–8. When HomeTint exports a library, it losslessly picks the smallest type for each image (Monet
-  icons are usually greyscale with alpha or palette); readers need to support all types.
+  RGBA, at bit depths 1–8. When HomeTint exports a library, it losslessly picks the smallest type for each image;
+  readers need to support all types.
 
 ## 4. Information file `hometint-library.json`
 
@@ -336,10 +333,8 @@ A JSON object encoded in UTF-8, at most 1 MB.
   earlier app, and so are its calendars, clock, calendar background, dynamic pictures and layers (or, like that app, it
   has none), only
   that earlier app's images are saved and this app is written as its alias, without its own copies of those files, to
-  make the zip smaller (libraries converted from icon packs often have many apps sharing one image). An app with two
-  icons of one kind is compared by the one readers use, the first in the zip.
-  You can do the same when making a library by hand, but you don't have to: copying the images works just as well. The
-  `pack` command of the [library tools](LIBRARY_TOOLS.md) writes aliases automatically by the same rule, and
+  make the zip smaller. An app with two icons of one kind is compared by the one readers use, the first in the zip.
+  The `pack` command of the [library tools](LIBRARY_TOOLS.md) writes aliases automatically by the same rule, and
   `unpack --expand-aliases` turns aliases back into copies of the images.
 
 ### 4.4 `id` and versions
@@ -378,7 +373,7 @@ The format evolves by the following rules, so that newer and older versions can 
    `format` reads as much as it can by the rules it knows, and does not refuse the import.
 4. **Icons are written only the way section 2 describes.** There will be no location of an app's icon that only newer
    versions can find, and older versions will not mistake colour icons for Monet icons. Colour icons not tied to any app
-   (section 2.6) and the files only icon packs and themes made from the library use (sections 2.4, 2.7 to 2.10) have
+   (section 2.6) and the files only icon packs and themes made from the library use (sections 2.4, 2.7 to 2.11) have
    names starting with `.`, which older versions ignore.
 5. **Zips without an information file can be imported.** They are read in the folder layout of System redraw; see
    section 7.
@@ -388,7 +383,7 @@ specification; names starting with `x-`, such as `x-source`, are recommended, so
 
 ## 6. Security
 
-Icon libraries may come from anyone. When HomeTint imports one:
+When HomeTint imports a library:
 
 - **It reads, never runs.** Nothing in the zip is run as code or a script, and nothing is written to a location the zip
   specifies. Icons are saved by their content in HomeTint's own folder.

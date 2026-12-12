@@ -2,7 +2,7 @@
 
 [English](DEVICE_CHECKS.md) · [简体中文](DEVICE_CHECKS.zh-Hans.md) · **繁體中文** · [日本語](DEVICE_CHECKS.ja.md)
 
-模擬器（Pixel 桌面）測不到 ColorOS 專屬的路徑。每次修改了掛鉤程式碼，或手機桌面更新後，依下列順序檢查。能看記錄就看記錄，不必在手機上操作。
+模擬器（Pixel 桌面）測不到 ColorOS 專屬的路徑。每次修改掛鉤程式碼或手機桌面更新後，依下列順序檢查。記錄能確認的項目只看記錄，不在手機上操作。
 
 ## 0. 準備
 
@@ -43,5 +43,5 @@ adb shell su -c "grep -h 'moe.shiomi.hometint' /data/adb/lspd/log/modules_*.log 
 ## 3. 出問題時
 
 - 先匯出記錄（設定 › 匯出記錄，或狀態卡上的按鈕）。
-- `install failed` 後面的例外說明了是哪個掛鉤；用 `tools/hook_precheck.py` 對照桌面的安裝檔確認是缺失還是抽象方法。
+- `install failed` 後面的例外指明了掛鉤；用 `tools/hook_precheck.py` 對照桌面的安裝檔，確認目標是缺失還是抽象方法。
 - 不要刪除 `app_icons.db`；`/data/oplus/uxicons` 只在確認後、先備份再寫入。

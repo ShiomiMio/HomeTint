@@ -2,7 +2,7 @@
 
 [English](DEVICE_CHECKS.md) · [简体中文](DEVICE_CHECKS.zh-Hans.md) · [繁體中文](DEVICE_CHECKS.zh-Hant.md) · **日本語**
 
-エミュレーター（Pixel Launcher）では ColorOS 固有のコードパスをテストできません。フックのコードを変更したとき、またはスマートフォンのランチャーが更新されたときは、毎回次の順序で確認してください。ログで確認できるものはログで確認し、スマートフォンを操作する必要はありません。
+エミュレーター（Pixel Launcher）では ColorOS 固有のコードパスをテストできません。フックのコードを変更したとき、およびスマートフォンのランチャーが更新されたときは、毎回次の順序で確認してください。ログで確認できる項目はログだけで確認し、スマートフォンは操作しません。
 
 ## 0. 準備
 
@@ -43,5 +43,5 @@ adb shell su -c "grep -h 'moe.shiomi.hometint' /data/adb/lspd/log/modules_*.log 
 ## 3. 問題が起きたとき
 
 - まずログをエクスポートします（設定 › ログをエクスポート、またはステータスカードのボタン）。
-- `install failed` の後の例外から、どのフックかがわかります。`tools/hook_precheck.py` でランチャーの APK と照合し、欠落なのか抽象メソッドなのかを確認します。
+- `install failed` の後の例外がフックを示します。`tools/hook_precheck.py` でランチャーの APK と照合し、対象が欠落しているのか抽象メソッドなのかを確認します。
 - `app_icons.db` は削除しないでください。`/data/oplus/uxicons` は、確認した後に限り、先にバックアップしてから書き込みます。

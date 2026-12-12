@@ -2,9 +2,9 @@
 
 [English](SELF_HOSTING.md) · [简体中文](SELF_HOSTING.zh-Hans.md) · **繁體中文** · [日本語](SELF_HOSTING.ja.md)
 
-HomeTint 的社群伺服器可以自己執行。它是一個 Java 程式（Kotlin，使用 JDK 內建的 HTTP 伺服器，不依賴其他程式庫），資料儲存在一個目錄中，前面放一個負責 HTTPS 的反向代理即可。介面和目錄格式見[社群說明](COMMUNITY.zh-Hant.md)。
+社群伺服器是一個 Java 程式（Kotlin，使用 JDK 內建的 HTTP 伺服器，不依賴其他程式庫），資料儲存在一個目錄中，執行於負責 HTTPS 的反向代理之後。介面和目錄格式見[社群說明](COMMUNITY.zh-Hant.md)。
 
-在 HomeTint 中新增你的伺服器後，它會顯示為「第三方」來源，使用者新增時會看到提示：你的伺服器不受 HomeTint 官方的隱私權政策和使用政策約束，這些由你負責。
+HomeTint 將自架伺服器顯示為「第三方」來源。使用者新增時會看到提示：該伺服器不受 HomeTint 官方的隱私權政策和使用政策約束，由經營者負責。
 
 ## 需要準備
 
@@ -13,7 +13,7 @@ HomeTint 的社群伺服器可以自己執行。它是一個 Java 程式（Kotli
 - 一個 GitHub OAuth App，用於登入：
   - 在 GitHub 的 Settings › Developer settings › OAuth Apps 中建立；
   - Authorization callback URL 填 `https://icons.example.org/login/callback`；
-  - 不需要勾選任何權限，伺服器只讀取使用者名稱、使用者編號和帳號註冊時間。
+  - 不勾選任何權限；伺服器只讀取使用者名稱、使用者編號和帳號註冊時間。
 - 二選一：Docker，或 Java 21。
 
 ## 建構
@@ -24,7 +24,7 @@ HomeTint 的社群伺服器可以自己執行。它是一個 Java 程式（Kotli
 ./gradlew -Phometint.serverOnly=true :server:serverJar
 ```
 
-產出檔案是 `server/build/libs/hometint-community.jar`。每個發布版本也會附帶這個檔案。
+產出檔案是 `server/build/libs/hometint-community.jar`。每個發布版本都附帶同一檔案。
 
 ## 設定
 
@@ -42,16 +42,16 @@ GitHub 的 Client Secret 不寫進檔案，透過環境變數 `HOMETINT_GITHUB_S
 
 ### 審核參數
 
-各項因素的權重、進入管理頁面的分數、未登入使用者的下載限額、管理員登入後的有效時長等，程式碼中只有預設值。你可以另外寫一個檔案，在設定中用 `moderationFile=` 指定，鍵名見 [`Moderation.kt`](../server/src/main/kotlin/moe/shiomi/hometint/server/Moderation.kt)。這個檔案不要放進任何存放庫，也不要公開其中的數值。
+各項因素的權重、進入管理頁面的分數、未登入使用者的下載限額、管理員登入的有效時長等參數，程式碼中只有預設值。如需覆寫，另寫一個檔案並在設定中用 `moderationFile=` 指定，鍵名見 [`Moderation.kt`](../server/src/main/kotlin/moe/shiomi/hometint/server/Moderation.kt)。這個檔案不要放進任何存放庫，也不要公開其中的數值。
 
 ### 地區限制（選用）
 
-1. 把國家位址資料庫放在 `dataDir/geoip.csv`，每行格式為 `起始位址,結束位址,國家代碼`。例如 DB-IP 免費的 IP to Country Lite，採用 CC BY 4.0 授權。
+1. 把國家位址資料庫放在 `dataDir/geoip.csv`，每行格式為 `起始位址,結束位址,國家代碼`。例如 DB-IP 免費的 IP to Country Lite（CC BY 4.0）。
 2. 在設定中選擇以下一種模式：
    - `blockedCountries=XX,YY`：除這些國家或地區外，其他地方都提供服務。
    - `allowedCountries=JP,US`：只在這些國家或地區提供服務（白名單）。`blockedCountries` 中的國家或地區仍然排除在外。
 
-被攔截的訪客只能查看政策頁面，以及使用處理自己已有資料的介面。`/regions` 頁面列出提供服務的地區。位址資料庫中查不到的位址不會被攔截；沒有位址資料庫時不攔截任何人。
+被攔截的訪客只能查看政策頁面，以及使用處理自己已有資料的介面。`/regions` 頁面列出提供服務的地區。位址資料庫中查不到的位址，以及沒有位址資料庫時的所有位址，都不會被攔截。
 
 ## 執行：Docker
 
@@ -72,10 +72,8 @@ docker run -d --name hometint-community --restart unless-stopped \
   hometint-community
 ```
 
-注意：
-
 - 主機上的資料目錄要允許容器內的使用者（uid 10001）寫入。
-- 反向代理透過 Docker 橋接網路連線時，請在 `trustedProxies` 中寫上代理的來源位址，例如 `172.17.0.1`。否則伺服器會把所有訪客都當作代理本身，所有人共用同一份頻率限制。
+- 反向代理透過 Docker 橋接網路連線時，請在 `trustedProxies` 中寫上代理的來源位址，例如 `172.17.0.1`。否則伺服器會把所有訪客都視為代理，所有訪客共用同一份頻率限制。
 
 ## 執行：Java
 
@@ -83,7 +81,7 @@ docker run -d --name hometint-community --restart unless-stopped \
 java -Xmx512m -jar hometint-community.jar --config /etc/hometint/community.properties
 ```
 
-建議用 systemd 執行，並讓服務只能寫入資料目錄：
+以 systemd 執行，並只允許服務寫入資料目錄：
 
 ```ini
 [Service]
@@ -112,11 +110,11 @@ icons.example.org {
 }
 ```
 
-伺服器的頁面會自行設定安全相關的回應標頭。Caddy 預設不寫存取紀錄，請保持如此：隱私權政策承諾不保存訪客的 IP 位址。
+伺服器自行設定安全回應標頭。不要開啟 Caddy 的存取紀錄（預設關閉）：隱私權政策承諾不保存訪客的 IP 位址。
 
 ## 上線前檢查
 
 - [ ] `https://icons.example.org/privacy` 顯示的經營者、聯絡方式和資料存放地都正確。
-- [ ] 用 HomeTint 新增你的伺服器，能登入、上傳，也能在網頁上瀏覽。
+- [ ] 在 HomeTint 中新增伺服器後能登入、上傳；伺服器也能在網頁上瀏覽。
 - [ ] 資料目錄有備份。
-- [ ] 隱私權政策中的義務由你承擔，包括處理匯出、刪除和更正請求，以及告知資料存放地。部署在中國大陸時，還需要確認 ICP 備案和內容審核等要求。
+- [ ] 隱私權政策中的義務由你承擔，包括處理匯出、刪除和更正請求，以及告知資料存放地。部署在中國大陸時，還需確認 ICP 備案和內容審核等要求。

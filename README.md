@@ -10,14 +10,12 @@
   <a href="https://shiomi.moe/hometint/">Website</a> · <a href="https://icons.shiomi.moe/">Community libraries</a> · <a href="https://github.com/ShiomiMio/HomeTint/releases">Download</a>
 </p>
 
-<p align="center">If HomeTint makes your home screen a little cuter, a ⭐ Star on this repo would make my day, nya~</p>
-
-HomeTint brings a theme store for icons to Pixel and other AOSP-based Android. Get icon libraries from the online
-community or make your own, each with Monet icons and colour icons, and HomeTint turns them into an icon pack on your
-phone. In any launcher that uses icon packs, every app gets an icon in your wallpaper's colours, with no root needed
-(ColorOS / OxygenOS's launcher takes icon packs too, but gives each app one icon everywhere). With root, the LSPosed
-edition also works in Pixel Launcher and AOSP Launcher3, and on ColorOS / OxygenOS puts Monet icons on the home screen
-while everywhere else stays in colour.
+HomeTint is an icon theme store for Pixel and other AOSP-based Android. An icon library, from the online community or
+made by you, holds Monet icons and colour icons; HomeTint turns it into an icon pack on the phone. In launchers that
+use icon packs, every app gets an icon in the wallpaper's colours without root (ColorOS / OxygenOS's launcher also
+takes icon packs, but shows one icon per app everywhere). With root, the LSPosed edition also works in Pixel Launcher
+and AOSP Launcher3, and on ColorOS / OxygenOS shows Monet icons on the home screen and keeps colour icons everywhere
+else.
 
 <p align="center">
   <img src="docs/readme/en/home.png" width="24%" alt="Home screen with HomeTint's icons">
@@ -29,33 +27,33 @@ while everywhere else stays in colour.
 
 ## A theme store for AOSP-based Android
 
-- **Browse and apply**: pick a library in the community, download it and apply it as an icon pack in Lawnchair, Nova,
-  Kvaesitso or any other launcher that uses icon packs. With root, the LSPosed edition applies it inside Pixel Launcher
-  and AOSP Launcher3 themselves.
-- **Stay up to date**: a newer version of a library updates the installed one in place, and icon packs rebuild
-  themselves when your icons or apps change.
-- **Every app covered**: apps without a themed icon get one, from a library, from the system's redrawn icons or
+- **Browse and apply**: download a library from the community and apply it as an icon pack in Lawnchair, Nova,
+  Kvaesitso or any other launcher that uses icon packs. With root, the LSPosed edition applies it in Pixel Launcher and
+  AOSP Launcher3 directly.
+- **Stay up to date**: a new version of a library updates the installed one in place, and icon packs rebuild when your
+  icons or apps change.
+- **Every app covered**: apps without a themed icon get one from a library, from the system's redrawn icons or
   generated from the app icon.
 
 ## Icon libraries: Monet and colour icons
 
 An icon library is a zip that holds both kinds of icons, matched to apps by package name:
 
-- **Monet icons**: white shapes tinted with your wallpaper's colours, for the themed-icons look.
-- **Colour icons**: full-colour icons, drawn as designed or cut to the system shape.
+- **Monet icons**: white shapes tinted in the wallpaper's colours (themed-icon style).
+- **Colour icons**: full-colour icons, shown as designed or cut to the system shape.
 
-Get libraries from the community, move over themed-icon packs you already have (Lawnicons, Arcticons and others),
-import any library zip or Huawei / Honor theme (.hwt; Monet icons can be generated from its icons), or convert an
-icon pack for personal use, installed or straight from its APK file. HomeTint bundles no third-party icons. A library can also become a Huawei /
-Honor theme: saved anywhere you choose, or installed in the folder the Themes app reads. There HomeTint shows which
-of its themes are behind their library and updates them, and can put a library's icons into any other theme in the
-folder, leaving everything else in it as it was. An icon pack's APK file becomes a theme, and a theme an icon pack's
-APK, without installing either. The themes page shows on EMUI, HarmonyOS and
-MagicOS, and anywhere once switched on in Settings (not yet tried on a Huawei or Honor phone).
+Libraries come from the community, from installed themed-icon packs (Lawnicons, Arcticons and others), from any library
+zip or Huawei / Honor theme (.hwt; Monet icons can be generated from its icons), or from an icon pack converted for
+personal use, installed or as an APK file. HomeTint bundles no third-party icons. A library can also be saved as a
+Huawei / Honor theme, anywhere or in the folder the Themes app reads. In that folder HomeTint marks themes that are
+behind their library and updates them, and can replace the icons of any other theme with a library's icons, leaving
+the rest of the theme unchanged. An icon pack's APK file converts to a theme, and a theme to an icon pack APK, without
+installing either. The themes page shows on EMUI, HarmonyOS and MagicOS, and elsewhere once switched on in Settings
+(not yet tested on a Huawei or Honor phone).
 
-To make your own, pick the icons your apps show now, app by app, or follow
+To make your own, pick icons app by app from the ones your apps show now, or follow
 [Creating icon libraries](docs/CREATING_LIBRARIES.md). [`hometint-libtools`](docs/LIBRARY_TOOLS.md) checks a
-library and packs it as small as it can be.
+library and packs it as small as possible.
 
 ## Icon packs made on your phone
 
@@ -63,8 +61,8 @@ library and packs it as small as it can be.
 - **A page of its own**: each pack has a Material 3 Expressive page with its icons, how many of the phone's apps it
   covers, author and licence details and how to apply it.
 - **Share or sell it**: set your own package name, version and signing key, add ways to support you and icon requests
-  by e-mail, or export an Android project to build an app bundle for stores. Every pack is checked before it is
-  installed or shared: HomeTint's template and your icons only, no permissions. See
+  by e-mail, or export an Android project to build an app bundle for stores. Before a pack is installed or shared,
+  HomeTint checks that it holds only its template and your icons and requests no permissions. See
   [Publishing icon packs](docs/PUBLISHING_PACKS.md).
 
 ## Online community
@@ -76,8 +74,8 @@ On [icons.shiomi.moe](https://icons.shiomi.moe/) and in the app:
 - **Share**: sign in with GitHub to upload your libraries and their new versions.
 - **Publish from GitHub**: link a public repository of your own, and every new release with the library's `.zip`
   attached becomes a new version ([how it works](docs/COMMUNITY.md#655-publishing-from-a-github-repository)).
-- **Rate**: recommend a library or not and write a review. Its ratings read in Steam's words (Very Positive, Mixed…),
-  and its author can answer each review.
+- **Rate**: recommend a library or not and write a review. The overall rating uses Steam's terms (Very Positive,
+  Mixed…), and the author can reply to each review.
 
 <p align="center">
   <img src="docs/readme/en/community.png" width="24%" alt="Community icon libraries">
@@ -104,11 +102,11 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
   keyboard, mouse, drag and drop and TalkBack. Backup of all settings and custom icons in one zip, by hand or after
   each change.
 - **Languages**: English (US / UK), 简体中文, 繁體中文 (Taiwan / Hong Kong), 日本語, 한국어, Deutsch, Español, Français,
-  Português (Brasil), Русский, Türkçe, العربية, Tiếng Việt, Bahasa Indonesia. Icon pack pages too.
+  Português (Brasil), Русский, Türkçe, العربية, Tiếng Việt, Bahasa Indonesia; icon pack pages in the same languages.
 
 ## Download
 
-[GitHub Releases](https://github.com/ShiomiMio/HomeTint/releases). There are two editions; both can be installed at once.
+[GitHub Releases](https://github.com/ShiomiMio/HomeTint/releases). The two editions can be installed side by side.
 
 | | No-root edition | LSPosed edition |
 |---|---|---|
@@ -119,7 +117,7 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 Settings › Backup › Move settings to … moves settings and icon libraries to the other edition. Icon packs stay with
 the edition that made them.
 
-The LSPosed edition is also in the LSPosed module repository (`moe.shiomi.hometint`). To set it up:
+The LSPosed edition is also in the LSPosed module repository (`moe.shiomi.hometint`). Setup:
 
 1. Install LSPosed or Vector (API 102 or newer).
 2. Install `HomeTint-v*.apk`.
@@ -149,7 +147,7 @@ JDK 17+ and the Android SDK (compileSdk 37.2: `platforms/android-37.2`).
 ```
 
 The APKs go to `dist/`: `HomeTint-v<version>.apk` (LSPosed edition) and `HomeTint-v<version>-noroot.apk` (no-root
-edition), both from the same code (Gradle flavours `lsposed` and `noroot`).
+edition), built from the same code as the Gradle flavours `lsposed` and `noroot`.
 `./gradlew :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest` runs
 the unit tests. `./gradlew :libtools:libtoolsJar` builds the library tools and `./gradlew :server:serverJar` the
 community server; add `-Phometint.serverOnly=true` for either where there is no Android SDK.
@@ -174,7 +172,7 @@ or the environment variables `HOMETINT_STORE_FILE`, `HOMETINT_STORE_PASSWORD`, `
 - `app/`: the settings app. The configuration lives in the app and is published to the launcher through LSPosed
   remote preferences and remote files.
 - `format/`: the library format, shared by the app, the community server (`server/`) and the library tools
-  (`libtools/`), so all three read a library the same way.
+  (`libtools/`).
 
 ## Acknowledgements
 

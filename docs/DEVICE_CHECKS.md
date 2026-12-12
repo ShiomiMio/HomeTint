@@ -2,9 +2,9 @@
 
 **English** · [简体中文](DEVICE_CHECKS.zh-Hans.md) · [繁體中文](DEVICE_CHECKS.zh-Hant.md) · [日本語](DEVICE_CHECKS.ja.md)
 
-The emulator (Pixel Launcher) cannot test the paths specific to ColorOS. Every time the hook code changes, or after the
-phone's launcher is updated, check in the order below. Where the log can tell, read the log; there is no need to operate
-the phone.
+The emulator (Pixel Launcher) cannot test the paths specific to ColorOS. After every change to the hook code and every
+update of the phone's launcher, check in the order below. Confirm from the log whatever the log can show, without
+operating the phone.
 
 ## 0. Preparation
 
@@ -38,7 +38,7 @@ launcher", "Export logs" on the status card includes the error details.
 ## 2. What needs a look (a few minutes)
 
 1. Home screen: change one app's Monet icon (App icons › an app) and go back to the launcher; only that app's icon
-   changes, and the other icons don't flicker.
+   changes, and the other icons do not flicker.
 2. Drawer and search: colour icons (if a library with colour icons is in use) show in the drawer, search and recents;
    with "Crop to system icon shape", their shape matches the system icons.
 3. Colour icons in system screens (Settings › Use colour icons in system screens, when on): the app list in Settings and
@@ -52,6 +52,6 @@ launcher", "Export logs" on the status card includes the error details.
 ## 3. When something goes wrong
 
 - Export the logs first (Settings › Export logs, or the button on the status card).
-- The exception after `install failed` tells which hook it is; use `tools/hook_precheck.py` against the launcher's APK
-  to confirm whether it is missing or an abstract method.
+- The exception after `install failed` names the hook; run `tools/hook_precheck.py` against the launcher's APK to
+  confirm whether the target is missing or an abstract method.
 - Do not delete `app_icons.db`; write to `/data/oplus/uxicons` only after confirming, and back it up first.

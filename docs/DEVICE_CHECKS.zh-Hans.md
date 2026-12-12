@@ -2,7 +2,7 @@
 
 [English](DEVICE_CHECKS.md) · **简体中文** · [繁體中文](DEVICE_CHECKS.zh-Hant.md) · [日本語](DEVICE_CHECKS.ja.md)
 
-模拟器（Pixel 桌面）测不到 ColorOS 专属的路径。每次改了挂钩代码，或手机桌面更新后，按下面的顺序核对。能看日志就看日志，不必在手机上操作。
+模拟器（Pixel 桌面）测不到 ColorOS 专属的路径。每次修改挂钩代码或手机桌面更新后，按下面的顺序核对。日志能确认的项目只看日志，不在手机上操作。
 
 ## 0. 准备
 
@@ -43,5 +43,5 @@ adb shell su -c "grep -h 'moe.shiomi.hometint' /data/adb/lspd/log/modules_*.log 
 ## 3. 出问题时
 
 - 先导出日志（设置 › 导出日志，或状态卡上的按钮）。
-- `install failed` 后面的异常说明了是哪个挂钩；用 `tools/hook_precheck.py` 对照桌面的安装包确认是缺失还是抽象方法。
+- `install failed` 后面的异常指明了挂钩；用 `tools/hook_precheck.py` 对照桌面的安装包，确认目标是缺失还是抽象方法。
 - 不要删除 `app_icons.db`；`/data/oplus/uxicons` 只在确认后、先备份再写。
