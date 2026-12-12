@@ -1146,10 +1146,12 @@ object Libraries {
         val file = Store.saveMask(mask)
         val existing = Store.config.libraries.firstOrNull { it.saved }
         val id = existing?.id ?: newId()
-        val icons = Store.libraryIcons(id)
-            .filterNot { it.file == file && it.target == target }
-            .map { if (target != null && !it.color && it.target == target) it.copy(target = null) else it } + LibIcon(iconName, file, target, source)
-        Store.writeLibrary(id, icons)
+        var icons = emptyList<LibIcon>()
+        val _ = Store.editLibrary(id) { old ->
+            (old.filterNot { it.file == file && it.target == target }
+                .map { if (target != null && !it.color && it.target == target) it.copy(target = null) else it } + LibIcon(iconName, file, target, source))
+                .also { icons = it }
+        }
         val installed = launcherActivities(ctx).keys
         val matched = matched(icons.mapNotNull { it.target }, installed)
         var result = existing ?: LibraryRef(id, defaultName, true, 0, 0, saved = true)

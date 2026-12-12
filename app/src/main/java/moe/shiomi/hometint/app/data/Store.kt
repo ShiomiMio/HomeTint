@@ -56,6 +56,12 @@ object Store {
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private val libIndex = ConcurrentHashMap<String, List<LibIcon>>()
 
+    /**
+     * Held while a library's files are read into [libIndex] / [extrasIndex] or written: a read that began before a write
+     * can't put what it read after the write's own, and [editLibrary]'s read and write are one step.
+     */
+    private val libraryLock = Any()
+
     /** Single thread for all file and LSPosed work, so saves, publishes and imports never interleave. */
     val io: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "HomeTintStore") }
 
@@ -148,8 +154,10 @@ object Store {
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        libIndex.clear()
-        unreadable.clear()
+        synchronized(libraryLock) {
+            libIndex.clear()
+            unreadable.clear()
+        }
         gcHoldUntil = 0L
         saveFailed = false
         when (val r = Durable.read(configFile) { Config.fromJson(JSONObject(String(it, Charsets.UTF_8))) }) {
@@ -269,8 +277,10 @@ object Store {
         synchronized(this) { config = c }
         problem = null
         markSaveFailed(false)
-        libIndex.clear()
-        unreadable.clear()
+        synchronized(libraryLock) {
+            libIndex.clear()
+            unreadable.clear()
+        }
         changed()
         main.post { schedulePublish() }
     }
@@ -422,6 +432,11 @@ object Store {
      */
     fun libraryIcons(id: String): List<LibIcon> {
         libIndex[id]?.let { return it }
+        return synchronized(libraryLock) { readLibrary(id) }
+    }
+
+    private fun readLibrary(id: String): List<LibIcon> {
+        libIndex[id]?.let { return it }
         if (id in unreadable) return emptyList()
         return when (val r = Durable.read(File(librariesDir, "$id.json")) { Config.libIconsFromJson(JSONObject(String(it, Charsets.UTF_8))) }) {
             is Durable.Read.Ok -> r.value.also { libIndex[id] = it }
@@ -436,15 +451,16 @@ object Store {
 
     /** Library [id]'s file gone, and what was read of it: a library that was never added (Convert's). */
     @WorkerThread
-    internal fun dropLibrary(id: String) {
+    internal fun dropLibrary(id: String) = synchronized(libraryLock) {
         libIndex.remove(id)
         File(librariesDir, "$id.json").delete()
         File(librariesDir, "$id$EXTRAS").delete()
         extrasIndex.remove(id)
+        Unit
     }
 
     @WorkerThread
-    fun writeLibrary(id: String, icons: List<LibIcon>) {
+    fun writeLibrary(id: String, icons: List<LibIcon>) = synchronized(libraryLock) {
         val f = File(librariesDir, "$id.json")
         // (A file that couldn't be read is kept aside, not written over: it may still be recovered by hand.)
         if (unreadable.remove(id)) Durable.setAside(f)
@@ -452,18 +468,31 @@ object Store {
         libIndex[id] = icons
     }
 
+    /**
+     * Library [id]'s icons changed by [change] (given them as they are; null leaves them as they are), read and written
+     * as one step: edits made at the same time (an update, the saved library, a replaced icon) never lose one another.
+     * Returns the icons before, or null when nothing changed.
+     */
+    @WorkerThread
+    fun editLibrary(id: String, change: (List<LibIcon>) -> List<LibIcon>?): List<LibIcon>? = synchronized(libraryLock) {
+        val before = readLibrary(id)
+        val after = change(before) ?: return null
+        writeLibrary(id, after)
+        before
+    }
+
     /** What library [id] keeps of the icon pack it was converted from (PackExtras); null when nothing (or unreadable). */
-    fun packExtras(id: String): PackExtras? {
+    fun packExtras(id: String): PackExtras? = synchronized(libraryLock) {
         if (id in extrasIndex) return extrasIndex[id]
         val r = Durable.read(File(librariesDir, "$id$EXTRAS")) { PackExtras.fromJson(JSONObject(String(it, Charsets.UTF_8))) }
-        return ((r as? Durable.Read.Ok)?.value?.takeIf { !it.isEmpty }).also { extrasIndex[id] = it }
+        (r as? Durable.Read.Ok)?.value?.takeIf { !it.isEmpty }.also { extrasIndex[id] = it }
     }
 
     /** Library [id]'s [PackExtras] written (none: its file goes). */
     @WorkerThread
-    fun writePackExtras(id: String, extras: PackExtras?) {
+    fun writePackExtras(id: String, extras: PackExtras?) = synchronized(libraryLock) {
         val f = File(librariesDir, "$id$EXTRAS")
-        if (extras == null || extras.isEmpty) f.delete() else Durable.write(f, extras.toJson().toString().toByteArray())
+        if (extras == null || extras.isEmpty) bestEffort { f.delete() } else Durable.write(f, extras.toJson().toString().toByteArray())
         extrasIndex[id] = extras?.takeIf { !it.isEmpty }
     }
 

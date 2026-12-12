@@ -238,10 +238,34 @@ class Server(private val config: ServerConfig, private val store: Store) {
         stats.add("signin")
     }
 
+    /**
+     * Counts an upload of [key]'s at [stamp] if fewer than [max] were counted since [since]; false (nothing counted)
+     * otherwise. One step with the purge, which drops a list it finds empty.
+     */
+    private fun takeUpload(key: String, since: Long, max: Int, stamp: Long): Boolean {
+        var ok = false
+        uploads.compute(key) { _, old ->
+            val list = old ?: mutableListOf()
+            synchronized(list) {
+                list.removeAll { it < since }
+                ok = list.size < max
+                if (ok) list += stamp
+                list.takeIf { it.isNotEmpty() }
+            }
+        }
+        return ok
+    }
+
+    /** The upload counted at [stamp] for [key] uncounted (it didn't go ahead). */
+    private fun giveUpload(key: String, stamp: Long) {
+        uploads.computeIfPresent(key) { _, list -> synchronized(list) { list.remove(stamp); list.takeIf { it.isNotEmpty() } } }
+    }
+
     private fun countDownload(id: String, who: String) {
         val day = System.currentTimeMillis() / 86_400_000
-        if (day != downloadDay) synchronized(downloadedToday) {
-            if (day != downloadDay) {
+        // (Later days only: a thread that read the clock just before midnight must not turn the day back.)
+        if (day > downloadDay) synchronized(downloadedToday) {
+            if (day > downloadDay) {
                 flushDownloads()
                 downloadedToday.clear()
                 anonymousToday.set(0)
@@ -283,7 +307,11 @@ class Server(private val config: ServerConfig, private val store: Store) {
         store.pruneSessions(now)
         // (Counts older than their window count for nothing: the maps keep only the recent.)
         limiter.prune(now)
-        uploads.values.removeIf { list -> synchronized(list) { list.removeAll { now - it > 86_400_000 }; list.isEmpty() } }
+        // (Each list dropped in the same step that finds it empty, as takeUpload adds to one: no upload is counted in a
+        // list already dropped.)
+        for (key in uploads.keys) uploads.computeIfPresent(key) { _, list ->
+            synchronized(list) { list.removeAll { now - it > 86_400_000 }; list.takeIf { it.isNotEmpty() } }
+        }
     }
 
     /**
@@ -450,6 +478,13 @@ class Server(private val config: ServerConfig, private val store: Store) {
             }
             store.update(l.id) { it.copy(previewKinds = kinds) }
         }
+    }
+
+    /** A visitor from where the service is not offered: the API says so; pages say it plainly, with the policies. */
+    private fun regionBlocked(c: Call) {
+        if (c.path.startsWith("/api/") || c.path.startsWith("/files/") || c.method != "GET") return c.error(451, "region_unsupported")
+        val lang = webLang(c)
+        c.webHtml(451, web.page(lang, config.name, web.unavailable(lang), bare = true), lang.tag)
     }
 
     // ---- the pages for browsers (Web) -----------------------------------------------------------------------------
@@ -2688,14 +2723,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
         if (release.id == link.failedRelease && release.asset != null && release.asset.id == link.failedAsset) return link.copy(etag = etag, checked = now) to null
         val asset = release.asset ?: throw ReleaseFailed("no_library_asset", 404, release.id, 0, etag)
         if ((store.profile(owner.userId)?.deleteAt ?: 0L) > 0) throw Rejected("account_deleting", 409)
-        val recent = uploads.computeIfAbsent(owner.userId.toString()) { mutableListOf() }
-        synchronized(recent) {
-            recent.removeAll { it < now - 86_400_000L }
-            if (recent.size >= config.uploadsPerDay) throw Rejected("rate_limited", 429)
-            recent += now
-        }
+        val key = owner.userId.toString()
+        if (!takeUpload(key, now - 86_400_000L, config.uploadsPerDay, now)) throw Rejected("rate_limited", 429)
         if (!uploading.add(owner.userId)) {
-            synchronized(recent) { recent.remove(now) }
+            giveUpload(key, now)
             throw Rejected("rate_limited", 429)
         }
         val tmp = File.createTempFile("repo", ".zip", store.files)
@@ -2707,7 +2738,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
             if (replace != null && lib.id != replace.id) throw Rejected("duplicate", 409)
             return link.copy(library = lib.id, release = release.id, asset = asset.id, tag = release.tag, etag = etag, checked = now, error = "") to lib
         } catch (e: Throwable) {
-            synchronized(recent) { recent.remove(now) }
+            giveUpload(key, now)
             if (e is Rejected && e.code == "unsafe_paths") store.addIncident(owner.userId, "unsafe")
             // (Refused for what the release holds: remembered with it. Not reached, busy, limits: asked again later.)
             if (e is Rejected && e.code !in setOf("github_unavailable", "rate_limited", "busy", "server_full", "account_deleting", "quota")) {
@@ -3035,16 +3066,12 @@ class Server(private val config: ServerConfig, private val store: Store) {
         // (An account being deleted uploads nothing: it would only stay out of sight.)
         if ((store.profile(s.userId)?.deleteAt ?: 0L) > 0) throw Rejected("account_deleting", 409)
         val day = System.currentTimeMillis() - 86_400_000L
-        val recent = uploads.computeIfAbsent(s.userId.toString()) { mutableListOf() }
+        val key = s.userId.toString()
         // (The day's slot is taken before the body is read: uploads sent side by side can't pass the limit.)
         val stamp = System.currentTimeMillis()
-        synchronized(recent) {
-            recent.removeAll { it < day }
-            if (recent.size >= (if (s.hosting) maxOf(1, config.uploadsPerDay / 2) else config.uploadsPerDay)) {
-                store.addIncident(s.userId, "rate")
-                throw Rejected("rate_limited", 429)
-            }
-            recent += stamp
+        if (!takeUpload(key, day, if (s.hosting) maxOf(1, config.uploadsPerDay / 2) else config.uploadsPerDay, stamp)) {
+            store.addIncident(s.userId, "rate")
+            throw Rejected("rate_limited", 429)
         }
         var mine = false
         var receiving = false
@@ -3058,7 +3085,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         } catch (e: Throwable) {
             // (Refused or broken off, for whatever reason: it doesn't count for the day. One upload at a time per
             // user, so nothing else took the slot meanwhile; the hourly limit per address still holds.)
-            synchronized(recent) { recent.remove(stamp) }
+            giveUpload(key, stamp)
             if (e is Rejected && e.code == "unsafe_paths") store.addIncident(s.userId, "unsafe")
             throw e
         } finally {
@@ -3869,13 +3896,6 @@ class Server(private val config: ServerConfig, private val store: Store) {
     }
 
     // ---- development stand-in for GitHub ---------------------------------------------------------------------------
-
-    /** A visitor from where the service is not offered: the API says so; pages say it plainly, with the policies. */
-    private fun regionBlocked(c: Call) {
-        if (c.path.startsWith("/api/") || c.path.startsWith("/files/") || c.method != "GET") return c.error(451, "region_unsupported")
-        val lang = webLang(c)
-        c.webHtml(451, web.page(lang, config.name, web.unavailable(lang), bare = true), lang.tag)
-    }
 
     /** The stand-in's repositories by id (development only). */
     private val mockRepos = ConcurrentHashMap<Long, String>()

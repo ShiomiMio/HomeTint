@@ -327,12 +327,12 @@ class IconPickerActivity : ComposeActivity() {
                 (if (how == HOW_MONO) MonoGenerator.fromImportedMono(b) else MonoGenerator.fromBitmap(b, Store.config.genMode))?.let { Store.saveMask(it) }
             }
         } ?: return null
-        val before = Store.libraryIcons(r.lib)
-        val i = before.indexOfFirst { it.file == r.icon.file && it.name == r.icon.name && it.target == r.icon.target && it.color == r.icon.color }
-        if (i < 0) return null
         Store.keepFilesForUndo()
-        // (The stored entry, with everything it holds: [r] may only name it, as kept across a rotation.)
-        Store.writeLibrary(r.lib, before.toMutableList().also { it[i] = before[i].copy(file = id) })
+        val before = Store.editLibrary(r.lib) { icons ->
+            val i = icons.indexOfFirst { it.file == r.icon.file && it.name == r.icon.name && it.target == r.icon.target && it.color == r.icon.color }
+            // (The stored entry, with everything it holds: [r] may only name it, as kept across a rotation.)
+            if (i < 0) null else icons.toMutableList().also { it[i] = icons[i].copy(file = id) }
+        } ?: return null
         Store.touched()
         before
     }.onFailure { android.util.Log.w("HomeTint", "replacing an icon failed", it) }.getOrNull()

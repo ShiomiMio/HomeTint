@@ -29,19 +29,26 @@ class RateLimiter {
     /** Counts a hit for [key] if fewer than [max] were in the last [windowMs]; false (nothing counted) otherwise. */
     fun allows(key: String, max: Int, windowMs: Long): Boolean {
         val now = System.currentTimeMillis()
-        val h = hits.computeIfAbsent(key) { Hits(windowMs) }
-        synchronized(h) {
-            if (windowMs > h.windowMs) h.windowMs = windowMs
-            h.times.removeAll { now - it > windowMs }
-            if (h.times.size >= max) return false
-            h.times += now
+        var ok = false
+        // (In one step with prune, which drops a key it finds without hits: no hit is counted for a key already dropped.)
+        hits.compute(key) { _, old ->
+            val h = old ?: Hits(windowMs)
+            synchronized(h) {
+                if (windowMs > h.windowMs) h.windowMs = windowMs
+                h.times.removeAll { now - it > windowMs }
+                ok = h.times.size < max
+                if (ok) h.times += now
+                h.takeIf { it.times.isNotEmpty() }
+            }
         }
-        return true
+        return ok
     }
 
     /** Forgets the hits older than their key's window, and keys with none left: a minute's counts don't stay for a day. */
     fun prune(now: Long) {
-        hits.values.removeIf { h -> synchronized(h) { h.times.removeAll { now - it > h.windowMs }; h.times.isEmpty() } }
+        for (key in hits.keys) hits.computeIfPresent(key) { _, h ->
+            synchronized(h) { h.times.removeAll { now - it > h.windowMs }; h.takeIf { it.times.isNotEmpty() } }
+        }
     }
 
     /** Keys counted now (for tests). */
@@ -71,8 +78,9 @@ class DailyBytes(private val file: File? = null, private val kept: Set<String> =
 
     private fun roll() {
         val today = today()
-        if (today != day) synchronized(this) {
-            if (today != day) {
+        // (Later days only: a thread that read the clock just before midnight must not turn the day back.)
+        if (today > day) synchronized(this) {
+            if (today > day) {
                 sent.clear()
                 day = today
                 dirty = true
