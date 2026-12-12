@@ -47,9 +47,11 @@ GitHub 的 Client Secret 不写进文件，通过环境变量 `HOMETINT_GITHUB_S
 ### 地区限制（可选）
 
 1. 把国家地址库放在 `dataDir/geoip.csv`，每行格式为 `起始地址,结束地址,国家代码`。例如 DB-IP 免费的 IP to Country Lite，采用 CC BY 4.0 许可。
-2. 在配置中写 `blockedCountries=XX,YY`。
+2. 在配置中选择以下一种模式：
+   - `blockedCountries=XX,YY`：除这些国家或地区外，其他地方都提供服务。
+   - `allowedCountries=JP,US`：只在这些国家或地区提供服务（白名单）。`blockedCountries` 中的国家或地区仍然排除在外。
 
-来自这些国家或地区的访问者只能查看政策页面，以及处理自己已有数据的接口。没有地址库时不拦截任何人。
+被拦截的访问者只能查看政策页面，以及使用处理自己已有数据的接口。`/regions` 页面列出提供服务的地区。地址库中查不到的地址不会被拦截；没有地址库时不拦截任何人。
 
 ## 运行：Docker
 

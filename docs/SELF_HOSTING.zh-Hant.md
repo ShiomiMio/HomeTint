@@ -47,9 +47,11 @@ GitHub 的 Client Secret 不寫進檔案，透過環境變數 `HOMETINT_GITHUB_S
 ### 地區限制（選用）
 
 1. 把國家位址資料庫放在 `dataDir/geoip.csv`，每行格式為 `起始位址,結束位址,國家代碼`。例如 DB-IP 免費的 IP to Country Lite，採用 CC BY 4.0 授權。
-2. 在設定中寫 `blockedCountries=XX,YY`。
+2. 在設定中選擇以下一種模式：
+   - `blockedCountries=XX,YY`：除這些國家或地區外，其他地方都提供服務。
+   - `allowedCountries=JP,US`：只在這些國家或地區提供服務（白名單）。`blockedCountries` 中的國家或地區仍然排除在外。
 
-來自這些國家或地區的訪客只能查看政策頁面，以及處理自己已有資料的介面。沒有位址資料庫時不攔截任何人。
+被攔截的訪客只能查看政策頁面，以及使用處理自己已有資料的介面。`/regions` 頁面列出提供服務的地區。位址資料庫中查不到的位址不會被攔截；沒有位址資料庫時不攔截任何人。
 
 ## 執行：Docker
 

@@ -54,7 +54,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
     /** Data centres' networks (dataDir/networks.txt, if the operator keeps one): see [Networks]. */
     private val networks = Networks(File(config.dataDir, "networks.txt"))
     /** Countries or regions the service is not offered in, told by a country table on the server ([Regions]). */
-    private val regions = Regions(File(config.dataDir, "geoip.csv"), config.blockedCountries)
+    private val regions = Regions(File(config.dataDir, "geoip.csv"), config.blockedCountries, config.allowedCountries)
     /** Libraries kept in GitHub repositories ([GithubReleases]). */
     private val releases = GithubReleases(config)
     /** People's GitHub pictures ([GithubAvatars]), fetched one at a time in the background: no request waits for one. */
@@ -139,7 +139,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         limit("sun.net.httpserver.drainAmount", DRAIN_BYTES)
         limit("jdk.httpserver.maxConnections", MAX_CONNECTIONS)
         // (The country table read before the first request: blocking is never open while it loads.)
-        if (regions.blocked.isNotEmpty()) runCatching { regions.loadNow() }
+        if (regions.active) runCatching { regions.loadNow() }
         server = HttpServer.create(InetSocketAddress(config.bind, config.port), 64)
         // Requests handled [THREADS] at a time, the next [WAITING] in turn; beyond that a connection is closed at once (the
         // JDK server closes what its executor refuses). Memory is spent only on what is handled: a flood can't use it up,
@@ -306,7 +306,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         // (HEAD is GET without the body: the same answer, its headers only; send() leaves the body out.)
         val m = if (c.method == "HEAD") "GET" else c.method
         // (Where the service is not offered: the policies only, and the server's description saying so.)
-        if (regions.blocked.isNotEmpty() && !regionFree(m, p) && regions.blocks(c.ip)) return regionBlocked(c)
+        if (regions.active && !regionFree(m, p) && regions.blocks(c.ip)) return regionBlocked(c)
         when {
             m == "GET" && p == "/api/v1/catalog" -> catalog(c)
             (m == "GET" || m == "HEAD") && p.startsWith("/files/") -> file(c, p.removePrefix("/files/"))
@@ -611,13 +611,18 @@ class Server(private val config: ServerConfig, private val store: Store) {
     }
 
     /** Moderation on the web, for admins (others: not found). */
-    /** Where the community is offered: all but the operator's list, its countries named in the page's language and sorted. */
+    /**
+     * Where the community is offered, the countries named in the page's language and sorted: with an allow-list, its
+     * countries but the blocked ones; else all but the blocked ones.
+     */
     private fun webRegions(c: Call) {
         val lang = webLang(c)
         val locale = java.util.Locale.forLanguageTag(lang.tag)
-        val names = regions.blocked.map { java.util.Locale.Builder().setRegion(it).build().getDisplayCountry(locale).ifEmpty { it } }
+        fun named(codes: Set<String>) = codes.map { java.util.Locale.Builder().setRegion(it).build().getDisplayCountry(locale).ifEmpty { it } }
             .sortedWith(java.text.Collator.getInstance(locale))
-        c.webHtml(200, web.page(lang, lang.t("srv_regions_title"), web.regions(lang, names), webViewer(c), bare = true), lang.tag)
+        val body = if (regions.allowed.isNotEmpty()) web.regions(lang, named(regions.allowed - regions.blocked), allowList = true)
+            else web.regions(lang, named(regions.blocked))
+        c.webHtml(200, web.page(lang, lang.t("srv_regions_title"), body, webViewer(c), bare = true), lang.tag)
     }
 
     /**
@@ -1350,7 +1355,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private fun info(c: Call) {
         c.json(200, linkedMapOf("name" to config.name, "operator" to config.operator, "contact" to config.contact,
             "location" to config.location, "privacy" to config.publicUrl + "privacy", "rules" to config.publicUrl + "rules",
-            "policies" to POLICIES_VERSION, "available" to !(regions.blocked.isNotEmpty() && regions.blocks(c.ip))))
+            "policies" to POLICIES_VERSION, "available" to !regions.blocks(c.ip)))
     }
 
     /**

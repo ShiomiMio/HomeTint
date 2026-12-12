@@ -1362,6 +1362,36 @@ class ServerTest {
     }
 
     @Test
+    fun anAllowListOffersTheServiceOnlyWhereItNames() {
+        val nl = System.lineSeparator()
+        val rows = listOf("1.2.3.0,1.2.3.255,XX", "5.6.7.0,5.6.7.255,JP", "8.8.8.0,8.8.8.255,YY")
+        val table = File(dir, "geoip.csv").apply { writeText(rows.joinToString(nl) + nl) }
+        val r = Regions(table, setOf("YY"), setOf("JP", "YY")).apply { loadNow() }
+        assertTrue(r.active)
+        // Outside the list, on the blocked list: turned away; on the list: served; unknown: served.
+        assertTrue(r.blocks("1.2.3.4") && r.blocks("8.8.8.8"))
+        assertFalse(r.blocks("5.6.7.8") || r.blocks("9.9.9.9"))
+        assertFalse(Regions(table, emptySet()).apply { loadNow() }.active)
+        server.stop()
+        val port = nextPort()
+        val url = "http://127.0.0.1:$port/"
+        server = Server(ServerConfig(port = port, dataDir = dir, publicUrl = url, mockGithub = true, allowedCountries = setOf("JP")), Store(dir)).also { it.start() }
+        base = url
+        Thread.sleep(300)
+        fun from(ip: String, path: String) = http.send(HttpRequest.newBuilder(URI(url + path)).GET().header("X-Forwarded-For", ip).build(),
+            HttpResponse.BodyHandlers.ofByteArray())
+        assertEquals(451, from("1.2.3.4", "api/v1/catalog").statusCode())
+        assertEquals(200, from("5.6.7.8", "api/v1/catalog").statusCode())
+        assertEquals(200, from("1.2.3.4", "privacy").statusCode())
+        // The regions page names where it is offered.
+        val page = String(from("1.2.3.4", "regions?lang=en").body())
+        assertTrue(page.contains("available in the countries and regions below") && page.contains("<li>Japan</li>"))
+        // The configuration reads it.
+        val conf = File(dir, "allow.properties").apply { writeText("allowedCountries=jp, yy ,bad,ZZZ" + nl) }
+        assertEquals(setOf("JP", "YY"), ServerConfig.load(conf).allowedCountries)
+    }
+
+    @Test
     fun librariesComeFromTheirOwnersPublicGithubRepositories() {
         assertEquals("a/b", GithubReleases.parse("https://github.com/a/b.git"))
         assertEquals("a-1/b.c_d", GithubReleases.parse(" a-1/b.c_d/ "))

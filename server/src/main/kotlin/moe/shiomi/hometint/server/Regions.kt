@@ -7,14 +7,15 @@ import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The countries or regions the service is not offered in ([blocked]: ISO 3166-1 alpha-2 codes, community.properties
- * "blockedCountries"), told by the visitor's address in a country table the operator keeps on the server ([file],
+ * The countries or regions the service is offered in: when [allowed] (community.properties "allowedCountries") has
+ * any, only those, as Anthropic lists the countries and regions it supports; never those in [blocked]
+ * ("blockedCountries"). Codes are ISO 3166-1 alpha-2. A visitor's country is told by their address in a country table the operator keeps on the server ([file],
  * dataDir/geoip.csv: "first address,last address,country code" a line, IPv4 and IPv6, as in DB-IP's free "IP to
  * Country Lite", CC BY 4.0). An address is looked up in memory for its request and never kept, nor its country.
  * Without the table, or for an address it doesn't know, no one is turned away: blocking is for when it is needed, and
  * a wrong "no" costs an honest person more than a missed one costs the server.
  */
-class Regions(private val file: File, val blocked: Set<String>) {
+class Regions(private val file: File, val blocked: Set<String>, val allowed: Set<String> = emptySet()) {
     /** The ranges, sorted by first address: IPv4 as numbers; IPv6 by their first 64 bits (sign bit flipped, so signed order is address order). */
     private class Table(
         val v4From: LongArray, val v4To: LongArray, val v4Where: Array<String>,
@@ -29,8 +30,15 @@ class Regions(private val file: File, val blocked: Set<String>) {
     /** Whether a table is loaded (the pages then name where it is from, as its licence asks). */
     val loaded: Boolean get() = table != null
 
-    /** Whether [ip]'s country or region is one the service is not offered in. */
-    fun blocks(ip: String): Boolean = blocked.isNotEmpty() && country(ip)?.let { it in blocked } == true
+    /** Whether any country or region is turned away. */
+    val active: Boolean get() = blocked.isNotEmpty() || allowed.isNotEmpty()
+
+    /** Whether [ip]'s country or region is one the service is not offered in (an unknown one never is). */
+    fun blocks(ip: String): Boolean {
+        if (!active) return false
+        val cc = country(ip) ?: return false
+        return cc in blocked || (allowed.isNotEmpty() && cc !in allowed)
+    }
 
     /** [ip]'s country code, or null when unknown. */
     fun country(ip: String): String? {

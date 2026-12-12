@@ -66,6 +66,11 @@ data class ServerConfig(
      */
     val blockedCountries: Set<String> = emptySet(),
     /**
+     * Countries or regions (ISO 3166-1 alpha-2) the service is offered in; empty: everywhere but [blockedCountries].
+     * Visitors from elsewhere get only the policies, as from a blocked one ([Regions]; needs dataDir/geoip.csv).
+     */
+    val allowedCountries: Set<String> = emptySet(),
+    /**
      * Addresses of the reverse proxy in front of the server when it isn't on this machine (a container's gateway,
      * say): their X-Forwarded-For is taken as the client's. The loopback address always is.
      */
@@ -103,6 +108,7 @@ data class ServerConfig(
             if (file != null) file.reader(Charsets.UTF_8).use { p.load(it) }
             val d = ServerConfig()
             fun s(k: String, def: String) = p.getProperty(k)?.trim()?.takeIf { it.isNotEmpty() } ?: def
+            fun countries(v: String) = v.split(',').map { it.trim().uppercase() }.filter { it.matches(Regex("[A-Z]{2}")) }.toSet()
             return ServerConfig(
                 bind = s("bind", d.bind),
                 port = s("port", d.port.toString()).toInt(),
@@ -129,7 +135,8 @@ data class ServerConfig(
                 contact = s("contact", ""),
                 location = s("location", "").uppercase().takeIf { it.matches(Regex("[A-Z]{2}")) }.orEmpty(),
                 moderation = Moderation.load(p.getProperty("moderationFile")?.trim()?.takeIf { it.isNotEmpty() }?.let(::File)),
-                blockedCountries = s("blockedCountries", "").split(',').map { it.trim().uppercase() }.filter { it.matches(Regex("[A-Z]{2}")) }.toSet(),
+                blockedCountries = countries(s("blockedCountries", "")),
+                allowedCountries = countries(s("allowedCountries", "")),
                 trustedProxies = s("trustedProxies", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
                 siteVisitsFile = s("siteVisitsFile", "").takeIf { it.isNotEmpty() }?.let(::File),
             )

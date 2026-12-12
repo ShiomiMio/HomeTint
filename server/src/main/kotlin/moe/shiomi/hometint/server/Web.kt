@@ -388,10 +388,12 @@ ${if (kept.isEmpty()) empty(lang, lang.t("community_empty"), null, WebIcons.BOOK
      * operator's list, [countries] named in the page's language and sorted; anthropic.com's supported-regions page, the
      * other way round, as this server keeps a list of where it isn't offered.
      */
-    fun regions(lang: Lang, countries: List<String>): String = """<main class="page doc"><article class="sheet doc regions-page">
+    /** [countries]: where it is offered when [allowList], else where it is not. */
+    fun regions(lang: Lang, countries: List<String>, allowList: Boolean = false): String = """<main class="page doc"><article class="sheet doc regions-page">
 <h1>${lang.t("srv_regions_title")}</h1>
-""" + (if (countries.isEmpty()) "<p>${lang.t("srv_regions_none")}</p>"
-        else "<p>${lang.t("srv_regions_text")}</p><ul class=\"regions\">" + countries.joinToString("") { "<li>${esc(it)}</li>" } + "</ul>") + """
+""" + (if (!allowList && countries.isEmpty()) "<p>${lang.t("srv_regions_none")}</p>"
+        else "<p>${lang.t(if (allowList) "srv_regions_allowed" else "srv_regions_text")}</p><ul class=\"regions\">" +
+            countries.joinToString("") { "<li>${esc(it)}</li>" } + "</ul>") + """
 <p class="facts"><a href="https://db-ip.com" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
 </article></main>"""
 

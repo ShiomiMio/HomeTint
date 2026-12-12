@@ -57,10 +57,14 @@ repository, and do not make its values public.
 
 1. Put a country address table at `dataDir/geoip.csv`, one `start address,end address,country code` per line. For
    example, DB-IP's free IP to Country Lite, licensed under CC BY 4.0.
-2. Write `blockedCountries=XX,YY` in the configuration.
+2. Choose one of two modes in the configuration:
+   - `blockedCountries=XX,YY`: the service is offered everywhere except in these countries or regions.
+   - `allowedCountries=JP,US`: the service is offered only in these countries or regions (an allow-list). Countries in
+     `blockedCountries` stay excluded.
 
-Visitors from these countries or regions can only see the policy pages and use the endpoints for handling their own
-existing data. Without an address table, nobody is blocked.
+Visitors turned away can only see the policy pages and use the endpoints for handling their own existing data. The
+`/regions` page lists where the service is offered. Addresses missing from the table are not turned away. Without an
+address table, nobody is turned away.
 
 ## Running: Docker
 
