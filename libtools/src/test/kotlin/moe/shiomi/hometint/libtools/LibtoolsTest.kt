@@ -478,6 +478,7 @@ class LibtoolsTest {
     fun systemAppsListsAKindsOtherPackagesAndCopiesTheFolder() {
         val dir = folder(info("""{"format":2,"name":"T","id":"io.github.t.icons","version":"1.0"}"""),
             "com.google.android.contacts/icon.png" to opaque(), "com.google.android.contacts/monochrome.png" to shape(),
+            "com.google.android.contacts/com.android.contacts.activities.PeopleActivity_monochrome.png" to shape(seed = 2),
             "com.example.app/icon.png" to opaque(32))
         val gaps = SystemAppKinds.gaps(Library.open(dir))
         assertEquals(listOf("contacts"), gaps.map { it.role.key })
@@ -489,7 +490,7 @@ class LibtoolsTest {
         assertEquals(0, cli(buf, "system-apps", "--copy", "--json", dir.path))
         val copied = Json.obj(buf.toByteArray())!!["copied"] as List<*>
         assertEquals(missing, copied)
-        for (pkg in missing) assertTrue(File(dir, "$pkg/icon.png").isFile && File(dir, "$pkg/monochrome.png").isFile)
+        for (pkg in missing) assertEquals(setOf("icon.png", "monochrome.png"), File(dir, pkg).list()!!.toSet())
         assertTrue(SystemAppKinds.gaps(Library.open(dir)).isEmpty())
         // Packed: the copies are aliases, and nothing is missing any more.
         val (_, zip) = packed(dir)

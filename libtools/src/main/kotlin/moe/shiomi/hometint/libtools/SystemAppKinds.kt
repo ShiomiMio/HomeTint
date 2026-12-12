@@ -53,15 +53,15 @@ object SystemAppKinds {
 
     /**
      * Each gap of folder library [dir] filled with copies of its kind's folder (the files at its top: icons, layers,
-     * clocks, calendars, dynamic pictures), which `pack` turns into aliases. A package folder that exists is left alone.
-     * Returns the folders made.
+     * clocks, calendars, dynamic pictures; not those for one entry point, "<activity>_…", which name an activity of that
+     * package), which `pack` turns into aliases. A package folder that exists is left alone. Returns the folders made.
      */
     fun copy(dir: File, base: String, gaps: List<Gap>): List<String> {
         val top = if (base.isEmpty()) dir else File(dir, base.removeSuffix("/"))
         val made = ArrayList<String>()
         for (g in gaps) {
             val src = File(top, g.from)
-            val files = src.listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: continue
+            val files = src.listFiles()?.filter { it.isFile && !forEntryPoint(it.name) }?.sortedBy { it.name } ?: continue
             if (files.isEmpty()) continue
             for (pkg in g.missing) {
                 val dest = File(top, pkg)
@@ -73,4 +73,7 @@ object SystemAppKinds {
         }
         return made
     }
+
+    /** A file for one entry point of its package: its name starts with the activity's full class name (dots in it). */
+    private fun forEntryPoint(name: String): Boolean = '.' in name.removePrefix(".").substringBeforeLast('.') || name.startsWith("dialer_")
 }
