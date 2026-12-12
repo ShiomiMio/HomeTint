@@ -97,6 +97,7 @@ class PackExtrasTest {
         mapOf(":BROWSER" to listOf(color(15), mask(15))),
         mapOf("com.cal/com.cal.Main" to color(16)),
         moe.shiomi.hometint.format.LibraryZip.CalendarText(0xFF0A59F7.toInt(), 0xFF525458.toInt(), null),
+        mapOf("com.w" to mapOf("sunny" to color(17), "ic_weather_background" to color(18))),
     )
 
     @Test
@@ -145,6 +146,7 @@ class PackExtrasTest {
         assertEquals(mapOf(":BROWSER" to listOf(color(15))), c.special)
         assertEquals(full.dateBackgrounds, c.dateBackgrounds)
         assertEquals(full.calendarText, c.calendarText)
+        assertEquals(full.dynamic, c.dynamic)
     }
 
     @Test
@@ -159,6 +161,7 @@ class PackExtrasTest {
         assertEquals(mapOf(":BROWSER" to listOf(mask(15))), m.special)
         assertTrue(m.dateBackgrounds.isEmpty())
         assertNull(m.calendarText)
+        assertTrue(m.dynamic.isEmpty())
         // A clock whose only turning hand is a colour one is no clock in a Monet library.
         val noMonoHand = full.copy(clocks = mapOf("com.clock/com.clock.Main" to full.clocks.getValue("com.clock/com.clock.Main").copy(monoLayers = emptyList())))
         assertTrue(noMonoHand.only(mono = true, color = false)!!.clocks.isEmpty())
@@ -176,6 +179,8 @@ class PackExtrasTest {
         assertTrue(s.categories.isEmpty())
         assertTrue(s.special.isEmpty())
         assertTrue(s.layers.isEmpty())
+        assertTrue(s.dynamic.isEmpty())
+        assertEquals(full.dynamic, full.only(mono = false, color = true, targets = setOf("com.w/com.w.Main"), files = emptySet())!!.dynamic)
         assertEquals(full.layers, full.only(mono = false, color = true, files = setOf(color(7)))!!.layers)
         assertNull(full.copy(fallback = null).only(mono = false, color = true, targets = setOf("com.none/com.none.Main"), files = emptySet()))
     }

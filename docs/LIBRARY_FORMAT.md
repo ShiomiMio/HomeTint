@@ -50,6 +50,7 @@ MyLibrary.zip
 | `<folder>/.<stem>_foreground.png`, `<folder>/.<stem>_background.png` | The layers of the adaptive colour icon `<folder>/<stem>.png` or `<folder>/.<stem>.png` (section 2.7) |
 | `<package>/.clock_<n>.png`, `<package>/.clock_mono_<n>.png` | The layers of the app's clock icon, colour and Monet (section 2.8) |
 | `<package>/.calendar_background.png` | The app's calendar picture without the date (section 2.9) |
+| `<package>/.dynamic_<name>.png` | A picture of the app's Huawei/Honor dynamic icon, such as a weather icon's (section 2.11) |
 | `hometint-icon-pack.json` (top level) | Categories, icons for launcher keywords and clocks (section 2.10) |
 | `cover.png` or `cover.webp` (top level) | The library's cover |
 | Any other `.png` / `.webp` file | A Monet icon not tied to any app; users can pick it by hand on an app's page. One named after an app (`<folder>/<package>.png`, `<folder>/<package>_monochrome.png`) is that app's Monet icon, as in section 7 |
@@ -207,6 +208,17 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
   is the launcher's own.
 - Paths that name no icon in the zip, and invalid entries, are ignored.
 
+### 2.11 Dynamic pictures
+
+`<package>/.dynamic_<name>.png` is a picture Huawei's and Honor's launchers draw on the app's icon where the app tells
+them to, under the name the app gives it, as themes have it (`dynamic_icons/<package>/<name>.png`): the weather app's
+`sunny`, `most-cloudy-night`, `ic_weather_background` and so on. `<name>` is a lower-case letter or digit followed by
+at most 63 lower-case letters, digits, `_` and `-`, and does not end in `_icon`, `_icon_foreground` or
+`_icon_background` (those are colour icons not tied to any app and their layers, sections 2.6 and 2.7). Calendars and clocks have sections of their own (2.8, 2.9); their
+pictures are not written this way. Only themes made from the library use these pictures; they follow the image
+requirements of colour icons. At most 64 pictures of an app and the pictures of 64 apps are used, those aliases take
+after the library's own.
+
 ## 3. Image requirements
 
 | | Monet icons | Colour icons |
@@ -311,7 +323,8 @@ A JSON object encoded in UTF-8, at most 1 MB.
   2.7). Only exactly the same form is matched: with the value `com.example`, `com.example/monochrome.png` and
   `com.example/icon.png` are used.
 - It also takes the value app's calendars (colour and Monet, section 2.4), clock (section 2.8, with its entry under
-  `clocks` in `hometint-icon-pack.json`) and calendar background (section 2.9), each kind only where it has none of its
+  `clocks` in `hometint-icon-pack.json`), calendar background (section 2.9) and dynamic pictures (section 2.11, as a
+  whole), each kind only where it has none of its
   own: an alias with its own colour calendar keeps it and still takes a Monet calendar it lacks. What aliases take
   counts toward the limits of those sections after the library's own. Versions of HomeTint before 1.0.4 give an alias
   only icons and layers.
@@ -320,7 +333,8 @@ A JSON object encoded in UTF-8, at most 1 MB.
 - Aliases do not chain: the value must be an app with images in the zip. If the value is itself an alias, or has no
   images in the zip, the entry has no effect.
 - When HomeTint exports a library and all icons (Monet and colour) of an app are exactly the same as those of an
-  earlier app, and so are its calendars, clock, calendar background and layers (or, like that app, it has none), only
+  earlier app, and so are its calendars, clock, calendar background, dynamic pictures and layers (or, like that app, it
+  has none), only
   that earlier app's images are saved and this app is written as its alias, without its own copies of those files, to
   make the zip smaller (libraries converted from icon packs often have many apps sharing one image). An app with two
   icons of one kind is compared by the one readers use, the first in the zip.
@@ -458,6 +472,7 @@ part of a library becomes:
 | Clocks (2.8) | `<dynamic-clock>`; Monet: themed clock | `dynamic_icons/<package>/ic_deskclock_*.png` |
 | Calendar backgrounds (2.9) | — | `dynamic_icons/<package>/calendar_background.png` |
 | Calendar text colours (2.10) | — | launcher modules `com.huawei.android.launcher`, `com.hihonor.android.launcher` (`theme.xml`) |
+| Dynamic pictures (2.11) | — | `dynamic_icons/<package>/<name>.png` |
 | Launcher keywords (2.10) | appfilter `:KEYWORD` items | `:KEYWORD.png` |
 | Name, author, designer, version, description | App name and strings | description.xml |
 

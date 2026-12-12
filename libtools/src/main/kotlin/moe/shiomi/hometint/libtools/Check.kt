@@ -47,6 +47,8 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     var layered = 0
     var clocks = 0
     var dateBackgrounds = 0
+    /** Apps with dynamic pictures (§2.11), aliases' included. */
+    var dynamicApps = 0
     var categories = 0
     var special = 0
     private val days = LinkedHashMap<String, MutableSet<Int>>()
@@ -303,7 +305,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     monoDays.getOrPut(t) { java.util.TreeSet() } += day
                 }
                 LibraryZip.Kind.FALLBACK -> fallbackPictures++
-                LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND ->
+                LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND, LibraryZip.Kind.DYNAMIC ->
                     if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
                 LibraryZip.Kind.MONO_CLOCK -> {
                     if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint centres it on a square as wide as its longer side, so it no longer matches the 108 dp canvas", "${w}×$h 不是正方形：HomeTint 会把它居中放到边长等于长边的正方形上，图形就不再对应 108 dp 画布")
@@ -421,6 +423,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         }
         for (t in data.clocks.keys - clockTargets) note("clock_data", LibraryZip.PACK_DATA, "\"clocks\" names $t, which has no clock layers: ignored", "\"clocks\" 中的 $t 没有时钟图层：会被忽略")
         dateBackgrounds = LibraryZip.dateBackgrounds(scan).size
+        dynamicApps = LibraryZip.dynamicPictures(scan).size
         limits(scan)
         val listed = data.categories.sumOf { it.second.size } + data.special.values.sumOf { it.size }
         val found = LibraryZip.categories(scan).sumOf { it.second.size } + LibraryZip.special(scan).values.sumOf { it.size }
@@ -467,6 +470,14 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         if (backgrounds > LibraryZip.MAX_CALENDARS) warn("calendar_count", null,
             "$backgrounds calendar backgrounds with aliases': HomeTint keeps the first ${LibraryZip.MAX_CALENDARS} (aliases' last)",
             "算上别名共有 $backgrounds 个日历底图：HomeTint 只保留前 ${LibraryZip.MAX_CALENDARS} 个（别名的排在最后）")
+        val dynamicByApp = HashMap<String, Int>()
+        for (item in scan.items) if (item.kind == LibraryZip.Kind.DYNAMIC) LibraryZip.dynamicOf(item.path)?.let { dynamicByApp.merge(it.target, 1, Int::plus) }
+        if (dynamicByApp.size > LibraryZip.MAX_DYNAMIC_APPS) warn("dynamic_count", null,
+            "dynamic pictures of ${dynamicByApp.size} apps: HomeTint keeps those of the first ${LibraryZip.MAX_DYNAMIC_APPS}",
+            "共有 ${dynamicByApp.size} 个应用的动态图：HomeTint 只保留前 ${LibraryZip.MAX_DYNAMIC_APPS} 个应用的")
+        for ((t, n) in dynamicByApp) if (n > LibraryZip.MAX_DYNAMIC_PICTURES) warn("dynamic_count", t,
+            "$n dynamic pictures: HomeTint keeps the first ${LibraryZip.MAX_DYNAMIC_PICTURES}",
+            "有 $n 张动态图：HomeTint 只保留前 ${LibraryZip.MAX_DYNAMIC_PICTURES} 张")
     }
 
     /** Apps with any icon, aliases included. */

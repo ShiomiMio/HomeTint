@@ -381,6 +381,13 @@ object HwtTheme {
     private const val CALENDAR_PLATE = "ic_calendar_background"
     private const val CLOCK_PLATE = "ic_deskclock_background"
 
+    /**
+     * A dynamic icon's picture other than a calendar's or a clock's, kept as it is (§2.11): a weather icon's
+     * ("sunny", "ic_weather_background"…), which Huawei's and Honor's launchers draw where the weather app says.
+     */
+    private fun isOtherDynamic(file: String): Boolean =
+        file !in CLOCK_PARTS && file != CALENDAR_BACKGROUND && file != CALENDAR_PLATE && file != CLOCK_PLATE && LibraryZip.DYNAMIC_NAME.matches(file)
+
     /** A launcher keyword's icon (Honor: ":CAMERA.png"): the keyword. */
     internal fun keywordOf(name: String): String? {
         val lower = name.lowercase()
@@ -407,7 +414,8 @@ object HwtTheme {
      * of the app [target] gives it ("<package>/icon.png", "<package>/<Activity>_icon.png"), the first for a target
      * counting, a layered icon's layers beside it (§2.7; a layered icon alone made into one by [pictures]), its dynamic
      * icons (a clock's dial and hands as a clock that shows 12:00, §2.8 and §2.10; a calendar's background, §2.9; with
-     * [pictures], MagicOS's plates under them cut to the theme's mask), its
+     * [pictures], MagicOS's plates under them cut to the theme's mask; any other picture, as a weather icon's, as it is,
+     * §2.11), its
      * icons for launchers' keywords (§2.6, §2.10), and with [pictures] its look for apps it has no icon for (§2.4).
      * [installed] as [target] takes it; [budget] as [icons] takes it. The module is read twice (the names first, then
      * the pictures kept), so few pictures are held at a time.
@@ -475,6 +483,8 @@ object HwtTheme {
         val clockPlates = LinkedHashMap<String, ByteArray>()
         // A calendar's background and its plate (MagicOS), by the app they are for.
         val calendars = LinkedHashMap<String, Array<ByteArray?>>()
+        // Other dynamic pictures kept, by the app they are for.
+        val others = LinkedHashMap<String, HashSet<String>>()
         val special = LinkedHashMap<String, List<String>>()
         val backs = ArrayList<ByteArray>()
         var mask: ByteArray? = null
@@ -495,7 +505,8 @@ object HwtTheme {
                 // (A layered icon without a picture of its own needs [pictures] to make one: its layers are of no use without.)
                 layerOf(n)?.let { return@walk it.first in targets && (it.first in flats || pictures != null) }
                 dynamicOf(n)?.let { (_, file) ->
-                    return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND || (pictures != null && (file == CALENDAR_PLATE || file == CLOCK_PLATE))
+                    return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND || (pictures != null && (file == CALENDAR_PLATE || file == CLOCK_PLATE)) ||
+                        isOtherDynamic(file)
                 }
                 keywordOf(n) != null
             }) { n, bytes ->
@@ -541,6 +552,13 @@ object HwtTheme {
                         file == CALENDAR_PLATE -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[1] == null) it[1] = bytes }
                         // (The plate is drawn with the dial once the mask is known: after the module.)
                         file == CLOCK_PLATE -> if (pkg in clocks || clocks.size < MAX_CLOCKS) clockPlates.putIfAbsent(pkg, bytes)
+                        // (Any other, as a weather icon's: kept as it is, under its name, for themes made of the library.)
+                        isOtherDynamic(file) -> {
+                            val names = others[pkg] ?: if (others.size < LibraryZip.MAX_DYNAMIC_APPS) HashSet<String>().also { others[pkg] = it } else null
+                            if (names != null && names.size < LibraryZip.MAX_DYNAMIC_PICTURES && file !in names) {
+                                LibraryZip.appExtraPath(pkg, "dynamic_$file.png")?.let { putOnce(it, bytes); names += file }
+                            }
+                        }
                     }
                     if (role != null && (pkg in clocks || clocks.size < MAX_CLOCKS)) {
                         val picture = if (role == LibraryZip.ClockRole.BACKGROUND) bytes else pictures?.square(bytes)

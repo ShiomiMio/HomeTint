@@ -203,6 +203,16 @@ object HwtExport {
             val png = colorFile(file) ?: continue
             for (pkg in alsoAs(target)) if (pkg !in calendars && put("$DYNAMIC/$pkg/calendar_background.png", png)) calendars += pkg
         }
+        // Other dynamic pictures (a weather icon's), each app's under the names Huawei's and Honor's themes give it too.
+        val dynamic = HashSet<String>()
+        for ((target, pictures) in x.dynamic.entries.sortedBy { SystemApps.roleOfThemeName(it.key) == null }) {
+            for (pkg in alsoAs(target)) {
+                if (pkg in dynamic) continue
+                var any = false
+                for ((name, file) in pictures) colorFile(file)?.let { if (put("$DYNAMIC/$pkg/$name.png", it)) any = true }
+                if (any) dynamic += pkg
+            }
+        }
         for ((keyword, files) in x.special) {
             if (!LibraryZip.SPECIAL.matches(keyword)) continue
             files.sortedBy { !Config.isColorId(it) }.firstNotNullOfOrNull { f -> picture(ctx, f) }?.let { put("$keyword.png", it) }

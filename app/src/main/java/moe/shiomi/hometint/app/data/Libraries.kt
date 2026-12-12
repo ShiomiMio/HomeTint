@@ -643,9 +643,11 @@ object Libraries {
         val special: Map<String, List<LibraryZip.Item>> = emptyMap(),
         val dateBackgrounds: Map<String, LibraryZip.Item> = emptyMap(),
         val calendarText: LibraryZip.CalendarText? = null,
+        val dynamic: Map<String, Map<String, LibraryZip.Item>> = emptyMap(),
     ) {
         val isEmpty: Boolean get() = calendars.isEmpty() && fallback == null && entryPoints.isEmpty() && monoCalendars.isEmpty() &&
-            categories.isEmpty() && layered.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty() && calendarText == null
+            categories.isEmpty() && layered.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty() && calendarText == null &&
+            dynamic.isEmpty()
     }
 
     /** What [scan] has of an icon pack. */
@@ -658,6 +660,7 @@ object Libraries {
         LibraryZip.special(scan),
         LibraryZip.dateBackgrounds(scan).entries.take(PackExtras.MAX_CALENDARS).associate { it.key to it.value },
         scan.packData.calendarText,
+        LibraryZip.dynamicPictures(scan),
     )
 
     /** What [entries] makes of a scan: Monet and colour icons, the cover's entry, and how many icons didn't fit. */
@@ -688,7 +691,7 @@ object Libraries {
                 LibraryZip.Kind.MONO, LibraryZip.Kind.COLOR -> add(item, Entry(item.raw, LibraryZip.displayName(item.path), LibraryZip.appOf(item, dialer)))
                 // (What a library keeps of an icon pack: not icons, read on their own: ZipExtras.)
                 LibraryZip.Kind.DAY, LibraryZip.Kind.MONO_DAY, LibraryZip.Kind.FALLBACK, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK,
-                LibraryZip.Kind.MONO_CLOCK, LibraryZip.Kind.DATE_BACKGROUND -> {}
+                LibraryZip.Kind.MONO_CLOCK, LibraryZip.Kind.DATE_BACKGROUND, LibraryZip.Kind.DYNAMIC -> {}
             }
         }
         for ((alias, item) in LibraryZip.aliased(scan, dialer)) add(item, Entry(item.raw, alias, alias))
@@ -738,8 +741,9 @@ object Libraries {
         }
         val special = x.special.mapValues { (_, items) -> items.mapNotNull(::icon) }.filterValues { it.isNotEmpty() }
         val dateBackgrounds = x.dateBackgrounds.mapNotNull { (t, item) -> store(item.raw, true)?.let { t to it } }.toMap()
+        val dynamic = x.dynamic.mapValues { (_, m) -> m.mapNotNull { (n, item) -> store(item.raw, true)?.let { n to it } }.toMap() }.filterValues { it.isNotEmpty() }
         return PackExtras(f, days(x.calendars, true), x.entryPoints, days(x.monoCalendars, false), categories, layers, clocks, special, dateBackgrounds,
-            x.calendarText)
+            x.calendarText, dynamic)
             .takeIf { !it.isEmpty }
     }
 
@@ -1018,6 +1022,10 @@ object Libraries {
             val p = LibraryZip.appExtraPath(t, "calendar_background.png") ?: continue
             file(id)?.let { out += p to it }
         }
+        for ((t, m) in extras.dynamic) for ((name, id) in m) {
+            val p = LibraryZip.appExtraPath(t, "dynamic_$name.png") ?: continue
+            file(id)?.let { out += p to it }
+        }
         return out
     }
 
@@ -1057,7 +1065,7 @@ object Libraries {
     }
 
     /**
-     * A key of each target's calendars, clock and calendar background in [extras] ([Dedupe.aliases]): apps with the same
+     * A key of each target's calendars, clock, calendar background and dynamic pictures in [extras] ([Dedupe.aliases]): apps with the same
      * key have the same of each (files are ids: the same picture, the same id).
      */
     internal fun extrasKeys(extras: PackExtras): Map<String, String> {
@@ -1068,6 +1076,7 @@ object Libraries {
         for ((t, c) in extras.clocks) add(t, "clock:" + c.layers.joinToString(",") { "${it.role.id}=${it.file}" } + ";" +
             c.monoLayers.joinToString(",") { "${it.role.id}=${it.file}" } + ";${c.hour}:${c.minute}:${c.second}")
         for ((t, f) in extras.dateBackgrounds) add(t, "background:$f")
+        for ((t, m) in extras.dynamic) for ((name, f) in m) add(t, "dynamic:$name:$f")
         return parts.mapValues { (_, p) -> Dedupe.extrasKey(p) }
     }
 

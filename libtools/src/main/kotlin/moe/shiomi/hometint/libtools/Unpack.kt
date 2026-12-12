@@ -113,6 +113,13 @@ object Unpack {
                 if (t !in aliases || LibraryZip.dateBackgroundOf(item.path) == t) continue
                 copy(LibraryZip.appExtraPath(t, "calendar_background." + item.path.substringAfterLast('.')), item)
             }
+            for ((t, pictures) in LibraryZip.dynamicPictures(scan)) {
+                if (t !in aliases) continue
+                for ((name, item) in pictures) {
+                    if (LibraryZip.dynamicOf(item.path)?.target == t) continue
+                    copy(LibraryZip.appExtraPath(t, "dynamic_$name." + item.path.substringAfterLast('.')), item)
+                }
+            }
             info.remove("aliases")
         }
         packData?.let { write(LibraryZip.PACK_DATA, it.toByteArray()) }

@@ -208,13 +208,16 @@ object LibraryZip {
         /** A layer of a clock's colour or Monet icon (§2.8). */
         CLOCK, MONO_CLOCK,
         /** A calendar's background, the launcher drawing the date on it (§2.9). */
-        DATE_BACKGROUND;
+        DATE_BACKGROUND,
+        /** A picture of a Huawei/Honor dynamic icon, by the name the app that draws it gives it (§2.11). */
+        DYNAMIC;
 
-        /** An image of what a library keeps of an icon pack (§2.4, §2.7–§2.9), not an icon itself. */
+        /** An image of what a library keeps of an icon pack (§2.4, §2.7–§2.9, §2.11), not an icon itself. */
         val extra: Boolean get() = this != MONO && this != COLOR && this != COVER
 
         /** A colour picture (else a Monet one, or the cover). */
-        val color: Boolean get() = this == COLOR || this == DAY || this == FALLBACK || this == LAYER || this == CLOCK || this == DATE_BACKGROUND
+        val color: Boolean get() = this == COLOR || this == DAY || this == FALLBACK || this == LAYER || this == CLOCK || this == DATE_BACKGROUND ||
+            this == DYNAMIC
     }
 
     /** One image of a library: its name in the zip ([raw], to read it), its path from the library's top, its kind. */
@@ -331,6 +334,7 @@ object LibraryZip {
         Kind.MONO_DAY -> dayOf(item.path, mono = true)?.first
         Kind.CLOCK, Kind.MONO_CLOCK -> clockOf(item.path)?.target
         Kind.DATE_BACKGROUND -> dateBackgroundOf(item.path)
+        Kind.DYNAMIC -> dynamicOf(item.path)?.target
         Kind.LAYER -> layerOf(item.path)?.icons?.firstNotNullOfOrNull { colorTarget(it) }
         Kind.MONO, Kind.COLOR, Kind.COVER, Kind.FALLBACK -> null
     }
@@ -430,6 +434,28 @@ object LibraryZip {
         if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
         val m = DATE_BACKGROUND_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
         return appTarget(parts[0], m.groupValues[1])
+    }
+
+    /** Most apps with dynamic pictures (§2.11) a reader keeps, aliases' included, and most pictures of one app. */
+    const val MAX_DYNAMIC_APPS = 64
+    const val MAX_DYNAMIC_PICTURES = 64
+
+    /**
+     * A dynamic picture's name (§2.11), as Huawei's and Honor's apps name them ("sunny", "most-cloudy-night"); not one
+     * ending as a colour icon for no app or its layers do (§2.6, §2.7: "<folder>/.<name>_icon.png" stays one).
+     */
+    val DYNAMIC_NAME = Regex("^(?!.*_icon(?:_foreground|_background)?$)[a-z0-9][a-z0-9_-]{0,63}$")
+    private val DYNAMIC_STEM = Regex("^\\.dynamic_(.+)$")
+
+    /** A dynamic picture (§2.11): its app (a package) and its name. */
+    data class DynamicPicture(val target: String, val name: String)
+
+    /** "<package>/.dynamic_<name>.png" (§2.11); null for any other path. */
+    fun dynamicOf(path: String): DynamicPicture? {
+        val parts = path.split('/').filter { it.isNotEmpty() }
+        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        val name = DYNAMIC_STEM.find(parts[1].substringBeforeLast('.'))?.groupValues?.get(1)?.takeIf { DYNAMIC_NAME.matches(it) } ?: return null
+        return DynamicPicture(parts[0], name)
     }
 
     /** "<package>" or "<package>/<activity>" when [act] is a full class name; null when it isn't. */
@@ -604,6 +630,21 @@ object LibraryZip {
         return withAliases(scan, out)
     }
 
+    /**
+     * [scan]'s dynamic pictures (§2.11): app -> name -> image, at most [MAX_DYNAMIC_PICTURES] of an app and
+     * [MAX_DYNAMIC_APPS] apps; then an alias's (§4.3), where it has none of its own.
+     */
+    fun dynamicPictures(scan: Scan): Map<String, Map<String, Item>> {
+        val out = LinkedHashMap<String, LinkedHashMap<String, Item>>()
+        for (item in scan.items) {
+            if (item.kind != Kind.DYNAMIC) continue
+            val d = dynamicOf(item.path) ?: continue
+            val pictures = out[d.target] ?: if (out.size < MAX_DYNAMIC_APPS) LinkedHashMap<String, Item>().also { out[d.target] = it } else continue
+            if (pictures.size < MAX_DYNAMIC_PICTURES) pictures.putIfAbsent(d.name, item)
+        }
+        return withAliases(scan, out).entries.take(MAX_DYNAMIC_APPS).associate { it.key to it.value }
+    }
+
     /** The icons (Monet or colour images) of [scan] at [paths], in order; paths naming anything else are left out. */
     fun iconsAt(scan: Scan, paths: List<String>): List<Item> {
         val byPath = scan.items.filter { it.kind == Kind.MONO || it.kind == Kind.COLOR }.associateBy { it.path }
@@ -631,7 +672,7 @@ object LibraryZip {
         return fg to bg
     }
 
-    /** "<package>/.<file>" or "<package>/.<Activity>_<file>" for an image of [target]'s (§2.8, §2.9); null when too long. */
+    /** "<package>/.<file>" or "<package>/.<Activity>_<file>" for an image of [target]'s (§2.8, §2.9, §2.11); null when too long. */
     fun appExtraPath(target: String, file: String): String? {
         val pkg = target.substringBefore('/')
         val act = target.substringAfter('/', "").let { if (it.startsWith(".")) pkg + it else it }
@@ -683,7 +724,7 @@ object LibraryZip {
     fun appOf(item: Item, dialer: (String) -> String? = { null }): String? = when (item.kind) {
         Kind.COLOR -> colorTarget(item.path)
         Kind.MONO -> monoTarget(item.path, dialer)
-        Kind.COVER, Kind.DAY, Kind.MONO_DAY, Kind.FALLBACK, Kind.LAYER, Kind.CLOCK, Kind.MONO_CLOCK, Kind.DATE_BACKGROUND -> null
+        Kind.COVER, Kind.DAY, Kind.MONO_DAY, Kind.FALLBACK, Kind.LAYER, Kind.CLOCK, Kind.MONO_CLOCK, Kind.DATE_BACKGROUND, Kind.DYNAMIC -> null
     }
 
     /**
@@ -789,10 +830,11 @@ object LibraryZip {
         if (path.contains("__MACOSX")) return null
         val lower = file.lowercase()
         if (!lower.endsWith(".png") && !lower.endsWith(".webp")) return null
-        // Files starting with "." are ignored, but for the icon pack extras (§2.4, §2.7–§2.9) and the colour icons not
+        // Files starting with "." are ignored, but for the icon pack extras (§2.4, §2.7–§2.9, §2.11) and the colour icons not
         // tied to any app (§2.6), which older versions ignore.
         if (file.startsWith(".")) return when {
             !described -> null
+            dynamicOf(path) != null -> Kind.DYNAMIC
             fallbackPart(path) != null -> Kind.FALLBACK
             dayOf(path) != null -> Kind.DAY
             dayOf(path, mono = true) != null -> Kind.MONO_DAY

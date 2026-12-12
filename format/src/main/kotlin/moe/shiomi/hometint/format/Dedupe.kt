@@ -23,8 +23,8 @@ object Dedupe {
 
     /**
      * The aliases for [pictures]: app -> the first app (in [pictures]' order) with exactly the same icons. An alias uses
-     * all of its app's icons, so only apps alike in every icon qualify; it also takes its app's calendars, clock and
-     * calendar background (§4.3), so only apps with the same [extras] do too (app -> a key of those: the same key, the
+     * all of its app's icons, so only apps alike in every icon qualify; it also takes its app's calendars, clock,
+     * calendar background and dynamic pictures (§4.3), so only apps with the same [extras] do too (app -> a key of those: the same key, the
      * same pictures and data; none for an app without any), and an alias's own are left out of the zip. [fixed]: apps
      * that keep their own files whatever they hold (an alias already names them, and aliases don't chain). Aliases stop
      * where they would take more than [budget] bytes of the info file (compact JSON), or be more than [room]: the
@@ -58,7 +58,7 @@ object Dedupe {
     fun extrasKey(parts: Collection<String>): String = parts.sorted().joinToString("\n")
 
     /**
-     * Each app's calendars, clock and calendar background, and its adaptive icon's layers, as one key for [aliases]:
+     * Each app's calendars, clock, calendar background and dynamic pictures, and its adaptive icon's layers, as one key for [aliases]:
      * from [extras] (images of what a library keeps of an icon pack, each with its content's key: the same picture, the
      * same key) by app ([LibraryZip.extraAppOf]: day, layer number) and [packData]'s clocks. Apps with none have no key.
      * (An alias takes its app's icon, and with it that icon's layers: they count too.)
@@ -71,6 +71,7 @@ object Dedupe {
                 LibraryZip.Kind.DAY, LibraryZip.Kind.MONO_DAY -> LibraryZip.dayOf(item.path, item.kind == LibraryZip.Kind.MONO_DAY)?.second?.toString()
                 LibraryZip.Kind.CLOCK, LibraryZip.Kind.MONO_CLOCK -> LibraryZip.clockOf(item.path)?.number?.toString()
                 LibraryZip.Kind.LAYER -> LibraryZip.layerOf(item.path)?.foreground?.toString()
+                LibraryZip.Kind.DYNAMIC -> LibraryZip.dynamicOf(item.path)?.name
                 else -> ""
             }
             parts.getOrPut(app) { ArrayList() } += "${item.kind}:$which:$key"

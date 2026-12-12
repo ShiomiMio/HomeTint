@@ -36,6 +36,8 @@ data class PackExtras(
     val dateBackgrounds: Map<String, String> = emptyMap(),
     /** The colours of the text Huawei's and Honor's launchers draw on calendars (an hwt theme's). */
     val calendarText: LibraryZip.CalendarText? = null,
+    /** Pictures of Huawei's and Honor's dynamic icons (an hwt theme's, as a weather icon's): package -> name -> colour file. */
+    val dynamic: Map<String, Map<String, String>> = emptyMap(),
 ) {
     /** A category of icons to pick (drawable.xml's `<category title>`) and its icons' files. */
     data class Category(val title: String, val files: List<String>)
@@ -59,10 +61,11 @@ data class PackExtras(
     /** The files it refers to: colour files ("c…") and masks ("i…"). */
     val files: List<String> get() = fallback?.let { f -> f.backs + listOfNotNull(f.mask, f.upon) }.orEmpty() + calendars.values.flatten() +
         monoCalendars.values.flatten() + categories.flatMap { it.files } + layers.flatMap { (icon, l) -> listOf(icon) + l.files } +
-        clocks.values.flatMap { it.files } + special.values.flatten() + dateBackgrounds.values
+        clocks.values.flatMap { it.files } + special.values.flatten() + dateBackgrounds.values + dynamic.values.flatMap { it.values }
 
     val isEmpty: Boolean get() = fallback == null && calendars.isEmpty() && components.isEmpty() && monoCalendars.isEmpty() && categories.isEmpty() &&
-        layers.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty() && calendarText == null
+        layers.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty() && calendarText == null &&
+        dynamic.isEmpty()
 
     fun toJson(): JSONObject = JSONObject().apply {
         fallback?.let { f ->
@@ -98,6 +101,9 @@ data class PackExtras(
                 t.shadow?.let { put("shadow", LibraryZip.colorText(it)) }
             })
         }
+        if (dynamic.isNotEmpty()) put("dynamic", JSONObject().apply {
+            dynamic.forEach { (t, m) -> put(t, JSONObject().apply { m.forEach { (name, f) -> put(name, f) } }) }
+        })
     }
 
     /**
@@ -134,13 +140,15 @@ data class PackExtras(
         }
         val sp = special.mapValues { (_, fs) -> fs.mapNotNull(id) }.filterValues { it.isNotEmpty() }
         val db = dateBackgrounds.mapNotNull { (t, f) -> id(f)?.let { t to it } }.toMap()
-        return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db, calendarText).takeIf { !it.isEmpty }
+        val dy = dynamic.mapValues { (_, m) -> m.mapNotNull { (n, f) -> id(f)?.let { n to it } }.toMap() }.filterValues { it.isNotEmpty() }
+        return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db, calendarText, dy).takeIf { !it.isEmpty }
     }
 
-    /** The same without the calendars, clocks and calendars' backgrounds of [targets] (aliases, which take their app's). */
+    /** The same without the calendars, clocks, calendars' backgrounds and dynamic pictures of [targets] (aliases, which take their app's). */
     fun withoutTargets(targets: Set<String>): PackExtras =
         if (targets.isEmpty()) this
-        else copy(calendars = calendars - targets, monoCalendars = monoCalendars - targets, clocks = clocks - targets, dateBackgrounds = dateBackgrounds - targets)
+        else copy(calendars = calendars - targets, monoCalendars = monoCalendars - targets, clocks = clocks - targets, dateBackgrounds = dateBackgrounds - targets,
+            dynamic = dynamic - targets)
 
     /**
      * What of it goes with a library of Monet icons ([mono]) and/or colour icons ([color]) for apps [targets] (null: every
@@ -170,6 +178,8 @@ data class PackExtras(
             db,
             // (The launcher's for every calendar: with some apps' only, it goes with their calendars' backgrounds.)
             calendarText.takeIf { color && (targets == null || db.isNotEmpty()) },
+            // (A package's, for any of its entry points too.)
+            if (color) dynamic.filterKeys { packages == null || it in packages } else emptyMap(),
         ).takeIf { !it.isEmpty }
     }
 
@@ -319,7 +329,22 @@ data class PackExtras(
                 fun c(k: String) = LibraryZip.color(j.opt(k) as? String)
                 LibraryZip.CalendarText(c("weekday"), c("date"), c("shadow")).takeIf { !it.isEmpty }
             }
-            return PackExtras(f, cals, comps, monoCals, cats, ls, cs, sp, db, text)
+            val dy = LinkedHashMap<String, Map<String, String>>()
+            o.optJSONObject("dynamic")?.let { j ->
+                for (key in j.keys()) {
+                    if (dy.size >= LibraryZip.MAX_DYNAMIC_APPS) break
+                    if (!Safe.PACKAGE.matches(key)) continue
+                    val m = j.optJSONObject(key) ?: continue
+                    val pictures = LinkedHashMap<String, String>()
+                    for (name in m.keys()) {
+                        if (pictures.size >= LibraryZip.MAX_DYNAMIC_PICTURES) break
+                        if (!LibraryZip.DYNAMIC_NAME.matches(name)) continue
+                        m.optString(name).takeIf(Config::isColorId)?.let { pictures[name] = it }
+                    }
+                    if (pictures.isNotEmpty()) dy[key] = pictures
+                }
+            }
+            return PackExtras(f, cals, comps, monoCals, cats, ls, cs, sp, db, text, dy)
         }
     }
 }

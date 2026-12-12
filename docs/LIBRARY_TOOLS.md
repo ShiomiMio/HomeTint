@@ -200,17 +200,17 @@ In one step `pack`:
 5. **Tidies up**: adds an information file when there is none, and moves pictures named after a package (such as
    `com.example.png`) into package folders.
 6. **Checks the result**: reads the new zip as HomeTint does and compares what every app gets: its icons, layers,
-   calendars, clock and calendar background, aliases' included, and the icons of no app. On any difference it deletes
+   calendars, clock, calendar background and dynamic pictures, aliases' included, and the icons of no app. On any difference it deletes
    the new zip, leaves a file it would have replaced as it was, and reports an error.
 
 Measured on a library of 14,372 icons: 57.4 MB of pictures became a 30.0 MB zip, with 4,152 apps written as aliases,
 in about 40 seconds.
 
-Files that only icon packs and themes made from the library use ([Library format §2.4 to §2.10](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
-go into the zip too: day icons, layers, clock layers and calendar backgrounds are scaled and made square as icons of
+Files that only icon packs and themes made from the library use ([Library format §2.4 to §2.11](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
+go into the zip too: day icons, layers, clock layers, calendar backgrounds and dynamic pictures are scaled and made square as icons of
 their kind are, the fallback pictures stay as they are, and the entry points file and `hometint-icon-pack.json` are
 written again without the entries HomeTint wouldn't read (the latter's paths following the icons they name). An alias
-takes its app's calendars, clock and calendar background, so a new alias's own copies are left out, its clock's entry
+takes its app's calendars, clock, calendar background and dynamic pictures, so a new alias's own copies are left out, its clock's entry
 too; so are the entry points of packages that have no icon in the library, since nothing uses them.
 
 What `pack` doesn't do:
@@ -272,7 +272,7 @@ The rules (all of them in the [format specification §4.3](LIBRARY_FORMAT.md#43-
 
 - An app becomes an alias only when **all** its icons (Monet and colour) are the same as another app's. An app with the
   same Monet icon but another colour icon keeps its own pictures.
-- An alias also takes its app's calendars, clock and calendar background (where it has none of its own), and an icon's
+- An alias also takes its app's calendars, clock, calendar background and dynamic pictures (where it has none of its own), and an icon's
   layers go with the icon. So `pack` makes an app an alias only when those are the same too, or neither app has them.
 - Aliases don't chain: the app on the right must have pictures in the zip.
 - `pack` keeps aliases you wrote yourself, and an app an alias points to always keeps its pictures.
@@ -287,14 +287,14 @@ hometint-libtools unpack SeaSalt.zip
 ```
 
 Unpacks into a folder named after the zip, with the information file written one field a line for editing. Every
-other file of the library is unpacked as it is: day icons, layers, clock layers, calendar backgrounds, fallback pictures,
+other file of the library is unpacked as it is: day icons, layers, clock layers, calendar backgrounds, dynamic pictures, fallback pictures,
 the entry points file and `hometint-icon-pack.json`. An information file HomeTint can't read (over 1 MB, or not valid
 JSON) is unpacked as it is, to fix. Pack it again with `pack` when you're done.
 
 | Option | |
 |---|---|
 | `-o, --out FOLDER` | Where to unpack (default: a folder named after the zip) |
-| `--expand-aliases` | Write every alias out as copies (one folder per app): its icons with their layers, and the calendars, clock (with its entry in `hometint-icon-pack.json`) and calendar background it takes. Drops `aliases` from the information file. `hometint-icon-pack.json` names at most 64 clocks: past them an alias's clock isn't written out, and `unpack` says how many |
+| `--expand-aliases` | Write every alias out as copies (one folder per app): its icons with their layers, and the calendars, clock (with its entry in `hometint-icon-pack.json`) , calendar background and dynamic pictures it takes. Drops `aliases` from the information file. `hometint-icon-pack.json` names at most 64 clocks: past them an alias's clock isn't written out, and `unpack` says how many |
 | `--force` | Write into a folder that isn't empty |
 
 `unpack` refuses zips with paths that point outside the archive, and it writes only inside the target folder. It stops
@@ -405,6 +405,7 @@ language and version.
 | `clock_layers` | A layer `clocks` lists has no picture, or no hand turns: that set (or the clock) isn't used | Add the missing `.clock_<n>.png`, or fix the roles |
 | `clock_count` | More than 64 clocks (in `clocks`, or with those aliases take): the rest aren't used | Keep the clocks that matter most |
 | `calendar_count` | More than 256 calendars of one kind, or calendar backgrounds, with those aliases take: the rest aren't used | As above |
+| `dynamic_count` | Dynamic pictures of more than 64 apps, or more than 64 of one app: the rest aren't used | Keep the pictures the app actually uses |
 | `category_count` | More than 500 categories, or 60,000 icons in them: the rest aren't read | Merge categories |
 | `special_count` | More than 200 launcher keywords: the rest aren't read | Keep the keywords that matter most |
 | `icon_count` | With what aliases add, more than 20,000 icons: HomeTint keeps 20,000, aliases' last | Write fewer aliases, or split the library |

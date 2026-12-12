@@ -143,6 +143,8 @@ class HwtThemeTest {
             LibraryZip.Kind.COLOR to "com.huawei.android.FMRadio",
             LibraryZip.Kind.COLOR to "com.android.stk",
             LibraryZip.Kind.COLOR to "com.android.stk/com.android.stk.StkLauncherActivity",
+            // (A weather icon's picture, kept but not an icon: §2.11.)
+            LibraryZip.Kind.DYNAMIC to null,
         ), targets)
         assertEquals(4, c.icons)
         // StkLauncherActivity2 and Dialtacts: activities of apps not here.
@@ -604,6 +606,31 @@ class HwtThemeTest {
         val plain = File(dir, "plain.hwt")
         plain.outputStream().use { HwtTheme.write(HwtTheme.Theme(HwtTheme.Description(title = "T"), listOf("com.a.png" to png()), emptyMap()), it) }
         ZipFile(plain).use { z -> assertNull(z.getEntry("com.huawei.android.launcher")); assertNull(HwtTheme.calendarText(z)) }
+    }
+
+    @Test
+    fun weatherIconsAreKeptByTheirNames() {
+        // As HarmonyOS 4.2's and MagicOS 11's themes have them: the weather app names the pictures the launcher draws.
+        val f = file(zipBytes(listOf("description.xml" to description, "icons" to zipBytes(listOf(
+            "com.huawei.android.totemweather.png" to png(),
+            "dynamic_icons/com.huawei.android.totemweather/ic_weather_background.png" to png(),
+            "dynamic_icons/com.huawei.android.totemweather/sunny.png" to png(),
+            "dynamic_icons/com.huawei.android.totemweather/most-cloudy-night.png" to png(),
+            "dynamic_icons/com.huawei.android.totemweather/Rain.png" to png(),
+            "dynamic_icons/com.huawei.android.totemweather/bad name.png" to png(),
+            "dynamic_icons/com.huawei.android.totemweather/tiny.png" to png(side = 8),
+            "dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png" to png(),
+            "dynamic_icons/com.android.calendar/calendar_background.png" to png(),
+        )))))
+        val (_, lib) = libraryOf(f)
+        val d = scan(lib).let(LibraryZip::dynamicPictures)
+        assertEquals(setOf("com.huawei.android.totemweather"), d.keys)
+        // (Names as the launcher asks for them, lower case; a clock's and a calendar's pictures as before, not here.)
+        assertEquals(setOf("ic_weather_background", "sunny", "most-cloudy-night", "rain"), d.getValue("com.huawei.android.totemweather").keys)
+        assertEquals(setOf("com.android.calendar"), LibraryZip.dateBackgrounds(scan(lib)).keys)
+        // On a phone with another weather app of that kind (SystemApps), it gets them.
+        val (_, moved) = libraryOf(f) { p -> p.takeIf { it == "com.coloros.weather2" } }
+        assertEquals(setOf("com.coloros.weather2"), LibraryZip.dynamicPictures(scan(moved)).keys)
     }
 
     @Test

@@ -20,6 +20,11 @@
   library and written back into themes made from it, for Huawei's and Honor's launchers both; before, a theme made
   from it showed the launcher's own colours. Files, Video, Games, Find Device, Health, Wallet, FM Radio, Browser and
   Music get their icons under the names HarmonyOS 4 and MagicOS 11 themes give them.
+- Huawei/Honor themes: the weather icon's pictures (sunny, rain, snow and the rest, which the launcher draws on the
+  Weather icon as the weather changes) are kept in the library as dynamic pictures
+  ([library format](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_FORMAT.md) §2.11) and written back
+  into themes made from it, under Huawei's and Honor's names both; they were left out before. hometint-libtools
+  checks, packs and unpacks them.
 
 ## 1.0.4 (2026-12-06)
 

@@ -80,7 +80,24 @@ class ExtrasTest {
         assertEquals("com.a/.com.a.Cal_calendar_background.png", LibraryZip.appExtraPath("com.a/.Cal", "calendar_background.png"))
         assertEquals("com.a/com.a.Cal", LibraryZip.dateBackgroundOf("com.a/.com.a.Cal_calendar_background.png"))
         assertEquals(LibraryZip.Kind.DATE_BACKGROUND, LibraryZip.kind("com.a/.calendar_background.png", true))
-        for (path in listOf("com.a/.clock_1.png", "com.a/.calendar_background.png", "com.a/.icon_foreground.png", "com.a/.monochrome_1.png")) {
+        // Dynamic pictures (§2.11): by their names, of a package only, before any other kind a name could look like.
+        assertEquals(LibraryZip.DynamicPicture("com.w", "most-cloudy-night"), LibraryZip.dynamicOf("com.w/.dynamic_most-cloudy-night.png"))
+        assertEquals(LibraryZip.Kind.DYNAMIC, LibraryZip.kind("com.w/.dynamic_ic_weather_background.png", true))
+        // (A colour icon for no app and its layers stay as they were, §2.6 and §2.7.)
+        assertEquals(LibraryZip.Kind.COLOR, LibraryZip.kind("com.w/.dynamic_x_icon.png", true))
+        for (layer in listOf("com.w/.dynamic_x_icon_foreground.png", "com.w/.dynamic_x_icon_background.png")) {
+            assertNull(LibraryZip.dynamicOf(layer))
+            assertEquals(LibraryZip.Kind.LAYER, LibraryZip.kind(layer, true))
+        }
+        assertEquals(LibraryZip.Kind.DYNAMIC, LibraryZip.kind("com.w/.dynamic_x_icons.png", true))
+        assertEquals(LibraryZip.Kind.DYNAMIC, LibraryZip.kind("com.w/.dynamic_clock_1.png", true))
+        for (bad in listOf("com.w/.dynamic_Sunny.png", "com.w/.dynamic_.png", "com.w/.dynamic_a b.png", "icons/x/.dynamic_sunny.png", "bad pkg/.dynamic_sunny.png")) {
+            assertNull(bad, LibraryZip.dynamicOf(bad))
+        }
+        assertNull(LibraryZip.kind("com.w/.dynamic_sunny.png", false))
+        assertEquals("com.w/.dynamic_sunny.png", LibraryZip.appExtraPath("com.w", "dynamic_sunny.png"))
+        for (path in listOf("com.a/.clock_1.png", "com.a/.calendar_background.png", "com.a/.icon_foreground.png", "com.a/.monochrome_1.png",
+            "com.a/.dynamic_sunny.png")) {
             assertNull(path, LibraryZip.appOf(LibraryZip.Item(path, path, LibraryZip.kind(path, true)!!)))
         }
     }
@@ -141,7 +158,8 @@ class ExtrasTest {
         val items = (1..31).map { item("com.a/.icon_$it.png") } + (1..31).map { item("com.a/.monochrome_$it.png") } +
             (1..31).map { item("com.c/.icon_$it.png") } +
             listOf(item("com.a/icon.png"), item("com.a/.calendar_background.png"), item("com.k/icon.png"), item("com.k/.clock_1.png"), item("com.k/.clock_2.png"),
-                item("com.a/.icon_foreground.png"), item(".iconmask.png"), item("icons/.star_icon_background.png"))
+                item("com.a/.icon_foreground.png"), item(".iconmask.png"), item("icons/.star_icon_background.png"),
+                item("com.a/.dynamic_sunny.png"), item("com.a/.dynamic_rain.png"), item("com.c/.dynamic_snow.png"))
         val clock = LibraryZip.Clock(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR), emptyList(), 10, 10, 30)
         val aliases = mapOf("com.b" to "com.a", "com.c" to "com.a", "com.k2" to "com.k", "com.chain" to "com.b")
         val scan = LibraryZip.Scan("", LibraryInfo(2, "T", aliases = aliases), items, packData = LibraryZip.PackData(clocks = mapOf("com.k" to clock)))
@@ -153,6 +171,12 @@ class ExtrasTest {
         assertEquals(listOf("com.k", "com.k2"), LibraryZip.clocks(scan).map { it.target })
         assertEquals(listOf("com.k/.clock_1.png", "com.k/.clock_2.png"), LibraryZip.clocks(scan)[1].layers.map { it.second.path })
         assertEquals(setOf("com.a", "com.b", "com.c"), LibraryZip.dateBackgrounds(scan).keys)
+        // An app's dynamic pictures go as a whole: com.c keeps its own, com.b takes com.a's.
+        val dynamic = LibraryZip.dynamicPictures(scan)
+        assertEquals(listOf("com.a", "com.c", "com.b"), dynamic.keys.toList())
+        assertEquals(listOf("sunny", "rain"), dynamic.getValue("com.b").keys.toList())
+        assertEquals(listOf("snow"), dynamic.getValue("com.c").keys.toList())
+        assertEquals("com.a", LibraryZip.extraAppOf(item("com.a/.dynamic_rain.png")))
         // Whose each extra is.
         assertEquals("com.a", LibraryZip.extraAppOf(item("com.a/.icon_foreground.png")))
         assertEquals("com.k", LibraryZip.extraAppOf(item("com.k/.clock_2.png")))

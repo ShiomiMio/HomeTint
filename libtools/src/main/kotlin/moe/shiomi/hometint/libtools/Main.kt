@@ -166,10 +166,11 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (info.aliases.isNotEmpty()) out.println("  " + t("${n(info.aliases.size, "alias", "aliases")}, adding ${n(c.aliasAdded, "icon")}", "${info.aliases.size} 条别名，共添加 ${c.aliasAdded} 个图标"))
         if (c.extraIcons > 0) out.println("  " + t("${n(c.extraIcons, "more Monet icon")} to pick by hand", "另有 ${c.extraIcons} 个可手动选用的莫奈图标"))
         if (c.extraColorIcons > 0) out.println("  " + t("${n(c.extraColorIcons, "more colour icon")} to pick by hand", "另有 ${c.extraColorIcons} 个可手动选用的彩色图标"))
-        if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0 || c.layered > 0 || c.clocks > 0 || c.dateBackgrounds > 0 || c.categories > 0 || c.special > 0) {
+        if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0 || c.layered > 0 || c.clocks > 0 || c.dateBackgrounds > 0 || c.dynamicApps > 0 || c.categories > 0 || c.special > 0) {
             val parts = ArrayList<String>()
             if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历")
             if (c.dateBackgrounds > 0) parts += t(n(c.dateBackgrounds, "calendar background"), "${c.dateBackgrounds} 个日历底图")
+            if (c.dynamicApps > 0) parts += t(n(c.dynamicApps, "app") + " with dynamic pictures", "${c.dynamicApps} 个应用的动态图")
             if (c.clocks > 0) parts += t(n(c.clocks, "clock"), "${c.clocks} 个时钟")
             if (c.layered > 0) parts += t(n(c.layered, "adaptive icon"), "${c.layered} 个分层图标")
             if (c.categories > 0) parts += t(n(c.categories, "category", "categories"), "${c.categories} 个分类")
@@ -221,7 +222,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             "images" to c.usableImages, "imageBytes" to c.imageBytes, "zipBytes" to if (lib.isZip) lib.source.length() else null,
             "cover" to c.cover, "dedupableApps" to c.dedupable, "oversizedImages" to c.oversized,
             "calendars" to c.calendars, "fallbackPictures" to c.fallbackPictures, "entryPoints" to c.entryPoints,
-            "layeredIcons" to c.layered, "clocks" to c.clocks, "calendarBackgrounds" to c.dateBackgrounds,
+            "layeredIcons" to c.layered, "clocks" to c.clocks, "calendarBackgrounds" to c.dateBackgrounds, "dynamicApps" to c.dynamicApps,
             "categories" to c.categories, "launcherKeywords" to c.special,
         )
         m["findings"] = c.findings.map { linkedMapOf("level" to it.level.name.lowercase(), "code" to it.code, "path" to it.path, "message" to it.message) }
@@ -322,8 +323,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             "警告：${r.clocksLeft} 个别名的时钟没有写出：${LibraryZip.PACK_DATA} 最多列出 ${LibraryZip.MAX_CLOCKS} 个时钟。",
         ))
         if (r.expanded > 0) out.println("  " + t(
-            "${n(r.expanded, "file")} written out from aliases as plain files (icons, and their layers, calendars, clocks and calendar backgrounds); $INFO no longer lists aliases (`pack` writes them again).",
-            "别名对应的 ${r.expanded} 个文件已写成普通文件（图标及其图层、日历、时钟和日历底图）；$INFO 中不再列出别名（`pack` 会重新写入）。",
+            "${n(r.expanded, "file")} written out from aliases as plain files (icons, and their layers, calendars, clocks, calendar backgrounds and dynamic pictures); $INFO no longer lists aliases (`pack` writes them again).",
+            "别名对应的 ${r.expanded} 个文件已写成普通文件（图标及其图层、日历、时钟、日历底图和动态图）；$INFO 中不再列出别名（`pack` 会重新写入）。",
         ))
         else if (lib.info.aliases.isNotEmpty()) out.println("  " + t(
             "The library has ${n(lib.info.aliases.size, "alias", "aliases")} (kept in $INFO). --expand-aliases writes them out as plain files.",

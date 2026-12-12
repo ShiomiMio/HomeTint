@@ -22,7 +22,7 @@ import moe.shiomi.hometint.format.Safe
  * - every PNG written again losslessly in its smallest form ([PngCompress], the app's own encoder);
  * - unless [Options.lossless]: Monet icons reduced to their shape (white on transparency: only their alpha is ever
  *   drawn) and scaled to the 432 px HomeTint keeps; colour icons made square and at most 512 px, as HomeTint stores them;
- * - apps whose icons, calendars, clock and calendar background are all the same as another app's written as aliases of
+ * - apps whose icons, calendars, clock, calendar background and dynamic pictures are all the same as another app's written as aliases of
  *   it ([Dedupe], the app's export rule), without their own copies of those (an alias takes its app's, §4.3);
  * - System redraw's names ("com.example.png") moved into package folders, an info file added when there is none;
  * - entry points (§2.5) of packages the library has no icon for left out (nothing uses them);
@@ -50,7 +50,7 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         /** Older-layout "<package>/icon.png" files moved to "icons/" (Monet icons there; colour only with an info file). */
         val legacyIcons: Int,
         val skipped: List<Pair<String, String>>,
-        /** Pictures of aliases' calendars, clocks and calendar backgrounds left out: the same as their apps'. */
+        /** Pictures of aliases' calendars, clocks, calendar backgrounds and dynamic pictures left out: the same as their apps'. */
         val aliasExtras: Int = 0,
         /** Packages whose entry points were left out: the library has no icon for them. */
         val entryPointsDropped: Int = 0,
@@ -232,7 +232,8 @@ class Pack(private val lib: Library, private val o: Options, private val progres
                 p = Pictures.shapeOnly(p)
                 if (p.width > Pictures.MONO_MAX) { p = Pictures.fit(p, Pictures.MONO_MAX); resized = true }
             }
-            LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND -> if (!p.square || p.width > Pictures.COLOR_MAX) {
+            LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND,
+            LibraryZip.Kind.DYNAMIC -> if (!p.square || p.width > Pictures.COLOR_MAX) {
                 p = Pictures.fit(p, minOf(Pictures.COLOR_MAX, maxOf(p.width, p.height)))
                 resized = true
             }
@@ -288,9 +289,9 @@ class Pack(private val lib: Library, private val o: Options, private val progres
 
     /**
      * Reads the written zip back as HomeTint does and checks every app gets exactly what went in: its icons, an icon for
-     * no app at its path, the fallback's pictures, its adaptive icon's layers, its calendars, clock and calendar
-     * background, aliases' included (an alias takes its app's icons, and its app's calendars, clock and calendar
-     * background where it has none of its own).
+     * no app at its path, the fallback's pictures, its adaptive icon's layers, its calendars, clock, calendar
+     * background and dynamic pictures, aliases' included (an alias takes its app's icons, and its app's calendars,
+     * clock, calendar background and dynamic pictures where it has none of its own).
      */
     private fun verify(zip: File, placed: List<Out>, packData: LibraryZip.PackData) {
         val byPath = placed.associateBy { it.path }
@@ -330,6 +331,7 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             c.monoLayers.forEachIndexed { i, (role, item) -> add("clock_mono:${c.target}:$i", "$role:" + key(item)) }
         }
         for ((t, item) in LibraryZip.dateBackgrounds(scan)) add("date:$t", key(item))
+        for ((t, pictures) in LibraryZip.dynamicPictures(scan)) for ((name, item) in pictures) add("dynamic:$t:$name", key(item))
         return m
     }
 }
