@@ -996,6 +996,7 @@ internal object IconPackBuild {
                 out.putIfAbsent(t, lib.id)
             }
         }
+        for (s in Store.standIns(c, null, true, out.keys + c.colorRules.keys)) out.putIfAbsent(s.target, s.lib.id)
         return out
     }
 

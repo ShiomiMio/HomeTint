@@ -331,6 +331,8 @@
     <string name="scope_system">Sistemle aynı</string>
     <string name="system_icons">Sistem ekranlarında renkli simgeler kullan</string>
     <string name="system_icons_summary">Ayarlar, paylaşım sayfası ve diğer sistem ekranları için geçerlidir. Simgeler sistem simge şekline kırpılır.</string>
+    <string name="same_kind">Aynı türdeki sistem uygulamalarına aynı simge</string>
+    <string name="same_kind_summary">Bir simge kitaplığında bu telefonun Kişiler, Kamera, Saat veya başka bir sistem uygulaması için simge yoksa, diğer telefonlardaki aynı türden uygulama için olan simgesi kullanılır.</string>
     <string name="system_icons_no_root">HomeTint\'in root erişimine ihtiyacı var. Bu erişimi root yöneticinizden verin.</string>
     <string name="system_icons_art_off">Önce sistemin simge ayarlarında ART+ seçeneğini açın.</string>
     <string name="system_icons_theme">Üçüncü taraf bir tema veya simge paketi uygulanmışken kullanılamaz.</string>

@@ -23,6 +23,7 @@
 - [unpack：解包](#unpack解包)
 - [system-apps：其他手机上的系统应用](#system-apps其他手机上的系统应用)
 - [from-theme：从华为/荣耀主题开始](#from-theme从华为荣耀主题开始)
+- [upgrade：把旧图标库升级到最新](#upgrade把旧图标库升级到最新)
 - [在 CI 中使用](#在-ci-中使用)
 - [检查结果一览](#检查结果一览)
 - [常见问题](#常见问题)
@@ -79,6 +80,7 @@ hometint-libtools pack 海盐图标
 | `check <文件夹或 zip>` | 按 HomeTint 的读取方式检查 |
 | `pack <文件夹或 zip>` | 优化并打包成尽可能小的压缩包 |
 | `unpack <zip>` | 把图标库压缩包解成可编辑的文件夹 |
+| `upgrade <文件夹或 zip>` | 把为旧版 HomeTint 制作的图标库升级到最新 |
 | `help <命令>` | 查看某个命令的全部选项 |
 
 `check` 和 `pack` 既能处理文件夹，也能处理已经打好的 zip，包括别人制作的图标库和 HomeTint 导出的图标库。
@@ -302,6 +304,33 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 | 选项 | |
 |---|---|
 | `-o, --out 文件` | 输出的图标库 zip（默认：主题文件名，扩展名 `.zip`） |
+| `--force` | 覆盖已有文件 |
+
+## upgrade：把旧图标库升级到最新
+
+```
+hometint-libtools upgrade SeaSalt.zip
+```
+
+为任何旧版 HomeTint 制作的图标库都可以照常使用；`upgrade` 适合想让自己的图标库用上新功能的作者。一步完成以下
+工作，每个应用的图标都保留：
+
+- 按当前的布局和格式重写图标库；
+- 省去没有图标用到的图层；
+- 每类系统应用的图标也写给其他手机上同类应用的包名（与 `system-apps --copy` 相同，写成别名）；
+- 版本号最后一位加一（`1.2` → `1.3`，`2.0.9` → `2.0.10`）；
+- 按 `pack` 的方式打包。
+
+结果是原文件旁边的 `SeaSalt-upgraded.zip`，原文件不变。图标库有 `check` 报告的错误时，工具不写入就停止；
+如果有应用会失去图标，工具会删除输出。请把结果作为同一个图标库的新版本发布：保留它的 `id`，已安装的手机才会看到更新。
+
+| 选项 | |
+|---|---|
+| `-o, --out 文件` | 升级后的 zip（默认：旁边的 `<名称>-upgraded.zip`） |
+| `--version 版本号` | 新版本号（默认：最后一位加一） |
+| `--keep-version` | 保持版本号不变 |
+| `--no-system-apps` | 不添加其他手机的系统应用 |
+| `--lossless` | 每个像素都保持原样 |
 | `--force` | 覆盖已有文件 |
 
 ## 在 CI 中使用

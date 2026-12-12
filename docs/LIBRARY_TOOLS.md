@@ -25,6 +25,7 @@ works. The tool saves time when:
 - [unpack: unpack a zip](#unpack-unpack-a-zip)
 - [system-apps: system apps on other phones](#system-apps-system-apps-on-other-phones)
 - [from-theme: start from a Huawei/Honor theme](#from-theme-start-from-a-huaweihonor-theme)
+- [upgrade: bring an older library up to date](#upgrade-bring-an-older-library-up-to-date)
 - [In CI](#in-ci)
 - [All findings](#all-findings)
 - [Questions](#questions)
@@ -84,6 +85,7 @@ hometint-libtools pack SeaSalt
 | `check <folder or zip>` | Checks it the way HomeTint reads it |
 | `pack <folder or zip>` | Optimises it and packs it as small as it can be |
 | `unpack <zip>` | Turns a library zip into a folder to edit |
+| `upgrade <folder or zip>` | Brings a library made for an earlier HomeTint up to date |
 | `help <command>` | Every option of one command |
 
 `check` and `pack` take a folder or a finished zip, including libraries made by others and libraries HomeTint exported.
@@ -337,6 +339,35 @@ share.
 | Option | |
 |---|---|
 | `-o, --out FILE` | The library zip (default: the theme's name with `.zip`) |
+| `--force` | Replace an existing file |
+
+## upgrade: bring an older library up to date
+
+```
+hometint-libtools upgrade SeaSalt.zip
+```
+
+Libraries made for any earlier HomeTint keep working as they are; `upgrade` is for authors who want theirs to use what
+is new. In one step, with every app keeping its icons:
+
+- the library is written in today's layout and format;
+- layers no icon uses are left out;
+- each kind of system app's icon is also given to the other phones' packages of that kind (as `system-apps --copy`
+  does, written as aliases);
+- the version's last number is raised (`1.2` → `1.3`, `2.0.9` → `2.0.10`);
+- it is packed as `pack` packs it.
+
+The result is `SeaSalt-upgraded.zip` beside the original, which stays as it was. The tool stops without writing when
+the library has an error `check` reports, and it deletes its output if any app would lose its icons. Publish the
+result as a new version of the same library: keep its `id`, so phones that have it see the update.
+
+| Option | |
+|---|---|
+| `-o, --out FILE` | The upgraded zip (default: `<name>-upgraded.zip` beside it) |
+| `--version V` | The new version (default: the last number raised) |
+| `--keep-version` | Keep the version as it is |
+| `--no-system-apps` | Don't add other phones' system apps |
+| `--lossless` | Keep every pixel exactly as it is |
 | `--force` | Replace an existing file |
 
 ## In CI

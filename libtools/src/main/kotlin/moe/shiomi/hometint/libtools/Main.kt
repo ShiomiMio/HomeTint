@@ -53,6 +53,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
                 "init" -> init(parse(rest, INIT_FLAGS, setOf("--name", "--author", "--id")))
                 "from-theme" -> fromTheme(parse(rest, FROM_THEME_FLAGS, setOf("-o", "--out")))
                 "system-apps" -> systemApps(parse(rest, SYSTEM_APPS_FLAGS, emptySet()))
+                "upgrade" -> upgrade(parse(rest, UPGRADE_FLAGS, setOf("-o", "--out", "--version")))
                 else -> usage(t("Unknown command \"$command\"", "未知命令 \"$command\""))
             }
         } catch (e: UsageError) {
@@ -387,6 +388,38 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         return 0
     }
 
+    // ---- upgrade ----
+
+    private fun upgrade(a: Args): Int {
+        if ("--help" in a.flags) { out.print(help("upgrade")); return 0 }
+        val src = one(a, t("folder or zip", "文件夹或 zip"))
+        val lib = Library.open(src).also { it.close() }
+        val dest = a.values["-o"]?.let(::File) ?: run {
+            val s = lib.source.canonicalFile
+            File(s.parentFile ?: File("."), (if (lib.isZip) s.nameWithoutExtension else s.name) + "-upgraded.zip")
+        }
+        if (dest.canonicalFile == lib.source.canonicalFile) throw UserError(t("The output can't replace the input: choose another name with -o", "输出不能覆盖输入：请用 -o 指定另一个文件名"))
+        if (dest.exists() && "--force" !in a.flags) throw UserError(t("$dest exists (use --force to replace it)", "$dest 已存在（加 --force 覆盖）"))
+        if (a.values["--version"] != null && "--keep-version" in a.flags) throw UsageError(t("--version and --keep-version can't go together", "--version 和 --keep-version 不能同时使用"))
+        out.println(t("Upgrading ${lib.source.path}…", "正在升级 ${lib.source.path}……"))
+        val work = java.nio.file.Files.createTempDirectory("hometint-upgrade").toFile()
+        val r = try {
+            Upgrade.run(src, Upgrade.Options(dest, a.values["--version"], "--keep-version" in a.flags, "--no-system-apps" !in a.flags, "--lossless" in a.flags, true), work)
+        } finally {
+            work.deleteRecursively()
+        }
+        out.println(t("Wrote ", "已写入 ") + dest.path)
+        if (r.oldFormat == null) out.println("  " + t("Information file added (System redraw zip)", "已添加信息文件（System redraw 压缩包）"))
+        else if (r.oldFormat < LibraryZip.FORMAT) out.println("  " + t("format ${r.oldFormat} → ${LibraryZip.FORMAT}", "格式 ${r.oldFormat} → ${LibraryZip.FORMAT}"))
+        if (r.newVersion != r.oldVersion) out.println("  " + t("Version ${r.oldVersion.ifEmpty { "(none)" }} → ${r.newVersion}", "版本 ${r.oldVersion.ifEmpty { "（无）" }} → ${r.newVersion}"))
+        if (r.unusedLayers > 0) out.println("  " + t("${n(r.unusedLayers, "unused layer")} left out", "省去了 ${r.unusedLayers} 个没有用到的图层"))
+        if (r.copied.isNotEmpty()) out.println("  " + t("Other phones' system apps: ${n(r.copied.size, "package")} added, as aliases", "其他手机的系统应用：新增 ${r.copied.size} 个包名（写成别名）"))
+        out.println("  " + t("Apps: ${r.appsBefore} → ${r.appsAfter}, none left out", "应用：${r.appsBefore} → ${r.appsAfter}，没有遗漏") +
+            "  ·  " + t("Size: ${size(r.pack.inputBytes)} → ${size(r.pack.outputBytes)}", "大小：${size(r.pack.inputBytes)} → ${size(r.pack.outputBytes)}"))
+        out.println(t("Publish it as a new version of the library (same id).", "请把它作为这个图标库的新版本发布（id 不变）。"))
+        return 0
+    }
+
     // ---- system-apps ----
 
     private fun systemApps(a: Args): Int {
@@ -569,6 +602,36 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  --force            覆盖已有文件
             |""",
         )
+        "upgrade" -> t(
+            """
+            |Usage: $TOOL upgrade <folder|zip> [-o library.zip] [options]
+            |
+            |Brings a library made with any earlier HomeTint or tool up to date in one step, every app keeping its
+            |icons: today's layout and format, unused layers left out, each kind of system app's icon also under the
+            |other phones' packages of that kind (as aliases), the version raised, packed as `pack` packs.
+            |
+            |  -o, --out FILE      The upgraded zip (default: <name>-upgraded.zip beside it)
+            |  --version V         The new version (default: the last number raised, 1.2 → 1.3)
+            |  --keep-version      Keep the version as it is
+            |  --no-system-apps    Don't add other phones' system apps
+            |  --lossless          Keep every pixel exactly as it is
+            |  --force             Replace an existing file
+            |""",
+            """
+            |用法：$TOOL upgrade <文件夹|zip> [-o 图标库.zip] [选项]
+            |
+            |一步把用任何旧版 HomeTint 或工具制作的图标库升级到最新，每个应用的图标都保留：采用当前的布局和格式，
+            |省去没有用到的图层，每类系统应用的图标也写给其他手机上同类应用的包名（写成别名），提高版本号，
+            |并按 `pack` 的方式打包。
+            |
+            |  -o, --out 文件       升级后的 zip（默认：旁边的 <名称>-upgraded.zip）
+            |  --version 版本号     新版本号（默认：最后一位加一，1.2 → 1.3）
+            |  --keep-version       保持版本号不变
+            |  --no-system-apps     不添加其他手机的系统应用
+            |  --lossless           每个像素都保持原样
+            |  --force              覆盖已有文件
+            |""",
+        )
         "system-apps" -> t(
             """
             |Usage: $TOOL system-apps [<folder|zip>] [--copy] [--json]
@@ -600,6 +663,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  pack <folder|zip>    Optimise it and pack it as small as it can be
             |  unpack <zip>         Turn a library zip back into a folder to edit
             |  init <folder>        Start a new library
+            |  upgrade <lib>        Bring a library made with an earlier version up to date
             |  from-theme <theme>   Turn a Huawei/Honor theme into a library
             |  system-apps [<lib>]  Kinds of system app and their packages on each brand
             |  help <command>       Options of one command
@@ -618,6 +682,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  pack <文件夹|zip>    优化并打包成尽可能小的压缩包
             |  unpack <zip>         把图标库压缩包解压成可编辑的文件夹
             |  init <文件夹>        新建图标库
+            |  upgrade <图标库>     把旧版制作的图标库升级到最新
             |  from-theme <主题>    把华为/荣耀主题转换成图标库
             |  system-apps [<图标库>]  各类系统应用及其在各品牌上的包名
             |  help <命令>          查看某个命令的选项
@@ -647,6 +712,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         private val INIT_FLAGS = setOf("--force")
         private val FROM_THEME_FLAGS = setOf("--force")
         private val SYSTEM_APPS_FLAGS = setOf("--copy", "--json")
+        private val UPGRADE_FLAGS = setOf("--keep-version", "--no-system-apps", "--lossless", "--force")
         /** Most bytes of a theme's icons read, as HomeTint reads one. */
         private const val MAX_THEME_BYTES = moe.shiomi.hometint.format.LibraryZip.MAX_PICTURE_BYTES
 

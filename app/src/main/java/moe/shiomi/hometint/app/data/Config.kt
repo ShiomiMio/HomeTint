@@ -268,6 +268,11 @@ data class Config(
     val colorRules: Map<String, ColorRule> = emptyMap(),
     /** Colour icons also in system screens, through ColorOS' icon files (SystemIcons; needs root). */
     val systemIcons: Boolean = false,
+    /**
+     * A library's icon for a kind of system app (SystemApps: Contacts, Camera, Clock…) under another phone's package
+     * also stands in for this phone's app of that kind, when no applied library has one for it (Store.standIns).
+     */
+    val sameKind: Boolean = true,
 ) {
     fun chainText() = chain.filter { it.enabled }.joinToString(",") { it.stage.id }
 
@@ -282,6 +287,7 @@ data class Config(
         put("debug", debug)
         put("scope", scope.id)
         if (systemIcons) put("system_icons", true)
+        if (!sameKind) put("same_kind", false)
         put("color_rules", JSONObject().apply {
             colorRules.forEach { (k, v) ->
                 put(k, JSONObject().put("s", v.shape.id).put("from", v.from).put("n", v.label).apply { v.file?.let { put("f", it) } })
@@ -378,6 +384,7 @@ data class Config(
                 libraries = libs,
                 scope = ThemedScope.of(o.optString("scope")),
                 systemIcons = o.optBoolean("system_icons", false),
+                sameKind = o.optBoolean("same_kind", true),
                 colorRules = LinkedHashMap<String, ColorRule>().apply {
                     o.optJSONObject("color_rules")?.let { r ->
                         r.keys().forEach { k ->

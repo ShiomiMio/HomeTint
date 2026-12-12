@@ -37,10 +37,18 @@
 - Huawei/Honor themes: a theme written from a library and read back gives the library's apps again: the copies under
   other brands' names are written from the theme's own files, and a layered icon is the same as another when both its
   layers are. A theme without an icons module gets one only when there are icons to add.
+- A library's icon for a kind of system app on another phone (Contacts, Camera, Clock, Gallery and the rest) also
+  serves this phone's app of that kind when no library applied has an icon for it; a library made on a Samsung phone
+  gives its camera icon to the Camera here. Settings › "Icons of the same kind of system app" turns it off. The
+  libraries list counts those apps in "Works with".
 - hometint-libtools: `system-apps` lists the kinds of system app a library has an icon for and the other phones'
   packages of that kind it has nothing for, and `--copy` copies the icons to them (packed as aliases); `from-theme`
   turns a Huawei/Honor theme into a library as HomeTint does
   ([guide](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.md)).
+- Libraries made for any earlier HomeTint keep working as they are. hometint-libtools `upgrade` brings one up to date
+  in one step for authors who want it to use what is new: today's format, unused layers left out, other phones' system
+  apps added, the version raised, every app keeping its icons
+  ([guide](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.md#upgrade-bring-an-older-library-up-to-date)).
 
 ## 1.0.4 (2026-12-06)
 

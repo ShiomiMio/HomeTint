@@ -335,6 +335,8 @@
     <string name="scope_system">Follow system</string>
     <string name="system_icons">Use color icons in system screens</string>
     <string name="system_icons_summary">Applies to Settings, the share sheet and other system screens. Icons are cropped to the system icon shape.</string>
+    <string name="same_kind">Icons of the same kind of system app</string>
+    <string name="same_kind_summary">When an icon library has no icon for this phone\'s Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other phones.</string>
     <string name="system_icons_no_root">Root access is required. Grant it to HomeTint in your root manager.</string>
     <string name="system_icons_art_off">Turn on ART+ in the system\'s icon settings first.</string>
     <string name="system_icons_theme">Not available while a third-party theme or icon pack is applied.</string>

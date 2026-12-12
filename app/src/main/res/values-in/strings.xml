@@ -331,6 +331,8 @@
     <string name="scope_system">Ikuti sistem</string>
     <string name="system_icons">Gunakan ikon berwarna di layar sistem</string>
     <string name="system_icons_summary">Berlaku untuk Setelan, menu berbagi, dan layar sistem lainnya. Ikon dipangkas ke bentuk ikon sistem.</string>
+    <string name="same_kind">Ikon sama untuk aplikasi sistem sejenis</string>
+    <string name="same_kind_summary">Jika pustaka ikon tidak punya ikon untuk Kontak, Kamera, Jam, atau aplikasi sistem lain di ponsel ini, ikonnya untuk aplikasi sejenis di ponsel lain akan digunakan.</string>
     <string name="system_icons_no_root">Akses root diperlukan. Berikan akses ini ke HomeTint di pengelola root.</string>
     <string name="system_icons_art_off">Aktifkan ART+ di setelan ikon sistem terlebih dahulu.</string>
     <string name="system_icons_theme">Tidak tersedia selama tema atau paket ikon pihak ketiga diterapkan.</string>

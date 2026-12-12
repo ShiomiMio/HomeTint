@@ -331,6 +331,8 @@
     <string name="scope_system">Theo hệ thống</string>
     <string name="system_icons">Dùng biểu tượng màu trong màn hình hệ thống</string>
     <string name="system_icons_summary">Áp dụng cho Cài đặt, bảng chia sẻ và các màn hình hệ thống khác. Biểu tượng được cắt theo hình dạng biểu tượng hệ thống.</string>
+    <string name="same_kind">Dùng cùng biểu tượng cho ứng dụng hệ thống cùng loại</string>
+    <string name="same_kind_summary">Khi thư viện biểu tượng không có biểu tượng cho Danh bạ, Máy ảnh, Đồng hồ hoặc ứng dụng hệ thống khác của điện thoại này, thư viện sẽ dùng biểu tượng của ứng dụng cùng loại trên điện thoại khác.</string>
     <string name="system_icons_no_root">Cần có quyền root. Hãy cấp quyền này cho HomeTint trong trình quản lý root.</string>
     <string name="system_icons_art_off">Hãy bật ART+ trong phần cài đặt biểu tượng của hệ thống trước.</string>
     <string name="system_icons_theme">Không dùng được khi đang áp dụng chủ đề hoặc gói biểu tượng của bên thứ ba.</string>

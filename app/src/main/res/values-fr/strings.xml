@@ -331,6 +331,8 @@
     <string name="scope_system">Selon le système</string>
     <string name="system_icons">Icônes en couleur dans le système</string>
     <string name="system_icons_summary">S\'applique aux Paramètres, au menu de partage et aux autres écrans système. Les icônes sont recadrées selon la forme des icônes système.</string>
+    <string name="same_kind">Mêmes icônes pour les applis système du même type</string>
+    <string name="same_kind_summary">Si une bibliothèque d\'icônes n\'a pas d\'icône pour les Contacts, l\'Appareil photo, l\'Horloge ou une autre appli système de cet appareil, elle utilise son icône pour l\'appli du même type d\'autres appareils.</string>
     <string name="system_icons_no_root">L\'accès root est requis. Accordez-le à HomeTint dans votre gestionnaire root.</string>
     <string name="system_icons_art_off">Activez d\'abord ART+ dans les paramètres d\'icônes du système.</string>
     <string name="system_icons_theme">Indisponible tant qu\'un thème ou un pack d\'icônes tiers est appliqué.</string>

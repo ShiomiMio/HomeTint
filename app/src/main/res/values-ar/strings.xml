@@ -331,6 +331,8 @@
     <string name="scope_system">حسب النظام</string>
     <string name="system_icons">استخدام الأيقونات الملونة في شاشات النظام</string>
     <string name="system_icons_summary">ينطبق على «الإعدادات» وقائمة المشاركة وشاشات النظام الأخرى. يتم قص الأيقونات حسب شكل أيقونات النظام.</string>
+    <string name="same_kind">الأيقونة نفسها لتطبيقات النظام من النوع نفسه</string>
+    <string name="same_kind_summary">إذا لم تتضمن مكتبة الأيقونات أيقونة لجهات الاتصال أو الكاميرا أو الساعة أو تطبيق نظام آخر على هذا الهاتف، فستُستخدم أيقونتها للتطبيق من النوع نفسه على الهواتف الأخرى.</string>
     <string name="system_icons_no_root">يلزم الحصول على صلاحية الروت. امنح HomeTint هذه الصلاحية في مدير الروت.</string>
     <string name="system_icons_art_off">فعّل ART+ أولًا من إعدادات الأيقونات في النظام.</string>
     <string name="system_icons_theme">غير متاح أثناء تطبيق مظهر أو حزمة أيقونات من جهة خارجية.</string>

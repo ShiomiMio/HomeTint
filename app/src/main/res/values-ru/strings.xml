@@ -331,6 +331,8 @@
     <string name="scope_system">Как в системе</string>
     <string name="system_icons">Цветные значки в системных экранах</string>
     <string name="system_icons_summary">Действует в приложении «Настройки», меню «Поделиться» и других системных экранах. Значки обрезаются по форме системных значков.</string>
+    <string name="same_kind">Одинаковые значки для системных приложений одного типа</string>
+    <string name="same_kind_summary">Если в библиотеке значков нет значка для «Контактов», «Камеры», «Часов» или другого системного приложения этого телефона, используется её значок для такого же приложения других телефонов.</string>
     <string name="system_icons_no_root">Требуется root-доступ. Предоставьте его HomeTint в root-менеджере.</string>
     <string name="system_icons_art_off">Сначала включите ART+ в системных настройках значков.</string>
     <string name="system_icons_theme">Недоступно, пока применена сторонняя тема или набор значков.</string>

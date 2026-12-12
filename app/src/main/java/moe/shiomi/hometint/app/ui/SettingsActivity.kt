@@ -334,9 +334,22 @@ fun SettingsScreen(nav: Nav, handed: Handed? = null) {
         val iconRows = buildList {
             if (oplus && moduleActive) add("scope")
             if (oplus && Edition.MODULE) add("system")
+            add("kind")
         }
         if (iconRows.isNotEmpty()) group(iconsHeader, iconRows.size, key = { iconRows[it] }, id = "scope") { i, shapes ->
-            if (iconRows[i] == "scope") {
+            if (iconRows[i] == "kind") {
+                // A library's icon for one phone's Contacts, Camera, Clock… also for this phone's app of that kind.
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(),
+                    onClick = { Store.update { it.copy(sameKind = !c.sameKind) } },
+                    shapes = shapes,
+                    colors = segmentedColors(),
+                    modifier = Modifier.switchRow(c.sameKind),
+                    leadingContent = { IconRes(R.drawable.ic_apps) },
+                    supportingContent = { Text(stringResource(R.string.same_kind_summary)) },
+                    trailingContent = { SettingSwitch(c.sameKind) },
+                ) { Text(stringResource(R.string.same_kind)) }
+            } else if (iconRows[i] == "scope") {
                 ChoiceRow(
                     stringResource(R.string.themed_scope), shapes,
                     listOf(ThemedScope.HOME to stringResource(R.string.scope_home), ThemedScope.SYSTEM to stringResource(R.string.scope_system)),

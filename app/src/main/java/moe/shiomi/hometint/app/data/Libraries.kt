@@ -142,7 +142,7 @@ object Libraries {
                     val base = old ?: o
                     base.copy(id = id, version = moe.shiomi.hometint.format.Versions.next(base.version), count = icons.count { !it.color },
                         color = icons.count { it.color },
-                        matched = icons.mapNotNullTo(HashSet()) { it.target?.substringBefore('/')?.takeIf(installed::contains) }.size)
+                        matched = matched(icons.mapNotNull { it.target }, installed))
                 }
             }
         }
@@ -625,8 +625,7 @@ object Libraries {
             if (LibraryZip.aliasCount(scan, dialer) > LibraryZip.MAX_ALIASED) throw TooLargeException("aliases")
             val (mono, color, cover, leftOut) = entries(scan, dialer)
             if (mono.isEmpty() && color.isEmpty()) throw NoIconsException()
-            val matched = (mono.mapNotNull { it.target } + color.mapNotNull { it.target })
-                .mapTo(HashSet()) { it.substringBefore('/') }.count { it in installed }
+            val matched = matched(mono.mapNotNull { it.target } + color.mapNotNull { it.target }, installed)
             val name = meta.name?.takeIf { it.isNotBlank() } ?: fallbackName
             val extras = zipExtras(scan).takeIf { !it.isEmpty }
             return track(Inspection(file, name, meta, mono, color, cover, matched, theme, original, extras).also { it.leftOut = leftOut })
@@ -809,7 +808,7 @@ object Libraries {
         } finally {
             discard(s)
         }
-        val matched = icons.mapNotNullTo(HashSet()) { it.target?.substringBefore('/')?.takeIf(installed::contains) }.size
+        val matched = matched(icons.mapNotNull { it.target }, installed)
         val theme = kept
         val keep: ((String) -> Unit)? = theme?.let { k ->
             { id ->
@@ -1154,7 +1153,7 @@ object Libraries {
             .map { if (target != null && !it.color && it.target == target) it.copy(target = null) else it } + LibIcon(iconName, file, target, source)
         Store.writeLibrary(id, icons)
         val installed = launcherActivities(ctx).keys
-        val matched = icons.mapNotNullTo(HashSet()) { it.target?.substringBefore('/')?.takeIf(installed::contains) }.size
+        val matched = matched(icons.mapNotNull { it.target }, installed)
         var result = existing ?: LibraryRef(id, defaultName, true, 0, 0, saved = true)
         Store.update { c ->
             val cur = c.libraries.firstOrNull { it.id == id }
@@ -1167,7 +1166,21 @@ object Libraries {
     /** Matched apps among the installed ones (for the list summary after app installs/removals). */
     fun matchedCount(ctx: Context, id: String): Int {
         val installed = launcherActivities(ctx).keys
-        return Store.libraryIcons(id).mapNotNullTo(HashSet()) { it.target?.substringBefore('/')?.takeIf(installed::contains) }.size
+        return matched(Store.libraryIcons(id).mapNotNull { it.target }, installed)
+    }
+
+    /**
+     * Apps here ([installed] packages) a library with icons for [targets] gives one: its own, and with Config.sameKind
+     * this phone's apps of a kind of system app it has an icon for under another package (Store.standIns).
+     */
+    internal fun matched(targets: Collection<String>, installed: Set<String>, sameKind: Boolean = Store.config.sameKind): Int {
+        val out = targets.mapNotNullTo(HashSet()) { it.substringBefore('/').takeIf(installed::contains) }
+        if (sameKind) for (t in targets) {
+            if ('/' in t) continue
+            val role = moe.shiomi.hometint.format.SystemApps.roleOf(t) ?: continue
+            for (p in role.apps) if (p in installed && p != Store.SHARED_CONTACTS) out += p
+        }
+        return out.size
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------------

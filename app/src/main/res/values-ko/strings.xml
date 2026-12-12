@@ -331,6 +331,8 @@
     <string name="scope_system">시스템 설정 따르기</string>
     <string name="system_icons">시스템 화면에 컬러 아이콘 사용</string>
     <string name="system_icons_summary">설정, 공유 시트 등 시스템 화면에 적용됩니다. 아이콘은 시스템 아이콘 모양으로 잘립니다.</string>
+    <string name="same_kind">같은 종류의 시스템 앱에 같은 아이콘 사용</string>
+    <string name="same_kind_summary">아이콘 라이브러리에 이 기기의 연락처, 카메라, 시계 등 시스템 앱 아이콘이 없으면 다른 기기의 같은 종류 앱용 아이콘을 사용합니다.</string>
     <string name="system_icons_no_root">루트 권한이 필요합니다. 루트 관리자에서 HomeTint에 권한을 허용하세요.</string>
     <string name="system_icons_art_off">먼저 시스템 아이콘 설정에서 ART+를 켜세요.</string>
     <string name="system_icons_theme">타사 테마나 아이콘 팩이 적용된 동안에는 사용할 수 없습니다.</string>

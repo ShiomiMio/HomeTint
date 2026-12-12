@@ -31,6 +31,7 @@ import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Resolver
+import moe.shiomi.hometint.format.SystemApps
 import moe.shiomi.hometint.core.Rules
 import org.json.JSONObject
 
@@ -515,9 +516,10 @@ object Store {
                 if (won) used += lib.id
             }
         }
+        for (s in standIns(c, installed, false, mono)) used += s.lib.id
+        for (s in standIns(c, installed, true, color)) used += s.lib.id
         c.rules.values.mapNotNullTo(used) { r -> r.origin?.takeIf { it.kind == Origin.KIND_LIBRARY }?.library }
-        val byId = c.libraries.associateBy { it.id }
-        return used.mapNotNull { byId[it] }
+        return c.libraries.filter { it.id in used }
     }
 
     fun libraryMap(c: Config, installed: Set<String>?): LinkedHashMap<String, String> =
@@ -537,8 +539,46 @@ object Store {
                 out.putIfAbsent(t, lib.id to icon.file)
             }
         }
+        for (s in standIns(c, installed, false, out.keys)) out.putIfAbsent(s.target, s.lib.id to s.icon.file)
         return out
     }
+
+    /** An applied library's [icon] standing in for app [target] of the same kind ([standIns]). */
+    class StandIn(val target: String, val lib: LibraryRef, val icon: LibIcon)
+
+    /**
+     * With [Config.sameKind]: for each kind of system app (SystemApps) an applied library has a [color] (else Monet) icon
+     * for under some package, that icon (the first library's, as for an app's own) for the packages of that kind
+     * ([installed] ones; all without) that no applied library gives one ([has]: the targets that have one). Android's
+     * Contacts package gets none: on many phones it is Phone too.
+     */
+    fun standIns(c: Config, installed: Set<String>?, color: Boolean, has: Set<String>): List<StandIn> {
+        if (!c.sameKind) return emptyList()
+        val byKind = LinkedHashMap<String, Pair<LibraryRef, LibIcon>>()
+        for (lib in c.libraries) {
+            if (!lib.enabled || (color && lib.color == 0)) continue
+            for (icon in libraryIcons(lib.id)) {
+                if (icon.color != color || icon.source != null) continue
+                val t = icon.target?.takeIf { '/' !in it } ?: continue
+                val role = SystemApps.roleOf(t) ?: continue
+                byKind.putIfAbsent(role.key, lib to icon)
+            }
+        }
+        if (byKind.isEmpty()) return emptyList()
+        val out = ArrayList<StandIn>()
+        for (role in SystemApps.ROLES) {
+            val (lib, icon) = byKind[role.key] ?: continue
+            for (pkg in role.apps) {
+                if (pkg == SHARED_CONTACTS || '/' in pkg || pkg in has) continue
+                if (installed != null && pkg !in installed) continue
+                out += StandIn(pkg, lib, icon)
+            }
+        }
+        return out
+    }
+
+    /** Android's Contacts package, Phone too on many phones: never given another app's icon of its kind. */
+    internal const val SHARED_CONTACTS = "com.android.contacts"
 
     /**
      * target -> "file:shape" for colour icons from the applied libraries (first library wins); [installed] limits it
@@ -564,6 +604,7 @@ object Store {
                 out.putIfAbsent(t, icon.file + ":" + lib.shape.id)
             }
         }
+        for (s in standIns(c, installed, true, out.keys)) out.putIfAbsent(s.target, s.icon.file + ":" + s.lib.shape.id)
         return out
     }
 

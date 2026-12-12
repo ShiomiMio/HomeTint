@@ -525,4 +525,41 @@ class LibtoolsTest {
         assertEquals(1, cli(ByteArrayOutputStream(), "from-theme", theme.path, "-o", out.path))
         assertEquals(1, cli(ByteArrayOutputStream(), "from-theme", out.path, "-o", File(tmp.root, "u.zip").path))
     }
+
+    @Test
+    fun upgradeRaisesTheVersionsLastNumber() {
+        assertEquals("1.3", Upgrade.bump("1.2"))
+        assertEquals("2.0.10", Upgrade.bump("2.0.9"))
+        assertEquals("1.10-beta", Upgrade.bump("1.9-beta"))
+        assertEquals("1.1", Upgrade.bump(""))
+        assertEquals("v.1", Upgrade.bump("v"))
+    }
+
+    @Test
+    fun upgradeBringsASystemRedrawZipUpToDateKeepingEveryApp() {
+        val zip = File(tmp.root, "old.zip")
+        ZipOutputStream(zip.outputStream()).use { z ->
+            for ((n, bytes) in listOf("com.google.android.contacts.png" to shape(), "com.example.app.png" to shape(seed = 3))) {
+                z.putNextEntry(ZipEntry(n)); z.write(bytes); z.closeEntry()
+            }
+        }
+        val out = File(tmp.root, "new.zip")
+        assertEquals(0, cli(ByteArrayOutputStream(), "upgrade", zip.path, "-o", out.path))
+        val info = infoOf(out)
+        assertEquals(LibraryZip.FORMAT, (info["format"] as Number).toInt())
+        Library.open(out).use { lib ->
+            val apps = Check(lib).run().apps()
+            assertTrue("com.google.android.contacts" in apps && "com.example.app" in apps)
+            assertTrue("com.samsung.android.app.contacts" in apps && "com.huawei.contacts" in apps)
+            assertTrue(SystemAppKinds.gaps(lib).isEmpty())
+        }
+        // Not over an existing file without --force; --version sets it; --no-system-apps adds none.
+        assertEquals(1, cli(ByteArrayOutputStream(), "upgrade", zip.path, "-o", out.path))
+        val said = ByteArrayOutputStream()
+        val code = PrintStream(said, true, "UTF-8").let { ps -> Cli(ps, ps, interactive = false).run(arrayOf("upgrade", zip.path, "-o", out.path, "--force", "--version", "3.0", "--no-system-apps")) }
+        assertEquals(said.toString("UTF-8"), 0, code)
+        assertEquals("3.0", infoOf(out)["version"])
+        assertEquals(setOf("com.google.android.contacts", "com.example.app"), Library.open(out).use { Check(it).run().apps() })
+        assertEquals(2, cli(ByteArrayOutputStream(), "upgrade", zip.path, "-o", out.path, "--force", "--version", "3.0", "--keep-version"))
+    }
 }

@@ -331,6 +331,8 @@
     <string name="scope_system">跟随系统</string>
     <string name="system_icons">在系统界面使用彩色图标</string>
     <string name="system_icons_summary">适用于设置、分享菜单等系统界面。图标将裁剪为系统图标形状。</string>
+    <string name="same_kind">同类系统应用使用相同图标</string>
+    <string name="same_kind_summary">图标库没有本机联系人、相机、时钟等系统应用的图标时，使用它为其他手机上同类应用提供的图标。</string>
     <string name="system_icons_no_root">需要 root 权限。请在 root 管理器中授权 HomeTint。</string>
     <string name="system_icons_art_off">请先在系统的图标设置中开启 ART+。</string>
     <string name="system_icons_theme">使用第三方主题或图标包时，此功能不生效。</string>

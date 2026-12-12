@@ -331,6 +331,8 @@
     <string name="scope_system">Seguir o sistema</string>
     <string name="system_icons">Usar ícones coloridos nas telas do sistema</string>
     <string name="system_icons_summary">Vale para Configurações, o menu de compartilhamento e outras telas do sistema. Os ícones são recortados no formato de ícone do sistema.</string>
+    <string name="same_kind">Mesmos ícones para apps do sistema do mesmo tipo</string>
+    <string name="same_kind_summary">Se uma biblioteca de ícones não tiver ícone para Contatos, Câmera, Relógio ou outro app do sistema deste celular, ela usa o ícone do app do mesmo tipo de outros celulares.</string>
     <string name="system_icons_no_root">É necessário acesso root. Conceda ao HomeTint no seu gerenciador de root.</string>
     <string name="system_icons_art_off">Primeiro ative o ART+ nas configurações de ícones do sistema.</string>
     <string name="system_icons_theme">Indisponível enquanto um tema ou pacote de ícones de terceiros estiver aplicado.</string>

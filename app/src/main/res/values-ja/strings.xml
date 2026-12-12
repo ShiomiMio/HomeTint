@@ -331,6 +331,8 @@
     <string name="scope_system">システムに従う</string>
     <string name="system_icons">システム画面でもカラーアイコンを使用</string>
     <string name="system_icons_summary">設定や共有メニューなどのシステム画面に適用されます。アイコンはシステムのアイコン形状に切り抜かれます。</string>
+    <string name="same_kind">同じ種類のシステムアプリに同じアイコンを使用</string>
+    <string name="same_kind_summary">アイコンライブラリにこの端末の連絡先・カメラ・時計などのシステムアプリのアイコンがない場合、ほかの端末の同じ種類のアプリ用のアイコンを使用します。</string>
     <string name="system_icons_no_root">root 権限が必要です。root 管理アプリで HomeTint を許可してください。</string>
     <string name="system_icons_art_off">先にシステムのアイコン設定で ART+ をオンにしてください。</string>
     <string name="system_icons_theme">サードパーティのテーマやアイコンパックを適用している間は使用できません。</string>

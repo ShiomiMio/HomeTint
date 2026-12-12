@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+package moe.shiomi.hometint.libtools
+
+import moe.shiomi.hometint.format.Json
+import moe.shiomi.hometint.format.LibraryZip
+import java.io.File
+
+/**
+ * A library made with any earlier HomeTint or tool (or a System redraw zip) brought up to date in one go, as `pack`
+ * would write it now, every app it gave an icon still getting one:
+ * - laid out as today (System redraw's names in package folders, an info file when there is none, `format` the current one);
+ * - layers no icon uses left out (earlier `pack` kept aliases' own layers beside the alias);
+ * - each kind of system app's icon also under the other phones' packages of that kind (SystemAppKinds), as aliases;
+ * - a new version, so HomeTint offers it as an update of the library installed.
+ */
+object Upgrade {
+    class Options(
+        val out: File,
+        /** The new version; null: [bump]ed from the library's. */
+        val version: String? = null,
+        val keepVersion: Boolean = false,
+        val systemApps: Boolean = true,
+        val lossless: Boolean = false,
+        val force: Boolean = false,
+    )
+
+    class Result(
+        val oldVersion: String,
+        val newVersion: String,
+        val oldFormat: Int?,
+        val unusedLayers: Int,
+        val copied: List<String>,
+        val appsBefore: Int,
+        val appsAfter: Int,
+        val pack: Pack.Result,
+    )
+
+    /** [version] one later: its last number raised ("1.2" → "1.3", "2.0.9" → "2.0.10", "1.9-beta" → "1.10-beta"); "1.1" when empty. */
+    fun bump(version: String): String {
+        val v = version.trim()
+        val m = Regex("^(.*?)(\\d+)(\\D*)$").find(v) ?: return if (v.isEmpty()) "1.1" else "$v.1"
+        val (head, digits, tail) = m.destructured
+        return head + (digits.toBigInteger() + java.math.BigInteger.ONE).toString() + tail
+    }
+
+    fun run(src: File, o: Options, work: File): Result = Library.open(src).use { lib0 -> run(lib0, o, work) }
+
+    private fun run(lib0: Library, o: Options, work: File): Result {
+        val pre = Check(lib0, decodeImages = false).run()
+        val blocking = pre.findings.filter { it.level == Check.Level.ERROR && it.code !in setOf("zip_size", "too_many") }
+        if (blocking.isNotEmpty()) throw UserError(Msg.t(
+            "The library has errors to fix first (`${Cli.TOOL} check` lists them): " + blocking.first().message,
+            "图标库有需要先修正的错误（`${Cli.TOOL} check` 会列出）：" + blocking.first().message,
+        ))
+        val before = pre.apps()
+        val oldFormat = if (lib0.infoBytes == null) null else lib0.info.format
+        val oldVersion = if (lib0.infoBytes == null) "" else lib0.info.version
+
+        // Today's layout first (pack moves System redraw's names and adds an info file), then a folder with every
+        // alias written out, so what follows sees each app's own files.
+        val normal = File(work, "normal.zip")
+        Pack(lib0, Pack.Options(normal, lossless = true, aliases = false, force = true)).run()
+        val dir = File(work, "library")
+        Library.open(normal).use { Unpack.run(it, dir, expandAliases = true, force = true) }
+
+        var unused = 0
+        for (f in Check(Library.open(dir), decodeImages = false).run().findings) {
+            if (f.code != "layer_icon" || f.path == null) continue
+            if (File(dir, f.path).delete()) unused++
+        }
+
+        val infoFile = File(dir, LibraryZip.INFO)
+        val info = LinkedHashMap<String, Any?>(Json.obj(infoFile.readBytes()) ?: emptyMap())
+        val format = (info["format"] as? Number)?.toInt() ?: 0
+        if (format < LibraryZip.FORMAT) info["format"] = LibraryZip.FORMAT
+        val newVersion = when {
+            o.version != null -> o.version
+            o.keepVersion -> (info["version"] as? String).orEmpty()
+            else -> bump((info["version"] as? String).orEmpty())
+        }
+        if (newVersion.isNotEmpty()) info["version"] = newVersion
+        infoFile.writeText(Unpack.pretty(info) + "\n")
+
+        val copied = if (o.systemApps) SystemAppKinds.copy(dir, "", SystemAppKinds.gaps(Library.open(dir))) else emptyList()
+
+        val packed = Pack(Library.open(dir), Pack.Options(o.out, lossless = o.lossless, aliases = true, force = o.force)).run()
+        val after = Library.open(o.out).use { Check(it, decodeImages = false).run().apps() }
+        val lost = before - after
+        if (lost.isNotEmpty()) {
+            o.out.delete()
+            throw IllegalStateException("upgrade would leave out ${lost.size} apps: " + lost.take(5).joinToString())
+        }
+        return Result(oldVersion, newVersion, oldFormat, unused, copied, before.size, after.size, packed)
+    }
+}

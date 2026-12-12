@@ -451,9 +451,12 @@ private fun info(ctx: Context, e: AppEntry): Info {
         packs = IconPacks.list(ctx).isNotEmpty(),
         redraws = Resolver.REDRAW_DIRS.any { dir -> java.io.File(dir).list()?.isNotEmpty() == true },
         colorAuto = Apps.targetOf(e).let { target ->
-            Store.config.libraries.firstOrNull { l ->
+            val c = Store.config
+            c.libraries.firstOrNull { l ->
                 l.enabled && l.color > 0 && Store.libraryIcons(l.id).any { it.color && (it.target == target || it.target == e.pkg) }
             }?.name
+                // (Else another app's of the same kind, as Store.colorMap gives it: Config.sameKind.)
+                ?: Store.standIns(c, setOf(e.pkg), true, emptySet()).firstOrNull()?.lib?.name
         },
     )
 }

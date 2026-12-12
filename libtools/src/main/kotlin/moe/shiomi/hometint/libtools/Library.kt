@@ -51,7 +51,16 @@ class Library(
     val entryPoints: Entry? = null,
     /** The pack data file (§2.10), if there is one. */
     val packData: Entry? = null,
-) {
+) : java.io.Closeable {
+    /** The open zip its entries are read from (null for a folder). */
+    internal var zip: ZipFile? = null
+
+    /** Lets go of the zip (a zip stays open while it is read; Windows can't replace or delete an open file). */
+    override fun close() {
+        zip?.close()
+        zip = null
+    }
+
     /** An image of the library: its path from the top, its kind, its size, its bytes. */
     class Image(val path: String, val kind: LibraryZip.Kind, val size: Long, val read: () -> ByteArray) {
         val item get() = LibraryZip.Item(path, path, kind)
@@ -128,7 +137,7 @@ class Library(
                 throw UserError(Msg.t("File names in $file aren't UTF-8, so HomeTint can't read this zip: zip it again with 7-Zip, or `pack` the folder",
                     "$file 中的文件名不是 UTF-8，HomeTint 无法读取这个压缩包：请用 7-Zip 重新压缩，或用 `pack` 打包文件夹"))
             }
-            return classify(file, true, entries, escaping, duplicates)
+            return classify(file, true, entries, escaping, duplicates).also { it.zip = z }
         }
 
         /** "<folder>/" by the zip reader's rule ([LibraryZip.baseFolder]), for names with "/". */
