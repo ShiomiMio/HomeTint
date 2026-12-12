@@ -54,7 +54,7 @@ class RateLimiter {
  * also kept in [file] ([save]: every few seconds and when the server stops), so a restart doesn't hand the day's
  * allowance out again.
  */
-class DailyBytes(private val file: File? = null, private val kept: Set<String> = emptySet()) {
+class DailyBytes(private val file: File? = null, private val kept: Set<String> = emptySet(), private val maxKeys: Int = MAX_KEYS) {
     private val sent = ConcurrentHashMap<String, Long>()
     @Volatile private var day = 0L
     @Volatile private var dirty = false
@@ -84,7 +84,10 @@ class DailyBytes(private val file: File? = null, private val kept: Set<String> =
     fun take(key: String, bytes: Long, max: Long): Boolean {
         roll()
         var ok = true
-        sent.compute(key) { _, v -> val n = (v ?: 0L) + bytes; if (n > max) { ok = false; v } else n }
+        // A key new today past [maxKeys] is refused as one over its allowance: the map stays bounded however many
+        // addresses ask.
+        val full = sent.size >= maxKeys && key !in kept
+        sent.compute(key) { _, v -> val n = (v ?: 0L) + bytes; if (n > max || (v == null && full)) { ok = false; v } else n }
         if (ok && key in kept) dirty = true
         return ok
     }
@@ -104,7 +107,8 @@ class DailyBytes(private val file: File? = null, private val kept: Set<String> =
 
     /** Takes [bytes] off [key]'s count again (counted but not sent). */
     fun give(key: String, bytes: Long) {
-        sent.computeIfPresent(key) { _, v -> maxOf(0L, v - bytes) }
+        // (Nothing left: the key goes, so given-back counts don't stay in memory for the rest of the day.)
+        sent.computeIfPresent(key) { _, v -> (v - bytes).takeIf { it > 0L } }
         if (key in kept) dirty = true
     }
 
@@ -127,6 +131,11 @@ class DailyBytes(private val file: File? = null, private val kept: Set<String> =
             out.fd.sync()
         }
         Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    companion object {
+        /** Keys counted in a day at most: about 20 MB of memory. */
+        const val MAX_KEYS = 100_000
     }
 }
 

@@ -2131,6 +2131,21 @@ class ServerTest {
     }
 
     @Test
+    fun theDaysCountersStayBounded() {
+        // Past maxKeys a new key is refused like one over its allowance; everyone's totals still count; a count given
+        // back to nothing frees its key.
+        val d = DailyBytes(null, setOf("total"), maxKeys = 2)
+        assertTrue(d.take("ip:a", 10, 100))
+        assertTrue(d.take("ip:b", 10, 100))
+        assertFalse(d.take("ip:c", 10, 100))
+        assertTrue(d.take("ip:a", 10, 100))
+        d.give("ip:b", 10)
+        assertEquals(0L, d.used("ip:b"))
+        assertTrue(d.take("ip:c", 10, 100))
+        assertTrue(d.take("total", 10, 100))
+    }
+
+    @Test
     fun downloadsAreChargedOnlyWhenServedAndTheDaysTotalsSurviveARestart() {
         // The counts: all or none; only everyone's totals reach the disk (never an address's or a person's).
         val file = File(dir, "t.json")

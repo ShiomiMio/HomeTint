@@ -35,12 +35,20 @@ internal class LibraryIcons(private val files: File, private val max: Int = 32, 
         return built
     }
 
-    private val read = object : LinkedHashMap<String, Pair<String, ByteArray>>(64, .75f, true) {
-        var total = 0L
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, ByteArray>>): Boolean {
-            if (total <= cacheBytes) return false
-            total -= eldest.value.second.size
-            return true
+    // Images read, the latest used kept, at most [cacheBytes] in all (see [remember]).
+    private val read = LinkedHashMap<String, Pair<String, ByteArray>>(64, .75f, true)
+    private var readBytes = 0L
+
+    /** Keeps [got] as [key] and drops the least recently used images until the total is within [cacheBytes] again. */
+    private fun remember(key: String, got: Pair<String, ByteArray>) = synchronized(read) {
+        read.put(key, got)?.let { readBytes -= it.second.size }
+        readBytes += got.second.size
+        val oldest = read.entries.iterator()
+        while (readBytes > cacheBytes && read.size > 1 && oldest.hasNext()) {
+            val e = oldest.next()
+            if (e.key == key) continue
+            readBytes -= e.value.second.size
+            oldest.remove()
         }
     }
 
@@ -58,9 +66,7 @@ internal class LibraryIcons(private val files: File, private val max: Int = 32, 
                 (if (item.path.lowercase().endsWith(".webp")) "image/webp" else "image/png") to bytes
             }
         }.getOrNull() ?: return null
-        synchronized(read) {
-            if (read.put(key, got) == null) read.total += got.second.size
-        }
+        remember(key, got)
         return got
     }
 

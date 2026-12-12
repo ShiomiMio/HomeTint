@@ -72,7 +72,9 @@ final class MonoLayer {
     /** True when a glyph was resolved and rendered (counted in the stats). */
     private static boolean attachInner(Context ctx, LauncherActivityInfo lai, Object bitmapInfo) {
         try {
-            appContext = ctx;
+            // (The application context: an Activity kept in this static field would outlive the launcher's screen.)
+            Context app = ctx.getApplicationContext();
+            appContext = app != null ? app : ctx;
             Method lowRes = Ref.method(bitmapInfo.getClass(), "isLowRes");
             if (lowRes != null && (Boolean) lowRes.invoke(bitmapInfo)) return false;
             Bitmap icon = (Bitmap) Ref.get(bitmapInfo, "icon");
