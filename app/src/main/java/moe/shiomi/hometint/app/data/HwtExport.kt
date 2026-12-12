@@ -191,23 +191,28 @@ object HwtExport {
         l.background?.let(::colorFile)?.let { put("$stem/background.png", it) }
     }
 
-    /** What of [x] a theme can say, after the icons. */
-    private fun putExtras(ctx: Context, x: PackExtras, put: (String, ByteArray) -> Boolean) {
-        x.fallback?.let { putFallback(it, put) }
+    /**
+     * What of [x] a theme can say, after the icons: the dynamic icons (clocks, calendars' backgrounds, other pictures)
+     * only of the apps [open] says (writing over a theme: those whose icons give way to the library's), the look for
+     * apps without an icon only with [fallback] (writing over a theme keeps the theme's).
+     */
+    private fun putExtras(ctx: Context, x: PackExtras, put: (String, ByteArray) -> Boolean, open: (String) -> Boolean = { true },
+                          fallback: Boolean = true) {
+        if (fallback) x.fallback?.let { putFallback(it, put) }
         val clocks = HashSet<String>()
         for ((target, clock) in x.clocks.entries.sortedBy { SystemApps.roleOfThemeName(it.key.substringBefore('/')) == null }) {
-            for (pkg in alsoAs(target)) if (pkg !in clocks && putClock(pkg, clock, put)) clocks += pkg
+            for (pkg in alsoAs(target)) if (pkg !in clocks && open(pkg) && putClock(pkg, clock, put)) clocks += pkg
         }
         val calendars = HashSet<String>()
         for ((target, file) in x.dateBackgrounds.entries.sortedBy { SystemApps.roleOfThemeName(it.key.substringBefore('/')) == null }) {
             val png = colorFile(file) ?: continue
-            for (pkg in alsoAs(target)) if (pkg !in calendars && put("$DYNAMIC/$pkg/calendar_background.png", png)) calendars += pkg
+            for (pkg in alsoAs(target)) if (pkg !in calendars && open(pkg) && put("$DYNAMIC/$pkg/calendar_background.png", png)) calendars += pkg
         }
         // Other dynamic pictures (a weather icon's), each app's under the names Huawei's and Honor's themes give it too.
         val dynamic = HashSet<String>()
         for ((target, pictures) in x.dynamic.entries.sortedBy { SystemApps.roleOfThemeName(it.key) == null }) {
             for (pkg in alsoAs(target)) {
-                if (pkg in dynamic) continue
+                if (pkg in dynamic || !open(pkg)) continue
                 var any = false
                 for ((name, file) in pictures) colorFile(file)?.let { if (put("$DYNAMIC/$pkg/$name.png", it)) any = true }
                 if (any) dynamic += pkg
@@ -274,7 +279,10 @@ object HwtExport {
 
     /**
      * Theme [base] written to [out] with library [lib]'s icons in place of its own and the ones it lacks added; the
-     * rest of it as it is (HwtTheme.rewrite). Returns the icons written.
+     * rest of it as it is (HwtTheme.rewrite). An icon of the theme that looks as the library's would stays as it is,
+     * with its layers and dynamic icons; an app whose icon the library's replaces gets the library's clock, calendar
+     * background and other dynamic pictures in place of the theme's, and calendars' text the library's colours when
+     * the theme keeps no calendar background of its own. Returns the icons written.
      */
     @WorkerThread
     fun rewrite(ctx: Context, base: File, lib: LibraryRef, out: OutputStream): Int =
@@ -308,14 +316,37 @@ object HwtExport {
             return done[name] != null
         }
         fun named(name: String): ByteArray? = if (!has(name)) null else pictures.remove(name) ?: drawn(name)?.second
+        /** Whether the theme's icon [name] ([theirs]) looks as the library's would: then the theme's own files stay. */
+        fun unchanged(name: String, theirs: HwtTheme.ThemeIcon): Boolean {
+            if (!has(name)) return false
+            val icon = done[name] ?: return false
+            val layers = if (icon.color) extras?.layers?.get(icon.file) else null
+            theirs.picture?.let { t -> if (!samePixels(t, pictures[name] ?: drawn(name)?.second ?: return false)) return false }
+            for ((t, mine) in listOf(theirs.foreground to layers?.foreground, theirs.background to layers?.background)) {
+                if ((t == null) != (mine == null)) return false
+                if (t != null && !samePixels(t, colorFile(mine!!) ?: return false)) return false
+            }
+            return theirs.picture != null || theirs.foreground != null || theirs.background != null
+        }
+        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, byName::containsKey, ::unchanged) }
+        val kept = survey.kept
+        for (k in kept) pictures.remove(k)
+        /** Whether the theme's files for [name] give way to the library's: it has an icon for it, not the theme's own. */
+        fun open(name: String) = name !in kept && has(name)
+        // Calendars' text in the library's colours when its calendar backgrounds take the place of every one the theme has.
+        val text = extras?.calendarText?.takeIf { t ->
+            !t.isEmpty && survey.calendars.all(::open) && extras.dateBackgrounds.keys.any { target -> alsoAs(target).any(::open) }
+        }
         val r = LibraryZip.open(base).use { z ->
-            HwtTheme.rewrite(z, out, REWRITE_BUDGET, ::named, ::has, titles) { put ->
-                for (name in byName.keys) if (name !in done || name in pictures) named(name)?.let { put("$name.png", it) }
+            HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text) { put ->
+                for (name in byName.keys) if (name !in kept && (name !in done || name in pictures)) named(name)?.let { put("$name.png", it) }
                 // The layers of the icons written (the theme's own of those left out).
-                for ((name, icon) in done) if (icon?.color == true) putLayers(extras, icon.file, name, put)
+                for ((name, icon) in done) if (name !in kept && icon?.color == true) putLayers(extras, icon.file, name, put)
+                // Their clocks, calendars' backgrounds and other dynamic pictures (the theme's own of those left out).
+                extras?.let { putExtras(ctx, it, put, ::open, fallback = false) }
             }
         }
-        val n = r.replaced + r.added
+        val n = r.replaced + r.added + kept.size
         if (n == 0) throw Libraries.NoIconsException()
         return n
     }
@@ -336,6 +367,38 @@ object HwtExport {
         // (In the light theme's colours, as the theme's stamp counts them: HwtThemes.stamp.)
         val b = Previews.themed(ctx, mask.toDrawable(ctx.resources), HwtTheme.ICON_SIDE, dark = false) ?: return null
         return Store.png(b).also { b.recycle() }
+    }
+
+    /**
+     * Whether pictures [a] and [b] look the same: the same size, and each pixel as drawn (its colour times its alpha)
+     * within 1 of the other's (a picture read and written again may round so; a transparent pixel's colour is lost).
+     */
+    private fun samePixels(a: ByteArray, b: ByteArray): Boolean {
+        if (a contentEquals b) return true
+        val x = BitmapFactory.decodeByteArray(a, 0, a.size) ?: return false
+        val y = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return false.also { x.recycle() }
+        try {
+            if (x.width != y.width || x.height != y.height) return false
+            val w = x.width
+            val pa = IntArray(w)
+            val pb = IntArray(w)
+            fun drawn(c: Int, shift: Int) = ((c ushr shift) and 0xFF) * (c ushr 24) / 255
+            for (row in 0 until x.height) {
+                x.getPixels(pa, 0, w, 0, row, w, 1)
+                y.getPixels(pb, 0, w, 0, row, w, 1)
+                for (i in 0 until w) {
+                    val p = pa[i]
+                    val q = pb[i]
+                    if (p == q) continue
+                    if (kotlin.math.abs((p ushr 24) - (q ushr 24)) > 1) return false
+                    for (shift in intArrayOf(16, 8, 0)) if (kotlin.math.abs(drawn(p, shift) - drawn(q, shift)) > 1) return false
+                }
+            }
+            return true
+        } finally {
+            x.recycle()
+            y.recycle()
+        }
     }
 
     /** Colour file [file] as it is stored (PNG); null when it is gone. */

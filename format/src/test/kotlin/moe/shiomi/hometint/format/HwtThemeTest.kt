@@ -568,6 +568,94 @@ class HwtThemeTest {
     }
 
     @Test
+    fun surveyFindsIconsThatStayAndCalendars() {
+        val a = png(pad = 1)
+        val f = theme(listOf(
+            "com.a.png" to a, "com.b/foreground.png" to png(pad = 2), "com.b/background.png" to png(pad = 3), "com.c.png" to png(pad = 4),
+            "com.d.png" to png(), "dynamic_icons/com.cal/calendar_background.png" to png(), "dynamic_icons/com.w/sunny.png" to png(),
+        ))
+        val asked = ArrayList<String>()
+        val s = ZipFile(f).use { z ->
+            HwtTheme.survey(z, 64L shl 20, setOf("com.a", "com.b", "com.c")::contains) { name, theirs ->
+                asked += name
+                when (name) {
+                    "com.a" -> theirs.picture.contentEquals(a) && theirs.foreground == null
+                    "com.b" -> theirs.picture == null && theirs.foreground != null && theirs.background != null
+                    else -> false
+                }
+            }
+        }
+        assertEquals(setOf("com.a", "com.b", "com.c"), asked.toSet())
+        assertEquals(setOf("com.a", "com.b"), s.kept)
+        assertEquals(setOf("com.cal"), s.calendars)
+    }
+
+    @Test
+    fun rewritingGivesAReplacedAppsDynamicAndAnimatedIconsWay() {
+        val f = theme(listOf(
+            "com.a.png" to png(), "com.b.png" to png(),
+            "dynamic_icons/" to ByteArray(0), "dynamic_icons/com.a/" to ByteArray(0), "dynamic_icons/com.a/ic_deskclock_dial.png" to png(),
+            "dynamic_icons/com.b/sunny.png" to png(),
+            "sentience/com.a/drawable/x.png" to png(), "sentience/com.b/assets/data.json" to "{}".toByteArray(),
+            "icon_shortcut.png" to png(pad = 9),
+        ))
+        val new = png(side = 64)
+        val out = File.createTempFile("rewritten", ".hwt", dir)
+        ZipFile(f).use { z ->
+            out.outputStream().use { o ->
+                HwtTheme.rewrite(z, o, 64L shl 20, { if (it == "com.a") new else null }, setOf("com.a")::contains) { put ->
+                    put("dynamic_icons/com.a/calendar_background.png", new)
+                    // (A file the theme keeps is not replaced.)
+                    assertFalse(put("dynamic_icons/com.b/sunny.png", new))
+                }
+            }
+        }
+        ZipFile(out).use { z ->
+            val m = moduleOf(z)
+            assertEquals(listOf("com.a.png", "com.b.png", "dynamic_icons/", "dynamic_icons/com.b/sunny.png", "sentience/com.b/assets/data.json",
+                "icon_shortcut.png", "dynamic_icons/com.a/calendar_background.png"), m.keys.toList())
+            assertArrayEquals(png(pad = 9), m["icon_shortcut.png"])
+            // Everything outside the icons module as it was.
+            assertArrayEquals(ByteArray(10), z.getInputStream(z.getEntry("preview/cover.jpg")).readBytes())
+        }
+    }
+
+    @Test
+    fun rewritingSetsOnlyCalendarTextColoursInLauncherModules() {
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <hwthemes>
+            <!-- 桌面图标投影 -->
+            <color name="icon_shadow">#00000000</color>
+            <color name="calendar_dynamic">#525252</color>
+            </hwthemes>
+        """.trimIndent()
+        val huawei = zipBytes(listOf("res/" to ByteArray(0), "theme.xml" to xml.toByteArray(), "res/x.png" to png(pad = 5)))
+        val f = file(zipBytes(listOf("com.huawei.android.launcher" to huawei, "description.xml" to description, "icons" to zipBytes(listOf("com.a.png" to png())),
+            "wallpaper/home_wallpaper_0.jpg" to ByteArray(7))))
+        val t = LibraryZip.CalendarText(0xFF112233.toInt(), 0xFF445566.toInt(), null)
+        val out = File.createTempFile("rewritten", ".hwt", dir)
+        ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { png(side = 64) }, calendarText = t) { } } }
+        ZipFile(out).use { z ->
+            // Honor's module added before the description; Huawei's kept where it was.
+            assertEquals(listOf("com.huawei.android.launcher", "com.hihonor.android.launcher", "description.xml", "icons", "wallpaper/home_wallpaper_0.jpg"),
+                z.entries().toList().map { it.name })
+            val inner = LinkedHashMap<String, ByteArray>()
+            ZipInputStream(z.getInputStream(z.getEntry("com.huawei.android.launcher"))).use { i ->
+                while (true) { val e = i.nextEntry ?: break; inner[e.name] = i.readBytes() }
+            }
+            assertEquals(listOf("res/", "theme.xml", "res/x.png"), inner.keys.toList())
+            assertArrayEquals(png(pad = 5), inner["res/x.png"])
+            val text = String(inner.getValue("theme.xml"), Charsets.UTF_8)
+            assertTrue(text, text.contains("<!-- 桌面图标投影 -->\n<color name=\"icon_shadow\">#00000000</color>"))
+            assertTrue(text, text.contains("<color name=\"calendar_dynamic\">#FF112233</color>"))
+            assertTrue(text, text.contains("  <color name=\"calendar_dynamic_date\">#FF445566</color>\n</hwthemes>"))
+            assertFalse(text, text.contains("calendar_dynamic_shadow"))
+            assertEquals(t, HwtTheme.calendarText(z))
+        }
+    }
+
+    @Test
     fun calendarTextColoursGoFromThemeToLibraryAndBack() {
         // As HarmonyOS 4.2's preset themes have it: Huawei's launcher module, its own root element, a comment.
         val huawei = zipBytes(listOf("res/" to ByteArray(0), "theme.xml" to """

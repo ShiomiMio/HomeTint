@@ -504,6 +504,14 @@ part of a library becomes:
   Honor's theme app lists), not the library's, and no screen. Its title is none of the titles of the themes in the
   themes folder HomeTint was given, as the theme app passes over a theme whose title it lists already; a theme written
   over the one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt`.
+- Writing a library over a theme (the one it was imported from, or one on the phone) changes only what is icons: every
+  other entry stays byte for byte, and so do the icons module's own files (masks, borders, backgrounds, shortcut
+  badges, folder shapes) and every icon that looks the same as the library's would, with its layers and dynamic icons.
+  An app whose icon the library's replaces loses the theme's layers, dynamic icons and animated icons for it
+  (`<name>/foreground.png`, `dynamic_icons/<package>/`, MagicOS's `sentience/<package>/`), which the launcher would
+  show instead, and gets the library's clock, calendar background and dynamic pictures, if it has them. The launcher
+  modules get the library's calendar text colours (only those three colours) when no calendar background of the
+  theme's own is left. The title changes only over the theme a library came from.
 - Not carried into a library: ADW's shader.xml, LG's theme_resources wallpapers, Nova's theme_patterns and wallpapers,
   icon colours of org.icontheme packs, Nova's `<calendar component=":CALENDAR">`; and everything of a theme that is not
   icons (wallpapers, lock screen, fonts and so on), which stays only when HomeTint writes a library over the theme it

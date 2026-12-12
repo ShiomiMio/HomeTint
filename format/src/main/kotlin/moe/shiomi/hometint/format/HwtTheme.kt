@@ -262,7 +262,8 @@ object HwtTheme {
 
     /** [input], refused once more than [max] bytes are taken from it ([TooLargeException]). */
     private class Capped(input: InputStream, private val max: Long) : FilterInputStream(input) {
-        private var taken = 0L
+        var taken = 0L
+            private set
 
         private fun count(n: Long) {
             if (n <= 0) return
@@ -762,6 +763,94 @@ object HwtTheme {
     /** What [rewrite] did to the icons: replaced (a picture the theme had for that app) and added (layers not counted). */
     class Rewritten(val replaced: Int, val added: Int)
 
+    /** What a theme has for an icon: its picture and its layers (EMUI 11's "<name>/foreground.png"), each null when it has none. */
+    class ThemeIcon(val picture: ByteArray?, val foreground: ByteArray?, val background: ByteArray?)
+
+    /**
+     * What [survey] found in a theme: the icons [kept] as they are (the same as a library's), and the packages with a
+     * calendar background of their own ([calendars]).
+     */
+    class Survey(val kept: Set<String>, val calendars: Set<String>)
+
+    /** Most bytes of one icon or layer [survey] compares; a larger one is taken as changed. */
+    private const val MAX_SURVEYED_BYTES = 16 shl 20
+
+    /** Second level of the icons module whose folders belong to one app each: dynamic icons, Honor's animated icons. */
+    private val APP_FOLDERS = setOf(DYNAMIC, "sentience")
+
+    /** The app an entry of the icons module belongs to by its folder ("dynamic_icons/<package>/…", "sentience/<package>/…"). */
+    internal fun appFolderOf(name: String): String? {
+        val parts = name.replace('\\', '/').split('/')
+        return parts.getOrNull(1)?.takeIf { parts[0] in APP_FOLDERS && it.isNotEmpty() }
+    }
+
+    /**
+     * Each file of [source]'s icons module (a zip inside it or an "icons" folder), by its name there, to [take] with
+     * its content; what [take] leaves of it is read through. More than [budget] bytes read refuse it.
+     */
+    private fun moduleFiles(source: ZipFile, budget: Long, take: (String, InputStream) -> Unit) {
+        val entries = source.entries().toList()
+        if (entries.size > MAX_TOP_ENTRIES) throw TooLargeException()
+        if (entries.any { Safe.escapes(it.name) }) throw Safe.UnsafeZipException()
+        val module = entries.firstOrNull { it.name.replace('\\', '/') == ICONS && !it.isDirectory }
+        val chunk = ByteArray(64 shl 10)
+        fun through(input: InputStream) { while (input.read(chunk) >= 0) Unit }
+        if (module != null) {
+            var files = 0
+            ZipInputStream(Capped(source.getInputStream(module), budget)).use { zin ->
+                val counted = Capped(zin, budget)
+                while (true) {
+                    val e = (try { zin.nextEntry } catch (x: ZipException) { throw Safe.zipError(x) }) ?: break
+                    if (Safe.escapes(e.name)) throw Safe.UnsafeZipException()
+                    if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
+                    if (e.isDirectory) continue
+                    take(e.name.replace('\\', '/'), counted)
+                    through(counted)
+                }
+            }
+        } else {
+            var read = 0L
+            for (e in entries) {
+                val path = e.name.replace('\\', '/')
+                if (e.isDirectory || !path.startsWith("$ICONS/")) continue
+                source.getInputStream(e).use { input ->
+                    val c = Capped(input, budget - read)
+                    take(path.removePrefix("$ICONS/"), c)
+                    through(c)
+                    read += c.taken
+                }
+            }
+        }
+    }
+
+    /**
+     * [source]'s icons that would stay as they are: of those [candidates] says a library has, each whose picture and
+     * layers [unchanged] finds the same as the library's (what it would write in their place), and the packages with
+     * a calendar background of their own. [rewrite] then writes the theme's own files for those, not the library's.
+     * More than [budget] bytes read refuse it ([TooLargeException]).
+     */
+    fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, unchanged: (String, ThemeIcon) -> Boolean): Survey {
+        val found = HashMap<String, Array<ByteArray?>>()
+        val tooLarge = HashSet<String>()
+        val calendars = HashSet<String>()
+        moduleFiles(source, budget) { name, input ->
+            dynamicOf(name)?.let { (pkg, file) -> if (file == CALENDAR_BACKGROUND) calendars += pkg }
+            val stem = stemOf(name)
+            val layer = if (stem == null) layerOf(name) else null
+            val key = stem ?: layer?.first ?: return@moduleFiles
+            if (key in tooLarge || !candidates(key)) return@moduleFiles
+            val bytes = LibraryZip.readLimited(input, MAX_SURVEYED_BYTES)
+            if (bytes == null) {
+                tooLarge += key
+                found.remove(key)
+                return@moduleFiles
+            }
+            found.getOrPut(key) { arrayOfNulls(3) }[if (stem != null) 0 else if (layer!!.second) 1 else 2] = bytes
+        }
+        val kept = found.filter { (key, f) -> unchanged(key, ThemeIcon(f[0], f[1], f[2])) }.keys
+        return Survey(kept, calendars)
+    }
+
     /** Most entries a theme's top level may have (a real one has a few dozen). */
     private const val MAX_TOP_ENTRIES = 10_000
 
@@ -771,12 +860,16 @@ object HwtTheme {
      * (masks, backgrounds, icons [replace] has nothing for), except that each icon [replace] gives a picture for (by its
      * name there without the extension) is that picture under the same name, and the layers of the icons [replaces]
      * says are written, here or added (EMUI 11's "<name>/foreground.png", which the launcher would show instead), are
-     * left out. Then the icons [extra] puts are added (putting says whether it went in: not for a name the module has;
-     * layers of a replaced icon among them). A module that is a folder ("icons/…") stays a folder; a theme without a
-     * module gets one. [titles] (title, Chinese title), when given, are the description's: Honor's theme app passes over
-     * a theme with the title of one it lists already, as the theme written over would be. Every entry is written with
-     * its sizes in its header (ThemeZipWriter). More than [budget] bytes read from [source] refuse it
-     * ([TooLargeException]); names leaving the archive refuse it too ([Safe.UnsafeZipException]).
+     * left out, and so are the dynamic icons and Honor's animated icons of those apps ("dynamic_icons/<name>/…",
+     * "sentience/<name>/…"), which launchers would show instead. Then the icons [extra] puts are added (putting says
+     * whether it went in: not for a name the module has; layers of a replaced icon among them, and the dynamic icons of
+     * the apps [replaces] says). A module that is a folder ("icons/…") stays a folder; a theme without a module gets
+     * one. [titles] (title, Chinese title), when given, are the description's: Honor's theme app passes over a theme
+     * with the title of one it lists already, as the theme written over would be. [calendarText], when given, are the
+     * colours of calendars' text in Huawei's and Honor's launcher modules: those three colours set in the modules the
+     * theme has (everything else in them as it was), the modules it lacks added. Every entry is written with its sizes
+     * in its header (ThemeZipWriter). More than [budget] bytes read from [source] refuse it ([TooLargeException]);
+     * names leaving the archive refuse it too ([Safe.UnsafeZipException]).
      */
     fun rewrite(
         source: ZipFile,
@@ -785,6 +878,7 @@ object HwtTheme {
         replace: (String) -> ByteArray?,
         replaces: (String) -> Boolean = { false },
         titles: Pair<String, String>? = null,
+        calendarText: LibraryZip.CalendarText? = null,
         extra: ((String, ByteArray) -> Boolean) -> Unit,
     ): Rewritten {
         var read = 0L
@@ -826,11 +920,12 @@ object HwtTheme {
                                 val ie = (try { zin.nextEntry } catch (x: ZipException) { throw Safe.zipError(x) }) ?: break
                                 if (Safe.escapes(ie.name)) throw Safe.UnsafeZipException()
                                 if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
+                                val gone = appFolderOf(ie.name)?.let(replaces) == true
                                 if (ie.isDirectory) {
-                                    inner.folder(ie.name)
+                                    if (!gone) inner.folder(ie.name)
                                     continue
                                 }
-                                if (inner.has(ie.name) || layerOf(ie.name)?.first?.let(replaces) == true) {
+                                if (gone || inner.has(ie.name) || layerOf(ie.name)?.first?.let(replaces) == true) {
                                     drain(zin)
                                     continue
                                 }
@@ -870,10 +965,22 @@ object HwtTheme {
                 f.delete()
             }
         }
+        val text = calendarText?.takeIf { !it.isEmpty }
+        // (The launcher modules the theme has: given those colours where they are.)
+        val launchers = entries.filter { !it.isDirectory }.map { it.name.replace('\\', '/') }.filterTo(HashSet()) { it in LAUNCHERS }
+        /** The launcher modules the theme lacks, giving calendars' text [text]'s colours. */
+        fun putLaunchers(z: ThemeZipWriter) {
+            if (text == null) return
+            for ((n, m) in launcherModules(text)) if (n !in launchers && !z.has(n)) z.put(n, m, Deflater.NO_COMPRESSION).also { launchers += n }
+        }
         ThemeZipWriter(out).use { z ->
             for (e in entries) {
                 val name = e.name
                 if (z.has(name)) continue
+                val path = name.replace('\\', '/')
+                val inFolder = folder && path.startsWith("$ICONS/")
+                // (A replaced app's dynamic and animated icons: the launcher would show them instead.)
+                if (inFolder && appFolderOf(path.removePrefix("$ICONS/"))?.let(replaces) == true) continue
                 if (e.isDirectory) {
                     z.folder(name)
                     continue
@@ -882,8 +989,13 @@ object HwtTheme {
                     putModule(z, e)
                     continue
                 }
-                val path = name.replace('\\', '/')
-                val inFolder = folder && path.startsWith("$ICONS/")
+                if (path == DESCRIPTION) putLaunchers(z)
+                if (text != null && path in LAUNCHERS) {
+                    val bytes = source.getInputStream(e).use { LibraryZip.readLimited(counted(it), MAX_LAUNCHER_MODULE_BYTES.toInt()) }
+                    z.put(name, bytes?.let { withCalendarText(it, text, LAUNCHERS.getValue(path)) } ?: launcherModules(text).getValue(path),
+                        Deflater.DEFAULT_COMPRESSION)
+                    continue
+                }
                 // (Its name left free for the library's layer of that icon.)
                 if (inFolder && layerOf(path.removePrefix("$ICONS/"))?.first?.let(replaces) == true) continue
                 val stem = if (inFolder) stemOf(path.removePrefix("$ICONS/")) else null
@@ -917,6 +1029,7 @@ object HwtTheme {
                     }
                 } else putModule(z, null)
             }
+            putLaunchers(z)
         }
         return Rewritten(replaced, added)
     }
@@ -943,6 +1056,65 @@ object HwtTheme {
             text = text.substring(0, at) + additions + text.substring(at)
         }
         // (Written as UTF-8, which the declaration then says.)
+        text = text.replaceFirst(Regex("(<\\?xml[^>]*encoding\\s*=\\s*[\"'])[^\"']*([\"'])", RegexOption.IGNORE_CASE), "$1UTF-8$2")
+        return text.toByteArray(Charsets.UTF_8)
+    }
+
+    /**
+     * Launcher module [module] (a zip with [LAUNCHER_RESOURCES]) giving calendars' text [t]'s colours: those of its
+     * three colours [t] has set where it has them, added before its root's end where it hasn't, everything else in it
+     * as it was (resources it can't read as text too); one without the resources file gets one whose root is [root].
+     * Null when [module] can't be read as a zip.
+     */
+    internal fun withCalendarText(module: ByteArray, t: LibraryZip.CalendarText, root: String): ByteArray? = try {
+        val b = ByteArrayOutputStream()
+        var found = false
+        ThemeZipWriter(b).use { w ->
+            ZipInputStream(Capped(module.inputStream(), MAX_LAUNCHER_MODULE_BYTES)).use { zin ->
+                var files = 0
+                while (true) {
+                    val e = zin.nextEntry ?: break
+                    if (Safe.escapes(e.name) || ++files > 10_000) return null
+                    if (e.isDirectory) {
+                        if (!w.has(e.name)) w.folder(e.name)
+                        continue
+                    }
+                    if (w.has(e.name)) continue
+                    val bytes = LibraryZip.readLimited(zin, MAX_LAUNCHER_MODULE_BYTES.toInt()) ?: return null
+                    if (e.name.replace('\\', '/') == LAUNCHER_RESOURCES && !found) {
+                        found = true
+                        w.put(e.name, recoloured(bytes, t) ?: bytes, Deflater.DEFAULT_COMPRESSION)
+                    } else w.put(e.name, bytes, Deflater.DEFAULT_COMPRESSION)
+                }
+            }
+            if (!found) w.put(LAUNCHER_RESOURCES, launcherResources(t, root), Deflater.DEFAULT_COMPRESSION)
+        }
+        b.toByteArray()
+    } catch (x: TooLargeException) {
+        null
+    } catch (x: java.io.IOException) {
+        null
+    }
+
+    /** Resources [bytes] with calendars' text in [t]'s colours (see [withCalendarText]); null when it can't be read as text. */
+    internal fun recoloured(bytes: ByteArray, t: LibraryZip.CalendarText): ByteArray? {
+        if (bytes.size > MAX_DESCRIPTION_BYTES) return null
+        var text = strictText(bytes) ?: return null
+        val rootEnd = Regex("</\\s*[A-Za-z][\\w.:-]*\\s*>\\s*$")
+        if (rootEnd.find(text) == null) return null
+        var additions = ""
+        for ((name, color) in listOf("calendar_dynamic" to t.weekday, "calendar_dynamic_date" to t.date, "calendar_dynamic_shadow" to t.shadow)) {
+            color ?: continue
+            val value = LibraryZip.colorText(color)
+            val r = Regex("(<color\\s+name\\s*=\\s*[\"']$name[\"']\\s*>)\\s*[^<]*?\\s*(</color\\s*>)")
+            val m = r.find(text)
+            if (m == null) additions += "  <color name=\"$name\">$value</color>\n"
+            else text = text.substring(0, m.range.first) + m.groupValues[1] + value + m.groupValues[2] + text.substring(m.range.last + 1)
+        }
+        if (additions.isNotEmpty()) {
+            val at = rootEnd.find(text)!!.range.first
+            text = text.substring(0, at) + additions + text.substring(at)
+        }
         text = text.replaceFirst(Regex("(<\\?xml[^>]*encoding\\s*=\\s*[\"'])[^\"']*([\"'])", RegexOption.IGNORE_CASE), "$1UTF-8$2")
         return text.toByteArray(Charsets.UTF_8)
     }

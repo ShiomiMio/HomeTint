@@ -26,6 +26,16 @@
   into themes made from it, under Huawei's and Honor's names both; they were left out before. hometint-libtools
   checks, packs and unpacks them.
 
+- Huawei/Honor themes: writing a library over a theme changes only icons. Every other file stays byte for byte, and
+  so do the icons module's masks, borders, shortcut badges and folder shapes and every icon that looks the same as the
+  library's, with its layers and dynamic icons. An app whose icon is replaced loses the theme's dynamic and animated
+  icons for it, which the launcher would show instead, and gets the library's clock, calendar background and weather
+  pictures; the calendar text colours change only when none of the theme's own calendar backgrounds is left.
+- Kinds of system apps are matched across ColorOS, OxygenOS, One UI, OriginOS, AOSP and Pixel too (Notes, Recorder,
+  Files, Weather, Compass, Themes, App Store, Games, Wallet, Find My Phone, Clone Phone, Phone Manager, Tips and more),
+  with names read from ColorOS and OxygenOS 17 firmware, AOSP sources and the Play Store and Galaxy Store, so a theme
+  made from a library made on one of those phones themes the Huawei or Honor app of that kind.
+
 ## 1.0.4 (2026-12-06)
 
 - An alias in an icon library also takes its app's calendars, clock and calendar background where it has none of its
