@@ -332,6 +332,16 @@ class HwtThemeTest {
     }
 
     @Test
+    fun aDescriptionTooLongToBeOneIsCopiedAsItIs() {
+        // (Unpacking to far more than a description: copied through, never read whole.)
+        val long = "<HwTheme><title>Old</title>".toByteArray() + ByteArray(1 shl 20) { ' '.code.toByte() } + "</HwTheme>".toByteArray()
+        val f = theme(listOf("com.a.png" to png()), desc = long)
+        val out = File.createTempFile("long", ".hwt", dir)
+        ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { null }, titles = "New" to "新") { } } }
+        ZipFile(out).use { z -> assertArrayEquals(long, z.getInputStream(z.getEntry("description.xml")).readBytes()) }
+    }
+
+    @Test
     fun fileNamesVersionsAndIconNames() {
         assertEquals("HomeTint-Pixel-Icons.hwt", HwtTheme.fileName("Pixel Icons!", "x"))
         assertEquals("HomeTint-Cafe.hwt", HwtTheme.fileName("Café", "x"))

@@ -130,7 +130,12 @@ class Library(
                     val name = e.name.replace('\\', '/')
                     if (!seen.add(name)) duplicates += e.name
                     if (e.isDirectory) continue
-                    entries += Entry(name, e.size) { z.getInputStream(e).use { it.readBytes() } }
+                    // (Read no further than the zip says it unpacks to: a zip may say less than it holds.)
+                    val max = if (e.size in 0..Int.MAX_VALUE.toLong()) e.size.toInt() else LibraryZip.MAX_ENTRY_BYTES
+                    entries += Entry(name, e.size) {
+                        z.getInputStream(e).use { LibraryZip.readLimited(it, max) }
+                            ?: throw UserError(Msg.t("$name in $file unpacks to more than the zip says", "$file 中的 $name 解压后比压缩包标明的大"))
+                    }
                 }
             } catch (e: IllegalArgumentException) {
                 // (Names in a local code page, as Windows' own "compressed folder" may write them: not UTF-8, unreadable.)

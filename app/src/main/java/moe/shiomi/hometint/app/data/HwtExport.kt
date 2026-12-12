@@ -416,6 +416,11 @@ object HwtExport {
      */
     private fun samePixels(a: ByteArray, b: ByteArray): Boolean {
         if (a contentEquals b) return true
+        // (Sizes first, from the headers: pictures of different sizes, or too large to be icons, are not decoded.)
+        fun size(p: ByteArray) = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            .also { BitmapFactory.decodeByteArray(p, 0, p.size, it) }.let { it.outWidth to it.outHeight }
+        val sa = size(a)
+        if (sa != size(b) || sa.first !in 1..Libraries.MAX_IMAGE_SIDE || sa.second !in 1..Libraries.MAX_IMAGE_SIDE) return false
         val x = BitmapFactory.decodeByteArray(a, 0, a.size) ?: return false
         val y = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return false.also { x.recycle() }
         try {

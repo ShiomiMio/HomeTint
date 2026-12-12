@@ -47,6 +47,15 @@ object HwtTheme {
     const val LAUNCHER_RESOURCES = "theme.xml"
     private const val MAX_LAUNCHER_MODULE_BYTES = 16L shl 20
 
+    /** Most bytes a launcher module unpacks to, all its files together. */
+    private const val MAX_LAUNCHER_MODULE_UNPACKED = 64L shl 20
+
+    /**
+     * Most bytes of pictures held at once while a theme is read (layers waiting for each other, calendars, clocks, icons
+     * to compare): past it, further ones are not held (an icon then counts as changed, a calendar or clock as missing).
+     */
+    private const val MAX_HELD_BYTES = 64L shl 20
+
     /** What a theme says about itself. Every field is cleaned text, "" when missing. */
     data class Description(
         val title: String = "",
@@ -174,8 +183,21 @@ object HwtTheme {
             val e = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == launcher && !it.isDirectory } ?: continue
             val xml = try {
                 ZipInputStream(Capped(zip.getInputStream(e), MAX_LAUNCHER_MODULE_BYTES)).use { z ->
-                    generateSequence { z.nextEntry }.firstOrNull { it.name.replace('\\', '/') == LAUNCHER_RESOURCES && !it.isDirectory }
-                        ?.let { LibraryZip.readLimited(z, MAX_DESCRIPTION_BYTES) }
+                    // (Entries passed over are read here, counted: nextEntry would unpack them uncounted.)
+                    val skipped = Capped(z, MAX_LAUNCHER_MODULE_UNPACKED)
+                    val buf = ByteArray(8192)
+                    var files = 0
+                    var found: ByteArray? = null
+                    var entry = z.nextEntry
+                    while (entry != null && ++files <= MAX_TOP_ENTRIES) {
+                        if (entry.name.replace('\\', '/') == LAUNCHER_RESOURCES && !entry.isDirectory) {
+                            found = LibraryZip.readLimited(z, MAX_DESCRIPTION_BYTES)
+                            break
+                        }
+                        while (true) if (skipped.read(buf) < 0) break
+                        entry = z.nextEntry
+                    }
+                    found
                 }
             } catch (x: Exception) { null } ?: continue
             val text = decode(xml)
@@ -497,6 +519,12 @@ object HwtTheme {
         val backs = ArrayList<ByteArray>()
         var mask: ByteArray? = null
         var border: ByteArray? = null
+        var held = 0L
+        fun hold(bytes: ByteArray): Boolean {
+            if (held + bytes.size > MAX_HELD_BYTES) return false
+            held += bytes.size
+            return true
+        }
         ZipOutputStream(out).use { z ->
             fun putOnce(path: String, bytes: ByteArray) {
                 if (paths.add(path)) put(z, path, bytes)
@@ -542,12 +570,13 @@ object HwtTheme {
                 layerOf(n)?.let { (stem, foreground) ->
                     val (fg, bg) = LibraryZip.layerPaths(iconPath(targets.getValue(stem))) ?: return@walk
                     putOnce(if (foreground) fg else bg, bytes)
-                    if (stem !in flats) {
+                    if (stem !in flats && hold(bytes)) {
                         val layers = pending.getOrPut(stem) { arrayOfNulls(2) }
                         layers[if (foreground) 0 else 1] = bytes
                         if (layers[0] != null && layers[1] != null) {
                             flat(stem, layers)
                             pending.remove(stem)
+                            held -= layers.sumOf { it?.size ?: 0 }
                         }
                     }
                     return@walk
@@ -556,10 +585,11 @@ object HwtTheme {
                     val pkg = dynamicTargets[named] ?: return@walk
                     val role = CLOCK_PARTS[file]
                     when {
-                        file == CALENDAR_BACKGROUND -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[0] == null) it[0] = bytes }
-                        file == CALENDAR_PLATE -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[1] == null) it[1] = bytes }
+                        file == CALENDAR_BACKGROUND -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[0] == null && hold(bytes)) it[0] = bytes }
+                        file == CALENDAR_PLATE -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[1] == null && hold(bytes)) it[1] = bytes }
                         // (The plate is drawn with the dial once the mask is known: after the module.)
-                        file == CLOCK_PLATE -> if (pkg in clocks || clocks.size < MAX_CLOCKS) clockPlates.putIfAbsent(pkg, bytes)
+                        file == CLOCK_PLATE ->
+                            if ((pkg in clocks || clocks.size < MAX_CLOCKS) && pkg !in clockPlates && hold(bytes)) clockPlates[pkg] = bytes
                         // (Any other, as a weather icon's: kept as it is, under its name, for themes made of the library.)
                         isOtherDynamic(file) -> {
                             val names = others[pkg] ?: if (others.size < LibraryZip.MAX_DYNAMIC_APPS) HashSet<String>().also { others[pkg] = it } else null
@@ -570,7 +600,7 @@ object HwtTheme {
                     }
                     if (role != null && (pkg in clocks || clocks.size < MAX_CLOCKS)) {
                         val picture = if (role == LibraryZip.ClockRole.BACKGROUND) bytes else pictures?.square(bytes)
-                        picture?.let { clocks.getOrPut(pkg) { LinkedHashMap() }.putIfAbsent(role, it) }
+                        picture?.let { p -> clocks.getOrPut(pkg) { LinkedHashMap() }.let { parts -> if (role !in parts && hold(p)) parts[role] = p } }
                     }
                     return@walk
                 }
@@ -841,6 +871,11 @@ object HwtTheme {
         val found = HashMap<String, Array<ByteArray?>>()
         val tooLarge = HashSet<String>()
         val calendars = HashSet<String>()
+        var held = 0L
+        fun drop(key: String) {
+            tooLarge += key
+            found.remove(key)?.let { f -> held -= f.sumOf { it?.size ?: 0 } }
+        }
         moduleFiles(source, budget) { name, input ->
             dynamicOf(name)?.let { (pkg, file) -> if (file == CALENDAR_BACKGROUND || file == CALENDAR_PLATE) calendars += pkg }
             val stem = stemOf(name)
@@ -848,12 +883,13 @@ object HwtTheme {
             val key = stem ?: layer?.first ?: return@moduleFiles
             if (key in tooLarge || !candidates(key)) return@moduleFiles
             val bytes = LibraryZip.readLimited(input, MAX_SURVEYED_BYTES)
-            if (bytes == null) {
-                tooLarge += key
-                found.remove(key)
-                return@moduleFiles
-            }
-            found.getOrPut(key) { arrayOfNulls(3) }[if (stem != null) 0 else if (layer?.second == true) 1 else 2] = bytes
+            if (bytes == null) return@moduleFiles drop(key)
+            val f = found.getOrPut(key) { arrayOfNulls(3) }
+            val slot = if (stem != null) 0 else if (layer?.second == true) 1 else 2
+            val change = bytes.size - (f[slot]?.size ?: 0)
+            if (held + change > MAX_HELD_BYTES) return@moduleFiles drop(key)
+            held += change
+            f[slot] = bytes
         }
         val keptSystem = HashMap<String, ThemeIcon>()
         val kept = HashSet<String>()
@@ -1028,9 +1064,12 @@ object HwtTheme {
                     continue
                 }
                 if (titles != null && path == DESCRIPTION) {
-                    val bytes = source.getInputStream(e).use { counted(it).readBytes() }
-                    z.put(name, retitled(bytes, titles.first, titles.second), Deflater.BEST_COMPRESSION)
-                    continue
+                    // (One too long to be a description is copied as it is.)
+                    val bytes = source.getInputStream(e).use { LibraryZip.readLimited(counted(it), MAX_DESCRIPTION_BYTES) }
+                    if (bytes != null) {
+                        z.put(name, retitled(bytes, titles.first, titles.second), Deflater.BEST_COMPRESSION)
+                        continue
+                    }
                 }
                 source.getInputStream(e).use { z.put(name, counted(it), level) }
             }
@@ -1093,6 +1132,7 @@ object HwtTheme {
         ThemeZipWriter(b).use { w ->
             ZipInputStream(Capped(module.inputStream(), MAX_LAUNCHER_MODULE_BYTES)).use { zin ->
                 var files = 0
+                var unpacked = 0L
                 while (true) {
                     val e = zin.nextEntry ?: break
                     if (Safe.escapes(e.name) || ++files > 10_000) return null
@@ -1102,6 +1142,8 @@ object HwtTheme {
                     }
                     if (w.has(e.name)) continue
                     val bytes = LibraryZip.readLimited(zin, MAX_LAUNCHER_MODULE_BYTES.toInt()) ?: return null
+                    unpacked += bytes.size
+                    if (unpacked > MAX_LAUNCHER_MODULE_UNPACKED) return null
                     if (e.name.replace('\\', '/') == LAUNCHER_RESOURCES && !found) {
                         found = true
                         val r = recoloured(bytes, t) ?: bytes

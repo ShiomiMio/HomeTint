@@ -347,6 +347,9 @@ object HwtThemes {
         return d
     }
 
+    /** Longest side of a cover that is read (a phone's screen is under half of it). */
+    private const val MAX_COVER_SIDE = 8192
+
     /** Theme [t]'s cover (its preview picture), [px] wide, or null. */
     @WorkerThread
     fun cover(ctx: Context, t: Installed, px: Int): android.graphics.Bitmap? = runCatching {
@@ -355,10 +358,10 @@ object HwtThemes {
         } ?: return@runCatching null
         val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-        if (o.outWidth <= 0 || o.outHeight <= 0) return@runCatching null
+        if (o.outWidth <= 0 || o.outHeight <= 0 || maxOf(o.outWidth, o.outHeight) > MAX_COVER_SIDE) return@runCatching null
         // A square from its middle.
         var sample = 1
-        while (o.outWidth / (sample * 2) >= px) sample *= 2
+        while (minOf(o.outWidth, o.outHeight) / (sample * 2) >= px) sample *= 2
         val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
             android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching null
         val side = minOf(b.width, b.height)

@@ -7,6 +7,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import javax.imageio.ImageIO
+import moe.shiomi.hometint.format.ImageHeader
 import moe.shiomi.hometint.format.LibraryZip
 
 /** Pictures as pixels (PNG only: the JDK reads no WebP), and the sizes HomeTint keeps them at. */
@@ -27,9 +28,13 @@ object Pictures {
 
     fun isWebp(b: ByteArray) = b.size >= 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF" && String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP"
 
-    /** [b] decoded, when it is a PNG the JDK can read; null otherwise. */
+    /** Whether [b]'s header gives a size a library takes (read before decoding: a small file may declare a vast picture). */
+    fun fits(b: ByteArray): Boolean = ImageHeader.size(b)
+        ?.let { (w, h) -> w in 1..LibraryZip.MAX_IMAGE_SIDE && h in 1..LibraryZip.MAX_IMAGE_SIDE } == true
+
+    /** [b] decoded, when it is a PNG the JDK can read of a size a library takes; null otherwise. */
     fun decode(b: ByteArray): Pixels? {
-        if (!isPng(b)) return null
+        if (!isPng(b) || !fits(b)) return null
         val img = try {
             ImageIO.read(ByteArrayInputStream(b))
         } catch (e: Exception) {

@@ -24,9 +24,9 @@ object ThemePictures : HwtTheme.Pictures {
     private const val MIN_SCALE = 0.01f
     private const val MAX_SCALE = 2f
 
-    private fun read(b: ByteArray?): BufferedImage? = b?.takeIf(Pictures::isPng)?.let {
+    private fun read(b: ByteArray?): BufferedImage? = b?.takeIf { Pictures.isPng(it) && Pictures.fits(it) }?.let {
         runCatching { ImageIO.read(ByteArrayInputStream(it)) }.getOrNull()
-    }?.takeIf { it.width in 1..4096 && it.height in 1..4096 }
+    }
 
     private fun png(img: BufferedImage): ByteArray = ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
 
