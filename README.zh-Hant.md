@@ -110,7 +110,7 @@ LSPosed 版也在 LSPosed 模組儲存庫中（`moe.shiomi.hometint`）。安裝
 ```
 
 產出的檔案在 `dist/`：`HomeTint-v<版本>.apk`（LSPosed 版）和 `HomeTint-v<版本>-noroot.apk`（免 root 版），由同一份程式碼分別以 Gradle flavor `lsposed` 和 `noroot` 建構。
-`./gradlew :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest` 執行單元測試。`./gradlew :libtools:libtoolsJar` 建構圖示庫工具，`./gradlew :server:serverJar` 建構社群伺服器；沒有 Android SDK 時，兩者都加上 `-Phometint.serverOnly=true`。
+`./gradlew verify` 執行 CI 的所有檢查：所有模組的單元測試和 Android Lint。編譯器和 Lint 的警告都會使建構失敗（在本機試驗時可加上 `-Phometint.allowWarnings` 放行）。`./gradlew :libtools:libtoolsJar` 建構圖示庫工具，`./gradlew :server:serverJar` 建構社群伺服器；沒有 Android SDK 時，兩者都加上 `-Phometint.serverOnly=true`。
 
 介面文字：每種語言一個檔案，位於 `tools/i18n/<語言>.json`（`en.json` 是原文，`NOTES.md` 寫給譯者，共用詞彙在 `tools/i18n/GLOSSARY.md`）。修改後執行 `python tools/strings_gen.py`：它會檢查缺少的項目、預留位置和複數形式，再產生 `strings.xml`（包括圖示包範本和社群伺服器的頁面文字）。請不要直接修改這些產生的檔案。
 
@@ -122,6 +122,10 @@ LSPosed 版也在 LSPosed 模組儲存庫中（`moe.shiomi.hometint`）。安裝
 - `core/`：桌面和設定應用程式共用的來源解析與繪製，預覽與實際效果一致。
 - `app/`：設定應用程式。設定保存在應用程式內，透過 LSPosed 的遠端偏好設定和遠端檔案發布給桌面。
 - `format/`：圖示庫格式，由應用程式、社群伺服器（`server/`）和圖示庫工具（`libtools/`）共用。
+- `apk/`：在手機上產生圖示包 APK（二進位 XML、`resources.arsc`、zip 對齊、APK 簽署），以純 Kotlin 撰寫，不依賴 Android，因此可以對照 `aapt2` 和 `apksigner` 測試。
+- `iconpack/`：圖示包本身的應用程式（Apache-2.0），由 `apk/` 填入內容；`iconpack/project/` 是 HomeTint 匯出的 Android 專案，用於在 Android Studio 中建構圖示包。
+- `server/`：社群伺服器；`libtools/`：圖示庫工具；`third_party/`：內建的 material-color-utilities。
+- `tools/`：`strings_gen.py`（介面文字）、`hook_precheck.py`（對照桌面 APK 檢查掛鉤目標）、`ui_regress.sh` 和 `ui_langs.sh`（在模擬器上擷取每個頁面）。
 
 ## 致謝
 

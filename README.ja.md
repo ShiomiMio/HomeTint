@@ -110,7 +110,7 @@ JDK 17 以降と Android SDK（compileSdk 37.2、SDK の `platforms/android-37.2
 ```
 
 APK は `dist/` に出力されます：`HomeTint-v<バージョン>.apk`（LSPosed 版）と `HomeTint-v<バージョン>-noroot.apk`（root 不要版）。どちらも同じコードから Gradle のフレーバー `lsposed` と `noroot` としてビルドされます。
-`./gradlew :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest` で単体テストを実行します。`./gradlew :libtools:libtoolsJar` でライブラリツールを、`./gradlew :server:serverJar` でコミュニティサーバーをビルドします。Android SDK がない環境では、どちらも `-Phometint.serverOnly=true` を付けます。
+`./gradlew verify` で CI と同じチェック（全モジュールの単体テストと Android Lint）を実行します。コンパイラと Lint の警告はビルドを失敗させます（ローカルで試すときは `-Phometint.allowWarnings` で通せます）。`./gradlew :libtools:libtoolsJar` でライブラリツールを、`./gradlew :server:serverJar` でコミュニティサーバーをビルドします。Android SDK がない環境では、どちらも `-Phometint.serverOnly=true` を付けます。
 
 UI のテキスト：言語ごとに `tools/i18n/<言語>.json` の 1 ファイルです（`en.json` が原文、`NOTES.md` は翻訳者向け、共通の用語は `tools/i18n/GLOSSARY.md`）。編集したら `python tools/strings_gen.py` を実行してください。抜けている項目、プレースホルダー、複数形をチェックしてから `strings.xml`（アイコンパックのテンプレートとコミュニティサーバーのページのテキストを含む）を生成します。生成されたファイルは直接編集しないでください。
 
@@ -122,6 +122,10 @@ UI のテキスト：言語ごとに `tools/i18n/<言語>.json` の 1 ファイ�
 - `core/`：ランチャーと設定アプリで共有する取得元の解決と描画。プレビューと実際の表示が一致します。
 - `app/`：設定アプリ。設定はアプリ内に保存され、LSPosed のリモート設定とリモートファイルでランチャーに渡されます。
 - `format/`：ライブラリのフォーマット。アプリ、コミュニティサーバー（`server/`）、ライブラリツール（`libtools/`）で共有しています。
+- `apk/`：端末上でアイコンパックの APK を書き出します（バイナリ XML、`resources.arsc`、zip のアラインメント、APK 署名）。Android に依存しない純粋な Kotlin なので、`aapt2` と `apksigner` に照らしてテストできます。
+- `iconpack/`：アイコンパック自身のアプリ（Apache-2.0）で、`apk/` が中身を書き込みます。`iconpack/project/` は HomeTint が書き出す Android プロジェクトで、Android Studio でアイコンパックをビルドするためのものです。
+- `server/`：コミュニティサーバー。`libtools/`：ライブラリツール。`third_party/`：同梱の material-color-utilities。
+- `tools/`：`strings_gen.py`（UI のテキスト）、`hook_precheck.py`（ランチャーの APK に照らしたフック対象の確認）、`ui_regress.sh` と `ui_langs.sh`（エミュレータで全ページのスクリーンショット）。
 
 ## 謝辞
 

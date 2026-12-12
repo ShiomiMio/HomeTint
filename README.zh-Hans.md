@@ -110,7 +110,7 @@ LSPosed 版也在 LSPosed 模块仓库中（`moe.shiomi.hometint`）。安装步
 ```
 
 产物在 `dist/`：`HomeTint-v<版本>.apk`（LSPosed 版）和 `HomeTint-v<版本>-noroot.apk`（免 root 版），由同一份代码分别以 Gradle flavor `lsposed` 和 `noroot` 构建。
-`./gradlew :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest` 运行单元测试。`./gradlew :libtools:libtoolsJar` 构建图标库工具，`./gradlew :server:serverJar` 构建社区服务器；没有 Android SDK 时，两者都加 `-Phometint.serverOnly=true`。
+`./gradlew verify` 运行 CI 的全部检查：所有模块的单元测试和 Android Lint。编译器和 Lint 的警告都会使构建失败（本地试验时可加 `-Phometint.allowWarnings` 放行）。`./gradlew :libtools:libtoolsJar` 构建图标库工具，`./gradlew :server:serverJar` 构建社区服务器；没有 Android SDK 时，两者都加 `-Phometint.serverOnly=true`。
 
 界面文字：每种语言一个文件，在 `tools/i18n/<语言>.json`（`en.json` 是原文，`NOTES.md` 写给译者，共用术语在 `tools/i18n/GLOSSARY.md`）。改完运行 `python tools/strings_gen.py`：它会检查缺失的条目、占位符和复数形式，再生成 `strings.xml`（包括图标包模板和社区服务器的页面文字）。生成的文件不要直接改。
 
@@ -122,6 +122,10 @@ LSPosed 版也在 LSPosed 模块仓库中（`moe.shiomi.hometint`）。安装步
 - `core/`：桌面和设置应用共用的来源解析与渲染，预览与实际效果一致。
 - `app/`：设置应用。配置保存在应用内，通过 LSPosed 的远程偏好和远程文件发布给桌面。
 - `format/`：图标库格式，由应用、社区服务器（`server/`）和图标库工具（`libtools/`）共用。
+- `apk/`：在手机上生成图标包 APK（二进制 XML、`resources.arsc`、zip 对齐、APK 签名），用纯 Kotlin 编写，不依赖 Android，因此可以对照 `aapt2` 和 `apksigner` 测试。
+- `iconpack/`：图标包自身的应用（Apache-2.0），由 `apk/` 填入内容；`iconpack/project/` 是 HomeTint 导出的 Android 项目，用于在 Android Studio 中构建图标包。
+- `server/`：社区服务器；`libtools/`：图标库工具；`third_party/`：内置的 material-color-utilities。
+- `tools/`：`strings_gen.py`（界面文字）、`hook_precheck.py`（对照桌面 APK 检查钩子目标）、`ui_regress.sh` 和 `ui_langs.sh`（在模拟器上截取每个页面）。
 
 ## 致谢
 

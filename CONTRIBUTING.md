@@ -3,8 +3,8 @@
 **English** · [简体中文](CONTRIBUTING.zh-Hans.md) · [繁體中文](CONTRIBUTING.zh-Hant.md) · [日本語](CONTRIBUTING.ja.md)
 
 - **Discuss first.** For anything beyond a small fix, open an issue (or comment on an existing one) before writing code.
-- **Building and tests.** See [README › Building](README.md#building). All unit tests must pass:
-  `./gradlew :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest`.
+- **Building and tests.** See [README › Building](README.md#building). `./gradlew verify` (unit tests and
+  Android Lint, as CI runs them) must pass, with no compiler or Lint warnings.
 - **Interface.** Use the official Material 3 Expressive components as they ship (Compose Material 3), with their
   default styles. Do not add custom colours, shapes or spacing to them, and do not copy the look of other apps.
 - **Text.** Change interface text only in `tools/i18n/<language>.json` (`en.json` is the source), then run

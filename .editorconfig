@@ -1,0 +1,24 @@
+# Formatting every editor applies (https://editorconfig.org); the files already follow it.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{yml,yaml}]
+indent_size = 2
+
+# Written by tools/strings_gen.py and read by translators: one space a level.
+[{tools/i18n/*.json,server/src/main/resources/messages.json}]
+indent_size = 1
+
+[*.bat]
+end_of_line = crlf
+
+# Two trailing spaces are a line break in Markdown.
+[*.md]
+trim_trailing_whitespace = false

@@ -60,7 +60,7 @@ jobs:
           HOMETINT_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest :app:lintNorootDebug :app:lintLsposedDebug :iconpack:lintRelease distApk :iconpack:assembleRelease :apk:test :server:serverJar :libtools:libtoolsJar
+          ./gradlew --no-daemon verify distApk :iconpack:assembleRelease :server:serverJar :libtools:libtoolsJar
 
       - uses: actions/upload-artifact@v7
         with:

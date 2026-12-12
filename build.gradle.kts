@@ -26,6 +26,18 @@ val distApk = tasks.register<Copy>("distApk") {
     into(layout.projectDirectory.dir("dist"))
 }
 
+// Everything CI checks, in one command: `./gradlew verify` (unit tests of every module, Android Lint of both editions
+// and of the icon pack template). Run it before a pull request.
+tasks.register("verify") {
+    group = "verification"
+    description = "Runs every module's unit tests and Android Lint, as CI does."
+    dependsOn(
+        ":format:test", ":apk:test", ":libtools:test", ":server:test",
+        ":app:testLsposedDebugUnitTest", ":app:testNorootDebugUnitTest",
+        ":app:lintNorootDebug", ":app:lintLsposedDebug", ":iconpack:lintRelease",
+    )
+}
+
 // A compiler warning fails the build, so the project stays free of them; `-Phometint.allowWarnings` lets them through
 // for a local experiment.
 val allowWarnings = providers.gradleProperty("hometint.allowWarnings").isPresent

@@ -3,7 +3,7 @@
 [English](CONTRIBUTING.md) · [简体中文](CONTRIBUTING.zh-Hans.md) · [繁體中文](CONTRIBUTING.zh-Hant.md) · **日本語**
 
 - **まず相談してください。** 小さな修正以外は、コードを書く前に issue を作成してください（既存の issue へのコメントでもかまいません）。
-- **ビルドとテスト。** [README › ビルド](README.ja.md#ビルド)を参照してください。すべての単体テストが通る必要があります：`./gradlew :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest`。
+- **ビルドとテスト。** [README › ビルド](README.ja.md#ビルド)を参照してください。`./gradlew verify`（CI と同じ単体テストと Android Lint）が、コンパイラと Lint の警告なしで通る必要があります。
 - **UI。** 公式の Material 3 Expressive コンポーネント（Compose Material 3）を、配布されているとおりのデフォルトのスタイルで使ってください。独自の色、形、余白を加えたり、ほかのアプリの見た目をまねたりしないでください。
 - **テキスト。** UI のテキストは `tools/i18n/<言語>.json` でのみ変更し（`en.json` が原文）、そのあと `python tools/strings_gen.py` を実行してください。生成された `strings.xml` は直接編集しないでください。`tools/i18n/NOTES.md` と `tools/i18n/GLOSSARY.md` に従ってください。
 - **ドキュメント。** 各ドキュメントには英語、簡体字中国語、繁体字中国語、日本語の 4 つの版があります。1 つを変更するときは、同じプルリクエストで 4 つすべてを変更してください。書けない言語がある場合は、プルリクエストにその旨を書いてください。

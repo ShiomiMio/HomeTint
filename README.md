@@ -148,8 +148,8 @@ JDK 17+ and the Android SDK (compileSdk 37.2: `platforms/android-37.2`).
 
 The APKs go to `dist/`: `HomeTint-v<version>.apk` (LSPosed edition) and `HomeTint-v<version>-noroot.apk` (no-root
 edition), built from the same code as the Gradle flavours `lsposed` and `noroot`.
-`./gradlew :format:test :server:test :libtools:test :app:testLsposedDebugUnitTest :app:testNorootDebugUnitTest` runs
-the unit tests. `./gradlew :libtools:libtoolsJar` builds the library tools and `./gradlew :server:serverJar` the
+`./gradlew verify` runs every check CI runs: the unit tests of all modules and Android Lint. Compiler and Lint
+warnings fail the build (`-Phometint.allowWarnings` lets them through for a local experiment). `./gradlew :libtools:libtoolsJar` builds the library tools and `./gradlew :server:serverJar` the
 community server; add `-Phometint.serverOnly=true` for either where there is no Android SDK.
 
 UI text: one file per language in `tools/i18n/<language>.json` (`en.json` is the source, `NOTES.md` is for translators,
@@ -173,6 +173,13 @@ or the environment variables `HOMETINT_STORE_FILE`, `HOMETINT_STORE_PASSWORD`, `
   remote preferences and remote files.
 - `format/`: the library format, shared by the app, the community server (`server/`) and the library tools
   (`libtools/`).
+- `apk/`: writes icon pack APKs on the phone (binary XML, `resources.arsc`, zip alignment, APK signing), in plain
+  Kotlin with no Android imports, so it is tested against `aapt2` and `apksigner`.
+- `iconpack/`: the icon packs' own app (Apache-2.0) that `apk/` fills in, and `iconpack/project/`, the Android project
+  HomeTint exports for building a pack in Android Studio.
+- `server/`: the community server; `libtools/`: the library tools; `third_party/`: material-color-utilities, vendored.
+- `tools/`: `strings_gen.py` (interface text), `hook_precheck.py` (hook targets against a launcher APK),
+  `ui_regress.sh` and `ui_langs.sh` (screenshots of every page on an emulator).
 
 ## Acknowledgements
 
