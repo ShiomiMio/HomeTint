@@ -173,6 +173,62 @@ class LibtoolsTest {
         assertEquals(2, r.resized)
     }
 
+    /**
+     * [png] with an iCCP chunk of the JDK's linear-RGB profile (as a theme's Display P3 pictures carry theirs): its
+     * mid grey 0x80 is sRGB's 0xbc.
+     */
+    private fun profiled(w: Int, h: Int, argb: (Int, Int) -> Int): ByteArray {
+        val plain = png(w, h, argb)
+        val profile = java.awt.color.ICC_Profile.getInstance(java.awt.color.ColorSpace.CS_LINEAR_RGB).data
+        val z = ByteArrayOutputStream().also { o -> java.util.zip.DeflaterOutputStream(o).use { it.write(profile) } }.toByteArray()
+        val body = "iCCP".toByteArray(Charsets.US_ASCII) + "linear".toByteArray(Charsets.US_ASCII) + byteArrayOf(0, 0) + z
+        fun int(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+        val crc = java.util.zip.CRC32().apply { update(body) }.value.toInt()
+        val ihdrEnd = 8 + 12 + 13
+        return plain.copyOf(ihdrEnd) + int(body.size - 4) + body + int(crc) + plain.copyOfRange(ihdrEnd, plain.size)
+    }
+
+    private fun grey(c: Int) = (c shr 16 and 0xff).also { assertEquals(it, c shr 8 and 0xff); assertEquals(it, c and 0xff) }
+
+    @Test
+    fun picturesWithTheirOwnColourProfileAreDrawnInSrgb() {
+        val bytes = profiled(4, 4) { x, _ -> if (x == 0) 0 else if (x == 1) 0x40808080 else 0xff808080.toInt() }
+        assertNotNull(Pictures.iccProfile(bytes))
+        assertNull(Pictures.iccProfile(png(4, 4) { _, _ -> 0xff808080.toInt() }))
+        val raw = Pictures.decode(bytes)!!
+        // (The JDK reads the values as they are…)
+        assertEquals(0x80, grey(raw.argb[2]))
+        val p = Pictures.inSrgb(bytes, raw)
+        assertTrue("%08x".format(p.argb[2]), grey(p.argb[2]) in 0xb9..0xbf)
+        assertEquals(0xff, p.argb[2] ushr 24)
+        assertEquals(0x40, p.argb[1] ushr 24)
+        assertEquals(raw.argb[0], p.argb[0])
+        // Without a profile, as they were.
+        val plain = png(4, 4) { _, _ -> 0xff808080.toInt() }
+        assertTrue(Pictures.inSrgb(plain, Pictures.decode(plain)!!).argb.all { it == 0xff808080.toInt() })
+        // A theme's layers made flat (HwtTheme.toLibrary) in sRGB, as a phone draws them.
+        val flat = ImageIO.read(java.io.ByteArrayInputStream(ThemePictures.flat(profiled(96, 96) { _, _ -> 0xff808080.toInt() }, null)!!))
+        assertTrue(grey(flat.getRGB(flat.width / 2, flat.height / 2)) in 0xb9..0xbf)
+    }
+
+    @Test
+    fun packKeepsAColourProfileOrDrawsThePictureInSrgb() {
+        val kept = profiled(64, 64) { _, _ -> 0xff808080.toInt() }
+        val dir = folder(
+            info("""{"format":2}"""),
+            "com.a/icon.png" to kept,
+            "com.b/icon.png" to profiled(600, 600) { _, _ -> 0xff808080.toInt() },
+        )
+        val (r, out) = packed(dir)
+        // Unchanged: as it was, profile and all.
+        ZipFile(out).use { z -> assertTrue(z.getInputStream(z.getEntry("com.a/icon.png")).readBytes().contentEquals(kept)) }
+        // Made smaller: drawn again in sRGB (without the profile its values are read as sRGB's).
+        val small = image(out, "com.b/icon.png")
+        assertEquals(Pictures.COLOR_MAX, small.width)
+        assertTrue(grey(small.getRGB(256, 256)) in 0xb9..0xbf)
+        assertEquals(1, r.resized)
+    }
+
     @Test
     fun losslessKeepsEveryPixel() {
         val dir = folder(info("""{"format":2}"""), "com.a/monochrome.png" to png(600, 600) { x, _ -> if (x < 300) 0x80ff0000.toInt() else 0 })

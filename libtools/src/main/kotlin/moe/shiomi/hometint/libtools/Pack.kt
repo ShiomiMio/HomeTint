@@ -237,7 +237,8 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             }
             LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND,
             LibraryZip.Kind.DYNAMIC -> if (!p.square || p.width > Pictures.COLOR_MAX) {
-                p = Pictures.fit(p, minOf(Pictures.COLOR_MAX, maxOf(p.width, p.height)))
+                // (Drawn again without its colour profile: in sRGB first.)
+                p = Pictures.fit(Pictures.inSrgb(bytes, p), minOf(Pictures.COLOR_MAX, maxOf(p.width, p.height)))
                 resized = true
             }
             // (The fallback's pictures are laid over each other as drawn: left as they are.)

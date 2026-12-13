@@ -7,7 +7,6 @@ import java.awt.AlphaComposite
 import java.awt.RenderingHints
 import java.awt.geom.Ellipse2D
 import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
@@ -24,9 +23,8 @@ object ThemePictures : HwtTheme.Pictures {
     private const val MIN_SCALE = 0.01f
     private const val MAX_SCALE = 2f
 
-    private fun read(b: ByteArray?): BufferedImage? = b?.takeIf { Pictures.isPng(it) && Pictures.fits(it) }?.let {
-        runCatching { ImageIO.read(ByteArrayInputStream(it)) }.getOrNull()
-    }
+    /** [b] to draw with, in sRGB as a phone draws it (a theme's pictures are Display P3: [Pictures.inSrgb]). */
+    private fun read(b: ByteArray?): BufferedImage? = b?.let(Pictures::image)
 
     private fun png(img: BufferedImage): ByteArray = ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
 
