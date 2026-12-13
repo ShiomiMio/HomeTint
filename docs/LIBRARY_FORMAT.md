@@ -236,8 +236,8 @@ after the library's own.
   108 dp of an adaptive icon.
 - PNGs may use any standard colour type: palette (with or without transparency), greyscale, greyscale with alpha, RGB,
   RGBA, at bit depths 1–8. When HomeTint exports a library, it losslessly picks the smallest type for each image (an
-  image that names its own colour profile, as a theme's Display P3 pictures do, is kept as it is); readers need to
-  support all types.
+  image that names its own colour profile, as a theme's Display P3 pictures do, keeps its pixels and profile as they
+  are, without its other data); readers need to support all types.
 
 ## 4. Information file `hometint-library.json`
 
@@ -496,9 +496,10 @@ part of a library becomes:
   Phone, Messages, Camera, Gallery, Calendar, Clock, Calculator, Files and so on) when nothing in the library is under
   them: a Google Contacts icon also becomes `com.android.contacts.png`, `com.huawei.contacts.png` and
   `com.hihonor.contacts.png`, a Phone icon `com.android.contacts.activities.DialtactsActivity.png`; clocks and calendar
-  backgrounds go under those packages too. Reading a theme, the same picture under several of those names, or a
-  package's picture that is the same as one of its entry points', is one icon; the icon of a Huawei or Honor system app
-  that is not on the phone goes to the phone's app of that kind, when that has none.
+  backgrounds go under those packages too. Reading a theme, the same picture under several of those names is one icon
+  (a package's own picture stays an icon of its own even when one of its entry points has the same: the app may have
+  entry points the theme doesn't name); the icon of a Huawei or Honor system app that is not on the phone goes to the
+  phone's app of that kind, when that has none.
 - The launchers take an icon's layers only when its folder (`<name>/`) is an entry of its own in the icons module,
   as in Huawei's and Honor's themes: HomeTint writes each folder's entry before the files it adds. The files it keeps
   of a theme it writes over keep their folders as the theme has them: an entry the theme lacks is not added.

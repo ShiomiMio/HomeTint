@@ -198,6 +198,11 @@ class ExtrasTest {
             val dynamic = LibraryZip.dynamicPictures(LibraryZip.Scan("", LibraryInfo(2, "T", aliases = aliases), items))
             assertEquals(listOf("fog"), dynamic.getValue("com.f").keys.toList())
         }
+        // Nor when the package's own alias's app has none: the package has its own alias's icon, not the entry point's.
+        val bare = listOf(item("com.a/icon.png"), item("com.a/.dynamic_sunny.png"), item("com.g/icon.png"))
+        val aliases = linkedMapOf("com.f/com.f.Main" to "com.a", "com.f" to "com.g", "com.e/com.e.Main" to "com.a")
+        val dynamic = LibraryZip.dynamicPictures(LibraryZip.Scan("", LibraryInfo(2, "T", aliases = aliases), bare))
+        assertEquals(listOf("com.a", "com.e"), dynamic.keys.toList())
     }
 
     @Test
