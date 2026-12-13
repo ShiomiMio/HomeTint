@@ -500,7 +500,8 @@ part of a library becomes:
   package's picture that is the same as one of its entry points', is one icon; the icon of a Huawei or Honor system app
   that is not on the phone goes to the phone's app of that kind, when that has none.
 - The launchers take an icon's layers only when its folder (`<name>/`) is an entry of its own in the icons module,
-  as in Huawei's and Honor's themes: HomeTint writes each folder's entry before the files in it.
+  as in Huawei's and Honor's themes: HomeTint writes each folder's entry before the files it adds. The files it keeps
+  of a theme it writes over keep their folders as the theme has them: an entry the theme lacks is not added.
 - A theme HomeTint writes gives `12` as its version in description.xml (the theme engine's version, as in the themes
   Honor's theme app lists), not the library's, and no screen. Its title is none of the titles of the themes in the
   themes folder HomeTint was given, as the theme app passes over a theme whose title it lists already; a theme written
