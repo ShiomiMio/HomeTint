@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.5 (unreleased)
+## 1.0.5 (2026-12-13)
 
 - About shows the author's profile picture in every build without loading it from GitHub, and names the artist
   who drew it, あうち, with a link to their page.
@@ -53,6 +53,21 @@
 - hometint-libtools `preview` writes one HTML page that shows every icon of a library as phones draw it: Monet icons
   on the light and dark themed-icon plates, colour icons, and the problems `check` finds
   ([guide](https://github.com/ShiomiMio/HomeTint/blob/main/docs/LIBRARY_TOOLS.md#preview-see-every-icon-in-a-browser)).
+- Huawei/Honor themes are written as HarmonyOS 4.2's and MagicOS 11's theme apps need them: preview and lock-screen
+  files, the description under both tags, landscape previews, at most 20000 entries in the icons module and 100 MiB in
+  all (a theme written over stays within 100 MiB when it was, else 200 MiB). A theme written again goes under another
+  file name, so the theme app shows the new one, and HomeTint says how many icons didn't fit.
+- Icon packs: a pack with descriptions in two or more languages and none of its own builds again; launchers that read
+  the themed-icon map by package show the app's own icon; a pack for very many apps not on the phone leaves the extra
+  icons out instead of failing.
+- Conversions keep more: a HomeTint icon pack turned into a theme brings its Monet icons; a library made from a pack
+  gets back its own name, description and version; packs' names in other languages go to the phone's language they
+  are in; entry points of apps this phone lacks stay in packs; clocks and two-layer icons go into themes whole.
+- hometint-libtools: `pack` and `upgrade` fix the too-large pictures and zips `check` says they fix, then check what
+  they wrote; README and licence files are kept; `check` reports a library without icons or licence; `unpack` limits
+  sizes; `from-theme` keeps the Phone icon and never writes over its theme.
+- HomeTint checks GitHub for updates only when no app store (F-Droid, Obtainium and the like) installed it, and the
+  update page links to the full changelog.
 
 ## 1.0.4 (2026-12-06)
 
