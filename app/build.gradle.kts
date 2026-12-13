@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+import java.time.LocalDateTime
 import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -234,7 +235,7 @@ abstract class IconPackProjectZip : DefaultTask() {
                 var bytes = f.readBytes()
                 if (name.endsWith(".in")) bytes = bytes.toString(Charsets.UTF_8).replace("@AGP@", agp.get()).replace("@KOTLIN@", kotlin.get()).toByteArray()
                 // (1980-01-01 00:00 as the zip writes it whatever the build machine's time zone: builds anywhere give the same bytes.)
-                z.putNextEntry(ZipEntry(name).apply { timeLocal = java.time.LocalDateTime.of(1980, 1, 1, 0, 0) })
+                z.putNextEntry(ZipEntry(name).apply { timeLocal = LocalDateTime.of(1980, 1, 1, 0, 0) })
                 z.write(bytes)
                 z.closeEntry()
             }
