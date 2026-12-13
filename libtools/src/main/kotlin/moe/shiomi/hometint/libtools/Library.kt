@@ -70,7 +70,7 @@ class Library(
     val described get() = infoBytes != null || info.broken
 
     /** A file left out: [harmless] (a README, a licence, a work file: nothing meant as an icon), [hidden] (system litter). */
-    class Ignored(val path: String, val why: String, val harmless: Boolean = false, val hidden: Boolean = false)
+    class Ignored(val path: String, val why: String, val harmless: Boolean = false, val hidden: Boolean = false, val side: Boolean = false)
 
     companion object {
         /** Files in a folder that are clearly not meant to be part of the library (said once, not listed). */
@@ -114,11 +114,23 @@ class Library(
             return classify(dir, false, entries, emptyList(), emptyList())
         }
 
+        private fun notUtf8(file: File) = UserError(Msg.t("File names in $file aren't UTF-8, so HomeTint can't read this zip: zip it again with 7-Zip, or `pack` the folder",
+            "$file 中的文件名不是 UTF-8，HomeTint 无法读取这个压缩包：请用 7-Zip 重新压缩，或用 `pack` 打包文件夹"))
+
         private fun zip(file: File): Library {
             val z = try {
                 ZipFile(file)
+            } catch (e: java.util.zip.ZipException) {
+                // (Java 16 and later refuse names that aren't UTF-8 here, before any entry is read.)
+                if (e.message?.contains("bad entry name") == true) throw notUtf8(file)
+                throw UserError(Msg.t("Not a zip file or a folder: $file", "不是 zip 文件或文件夹：$file"))
             } catch (e: java.io.IOException) {
                 throw UserError(Msg.t("Not a zip file or a folder: $file", "不是 zip 文件或文件夹：$file"))
+            }
+            if (z.size() > LibraryZip.MAX_ZIP_ENTRIES) {
+                z.close()
+                throw UserError(Msg.t("$file has ${z.size()} entries, over ${LibraryZip.MAX_ZIP_ENTRIES}: HomeTint and the community server refuse it",
+                    "$file 有 ${z.size()} 个条目，超过 ${LibraryZip.MAX_ZIP_ENTRIES}：HomeTint 和社区服务器都会拒绝它"))
             }
             val escaping = ArrayList<String>()
             val duplicates = ArrayList<String>()
@@ -139,8 +151,7 @@ class Library(
                 }
             } catch (e: IllegalArgumentException) {
                 // (Names in a local code page, as Windows' own "compressed folder" may write them: not UTF-8, unreadable.)
-                throw UserError(Msg.t("File names in $file aren't UTF-8, so HomeTint can't read this zip: zip it again with 7-Zip, or `pack` the folder",
-                    "$file 中的文件名不是 UTF-8，HomeTint 无法读取这个压缩包：请用 7-Zip 重新压缩，或用 `pack` 打包文件夹"))
+                throw notUtf8(file)
             }
             return classify(file, true, entries, escaping, duplicates).also { it.zip = z }
         }
@@ -194,7 +205,7 @@ class Library(
                         path.contains("__MACOSX") || file.startsWith(".") -> Ignored(path, Msg.t("hidden or system file", "隐藏文件或系统文件"), hidden = true)
                         Regex("_\\d+x\\d+").containsMatchIn(file.substringBeforeLast('.')) -> Ignored(path, Msg.t("widget size variant (_2x2 etc.)", "小部件尺寸变体（_2x2 等）"))
                         ext in OTHER_PICTURES -> Ignored(path, Msg.t("HomeTint reads PNG and WebP only: convert it to PNG", "HomeTint 只读取 PNG 和 WebP：请转换为 PNG"))
-                        SIDE_FILES.matches(file) -> Ignored(path, Msg.t("not an image (fine to keep)", "不是图片（保留也没关系）"), harmless = true)
+                        SIDE_FILES.matches(file) -> Ignored(path, Msg.t("not an image (fine to keep)", "不是图片（保留也没关系）"), harmless = true, side = true)
                         else -> Ignored(path, Msg.t("not part of the library (fine to keep)", "不属于图标库（保留也没关系）"), harmless = true)
                     }
                     continue

@@ -236,6 +236,19 @@ object LibraryZip {
     class DuplicateEntryException : Safe.UnsafeZipException("zip entry named twice")
 
     /**
+     * Most entries a library zip may have, folders and files that aren't read counted (as the community server counts
+     * them): each is held while it is read, so one of millions of tiny entries would take all the memory there is.
+     */
+    const val MAX_ZIP_ENTRIES = 60_000
+
+    /** A zip with more than [MAX_ZIP_ENTRIES] entries. */
+    class TooManyEntriesException : IllegalArgumentException("more than $MAX_ZIP_ENTRIES zip entries")
+
+    private fun counted(zip: ZipFile) {
+        if (zip.size() > MAX_ZIP_ENTRIES) throw TooManyEntriesException()
+    }
+
+    /**
      * Reads [zip]'s layout (nothing is decoded): an entry outside the archive refuses it ([Safe.UnsafeZipException]),
      * as does an entry named twice ([DuplicateEntryException], also when only "\\" and "/" tell them apart: the entry
      * checked and the one read by name could otherwise differ); the top folder is found, the info file read, the
@@ -716,6 +729,7 @@ object LibraryZip {
      * archive, [DuplicateEntryException] for a name given twice.
      */
     private fun entries(zip: ZipFile): Map<String, ZipEntry> {
+        counted(zip)
         val out = LinkedHashMap<String, ZipEntry>()
         for (e in zip.entries()) {
             if (Safe.escapes(e.name)) throw Safe.UnsafeZipException()
@@ -807,6 +821,7 @@ object LibraryZip {
      * compared with "/" (a folder zipped on Windows may say "Folder\hometint-library.json").
      */
     fun baseFolder(z: ZipFile): String {
+        counted(z)
         val names = LinkedHashMap<String, ZipEntry>()
         for (e in z.entries()) names.putIfAbsent(e.name.replace('\\', '/'), e)
         return baseFolder(names)

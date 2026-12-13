@@ -616,7 +616,11 @@ object Libraries {
         val installed = activities.keys
         LibraryZip.open(file).use { z ->
             // (Image headers checked here, so the preview's counts are what installing brings.)
-            val scan = LibraryZip.scan(z) { e -> runCatching { z.getInputStream(e).use(ImageHeader::usable) }.getOrDefault(false) }
+            val scan = try {
+                LibraryZip.scan(z) { e -> runCatching { z.getInputStream(e).use(ImageHeader::usable) }.getOrDefault(false) }
+            } catch (_: LibraryZip.TooManyEntriesException) {
+                throw TooLargeException("entries")
+            }
             val meta = Meta.of(scan.info)
             val dialer = { pkg: String -> activities[pkg]?.firstOrNull { it.contains("Dialtacts") } }
             // (Counted before anything is made of them, with the same rule the community server refuses them by.)
@@ -684,7 +688,8 @@ object Libraries {
         }
         for (item in scan.items) {
             when (item.kind) {
-                LibraryZip.Kind.COVER -> cover = item.raw
+                // (The first, as the community server shows it.)
+                LibraryZip.Kind.COVER -> if (cover == null) cover = item.raw
                 LibraryZip.Kind.MONO, LibraryZip.Kind.COLOR -> add(item, Entry(item.raw, LibraryZip.displayName(item.path), LibraryZip.appOf(item, dialer)))
                 // (What a library keeps of an icon pack: not icons, read on their own: ZipExtras.)
                 LibraryZip.Kind.DAY, LibraryZip.Kind.MONO_DAY, LibraryZip.Kind.FALLBACK, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK,

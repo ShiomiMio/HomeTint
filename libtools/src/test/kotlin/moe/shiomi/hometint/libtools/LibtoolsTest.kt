@@ -668,7 +668,8 @@ class LibtoolsTest {
     fun fromThemeWritesALibraryHomeTintTakes() {
         val module = ByteArrayOutputStream().also { b ->
             ZipOutputStream(b).use { z ->
-                for ((n, bytes) in listOf("com.huawei.contacts.png" to opaque(), "com.example.app.png" to opaque(48))) {
+                for ((n, bytes) in listOf("com.huawei.contacts.png" to opaque(), "com.example.app.png" to opaque(48),
+                        "com.android.contacts.activities.DialtactsActivity.png" to opaque(40))) {
                     z.putNextEntry(ZipEntry(n)); z.write(bytes); z.closeEntry()
                 }
             }
@@ -684,6 +685,12 @@ class LibtoolsTest {
         assertEquals(0, Check(lib).run().errors)
         assertTrue(names(out).any { it.endsWith("com.huawei.contacts/icon.png") })
         assertTrue(names(out).any { it.endsWith("com.example.app/icon.png") })
+        // Huawei's and Honor's Phone icon, named by its entry point alone: Android's Contacts package's, as on those phones.
+        assertTrue(names(out).any { it.endsWith("com.android.contacts/com.android.contacts.activities.DialtactsActivity_icon.png") })
+        // Not written over the theme it reads.
+        val sameName = File(tmp.root, "same.zip").also { theme.copyTo(it) }
+        assertEquals(1, cli(ByteArrayOutputStream(), "from-theme", sameName.path, "--force"))
+        assertTrue(ZipFile(sameName).use { it.getEntry("description.xml") != null })
         // Not again over it without --force; a file that is not a theme is refused.
         assertEquals(1, cli(ByteArrayOutputStream(), "from-theme", theme.path, "-o", out.path))
         assertEquals(1, cli(ByteArrayOutputStream(), "from-theme", out.path, "-o", File(tmp.root, "u.zip").path))
@@ -696,6 +703,39 @@ class LibtoolsTest {
         assertEquals("1.10-beta", Upgrade.bump("1.9-beta"))
         assertEquals("1.1", Upgrade.bump(""))
         assertEquals("v.1", Upgrade.bump("v"))
+        // (One HomeTint would take as older, the text after the numbers compared as text: the next version instead.)
+        assertEquals("1.1", Upgrade.bump("1.0-beta9"))
+    }
+
+    @Test
+    fun packKeepsReadmesAndLicencesAndCheckSaysWhatWouldBeRefused() {
+        val dir = folder(info("""{"format":2,"name":"T","id":"io.github.t.icons","version":"1.0"}"""), "com.a/monochrome.png" to shape(),
+            "LICENSE" to "CC BY 4.0".toByteArray(), "com.a/README.md" to "x".toByteArray(), "notes.psd" to ByteArray(10))
+        val (r, zip) = packed(dir)
+        assertEquals(2, r.sideFiles)
+        assertTrue("LICENSE" in names(zip) && "com.a/README.md" in names(zip))
+        assertFalse("notes.psd" in names(zip))
+        assertEquals(0, Check(Library.open(zip)).run().errors)
+        // No icon: an error; no licence: a note; two covers: a warning.
+        val empty = Check(Library.open(folder(info("""{"format":2,"name":"T"}"""), "cover.png" to opaque(), "cover.webp" to opaque()))).run()
+        assertTrue(empty.findings.any { it.code == "no_icons" && it.level == Check.Level.ERROR })
+        assertTrue(empty.findings.any { it.code == "license" && it.level == Check.Level.NOTE })
+        assertTrue(empty.findings.any { it.code == "cover_twice" })
+    }
+
+    @Test
+    fun unpackWritesMisspeltPicturesOutToBeRenamed() {
+        val zip = File(tmp.root, "dots.zip")
+        ZipOutputStream(zip.outputStream()).use { z ->
+            for ((n, bytes) in listOf(LibraryZip.INFO to """{"format":2,"name":"T"}""".toByteArray(), "com.a/monochrome.png" to shape(),
+                    ".iconbak.png" to opaque(), ".DS_Store" to ByteArray(4))) {
+                z.putNextEntry(ZipEntry(n)); z.write(bytes); z.closeEntry()
+            }
+        }
+        val dest = File(tmp.root, "dots")
+        assertEquals(0, cli(ByteArrayOutputStream(), "unpack", zip.path, "-o", dest.path))
+        assertTrue(File(dest, ".iconbak.png").isFile)
+        assertFalse(File(dest, ".DS_Store").exists())
     }
 
     @Test

@@ -75,6 +75,8 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     /** What a reader keeps of the library in all: icons with what aliases add, bytes of pictures (§6). */
     private fun totals() {
         val own = monoByApp.values.sumOf { it.size } + colorByApp.values.sumOf { it.size } + extraIcons + extraColorIcons
+        if (own + aliasAdded == 0L)
+            error("no_icons", null, "no Monet or colour icon: HomeTint and the community server refuse it", "没有莫奈图标或彩色图标：HomeTint 和社区服务器都会拒绝它")
         if (aliasAdded <= LibraryZip.MAX_ALIASED && own + aliasAdded > LibraryZip.MAX_ICONS)
             warn("icon_count", LibraryZip.INFO, "${own + aliasAdded} icons with what aliases add: HomeTint keeps ${LibraryZip.MAX_ICONS}, aliases' last, so ${own + aliasAdded - LibraryZip.MAX_ICONS} are left out",
                 "算上别名添加的共有 ${own + aliasAdded} 个图标：HomeTint 只保留 ${LibraryZip.MAX_ICONS} 个（别名的排在最后），会省去 ${own + aliasAdded - LibraryZip.MAX_ICONS} 个")
@@ -144,6 +146,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         text(json, "description", Limits.DESCRIPTION_MAX, true, lib.info.description)
         text(json, "version", Limits.VERSION_MAX, false, lib.info.version)
         text(json, "license", Limits.LICENSE_MAX, false, lib.info.license)
+        if (lib.info.license.isEmpty()) note("license", LibraryZip.INFO, "no \"license\": the community server takes no library without one", "没有 \"license\"：社区服务器不接受没有许可的图标库")
         if (lib.info.version.isNotEmpty() && Versions.compare(lib.info.version, lib.info.version) == null)
             warn("version", LibraryZip.INFO, "\"version\" doesn't start with a number: newer and older versions can't be told apart", "\"version\" 不以数字开头：无法比较新旧版本")
         if (lib.info.version.isEmpty()) note("version", LibraryZip.INFO, "no \"version\": add one (e.g. \"1.0\") so updates can be compared", "没有 \"version\"：建议加上（例如 \"1.0\"），以便比较新旧版本")
@@ -166,7 +169,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     if (Safe.languageTag(tag) == null) warn("translations", LibraryZip.INFO, "\"$tag\" is not a language code (en, ja, zh-TW…): ignored", "\"$tag\" 不是语言代码（en、ja、zh-TW 等）：会被忽略")
                     else if (v.asObject() == null) warn("translations", LibraryZip.INFO, "translation \"$tag\" must be an object with \"name\" / \"description\"", "翻译 \"$tag\" 必须是含 \"name\" / \"description\" 的对象")
                 }
-                if (o.size > Limits.LANGUAGES_MAX) warn("translations", LibraryZip.INFO, "more than ${Limits.LANGUAGES_MAX} languages: the rest are ignored", "超过 ${Limits.LANGUAGES_MAX} 种语言：多出的会被忽略")
+                if (o.count { (tag, v) -> Safe.languageTag(tag) != null && v.asObject() != null } > Limits.LANGUAGES_MAX) warn("translations", LibraryZip.INFO, "more than ${Limits.LANGUAGES_MAX} languages: the rest are ignored", "超过 ${Limits.LANGUAGES_MAX} 种语言：多出的会被忽略")
             }
         }
         val aliases = json["aliases"]
@@ -183,7 +186,8 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                         key == value -> warn("alias", LibraryZip.INFO, "alias \"$k\" names itself: ignored", "别名 \"$k\" 指向自己：会被忽略")
                     }
                 }
-                if (o.size > LibraryZip.MAX_ALIASES) warn("aliases", LibraryZip.INFO, "more than ${LibraryZip.MAX_ALIASES} aliases: the rest are ignored", "别名超过 ${LibraryZip.MAX_ALIASES} 条：多出的会被忽略")
+                if (o.count { (k, v) -> Safe.target(k).let { it != null && it != Safe.target(v as? String) } && Safe.target(v as? String) != null } > LibraryZip.MAX_ALIASES)
+                    warn("aliases", LibraryZip.INFO, "more than ${LibraryZip.MAX_ALIASES} aliases: the rest are ignored", "别名超过 ${LibraryZip.MAX_ALIASES} 条：多出的会被忽略")
             }
         }
         val fallback = json["fallback"]
@@ -247,7 +251,10 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
             if (pixels?.bitDepth16 == true) note("png16", img.path, "16 bits per channel: readers use 8 (`pack` converts it)", "每通道 16 位：读取时按 8 位处理（`pack` 会转换）")
             if (img.kind.extra) extraKeys += item to Pictures.sha256(bytes)
             when (img.kind) {
-                LibraryZip.Kind.COVER -> cover = true
+                LibraryZip.Kind.COVER -> {
+                    if (cover) warn("cover_twice", img.path, "a second cover: HomeTint and the community server show the first", "第二张封面：HomeTint 和社区服务器只显示第一张")
+                    cover = true
+                }
                 LibraryZip.Kind.MONO -> {
                     if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint centres it on a square as wide as its longer side, so it no longer matches the 108 dp canvas", "${w}×$h 不是正方形：HomeTint 会把它居中放到边长等于长边的正方形上，图形就不再对应 108 dp 画布")
                     else if (w > Pictures.MONO_MAX) { oversized++; note("mono_size", img.path, "${w} px: HomeTint keeps ${Pictures.MONO_MAX} px (`pack` scales it ahead, for a smaller zip)", "${w} px：HomeTint 保存为 ${Pictures.MONO_MAX} px（`pack` 会提前缩小，压缩包更小）") }

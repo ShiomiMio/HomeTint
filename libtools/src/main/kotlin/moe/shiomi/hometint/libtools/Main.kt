@@ -9,6 +9,8 @@ import java.util.concurrent.ExecutionException
 import kotlin.system.exitProcess
 import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.Limits
+import moe.shiomi.hometint.format.Versions
 
 fun main(args: Array<String>) {
     exitProcess(Cli(System.out, System.err).run(args))
@@ -66,6 +68,10 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             failed(e.cause ?: e)
         } catch (e: Exception) {
             failed(e)
+        } catch (_: OutOfMemoryError) {
+            err.println(t("Error: out of memory. Give Java more (java -Xmx4g -jar …), or check the input with `$TOOL check`.",
+                "错误：内存不足。请给 Java 更多内存（java -Xmx4g -jar …），或先用 `$TOOL check` 检查输入。"))
+            1
         }
     }
 
@@ -240,9 +246,10 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if ("--help" in a.flags) { out.print(help("pack")); return 0 }
         val src = one(a, t("folder or zip", "文件夹或 zip"))
         val lib = Library.open(src)
-        // Errors that make the input unreadable stop it (the size of the input zip doesn't matter: the result is new).
+        // Errors that make the input unreadable stop it (its size, and its pictures' size, don't: the result is new and
+        // checked again).
         val pre = Check(lib, decodeImages = false).run()
-        val blocking = pre.findings.filter { it.level == Check.Level.ERROR && it.code !in setOf("zip_size", "too_many") }
+        val blocking = pre.findings.filter { it.level == Check.Level.ERROR && it.code !in Upgrade.PACK_FIXES }
         if (blocking.isNotEmpty()) {
             printFindings(blocking, true, true)
             err.println(t("Nothing written: fix these first (`$TOOL check` shows everything).", "没有写入任何文件：请先修正这些问题（`$TOOL check` 会列出全部）。"))
@@ -288,6 +295,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (r.resized > 0) counts += t("${n(r.resized, "image")} scaled down", "${r.resized} 张图片已缩小")
         if (r.moved > 0) counts += t("${n(r.moved, "file")} moved into package folders", "${r.moved} 个文件移入了包名文件夹")
         if (r.webp > 0) counts += t("${n(r.webp, "WebP image")} kept as they are", "${r.webp} 张 WebP 图片保持原样")
+        if (r.sideFiles > 0) counts += t("${n(r.sideFiles, "README or licence file")} kept", "保留了 ${r.sideFiles} 个说明或许可文件")
         out.println("  " + counts.joinToString(" · "))
         out.println("  " + t("Checked: read back as HomeTint reads it, every app gets its icons, none missing or extra.", "已核对：按 HomeTint 的方式重新读取，每个应用都得到了对应的图标，没有遗漏或多出。"))
         if (r.skipped.isNotEmpty()) {
@@ -296,6 +304,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             for ((path, why) in shown) out.println("  $path: $why")
             if (shown.size < r.skipped.size) out.println("  " + t("… and ${r.skipped.size - shown.size} more (--all lists every one)", "……还有 ${r.skipped.size - shown.size} 个（加 --all 全部列出）"))
         }
+        if (!clean(dest)) return 1
         if (r.legacyIcons > 0) out.println(t(
             "Note: there is no ${INFO}, so ${n(r.legacyIcons, "file")} named <package>/icon.png were read as Monet icons (System redraw's layout) and now sit in icons/. If they are colour icons, run `$TOOL init` on the folder and pack again.",
             "注意：没有 ${INFO}，所以 ${r.legacyIcons} 个名为 <包名>/icon.png 的文件按 System redraw 布局当作莫奈图标处理，现在放在 icons/ 中。如果它们是彩色图标，请先对文件夹运行 `$TOOL init`，再重新打包。",
@@ -364,18 +373,27 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if ("--help" in a.flags) { out.print(help("from-theme")); return 0 }
         val theme = one(a, t("theme file", "主题文件"))
         if (!theme.isFile) throw UserError(t("${theme.path} is not a file", "${theme.path} 不是文件"))
-        val dest = a.values["-o"]?.let(::File) ?: File(theme.parentFile, theme.nameWithoutExtension + ".zip")
+        val dest = a.values["-o"]?.let(::File) ?: File(theme.absoluteFile.parentFile, theme.nameWithoutExtension + ".zip")
+        if (dest.canonicalFile == theme.canonicalFile) throw UserError(t("The output can't replace the theme: choose another name with -o", "输出不能覆盖主题文件：请用 -o 指定另一个文件名"))
         if (dest.exists() && "--force" !in a.flags) throw UserError(t("${dest.path} exists (--force replaces it)", "${dest.path} 已存在（加 --force 覆盖）"))
         val tmp = File.createTempFile("hometint-theme", ".zip", dest.absoluteFile.parentFile)
         val converted = try {
             val c = java.util.zip.ZipFile(theme).use { z ->
                 if (!moe.shiomi.hometint.format.HwtTheme.isTheme(z)) throw UserError(t("${theme.path} is not a Huawei/Honor theme", "${theme.path} 不是华为/荣耀主题"))
-                tmp.outputStream().use { o -> moe.shiomi.hometint.format.HwtTheme.toLibrary(z, o, MAX_THEME_BYTES, { null }, ThemePictures) }
+                // (Huawei's and Honor's Phone icon, named by its entry point only: Android's Contacts package's, as
+                // those phones have it.)
+                tmp.outputStream().use { o ->
+                    moe.shiomi.hometint.format.HwtTheme.toLibrary(z, o, MAX_THEME_BYTES, { stem ->
+                        if (stem == moe.shiomi.hometint.format.SystemApps.DIALER_CLASS) "com.android.contacts/$stem" else null
+                    }, ThemePictures)
+                }
             }
             java.nio.file.Files.move(tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             c
         } catch (e: moe.shiomi.hometint.format.HwtTheme.TooLargeException) {
             throw UserError(t("The theme is too large to read", "主题太大，无法读取"))
+        } catch (e: moe.shiomi.hometint.format.Safe.UnsafeZipException) {
+            throw UserError(t("${theme.path} has entries outside the archive: HomeTint refuses it", "${theme.path} 有指向压缩包以外的条目：HomeTint 会拒绝它"))
         } catch (e: java.util.zip.ZipException) {
             throw UserError(t("${theme.path} can't be read as a zip", "${theme.path} 无法作为 zip 读取"))
         } finally {
@@ -402,6 +420,12 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (dest.canonicalFile == lib.source.canonicalFile) throw UserError(t("The output can't replace the input: choose another name with -o", "输出不能覆盖输入：请用 -o 指定另一个文件名"))
         if (dest.exists() && "--force" !in a.flags) throw UserError(t("$dest exists (use --force to replace it)", "$dest 已存在（加 --force 覆盖）"))
         if (a.values["--version"] != null && "--keep-version" in a.flags) throw UsageError(t("--version and --keep-version can't go together", "--version 和 --keep-version 不能同时使用"))
+        a.values["--version"]?.let { v ->
+            val old = if (lib.infoBytes == null) "" else lib.info.version
+            if (v.isBlank() || v.length > Limits.VERSION_MAX) throw UserError(t("--version takes 1 to ${Limits.VERSION_MAX} characters", "--version 须为 1 到 ${Limits.VERSION_MAX} 个字符"))
+            if (old.isNotEmpty() && Versions.compare(v, old)?.let { it > 0 } == false)
+                throw UserError(t("--version $v is not newer than $old: HomeTint wouldn't offer it as an update", "--version $v 不比 $old 新：HomeTint 不会把它当作更新"))
+        }
         out.println(t("Upgrading ${lib.source.path}…", "正在升级 ${lib.source.path}……"))
         val work = java.nio.file.Files.createTempDirectory("hometint-upgrade").toFile()
         val r = try {
@@ -417,8 +441,18 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (r.copied.isNotEmpty()) out.println("  " + t("Other phones' system apps: ${n(r.copied.size, "package")} added, as aliases", "其他手机的系统应用：新增 ${r.copied.size} 个包名（写成别名）"))
         out.println("  " + t("Apps: ${r.appsBefore} → ${r.appsAfter}, none left out", "应用：${r.appsBefore} → ${r.appsAfter}，没有遗漏") +
             "  ·  " + t("Size: ${size(r.pack.inputBytes)} → ${size(r.pack.outputBytes)}", "大小：${size(r.pack.inputBytes)} → ${size(r.pack.outputBytes)}"))
+        if (!clean(dest)) return 1
         out.println(t("Publish it as a new version of the library (same id).", "请把它作为这个图标库的新版本发布（id 不变）。"))
         return 0
+    }
+
+    /** Whether the zip [dest] that was written has no errors left; says them when it has. */
+    private fun clean(dest: File): Boolean {
+        val errors = Library.open(dest).use { Check(it, decodeImages = false).run() }.findings.filter { it.level == Check.Level.ERROR }
+        if (errors.isEmpty()) return true
+        printFindings(errors, true, true)
+        err.println(t("The zip was written, but HomeTint would still refuse it: fix these and pack again.", "压缩包已写入，但 HomeTint 仍会拒绝它：请修正这些问题后重新打包。"))
+        return false
     }
 
     // ---- preview ----
@@ -429,8 +463,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         Library.open(src).use { lib ->
             val dest = a.values["-o"] ?: a.values["--out"]
             val file = if (dest != null) File(dest) else {
-                val s = src
-                File(s.absoluteFile.parentFile ?: File("."), (if (lib.isZip) s.nameWithoutExtension else s.name) + "-preview.html")
+                val s = src.canonicalFile
+                File(s.parentFile ?: File("."), (if (lib.isZip) s.nameWithoutExtension else s.name) + "-preview.html")
             }
             if (file.exists() && "--force" !in a.flags) throw UserError(t("${file.path} exists (--force replaces it)", "${file.path} 已存在（--force 可覆盖）"))
             val c = Check(lib).run()

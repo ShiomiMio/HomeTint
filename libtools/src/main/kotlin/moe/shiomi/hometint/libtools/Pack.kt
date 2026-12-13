@@ -54,7 +54,12 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         val aliasExtras: Int = 0,
         /** Packages whose entry points were left out: the library has no icon for them. */
         val entryPointsDropped: Int = 0,
+        /** READMEs, licences and the like kept beside the library (at most [MAX_SIDE_BYTES] each). */
+        val sideFiles: Int = 0,
     )
+
+    /** Most bytes of a README, licence or notice `pack` keeps. */
+    private val MAX_SIDE_BYTES = 1L shl 20
 
     private class Out(val path: String, val kind: LibraryZip.Kind, val bytes: ByteArray) {
         val key = Pictures.sha256(bytes)
@@ -157,12 +162,16 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         }?.takeIf { !it.isEmpty }
 
         val info = infoJson(existing + added)
+        // READMEs, licences, notices (§2: files readers leave alone): kept as they were, a licence's attribution with it.
+        val side = lib.ignored.filter { it.side }.mapNotNull { i ->
+            lib.entries.firstOrNull { it.name == lib.base + i.path }?.takeIf { it.size in 0..MAX_SIDE_BYTES }?.let { i.path to it.read() }
+        }
         if (o.out.exists() && !o.force) throw UserError(Msg.t("${o.out} exists (use --force to replace it)", "${o.out} 已存在（加 --force 覆盖）"))
         o.out.absoluteFile.parentFile?.mkdirs()
         val tmp = File(o.out.absolutePath + ".part")
         // (Checked before it takes FILE's place: a file --force would replace stays as it was when the check fails.)
         try {
-            write(tmp, info, written, entryPoints, packData)
+            write(tmp, info, written, entryPoints, packData, side)
             verify(tmp, placed, packDataIn ?: LibraryZip.PackData())
         } catch (e: Exception) {
             tmp.delete()
@@ -177,10 +186,11 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         }
         val inputBytes = if (lib.isZip) lib.source.length() else lib.entries.sumOf { it.size }
         return Result(inputBytes, o.out.length(), written.size, added.size, reshaped, resized, webp, moved, legacyIcons, skipped,
-            aliasExtras, entryPointsAll.size - (entryPoints?.size ?: 0))
+            aliasExtras, entryPointsAll.size - (entryPoints?.size ?: 0), side.size)
     }
 
-    private fun write(tmp: File, info: ByteArray, written: List<Out>, entryPoints: Map<String, List<String>>?, packData: LibraryZip.PackData?) {
+    private fun write(tmp: File, info: ByteArray, written: List<Out>, entryPoints: Map<String, List<String>>?, packData: LibraryZip.PackData?,
+                      side: List<Pair<String, ByteArray>>) {
         ZipOutputStream(BufferedOutputStream(tmp.outputStream())).use { z ->
             z.setLevel(Deflater.BEST_COMPRESSION)
             z.putNextEntry(ZipEntry(LibraryZip.INFO))
@@ -194,6 +204,11 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             if (packData != null) {
                 z.putNextEntry(ZipEntry(LibraryZip.PACK_DATA))
                 z.write(LibraryZip.packDataJson(packData).toByteArray())
+                z.closeEntry()
+            }
+            for ((path, bytes) in side) {
+                z.putNextEntry(ZipEntry(path))
+                z.write(bytes)
                 z.closeEntry()
             }
             // (A PNG deflated again gains nothing: stored as it is.)
@@ -297,7 +312,8 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         val ordered = LinkedHashMap<String, Any?>()
         ordered["format"] = m.remove("format")
         ordered.putAll(m)
-        if (aliases.isNotEmpty()) ordered["aliases"] = java.util.TreeMap(aliases) else ordered.remove("aliases")
+        // (The aliases written before in their order, then the new ones: where a limit applies, readers keep the first.)
+        if (aliases.isNotEmpty()) ordered["aliases"] = LinkedHashMap(aliases) else ordered.remove("aliases")
         return Json.write(ordered).toByteArray()
     }
 

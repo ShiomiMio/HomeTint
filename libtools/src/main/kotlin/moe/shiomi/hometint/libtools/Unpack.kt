@@ -19,6 +19,10 @@ object Unpack {
     /** [clocksLeft]: aliases' clocks not written out, the pack data file naming at most [LibraryZip.MAX_CLOCKS]. */
     class Result(val files: Int, val expanded: Int, val clocksLeft: Int = 0)
 
+    /** Most bytes of one file unpacked, and of all of them (as the community server takes a library zip). */
+    private const val MAX_FILE_BYTES = 64L shl 20
+    private const val MAX_TOTAL_BYTES = 512L shl 20
+
     fun run(lib: Library, dest: File, expandAliases: Boolean, force: Boolean): Result {
         if (!lib.isZip) throw UserError(Msg.t("unpack takes a zip", "unpack 需要一个 zip 文件"))
         if (lib.escaping.isNotEmpty() || lib.duplicates.isNotEmpty())
@@ -51,7 +55,10 @@ object Unpack {
             }
         }
         var files = 0
+        var total = 0L
         val info = lib.infoJson?.let { LinkedHashMap(it) }
+        // (What `check` names as misspelt pictures (".iconback.png"…) comes out too, to be renamed; system litter doesn't.)
+        val hidden = lib.ignored.filter { it.hidden }.mapTo(HashSet()) { it.path }
         // Every file of the library from its top (images, and READMEs or licences kept beside them), not system litter.
         for (e in lib.entries) {
             if (!e.name.startsWith(lib.base) || e.name == lib.base + LibraryZip.INFO) continue
@@ -59,7 +66,11 @@ object Unpack {
             val file = path.substringAfterLast('/')
             // (An icon pack's calendars and fallback, and colour icons to pick by hand, start with "." too, §2.4, §2.6: kept.)
             val extra = LibraryZip.kind(path, lib.described) != null
-            if (path.contains("__MACOSX") || (file.startsWith(".") && !extra)) continue
+            if (path.contains("__MACOSX") || (file.startsWith(".") && !extra && (path in hidden || file.startsWith("._")))) continue
+            // (Sizes as the zip says them, which reading holds it to: nothing larger than a reader takes is unpacked.)
+            if (e.size !in 0..MAX_FILE_BYTES) throw UserError(Msg.t("$path unpacks to more than ${MAX_FILE_BYTES shr 20} MB: not a library's file", "$path 解压后超过 ${MAX_FILE_BYTES shr 20} MB：不是图标库的文件"))
+            total += e.size
+            if (total > MAX_TOTAL_BYTES) throw UserError(Msg.t("The zip unpacks to more than ${MAX_TOTAL_BYTES shr 20} MB: not a library", "压缩包解压后超过 ${MAX_TOTAL_BYTES shr 20} MB：不是图标库"))
             write(path, e.read())
             files++
         }

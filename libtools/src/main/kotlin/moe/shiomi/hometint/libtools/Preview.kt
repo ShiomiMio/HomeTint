@@ -95,7 +95,7 @@ object Preview {
                 "<span class=\"sw\" style=\"background:${hex(c.lightBg)};color:${hex(c.lightFg)}\">●</span>$label</label>"
         }.joinToString("")
         val first = colors(SEEDS[0])
-        val title = esc(info.name?.takeIf { it.isNotBlank() } ?: lib.source.name)
+        val title = esc(info.name?.takeIf { it.isNotBlank() } ?: lib.source.canonicalFile.name)
         val html = """<!DOCTYPE html>
 <html lang="${if (Msg.zh) "zh" else "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>$title</title>

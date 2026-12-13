@@ -36,19 +36,27 @@ object Upgrade {
         val pack: Pack.Result,
     )
 
-    /** [version] one later: its last number raised ("1.2" → "1.3", "2.0.9" → "2.0.10", "1.9-beta" → "1.10-beta"); "1.1" when empty. */
+    /** Errors of the input `pack` (and so `upgrade`) can fix: the zip's size, its pictures' size, too many pictures. */
+    val PACK_FIXES = setOf("zip_size", "too_many", "picture_bytes")
+
+    /**
+     * [version] one later: its last number raised ("1.2" → "1.3", "2.0.9" → "2.0.10", "1.9-beta" → "1.10-beta"); "1.1"
+     * when empty. One HomeTint would not take as newer ("1.0-beta9" → "1.0-beta10": the text after the numbers is
+     * compared as text) is Versions.next's ("1.1").
+     */
     fun bump(version: String): String {
         val v = version.trim()
         val m = Regex("^(.*?)(\\d+)(\\D*)$").find(v) ?: return if (v.isEmpty()) "1.1" else "$v.1"
         val (head, digits, tail) = m.destructured
-        return head + (digits.toBigInteger() + java.math.BigInteger.ONE).toString() + tail
+        val b = head + (digits.toBigInteger() + java.math.BigInteger.ONE).toString() + tail
+        return if (moe.shiomi.hometint.format.Versions.compare(b, v)?.let { it <= 0 } == true) moe.shiomi.hometint.format.Versions.next(v) else b
     }
 
     fun run(src: File, o: Options, work: File): Result = Library.open(src).use { lib0 -> run(lib0, o, work) }
 
     private fun run(lib0: Library, o: Options, work: File): Result {
         val pre = Check(lib0, decodeImages = false).run()
-        val blocking = pre.findings.filter { it.level == Check.Level.ERROR && it.code !in setOf("zip_size", "too_many") }
+        val blocking = pre.findings.filter { it.level == Check.Level.ERROR && it.code !in PACK_FIXES }
         if (blocking.isNotEmpty()) throw UserError(Msg.t(
             "The library has errors to fix first (`${Cli.TOOL} check` lists them): " + blocking.first().message,
             "图标库有需要先修正的错误（`${Cli.TOOL} check` 会列出）：" + blocking.first().message,
