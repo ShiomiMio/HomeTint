@@ -51,8 +51,20 @@ object AppUpdates {
     /** The APK isn't this app, or not a newer version of it. */
     private class NotAnUpdateException : IOException("not an update of this app")
 
-    /** Whether this build checks for updates at all (a build for a store sets hometint.selfUpdate=false). */
-    val available get() = BuildConfig.SELF_UPDATE && repo != null
+    /**
+     * Whether this build checks for updates at all: not a build for a store (hometint.selfUpdate=false), nor one an app
+     * store installed (F-Droid's apps, Obtainium and the like bring its updates; the APK is the same as GitHub's).
+     */
+    val available get() = BuildConfig.SELF_UPDATE && repo != null && !byStore
+
+    /** Whether one of [STORES] installed this app (read in [load]). */
+    private var byStore = false
+
+    /** Apps that install HomeTint and keep it up to date themselves. */
+    private val STORES = setOf(
+        "org.fdroid.fdroid", "org.fdroid.basic", "com.looker.droidify", "com.machiav3lli.fdroid", "eu.bubu1.fdroidclassic",
+        "dev.imranr.obtainium", "app.accrescent.client", "com.android.vending",
+    )
 
     private val repo get() = Contributors.repoPath(BuildConfig.REPO_URL)
 
@@ -107,13 +119,14 @@ object AppUpdates {
     private fun p(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun load(ctx: Context) {
+        byStore = runCatching { ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName in STORES }.getOrDefault(false)
         val p = p(ctx)
         auto = p.getBoolean("auto", true)
         test = p.getBoolean("test", false)
         checked = p.getLong("checked", 0)
         last = Result.entries.firstOrNull { it.name == p.getString("last", null) }
         // (Installed meanwhile, or the test versions no longer wanted: not shown any more.)
-        found = p.getString("found", null)?.let(::decode)?.takeIf { newer(it.version) && (test || !it.test) }
+        found = p.getString("found", null)?.let(::decode)?.takeIf { available && newer(it.version) && (test || !it.test) }
     }
 
     fun setAuto(ctx: Context, on: Boolean) {

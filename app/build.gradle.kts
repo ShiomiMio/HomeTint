@@ -95,8 +95,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // (Without the release key: unsigned, as F-Droid builds it before it puts the published APK's signature on it.)
             val release = signingConfigs.getByName("release")
-            signingConfig = if (release.storeFile != null) release else signingConfigs.getByName("debug")
+            signingConfig = if (release.storeFile != null) release else null
         }
     }
 
@@ -232,7 +233,8 @@ abstract class IconPackProjectZip : DefaultTask() {
                 check(f.isFile) { "missing: $f" }
                 var bytes = f.readBytes()
                 if (name.endsWith(".in")) bytes = bytes.toString(Charsets.UTF_8).replace("@AGP@", agp.get()).replace("@KOTLIN@", kotlin.get()).toByteArray()
-                z.putNextEntry(ZipEntry(name).apply { time = 315532800000L })
+                // (1980-01-01 00:00 as the zip writes it whatever the build machine's time zone: builds anywhere give the same bytes.)
+                z.putNextEntry(ZipEntry(name).apply { timeLocal = java.time.LocalDateTime.of(1980, 1, 1, 0, 0) })
                 z.write(bytes)
                 z.closeEntry()
             }
