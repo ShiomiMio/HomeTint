@@ -58,6 +58,24 @@ class ThemeZipWriterTest {
         }
     }
 
+    /** A group (a clock's dial and hands) is said to fit only when all of it does, as it would be written at most. */
+    @Test
+    fun aGroupFitsWhole() {
+        val piece = ByteArray(1000).also { Random(3).nextBytes(it) }
+        ThemeZipWriter(ByteArrayOutputStream()).use { z ->
+            z.byteLimit = 3500
+            assertTrue(z.fits(listOf("c/dial.png" to piece, "c/hour.png" to piece)))
+            assertFalse(z.fits(listOf("c/dial.png" to piece, "c/hour.png" to piece, "c/minute.png" to piece, "c/second.png" to piece)))
+            assertTrue(z.put("a.png", piece))
+            assertFalse(z.fits(listOf("a.png" to byteArrayOf(1))))
+            assertFalse(z.fits(listOf("x.png" to byteArrayOf(1), "x.png" to byteArrayOf(1))))
+            z.limit = 3
+            // (The folder counts: three entries more.)
+            assertFalse(z.fits(listOf("d/one.png" to byteArrayOf(1), "d/two.png" to byteArrayOf(1))))
+            assertTrue(z.fits(listOf("one.png" to byteArrayOf(1), "two.png" to byteArrayOf(1))))
+        }
+    }
+
     @Test
     fun entriesAreReadBackWithTheirHeaders() {
         val big = ByteArray(9 shl 20).also { Random(1).nextBytes(it) }

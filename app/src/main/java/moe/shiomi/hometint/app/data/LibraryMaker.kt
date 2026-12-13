@@ -486,14 +486,20 @@ object LibraryMaker {
     /**
      * Library entry [lib] with what [i] (the library a pack held) says that [given] (the info the conversion was given)
      * leaves empty or can't say: designer, translations, the shape of its colour icons, its own id (unless a library here
-     * has it: that one is the library, this one a copy).
+     * has it: that one is the library, this one a copy). A name or description that is the library's own in one of its
+     * languages (the pack shows it in the phone's) is its own main one again, and the pack's version its own.
      */
     private fun withInfo(lib: LibraryRef, i: LibraryInfo, given: NewLibrary): LibraryRef {
         val m = Libraries.Meta.of(i)
         val id = m.id?.takeIf { given.libId == null && Store.config.libraries.none { l -> l.libId == it } }
+        val names = setOfNotNull(m.name) + m.translations.values.mapNotNull { it.name }
+        val descriptions = setOf(m.description) + m.translations.values.mapNotNull { it.description }
         return lib.copy(
-            author = lib.author.ifEmpty { m.author }, description = lib.description.ifEmpty { m.description },
-            version = lib.version.ifEmpty { m.version }, license = lib.license.ifEmpty { m.license }, homepage = lib.homepage ?: m.homepage,
+            name = m.name?.takeIf { it.isNotBlank() && lib.name in names } ?: lib.name,
+            author = lib.author.ifEmpty { m.author },
+            description = if (lib.description.isEmpty() || lib.description in descriptions) m.description.ifEmpty { lib.description } else lib.description,
+            version = if (m.version.isNotEmpty() && (lib.version.isEmpty() || lib.version == given.version)) m.version else lib.version,
+            license = lib.license.ifEmpty { m.license }, homepage = lib.homepage ?: m.homepage,
             shape = if (lib.shape == ColorShape.KEEP) m.shape else lib.shape, designer = lib.designer.ifEmpty { m.designer },
             translations = lib.translations.ifEmpty { m.translations }, libId = id ?: lib.libId,
         )

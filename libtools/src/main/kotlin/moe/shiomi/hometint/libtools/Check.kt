@@ -109,7 +109,8 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         for (n in lib.duplicates) error("duplicate", n, "this name is in the zip twice: HomeTint refuses the whole zip", "压缩包中有两个同名条目：HomeTint 会拒绝整个压缩包")
         if (lib.isZip && lib.source.length() > 256L shl 20) error("zip_size", null, "larger than 256 MB: HomeTint refuses it", "超过 256 MB：HomeTint 会拒绝导入")
         if (lib.base.isNotEmpty()) note("top_folder", lib.base, "everything is in one folder: HomeTint reads it as the top (fine)", "所有文件都在同一个文件夹中：HomeTint 会把它当作根目录（没问题）")
-        if (lib.overLimit > 0) error("too_many", null, "${lib.overLimit} images past the limit of ${LibraryZip.MAX_ENTRIES}: they are not read", "超出 ${LibraryZip.MAX_ENTRIES} 张图片上限的 ${lib.overLimit} 张不会被读取")
+        if (lib.overLimit > 0) error("too_many", null, "${lib.overLimit} images past the limits (${LibraryZip.MAX_ENTRIES} icons, ${LibraryZip.MAX_EXTRA_ENTRIES} other pictures): they are not read",
+            "超出上限（${LibraryZip.MAX_ENTRIES} 个图标、${LibraryZip.MAX_EXTRA_ENTRIES} 张其他图片）的 ${lib.overLimit} 张图片不会被读取")
         val hidden = lib.ignored.count { it.hidden }
         val harmless = lib.ignored.filter { it.harmless }
         for (i in lib.ignored) if (!i.hidden && !i.harmless) warn("ignored", i.path, "left out: ${i.why}", "不会被读取：${i.why}")

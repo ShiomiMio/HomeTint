@@ -154,7 +154,13 @@ object LibraryZip {
     const val MIN_FALLBACK_SCALE = 0.01f
     const val MAX_FALLBACK_SCALE = 2f
     const val FORMAT = 2
+    /** Icons and the cover a reader reads of a zip (§6); past them, not read. */
     const val MAX_ENTRIES = 20_000
+    /**
+     * Other pictures (Kind.extra: layers, calendar days, clocks, fallback, calendar backgrounds, dynamic pictures) a
+     * reader reads beside them: counted apart, so a library with many layered icons keeps them all (two layers each).
+     */
+    const val MAX_EXTRA_ENTRIES = 2 * MAX_ENTRIES
     const val MAX_ENTRY_BYTES = 2 shl 20
     /** The info file: room for an alias for every image (HomeTint writes one for each app sharing another's icons). */
     const val MAX_INFO_BYTES = 1 shl 20
@@ -268,12 +274,13 @@ object LibraryZip {
             ?.let { e -> zip.getInputStream(e).use { readLimited(it, MAX_PACK_DATA_BYTES) } }?.let(::packData) ?: PackData()
         val items = ArrayList<Item>()
         var images = 0
+        var extras = 0
         for ((name, e) in entries) {
             if (e.isDirectory) continue
             // Classified by its path with "/" (zips made on Windows may use "\\"); read later by its own name.
             val path = Safe.zipPath(name.removePrefix(base)) ?: continue
             val kind = kind(path, described) ?: continue
-            if (++images > MAX_ENTRIES) break
+            if (if (kind.extra) ++extras > MAX_EXTRA_ENTRIES else ++images > MAX_ENTRIES) continue
             if (e.size > MAX_ENTRY_BYTES || !usable(e)) continue
             items += Item(e.name, path, kind)
         }

@@ -137,6 +137,12 @@ class ThemeCorpusTest {
                     problems += "$name/$phone: toLibrary threw $e"; continue
                 }
                 val c = Check(Library.open(lib)).run()
+                // (A theme with no icons module: no library, as `from-theme` and the app say.)
+                if (module.isEmpty() && converted.icons == 0) {
+                    if (c.findings.none { it.code == "no_icons" }) problems += "$name/$phone: no icons, but no no_icons error"
+                    report.append("  $phone: no icons\n")
+                    continue
+                }
                 val codes = c.findings.filter { it.level != Check.Level.NOTE }.groupingBy { "${it.level}:${it.code}" }.eachCount()
                 report.append("  $phone: icons ${converted.icons} skipped ${converted.skipped}; colour apps ${c.colorByApp.size}, layered ${c.layered}, " +
                     "clocks ${c.clocks}, calendars ${c.dateBackgrounds}, dynamic apps ${c.dynamicApps}, fallback ${c.fallbackPictures}; " +

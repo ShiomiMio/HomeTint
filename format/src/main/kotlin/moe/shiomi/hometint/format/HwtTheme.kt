@@ -315,21 +315,22 @@ object HwtTheme {
     /**
      * The app the icon named [stem] is for: [installed] says it first (an installed package, or the target of an
      * installed activity of that class name). Otherwise a package of an app that is not here, unless the name is one of
-     * an activity: one ending in "Activity", or one whose last part is a class's (a capital first) that adds parts to
-     * another icon's name in the theme ([stems]), as "com.android.stk.StkLauncherActivity2" does to "com.android.stk".
-     * Null for those. A last part in lower case is a package's, as "com.zhiliaoapp.musically.go" beside
-     * "com.zhiliaoapp.musically".
+     * an activity, its last part a class's (a capital first): one that adds parts to another icon's name in the theme
+     * ([stems]) is that package's entry point, as "com.android.stk.StkLauncherActivity2" of "com.android.stk" (the
+     * longest such name); another ending in "Activity" is null (no package can be told). A last part in lower case is a
+     * package's, as "com.zhiliaoapp.musically.go" beside "com.zhiliaoapp.musically".
      */
     fun target(stem: String, stems: Set<String>, installed: (String) -> String?): String? {
         installed(stem)?.let { return Safe.target(it) }
         val last = stem.substringAfterLast('.')
-        if (last.endsWith("Activity")) return null
         if (!last.first().isUpperCase()) return Safe.target(stem)?.takeIf { '/' !in it }
         var dot = stem.lastIndexOf('.')
         while (dot > 0) {
-            if (stem.substring(0, dot) in stems) return null
+            val pkg = stem.substring(0, dot)
+            if (pkg in stems) return Safe.target("$pkg/$stem")
             dot = stem.lastIndexOf('.', dot - 1)
         }
+        if (last.endsWith("Activity")) return null
         return Safe.target(stem)?.takeIf { '/' !in it }
     }
 
@@ -808,14 +809,29 @@ object HwtTheme {
      * Every entry with its sizes in its header (ThemeZipWriter). The module is made in a temporary file: no icon is
      * held once it is put.
      */
-    fun write(out: OutputStream, description: Description, icons: ((String, ByteArray) -> Boolean) -> Unit, calendarText: LibraryZip.CalendarText?,
+    /**
+     * How [write] and [rewrite] are given the icons module's entries: one at a time (false: not written), or [all] of a
+     * group that is of use only whole (a clock's dial and hands, an icon's two layers), or none of it.
+     */
+    abstract class Put : (String, ByteArray) -> Boolean {
+        protected abstract fun fits(files: List<Pair<String, ByteArray>>): Boolean
+
+        fun all(files: List<Pair<String, ByteArray>>): Boolean = fits(files) && files.all { (n, b) -> invoke(n, b) }
+    }
+
+    private fun put(fits: (List<Pair<String, ByteArray>>) -> Boolean, put: (String, ByteArray) -> Boolean) = object : Put() {
+        override fun fits(files: List<Pair<String, ByteArray>>) = fits(files)
+        override fun invoke(name: String, png: ByteArray) = put(name, png)
+    }
+
+    fun write(out: OutputStream, description: Description, icons: (Put) -> Unit, calendarText: LibraryZip.CalendarText?,
               picture: (String) -> ByteArray?) {
         val module = File.createTempFile("hwt-icons", ".zip")
         try {
             ThemeZipWriter(FileOutputStream(module)).use { m ->
                 m.limit = MODULE_ENTRIES
                 m.byteLimit = MODULE_BYTES
-                icons { name, png -> m.put(name, png, java.util.zip.Deflater.DEFAULT_COMPRESSION) }
+                icons(put(m::fits) { name, png -> m.put(name, png, java.util.zip.Deflater.DEFAULT_COMPRESSION) })
             }
             ThemeZipWriter(out).use { z ->
                 for (f in FOLDERS) {
@@ -976,7 +992,7 @@ object HwtTheme {
         replaces: (String) -> Boolean = { false },
         titles: Pair<String, String>? = null,
         calendarText: LibraryZip.CalendarText? = null,
-        extra: ((String, ByteArray) -> Boolean) -> Unit,
+        extra: (Put) -> Unit,
     ): Rewritten {
         var read = 0L
         var replaced = 0
@@ -1047,7 +1063,7 @@ object HwtTheme {
                     inner.limit = MODULE_ENTRIES
                     val others = File(source.name).length() - (from?.compressedSize?.coerceAtLeast(0) ?: 0)
                     inner.byteLimit = maxOf(inner.size, if (others + inner.size <= THEME_BYTES) THEME_BYTES - others - (1L shl 20) else THEME_BYTES)
-                    extra { n, png ->
+                    extra(put({ files -> files.none { it.first.substringBeforeLast('.') in present } && inner.fits(files) }) { n, png ->
                         val stem = n.substringBeforeLast('.')
                         if (stem in present || inner.has(n)) false
                         else if (!inner.put(n, png, Deflater.DEFAULT_COMPRESSION)) false.also { refused += n }
@@ -1057,7 +1073,7 @@ object HwtTheme {
                             if (stemOf(n) != null) added++
                             true
                         }
-                    }
+                    })
                 }
             } catch (t: Throwable) {
                 f.delete()
@@ -1133,7 +1149,7 @@ object HwtTheme {
             if (module == null) {
                 // A folder gets the added icons in it; a theme without a module, a module of them.
                 if (folder) {
-                    extra { n, png ->
+                    extra(put({ files -> files.none { it.first.substringBeforeLast('.') in present } && z.fits(files.map { "$ICONS/${it.first}" to it.second }) }) { n, png ->
                         val stem = n.substringBeforeLast('.')
                         if (stem in present || z.has("$ICONS/$n")) false
                         else {
@@ -1142,7 +1158,7 @@ object HwtTheme {
                             if (stemOf(n) != null) added++
                             true
                         }
-                    }
+                    })
                 } else putModule(z, null)
             }
             putLaunchers(z)

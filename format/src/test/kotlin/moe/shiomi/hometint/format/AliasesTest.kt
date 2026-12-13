@@ -34,6 +34,19 @@ class AliasesTest {
         }
     }
 
+    /** Icons and the other pictures are counted apart (§6): layers past the 20000th picture are read. */
+    @Test
+    fun layersOfALargeLibraryAreReadBesideItsIcons() {
+        val icons = (0 until LibraryZip.MAX_ENTRIES + 3).map { "com.p$it/icon.png" }
+        val layers = (0 until 5).flatMap { listOf("com.p$it/.icon_foreground.png", "com.p$it/.icon_background.png") }
+        val f = zip("""{"format":2,"name":"Large"}""", *(icons + layers).toTypedArray())
+        ZipFile(f).use { z ->
+            val scan = LibraryZip.scan(z) { true }
+            assertEquals(LibraryZip.MAX_ENTRIES, scan.items.count { it.kind == LibraryZip.Kind.COLOR })
+            assertEquals(10, scan.items.count { it.kind == LibraryZip.Kind.LAYER })
+        }
+    }
+
     @Test
     fun manyAliasesAreAllRead() {
         val aliases = (1..5000).joinToString(",") { "\"com.example.a$it\":\"com.example.base\"" }

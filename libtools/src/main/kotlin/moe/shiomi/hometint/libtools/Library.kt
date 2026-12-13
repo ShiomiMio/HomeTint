@@ -45,7 +45,7 @@ class Library(
     val images: List<Image>,
     /** Files that are not part of the library, and why. */
     val ignored: List<Ignored>,
-    /** Images past the reader's [LibraryZip.MAX_ENTRIES] (not read at all). */
+    /** Images past the reader's [LibraryZip.MAX_ENTRIES] icons or [LibraryZip.MAX_EXTRA_ENTRIES] other pictures (not read at all). */
     val overLimit: Int,
     /** The entry points file (§2.5), if there is one. */
     val entryPoints: Entry? = null,
@@ -185,6 +185,7 @@ class Library(
             val images = ArrayList<Image>()
             val ignored = ArrayList<Ignored>()
             var count = 0
+            var extraCount = 0
             var over = 0
             for (e in entries) {
                 if (e === infoEntry || e === entryPoints || e === packData) continue
@@ -210,7 +211,7 @@ class Library(
                     }
                     continue
                 }
-                if (++count > LibraryZip.MAX_ENTRIES) {
+                if (if (kind.extra) ++extraCount > LibraryZip.MAX_EXTRA_ENTRIES else ++count > LibraryZip.MAX_ENTRIES) {
                     over++
                     continue
                 }

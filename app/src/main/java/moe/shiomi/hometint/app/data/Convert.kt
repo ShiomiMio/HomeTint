@@ -278,7 +278,10 @@ object Convert {
         return IconPacks.reading(a) {
             Store.holdingFiles {
                 val info = LibraryMaker.NewLibrary(a.name, a.author, a.description, a.version)
-                val made = LibraryMaker.createFromPack(ctx, info, LibraryMaker.Content.COLOR, LibraryMaker.PackOptions(a.pkg, whole = true),
+                // (A pack HomeTint made has its library's own Monet icons too: a theme draws those of apps with no
+                // colour icon, as from the library itself, HwtExport.chosen.)
+                val content = if (a.meta.hometint) LibraryMaker.Content.BOTH else LibraryMaker.Content.COLOR
+                val made = LibraryMaker.createFromPack(ctx, info, content, LibraryMaker.PackOptions(a.pkg, whole = true),
                     Apps.load(ctx), progress)
                 val lib = made.entry("convert", null)
                 // (A pack that names no author: HomeTint, which made the theme, as for a library's theme (HwtExport.write).)

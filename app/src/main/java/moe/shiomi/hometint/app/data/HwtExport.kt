@@ -201,10 +201,11 @@ object HwtExport {
     }
 
     /** The layers of adaptive colour icon [file] (PackExtras.layers) as EMUI 11 has them, beside its icon [stem]. */
-    private fun putLayers(extras: PackExtras?, file: String, stem: String, put: (String, ByteArray) -> Boolean) {
+    private fun putLayers(extras: PackExtras?, file: String, stem: String, put: HwtTheme.Put) {
         val l = extras?.layers?.get(file) ?: return
-        l.foreground?.let(::colorFile)?.let { val _ = put("$stem/foreground.png", it) }
-        l.background?.let(::colorFile)?.let { val _ = put("$stem/background.png", it) }
+        // (Both or neither: a launcher draws an adaptive icon of a foreground with no background on nothing.)
+        val _ = put.all(listOfNotNull(l.foreground?.let(::colorFile)?.let { "$stem/foreground.png" to it },
+            l.background?.let(::colorFile)?.let { "$stem/background.png" to it }))
     }
 
     /**
@@ -212,7 +213,7 @@ object HwtExport {
      * only of the apps [open] says (writing over a theme: those whose icons give way to the library's), the look for
      * apps without an icon only with [fallback] (writing over a theme keeps the theme's).
      */
-    private fun putExtras(ctx: Context, x: PackExtras, put: (String, ByteArray) -> Boolean, open: (String) -> Boolean = { true },
+    private fun putExtras(ctx: Context, x: PackExtras, put: HwtTheme.Put, open: (String) -> Boolean = { true },
                           fallback: Boolean = true) {
         if (fallback) x.fallback?.let { putFallback(it, put) }
         val clocks = HashSet<String>()
@@ -270,7 +271,7 @@ object HwtExport {
      * its kind. Whether it was written (not without an hour and a minute hand: Huawei's and Honor's launchers would not
      * turn it).
      */
-    private fun putClock(pkg: String, clock: PackExtras.Clock, put: (String, ByteArray) -> Boolean): Boolean {
+    private fun putClock(pkg: String, clock: PackExtras.Clock, put: HwtTheme.Put): Boolean {
         val read = clock.layers.mapNotNull { l -> Store.color(l.file)?.let { l to it } }
         val layers = read.map { (l, b) -> l.role to b }
         val hands = HANDS.mapNotNull { (role, file) -> layers.firstOrNull { it.first == role }?.let { Triple(role, file, it.second) } }
@@ -288,16 +289,16 @@ object HwtExport {
             for ((_, l) in fixed) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
             Store.png(b)
         }
-        val _ = put("$DYNAMIC/$pkg/ic_deskclock_dial.png", dial)
-        for ((role, file, b) in hands) {
+        val files = listOf("$DYNAMIC/$pkg/ic_deskclock_dial.png" to dial) + hands.map { (role, file, b) ->
             val degrees = when (role) {
                 LibraryZip.ClockRole.HOUR -> 30f * clock.hour + clock.minute / 2f
                 LibraryZip.ClockRole.MINUTE -> 6f * clock.minute
                 else -> 6f * clock.second
             }
-            val _ = put("$DYNAMIC/$pkg/$file.png", Store.png(HwtPictures.hand(HwtPictures.sized(b, side), degrees)))
+            "$DYNAMIC/$pkg/$file.png" to Store.png(HwtPictures.hand(HwtPictures.sized(b, side), degrees))
         }
-        return true
+        // (The dial and its hands, or none: a launcher turns a clock only with all of them.)
+        return put.all(files)
     }
 
     /**

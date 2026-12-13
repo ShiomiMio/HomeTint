@@ -158,12 +158,14 @@ class HwtThemeTest {
             LibraryZip.Kind.COLOR to "com.huawei.android.FMRadio",
             LibraryZip.Kind.COLOR to "com.android.stk",
             LibraryZip.Kind.COLOR to "com.android.stk/com.android.stk.StkLauncherActivity",
+            // (Not here, but an entry point of a package the theme has an icon for.)
+            LibraryZip.Kind.COLOR to "com.android.stk/com.android.stk.StkLauncherActivity2",
             // (A weather icon's picture, kept but not an icon: §2.11.)
             LibraryZip.Kind.DYNAMIC to null,
         ), targets)
-        assertEquals(4, c.icons)
-        // StkLauncherActivity2 and Dialtacts: activities of apps not here.
-        assertEquals(2, c.skipped)
+        assertEquals(5, c.icons)
+        // Dialtacts: an activity of an app not here, its package not in the theme.
+        assertEquals(1, c.skipped)
     }
 
     @Test
@@ -245,7 +247,9 @@ class HwtThemeTest {
         assertNull(HwtTheme.stemOf("com a.png"))
         val stems = setOf("com.a", "com.a.Second")
         assertEquals("com.a", HwtTheme.target("com.a", stems) { null })
-        assertNull(HwtTheme.target("com.a.Second", stems) { null })
+        // (An entry point of a package the theme has an icon for, as HomeTint writes one: that package's.)
+        assertEquals("com.a/com.a.Second", HwtTheme.target("com.a.Second", stems) { null })
+        assertEquals("com.a/com.a.ui.MainActivity", HwtTheme.target("com.a.ui.MainActivity", stems) { null })
         assertNull(HwtTheme.target("com.b.MainActivity", stems) { null })
         assertEquals("com.a/com.a.Second", HwtTheme.target("com.a.Second", stems) { "com.a/com.a.Second" })
         // A package that adds parts to another's name is still a package (TikTok Lite beside TikTok).

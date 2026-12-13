@@ -388,6 +388,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
                     }, ThemePictures)
                 }
             }
+            // (As HomeTint refuses a library without one.)
+            if (c.icons == 0) throw UserError(t("${theme.path} has no app icons: there is no library to make of it", "${theme.path} 里没有应用图标，无法生成图标库"))
             java.nio.file.Files.move(tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             c
         } catch (e: moe.shiomi.hometint.format.HwtTheme.TooLargeException) {

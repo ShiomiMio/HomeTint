@@ -126,9 +126,14 @@ internal object IconPackBuild {
             author = r.author.ifEmpty { lib.author },
             description = r.description.ifEmpty { lib.description },
             homepage = r.homepage ?: lib.homepage,
+            // (Each language a pack has text in, from the library's translation that suits it: "zh-Hant" for Taiwan and
+            // Hong Kong, "ja-JP" for Japanese; Chinese only in its own script.)
             translations = r.translations.ifEmpty {
-                lib.translations.mapNotNull { (tag, t) ->
-                    LANGUAGES.firstOrNull { it.equals(tag, ignoreCase = true) }?.let { it to IconPackExport.Text(t.name.orEmpty(), t.description.orEmpty()) }
+                LANGUAGES.mapNotNull { language ->
+                    val tag = moe.shiomi.hometint.format.Safe.pickLanguage(lib.translations.keys, java.util.Locale.forLanguageTag(language))
+                        ?.takeIf { !language.startsWith("zh") || traditional(it) == traditional(language) } ?: return@mapNotNull null
+                    val t = lib.translations.getValue(tag)
+                    language to IconPackExport.Text(t.name.orEmpty(), t.description.orEmpty())
                 }.toMap()
             },
             versionName = r.versionName ?: PackNames.version(lib.version),
@@ -411,10 +416,12 @@ internal object IconPackBuild {
         // library, or kept from the icon pack a library was converted from), so the pack covers them on other phones too.
         // (An icon for a package alone, with no entry point known, can't be named in an icon map.)
         val mapped = map.mapTo(HashSet()) { it.first }
+        // (An app here keeps what it was given above: only its entry points this phone hasn't take a library's icon.)
+        val here = apps.mapTo(HashSet()) { it.component }
         for (o in outsideIcons(c, installed, r.style, extras)) {
             val pkg = o.target.substringBefore('/')
             val components = (if ('/' in o.target) listOf(o.target.substringAfter('/')) else o.entryPoints)
-                .map { ComponentName(pkg, it) }.filter { it !in mapped }
+                .map { ComponentName(pkg, it) }.filter { it !in mapped && it !in here }
             // (A package's Monet icon with no entry point known still goes in the themed-icon map, which names packages.)
             val packageOnly = components.isEmpty() && !o.color && '/' !in o.target && o.entryPoints.isEmpty()
             if (components.isEmpty() && !packageOnly) continue
@@ -436,6 +443,25 @@ internal object IconPackBuild {
             else (if (lib != null) ownExtras else monoOwners[o.target]?.let { extras[it] })?.monoCalendars?.get(o.target)
                 ?.let { monoCalendar(name, it) }?.let { prefix -> components.forEach { calendars += it to prefix } }
             if (map.size % 50 == 0) progress(map.size)
+        }
+        // Apps here: their entry points this phone hasn't (kept from the icon pack a library was converted from), with
+        // the icon the app has here, as for apps not here (a pack converted back keeps them).
+        val anyEntryPoints = HashMap<String, List<String>>()
+        for (x in extras.values) for ((p, acts) in x.components) anyEntryPoints.putIfAbsent(p, acts)
+        if (anyEntryPoints.isNotEmpty()) {
+            val first = HashMap<String, Triple<ComponentName, String, String>>()
+            for (m in map) if (m.first in here) first.putIfAbsent(m.first.packageName, m)
+            for ((pkg, m) in first) {
+                val acts = (colorOwners[pkg]?.let { extras[it] }?.components?.get(pkg)) ?: anyEntryPoints[pkg] ?: continue
+                val themed = themedIcons.firstOrNull { it.pkg == pkg && it.cls == m.first.className }
+                for (act in acts) {
+                    val cn = ComponentName(pkg, act)
+                    if (cn in mapped || cn in here) continue
+                    mapped += cn
+                    map += Triple(cn, m.second, m.third)
+                    if (themed != null) themedIcons += ThemedIcon(pkg, act, themed.glyph, themed.name)
+                }
+            }
         }
         // A colour pack of a library with Monet icons too: those as the pack's themed icons (its themed-icon map), for
         // the apps here and elsewhere, by package or entry point as the library names them; a calendar's Monet icons for
@@ -985,6 +1011,12 @@ internal object IconPackBuild {
         append("    <scale factor=\"").append(f.factor).append("\" />\n")
     }
 
+    /** Whether Chinese tag [tag] is in traditional characters (its script, else its region). */
+    private fun traditional(tag: String): Boolean {
+        val l = java.util.Locale.forLanguageTag(tag)
+        return if (l.script.isNotEmpty()) l.script.equals("Hant", ignoreCase = true) else l.country.uppercase() in setOf("TW", "HK", "MO")
+    }
+
     /** For each app, the library its colour icon comes from, as Store.colorMap picks it (apps set one by one have none). */
     private fun colorOwners(c: Config): Map<String, String> {
         val out = HashMap<String, String>()
@@ -1001,7 +1033,10 @@ internal object IconPackBuild {
         return out
     }
 
-    /** A library icon for an app not on this phone: its target, file, name, kind and the package's known [entryPoints]. */
+    /**
+     * A library icon for an app not on this phone, or for an entry point of one here: its target, file, name, kind and the
+     * package's known [entryPoints].
+     */
     private class Outside(val target: String, val file: String, val name: String, val color: Boolean, val entryPoints: List<String>)
 
     /**
@@ -1022,7 +1057,8 @@ internal object IconPackBuild {
             for (icon in Store.libraryIcons(lib.id)) {
                 val t = icon.target ?: continue
                 val pkg = t.substringBefore('/')
-                if (pkg in installed) continue
+                // (An app here: only its icons for one entry point, which may be one this phone hasn't.)
+                if (pkg in installed && '/' !in t) continue
                 val o = Outside(t, icon.file, icon.name.ifEmpty { pkg }, icon.color, own[pkg] ?: anyEntryPoints[pkg].orEmpty())
                 if (icon.color) color.putIfAbsent(t, o) else if (monoOn) mono.putIfAbsent(t, o)
             }

@@ -67,6 +67,26 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
     }
 
     /**
+     * Whether all of [files] would be written: none named already, and within [limit] and [byteLimit] as they are at most
+     * (deflate's stored blocks: 5 bytes each 16 KB more than the bytes).
+     */
+    fun fits(files: List<Pair<String, ByteArray>>): Boolean {
+        val added = HashSet<String>()
+        var grows = 0L
+        for ((name, bytes) in files) {
+            if (name in names || !added.add(name)) return false
+            var slash = name.indexOf('/')
+            while (slash > 0) {
+                val f = name.substring(0, slash + 1)
+                if (f !in names && added.add(f)) grows += 76L + 2 * f.toByteArray(Charsets.UTF_8).size
+                slash = name.indexOf('/', slash + 1)
+            }
+            grows += 76L + 2 * name.toByteArray(Charsets.UTF_8).size + bytes.size + 5L * (bytes.size / 16_000 + 1)
+        }
+        return entries + added.size <= limit && (byteLimit == Long.MAX_VALUE || size + grows <= byteLimit)
+    }
+
+    /**
      * [bytes] as entry [name], compressed at [level] (or [STORE]d); false when there is one of that name already.
      * [folders]: with an entry of its own for each folder [name] is in (launchers take a theme's layers only with one);
      * false for an entry copied from a zip, whose folders are as that zip has them.
