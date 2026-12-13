@@ -254,6 +254,9 @@ class ResTable private constructor(val packageName: String, val packageId: Int, 
         return resId(e)
     }
 
+    /** Resources of [type] so far (the loaded table's counted). */
+    fun count(type: String): Int = typesByName[type]?.entries?.size ?: 0
+
     private fun entry(type: String, name: String): Entry {
         val key = "$type/$name"
         require(key !in ambiguous) { "$key names more than one resource in the loaded table" }

@@ -56,4 +56,14 @@ class PackTemplateNamesTest {
         assertEquals("a_com_x_" + Integer.toHexString("com.x.Second".hashCode()), IconPackExport.drawableName("a_", act, used))
         assertEquals("a_com_x_" + Integer.toHexString("com.x.Second".hashCode()), IconPackExport.drawableName("a_", act, HashSet()))
     }
+
+    @Test
+    fun namesOfLongPackagesStayWithinWhatAPackMayName() {
+        // (PackGuard takes "ht_" and at most 160 more; a Monet icon's mask adds "m".)
+        val long = "com." + "a".repeat(250)
+        val used = HashSet<String>()
+        val n = IconPackExport.drawableName("a_", "$long/$long.Main", used)
+        assertTrue(("ht_m$n").length <= 3 + 160)
+        assertTrue(IconPackExport.drawableName("a_", "$long/$long.Main", used) != n)
+    }
 }

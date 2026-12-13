@@ -73,7 +73,8 @@ internal object IconPackBuild {
     internal fun drawableName(prefix: String, target: String, used: MutableSet<String>): String {
         val pkg = target.substringBefore('/')
         val act = target.substringAfter('/', "")
-        val base = prefix + pkg.lowercase(java.util.Locale.ROOT).map { if (it.isLetterOrDigit() && it.code < 128) it else '_' }.joinToString("") +
+        // (The package cut to 120 characters, so names stay within what a pack may name: PackGuard's 160.)
+        val base = prefix + pkg.lowercase(java.util.Locale.ROOT).take(120).map { if (it.isLetterOrDigit() && it.code < 128) it else '_' }.joinToString("") +
             if (act.isEmpty()) "" else "_" + Integer.toHexString(act.hashCode())
         var name = base
         var n = 2
@@ -108,17 +109,27 @@ internal object IconPackBuild {
      */
     @WorkerThread
     fun build(ctx: Context, input: Record, progress: (Int) -> Unit, project: Project? = null, config: Config? = null): Pair<File, Record> {
-        // (What it is made with; [input] is what is kept as its record.)
-        var r = input
-        val t0 = android.os.SystemClock.elapsedRealtime()
         // A folder of its own (another pack may be installing from its folder); folders left by a stopped build go.
         val root = File(ctx.cacheDir, "iconpack")
         val now = System.currentTimeMillis()
         root.listFiles()?.forEach { if (now - it.lastModified() > 3_600_000L) it.deleteRecursively() }
-        val dir = File(root, "${r.pkg}-${r.versionCode}").apply {
+        val dir = File(root, "${input.pkg}-${input.versionCode}").apply {
             deleteRecursively()
             mkdirs()
         }
+        // (A build that fails leaves nothing in it.)
+        return try {
+            build(ctx, input, progress, project, config, dir)
+        } catch (t: Throwable) {
+            dir.deleteRecursively()
+            throw t
+        }
+    }
+
+    private fun build(ctx: Context, input: Record, progress: (Int) -> Unit, project: Project?, config: Config?, dir: File): Pair<File, Record> {
+        // (What it is made with; [input] is what is kept as its record.)
+        var r = input
+        val t0 = android.os.SystemClock.elapsedRealtime()
         // (A pack of one library: that library alone, and what the record leaves empty said as the library says it.)
         val c = config ?: configFor(r) ?: error(ctx.getString(R.string.pack_library_removed))
         val lib = r.library?.let { id -> c.libraries.firstOrNull { it.id == id } }
@@ -418,7 +429,13 @@ internal object IconPackBuild {
         val mapped = map.mapTo(HashSet()) { it.first }
         // (An app here keeps what it was given above: only its entry points this phone hasn't take a library's icon.)
         val here = apps.mapTo(HashSet()) { it.component }
+        // (A pack holds at most 65535 resources of a type and files: icons for apps not here stop short of that.)
+        var outsideLeftOut = 0
         for (o in outsideIcons(c, installed, r.style, extras)) {
+            if (table.count("drawable") > OUTSIDE_DRAWABLES) {
+                outsideLeftOut++
+                continue
+            }
             val pkg = o.target.substringBefore('/')
             val components = (if ('/' in o.target) listOf(o.target.substringAfter('/')) else o.entryPoints)
                 .map { ComponentName(pkg, it) }.filter { it !in mapped && it !in here }
@@ -699,6 +716,10 @@ internal object IconPackBuild {
         r.homepage?.let { table.string("authorLink", it) }
         // Name and description in the other languages given: the same resources for that locale. (A description only
         // in another language still needs a default value, or the resource wouldn't resolve elsewhere: an empty one.)
+        if (r.description.isEmpty() && r.translations.any { (tag, t) -> tag in LANGUAGES && t.description.isNotEmpty() }) {
+            table.string("hometint_description", "")
+            table.string("theme_description", "")
+        }
         for ((tag, t) in r.translations) {
             if (tag !in LANGUAGES) continue
             val config = configOf(tag)
@@ -707,10 +728,6 @@ internal object IconPackBuild {
                 table.string("theme_title", t.name, config)
             }
             if (t.description.isNotEmpty()) {
-                if (r.description.isEmpty()) {
-                    table.string("hometint_description", "")
-                    table.string("theme_description", "")
-                }
                 table.string("hometint_description", t.description, config)
                 table.string("theme_description", t.description, config)
             }
@@ -771,7 +788,8 @@ internal object IconPackBuild {
         table.file("xml", "appfilter", xmlFile("res/xml/ht_appfilter.xml", appfilter))
         // Monet packs are a themed-icon source too: package (and, where an app has more than one entry, component) ->
         // glyph, as Lawnicons writes it; launchers look a component up first, then its package.
-        // (A package's own icon first, where the library names one, else its first entry's.)
+        // (A package's entry points first and its own icon last, where the library names one, else its first entry's:
+        // launchers that key the map by package keep the last entry for it.)
         if (themedIcons.isNotEmpty()) {
             val grayscale = Axml.tree {
                 element("icons") {
@@ -783,12 +801,12 @@ internal object IconPackBuild {
                     }
                     for ((_, entries) in themedIcons.groupBy { it.pkg }) {
                         val main = entries.firstOrNull { it.cls.isEmpty() } ?: entries[0]
-                        if (main.days != 0) icon(main, main.days, component = false)
-                        icon(main, main.glyph, component = false)
                         if (entries.size > 1) for (t in entries) if (t.cls.isNotEmpty()) {
                             if (t.days != 0) icon(t, t.days, component = true)
                             icon(t, t.glyph, component = true)
                         }
+                        if (main.days != 0) icon(main, main.days, component = false)
+                        icon(main, main.glyph, component = false)
                     }
                 }
             }
@@ -886,6 +904,7 @@ internal object IconPackBuild {
         ApkWriter.sign(unsigned, signed, key, cert)
         unsigned.delete()
         Log.i(TAG, "icon pack: ${map.size} icons (${map.size - mappedHere} for apps not here) from ${apps.size} apps built in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+        if (outsideLeftOut > 0) Log.w(TAG, "icon pack: $outsideLeftOut icons for apps not here left out (too many resources)")
         return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis())
     }
 
@@ -976,6 +995,9 @@ internal object IconPackBuild {
 
     /** Longest name of the pack's own drawables after "ht_" (PackGuard's). */
     private const val MAX_NAME = 160
+
+    /** Drawables past which no icon for an app not here is added (each takes up to three, and as many files). */
+    private const val OUTSIDE_DRAWABLES = 60_000
 
     /** A layer list's android:paddingMode "stack" (LayerDrawable.PADDING_MODE_STACK). */
     private const val PADDING_STACK = 1
