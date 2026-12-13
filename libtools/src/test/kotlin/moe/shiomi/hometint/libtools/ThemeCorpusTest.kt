@@ -158,6 +158,9 @@ class ThemeCorpusTest {
                 if (changed.isNotEmpty()) problems += "$name: written over with nothing, changed ${changed.take(8)}"
                 val lost = folders(theme) - folders(same)
                 if (lost.isNotEmpty()) problems += "$name: written over with nothing, folders gone ${lost.take(8)}"
+                // (Nor any gained: a layer folder's entry the theme lacks would make launchers take layers they didn't.)
+                val gained = folders(same) - folders(theme)
+                if (gained.isNotEmpty()) problems += "$name: written over with nothing, folders added ${gained.take(8)}"
             } catch (e: Exception) {
                 problems += "$name: rewrite threw $e"
             }
@@ -185,14 +188,14 @@ class ThemeCorpusTest {
                     if (appFolderOf(inner) == t) problems += "$name: $k left in for a replaced app"
                 }
                 // A replaced app's layer folder is gone with its layers (left, launchers would draw a blank icon); every
-                // layer left has its folder's entry (without it, launchers don't take the layers).
+                // other folder entry as the theme had it (one it lacks would make launchers take layers they didn't).
                 val dirs = folders(over)
+                val before = folders(theme)
                 for (t in targets) if ("icons!/$t/" in dirs || "icons/$t/" in dirs) problems += "$name: layer folder of replaced $t left in"
-                for (k in after.keys) {
-                    val inner = k.substringAfter("icons!/", k.removePrefix("icons/"))
-                    val app = layerOf(inner) ?: continue
-                    if ("icons!/$app/" !in dirs && "icons/$app/" !in dirs) problems += "$name: layers of $app without their folder's entry"
-                }
+                val gained = dirs - before
+                if (gained.isNotEmpty()) problems += "$name: writing Contacts/Calendar over added folders ${gained.take(8)}"
+                val lost = (before - dirs).filter { d -> d.split('/').none { it in targets } }
+                if (lost.isNotEmpty()) problems += "$name: writing Contacts/Calendar over lost folders ${lost.take(8)}"
             } catch (e: Exception) {
                 problems += "$name: rewrite over Contacts/Calendar threw $e"
             }

@@ -651,8 +651,13 @@ object HwtTheme {
             val name = d.title.ifEmpty { d.titleCn }
             if (name.isNotEmpty()) info["name"] = name
             // (Without what a theme written here says for a library that names no one: HomeTint as its author, the
-            // author as its designer. A designer is who drew the icons when not the author.)
-            val author = d.author.takeIf { it != WRITER }.orEmpty().ifEmpty { d.designer.takeIf { it != WRITER }.orEmpty() }
+            // author as its designer. A designer is who drew the icons when not the author; one is the author only
+            // when a theme names no author, not when it names HomeTint for a library that names a designer alone.)
+            val author = when (d.author) {
+                WRITER -> ""
+                "" -> d.designer.takeIf { it != WRITER }.orEmpty()
+                else -> d.author
+            }
             if (author.isNotEmpty()) info["author"] = author
             if (d.designer.isNotEmpty() && d.designer != author && d.designer != WRITER) info["designer"] = d.designer
             if (d.brief.isNotEmpty()) info["description"] = d.brief
@@ -879,10 +884,12 @@ object HwtTheme {
      * [source]'s icons that would stay as they are: of those [candidates] says a library has, each whose picture and
      * layers [unchanged] finds the same as the library's (what it would write in their place), and the packages with
      * a calendar background of their own. [rewrite] then writes the theme's own files for those, not the library's.
-     * [unchanged] is asked for a package's icon before its entry points' (names that start with the package's).
-     * More than [budget] bytes read refuse it ([TooLargeException]).
+     * [unchanged] is asked for a package's icon before its entry points' (names that start with the package's); the
+     * pictures of a name [compared] says no to are not read (it is asked with an empty icon). More than [budget] bytes
+     * read refuse it ([TooLargeException]).
      */
-    fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, unchanged: (String, ThemeIcon) -> Boolean): Survey {
+    fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, compared: (String) -> Boolean = { true },
+               unchanged: (String, ThemeIcon) -> Boolean): Survey {
         val found = HashMap<String, Array<ByteArray?>>()
         val tooLarge = HashSet<String>()
         val calendars = HashSet<String>()
@@ -897,6 +904,10 @@ object HwtTheme {
             val layer = if (stem == null) layerOf(name) else null
             val key = stem ?: layer?.first ?: return@moduleFiles
             if (key in tooLarge || !candidates(key)) return@moduleFiles
+            if (!compared(key)) {
+                val _ = found.getOrPut(key) { arrayOfNulls(3) }
+                return@moduleFiles
+            }
             val bytes = LibraryZip.readLimited(input, MAX_SURVEYED_BYTES)
             if (bytes == null) return@moduleFiles drop(key)
             val f = found.getOrPut(key) { arrayOfNulls(3) }
@@ -1003,10 +1014,10 @@ object HwtTheme {
                                 val picture = stem?.let(replace)
                                 if (stem != null) present += stem
                                 if (picture != null) {
-                                    inner.put(ie.name, picture, Deflater.DEFAULT_COMPRESSION)
+                                    inner.put(ie.name, picture, Deflater.DEFAULT_COMPRESSION, folders = false)
                                     replaced++
                                     drain(zin)
-                                } else inner.put(ie.name, counted(zin), Deflater.DEFAULT_COMPRESSION)
+                                } else inner.put(ie.name, counted(zin), Deflater.DEFAULT_COMPRESSION, folders = false)
                             }
                         }
                     }
@@ -1068,7 +1079,7 @@ object HwtTheme {
                 if (text != null && path in LAUNCHERS) {
                     val bytes = source.getInputStream(e).use { LibraryZip.readLimited(counted(it), MAX_LAUNCHER_MODULE_BYTES.toInt()) }
                     z.put(name, bytes?.let { withCalendarText(it, text, LAUNCHERS.getValue(path)) } ?: launcherModules(text).getValue(path),
-                        Deflater.DEFAULT_COMPRESSION)
+                        Deflater.DEFAULT_COMPRESSION, folders = false)
                     continue
                 }
                 // (Its name left free for the library's layer of that icon.)
@@ -1078,7 +1089,7 @@ object HwtTheme {
                 if (stem != null) present += stem
                 val level = if (media(name)) Deflater.BEST_SPEED else Deflater.DEFAULT_COMPRESSION
                 if (picture != null) {
-                    z.put(name, picture, level)
+                    z.put(name, picture, level, folders = false)
                     replaced++
                     continue
                 }
@@ -1086,11 +1097,12 @@ object HwtTheme {
                     // (One too long to be a description is copied as it is.)
                     val bytes = source.getInputStream(e).use { LibraryZip.readLimited(counted(it), MAX_DESCRIPTION_BYTES) }
                     if (bytes != null) {
-                        z.put(name, retitled(bytes, titles.first, titles.second), Deflater.BEST_COMPRESSION)
+                        z.put(name, retitled(bytes, titles.first, titles.second), Deflater.BEST_COMPRESSION, folders = false)
                         continue
                     }
                 }
-                source.getInputStream(e).use { z.put(name, counted(it), level) }
+                // (Its folders as the theme has them: an entry for one it lacks would change what launchers take.)
+                source.getInputStream(e).use { z.put(name, counted(it), level, folders = false) }
             }
             if (module == null) {
                 // A folder gets the added icons in it; a theme without a module, a module of them.
@@ -1167,8 +1179,8 @@ object HwtTheme {
                         found = true
                         val r = recoloured(bytes, t) ?: bytes
                         if (r !== bytes) changed = true
-                        w.put(e.name, r, Deflater.DEFAULT_COMPRESSION)
-                    } else w.put(e.name, bytes, Deflater.DEFAULT_COMPRESSION)
+                        w.put(e.name, r, Deflater.DEFAULT_COMPRESSION, folders = false)
+                    } else w.put(e.name, bytes, Deflater.DEFAULT_COMPRESSION, folders = false)
                 }
             }
             if (!found) w.put(LAUNCHER_RESOURCES, launcherResources(t, root), Deflater.DEFAULT_COMPRESSION).also { changed = true }

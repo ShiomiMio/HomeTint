@@ -261,10 +261,11 @@ object HwtExport {
         if (hands.none { it.first == LibraryZip.ClockRole.HOUR } || hands.none { it.first == LibraryZip.ClockRole.MINUTE }) return false
         val side = layers.maxOf { maxOf(it.second.width, it.second.height) }
         // The layers that don't turn, drawn as one dial (a clear one when there are none: the hands alone).
-        val b = createBitmap(side, side)
+        val fixed = layers.filter { !it.first.turns }.map { it.second }
+        val b = HwtPictures.canvasLike(side, side, *fixed.toTypedArray())
         val c = Canvas(b)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        for ((_, l) in layers.filter { !it.first.turns }) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
+        for (l in fixed) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
         val _ = put("$DYNAMIC/$pkg/ic_deskclock_dial.png", Store.png(b))
         for ((role, file, b) in hands) {
             val degrees = when (role) {
@@ -314,7 +315,7 @@ object HwtExport {
          */
         fun keyOf(name: String): String? {
             if (name in byName) return name
-            if (!name.substringAfterLast('.').first().isUpperCase()) return null
+            if (name.substringAfterLast('.').firstOrNull()?.isUpperCase() != true) return null
             var dot = name.lastIndexOf('.')
             while (dot > 0) {
                 val pkg = name.substring(0, dot)
@@ -335,16 +336,22 @@ object HwtExport {
             return done[name] != null
         }
         fun named(name: String): ByteArray? = if (!has(name)) null else pictures.remove(name) ?: drawn(name)?.second
-        /** Whether [theirs] looks as library icon [icon] ([picture]: as a theme has it, drawn when needed). */
-        fun looksAs(theirs: HwtTheme.ThemeIcon, icon: LibIcon, picture: () -> ByteArray?): Boolean {
+        /**
+         * How far [theirs] is from library icon [icon] ([picture]: as a theme has it, drawn when needed) when it looks as
+         * it ([pixelDistance] of each picture and layer, summed: 0 for the same pixels); null when it doesn't.
+         */
+        fun distance(theirs: HwtTheme.ThemeIcon, icon: LibIcon, picture: () -> ByteArray?): Long? {
+            if (theirs.picture == null && theirs.foreground == null && theirs.background == null) return null
             val layers = if (icon.color) extras?.layers?.get(icon.file) else null
-            theirs.picture?.let { t -> if (!samePixels(t, picture() ?: return false)) return false }
+            var sum = theirs.picture?.let { t -> pixelDistance(t, picture() ?: return null) ?: return null } ?: 0L
             for ((t, mine) in listOf(theirs.foreground to layers?.foreground, theirs.background to layers?.background)) {
-                if ((t == null) != (mine == null)) return false
-                if (t != null && mine != null && !samePixels(t, colorFile(mine) ?: return false)) return false
+                if ((t == null) != (mine == null)) return null
+                if (t != null && mine != null) sum += pixelDistance(t, colorFile(mine) ?: return null) ?: return null
             }
-            return theirs.picture != null || theirs.foreground != null || theirs.background != null
+            return sum
         }
+        /** Whether [theirs] looks as library icon [icon] ([distance]). */
+        fun looksAs(theirs: HwtTheme.ThemeIcon, icon: LibIcon, picture: () -> ByteArray?): Boolean = distance(theirs, icon, picture) != null
         /**
          * Whether the theme's icon [name] ([theirs]) looks as the library's would: then the theme's own files stay. Under
          * a name the library has no icon of its own for, one of Huawei's or Honor's for a kind of system app, an icon
@@ -368,7 +375,8 @@ object HwtExport {
             keyOf(name)?.takeIf { it != name }?.let { return it in stays }
             return sameAsLibrary(name, theirs).also { if (it) stays += name }
         }
-        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, ::unchanged) }
+        // (An entry point's icon in place of its package's is answered by the package's: its pictures aren't read.)
+        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, { keyOf(it) == it }, ::unchanged) }
         val kept = survey.kept
         for (k in kept) pictures.remove(k)
         /** Whether the theme's files for [name] give way to the library's: it has an icon for it, not the theme's own. */
@@ -386,9 +394,12 @@ object HwtExport {
         fun theirsFor(name: String): HwtTheme.ThemeIcon? {
             val role = SystemApps.roleOfThemeName(name) ?: SystemApps.roleOf(name) ?: return null
             val icon = byName[name]?.firstOrNull() ?: return null
-            return survey.keptSystem.entries.firstOrNull { (k, theirs) ->
-                SystemApps.roleOfThemeName(k) == role && looksAs(theirs, icon) { pictures[name] ?: drawn(name)?.second }
-            }?.value
+            // The closest (a theme may have two that differ by a rounding, as Rebirth's Android and Honor clocks), then by
+            // name: the one the library's icon was made of, not whichever the survey met first.
+            return survey.keptSystem.entries.sortedBy { it.key }.mapNotNull { (k, theirs) ->
+                if (SystemApps.roleOfThemeName(k) != role) null
+                else distance(theirs, icon) { pictures[name] ?: drawn(name)?.second }?.let { it to theirs }
+            }.minByOrNull { it.first }?.second
         }
         val asTheirs = HashSet<String>()
         val r = LibraryZip.open(base).use { z ->
@@ -437,23 +448,25 @@ object HwtExport {
     }
 
     /**
-     * Whether pictures [a] and [b] look the same: the same size, and each pixel as drawn (its colour times its alpha)
-     * within 1 of the other's (a picture read and written again may round so; a transparent pixel's colour is lost).
+     * How far pictures [a] and [b] are apart when they look the same, null when they don't: the same size, and each
+     * pixel as drawn (its colour times its alpha) within 1 of the other's (a picture read and written again may round
+     * so; a transparent pixel's colour is lost). The distance: how much their channels differ, summed.
      */
-    private fun samePixels(a: ByteArray, b: ByteArray): Boolean {
-        if (a contentEquals b) return true
+    private fun pixelDistance(a: ByteArray, b: ByteArray): Long? {
+        if (a contentEquals b) return 0
         // (Sizes first, from the headers: pictures of different sizes, or too large to be icons, are not decoded.)
         fun size(p: ByteArray) = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             .also { BitmapFactory.decodeByteArray(p, 0, p.size, it) }.let { it.outWidth to it.outHeight }
         val sa = size(a)
-        if (sa != size(b) || sa.first !in 1..Libraries.MAX_IMAGE_SIDE || sa.second !in 1..Libraries.MAX_IMAGE_SIDE) return false
-        val x = BitmapFactory.decodeByteArray(a, 0, a.size) ?: return false
-        val y = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return false.also { x.recycle() }
+        if (sa != size(b) || sa.first !in 1..Libraries.MAX_IMAGE_SIDE || sa.second !in 1..Libraries.MAX_IMAGE_SIDE) return null
+        val x = BitmapFactory.decodeByteArray(a, 0, a.size) ?: return null
+        val y = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return null.also { x.recycle() }
         try {
-            if (x.width != y.width || x.height != y.height) return false
+            if (x.width != y.width || x.height != y.height) return null
             val w = x.width
             val pa = IntArray(w)
             val pb = IntArray(w)
+            var sum = 0L
             fun drawn(c: Int, shift: Int) = ((c ushr shift) and 0xFF) * (c ushr 24) / 255
             for (row in 0 until x.height) {
                 x.getPixels(pa, 0, w, 0, row, w, 1)
@@ -462,11 +475,17 @@ object HwtExport {
                     val p = pa[i]
                     val q = pb[i]
                     if (p == q) continue
-                    if (kotlin.math.abs((p ushr 24) - (q ushr 24)) > 1) return false
-                    for (shift in intArrayOf(16, 8, 0)) if (kotlin.math.abs(drawn(p, shift) - drawn(q, shift)) > 1) return false
+                    val alpha = kotlin.math.abs((p ushr 24) - (q ushr 24))
+                    if (alpha > 1) return null
+                    sum += alpha
+                    for (shift in intArrayOf(16, 8, 0)) {
+                        val d = kotlin.math.abs(drawn(p, shift) - drawn(q, shift))
+                        if (d > 1) return null
+                        sum += d
+                    }
                 }
             }
-            return true
+            return sum
         } finally {
             x.recycle()
             y.recycle()

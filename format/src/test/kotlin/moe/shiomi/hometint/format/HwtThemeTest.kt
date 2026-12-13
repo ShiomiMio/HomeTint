@@ -74,7 +74,10 @@ class HwtThemeTest {
         // An author written as the designer too, read back: the author alone.
         assertEquals("A" to "", info("A", "A").let { it.author to it.designer })
         assertEquals("A" to "B", info("A", "B").let { it.author to it.designer })
-        assertEquals("B" to "", info(HwtTheme.WRITER, "B").let { it.author to it.designer })
+        // A library naming a designer alone: the designer alone again.
+        assertEquals("" to "B", info(HwtTheme.WRITER, "B").let { it.author to it.designer })
+        // A theme naming no author: its designer as the library's author.
+        assertEquals("B" to "", info("", "B").let { it.author to it.designer })
     }
 
     private fun libraryOf(f: File, installed: (String) -> String? = { null }): Pair<HwtTheme.Converted, File> {
@@ -414,7 +417,7 @@ class HwtThemeTest {
     fun aThemeWithoutIconsGetsAModuleOnlyForIconsAdded() {
         val f = file(zipBytes(listOf("description.xml" to description, "wallpaper/home_wallpaper_0.jpg" to ByteArray(40) { 7 })))
         val (_, none) = rewritten(f, replace = { null }, extra = emptyList())
-        assertEquals(listOf("description.xml", "wallpaper/", "wallpaper/home_wallpaper_0.jpg"), ZipFile(none).use { z -> z.entries().asSequence().map { it.name }.toList() })
+        assertEquals(listOf("description.xml", "wallpaper/home_wallpaper_0.jpg"), ZipFile(none).use { z -> z.entries().asSequence().map { it.name }.toList() })
         val (r, some) = rewritten(f, replace = { null }, extra = listOf("com.a.png" to png()))
         assertEquals(1, r.added)
         assertEquals(listOf("com.a.png"), ZipFile(some).use { z -> moduleOf(z).keys.toList() })
@@ -437,8 +440,8 @@ class HwtThemeTest {
         assertEquals(2, r.replaced)
         assertEquals(1, r.added)
         ZipFile(out).use { z ->
-            // (Each folder an entry of its own, as in Huawei's and Honor's themes.)
-            assertEquals(listOf("description.xml", "unlock/", "unlock/theme.xml", "wallpaper/", "wallpaper/home_wallpaper_0.jpg", "icons", "fonts/", "fonts/x.ttf"),
+            // (Its folders as the theme has them: entries of their own only where it has them.)
+            assertEquals(listOf("description.xml", "unlock/theme.xml", "wallpaper/home_wallpaper_0.jpg", "icons", "fonts/x.ttf"),
                 z.entries().asSequence().map { it.name }.toList())
             assertArrayEquals(description, bytesOf(z, "description.xml"))
             assertArrayEquals(wallpaper, bytesOf(z, "wallpaper/home_wallpaper_0.jpg"))
@@ -461,14 +464,14 @@ class HwtThemeTest {
         assertEquals(1, r.replaced)
         assertEquals(1, r.added)
         ZipFile(out).use { z ->
-            assertEquals(listOf("description.xml", "icons/", "icons/com.a.png", "icons/readme.txt", "icons/com.b.png"), z.entries().asSequence().map { it.name }.toList())
+            assertEquals(listOf("description.xml", "icons/com.a.png", "icons/readme.txt", "icons/", "icons/com.b.png"), z.entries().asSequence().map { it.name }.toList())
             assertArrayEquals(new, bytesOf(z, "icons/com.a.png"))
         }
         val bare = file(zipBytes(listOf("description.xml" to description, "preview/cover.jpg" to ByteArray(3))))
         val (r2, out2) = rewritten(bare, replace = { null }, extra = listOf("com.b.png" to new, "com.b.png" to new))
         assertEquals(1, r2.added)
         ZipFile(out2).use { z ->
-            assertEquals(listOf("description.xml", "preview/", "preview/cover.jpg", "icons"), z.entries().asSequence().map { it.name }.toList())
+            assertEquals(listOf("description.xml", "preview/cover.jpg", "icons"), z.entries().asSequence().map { it.name }.toList())
             assertEquals(listOf("com.b.png"), moduleOf(z).keys.toList())
         }
     }
@@ -620,8 +623,9 @@ class HwtThemeTest {
         ZipFile(out).use { z ->
             val m = moduleOf(z)
             // A replaced app's layer folder goes whole (its entry left, launchers would draw a blank icon); layers
-            // written come with their folder's entry, without which launchers don't take them.
-            assertEquals(listOf("com.a.png", "com.c/", "com.c/foreground.png", "com.a/", "com.a/foreground.png", "com.b.png"), m.keys.toList())
+            // written come with their folder's entry, without which launchers don't take them; the theme's own stay as
+            // they were (com.c's without one: launchers draw com.c as before).
+            assertEquals(listOf("com.a.png", "com.c/foreground.png", "com.a/", "com.a/foreground.png", "com.b.png"), m.keys.toList())
             assertArrayEquals(new, m["com.a/foreground.png"])
         }
     }
@@ -650,6 +654,19 @@ class HwtThemeTest {
     }
 
     @Test
+    fun surveyAsksForAPackageBeforeItsEntryPoints() {
+        // (Entry points first in the theme, as Honor's com.android.stk.StkLauncherActivity2 is: written before com.android.stk.)
+        val f = theme(listOf(
+            "com.x.LongActivityName2.png" to png(pad = 1), "com.x.Main.png" to png(pad = 2), "com.x.png" to png(pad = 3),
+            "com.x/foreground.png" to png(pad = 4),
+        ))
+        val asked = ArrayList<String>()
+        ZipFile(f).use { z -> HwtTheme.survey(z, 64L shl 20, { true }) { name, _ -> asked += name; true } }
+        assertEquals("com.x", asked.first())
+        assertEquals(setOf("com.x", "com.x.Main", "com.x.LongActivityName2"), asked.toSet())
+    }
+
+    @Test
     fun rewritingGivesAReplacedAppsDynamicAndAnimatedIconsWay() {
         val f = theme(listOf(
             "com.a.png" to png(), "com.b.png" to png(),
@@ -671,9 +688,9 @@ class HwtThemeTest {
         }
         ZipFile(out).use { z ->
             val m = moduleOf(z)
-            assertEquals(listOf("com.a.png", "com.b.png", "dynamic_icons/", "dynamic_icons/com.b/", "dynamic_icons/com.b/sunny.png", "sentience/",
-                "sentience/com.b/", "sentience/com.b/assets/", "sentience/com.b/assets/data.json", "icon_shortcut.png", "dynamic_icons/com.a/",
-                "dynamic_icons/com.a/calendar_background.png"), m.keys.toList())
+            // (The theme's own entries as it has them; a folder of what is added, an entry of its own.)
+            assertEquals(listOf("com.a.png", "com.b.png", "dynamic_icons/", "dynamic_icons/com.b/sunny.png", "sentience/com.b/assets/data.json",
+                "icon_shortcut.png", "dynamic_icons/com.a/", "dynamic_icons/com.a/calendar_background.png"), m.keys.toList())
             assertArrayEquals(png(pad = 9), m["icon_shortcut.png"])
             // Everything outside the icons module as it was.
             assertArrayEquals(ByteArray(10), z.getInputStream(z.getEntry("preview/cover.jpg")).readBytes())
@@ -698,7 +715,7 @@ class HwtThemeTest {
         ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { png(side = 64) }, calendarText = t) { } } }
         ZipFile(out).use { z ->
             // Honor's module added before the description; Huawei's kept where it was.
-            assertEquals(listOf("com.huawei.android.launcher", "com.hihonor.android.launcher", "description.xml", "icons", "wallpaper/", "wallpaper/home_wallpaper_0.jpg"),
+            assertEquals(listOf("com.huawei.android.launcher", "com.hihonor.android.launcher", "description.xml", "icons", "wallpaper/home_wallpaper_0.jpg"),
                 z.entries().toList().map { it.name })
             val inner = LinkedHashMap<String, ByteArray>()
             ZipInputStream(z.getInputStream(z.getEntry("com.huawei.android.launcher"))).use { i ->

@@ -50,14 +50,18 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
         return true
     }
 
-    /** [bytes] as entry [name], compressed at [level] (or [STORE]d); false when there is one of that name already. */
-    fun put(name: String, bytes: ByteArray, level: Int = Deflater.BEST_COMPRESSION): Boolean =
-        put(name, bytes.inputStream(), level)
+    /**
+     * [bytes] as entry [name], compressed at [level] (or [STORE]d); false when there is one of that name already.
+     * [folders]: with an entry of its own for each folder [name] is in (launchers take a theme's layers only with one);
+     * false for an entry copied from a zip, whose folders are as that zip has them.
+     */
+    fun put(name: String, bytes: ByteArray, level: Int = Deflater.BEST_COMPRESSION, folders: Boolean = true): Boolean =
+        put(name, bytes.inputStream(), level, folders)
 
     /** What [input] gives (read to its end, not closed) as entry [name]; false (nothing read) when there is one already. */
-    fun put(name: String, input: InputStream, level: Int = Deflater.BEST_COMPRESSION): Boolean {
+    fun put(name: String, input: InputStream, level: Int = Deflater.BEST_COMPRESSION, folders: Boolean = true): Boolean {
         if (name in names) return false
-        var slash = name.indexOf('/')
+        var slash = if (folders) name.indexOf('/') else -1
         while (slash > 0) {
             val _ = folder(name.substring(0, slash + 1))
             slash = name.indexOf('/', slash + 1)

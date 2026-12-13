@@ -34,6 +34,15 @@ internal object HwtPictures : HwtTheme.Pictures {
 
     private fun read(b: ByteArray?): Bitmap? = b?.let { runCatching { Libraries.decodeSampled(it, MAX_READ) }.getOrNull() }
 
+    /**
+     * A bitmap to draw [like] into, in its colour space when that is wider than sRGB (a theme's pictures are Display
+     * P3: drawn into sRGB, their colours outside it would be cut, and written they would no longer be the same picture).
+     */
+    fun canvasLike(width: Int, height: Int, vararg like: Bitmap?): Bitmap {
+        val space = like.firstNotNullOfOrNull { b -> b?.colorSpace?.takeIf { it.isWideGamut } }
+        return if (space == null) createBitmap(width, height) else createBitmap(width, height, Bitmap.Config.ARGB_8888, true, space)
+    }
+
     /** Layers drawn as Android draws an adaptive icon (the middle two thirds, in this phone's icon shape), at their own size. */
     override fun flat(foreground: ByteArray?, background: ByteArray?): ByteArray? {
         val fg = read(foreground)
@@ -53,7 +62,7 @@ internal object HwtPictures : HwtTheme.Pictures {
         val h = read(hand) ?: return null
         val side = maxOf(h.width, h.height)
         if (h.width == h.height) return Store.png(h)
-        val out = createBitmap(side, side)
+        val out = canvasLike(side, side, h)
         Canvas(out).drawBitmap(h, (side - h.width) / 2f, (side - h.height) / 2f, null)
         return Store.png(out)
     }
@@ -164,7 +173,7 @@ internal object HwtPictures : HwtTheme.Pictures {
     /** [b] at [side] × [side] (itself when it is). */
     fun sized(b: Bitmap, side: Int): Bitmap {
         if (b.width == side && b.height == side) return b
-        val out = createBitmap(side, side)
+        val out = canvasLike(side, side, b)
         Canvas(out).drawBitmap(b, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }
@@ -175,7 +184,7 @@ internal object HwtPictures : HwtTheme.Pictures {
      */
     fun hand(b: Bitmap, degrees: Float): Bitmap {
         val side = maxOf(b.width, b.height)
-        val turned = createBitmap(side, side)
+        val turned = canvasLike(side, side, b)
         Canvas(turned).apply {
             rotate(-degrees, side / 2f, side / 2f)
             drawBitmap(b, (side - b.width) / 2f, (side - b.height) / 2f, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
