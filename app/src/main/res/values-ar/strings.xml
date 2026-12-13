@@ -1015,4 +1015,12 @@
         <item quantity="many">%d ردًا جديدًا</item>
         <item quantity="other">%d رد جديد</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="zero">لم تتسع السمة لـ %d أيقونة</item>
+        <item quantity="one">لم تتسع السمة لأيقونة واحدة (%d)</item>
+        <item quantity="two">لم تتسع السمة لأيقونتين (%d)</item>
+        <item quantity="few">لم تتسع السمة لـ %d أيقونات</item>
+        <item quantity="many">لم تتسع السمة لـ %d أيقونة</item>
+        <item quantity="other">لم تتسع السمة لـ %d أيقونة</item>
+    </plurals>
 </resources>

@@ -903,4 +903,8 @@
         <item quantity="one">%d new reply</item>
         <item quantity="other">%d new replies</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="one">%d icon didn\'t fit in the theme</item>
+        <item quantity="other">%d icons didn\'t fit in the theme</item>
+    </plurals>
 </resources>

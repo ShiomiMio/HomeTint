@@ -870,4 +870,7 @@
     <plurals name="me_replies_new">
         <item quantity="other">新しい返信 %d 件</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="other">%d 個のアイコンはテーマに入りきりませんでした</item>
+    </plurals>
 </resources>

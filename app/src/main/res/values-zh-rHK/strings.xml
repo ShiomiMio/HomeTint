@@ -870,4 +870,7 @@
     <plurals name="me_replies_new">
         <item quantity="other">%d 則新回覆</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="other">主題放不下 %d 個圖示</item>
+    </plurals>
 </resources>

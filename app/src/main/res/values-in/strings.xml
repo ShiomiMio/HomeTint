@@ -870,4 +870,7 @@
     <plurals name="me_replies_new">
         <item quantity="other">%d balasan baru</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="other">%d ikon tidak muat dalam tema</item>
+    </plurals>
 </resources>

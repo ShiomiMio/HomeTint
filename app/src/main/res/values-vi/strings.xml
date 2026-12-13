@@ -870,4 +870,7 @@
     <plurals name="me_replies_new">
         <item quantity="other">%d phản hồi mới</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="other">%d biểu tượng không vừa trong chủ đề</item>
+    </plurals>
 </resources>

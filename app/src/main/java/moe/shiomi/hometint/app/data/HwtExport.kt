@@ -59,7 +59,7 @@ object HwtExport {
      * [Libraries.NoIconsException] when none is for an app.
      */
     @WorkerThread
-    fun write(ctx: Context, lib: LibraryRef, out: OutputStream, taken: Set<String> = emptySet()): Int {
+    fun write(ctx: Context, lib: LibraryRef, out: OutputStream, taken: Set<String> = emptySet(), leftOut: (Int) -> Unit = {}): Int {
         val chosen = chosen(Store.libraryIcons(lib.id))
         // (Only icons for an app can be named in a theme.)
         if (chosen.keys.none { HwtTheme.iconName(it) != null }) throw Libraries.NoIconsException()
@@ -71,7 +71,7 @@ object HwtExport {
                 LibraryZip.readLimited(z.getInputStream(e), 64 shl 10)?.let(HwtTheme::description) } } }.getOrNull()
             val from = setOfNotNull(own?.title, own?.titleCn).map { it.lowercase() }.filter { it.isNotEmpty() }
             val titles = if (name.first.lowercase() in from || name.second.lowercase() in from) "${name.first} (HomeTint)" to "${name.second} (HomeTint)" else name
-            return rewrite(ctx, base, chosen, extras, out, unique(titles, taken + from))
+            return rewrite(ctx, base, chosen, extras, out, unique(titles, taken + from), leftOut)
         }
         val author = lib.author.ifEmpty { HwtTheme.WRITER }
         val (title, titleCn) = unique(name, taken)
@@ -82,7 +82,7 @@ object HwtExport {
             designer = lib.designer.ifEmpty { author },
             brief = lib.description,
         )
-        return writeTheme(ctx, description, chosen, extras, out)
+        return writeTheme(ctx, description, chosen, extras, out, leftOut = leftOut)
     }
 
     /** [titles] (title, Chinese title), or both with " 2", " 3"… after them when either is one of [taken] (lower case). */
@@ -100,19 +100,26 @@ object HwtExport {
      */
     @WorkerThread
     internal fun writeTheme(ctx: Context, description: HwtTheme.Description, icons: List<LibIcon>, extras: PackExtras?, out: OutputStream,
-                            progress: (Int) -> Unit = {}): Int = writeTheme(ctx, description, chosen(icons), extras, out, progress)
+                            progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}): Int =
+        writeTheme(ctx, description, chosen(icons), extras, out, progress, leftOut)
 
     private fun writeTheme(ctx: Context, description: HwtTheme.Description, chosen: Map<String, List<LibIcon>>, extras: PackExtras?,
-                           out: OutputStream, progress: (Int) -> Unit = {}): Int {
+                           out: OutputStream, progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}): Int {
         val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
         // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
         val shown = ArrayList<Bitmap>()
         var written = 0
+        var left = 0
         HwtTheme.write(out, description, { put ->
+            // Clocks, calendars and other dynamic pictures first: icons past what a theme holds are left out, not these.
+            if (chosen.keys.any { HwtTheme.iconName(it) != null }) extras?.let { putExtras(ctx, it, put) }
             for ((name, named) in names(ctx, chosen)) {
                 val (icon, png) = named.icons.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } } ?: continue
-                // (A name already in the theme, as a package and an activity of that name can give: not counted again.)
-                if (!put("$name.png", png)) continue
+                // (Names are each other's only once: one not put did not fit, HwtTheme.MODULE_ENTRIES and MODULE_BYTES.)
+                if (!put("$name.png", png)) {
+                    if (named.app) left++
+                    continue
+                }
                 if (icon.color) putLayers(extras, icon.file, name, put)
                 // (An entry point's icon under its package's name too: the same app.)
                 if (!named.app) continue
@@ -120,12 +127,12 @@ object HwtExport {
                 if (written % 10 == 0) progress(written)
                 if (shown.size < PREVIEW_ICONS) Libraries.decodeSampled(png, HwtTheme.ICON_SIDE)?.let { shown += it }
             }
-            if (written > 0) extras?.let { putExtras(ctx, it, put) }
         }, extras?.calendarText) { path ->
             val (w, h) = HwtTheme.PICTURES.getValue(path)
             jpeg(picture(w, h, from, to, if (path in WITH_ICONS) shown else emptyList()))
         }
         if (written == 0) throw Libraries.NoIconsException()
+        if (left > 0) leftOut(left)
         return written
     }
 
@@ -181,7 +188,16 @@ object HwtExport {
             }?.second ?: continue
             for (n in r.theme) if (n !in out) out[n] = Named(icons, app = false)
         }
-        return out
+        // The names of apps on this phone and of kinds of system app first: a theme has room for only so many icons
+        // (HwtTheme.MODULE_ENTRIES, MODULE_BYTES), those past it are left out.
+        val here = runCatching {
+            pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
+                .mapTo(HashSet()) { it.activityInfo.packageName }
+        }.getOrDefault(emptySet())
+        val first = chosen.keys.mapNotNullTo(HashSet()) { t ->
+            Safe.target(t)?.takeIf { it.substringBefore('/') in here }?.let { HwtTheme.iconName(it)?.removeSuffix(".png") }
+        }
+        return out.entries.sortedBy { (n, v) -> if (!v.app || n in first) 0 else 1 }.associateTo(LinkedHashMap()) { it.key to it.value }
     }
 
     /** The layers of adaptive colour icon [file] (PackExtras.layers) as EMUI 11 has them, beside its icon [stem]. */
@@ -292,8 +308,8 @@ object HwtExport {
      * the theme keeps no calendar background of its own. Returns the icons written.
      */
     @WorkerThread
-    fun rewrite(ctx: Context, base: File, lib: LibraryRef, out: OutputStream): Int =
-        rewrite(ctx, base, chosen(Store.libraryIcons(lib.id)), Store.packExtras(lib.id), out, null)
+    fun rewrite(ctx: Context, base: File, lib: LibraryRef, out: OutputStream, leftOut: (Int) -> Unit = {}): Int =
+        rewrite(ctx, base, chosen(Store.libraryIcons(lib.id)), Store.packExtras(lib.id), out, null, leftOut)
 
     /** One icon per app or activity (target -> its icons): the colour icon first, the Monet icon if its file is gone. */
     private fun chosen(icons: List<LibIcon>): Map<String, List<LibIcon>> {
@@ -308,7 +324,7 @@ object HwtExport {
 
     /** [titles]: the theme's title and Chinese title from now on (null: as they are). */
     private fun rewrite(ctx: Context, base: File, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, out: OutputStream,
-                        titles: Pair<String, String>?): Int {
+                        titles: Pair<String, String>?, leftOut: (Int) -> Unit = {}): Int {
         // By the name a theme gives an icon (package or class name).
         val byName = LinkedHashMap<String, List<LibIcon>>()
         val names = names(ctx, chosen)
@@ -413,6 +429,8 @@ object HwtExport {
             }.minByOrNull { it.first }?.second
         }
         val asTheirs = HashSet<String>()
+        // (Those written as the theme's own layers alone, without a picture.)
+        val layersOnly = HashSet<String>()
         val r = LibraryZip.open(base).use { z ->
             HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text) { put ->
                 for (name in byName.keys) {
@@ -423,6 +441,7 @@ object HwtExport {
                         continue
                     }
                     var any = false
+                    if (theirs.picture == null) layersOnly += name
                     theirs.picture?.let { if (put("$name.png", it)) any = true }
                     theirs.foreground?.let { if (put("$name/foreground.png", it)) any = true }
                     theirs.background?.let { if (put("$name/background.png", it)) any = true }
@@ -437,6 +456,11 @@ object HwtExport {
         }
         val n = r.replaced + r.added + kept.size
         if (n == 0) throw Libraries.NoIconsException()
+        // (Icons for an app that did not fit: their picture refused, or their layers when they have no picture.)
+        val left = byName.keys.count { name ->
+            names[name]?.app != false && ("$name.png" in r.refused || (name in layersOnly && "$name/foreground.png" in r.refused))
+        }
+        if (left > 0) leftOut(left)
         return n
     }
 

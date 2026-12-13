@@ -517,8 +517,10 @@ part of a library becomes:
   ones (`preview_land_*.jpg`, the only ones Huawei's shows on a tablet held sideways), the lock screen as every
   official theme has it (magazine style, the theme's lock-screen wallpaper), and its description as both `briefinfo`
   (Huawei's) and `briefInfo` (Honor's). Its icons module has at most 20000 entries, folders counted: the theme apps
-  unzip no more (Honor's then can't apply the theme); icons past that are left out, also of those added to a theme
-  written over.
+  unzip no more (Honor's then can't apply the theme). The theme file has at most 100 MiB: Honor's theme app takes no
+  larger one where the system has no size capability (MagicOS 11 has, for 300 MiB), Huawei's (HarmonyOS 4.2) 200 MiB.
+  Icons past either are left out, also of those added to a theme written over; those of apps on the phone and of kinds
+  of system app go first.
 - Writing a library over a theme (the one it was imported from, or one on the phone) changes only what is icons: every
   other entry stays byte for byte, and so do the icons module's own files (masks, borders, backgrounds, shortcut
   badges, folder shapes) and every icon that looks the same as the library's would, with its layers and dynamic icons.

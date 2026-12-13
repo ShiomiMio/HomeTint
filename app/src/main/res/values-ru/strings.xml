@@ -957,4 +957,10 @@
         <item quantity="many">%d новых ответов</item>
         <item quantity="other">%d нового ответа</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="one">%d значок не поместился в тему</item>
+        <item quantity="few">%d значка не поместились в тему</item>
+        <item quantity="many">%d значков не поместились в тему</item>
+        <item quantity="other">%d значка не поместились в тему</item>
+    </plurals>
 </resources>

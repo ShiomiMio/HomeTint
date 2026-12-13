@@ -899,4 +899,8 @@
         <item quantity="one">%d yeni yanıt</item>
         <item quantity="other">%d yeni yanıt</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="one">%d simge temaya sığmadı</item>
+        <item quantity="other">%d simge temaya sığmadı</item>
+    </plurals>
 </resources>

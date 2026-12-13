@@ -137,7 +137,8 @@ private fun ThemesScreen(nav: Nav) {
             }
             // (Applied in the theme app: opened from here when it is installed.)
             val open = HwtThemes.hasThemeApp(app)
-            UiTasks.say(held, UiTasks.Message({ it.getString(text) }, action = if (open) R.string.open_theme_app else null,
+            val left = f.leftOut
+            UiTasks.say(held, UiTasks.Message({ if (left > 0) it.getQuantityString(R.plurals.theme_icons_left_out, left, left) else it.getString(text) }, action = if (open) R.string.open_theme_app else null,
                 act = if (open) ({ HwtThemes.openThemeApp(app) }) else null))
         }.onFailure { e ->
             say(when (e) {

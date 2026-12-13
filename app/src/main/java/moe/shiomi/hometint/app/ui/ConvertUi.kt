@@ -90,6 +90,11 @@ fun rememberConverter(held: String): () -> Unit {
         val f = finished ?: return@LaunchedEffect
         Convert.finished = null
         val e = f.result.exceptionOrNull()
+        if (e == null && f.leftOut > 0) {
+            val left = f.leftOut
+            UiTasks.say(held, UiTasks.Message({ it.getQuantityString(R.plurals.theme_icons_left_out, left, left) }, dismissible = true))
+            return@LaunchedEffect
+        }
         say(when {
             e == null -> if (f.kind == Convert.Kind.PACK) R.string.theme_exported else R.string.pack_apk_saved
             e is Libraries.NoIconsException -> R.string.convert_no_icons

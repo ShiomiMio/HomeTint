@@ -928,4 +928,9 @@
         <item quantity="many">%d de novas respostas</item>
         <item quantity="other">%d novas respostas</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="one">%d ícone não coube no tema</item>
+        <item quantity="many">%d ícones não couberam no tema</item>
+        <item quantity="other">%d ícones não couberam no tema</item>
+    </plurals>
 </resources>

@@ -870,4 +870,7 @@
     <plurals name="me_replies_new">
         <item quantity="other">새 답글 %d개</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="other">아이콘 %d개는 테마에 들어가지 않았습니다</item>
+    </plurals>
 </resources>

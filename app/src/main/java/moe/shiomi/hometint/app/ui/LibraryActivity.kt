@@ -275,6 +275,7 @@ private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
         exporting = null
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            var left = 0
             val ok = withContext(Dispatchers.IO) {
                 // (Made in the cache first, the document written only with a finished theme; when that fails, a document
                 // written to or just made is removed, an existing file chosen to be written over stays as it was.)
@@ -282,7 +283,7 @@ private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 val temp = File(ctx.cacheDir, "export-" + System.nanoTime() + ".hwt")
                 runCatching {
                     if (lib == null) error("library removed")
-                    temp.outputStream().use { HwtExport.write(ctx, lib, it, HwtThemes.takenTitles(ctx)) }
+                    temp.outputStream().use { HwtExport.write(ctx, lib, it, HwtThemes.takenTitles(ctx)) { n -> left = n } }
                     wrote = true
                     Convert.writeDocument(ctx, uri, temp)
                 }.onFailure {
@@ -293,7 +294,8 @@ private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 }.also { temp.delete() }.isSuccess
             }
             snackbar.currentSnackbarData?.dismiss()
-            if (ok) snackbar.showSnackbar(resources.getString(R.string.theme_exported))
+            if (ok) snackbar.showSnackbar(if (left > 0) resources.getQuantityString(R.plurals.theme_icons_left_out, left, left)
+                else resources.getString(R.string.theme_exported))
             else snackbar.showSnackbar(exportFailed, withDismissAction = true, duration = SnackbarDuration.Long)
         }
     }

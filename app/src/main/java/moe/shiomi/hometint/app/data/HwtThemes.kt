@@ -416,12 +416,16 @@ object HwtThemes {
         var running by mutableStateOf<Op?>(null)
             private set
 
-        /** What writing gave (the theme's file name), until the page has said it. */
-        class Finished(val op: Op, val result: Result<String>)
+        /** What writing gave (the theme's file name; [leftOut]: icons it had no room for), until the page has said it. */
+        class Finished(val op: Op, val result: Result<String>, val leftOut: Int = 0)
 
         var finished by mutableStateOf<Finished?>(null)
 
         private val main = Handler(Looper.getMainLooper())
+
+        /** Icons the theme being written had no room for (set on the writing thread, one write at a time). */
+        @Volatile private var leftOut = 0
+        internal fun leftOut(n: Int) { leftOut = n }
 
         fun start(ctx: Context, op: Op) {
             val app = ctx.applicationContext
@@ -432,10 +436,12 @@ object HwtThemes {
             }
             running = op
             Thread({
+                leftOut = 0
                 val r = runCatching { run(app, op) }.onFailure { android.util.Log.w("HomeTint", "theme not written", it) }
+                val left = if (r.isSuccess) leftOut else 0
                 main.post {
                     running = null
-                    finished = Finished(op, r)
+                    finished = Finished(op, r, left)
                     tick.intValue++
                 }
             }, "HomeTintTheme").start()
@@ -462,7 +468,7 @@ object HwtThemes {
                     // The theme HomeTint installed from it before (still there): that one, as it is now.
                     val own = themes.firstOrNull { it.record?.library == lib.id && it.record.own }
                     if (own != null) return write(ctx, tree, own, lib, temp, base, themes)
-                    temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, null)) }
+                    temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, null), Job::leftOut) }
                     val name = unique(HwtExport.fileName(lib), themes.mapTo(HashSet()) { it.file.lowercase() })
                     val placed = place(ctx, tree, name, null, temp)
                     val generated = Store.themeOriginal(lib.id) == null
@@ -478,7 +484,7 @@ object HwtThemes {
                     val t = themes.firstOrNull { it.file == op.file } ?: throw IOException("theme removed")
                     val lib = library(op.library)
                     copy(ctx, t.uri, base)
-                    temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it) }
+                    temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut) }
                     val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp)
                     if (placed != t.file) setRecord(ctx, t.file, null)
                     // (Its own library's icons put back in: still that library's theme.)
@@ -487,7 +493,7 @@ object HwtThemes {
                     return placed
                 }
                 is Op.FromPack -> {
-                    temp.outputStream().use { Convert.packTheme(ctx, File(op.apk), it, taken = titles(themes, null)) }
+                    temp.outputStream().use { Convert.packTheme(ctx, File(op.apk), it, taken = titles(themes, null), leftOut = Job::leftOut) }
                     val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
                     val name = unique(HwtTheme.fileName(op.name, date, extension()), themes.mapTo(HashSet()) { it.file.lowercase() })
                     return place(ctx, tree, name, null, temp)
@@ -511,10 +517,10 @@ object HwtThemes {
         val own = t.record?.own == true
         val generated = t.record?.generated == true && original == null
         // (HwtExport.write writes over the theme the library came from, when there is one.)
-        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file)) }
+        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file), Job::leftOut) }
         else {
             copy(ctx, t.uri, base)
-            temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it) }
+            temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut) }
         }
         val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp)
         if (placed != t.file) setRecord(ctx, t.file, null)

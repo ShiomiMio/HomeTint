@@ -899,4 +899,8 @@
         <item quantity="one">%d neue Antwort</item>
         <item quantity="other">%d neue Antworten</item>
     </plurals>
+    <plurals name="theme_icons_left_out">
+        <item quantity="one">%d Symbol passte nicht mehr in das Theme</item>
+        <item quantity="other">%d Symbole passten nicht mehr in das Theme</item>
+    </plurals>
 </resources>

@@ -206,8 +206,8 @@ object Convert {
     var progress by mutableIntStateOf(0)
         private set
 
-    /** How the last conversion went (the icons written), until a page has said it. */
-    class Finished(val kind: Kind, val result: Result<Int>)
+    /** How the last conversion went (the icons written; [leftOut]: those a theme had no room for), until a page has said it. */
+    class Finished(val kind: Kind, val result: Result<Int>, val leftOut: Int = 0)
 
     var finished by mutableStateOf<Finished?>(null)
 
@@ -229,13 +229,14 @@ object Convert {
         Thread({
             val step = { n: Int -> main.post { progress = n }; Unit }
             var wrote = false
+            var left = 0
             val r = runCatching {
                 // (Made in the cache first: [out] is written only with a finished file.)
                 val (made, icons) = when (s.kind) {
                     Kind.PACK -> {
                         val f = File(dir(app), "out-" + System.nanoTime() + ".hwt")
                         try {
-                            f to f.outputStream().use { o -> packTheme(app, s.file, o, step, HwtThemes.takenTitles(app)) }
+                            f to f.outputStream().use { o -> packTheme(app, s.file, o, step, HwtThemes.takenTitles(app)) { left = it } }
                         } catch (t: Throwable) {
                             f.delete()
                             throw t
@@ -258,7 +259,7 @@ object Convert {
             s.file.delete()
             main.post {
                 running = null
-                finished = Finished(s.kind, r)
+                finished = Finished(s.kind, r, if (r.isSuccess) left else 0)
             }
         }, "HomeTintConvert").start()
     }
@@ -271,7 +272,8 @@ object Convert {
      * [Libraries.NoIconsException] when it has none for an app.
      */
     @WorkerThread
-    fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Int) -> Unit = {}, taken: Set<String> = emptySet()): Int {
+    fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Int) -> Unit = {}, taken: Set<String> = emptySet(),
+                  leftOut: (Int) -> Unit = {}): Int {
         val a = IconPacks.archive(ctx, apk) ?: throw UnknownException()
         return IconPacks.reading(a) {
             Store.holdingFiles {
@@ -289,7 +291,7 @@ object Convert {
                     designer = lib.designer.ifEmpty { author },
                     brief = lib.description,
                 )
-                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out)
+                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out, leftOut = leftOut)
             }
         }
     }
