@@ -643,9 +643,9 @@ object LibraryZip {
             if (pictures.size < MAX_DYNAMIC_PICTURES) pictures.putIfAbsent(d.name, item)
         }
         // (Dynamic pictures are an app's, not an entry point's: an alias of an entry point gives its package what its app
-        // has, when the package has none of its own.)
+        // has, when the package has none of its own, nor an alias of its own, which comes first.)
         val all = LinkedHashMap<String, Map<String, Item>>(out)
-        for ((alias, pictures) in withAliases(scan, out)) all.putIfAbsent(alias.substringBefore('/'), pictures)
+        for ((alias, pictures) in withAliases(scan, out).entries.sortedBy { '/' in it.key }) all.putIfAbsent(alias.substringBefore('/'), pictures)
         return all.entries.take(MAX_DYNAMIC_APPS).associate { it.key to it.value }
     }
 

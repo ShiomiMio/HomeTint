@@ -1116,12 +1116,13 @@ object Libraries {
         }
         // Icons without an app, to be picked by hand: under "icons/", a colour one as ".<name>_icon.png" (§2.6; not
         // "._…", a macOS resource file's name).
-        val name = icon.name.replace(UNSAFE, "_").trim().trimStart('.', '_')
-            // (Read back as the icon it is: not as a widget's size variant ("_4x2", left out), nor, a Monet icon, as one
-            // of the app its name would be the package or class name of.)
-            .replace(LibraryZip.SIZE_VARIANT) { "_${it.groupValues[1]}-${it.groupValues[2]}" }
+        // (A Monet icon's name read back as the icon it is: not as a widget's size variant ("_4x2", left out), nor as one
+        // of the app its name, as it is cut, would be the package or class name of. A colour icon's, a dot file's, is
+        // read as neither.)
+        val cut = icon.name.replace(UNSAFE, "_").trim().trimStart('.', '_').take(80)
+        val name = if (icon.color) cut else cut.replace(LibraryZip.SIZE_VARIANT) { "_${it.groupValues[1]}-${it.groupValues[2]}" }
         val base = (if (!icon.color && Safe.target(name.removeSuffix("_monochrome")) != null) name.replace('.', '_') else name)
-            .ifEmpty { "icon" }.take(80)
+            .ifEmpty { "icon" }
         fun path(n: String) = if (icon.color) "icons/.${n}_icon.png" else "icons/$n.png"
         var p = path(base)
         var i = 2

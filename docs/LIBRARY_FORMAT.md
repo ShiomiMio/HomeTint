@@ -235,8 +235,9 @@ after the library's own.
 - A Monet icon that isn't square is centred on a square as wide as its longer side, so its canvas no longer matches the
   108 dp of an adaptive icon.
 - PNGs may use any standard colour type: palette (with or without transparency), greyscale, greyscale with alpha, RGB,
-  RGBA, at bit depths 1–8. When HomeTint exports a library, it losslessly picks the smallest type for each image;
-  readers need to support all types.
+  RGBA, at bit depths 1–8. When HomeTint exports a library, it losslessly picks the smallest type for each image (an
+  image that names its own colour profile, as a theme's Display P3 pictures do, is kept as it is); readers need to
+  support all types.
 
 ## 4. Information file `hometint-library.json`
 
@@ -321,8 +322,9 @@ A JSON object encoded in UTF-8, at most 1 MB.
   `com.example/icon.png` are used.
 - It also takes the value app's calendars (colour and Monet, section 2.4), clock (section 2.8, with its entry under
   `clocks` in `hometint-icon-pack.json`), calendar background (section 2.9) and dynamic pictures (section 2.11, as a
-  whole), each kind only where it has none of its
-  own: an alias with its own colour calendar keeps it and still takes a Monet calendar it lacks. What aliases take
+  whole; a key that is an entry point gives them to its package, when the package has none and no alias of its own),
+  each kind only where it has none of its own: an alias with its own colour calendar keeps it and still takes a Monet
+  calendar it lacks. What aliases take
   counts toward the limits of those sections after the library's own. Versions of HomeTint before 1.0.4 give an alias
   only icons and layers.
 - Entries whose key is the same as their value, or that are not in a valid form, are ignored. At most 20,000 entries.

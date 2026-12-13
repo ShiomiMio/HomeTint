@@ -25,23 +25,29 @@ object PngCompress {
     const val MAX_SIDE = 4096
 
     /**
-     * Whether PNG [png] says its own colours (an ICC profile, or primaries: a theme's pictures in Display P3): written
-     * again here, without them, its colours would be read as sRGB (or, decoded on Android, made sRGB's), so such a
-     * picture is kept as it is unless it must change.
+     * Whether PNG [png] says its own colours (an ICC profile, or primaries without an sRGB chunk: a theme's pictures
+     * are Display P3): written again here, without them, its colours would be read as sRGB (or, decoded on Android,
+     * made sRGB's), so such a picture is kept as it is unless it must change.
      */
     fun hasColorProfile(png: ByteArray): Boolean {
         if (png.size < 8 || png[0] != 0x89.toByte() || png[1] != 'P'.code.toByte()) return false
         var i = 8
+        var primaries = false
         while (i + 8 <= png.size) {
             val length = ((png[i].toInt() and 0xff) shl 24) or ((png[i + 1].toInt() and 0xff) shl 16) or
                 ((png[i + 2].toInt() and 0xff) shl 8) or (png[i + 3].toInt() and 0xff)
-            val type = String(png, i + 4, 4, Charsets.ISO_8859_1)
-            if (type == "iCCP" || type == "cHRM") return true
-            // (Colour chunks come before the pixels.)
-            if (type == "IDAT" || length < 0) return false
+            when (String(png, i + 4, 4, Charsets.ISO_8859_1)) {
+                "iCCP" -> return true
+                // (Primaries with an sRGB chunk are sRGB's, as ImageMagick writes them: a picture as any other.)
+                "sRGB" -> return false
+                "cHRM" -> primaries = true
+                // (Colour chunks come before the pixels.)
+                "IDAT" -> return primaries
+            }
+            if (length < 0 || length > png.size - i - 12) return primaries
             i += 12 + length
         }
-        return false
+        return primaries
     }
 
     /**

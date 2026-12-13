@@ -114,7 +114,8 @@ object Unpack {
                 copy(LibraryZip.appExtraPath(t, "calendar_background." + item.path.substringAfterLast('.')), item)
             }
             for ((t, pictures) in LibraryZip.dynamicPictures(scan)) {
-                if (t !in aliases) continue
+                // (An alias of one of its entry points gives a package its app's dynamic pictures too: §2.11.)
+                if (t !in aliases && aliases.none { it.substringBefore('/') == t }) continue
                 for ((name, item) in pictures) {
                     if (LibraryZip.dynamicOf(item.path)?.target == t) continue
                     copy(LibraryZip.appExtraPath(t, "dynamic_$name." + item.path.substringAfterLast('.')), item)

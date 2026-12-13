@@ -202,6 +202,14 @@ class PngCompressTest {
         assertTrue(PngCompress.hasColorProfile(with("cHRM", ByteArray(32))))
         // (sRGB and gamma say the colours are sRGB's, which is what a picture without them is read as anyway.)
         assertTrue(!PngCompress.hasColorProfile(with("sRGB", byteArrayOf(0))))
+        // (Primaries beside an sRGB chunk, as ImageMagick writes for sRGB pictures: none of their own.)
+        assertTrue(!PngCompress.hasColorProfile(with("sRGB", byteArrayOf(0)).let { s ->
+            val ihdrEnd = 8 + 12 + 13
+            s.copyOf(ihdrEnd) + with("cHRM", ByteArray(32)).copyOfRange(ihdrEnd, ihdrEnd + 12 + 32) + s.copyOfRange(ihdrEnd, s.size)
+        }))
+        // A chunk length past the end (or one that would overflow) ends the search.
+        val bad = plain.copyOf().also { b -> val at = 8 + 12 + 13; b[at] = 0x7f; b[at + 1] = 0xff.toByte(); b[at + 2] = 0xff.toByte(); b[at + 3] = 0xf8.toByte() }
+        assertTrue(!PngCompress.hasColorProfile(bad))
         assertTrue(!PngCompress.hasColorProfile(ByteArray(0)))
         assertTrue(!PngCompress.hasColorProfile(byteArrayOf(1, 2, 3)))
     }

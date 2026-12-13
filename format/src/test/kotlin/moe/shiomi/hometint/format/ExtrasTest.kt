@@ -189,6 +189,17 @@ class ExtrasTest {
         assertNull(LibraryZip.extraAppOf(item("com.a/icon.png")))
     }
 
+    /** A package's own alias gives it dynamic pictures before an alias of one of its entry points, whatever the order. */
+    @Test
+    fun aPackagesOwnAliasComesBeforeItsEntryPointsForDynamicPictures() {
+        fun item(path: String) = LibraryZip.Item(path, path, LibraryZip.kind(path, true)!!)
+        val items = listOf(item("com.a/icon.png"), item("com.a/.dynamic_sunny.png"), item("com.g/icon.png"), item("com.g/.dynamic_fog.png"))
+        for (aliases in listOf(linkedMapOf("com.f/com.f.Main" to "com.a", "com.f" to "com.g"), linkedMapOf("com.f" to "com.g", "com.f/com.f.Main" to "com.a"))) {
+            val dynamic = LibraryZip.dynamicPictures(LibraryZip.Scan("", LibraryInfo(2, "T", aliases = aliases), items))
+            assertEquals(listOf("fog"), dynamic.getValue("com.f").keys.toList())
+        }
+    }
+
     @Test
     fun entryPoints() {
         val ep = LibraryZip.entryPoints(

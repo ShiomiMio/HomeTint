@@ -94,10 +94,15 @@ class LibraryZipWriteTest {
     @Test
     fun monetIconsForNoAppAreReadBackAsIconsForNoApp() {
         // (Not left out as a widget's size variant, nor read as an icon of the app a package-like name would give.)
-        for (name in listOf("weather_4x2", "com.y/com.y.Main_monochrome", "com.example.app", "plain", "a.b")) {
+        // (The last a package once cut to the 80 characters a name is kept to.)
+        for (name in listOf("weather_4x2", "com.y/com.y.Main_monochrome", "com.example.app", "plain", "a.b", "com.example." + "a".repeat(68) + " x")) {
             val path = Libraries.zipPath(LibIcon(name, "m1", null, color = false), emptySet())!!
             assertEquals(path, LibraryZip.Kind.MONO, LibraryZip.kind(path, described = true))
             assertNull(path, LibraryZip.monoTarget(path))
         }
+        // A colour icon's name as it is: a dot file is read as neither.
+        val color = Libraries.zipPath(LibIcon("weather_4x2", "c1", null, color = true), emptySet())!!
+        assertEquals("icons/.weather_4x2_icon.png", color)
+        assertEquals(LibraryZip.Kind.COLOR, LibraryZip.kind(color, described = true))
     }
 }
