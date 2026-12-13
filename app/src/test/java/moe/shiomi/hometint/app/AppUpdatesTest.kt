@@ -151,4 +151,24 @@ class AppUpdatesTest {
         assertNull(AppUpdates.decode("{"))
         assertFalse(AppUpdates.assetName("0.7.0", noroot = true) == AppUpdates.assetName("0.7.0", noroot = false))
     }
+
+    @Test
+    fun shortNotesAsToolsReleaseNotesWritesThem() {
+        // (tools/release_notes.py app: a title, then each release's notes; a first line that isn't an item is one too.)
+        val md = "# HomeTint\n\n## 1.0.5 (2026-12-13)\n\n- Themes, all grown up\n- A pile of fixes ✨\n\n" +
+            "## 1.0.0 (2026-12-05)\n\nHello world! 🎉\n- Icon libraries\n"
+        val c = AppUpdates.changes(md, "0.9", "1.0.5")
+        assertEquals(listOf("1.0.5", "1.0.0"), c.map { it.version })
+        assertEquals(listOf("Themes, all grown up", "A pile of fixes ✨"), c[0].items)
+        assertEquals(listOf("Hello world! 🎉", "Icon libraries"), c[1].items)
+        assertEquals(listOf("1.0.5"), AppUpdates.changes(md, "1.0.4", "1.0.5").map { it.version })
+    }
+
+    @Test
+    fun fullChangelogInTheReadersLanguage() {
+        val zh = AppUpdates.fullChangelogUrl(Locale.forLanguageTag("zh-TW"))
+        if (zh == null) return
+        assertTrue(zh.endsWith("/blob/main/CHANGELOG.zh-Hans.md"))
+        assertTrue(AppUpdates.fullChangelogUrl(Locale.JAPANESE)!!.endsWith("/blob/main/CHANGELOG.md"))
+    }
 }

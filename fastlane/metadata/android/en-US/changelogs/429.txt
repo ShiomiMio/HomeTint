@@ -1,0 +1,3 @@
+- Icon packs that name other entry points than your phone's now still find their apps
+- Libraries made from icon packs keep the pack's masks, calendar days and entry points
+- Packs made in HomeTint also cover apps that aren't on your phone

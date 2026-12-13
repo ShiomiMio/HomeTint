@@ -124,6 +124,7 @@
     <string name="app_update_from_to">%1$s → %2$s</string>
     <string name="app_update_test_version">Test sürümü</string>
     <string name="app_update_release_page">Sürüm sayfası</string>
+    <string name="app_update_full_changelog">Tüm değişiklikler</string>
     <string name="app_update_changes_failed">Bu sürümdeki değişiklikler yüklenemedi</string>
     <string name="app_update_download_failed">Güncelleme indirilemedi</string>
     <string name="app_update_not_update">İndirilen dosya bu uygulamanın bir güncellemesi değil</string>

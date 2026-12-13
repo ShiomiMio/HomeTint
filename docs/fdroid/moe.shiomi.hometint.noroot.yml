@@ -1,0 +1,39 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Signing in to the community catalogue and the contributors listed in About use GitHub.
+    zh-CN: 登录社区图标库目录和“关于”页的贡献者列表使用 GitHub。
+Categories:
+  - Theming
+License: GPL-3.0-or-later
+AuthorName: ShiomiMio
+AuthorEmail: mio@shiomi.moe
+WebSite: https://shiomi.moe/hometint/
+SourceCode: https://github.com/ShiomiMio/HomeTint
+IssueTracker: https://github.com/ShiomiMio/HomeTint/issues
+Changelog: https://github.com/ShiomiMio/HomeTint/blob/HEAD/CHANGELOG.md
+
+AutoName: HomeTint
+
+RepoType: git
+Repo: https://github.com/ShiomiMio/HomeTint.git
+Binaries: https://github.com/ShiomiMio/HomeTint/releases/download/v%v/HomeTint-v%v-noroot.apk
+
+Builds:
+  - versionName: 1.0.5
+    versionCode: 432
+    commit: v1.0.5
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-25-jdk-headless
+      - update-alternatives --auto java
+    gradle:
+      - noroot
+
+AllowedAPKSigningKeys: 7962354cc220183e08c3fa4caaa9feee53ad0ce84af0f18189d90c4a95581c19
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+UpdateCheckData: gradle.properties|hometint\.versionCode=(\d+)|gradle.properties|hometint\.versionName=(.+)
+CurrentVersion: 1.0.5
+CurrentVersionCode: 432

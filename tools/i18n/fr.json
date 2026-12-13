@@ -124,6 +124,7 @@
   "app_update_from_to": "%1$s → %2$s",
   "app_update_test_version": "Version de test",
   "app_update_release_page": "Page de la version",
+  "app_update_full_changelog": "Journal des modifications complet",
   "app_update_changes_failed": "Impossible de charger les changements de cette version",
   "app_update_download_failed": "Impossible de télécharger la mise à jour",
   "app_update_not_update": "Le fichier téléchargé n'est pas une mise à jour de cette application",
@@ -1180,6 +1181,11 @@
    "one": "%d nouvelle réponse",
    "many": "%d de nouvelles réponses",
    "other": "%d nouvelles réponses"
+  },
+  "theme_icons_left_out": {
+   "one": "%d icône n’a pas tenu dans le thème",
+   "many": "%d icônes n’ont pas tenu dans le thème",
+   "other": "%d icônes n’ont pas tenu dans le thème"
   }
  }
 }

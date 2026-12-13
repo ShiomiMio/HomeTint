@@ -1,0 +1,3 @@
+- Huawei & Honor themes join the party: import a theme as an icon library, or turn a library into a theme
+- Icon pack APKs and themes convert into each other, nothing to install first
+- LSPosed edition: Pixel Launcher and Launcher3 on Android 13 to 16

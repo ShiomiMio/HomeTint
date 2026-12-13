@@ -124,6 +124,7 @@
     <string name="app_update_from_to">%1$s ← %2$s</string>
     <string name="app_update_test_version">إصدار تجريبي</string>
     <string name="app_update_release_page">صفحة الإصدار</string>
+    <string name="app_update_full_changelog">سجل التغييرات الكامل</string>
     <string name="app_update_changes_failed">تعذر تحميل تغييرات هذا الإصدار</string>
     <string name="app_update_download_failed">تعذر تنزيل التحديث</string>
     <string name="app_update_not_update">الملف الذي تم تنزيله ليس تحديثًا لهذا التطبيق</string>

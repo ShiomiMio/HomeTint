@@ -1,0 +1,5 @@
+- Huawei & Honor themes, all grown up: themes from HomeTint work properly on HarmonyOS 4 and MagicOS, with Contacts, clocks, calendars and weather in place. Writing over a theme swaps only its icons
+- One library, every brand: an icon made on one phone also themes the same kind of system app on others
+- Libraries, icon packs and themes convert into each other with nothing lost
+- hometint-libtools learned upgrade, preview, system-apps and from-theme
+- Plus a pile of fixes ✨

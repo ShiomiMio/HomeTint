@@ -97,10 +97,12 @@ private fun UpdateScreen(nav: Nav, done: () -> Unit) {
             )
         },
     ) {
-        // Which version, from which, what it is; where GitHub shows it.
+        // Which version, from which, what it is; where GitHub shows it, and the full changelog there.
+        val fullChangelog = AppUpdates.fullChangelogUrl(locale)
         val rows = buildList {
             add("version")
             if (release.page.isNotEmpty()) add("page")
+            if (fullChangelog != null) add("changelog")
         }
         group(null, rows.size, key = { rows[it] }, id = "release") { i, shapes ->
             if (rows[i] == "version") {
@@ -117,8 +119,10 @@ private fun UpdateScreen(nav: Nav, done: () -> Unit) {
                     supportingContent = { Text(facts) },
                 ) { Text(stringResource(R.string.app_update_from_to, BuildConfig.VERSION_NAME, release.version)) }
             } else {
-                NavItem(R.drawable.ic_link, stringResource(R.string.app_update_release_page), release.page.removePrefix("https://"), shapes) {
-                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, release.page.toUri())) }
+                val (label, url) = if (rows[i] == "page") stringResource(R.string.app_update_release_page) to release.page
+                else stringResource(R.string.app_update_full_changelog) to (fullChangelog ?: "")
+                NavItem(R.drawable.ic_link, label, url.removePrefix("https://"), shapes) {
+                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                 }
             }
         }

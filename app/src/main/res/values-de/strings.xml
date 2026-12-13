@@ -124,6 +124,7 @@
     <string name="app_update_from_to">%1$s → %2$s</string>
     <string name="app_update_test_version">Testversion</string>
     <string name="app_update_release_page">Release-Seite</string>
+    <string name="app_update_full_changelog">Alle Änderungen</string>
     <string name="app_update_changes_failed">Die Änderungen dieser Version konnten nicht geladen werden</string>
     <string name="app_update_download_failed">Das Update konnte nicht heruntergeladen werden</string>
     <string name="app_update_not_update">Die heruntergeladene Datei ist kein Update dieser App</string>

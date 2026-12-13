@@ -261,6 +261,15 @@ object AppUpdates {
         return if (tag in CHANGELOG_LANGUAGES) tag else "en"
     }
 
+    /**
+     * The full changelog on GitHub for [locale] (in Simplified Chinese for any Chinese, else in English): the update page
+     * shows each version's short notes and links to it. Null without a repository.
+     */
+    fun fullChangelogUrl(locale: Locale): String? {
+        val base = BuildConfig.REPO_URL.trimEnd('/').takeIf { repo != null } ?: return null
+        return "$base/blob/main/CHANGELOG" + (if (locale.language == "zh") ".zh-Hans" else "") + ".md"
+    }
+
     /** Where the changelog in [language] (one of [changelogLanguage]'s) is. */
     fun changelogUrl(language: String): String = "https://shiomi.moe/hometint/changelog/$language.md"
 

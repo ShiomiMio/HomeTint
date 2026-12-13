@@ -124,6 +124,7 @@
   "app_update_from_to": "%1$s → %2$s",
   "app_update_test_version": "Testversion",
   "app_update_release_page": "Release-Seite",
+  "app_update_full_changelog": "Alle Änderungen",
   "app_update_changes_failed": "Die Änderungen dieser Version konnten nicht geladen werden",
   "app_update_download_failed": "Das Update konnte nicht heruntergeladen werden",
   "app_update_not_update": "Die heruntergeladene Datei ist kein Update dieser App",
@@ -1144,6 +1145,10 @@
   "me_replies_new": {
    "one": "%d neue Antwort",
    "other": "%d neue Antworten"
+  },
+  "theme_icons_left_out": {
+   "one": "%d Symbol passte nicht mehr in das Theme",
+   "other": "%d Symbole passten nicht mehr in das Theme"
   }
  }
 }

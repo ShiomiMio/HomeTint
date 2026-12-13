@@ -128,6 +128,7 @@
     <string name="app_update_from_to">%1$s → %2$s</string>
     <string name="app_update_test_version">Test version</string>
     <string name="app_update_release_page">Release page</string>
+    <string name="app_update_full_changelog">Full changelog</string>
     <string name="app_update_changes_failed">Couldn\'t load what changed in this version</string>
     <string name="app_update_download_failed">Couldn\'t download the update</string>
     <string name="app_update_not_update">The downloaded file isn\'t an update of this app</string>

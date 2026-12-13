@@ -5,7 +5,11 @@
 ## Version and changelog
 
 1. `gradle.properties`: set `hometint.versionName` and raise `hometint.versionCode`; the code only ever goes up.
-2. `CHANGELOG.md`: date the version.
+2. `CHANGELOG.md` and `CHANGELOG.zh-Hans.md` (the full history): date the version. The short notes the app's update
+   page, the GitHub release and F-Droid show: `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`
+   (en-US, zh-CN, zh-TW, ja-JP; at most 500 characters, a few friendly lines of what's new).
+   `python -I tools/release_notes.py app <dir>` makes the app's `<language>.md` files for
+   https://shiomi.moe/hometint/changelog/, `python -I tools/release_notes.py release <version>` the release's text.
 3. Settings app: `tools/ui_regress.sh check` on the HomeTint_API37 emulator lists the pages that look different from
    the last `baseline` (taken at the previous release); inspect each listed page's PNG in build/ui-regress/check.
 4. Check the hooks against the launchers before restarting one with the new build (and after a launcher update):
@@ -50,7 +54,7 @@ before step 1.
    - Other meta files the site reads are listed in the example repository linked from the submission README; check
      it when the repository is created.
 3. Each release: create a release with tag `<versionCode>-<versionName>` (from `gradle.properties`),
-   title = version name, body = the changelog entry, and the signed LSPosed edition's APK (`HomeTint-v<version>.apk`,
+   title = version name, body = the release's text (`tools/release_notes.py release`), and the signed LSPosed edition's APK (`HomeTint-v<version>.apk`,
    not the `-noroot` one) from the GitHub release attached. Attach the APK when creating the release: the bot only
    picks up releases created with their APK.
 
@@ -72,3 +76,9 @@ before step 1.
   builds) would make the other edition impossible to install: use stores that publish the release APK as it is
   (IzzyOnDroid), or F-Droid's reproducible builds that keep the developer's signature.
 - Channels: GitHub Releases, F-Droid / IzzyOnDroid, other app stores, all taking the APK as it is.
+- F-Droid: its metadata is [docs/fdroid/moe.shiomi.hometint.noroot.yml](docs/fdroid/moe.shiomi.hometint.noroot.yml),
+  added to gitlab.com/fdroid/fdroiddata as `metadata/moe.shiomi.hometint.noroot.yml` by a merge request. F-Droid builds
+  the tag and publishes the release's `-noroot` APK (`Binaries`) when its own unsigned build is the same byte for byte;
+  later versions it finds by their tags. Release builds give the same bytes anywhere (no git revision, zip times without
+  a time zone, unsigned without the release key). Before tagging, build `:app:assembleNorootRelease` in a second
+  checkout without `keystore.properties` and compare it with the signed APK, its signing block taken out.

@@ -124,6 +124,7 @@
   "app_update_from_to": "%1$s → %2$s",
   "app_update_test_version": "Bản thử nghiệm",
   "app_update_release_page": "Trang phát hành",
+  "app_update_full_changelog": "Nhật ký thay đổi đầy đủ",
   "app_update_changes_failed": "Không tải được các thay đổi của phiên bản này",
   "app_update_download_failed": "Không tải xuống được bản cập nhật",
   "app_update_not_update": "Tệp đã tải xuống không phải bản cập nhật của ứng dụng này",
@@ -1108,6 +1109,9 @@
   },
   "me_replies_new": {
    "other": "%d phản hồi mới"
+  },
+  "theme_icons_left_out": {
+   "other": "%d biểu tượng không vừa trong chủ đề"
   }
  }
 }

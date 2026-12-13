@@ -124,6 +124,7 @@
   "app_update_from_to": "%1$s ← %2$s",
   "app_update_test_version": "إصدار تجريبي",
   "app_update_release_page": "صفحة الإصدار",
+  "app_update_full_changelog": "سجل التغييرات الكامل",
   "app_update_changes_failed": "تعذر تحميل تغييرات هذا الإصدار",
   "app_update_download_failed": "تعذر تنزيل التحديث",
   "app_update_not_update": "الملف الذي تم تنزيله ليس تحديثًا لهذا التطبيق",
@@ -1288,6 +1289,14 @@
    "few": "%d ردود جديدة",
    "many": "%d ردًا جديدًا",
    "other": "%d رد جديد"
+  },
+  "theme_icons_left_out": {
+   "zero": "لم تتسع السمة لـ %d أيقونة",
+   "one": "لم تتسع السمة لأيقونة واحدة (%d)",
+   "two": "لم تتسع السمة لأيقونتين (%d)",
+   "few": "لم تتسع السمة لـ %d أيقونات",
+   "many": "لم تتسع السمة لـ %d أيقونة",
+   "other": "لم تتسع السمة لـ %d أيقونة"
   }
  }
 }

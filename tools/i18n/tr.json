@@ -124,6 +124,7 @@
   "app_update_from_to": "%1$s → %2$s",
   "app_update_test_version": "Test sürümü",
   "app_update_release_page": "Sürüm sayfası",
+  "app_update_full_changelog": "Tüm değişiklikler",
   "app_update_changes_failed": "Bu sürümdeki değişiklikler yüklenemedi",
   "app_update_download_failed": "Güncelleme indirilemedi",
   "app_update_not_update": "İndirilen dosya bu uygulamanın bir güncellemesi değil",
@@ -1144,6 +1145,10 @@
   "me_replies_new": {
    "one": "%d yeni yanıt",
    "other": "%d yeni yanıt"
+  },
+  "theme_icons_left_out": {
+   "one": "%d simge temaya sığmadı",
+   "other": "%d simge temaya sığmadı"
   }
  }
 }

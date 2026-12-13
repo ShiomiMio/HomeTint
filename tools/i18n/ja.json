@@ -124,6 +124,7 @@
   "app_update_from_to": "%1$s → %2$s",
   "app_update_test_version": "テスト版",
   "app_update_release_page": "リリースページ",
+  "app_update_full_changelog": "すべての変更内容",
   "app_update_changes_failed": "このバージョンの変更内容を読み込めませんでした",
   "app_update_download_failed": "アップデートをダウンロードできませんでした",
   "app_update_not_update": "ダウンロードしたファイルはこのアプリのアップデートではありません",
@@ -1108,6 +1109,9 @@
   },
   "me_replies_new": {
    "other": "新しい返信 %d 件"
+  },
+  "theme_icons_left_out": {
+   "other": "%d 個のアイコンはテーマに入りきりませんでした"
   }
  }
 }

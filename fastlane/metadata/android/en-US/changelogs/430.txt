@@ -1,0 +1,2 @@
+- Libraries, icon packs and themes now convert into each other keeping layers, clocks, calendars and keyword icons
+- A pack made in HomeTint turns back into exactly the same library

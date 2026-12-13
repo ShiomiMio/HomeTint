@@ -124,6 +124,7 @@
     <string name="app_update_from_to">%1$s → %2$s</string>
     <string name="app_update_test_version">Тестовая версия</string>
     <string name="app_update_release_page">Страница выпуска</string>
+    <string name="app_update_full_changelog">Полный список изменений</string>
     <string name="app_update_changes_failed">Не удалось загрузить список изменений этой версии</string>
     <string name="app_update_download_failed">Не удалось скачать обновление</string>
     <string name="app_update_not_update">Скачанный файл не является обновлением этого приложения</string>

@@ -1,0 +1,3 @@
+- Huawei・Honor テーマが仲間入り：テーマをアイコンライブラリとして読み込み、ライブラリをテーマとして書き出し
+- アイコンパックの APK とテーマを相互変換。どちらもインストール不要
+- LSPosed 版：Android 13〜16 の Pixel Launcher と Launcher3 に対応

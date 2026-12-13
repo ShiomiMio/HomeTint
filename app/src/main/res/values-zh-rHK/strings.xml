@@ -124,6 +124,7 @@
     <string name="app_update_from_to">%1$s → %2$s</string>
     <string name="app_update_test_version">測試版</string>
     <string name="app_update_release_page">發佈頁面</string>
+    <string name="app_update_full_changelog">完整更新日誌</string>
     <string name="app_update_changes_failed">無法載入此版本的更新日誌</string>
     <string name="app_update_download_failed">無法下載更新</string>
     <string name="app_update_not_update">下載的檔案不是本應用程式的更新</string>

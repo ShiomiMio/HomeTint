@@ -1,0 +1,2 @@
+- Aliases in a library also get their app's calendars, clocks and calendar backgrounds
+- hometint-libtools checks more, packs more carefully and unpacks aliases in full

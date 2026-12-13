@@ -1,0 +1,5 @@
+HomeTint、はじめてのリリースです 🎉
+- アイコンライブラリ：壁紙に合わせて色が変わるモネアイコンと、カラーアイコン
+- アイコンパックを端末上で作成。Lawnchair、Nova、Kvaesitso などで使えて root 不要
+- コミュニティ icons.shiomi.moe でライブラリを探して、いいねして、共有
+- LSPosed 版：Pixel Launcher、Launcher3、ColorOS / OxygenOS のホーム画面

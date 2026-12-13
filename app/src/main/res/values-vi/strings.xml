@@ -124,6 +124,7 @@
     <string name="app_update_from_to">%1$s → %2$s</string>
     <string name="app_update_test_version">Bản thử nghiệm</string>
     <string name="app_update_release_page">Trang phát hành</string>
+    <string name="app_update_full_changelog">Nhật ký thay đổi đầy đủ</string>
     <string name="app_update_changes_failed">Không tải được các thay đổi của phiên bản này</string>
     <string name="app_update_download_failed">Không tải xuống được bản cập nhật</string>
     <string name="app_update_not_update">Tệp đã tải xuống không phải bản cập nhật của ứng dụng này</string>

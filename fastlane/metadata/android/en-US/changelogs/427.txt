@@ -1,0 +1,5 @@
+Hello world! HomeTint's first release 🎉
+- Icon libraries with Monet icons that follow your wallpaper, plus colour icons
+- Icon packs made right on your phone for Lawnchair, Nova, Kvaesitso and friends, no root needed
+- A community at icons.shiomi.moe to find, like and share libraries
+- LSPosed edition for Pixel Launcher, Launcher3 and ColorOS / OxygenOS home screens

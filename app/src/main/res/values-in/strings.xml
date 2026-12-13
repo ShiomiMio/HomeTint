@@ -124,6 +124,7 @@
     <string name="app_update_from_to">%1$s → %2$s</string>
     <string name="app_update_test_version">Versi uji</string>
     <string name="app_update_release_page">Halaman rilis</string>
+    <string name="app_update_full_changelog">Catatan perubahan lengkap</string>
     <string name="app_update_changes_failed">Tidak dapat memuat perubahan versi ini</string>
     <string name="app_update_download_failed">Tidak dapat mengunduh pembaruan</string>
     <string name="app_update_not_update">File yang diunduh bukan pembaruan aplikasi ini</string>

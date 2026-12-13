@@ -1,0 +1,5 @@
+HomeTint 第一個版本來囉 🎉
+- 圖示庫：莫內圖示跟著桌布變色，還有彩色圖示
+- 直接在手機上產生圖示包，Lawnchair、Nova、Kvaesitso 等桌面都能用，不需要 root
+- 社群 icons.shiomi.moe：找圖示庫、按讚、分享
+- LSPosed 版：Pixel Launcher、Launcher3 和 ColorOS / OxygenOS 主畫面

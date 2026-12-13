@@ -1,0 +1,3 @@
+- 華為、榮耀主題加入：主題可以匯入為圖示庫，圖示庫也能匯出成主題
+- 圖示包 APK 和主題互相轉換，都不用先安裝
+- LSPosed 版：支援 Android 13 到 16 的 Pixel Launcher 和 Launcher3

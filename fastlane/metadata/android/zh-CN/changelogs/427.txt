@@ -1,0 +1,5 @@
+HomeTint 第一个版本来啦 🎉
+- 图标库：莫奈图标跟着壁纸变色，还有彩色图标
+- 直接在手机上生成图标包，Lawnchair、Nova、Kvaesitso 等桌面都能用，不需要 root
+- 社区 icons.shiomi.moe：找图标库、点赞、分享
+- LSPosed 版：Pixel Launcher、Launcher3 和 ColorOS / OxygenOS 主屏幕
