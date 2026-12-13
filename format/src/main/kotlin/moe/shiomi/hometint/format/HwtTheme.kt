@@ -884,12 +884,10 @@ object HwtTheme {
      * [source]'s icons that would stay as they are: of those [candidates] says a library has, each whose picture and
      * layers [unchanged] finds the same as the library's (what it would write in their place), and the packages with
      * a calendar background of their own. [rewrite] then writes the theme's own files for those, not the library's.
-     * [unchanged] is asked for a package's icon before its entry points' (names that start with the package's); the
-     * pictures of a name [compared] says no to are not read (it is asked with an empty icon). More than [budget] bytes
-     * read refuse it ([TooLargeException]).
+     * [unchanged] is asked for a package's icon before its entry points' (names that start with the package's).
+     * More than [budget] bytes read refuse it ([TooLargeException]).
      */
-    fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, compared: (String) -> Boolean = { true },
-               unchanged: (String, ThemeIcon) -> Boolean): Survey {
+    fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, unchanged: (String, ThemeIcon) -> Boolean): Survey {
         val found = HashMap<String, Array<ByteArray?>>()
         val tooLarge = HashSet<String>()
         val calendars = HashSet<String>()
@@ -904,10 +902,6 @@ object HwtTheme {
             val layer = if (stem == null) layerOf(name) else null
             val key = stem ?: layer?.first ?: return@moduleFiles
             if (key in tooLarge || !candidates(key)) return@moduleFiles
-            if (!compared(key)) {
-                val _ = found.getOrPut(key) { arrayOfNulls(3) }
-                return@moduleFiles
-            }
             val bytes = LibraryZip.readLimited(input, MAX_SURVEYED_BYTES)
             if (bytes == null) return@moduleFiles drop(key)
             val f = found.getOrPut(key) { arrayOfNulls(3) }

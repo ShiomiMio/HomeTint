@@ -255,18 +255,24 @@ object HwtExport {
      * turn it).
      */
     private fun putClock(pkg: String, clock: PackExtras.Clock, put: (String, ByteArray) -> Boolean): Boolean {
-        val layers = clock.layers.mapNotNull { l -> Store.color(l.file)?.let { l.role to it } }
+        val read = clock.layers.mapNotNull { l -> Store.color(l.file)?.let { l to it } }
+        val layers = read.map { (l, b) -> l.role to b }
         val hands = HANDS.mapNotNull { (role, file) -> layers.firstOrNull { it.first == role }?.let { Triple(role, file, it.second) } }
         // (Huawei's and Honor's launchers turn a clock only with its dial, hour hand and minute hand all there.)
         if (hands.none { it.first == LibraryZip.ClockRole.HOUR } || hands.none { it.first == LibraryZip.ClockRole.MINUTE }) return false
         val side = layers.maxOf { maxOf(it.second.width, it.second.height) }
-        // The layers that don't turn, drawn as one dial (a clear one when there are none: the hands alone).
-        val fixed = layers.filter { !it.first.turns }.map { it.second }
-        val b = HwtPictures.canvasLike(side, side, *fixed.toTypedArray())
-        val c = Canvas(b)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        for (l in fixed) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
-        val _ = put("$DYNAMIC/$pkg/ic_deskclock_dial.png", Store.png(b))
+        // The layers that don't turn, drawn as one dial (a clear one when there are none: the hands alone); one already
+        // the dial's size as it is (a theme's dial read back the same file, not one encoded again).
+        val fixed = read.filter { !it.first.role.turns }
+        val own = fixed.singleOrNull()?.takeIf { (_, f) -> f.width == side && f.height == side }?.let { colorFile(it.first.file) }
+        val dial = own ?: run {
+            val b = HwtPictures.canvasLike(side, side, *fixed.map { it.second }.toTypedArray())
+            val c = Canvas(b)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            for ((_, l) in fixed) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
+            Store.png(b)
+        }
+        val _ = put("$DYNAMIC/$pkg/ic_deskclock_dial.png", dial)
         for ((role, file, b) in hands) {
             val degrees = when (role) {
                 LibraryZip.ClockRole.HOUR -> 30f * clock.hour + clock.minute / 2f
@@ -367,16 +373,21 @@ object HwtExport {
                 SystemApps.roleOf(target) == role && icons.any { i -> i !== icon && looksAs(theirs, i) { picture(ctx, i) } }
             }
         }
-        /** [sameAsLibrary], and for an entry point's icon in place of its package's, whether the package's stays. */
+        /**
+         * [sameAsLibrary], and for an entry point's icon in place of its package's, whether the package's stays; one of
+         * a package the theme has no icon of its own for (or one too large to compare) stays when it looks as the
+         * library's for the package.
+         */
+        val asked = HashSet<String>()
         val stays = HashSet<String>()
         fun unchanged(name: String, theirs: HwtTheme.ThemeIcon): Boolean {
             // An entry point's icon in place of the package's stays with the package's (asked first): the theme's own
             // icon for one of the package's entry points (Honor's SIM 2 toolkit) is not the library's to replace then.
-            keyOf(name)?.takeIf { it != name }?.let { return it in stays }
+            keyOf(name)?.takeIf { it != name }?.let { pkg -> return if (pkg in asked) pkg in stays else sameAsLibrary(pkg, theirs) }
+            asked += name
             return sameAsLibrary(name, theirs).also { if (it) stays += name }
         }
-        // (An entry point's icon in place of its package's is answered by the package's: its pictures aren't read.)
-        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, { keyOf(it) == it }, ::unchanged) }
+        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, ::unchanged) }
         val kept = survey.kept
         for (k in kept) pictures.remove(k)
         /** Whether the theme's files for [name] give way to the library's: it has an icon for it, not the theme's own. */
@@ -449,7 +460,7 @@ object HwtExport {
 
     /**
      * How far pictures [a] and [b] are apart when they look the same, null when they don't: the same size, and each
-     * pixel as drawn (its colour times its alpha) within 1 of the other's (a picture read and written again may round
+     * pixel as drawn (its colour times its alpha, in their colour space when they share one) within 1 of the other's (a picture read and written again may round
      * so; a transparent pixel's colour is lost). The distance: how much their channels differ, summed.
      */
     private fun pixelDistance(a: ByteArray, b: ByteArray): Long? {
@@ -463,6 +474,20 @@ object HwtExport {
         val y = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return null.also { x.recycle() }
         try {
             if (x.width != y.width || x.height != y.height) return null
+            // In one colour space (a theme's Display P3 pictures), its own values as drawn (premultiplied): read as sRGB's
+            // a colour outside sRGB would be cut, and a step of 1 could round to 2.
+            if (x.config == Bitmap.Config.ARGB_8888 && y.config == Bitmap.Config.ARGB_8888 && x.colorSpace == y.colorSpace) {
+                val ba = java.nio.ByteBuffer.allocate(x.byteCount).also { x.copyPixelsToBuffer(it) }.array()
+                val bb = java.nio.ByteBuffer.allocate(y.byteCount).also { y.copyPixelsToBuffer(it) }.array()
+                if (ba.size != bb.size) return null
+                var sum = 0L
+                for (i in ba.indices) {
+                    val d = kotlin.math.abs((ba[i].toInt() and 0xFF) - (bb[i].toInt() and 0xFF))
+                    if (d > 1) return null
+                    sum += d
+                }
+                return sum
+            }
             val w = x.width
             val pa = IntArray(w)
             val pb = IntArray(w)
