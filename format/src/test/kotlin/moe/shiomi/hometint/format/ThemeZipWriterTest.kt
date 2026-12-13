@@ -28,6 +28,36 @@ class ThemeZipWriterTest {
         dir.deleteRecursively()
     }
 
+    /**
+     * Past [ThemeZipWriter.byteLimit] or [ThemeZipWriter.limit] an entry is not written, nor the folders it would have
+     * brought; [ThemeZipWriter.size] is the zip's size as written.
+     */
+    @Test
+    fun entriesPastTheLimitsAreLeftOut() {
+        val piece = ByteArray(1000).also { Random(2).nextBytes(it) }
+        val o = ByteArrayOutputStream()
+        val sizes = ArrayList<Long>()
+        ThemeZipWriter(o).use { z ->
+            z.byteLimit = 3500
+            assertTrue(z.put("a.png", piece, ThemeZipWriter.STORE))
+            assertTrue(z.put("b.png", piece, ThemeZipWriter.STORE))
+            // (Its folder would fit, the picture not: neither is written.)
+            assertFalse(z.put("c/foreground.png", piece + piece, ThemeZipWriter.STORE))
+            assertTrue(z.put("d.png", piece.copyOf(800), ThemeZipWriter.STORE))
+            assertFalse(z.put("e.png", piece, ThemeZipWriter.STORE))
+            z.limit = 4
+            assertTrue(z.put("f", byteArrayOf(1)))
+            assertFalse(z.put("g", byteArrayOf(1)))
+            sizes += z.size
+        }
+        val bytes = o.toByteArray()
+        assertEquals(sizes.single(), bytes.size.toLong())
+        assertTrue(bytes.size <= 3500)
+        ZipFile(File(dir, "l.zip").apply { writeBytes(bytes) }).use { z ->
+            assertEquals(listOf("a.png", "b.png", "d.png", "f"), z.entries().asSequence().map { it.name }.toList())
+        }
+    }
+
     @Test
     fun entriesAreReadBackWithTheirHeaders() {
         val big = ByteArray(9 shl 20).also { Random(1).nextBytes(it) }

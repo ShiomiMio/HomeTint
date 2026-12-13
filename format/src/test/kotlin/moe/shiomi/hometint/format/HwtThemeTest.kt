@@ -327,6 +327,15 @@ class HwtThemeTest {
             assertTrue("com.y.png" in inner)
             assertFalse("com.z.png" in inner)
         }
+        // Written over: an icon added past the limit is said to be refused; one the theme has is not added again.
+        val out = File(dir, "many2.hwt")
+        val r = ZipFile(f).use { z ->
+            out.outputStream().use { o ->
+                HwtTheme.rewrite(z, o, 1L shl 30, { null }) { put -> for (n in listOf("com.y.png", "com.w.png")) { val _ = put(n, picture) } }
+            }
+        }
+        assertEquals(setOf("com.w.png"), r.refused)
+        assertEquals(0, r.added)
     }
 
     /**

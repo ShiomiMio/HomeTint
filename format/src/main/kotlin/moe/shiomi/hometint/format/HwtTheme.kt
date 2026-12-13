@@ -768,6 +768,15 @@ object HwtTheme {
      */
     const val MODULE_ENTRIES = 20_000
 
+    /**
+     * Most bytes of a theme file HomeTint writes: Honor's theme app lists and applies no larger one where it has no
+     * size capability (MagicOS 11 has, for 300 MiB), and takes no larger entry; Huawei's (HarmonyOS 4.2) takes 200 MiB.
+     */
+    const val THEME_BYTES = 100L shl 20
+
+    /** Most bytes of the icons module of a theme made of a library alone: [THEME_BYTES] less its pictures. Icons past it are left out. */
+    const val MODULE_BYTES = THEME_BYTES - (4L shl 20)
+
     /** Folders named as entries of their own: Huawei's and Honor's theme apps list no local theme without "preview/". */
     private val FOLDERS = listOf("preview/", "unlock/", "wallpaper/")
 
@@ -805,6 +814,7 @@ object HwtTheme {
         try {
             ThemeZipWriter(FileOutputStream(module)).use { m ->
                 m.limit = MODULE_ENTRIES
+                m.byteLimit = MODULE_BYTES
                 icons { name, png -> m.put(name, png, java.util.zip.Deflater.DEFAULT_COMPRESSION) }
             }
             ThemeZipWriter(out).use { z ->
@@ -822,8 +832,11 @@ object HwtTheme {
         }
     }
 
-    /** What [rewrite] did to the icons: replaced (a picture the theme had for that app) and added (layers not counted). */
-    class Rewritten(val replaced: Int, val added: Int)
+    /**
+     * What [rewrite] did to the icons: replaced (a picture the theme had for that app) and added (layers not counted);
+     * [refused]: entries an added icon was put as that did not fit in the module (MODULE_ENTRIES, THEME_BYTES).
+     */
+    class Rewritten(val replaced: Int, val added: Int, val refused: Set<String> = emptySet())
 
     /** What a theme has for an icon: its picture and its layers (EMUI 11's "<name>/foreground.png"), each null when it has none. */
     class ThemeIcon(val picture: ByteArray?, val foreground: ByteArray?, val background: ByteArray?)
@@ -968,6 +981,7 @@ object HwtTheme {
         var read = 0L
         var replaced = 0
         var added = 0
+        val refused = HashSet<String>()
         /** [input] as it is read, counted against [budget]. */
         fun counted(input: InputStream): InputStream = object : FilterInputStream(input) {
             private fun count(n: Long) {
@@ -1027,11 +1041,16 @@ object HwtTheme {
                             }
                         }
                     }
-                    // (Past MODULE_ENTRIES the theme apps don't unzip the module: added icons stop there.)
+                    // (Past MODULE_ENTRIES the theme apps don't unzip the module, past THEME_BYTES Honor's may not
+                    // take the theme: added icons stop there, or when the theme is larger already at the most an entry
+                    // can be.)
                     inner.limit = MODULE_ENTRIES
+                    val others = File(source.name).length() - (from?.compressedSize?.coerceAtLeast(0) ?: 0)
+                    inner.byteLimit = maxOf(inner.size, if (others + inner.size <= THEME_BYTES) THEME_BYTES - others - (1L shl 20) else THEME_BYTES)
                     extra { n, png ->
                         val stem = n.substringBeforeLast('.')
-                        if (stem in present || inner.has(n) || !inner.put(n, png, Deflater.DEFAULT_COMPRESSION)) false
+                        if (stem in present || inner.has(n)) false
+                        else if (!inner.put(n, png, Deflater.DEFAULT_COMPRESSION)) false.also { refused += n }
                         else {
                             present += stem
                             any = true
@@ -1128,7 +1147,7 @@ object HwtTheme {
             }
             putLaunchers(z)
         }
-        return Rewritten(replaced, added)
+        return Rewritten(replaced, added, refused)
     }
 
     /**

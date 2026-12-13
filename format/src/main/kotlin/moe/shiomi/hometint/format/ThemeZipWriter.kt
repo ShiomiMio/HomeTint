@@ -34,6 +34,15 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
      * and Honor's theme apps unzip an icons module of at most 20000 entries.
      */
     var limit = Int.MAX_VALUE
+
+    /**
+     * Most bytes of the zip (its directory counted): an entry that would take it past that is not written ([put] says
+     * false). Honor's theme app takes no theme file over 100 MiB where it has no size capability.
+     */
+    var byteLimit = Long.MAX_VALUE
+
+    /** The zip's bytes so far, its directory and end counted. */
+    val size: Long get() = out.count + central.size() + END
     private val dosTime: Int
     private val dosDate: Int
 
@@ -65,21 +74,19 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
     fun put(name: String, bytes: ByteArray, level: Int = Deflater.BEST_COMPRESSION, folders: Boolean = true): Boolean =
         put(name, bytes.inputStream(), level, folders)
 
-    /** What [input] gives (read to its end, not closed) as entry [name]; false (nothing read) when there is one already. */
+    /**
+     * What [input] gives (read to its end, not closed) as entry [name]; false when there is one already (nothing read)
+     * or past [limit] (nothing read) or [byteLimit] (read, nothing written).
+     */
     fun put(name: String, input: InputStream, level: Int = Deflater.BEST_COMPRESSION, folders: Boolean = true): Boolean {
         if (name in names) return false
+        val newFolders = ArrayList<String>(1)
         var slash = if (folders) name.indexOf('/') else -1
-        var needed = 1
         while (slash > 0) {
-            if (name.substring(0, slash + 1) !in names) needed++
+            name.substring(0, slash + 1).takeIf { it !in names }?.let(newFolders::add)
             slash = name.indexOf('/', slash + 1)
         }
-        if (entries + needed > limit) return false
-        slash = if (folders) name.indexOf('/') else -1
-        while (slash > 0) {
-            val _ = folder(name.substring(0, slash + 1))
-            slash = name.indexOf('/', slash + 1)
-        }
+        if (entries + newFolders.size + 1 > limit) return false
         Spill().use { data ->
             val crc = CRC32()
             var size = 0L
@@ -98,6 +105,10 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
             } finally {
                 deflater?.end()
             }
+            // (Each entry: a local header and one in the directory, 76 bytes and its name twice.)
+            val grows = (newFolders + name).sumOf { 76L + 2 * it.toByteArray(Charsets.UTF_8).size } + data.size
+            if (byteLimit != Long.MAX_VALUE && this.size + grows > byteLimit) return false
+            for (f in newFolders) { val _ = folder(f) }
             names += name
             header(name, if (deflater == null) STORED else DEFLATED, crc.value, data.size, size, directory = false)
             data.copyTo(out)
@@ -148,6 +159,8 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
         private const val MAX = 0xFFFFFFFFL
         /** Most bytes of an entry kept in memory while it is compressed. */
         private const val IN_MEMORY = 8 shl 20
+        /** Bytes of the end of central directory record. */
+        private const val END = 22
     }
 
     /** Little-endian fields. */
