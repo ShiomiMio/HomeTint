@@ -178,16 +178,18 @@ Common codes: `en`, `en-GB`, `ja`, `zh-CN` (Simplified Chinese), `zh-TW` (Tradit
 }
 ```
 
-The app on the left uses all icons from the folder of the app on the right, and its calendars, clock and calendar
-background where it has none of its own. The app on the right must have images in the zip. When HomeTint exports a
-library, and when the [library tool](LIBRARY_TOOLS.md#aliases-optional) packs one, apps whose icons (and calendars,
-clocks and layers) are all the same are written as aliases.
+The app on the left uses all icons from the folder of the app on the right, with their layers, and its calendars,
+clock, calendar background and dynamic pictures where it has none of its own. The app on the right must have images in
+the zip. When HomeTint exports a library, and when the [library tool](LIBRARY_TOOLS.md#aliases-optional) packs one,
+apps whose icons (and calendars, clocks, calendar backgrounds, dynamic pictures and layers) are all the same are
+written as aliases.
 
 ### Clocks, calendars and other icon pack features
 
 Calendars with an icon for each day, clocks whose hands turn, adaptive colour icons, icons for launcher keywords
-(such as `:BROWSER`) and a list of icons to pick with its categories are separate files beside the icons: see the
-[format specification](LIBRARY_FORMAT.md) §2.4–§2.10. HomeTint keeps them when it converts an icon pack, and the icon
+(such as `:BROWSER`), a list of icons to pick with its categories, and the calendar backgrounds, calendar text
+colours and dynamic pictures of Huawei/Honor themes are separate files beside the icons: see the
+[format specification](LIBRARY_FORMAT.md) §2.4–§2.11. HomeTint keeps them when it converts an icon pack, and the icon
 packs and Huawei/Honor themes it makes from the library use them.
 
 ### Notes for yourself
@@ -217,7 +219,7 @@ A zip without the information file imports Monet icons only.
 The file is not valid JSON. Common causes are a missing comma or quotation mark, typographic quotes (“ ”) instead of
 straight ones, or an encoding other than UTF-8.
 
-**"This zip contains unsafe file paths."**
+**"This zip contains unsafe file paths and was not opened."**
 Some paths in the zip start with `/` or contain `..`, usually because of a setting in the compression tool. Compress
 the files again as described in Step 6.
 

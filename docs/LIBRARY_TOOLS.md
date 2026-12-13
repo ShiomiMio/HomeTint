@@ -198,7 +198,8 @@ In one step `pack`:
    `com.example.png`) into package folders.
 6. **Checks the result**: reads the new zip as HomeTint does and compares what every app gets: its icons, layers,
    calendars, clock, calendar background and dynamic pictures, aliases' included, and the icons of no app. On any difference it deletes
-   the new zip, leaves a file it would have replaced as it was, and reports an error.
+   the new zip, leaves a file it would have replaced as it was, and reports an error. Then it checks the new zip as
+   `check` does: errors left there (such as `no_icons`) are listed, and the exit code is 1.
 
 Measured on a library of 14,372 icons: 57.4 MB of pictures became a 30.0 MB zip, with 4,152 apps written as aliases,
 in about 40 seconds.
@@ -212,11 +213,14 @@ too; so are the entry points of packages that have no icon in the library, since
 
 Further rules:
 
+- `pack` goes on when `check` reports `zip_size`, `too_many` or `picture_bytes`, which packing fixes; with
+  `too_many`, the pictures past the limits are left out. Other errors stop it.
+- README, LICENSE, NOTICE, CHANGELOG and COPYING files (up to 1 MB each) go into the zip as they are, in their folders.
 - WebP pictures go into the zip unchanged.
 - Warnings, such as Monet icons without transparency or wrong package names, are not fixed. When the original has
   warnings, `pack` says so and refers to `check`.
 - Every field of the information file is kept, your own `x-` fields included; `pack` only adds a missing `format` or
-  `name` and writes the new aliases.
+  `name` (or writes `--name`'s) and adds the new aliases after the ones written before.
 - An existing file is replaced only with `--force`. The source folder is never changed.
 - Aliases are written only while the information file stays within 1 MB (with everything else in it) and up to 20,000
   in all; the remaining apps keep their pictures.
@@ -226,7 +230,7 @@ The scaling uses a different algorithm from HomeTint's, so pixels may differ sli
 | Option | |
 |---|---|
 | `-o, --out FILE` | Where to write. Default: folder `SeaSalt` → `SeaSalt.zip`; zip `SeaSalt.zip` → `SeaSalt-packed.zip` |
-| `--name NAME` | The library's name (without an information file, the folder's name is used) |
+| `--name NAME` | The library's name, in place of the information file's (without one: the folder's name) |
 | `--lossless` | Keep every pixel: lossless compression and duplicate removal only, no shape reduction, no scaling |
 | `--no-aliases` | Keep repeated icons as copies |
 | `--thorough` | Try every PNG filter. On the library above: about 1% smaller (30.0 MB → 29.6 MB), about 5 times slower |
@@ -292,8 +296,10 @@ JSON) is unpacked as it is, to fix.
 | `--force` | Write into a folder that isn't empty |
 
 `unpack` refuses zips with paths that point outside the archive, and it writes only inside the target folder. It stops
-with a message when a name in the zip can't be a file name on your system (such as `a:b.png` on Windows), or when two
-names differ only in case (`Icon.png` and `icon.png`), which are one file on Windows and macOS.
+with a message when a name in the zip can't be a file name on your system (such as `a:b.png` on Windows), when two
+names differ only in case (`Icon.png` and `icon.png`), which are one file on Windows and macOS, or when a file would
+unpack to more than 64 MB, or all of them to more than 512 MB. Pictures `check` names as misspelt (such as
+`.iconbak.png`) are unpacked to be renamed; system files (`.DS_Store`, `__MACOSX`) are not.
 
 ## system-apps: system apps on other phones
 
@@ -304,8 +310,8 @@ hometint-libtools system-apps SeaSalt
 On a phone an app gets an icon by its own package, and each brand gives its Contacts, Gallery, Clock and other system
 apps packages of its own (`com.google.android.contacts`, `com.samsung.android.app.contacts`, `com.huawei.contacts`…).
 For each kind of system app the library has an icon for, `system-apps` lists that kind's packages it has nothing for.
-It knows the packages of Huawei, Honor, ColorOS, OxygenOS, One UI, OriginOS, AOSP and Pixel; without a library it
-lists them all.
+It knows the packages of Huawei, Honor, ColorOS, OxygenOS, One UI, OriginOS, MIUI/HyperOS (some kinds), AOSP and
+Pixel; without a library it lists them all.
 
 | Option | |
 |---|---|
@@ -322,13 +328,16 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 Turns a `.hwt` or `.hnt` theme into a library the way HomeTint's "Import" does: each icon as a colour icon with its
 layers, the clock and the calendar background with its text colours, the weather icon's pictures, and the theme's look
-for apps without an icon. Icons keep the theme's package names; `system-apps --copy` then adds the other phones'. The
-JDK reads no WebP: a theme's WebP pictures are left out (HomeTint on a phone keeps them). Only convert themes you may
-share.
+for apps without an icon. Icons keep the theme's package names; `system-apps --copy` then adds the other phones'. An
+icon named by an activity class is kept as an entry point when the theme has an icon for its package (as
+`com.android.stk.StkLauncherActivity2` for `com.android.stk`), and the Phone icon (`…DialtactsActivity`) as Android
+Contacts' (`com.android.contacts`); other icons named by an activity alone are left out, and the tool says how many.
+A theme without app icons makes no library. The JDK reads no WebP: a theme's WebP pictures are left out (HomeTint on a
+phone keeps them). Only convert themes you may share.
 
 | Option | |
 |---|---|
-| `-o, --out FILE` | The library zip (default: the theme's name with `.zip`) |
+| `-o, --out FILE` | The library zip (default: the theme's name with `.zip`; never the theme itself) |
 | `--force` | Replace an existing file |
 
 ## upgrade: bring an older library up to date
@@ -343,17 +352,19 @@ In one step, with every app keeping its icons:
 - layers no icon uses are left out;
 - each kind of system app's icon is also given to the other phones' packages of that kind (as `system-apps --copy`
   does, written as aliases);
-- the version's last number is raised (`1.2` → `1.3`, `2.0.9` → `2.0.10`);
+- the version's last number is raised (`1.2` → `1.3`, `2.0.9` → `2.0.10`); a version that would then compare as
+  older (`1.0-beta9`) becomes the next one (`1.1`);
 - it is packed as `pack` packs it.
 
 The result is `SeaSalt-upgraded.zip` beside the original. The tool stops without writing when
-the library has an error `check` reports, and it deletes its output if any app would lose its icons. Publish the
+the library has an error `check` reports, other than `zip_size`, `too_many` and `picture_bytes`, which packing fixes,
+and it deletes its output if any app would lose its icons. The result is checked as `pack`'s is. Publish the
 result as a new version of the same library: keep its `id`, so phones that have it see the update.
 
 | Option | |
 |---|---|
 | `-o, --out FILE` | The upgraded zip (default: `<name>-upgraded.zip` beside it) |
-| `--version V` | The new version (default: the last number raised) |
+| `--version V` | The new version, up to 20 characters and newer than the old one (default: the last number raised) |
 | `--keep-version` | Keep the version as it is |
 | `--no-system-apps` | Don't add other phones' system apps |
 | `--lossless` | Keep every pixel exactly as it is |
@@ -365,7 +376,7 @@ result as a new version of the same library: keep its `id`, so phones that have 
 hometint-libtools preview SeaSalt
 ```
 
-Writes `SeaSalt-preview.html` beside the library: one file that any browser opens without a network connection. It
+Writes `SeaSalt-preview.html` beside the library (`preview .` writes `<folder>-preview.html` beside the folder): one file that any browser opens without a network connection. It
 shows, for every app, the Monet icon on the light and dark themed-icon plates, then the colour icon; aliases appear
 with the app they point to. The plate colours are those of AOSP Launcher3, computed from a sample wallpaper colour;
 the colour can be switched at the top of the page. The page also lists the library's information and the errors and
@@ -380,8 +391,8 @@ The exit code is 1 if `check` finds errors; the page is written either way.
 
 ## In CI
 
-`check` and `pack` take a Git repository's root as it is: hidden folders such as `.git` and `.github` aren't read, and
-files such as README or LICENSE give one note.
+`check` and `pack` take a Git repository's root as it is: hidden folders such as `.git` and `.github` aren't read,
+files such as README or LICENSE give one note, and `pack` keeps them in the zip.
 
 A GitHub Actions example (`.github/workflows/library.yml`):
 
@@ -433,10 +444,11 @@ Codes and field names are stable between versions; `message` changes with the la
 | `escape` | A path starts with `/` or contains `..`, pointing outside the zip | Zip the files inside the folder again, or pack the folder with `pack` |
 | `duplicate` | One path is in the zip twice | As above |
 | `zip_size` | The zip is larger than 256 MB | Pack it with `pack`; it usually shrinks a lot |
-| `too_many` | More than 20,000 pictures; the rest aren't read | Remove duplicates with `pack` first; split the library if it is still too many |
+| `too_many` | More than 20,000 icons, or 40,000 other pictures (layers, day icons, clock layers and the like); the rest aren't read | Remove duplicates with `pack` first; split the library if it is still too many |
+| `no_icons` | No Monet or colour icon, of the library's own or through an alias: HomeTint and the community server refuse it | Add icons |
 | `info_size` | The information file is larger than 1 MB and isn't read: the library loses its name, `id`, aliases and translations | Usually too many aliases: write fewer by hand |
 | `info_json` | The information file isn't valid JSON | Check commas, quotes (straight ones) and the encoding (UTF-8) |
-| `alias_count` | Aliases add more than 40,000 icons in all | Write fewer aliases, or let some apps keep their own pictures (`pack --no-aliases`) |
+| `alias_count` | Aliases add more than 40,000 icons in all | Remove aliases from the information file's `aliases` (`unpack --expand-aliases` writes them out as copies) |
 | `picture_bytes` | The pictures take more than 256 MB uncompressed | Pack it with `pack`, which makes them much smaller |
 
 ### Warnings
@@ -452,9 +464,9 @@ Codes and field names are stable between versions; `message` changes with the la
 | `id` | `id` breaks the rules and is ignored | 3–100 letters, digits, `.`, `_` and `-`, starting and ending with a letter or digit |
 | `homepage` | `homepage` isn't a full `https://` address | Write the full address |
 | `shape` | `shape` is neither `keep` nor `system` | Pick one |
-| `translations` | A translation is written wrongly, or its language code isn't valid | See [the guide](CREATING_LIBRARIES.md#names-and-descriptions-in-several-languages) |
+| `translations` | A translation is written wrongly, its language code isn't valid, or there are more than 40 languages (the rest aren't read) | See [the guide](CREATING_LIBRARIES.md#names-and-descriptions-in-several-languages) |
 | `alias` | An alias names a package wrongly, or names itself | Write it as `"package": "package"` |
-| `aliases` | `aliases` isn't an object, or has more than 20,000 entries | See [Aliases](#aliases-optional) |
+| `aliases` | `aliases` isn't an object, or has more than 20,000 valid entries | See [Aliases](#aliases-optional) |
 | `image_bytes` | A picture is larger than 2 MB | Make it smaller, or pack with `pack` |
 | `image_type` | The file isn't a PNG or WebP inside, whatever its name says | Export it as PNG again |
 | `image_large` | A picture is larger than 4096 px | Make it smaller |
@@ -466,6 +478,7 @@ Codes and field names are stable between versions; `message` changes with the la
 | `package_name` | A folder name isn't a valid package name; its icon matches no app | Use the app's package name (case matters) |
 | `activity_name` | The activity class name in a file name isn't complete; the icon matches no app (a colour one is read as a Monet icon) | Write the full class name, e.g. `com.example.app.MainActivity_monochrome.png` |
 | `mono_twice`, `color_twice` | An app has two Monet (or colour) icons; only one is used | Remove one |
+| `cover_twice` | Two covers (`cover.png` and `cover.webp`); HomeTint and the community server show the first | Remove one |
 | `alias_chain` | The app an alias points to is an alias itself, so it does nothing | Point it to an app with pictures |
 | `alias_target` | The app an alias points to has no pictures in the zip, so it does nothing | As above |
 | `alias_own` | An app is an alias and has pictures of its own | Keep one of the two |
@@ -477,6 +490,7 @@ Codes and field names are stable between versions; `message` changes with the la
 | `pack_data` | `hometint-icon-pack.json` isn't read (no information file, or not a JSON object) | Write it as [Library format §2.10](LIBRARY_FORMAT.md#210-hometint-icon-packjson) shows |
 | `pack_data_size` | `hometint-icon-pack.json` is larger than 4 MB and isn't read | Make it smaller |
 | `pack_data_paths` | Paths in `hometint-icon-pack.json` name no icon in the library and are ignored | Fix the paths, or add the icons |
+| `calendar_text` | `calendarText` in `hometint-icon-pack.json` has a key other than `weekday`, `date` and `shadow`, or a colour that isn't `#RRGGBB` or `#AARRGGBB`; it is ignored | Write it as [Library format §2.10](LIBRARY_FORMAT.md#210-hometint-icon-packjson) shows |
 | `clock_data` | Clock layers (`.clock_<n>.png`) without an entry under `clocks`, so they aren't used | Add the clock to `clocks` |
 | `clock_layers` | A layer `clocks` lists has no picture, or no hand turns: that set (or the clock) isn't used | Add the missing `.clock_<n>.png`, or fix the roles |
 | `clock_count` | More than 64 clocks (in `clocks`, or with those aliases take): the rest aren't used | Keep the clocks that matter most |
@@ -491,18 +505,19 @@ Codes and field names are stable between versions; `message` changes with the la
 | Code | Meaning |
 |---|---|
 | `top_folder` | Everything is in one folder; HomeTint reads it as the top |
-| `side_file` | A file that isn't a picture (README and such) isn't read |
+| `side_file` | A file that isn't a picture (README and such) isn't read; `pack` keeps README, LICENSE, NOTICE, CHANGELOG and COPYING files |
 | `hidden` | Hidden and system files (`.DS_Store`, `__MACOSX` and such, files starting with `.` that aren't pictures) aren't read |
-| `no_info` | No information file: read as a System redraw zip (Monet icons only, named after the file). `init` or `pack --name` adds one |
+| `no_info` | No information file: read as a System redraw zip (Monet icons only, named after the file). `init` or `pack` adds one |
 | `format` | `format` is newer than this tool knows: checked by the rules it knows |
 | `version` | No `version`; adding one lets versions be compared |
 | `id` | No `id`; adding one lets a new version update the installed library |
+| `license` | No `license`; the community server takes no library without one |
 | `cleaned` | Control characters, invisible characters or extra spaces are removed from a text |
 | `unknown_field` | A field HomeTint doesn't know, ignored. Your own fields are best named `x-…` |
 | `png16` | A PNG with 16 bits per channel, read as 8 (`pack` converts it) |
 | `mono_size`, `color_size` | A picture larger than HomeTint keeps (`pack` scales it first) |
 | `color_square` | A colour icon that isn't square; HomeTint centres it on a transparent square (`pack` does it first) |
-| `calendar_icon` | A calendar for an app with no colour icon in the library: its day icons are used only when that app's colour icon comes from this library |
+| `calendar_icon` | A calendar (colour or Monet) for an app with no icon of that kind in the library: its day icons are used only when that app's icon of that kind comes from this library |
 | `fallback_files` | `fallback` is written, but there are no fallback pictures (`.iconback_<n>.png`, `.iconmask.png`, `.iconupon.png`), so it does nothing |
 | `clock_icon` | A clock for an app with no icon in the library, of its own or through an alias: launchers that don't turn hands show nothing for it |
 | `clock_data` | `clocks` names an app with no clock layers; the entry is ignored |
@@ -516,6 +531,9 @@ Java isn't installed, or the terminal was opened before it was installed. Open a
 **`check` says the zip's file names aren't UTF-8?**
 Windows' own "Send to › Compressed folder" may write names in the system's code page, which HomeTint can't read. Zip
 the folder with 7-Zip, or let `pack` make the zip.
+
+**`check` says the zip has more than 60,000 entries?**
+HomeTint and the community server refuse such a zip unread, folders counted. Unpack it and pack the folder with `pack`.
 
 **Chinese messages are garbled in a Windows terminal?**
 Use Windows Terminal, or run `chcp 65001` first; `--lang en` switches the messages to English.

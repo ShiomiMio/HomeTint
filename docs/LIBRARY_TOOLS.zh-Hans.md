@@ -184,7 +184,7 @@ hometint-libtools pack 海盐图标
 3. **缩到 HomeTint 保存的尺寸**：大于 432 px 的莫奈图标缩小到 432 px，大于 512 px 或不是正方形的彩色图标缩小、补成正方形，与 HomeTint 导入时的处理相同。
 4. **自动去重**：全部图标都与另一个应用相同、日历、时钟、日历背景、动态图和图层也相同的应用，不再保留自己的图片，写成别名（见下一节）。
 5. **整理结构**：没有信息文件时自动添加；以包名命名的图片（例如 `com.example.png`）移入包名文件夹。
-6. **打包后核对**：按 HomeTint 的方式重新读取新压缩包，逐个应用核对它得到的内容：图标、图层、日历、时钟、日历背景和动态图（包括别名的），以及不对应任何应用的图标。发现任何不一致时删除新压缩包，原本要被替换的文件保持不变，并报错。
+6. **打包后核对**：按 HomeTint 的方式重新读取新压缩包，逐个应用核对它得到的内容：图标、图层、日历、时钟、日历背景和动态图（包括别名的），以及不对应任何应用的图标。发现任何不一致时删除新压缩包，原本要被替换的文件保持不变，并报错。随后按 `check` 的方式检查新压缩包：仍有错误（例如 `no_icons`）时列出这些错误，退出码为 1。
 
 以一个 14372 个图标的图标库实测：图片共 57.4 MB，打包后的压缩包为 30.0 MB，其中 4152 个应用自动写成了别名，用时约 40 秒。
 
@@ -192,9 +192,11 @@ hometint-libtools pack 海盐图标
 
 其他规则：
 
+- `check` 报告 `zip_size`、`too_many` 或 `picture_bytes` 时，`pack` 继续打包，因为打包能解决这些问题；遇到 `too_many` 时，超出上限的图片不放入压缩包。其他错误会让它停止。
+- README、LICENSE、NOTICE、CHANGELOG 和 COPYING 文件（每个不超过 1 MB）原样放入压缩包，位置不变。
 - WebP 图片原样放入压缩包。
 - 警告不会被修正，例如没有透明背景的莫奈图标、写错的包名。原图标库有警告时，`pack` 会说明并提示用 `check` 查看。
-- 信息文件中的字段全部保留，包括以 `x-` 开头的自用字段；`pack` 只补上缺少的 `format` 和 `name`，并写入新增的别名。
+- 信息文件中的字段全部保留，包括以 `x-` 开头的自用字段；`pack` 只补上缺少的 `format` 和 `name`（或写入 `--name` 给出的名称），并把新增的别名写在已有的别名之后。
 - 只有加 `--force` 时才覆盖已有的文件。源文件夹始终不变。
 - 写入别名时，信息文件不超过 1 MB（包括其中的其他内容），别名总数不超过 20000 条；其余应用保留自己的图片。
 
@@ -203,7 +205,7 @@ hometint-libtools pack 海盐图标
 | 选项 | 说明 |
 |---|---|
 | `-o, --out 文件` | 输出位置。默认：文件夹 `海盐图标` → `海盐图标.zip`；压缩包 `海盐图标.zip` → `海盐图标-packed.zip` |
-| `--name 名称` | 图标库名称（没有信息文件时默认用文件夹名） |
+| `--name 名称` | 图标库名称，替换信息文件中的名称（没有信息文件时默认用文件夹名） |
 | `--lossless` | 保留每一个像素：只做无损压缩和去重，不精简图形，不缩小 |
 | `--no-aliases` | 重复的图标保留为副本，不写别名 |
 | `--thorough` | 尝试所有 PNG 滤波方式。上文的图标库实测再小约 1%（30.0 MB → 29.6 MB），用时约为默认的 5 倍 |
@@ -262,7 +264,7 @@ hometint-libtools unpack 海盐图标.zip
 | `--expand-aliases` | 把每条别名写成副本（每个应用一个文件夹）：它的图标连同图层，以及它使用的日历、时钟（连同 `hometint-icon-pack.json` 中的条目）、日历背景和动态图。从信息文件中去掉 `aliases`。`hometint-icon-pack.json` 最多列出 64 个时钟：超出后别名的时钟不会写出，`unpack` 会说明有几个 |
 | `--force` | 允许写入非空的文件夹 |
 
-`unpack` 拒绝含有指向压缩包以外路径的压缩包，所有文件只会写入目标文件夹。压缩包中的名称不能在你的系统上用作文件名（例如 Windows 上的 `a:b.png`），或者两个名称只有大小写不同（`Icon.png` 和 `icon.png`，在 Windows 和 macOS 上是同一个文件）时，它会停下并说明原因。
+`unpack` 拒绝含有指向压缩包以外路径的压缩包，所有文件只会写入目标文件夹。压缩包中的名称不能在你的系统上用作文件名（例如 Windows 上的 `a:b.png`），两个名称只有大小写不同（`Icon.png` 和 `icon.png`，在 Windows 和 macOS 上是同一个文件），或者单个文件解压后会超过 64 MB、全部文件合计超过 512 MB 时，它会停下并说明原因。`check` 指出名称拼错的图片（例如 `.iconbak.png`）会解出，以便改名；系统文件（`.DS_Store`、`__MACOSX`）不会解出。
 
 ## system-apps：其他手机上的系统应用
 
@@ -273,7 +275,7 @@ hometint-libtools system-apps SeaSalt
 在手机上，应用按自己的包名取用图标；而联系人、相册、时钟等系统应用，每个品牌都有自己的包名
 （`com.google.android.contacts`、`com.samsung.android.app.contacts`、`com.huawei.contacts`……）。
 对图标库里有图标的每一类系统应用，`system-apps` 会列出这一类中还没有图标的包名。它认识华为、荣耀、ColorOS、
-OxygenOS、One UI、OriginOS、AOSP 和 Pixel 的包名；不指定图标库时列出全部。
+OxygenOS、One UI、OriginOS、MIUI/HyperOS（部分类别）、AOSP 和 Pixel 的包名；不指定图标库时列出全部。
 
 | 选项 | |
 |---|---|
@@ -290,12 +292,14 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 按 HomeTint「导入」的方式把 `.hwt` 或 `.hnt` 主题转换成图标库：每个图标作为彩色图标（含分层），时钟，日历背景及其
 文字颜色，天气图标的各张图片，以及主题中没有图标的应用的样式。图标保留主题中的包名；之后可用
-`system-apps --copy` 补上其他手机的包名。JDK 无法读取 WebP：主题中的 WebP 图片不会写入（手机上的 HomeTint 会保留）。
+`system-apps --copy` 补上其他手机的包名。以 Activity 类名命名的图标，主题中有其所在包的图标时作为入口保留（例如 `com.android.stk` 的
+`com.android.stk.StkLauncherActivity2`），“电话”的图标（`…DialtactsActivity`）作为 Android 联系人（`com.android.contacts`）的入口保留；
+其他只以 Activity 命名的图标不会写入，工具会说明有几个。没有应用图标的主题不会生成图标库。JDK 无法读取 WebP：主题中的 WebP 图片不会写入（手机上的 HomeTint 会保留）。
 请只转换你有权分享的主题。
 
 | 选项 | |
 |---|---|
-| `-o, --out 文件` | 输出的图标库 zip（默认：主题文件名，扩展名 `.zip`） |
+| `-o, --out 文件` | 输出的图标库 zip（默认：主题文件名，扩展名 `.zip`；不能是主题文件本身） |
 | `--force` | 覆盖已有文件 |
 
 ## upgrade：把旧图标库升级到最新
@@ -309,16 +313,16 @@ hometint-libtools upgrade SeaSalt.zip
 - 按当前的布局和格式重写图标库；
 - 省去没有图标用到的图层；
 - 每类系统应用的图标也写给其他手机上同类应用的包名（与 `system-apps --copy` 相同，写成别名）；
-- 版本号最后一位加一（`1.2` → `1.3`，`2.0.9` → `2.0.10`）；
+- 版本号最后一位加一（`1.2` → `1.3`，`2.0.9` → `2.0.10`）；加一后反而会比原版本旧的（`1.0-beta9`），改为下一个版本（`1.1`）；
 - 按 `pack` 的方式打包。
 
-结果是原文件旁边的 `SeaSalt-upgraded.zip`。图标库有 `check` 报告的错误时，工具不写入就停止；
-如果有应用会失去图标，工具会删除输出。请把结果作为同一个图标库的新版本发布：保留它的 `id`，已安装的手机才会看到更新。
+结果是原文件旁边的 `SeaSalt-upgraded.zip`。图标库有 `check` 报告的错误时，工具不写入就停止（打包能解决的 `zip_size`、`too_many` 和 `picture_bytes` 除外）；
+如果有应用会失去图标，工具会删除输出。结果按 `pack` 的方式检查。请把结果作为同一个图标库的新版本发布：保留它的 `id`，已安装的手机才会看到更新。
 
 | 选项 | |
 |---|---|
 | `-o, --out 文件` | 升级后的 zip（默认：旁边的 `<名称>-upgraded.zip`） |
-| `--version 版本号` | 新版本号（默认：最后一位加一） |
+| `--version 版本号` | 新版本号，最多 20 个字符，且比原版本新（默认：最后一位加一） |
 | `--keep-version` | 保持版本号不变 |
 | `--no-system-apps` | 不添加其他手机的系统应用 |
 | `--lossless` | 每个像素都保持原样 |
@@ -330,7 +334,7 @@ hometint-libtools upgrade SeaSalt.zip
 hometint-libtools preview SeaSalt
 ```
 
-在图标库旁生成 `SeaSalt-preview.html`。这是一个单独的文件，任何浏览器都能在不联网的情况下打开。页面按应用依次显示浅色和深色主题图标底板上的莫奈图标，以及彩色图标；别名会标出所指向的应用。底板颜色与 AOSP Launcher3 一致，按示例壁纸颜色计算，可在页面顶部切换。页面还列出图标库信息和 `check` 发现的错误与警告，并可按包名筛选应用。
+在图标库旁生成 `SeaSalt-preview.html`（`preview .` 在文件夹旁生成 `<文件夹名>-preview.html`）。这是一个单独的文件，任何浏览器都能在不联网的情况下打开。页面按应用依次显示浅色和深色主题图标底板上的莫奈图标，以及彩色图标；别名会标出所指向的应用。底板颜色与 AOSP Launcher3 一致，按示例壁纸颜色计算，可在页面顶部切换。页面还列出图标库信息和 `check` 发现的错误与警告，并可按包名筛选应用。
 
 | 选项 | |
 |---|---|
@@ -341,7 +345,7 @@ hometint-libtools preview SeaSalt
 
 ## 在 CI 中使用
 
-`check` 和 `pack` 可以直接处理 Git 仓库的根目录：`.git`、`.github` 等隐藏文件夹不会被读取，README、LICENSE 这类文件只会产生一条提示。
+`check` 和 `pack` 可以直接处理 Git 仓库的根目录：`.git`、`.github` 等隐藏文件夹不会被读取，README、LICENSE 这类文件只会产生一条提示，`pack` 会把它们保留在压缩包中。
 
 GitHub Actions 示例（`.github/workflows/library.yml`）：
 
@@ -393,10 +397,11 @@ jobs:
 | `escape` | 有文件路径以 `/` 开头或包含 `..`，指向压缩包以外 | 选中文件夹里面的文件重新压缩，或直接用 `pack` 打包文件夹 |
 | `duplicate` | 同一个路径在压缩包中出现了两次 | 同上 |
 | `zip_size` | 压缩包超过 256 MB | 用 `pack` 打包，通常能缩小很多 |
-| `too_many` | 图片超过 20000 张，多出的不会被读取 | 先用 `pack` 去重；仍然超过时拆成几个图标库 |
+| `too_many` | 图标超过 20000 个，或其他图片（图层、日期图标、时钟图层等）超过 40000 张，多出的不会被读取 | 先用 `pack` 去重；仍然超过时拆成几个图标库 |
+| `no_icons` | 没有任何莫奈图标或彩色图标（图标库自己的和通过别名的都没有）：HomeTint 和社区服务器都会拒绝 | 添加图标 |
 | `info_size` | 信息文件超过 1 MB，不会被读取：图标库会失去名称、`id`、别名和翻译 | 通常是别名过多，减少手写的别名 |
 | `info_json` | 信息文件不是有效的 JSON | 检查逗号、引号（不能用中文引号）和编码（UTF-8） |
-| `alias_count` | 别名合计添加的图标超过 40000 个 | 减少别名，或让一部分应用保留自己的图片（`pack --no-aliases`） |
+| `alias_count` | 别名合计添加的图标超过 40000 个 | 从信息文件的 `aliases` 中删去一些别名（`unpack --expand-aliases` 可把别名写成图片副本） |
 | `picture_bytes` | 图片解压后合计超过 256 MB | 用 `pack` 打包，能大幅缩小图片 |
 
 ### 警告
@@ -412,9 +417,9 @@ jobs:
 | `id` | `id` 不合规则，会被忽略 | 3–100 个字母、数字、`.`、`_`、`-`，首尾为字母或数字 |
 | `homepage` | `homepage` 不是 `https://` 开头的完整网址 | 改为完整网址 |
 | `shape` | `shape` 不是 `keep` 或 `system` | 二选一 |
-| `translations` | 翻译的写法不对，或语言代码无效 | 见 [制作指南](CREATING_LIBRARIES.zh-Hans.md#多语言名称和简介) |
+| `translations` | 翻译的写法不对、语言代码无效，或超过 40 种语言（多出的不会被读取） | 见 [制作指南](CREATING_LIBRARIES.zh-Hans.md#多语言名称和简介) |
 | `alias` | 某条别名的包名写法不对，或指向自己 | 改为 `"包名": "包名"` |
-| `aliases` | `aliases` 不是对象，或超过 20000 条 | 见 [别名](#别名可以用也可以不用) |
+| `aliases` | `aliases` 不是对象，或有效的条目超过 20000 条 | 见 [别名](#别名可以用也可以不用) |
 | `image_bytes` | 单张图片超过 2 MB | 缩小图片，或用 `pack` 打包 |
 | `image_type` | 文件内容不是 PNG 或 WebP（与扩展名无关） | 重新导出为 PNG |
 | `image_large` | 图片超过 4096 px | 缩小图片 |
@@ -426,6 +431,7 @@ jobs:
 | `package_name` | 文件夹名不是合法的包名，图标不会匹配任何应用 | 改为应用的包名（区分大小写） |
 | `activity_name` | 文件名中的 Activity 类名不完整，图标不会匹配任何应用（彩色的会被当作莫奈图标） | 写完整类名，例如 `com.example.app.MainActivity_monochrome.png` |
 | `mono_twice`、`color_twice` | 同一个应用有两个莫奈图标（或彩色图标），只会使用其中一个 | 删掉多余的一个 |
+| `cover_twice` | 有两个封面（`cover.png` 和 `cover.webp`），HomeTint 和社区服务器显示第一个 | 删掉其中一个 |
 | `alias_chain` | 别名的右边本身也是别名，这一条不起作用 | 右边改为有图片的应用 |
 | `alias_target` | 别名的右边在压缩包中没有图片，这一条不起作用 | 同上 |
 | `alias_own` | 一个应用既是别名，又有自己的图片 | 保留其中一种 |
@@ -437,6 +443,7 @@ jobs:
 | `pack_data` | `hometint-icon-pack.json` 不会被读取（没有信息文件，或不是 JSON 对象） | 按[格式规范 §2.10](LIBRARY_FORMAT.zh-Hans.md#210-hometint-icon-packjson) 的写法编写 |
 | `pack_data_size` | `hometint-icon-pack.json` 超过 4 MB，不会被读取 | 精简内容 |
 | `pack_data_paths` | `hometint-icon-pack.json` 中有路径没有对应的图标，会被忽略 | 改正路径，或补上图标 |
+| `calendar_text` | `hometint-icon-pack.json` 中的 `calendarText` 含有 `weekday`、`date`、`shadow` 以外的键，或颜色不是 `#RRGGBB` 或 `#AARRGGBB`，会被忽略 | 按[格式规范 §2.10](LIBRARY_FORMAT.zh-Hans.md#210-hometint-icon-packjson) 的写法编写 |
 | `clock_data` | 时钟图层（`.clock_<n>.png`）在 `clocks` 中没有条目，不会被使用 | 在 `clocks` 中加上这个时钟 |
 | `clock_layers` | `clocks` 列出的图层缺少图片，或没有会转动的指针：这一组（或整个时钟）不会被使用 | 补上缺少的 `.clock_<n>.png`，或改正图层类型 |
 | `clock_count` | 时钟超过 64 个（`clocks` 中的，或算上别名使用的）：多出的不会被使用 | 只保留最重要的时钟 |
@@ -451,18 +458,19 @@ jobs:
 | 代码 | 含义 |
 |---|---|
 | `top_folder` | 所有文件都在同一个文件夹中，HomeTint 会把它当作根目录 |
-| `side_file` | 不是图片的文件（README 等），不会被读取 |
+| `side_file` | 不是图片的文件（README 等），不会被读取；`pack` 会保留 README、LICENSE、NOTICE、CHANGELOG 和 COPYING 文件 |
 | `hidden` | 隐藏文件和系统文件（`.DS_Store`、`__MACOSX` 等，以及以 `.` 开头且不是图片的文件）不会被读取 |
-| `no_info` | 没有信息文件，按系统重绘的结构读取（只有莫奈图标，名称取文件名）。`init` 或 `pack --name` 可以添加 |
+| `no_info` | 没有信息文件，按系统重绘的结构读取（只有莫奈图标，名称取文件名）。`init` 或 `pack` 可以添加 |
 | `format` | `format` 比本工具认识的版本新，按本工具认识的规则检查 |
 | `version` | 没有 `version`，建议加上，便于比较新旧 |
 | `id` | 没有 `id`，建议加上，新版本才能更新原有的图标库 |
+| `license` | 没有 `license`，社区服务器不接受没有许可协议的图标库 |
 | `cleaned` | 文本中的控制字符、不可见字符或多余空白会被移除 |
 | `unknown_field` | 不认识的字段，会被忽略。自用字段建议以 `x-` 开头 |
 | `png16` | 每通道 16 位的 PNG，读取时按 8 位处理（`pack` 会转换） |
 | `mono_size`、`color_size` | 图片大于 HomeTint 保存的尺寸（`pack` 会提前缩小） |
 | `color_square` | 彩色图标不是正方形，HomeTint 会居中放到透明的正方形上（`pack` 会提前处理） |
-| `calendar_icon` | 图标库中没有彩色图标的应用带有日历：只有该应用的彩色图标来自这个图标库时，才会使用它的日期图标 |
+| `calendar_icon` | 图标库中没有某种图标的应用带有这种日历（彩色或莫奈）：只有该应用的这种图标来自这个图标库时，才会使用它的日期图标 |
 | `fallback_files` | 写了 `fallback`，但没有后备样式的图片（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`），因此不起作用 |
 | `clock_icon` | 时钟所属的应用在图标库中没有图标（自己的和通过别名的都没有）：不会转动指针的启动器不会为它显示图标 |
 | `clock_data` | `clocks` 中的应用没有时钟图层，这一条目会被忽略 |
@@ -475,6 +483,9 @@ Java 没有安装，或安装后没有重新打开终端。重新打开终端后
 
 **`check` 提示压缩包中的文件名不是 UTF-8？**
 Windows 自带的“发送到 › 压缩(zipped)文件夹”可能用系统代码页写文件名，HomeTint 无法读取。请用 7-Zip 压缩文件夹，或让 `pack` 生成压缩包。
+
+**`check` 提示压缩包超过 60000 个条目？**
+HomeTint 和社区服务器会直接拒绝这样的压缩包，不读取内容（文件夹也计入）。请解包后用 `pack` 打包文件夹。
 
 **Windows 终端中的中文显示为乱码？**
 使用 Windows Terminal，或先运行 `chcp 65001`；也可以加 `--lang en` 改用英文提示。

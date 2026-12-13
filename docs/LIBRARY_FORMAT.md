@@ -89,13 +89,14 @@ and the `__MACOSX` folder don't count.
 These files (sections 2.4 to 2.11) keep in a library what an icon pack holds besides an icon for each app, so the icon
 packs and Huawei/Honor themes HomeTint makes from the library have it too. HomeTint writes them when it converts an icon
 pack or a theme into a library; nothing else uses them. Versions of HomeTint before 1.0.2 ignore the files (their names
-start with `.`), and versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10.
+start with `.`), versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10, and versions up to 1.0.4
+also ignore section 2.11 and `calendarText` (section 2.10).
 
 **Calendars.** `<package>/.icon_1.png` to `<package>/.icon_31.png` are the app's colour icon for each day of the month;
 launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
 the app's colour icon in an icon pack comes from this library, and follow the image requirements of colour icons.
 `<package>/.monochrome_1.png` to `.monochrome_31.png` are the same as Monet icons (an icon pack's themed calendar), with
-the image requirements of Monet icons. At most 256 calendars of each kind are used, those aliases take (section 4.3)
+the image requirements of Monet icons, used where the app's Monet icon comes from this library. At most 256 calendars of each kind are used, those aliases take (section 4.3)
 after the library's own.
 
 **Fallback.** What colour icon packs draw for an app they have no icon for:
@@ -132,7 +133,8 @@ not on the phone a pack is made on, HomeTint finds its entry points here, so the
 ### 2.6 Colour icons not tied to any app
 
 `<folder>/.<name>_icon.png` is a colour icon users can pick by hand on an app's page, like a Monet icon not tied to any
-app; `<name>` is shown as its name and may not start with `.` or `_`. Any folder works (HomeTint writes `icons/`).
+app; `<name>` is shown as its name, at most 200 characters, and may not start with `.` or `_`. Any folder works
+(HomeTint writes `icons/`).
 Icon packs keep such icons for no app in their list of icons to pick (drawable.xml).
 
 ### 2.7 Adaptive colour icons
@@ -189,14 +191,15 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
 ```
 
 - `categories`: the icons to pick by hand, in the icon pack's order and categories (its drawable.xml). `title` is the
-  category's name, `""` for icons listed before any category; `icons` are paths of icons in the zip, Monet or colour.
+  category's name (at most 80 characters), `""` for icons listed before any category; `icons` are paths of icons in the zip, Monet or colour.
   An icon may be in several categories. At most 500 categories and 60,000 entries.
 - `special`: icons for launcher keywords, which icon packs name instead of an app (`:BROWSER`, `:CAMERA`,
   `:LAUNCHER_ACTION_APP_DRAWER` and so on; a Honor theme's `:CAMERA.png`). A keyword is `:` followed by a capital letter
   and at most 63 capital letters, digits and `_`; its value is at most 2 icons (colour and Monet). At most 200 keywords.
 - `clocks`: by app (a package name, or `package/full activity class name`), what the layers of section 2.8 are:
   `layers` for `.clock_<n>` and `monoLayers` for `.clock_mono_<n>`, in order, each `background` (an adaptive icon's
-  background), `static` (drawn as it is), `hour`, `minute` or `second` (a hand, which turns about the middle); and
+  background), `static` (drawn as it is), `hour`, `minute` or `second` (a hand, which turns about the middle; any other
+  value is read as `static`); and
   `default`, the time the pictures show as `[hour 0–11, minute, second]`. A clock needs a hand and an image for every
   layer it lists. At most 64 clocks are read; an alias that takes a clock (section 4.3) takes its entry too.
 - `calendarText`: the colours of the text Huawei's and Honor's launchers draw on calendars, as a theme gives them
@@ -268,7 +271,7 @@ A JSON object encoded in UTF-8, at most 1 MB.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `format` | Integer | Yes | Always `2` |
+| `format` | Integer | Yes | Always `2` (read as `2` when missing) |
 | `name` | Text | Yes | Name, up to 80 characters |
 | `id` | Text | No | The library's identity, the same in every version; see 4.4 |
 | `author` | Text | No | Author, up to 80 characters |
@@ -389,8 +392,9 @@ When HomeTint imports a library:
 
 - **It reads, never runs.** Nothing in the zip is run as code or a script, and nothing is written to a location the zip
   specifies. Icons are saved by their content in HomeTint's own folder.
-- **Sizes are limited.** The zip is at most 256 MB, and its pictures at most 256 MB uncompressed (a zip with more is
-  refused); at most 20,000 images are read; a zip whose aliases would add more than 40,000 icons is refused, and of the
+- **Sizes are limited.** The zip is at most 256 MB with at most 60,000 entries, folders counted, and its pictures at
+  most 256 MB uncompressed (a zip with more is refused); at most 20,000 icons and 40,000 other pictures (sections 2.4
+  and 2.7 to 2.11) are read; a zip whose aliases would add more than 40,000 icons is refused, and of the
   icons, the library's own and its aliases' together, 20,000 are kept, its own first; a single image is at most 2 MB
   uncompressed; the information file is at most 1 MB and the entry points file at most 4 MB; images whose declared size
   exceeds 4096 px are not decoded.
@@ -454,7 +458,8 @@ not be read.
 
 ## 10. Icon packs and Huawei/Honor themes
 
-HomeTint converts libraries, icon packs and Huawei/Honor themes (.hwt) into each other through this format. What each
+HomeTint converts libraries, icon packs and Huawei/Honor themes (.hwt, Honor's also .hnt) into each other through
+this format. What each
 part of a library becomes:
 
 | Library | Icon pack | Huawei/Honor theme |
@@ -475,15 +480,23 @@ part of a library becomes:
 
 - An icon pack HomeTint makes of one library also carries the whole library in `assets/hometint-icons.json`, so
   converting it back gives the same library, with what the table shows as "—" and the fields packs have no place for
-  (translations, licence, homepage, `id`, `shape`, colour icons of packages whose entry points are unknown).
+  (translations, licence, homepage, `id`, `shape`, colour icons of packages whose entry points are unknown). The pack
+  shows the library's name and description in the phone's language; converted back, the library has its own again.
+- An icon pack names an app's icon by each of its entry points: those this phone has, and for other apps and other
+  entry points the ones the entry points file (section 2.5) keeps. Entry points stay with packs only: a theme names
+  one entry point's icon at most (below).
 - An icon pack of several libraries carries no copy of them. Each app has the one drawable launchers take, so a clock's
   or layered icon's own flat picture, the other kind of a keyword's icon and calendar backgrounds stay behind; colour
   icons of apps a Monet pack gives Monet icons come back as icons to pick.
 - Themes have no Monet icons. They have one picture for each hand, pointing at 12 (a clock read from a theme shows
   12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. The
   launchers turn a clock only with its dial, hour hand and minute hand, so a clock without an hour or a minute hand is
-  not written to a theme (the app gets its icon), and one without fixed layers gets a clear dial. Huawei's launcher draws its fallback back plates by its own rule, so an app
-  may get another of them than in an icon pack.
+  not written to a theme (the app gets its icon), and one without fixed layers gets a clear dial. Near the theme's
+  limits (below) a clock's dial and hands, and an icon's two layers, are written whole or not at all. Huawei's launcher
+  draws its fallback back plates by its own rule, so an app may get another of them than in an icon pack.
+- Huawei's launcher draws an app's own icon in the fallback at the size that fills what `icon_mask.png` covers, not at
+  `fallback.scale`: a library read from a theme gives `scale` that size (a library's 0.75 may come back as 0.66, for
+  example), so icon packs made from it look as the theme does.
 - Reading a MagicOS theme, a calendar's `ic_calendar_background.png` and a clock's `ic_deskclock_background.png`
   (squares the launcher cuts to the theme's `icon_mask.png`) are cut to that mask: the calendar's takes the place of
   its `calendar_background.png`, which the launcher uses only without it, and the clock's dial is drawn on it.
@@ -496,7 +509,10 @@ part of a library becomes:
   Phone, Messages, Camera, Gallery, Calendar, Clock, Calculator, Files and so on) when nothing in the library is under
   them: a Google Contacts icon also becomes `com.android.contacts.png`, `com.huawei.contacts.png` and
   `com.hihonor.contacts.png`, a Phone icon `com.android.contacts.activities.DialtactsActivity.png`; clocks and calendar
-  backgrounds go under those packages too. Reading a theme, the same picture under several of those names is one icon
+  backgrounds go under those packages too. Reading a theme, an icon named by an activity class is that entry point's of
+  the app on the phone, else of the package whose icon the theme has under a shorter name
+  (`com.android.stk.StkLauncherActivity2.png` beside `com.android.stk.png`), and Phone's of Android Contacts' package;
+  others named by a class alone are left out. The same picture under several of those names is one icon
   (a package's own picture stays an icon of its own even when one of its entry points has the same: the app may have
   entry points the theme doesn't name); the icon of a Huawei or Honor system app that is not on the phone goes to the
   phone's app of that kind, when that has none.
@@ -511,7 +527,8 @@ part of a library becomes:
   given, and a theme written again goes under another file name (`-2` added or taken off). A theme written over the
   one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt` (Honor's theme app
   lists `.hwt` too, Huawei's only `.hwt`). For a library that names no author it names HomeTint, and the author as the
-  designer when the library names none; reading a theme, neither is taken as the library's author or designer.
+  designer when the library names none. Reading a theme, its author and designer become the library's, except
+  HomeTint's name and a designer who is the author.
 - Both theme apps need a `preview/` folder entry and the icons module. A theme HomeTint makes of a library alone has
   the previews the theme apps list it by, with its icons (Honor's the cover, Huawei's the lock screen's), landscape
   ones (`preview_land_*.jpg`, the only ones Huawei's shows on a tablet held sideways), the lock screen as every

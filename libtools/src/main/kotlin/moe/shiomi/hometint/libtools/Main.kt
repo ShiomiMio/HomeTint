@@ -571,7 +571,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  - an info file added when there is none; System redraw names moved into package folders.
             |
             |  -o, --out FILE   Where to write (default: <folder>.zip, or <name>-packed.zip for a zip)
-            |  --name NAME      Library name (when there is no info file, the folder's name is used)
+            |  --name NAME      Library name, in place of the info file's (without one: the folder's name)
             |  --lossless       Keep every pixel as it is (no shape reduction, no scaling)
             |  --no-aliases     Keep repeated icons as copies
             |  --thorough       Try every PNG filter: about 1% smaller, several times slower
@@ -589,7 +589,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  - 没有信息文件时自动添加；System redraw 的文件名移入包名文件夹。
             |
             |  -o, --out 文件   输出位置（默认：<文件夹>.zip；输入是 zip 时为 <名称>-packed.zip）
-            |  --name 名称      图标库名称（没有信息文件时默认用文件夹名）
+            |  --name 名称      图标库名称，替换信息文件中的名称（没有信息文件时默认用文件夹名）
             |  --lossless       保留每一个像素（不精简图形，不缩小）
             |  --no-aliases     重复的图标保留为副本
             |  --thorough       尝试所有 PNG 滤波方式：约再小 1%，用时长几倍
@@ -720,8 +720,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |Usage: $TOOL system-apps [<folder|zip>] [--copy] [--json]
             |
             |Without a library: every kind of system app HomeTint knows, with its packages on Huawei, Honor, ColorOS,
-            |OxygenOS, One UI, OriginOS, AOSP and Pixel. With one: each kind it has an icon for, and that kind's
-            |packages it has nothing for.
+            |OxygenOS, One UI, OriginOS, MIUI/HyperOS (some kinds), AOSP and Pixel. With one: each kind it has an icon
+            |for, and that kind's packages it has nothing for.
             |
             |  --copy    Copy each kind's folder to the packages without one (a folder only); `pack` makes them aliases
             |  --json    Machine-readable output
@@ -730,7 +730,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |用法：$TOOL system-apps [<文件夹|zip>] [--copy] [--json]
             |
             |不指定图标库时：列出 HomeTint 认识的每一类系统应用，以及它们在华为、荣耀、ColorOS、OxygenOS、One UI、
-            |OriginOS、AOSP 和 Pixel 上的包名。指定图标库时：列出图标库有图标的每一类，以及这一类中还没有图标的包名。
+            |OriginOS、MIUI/HyperOS（部分类别）、AOSP 和 Pixel 上的包名。指定图标库时：列出图标库有图标的每一类，以及这一类中还没有图标的包名。
             |
             |  --copy    把每类的文件夹复制给没有图标的包名（仅限文件夹）；`pack` 会把它们写成别名
             |  --json    输出机器可读的格式

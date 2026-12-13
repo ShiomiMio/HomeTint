@@ -110,7 +110,7 @@ hometint-libtools init 海鹽圖示 --author 某某
 
 | 選項 | 說明 |
 |---|---|
-| `--name 名称` | 圖示庫名稱，預設為資料夾名稱 |
+| `--name 名稱` | 圖示庫名稱，預設為資料夾名稱 |
 | `--author 作者` | 作者 |
 | `--id ID` | 使用自己的 id，例如 `io.github.你的使用者名稱.haiyan` |
 | `--force` | 覆寫已有的資訊檔案 |
@@ -184,7 +184,7 @@ hometint-libtools pack 海鹽圖示
 3. **縮小到 HomeTint 儲存的尺寸**：大於 432 px 的 Monet 圖示縮小到 432 px，大於 512 px 或不是正方形的彩色圖示縮小、補成正方形，與 HomeTint 匯入時的處理相同。
 4. **自動去除重複**：全部圖示都與另一個應用程式相同、日曆、時鐘、日曆背景、動態圖和圖層也相同的應用程式，不再保留自己的圖片，寫成別名（見下一節）。
 5. **整理結構**：沒有資訊檔案時自動新增；以套件名稱命名的圖片（例如 `com.example.png`）移入套件名稱資料夾。
-6. **打包後核對**：依 HomeTint 的方式重新讀取新壓縮檔，逐個應用程式核對它得到的內容：圖示、圖層、日曆、時鐘、日曆背景和動態圖（包括別名的），以及不對應任何應用程式的圖示。發現任何不一致時刪除新壓縮檔，原本要被取代的檔案保持不變，並回報錯誤。
+6. **打包後核對**：依 HomeTint 的方式重新讀取新壓縮檔，逐個應用程式核對它得到的內容：圖示、圖層、日曆、時鐘、日曆背景和動態圖（包括別名的），以及不對應任何應用程式的圖示。發現任何不一致時刪除新壓縮檔，原本要被取代的檔案保持不變，並回報錯誤。之後再依 `check` 的方式檢查新壓縮檔：仍有錯誤（例如 `no_icons`）時列出這些錯誤，結束代碼為 1。
 
 以一個含 14372 個圖示的圖示庫實測：圖片共 57.4 MB，打包後的壓縮檔為 30.0 MB，其中 4152 個應用程式自動寫成了別名，耗時約 40 秒。
 
@@ -192,9 +192,11 @@ hometint-libtools pack 海鹽圖示
 
 其他規則：
 
+- `check` 回報 `zip_size`、`too_many` 或 `picture_bytes` 時，`pack` 會繼續，因為打包可以解決這些問題；`too_many` 時，超出上限的圖片不會放入。其他錯誤會讓它停止。
+- README、LICENSE、NOTICE、CHANGELOG 和 COPYING 檔案（每個不超過 1 MB）原樣放入壓縮檔，位於原來的資料夾中。
 - WebP 圖片原樣放入壓縮檔。
 - 警告不會被修正，例如沒有透明背景的 Monet 圖示、寫錯的套件名稱。原圖示庫有警告時，`pack` 會說明並提示用 `check` 查看。
-- 資訊檔案中的欄位全部保留，包括以 `x-` 開頭的自用欄位；`pack` 只補上缺少的 `format` 和 `name`，並寫入新增的別名。
+- 資訊檔案中的欄位全部保留，包括以 `x-` 開頭的自用欄位；`pack` 只補上缺少的 `format` 和 `name`（或寫入 `--name` 給出的名稱），並把新增的別名接在原有的別名之後。
 - 只有加上 `--force` 時才覆寫已有的檔案。來源資料夾始終不變。
 - 寫入別名時，資訊檔案不超過 1 MB（包括其中的其他內容），別名總數不超過 20000 筆；其餘應用程式保留自己的圖片。
 
@@ -203,7 +205,7 @@ hometint-libtools pack 海鹽圖示
 | 選項 | 說明 |
 |---|---|
 | `-o, --out 文件` | 輸出位置。預設：資料夾 `海鹽圖示` → `海鹽圖示.zip`；壓縮檔 `海鹽圖示.zip` → `海鹽圖示-packed.zip` |
-| `--name 名称` | 圖示庫名稱（沒有資訊檔案時預設使用資料夾名稱） |
+| `--name 名稱` | 圖示庫名稱，取代資訊檔案中的名稱（沒有資訊檔案時預設使用資料夾名稱） |
 | `--lossless` | 保留每一個像素：只做無損壓縮和去除重複，不精簡圖形，不縮小 |
 | `--no-aliases` | 重複的圖示保留為副本，不寫別名 |
 | `--thorough` | 嘗試所有 PNG 濾波方式。上文的圖示庫實測再小約 1%（30.0 MB → 29.6 MB），耗時約為預設的 5 倍 |
@@ -262,7 +264,7 @@ hometint-libtools unpack 海鹽圖示.zip
 | `--expand-aliases` | 把每筆別名寫成副本（每個應用程式一個資料夾）：它的圖示連同圖層，以及它使用的日曆、時鐘（連同 `hometint-icon-pack.json` 中的項目）、日曆背景和動態圖。從資訊檔案中去掉 `aliases`。`hometint-icon-pack.json` 最多列出 64 個時鐘：超出後別名的時鐘不會寫出，`unpack` 會說明有幾個 |
 | `--force` | 允許寫入非空的資料夾 |
 
-`unpack` 拒絕含有指向壓縮檔以外路徑的壓縮檔，所有檔案只會寫入目標資料夾。壓縮檔中的名稱不能在你的系統上用作檔案名稱（例如 Windows 上的 `a:b.png`），或者兩個名稱只有大小寫不同（`Icon.png` 和 `icon.png`，在 Windows 和 macOS 上是同一個檔案）時，它會停下並說明原因。
+`unpack` 拒絕含有指向壓縮檔以外路徑的壓縮檔，所有檔案只會寫入目標資料夾。壓縮檔中的名稱不能在你的系統上用作檔案名稱（例如 Windows 上的 `a:b.png`），兩個名稱只有大小寫不同（`Icon.png` 和 `icon.png`，在 Windows 和 macOS 上是同一個檔案），或者單一檔案解出後超過 64 MB、全部檔案合計超過 512 MB 時，它會停下並說明原因。`check` 指出名稱拼錯的圖片（例如 `.iconbak.png`）會解出，方便重新命名；系統檔案（`.DS_Store`、`__MACOSX`）不會解出。
 
 ## system-apps：其他手機上的系統應用程式
 
@@ -273,7 +275,7 @@ hometint-libtools system-apps SeaSalt
 在手機上，應用程式按自己的套件名稱取用圖示；而聯絡人、相簿、時鐘等系統應用程式，每個品牌都有自己的套件名稱
 （`com.google.android.contacts`、`com.samsung.android.app.contacts`、`com.huawei.contacts`……）。
 對圖示庫裡有圖示的每一類系統應用程式，`system-apps` 會列出這一類中還沒有圖示的套件名稱。它認識華為、榮耀、ColorOS、
-OxygenOS、One UI、OriginOS、AOSP 和 Pixel 的套件名稱；不指定圖示庫時列出全部。
+OxygenOS、One UI、OriginOS、MIUI/HyperOS（部分類別）、AOSP 和 Pixel 的套件名稱；不指定圖示庫時列出全部。
 
 | 選項 | |
 |---|---|
@@ -290,12 +292,14 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 按 HomeTint「匯入」的方式把 `.hwt` 或 `.hnt` 主題轉換成圖示庫：每個圖示作為彩色圖示（含分層），時鐘，日曆背景及其
 文字顏色，天氣圖示的各張圖片，以及主題中沒有圖示的應用程式的樣式。圖示保留主題中的套件名稱；之後可用
-`system-apps --copy` 補上其他手機的套件名稱。JDK 無法讀取 WebP：主題中的 WebP 圖片不會寫入（手機上的 HomeTint 會保留）。
+`system-apps --copy` 補上其他手機的套件名稱。以 Activity 類別名稱命名的圖示，主題中有它所屬套件的圖示時作為入口保留（例如 `com.android.stk` 的
+`com.android.stk.StkLauncherActivity2`），「電話」圖示（`…DialtactsActivity`）作為 Android 聯絡人（`com.android.contacts`）的入口保留；
+其他只以 Activity 命名的圖示不會寫入，工具會說明有幾個。沒有應用程式圖示的主題不會產生圖示庫。JDK 無法讀取 WebP：主題中的 WebP 圖片不會寫入（手機上的 HomeTint 會保留）。
 請只轉換你有權分享的主題。
 
 | 選項 | |
 |---|---|
-| `-o, --out 檔案` | 輸出的圖示庫 zip（預設：主題檔名，副檔名 `.zip`） |
+| `-o, --out 檔案` | 輸出的圖示庫 zip（預設：主題檔名，副檔名 `.zip`；不能是主題檔案本身） |
 | `--force` | 覆寫已有檔案 |
 
 ## upgrade：把舊圖示庫升級到最新
@@ -309,16 +313,16 @@ hometint-libtools upgrade SeaSalt.zip
 - 按目前的版面配置和格式重寫圖示庫；
 - 省去沒有圖示用到的圖層；
 - 每類系統應用程式的圖示也寫給其他手機上同類應用程式的套件名稱（與 `system-apps --copy` 相同，寫成別名）；
-- 版本號最後一位加一（`1.2` → `1.3`，`2.0.9` → `2.0.10`）；
+- 版本號最後一位加一（`1.2` → `1.3`，`2.0.9` → `2.0.10`）；加一後反而比較舊的版本號（`1.0-beta9`）改為下一個版本（`1.1`）；
 - 按 `pack` 的方式打包。
 
-結果是原檔案旁邊的 `SeaSalt-upgraded.zip`。圖示庫有 `check` 回報的錯誤時，工具不寫入就停止；
-如果有應用程式會失去圖示，工具會刪除輸出。請把結果作為同一個圖示庫的新版本發布：保留它的 `id`，已安裝的手機才會看到更新。
+結果是原檔案旁邊的 `SeaSalt-upgraded.zip`。圖示庫有 `check` 回報的錯誤時（打包可以解決的 `zip_size`、`too_many` 和 `picture_bytes` 除外），工具不寫入就停止；
+如果有應用程式會失去圖示，工具會刪除輸出。結果與 `pack` 的一樣經過檢查。請把結果作為同一個圖示庫的新版本發布：保留它的 `id`，已安裝的手機才會看到更新。
 
 | 選項 | |
 |---|---|
 | `-o, --out 檔案` | 升級後的 zip（預設：旁邊的 `<名稱>-upgraded.zip`） |
-| `--version 版本號` | 新版本號（預設：最後一位加一） |
+| `--version 版本號` | 新版本號，最多 20 個字元，且必須比舊版本新（預設：最後一位加一） |
 | `--keep-version` | 保持版本號不變 |
 | `--no-system-apps` | 不加入其他手機的系統應用程式 |
 | `--lossless` | 每個像素都保持原樣 |
@@ -330,7 +334,7 @@ hometint-libtools upgrade SeaSalt.zip
 hometint-libtools preview SeaSalt
 ```
 
-在圖示庫旁產生 `SeaSalt-preview.html`。這是一個單獨的檔案，任何瀏覽器都能在不連網的情況下開啟。頁面依應用程式依序顯示淺色和深色主題圖示底板上的 Monet 圖示，以及彩色圖示；別名會標出所指向的應用程式。底板顏色與 AOSP Launcher3 一致，依範例桌布顏色計算，可在頁面頂端切換。頁面還列出圖示庫資訊和 `check` 發現的錯誤與警告，並可依套件名稱篩選應用程式。
+在圖示庫旁產生 `SeaSalt-preview.html`（`preview .` 在資料夾旁產生 `<資料夾名稱>-preview.html`）。這是一個單獨的檔案，任何瀏覽器都能在不連網的情況下開啟。頁面依應用程式依序顯示淺色和深色主題圖示底板上的 Monet 圖示，以及彩色圖示；別名會標出所指向的應用程式。底板顏色與 AOSP Launcher3 一致，依範例桌布顏色計算，可在頁面頂端切換。頁面還列出圖示庫資訊和 `check` 發現的錯誤與警告，並可依套件名稱篩選應用程式。
 
 | 選項 | |
 |---|---|
@@ -341,7 +345,7 @@ hometint-libtools preview SeaSalt
 
 ## 在 CI 中使用
 
-`check` 和 `pack` 可以直接處理 Git 存放庫的根目錄：`.git`、`.github` 等隱藏資料夾不會被讀取，README、LICENSE 這類檔案只會產生一條提示。
+`check` 和 `pack` 可以直接處理 Git 存放庫的根目錄：`.git`、`.github` 等隱藏資料夾不會被讀取，README、LICENSE 這類檔案只會產生一條提示，`pack` 會把它們保留在壓縮檔中。
 
 GitHub Actions 範例（`.github/workflows/library.yml`）：
 
@@ -393,10 +397,11 @@ jobs:
 | `escape` | 有檔案路徑以 `/` 開頭或包含 `..`，指向壓縮檔以外 | 選取資料夾裡面的檔案重新壓縮，或直接用 `pack` 打包資料夾 |
 | `duplicate` | 同一個路徑在壓縮檔中出現了兩次 | 同上 |
 | `zip_size` | 壓縮檔超過 256 MB | 用 `pack` 打包，通常能縮小很多 |
-| `too_many` | 圖片超過 20000 張，多出的不會被讀取 | 先用 `pack` 去除重複；仍然超過時拆成幾個圖示庫 |
+| `too_many` | 圖示超過 20000 個，或其他圖片（圖層、日期圖示、時鐘圖層等）超過 40000 張，多出的不會被讀取 | 先用 `pack` 去除重複；仍然超過時拆成幾個圖示庫 |
+| `no_icons` | 沒有任何 Monet 圖示或彩色圖示（自己的和透過別名的都沒有）：HomeTint 和社群伺服器都會拒絕 | 加入圖示 |
 | `info_size` | 資訊檔案超過 1 MB，不會被讀取：圖示庫會失去名稱、`id`、別名和翻譯 | 通常是別名過多，減少手寫的別名 |
 | `info_json` | 資訊檔案不是有效的 JSON | 檢查逗號、引號（不能用中文引號）和編碼（UTF-8） |
-| `alias_count` | 別名合計新增的圖示超過 40000 個 | 減少別名，或讓一部分應用程式保留自己的圖片（`pack --no-aliases`） |
+| `alias_count` | 別名合計新增的圖示超過 40000 個 | 從資訊檔案的 `aliases` 中刪除別名（`unpack --expand-aliases` 會把它們寫成副本） |
 | `picture_bytes` | 圖片解壓縮後合計超過 256 MB | 用 `pack` 打包，能大幅縮小圖片 |
 
 ### 警告
@@ -412,9 +417,9 @@ jobs:
 | `id` | `id` 不合規則，會被忽略 | 3–100 個字母、數字、`.`、`_`、`-`，首尾為字母或數字 |
 | `homepage` | `homepage` 不是 `https://` 開頭的完整網址 | 改為完整網址 |
 | `shape` | `shape` 不是 `keep` 或 `system` | 二選一 |
-| `translations` | 翻譯的寫法不對，或語言代碼無效 | 見[製作指南](CREATING_LIBRARIES.zh-Hant.md#多語言名稱和簡介) |
+| `translations` | 翻譯的寫法不對、語言代碼無效，或超過 40 種語言（多出的不會被讀取） | 見[製作指南](CREATING_LIBRARIES.zh-Hant.md#多語言名稱和簡介) |
 | `alias` | 某筆別名的套件名稱寫法不對，或指向自己 | 改為 `"套件名稱": "套件名稱"` |
-| `aliases` | `aliases` 不是物件，或超過 20000 筆 | 見[別名](#別名可以用也可以不用) |
+| `aliases` | `aliases` 不是物件，或有效的項目超過 20000 筆 | 見[別名](#別名可以用也可以不用) |
 | `image_bytes` | 單張圖片超過 2 MB | 縮小圖片，或用 `pack` 打包 |
 | `image_type` | 檔案內容不是 PNG 或 WebP（與副檔名無關） | 重新匯出為 PNG |
 | `image_large` | 圖片超過 4096 px | 縮小圖片 |
@@ -426,6 +431,7 @@ jobs:
 | `package_name` | 資料夾名稱不是合法的套件名稱，圖示不會比對到任何應用程式 | 改為應用程式的套件名稱（區分大小寫） |
 | `activity_name` | 檔案名稱中的 Activity 類別名稱不完整，圖示不會比對到任何應用程式（彩色的會被當作 Monet 圖示） | 寫完整類別名稱，例如 `com.example.app.MainActivity_monochrome.png` |
 | `mono_twice`、`color_twice` | 同一個應用程式有兩個 Monet 圖示（或彩色圖示），只會使用其中一個 | 刪掉多餘的一個 |
+| `cover_twice` | 有兩張封面（`cover.png` 和 `cover.webp`），HomeTint 和社群伺服器顯示第一張 | 刪掉其中一張 |
 | `alias_chain` | 別名的右邊本身也是別名，這一筆不起作用 | 右邊改為有圖片的應用程式 |
 | `alias_target` | 別名的右邊在壓縮檔中沒有圖片，這一筆不起作用 | 同上 |
 | `alias_own` | 一個應用程式既是別名，又有自己的圖片 | 保留其中一種 |
@@ -437,6 +443,7 @@ jobs:
 | `pack_data` | `hometint-icon-pack.json` 不會被讀取（沒有資訊檔案，或不是 JSON 物件） | 依[格式規範 §2.10](LIBRARY_FORMAT.zh-Hant.md#210-hometint-icon-packjson) 的寫法編寫 |
 | `pack_data_size` | `hometint-icon-pack.json` 超過 4 MB，不會被讀取 | 精簡內容 |
 | `pack_data_paths` | `hometint-icon-pack.json` 中有路徑沒有對應的圖示，會被忽略 | 改正路徑，或補上圖示 |
+| `calendar_text` | `hometint-icon-pack.json` 的 `calendarText` 中有 `weekday`、`date` 和 `shadow` 以外的鍵，或顏色不是 `#RRGGBB` 或 `#AARRGGBB`；會被忽略 | 依[格式規範 §2.10](LIBRARY_FORMAT.zh-Hant.md#210-hometint-icon-packjson) 的寫法編寫 |
 | `clock_data` | 時鐘圖層（`.clock_<n>.png`）在 `clocks` 中沒有項目，不會被使用 | 在 `clocks` 中加上這個時鐘 |
 | `clock_layers` | `clocks` 列出的圖層缺少圖片，或沒有會轉動的指針：這一組（或整個時鐘）不會被使用 | 補上缺少的 `.clock_<n>.png`，或改正圖層類型 |
 | `clock_count` | 時鐘超過 64 個（`clocks` 中的，或算上別名使用的）：多出的不會被使用 | 只保留最重要的時鐘 |
@@ -451,18 +458,19 @@ jobs:
 | 代碼 | 含義 |
 |---|---|
 | `top_folder` | 所有檔案都在同一個資料夾中，HomeTint 會把它當作根目錄 |
-| `side_file` | 不是圖片的檔案（README 等），不會被讀取 |
+| `side_file` | 不是圖片的檔案（README 等），不會被讀取；`pack` 會保留 README、LICENSE、NOTICE、CHANGELOG 和 COPYING 檔案 |
 | `hidden` | 隱藏檔案和系統檔案（`.DS_Store`、`__MACOSX` 等，以及以 `.` 開頭且不是圖片的檔案）不會被讀取 |
-| `no_info` | 沒有資訊檔案，依系統重繪的結構讀取（只有 Monet 圖示，名稱取檔案名稱）。`init` 或 `pack --name` 可以新增 |
+| `no_info` | 沒有資訊檔案，依系統重繪的結構讀取（只有 Monet 圖示，名稱取檔案名稱）。`init` 或 `pack` 可以新增 |
 | `format` | `format` 比本工具能辨識的版本新，依本工具能辨識的規則檢查 |
 | `version` | 沒有 `version`，建議加上，方便比較新舊 |
 | `id` | 沒有 `id`，建議加上，新版本才能更新原有的圖示庫 |
+| `license` | 沒有 `license`，社群伺服器不接受沒有授權條款的圖示庫 |
 | `cleaned` | 文字中的控制字元、不可見字元或多餘空白會被移除 |
 | `unknown_field` | 無法辨識的欄位，會被忽略。自用欄位建議以 `x-` 開頭 |
 | `png16` | 每通道 16 位元的 PNG，讀取時以 8 位元處理（`pack` 會轉換） |
 | `mono_size`、`color_size` | 圖片大於 HomeTint 儲存的尺寸（`pack` 會提前縮小） |
 | `color_square` | 彩色圖示不是正方形，HomeTint 會置中放到透明的正方形上（`pack` 會提前處理） |
-| `calendar_icon` | 圖示庫中沒有彩色圖示的應用程式帶有日曆：只有該應用程式的彩色圖示來自這個圖示庫時，才會使用它的日期圖示 |
+| `calendar_icon` | 圖示庫中沒有某種圖示的應用程式帶有這種日曆（彩色或 Monet）：只有該應用程式的這種圖示來自這個圖示庫時，才會使用它的日期圖示 |
 | `fallback_files` | 寫了 `fallback`，但沒有備用樣式的圖片（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`），因此不起作用 |
 | `clock_icon` | 時鐘所屬的應用程式在圖示庫中沒有圖示（自己的和透過別名的都沒有）：不會轉動指針的桌面不會為它顯示圖示 |
 | `clock_data` | `clocks` 中的應用程式沒有時鐘圖層，這一項目會被忽略 |
@@ -475,6 +483,9 @@ Java 沒有安裝，或安裝後沒有重新開啟終端機。重新開啟終端
 
 **`check` 提示壓縮檔中的檔案名稱不是 UTF-8？**
 Windows 內建的「傳送到 › 壓縮的 (zipped) 資料夾」可能用系統字碼頁寫入檔案名稱，HomeTint 無法讀取。請用 7-Zip 壓縮資料夾，或讓 `pack` 產生壓縮檔。
+
+**`check` 提示壓縮檔超過 60000 個項目？**
+HomeTint 和社群伺服器不讀取就拒絕這樣的壓縮檔（資料夾也計入）。請解包後用 `pack` 打包資料夾。
 
 **Windows 終端機中的中文顯示為亂碼？**
 使用 Windows Terminal，或先執行 `chcp 65001`；也可以加上 `--lang en` 改用英文提示。

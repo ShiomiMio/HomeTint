@@ -43,7 +43,7 @@ An icon library is a zip that holds both kinds of icons, matched to apps by pack
 - **Colour icons**: full-colour icons, shown as designed or cut to the system shape.
 
 Libraries come from the community, from installed themed-icon packs (Lawnicons, Arcticons and others), from any library
-zip or Huawei / Honor theme (.hwt; Monet icons can be generated from its icons), or from an icon pack converted for
+zip or Huawei / Honor theme (.hwt or .hnt; Monet icons can be generated from its icons), or from an icon pack converted for
 personal use, installed or as an APK file. HomeTint bundles no third-party icons. A library can also be saved as a
 Huawei / Honor theme, anywhere or in the folder the Themes app reads. In that folder HomeTint marks themes that are
 behind their library and updates them, and can replace the icons of any other theme with a library's icons, leaving
