@@ -188,6 +188,23 @@ class LibtoolsTest {
         return plain.copyOf(ihdrEnd) + int(body.size - 4) + body + int(crc) + plain.copyOfRange(ihdrEnd, plain.size)
     }
 
+    /** PNG [plain] with chunk [type] of [data] right after its header. */
+    private fun withChunk(plain: ByteArray, type: String, data: ByteArray): ByteArray {
+        val body = type.toByteArray(Charsets.US_ASCII) + data
+        fun int(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+        val crc = java.util.zip.CRC32().apply { update(body) }.value.toInt()
+        val ihdrEnd = 8 + 12 + 13
+        return plain.copyOf(ihdrEnd) + int(data.size) + body + int(crc) + plain.copyOfRange(ihdrEnd, plain.size)
+    }
+
+    private fun ints(vararg v: Int) = v.flatMap { listOf((it ushr 24).toByte(), (it ushr 16).toByte(), (it ushr 8).toByte(), it.toByte()) }.toByteArray()
+
+    /** cHRM of white x, y then red, green and blue x, y (in 100,000ths). */
+    private fun chrm(vararg xy: Int) = "cHRM" to ints(*xy)
+
+    private val SRGB_CHRM = intArrayOf(31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000)
+    private val P3_CHRM = intArrayOf(31270, 32900, 68000, 32000, 26500, 69000, 15000, 6000)
+
     private fun grey(c: Int) = (c shr 16 and 0xff).also { assertEquals(it, c shr 8 and 0xff); assertEquals(it, c and 0xff) }
 
     @Test
@@ -211,22 +228,86 @@ class LibtoolsTest {
         assertTrue(grey(flat.getRGB(flat.width / 2, flat.height / 2)) in 0xb9..0xbf)
     }
 
+    /** Primaries without an ICC profile (cHRM, with gAMA's curve or sRGB's) are drawn in sRGB as Android draws them. */
+    @Test
+    fun picturesWithTheirOwnPrimariesAreDrawnInSrgb() {
+        fun picture(vararg chunks: Pair<String, ByteArray>) = chunks.fold(png(4, 4) { _, _ -> 0xff808080.toInt() }) { b, (t, d) -> withChunk(b, t, d) }
+        fun mid(b: ByteArray) = Pictures.inSrgb(b, Pictures.decode(b)!!).argb[5]
+        // sRGB's own primaries and a 1/2.2 curve: within a step or so of what they were.
+        assertTrue(grey(mid(picture(chrm(*SRGB_CHRM), "gAMA" to ints(45455)))) in 0x7f..0x82)
+        // A linear curve: mid grey is much lighter in sRGB.
+        assertTrue(grey(mid(picture(chrm(*SRGB_CHRM), "gAMA" to ints(100000)))) in 0xb9..0xbf)
+        // Display P3 with sRGB's curve: greys stay grey; the matrix is P3's to sRGB's.
+        assertEquals(0x80, grey(mid(picture(chrm(*P3_CHRM)))))
+        val m = Pictures.primaries(picture(chrm(*P3_CHRM)))!!.first
+        val known = doubleArrayOf(1.2249, -0.2247, 0.0, -0.0420, 1.0419, 0.0, -0.0197, -0.0786, 1.0979)
+        for (i in 0 until 9) assertEquals("m[$i]", known[i], m[i], 0.002)
+        // An sRGB chunk or nothing usable: as they were.
+        assertNull(Pictures.primaries(picture(chrm(*P3_CHRM), "sRGB" to byteArrayOf(0))))
+        assertNull(Pictures.primaries(picture("cHRM" to ints(1, 2))))
+        assertNull(Pictures.primaries(picture(chrm(*P3_CHRM), "gAMA" to ints(0))))
+        assertNull(Pictures.primaries(picture(chrm(0, 0, 64000, 33000, 30000, 60000, 15000, 6000))))
+        assertEquals(0x80, grey(mid(picture("gAMA" to ints(100000)))))
+    }
+
+    /** ICC profiles HomeTint can't use are no profile: a broken chunk, another kind of profile, one after the pixels. */
+    @Test
+    fun unusableColourProfilesAreLeftAlone() {
+        val plain = png(4, 4) { _, _ -> 0xff808080.toInt() }
+        fun iccp(name: String, method: Int, data: ByteArray) = withChunk(plain, "iCCP", name.toByteArray() + byteArrayOf(0, method.toByte()) + data)
+        fun z(b: ByteArray) = ByteArrayOutputStream().also { o -> java.util.zip.DeflaterOutputStream(o).use { it.write(b) } }.toByteArray()
+        val linear = java.awt.color.ICC_Profile.getInstance(java.awt.color.ColorSpace.CS_LINEAR_RGB).data
+        val gray = java.awt.color.ICC_Profile.getInstance(java.awt.color.ColorSpace.CS_GRAY).data
+        assertNotNull(Pictures.iccProfile(iccp("p", 0, z(linear))))
+        assertNull(Pictures.iccProfile(iccp("", 0, z(linear))))
+        assertNull(Pictures.iccProfile(iccp("x".repeat(80), 0, z(linear))))
+        assertNull(Pictures.iccProfile(iccp("p", 1, z(linear))))
+        assertNull(Pictures.iccProfile(iccp("p", 0, z(linear).copyOf(40))))
+        assertNull(Pictures.iccProfile(iccp("p", 0, byteArrayOf(1, 2, 3, 4))))
+        assertNull(Pictures.iccProfile(iccp("p", 0, z(gray))))
+        assertNull(Pictures.iccProfile(iccp("p", 0, z(ByteArray(2 shl 20)))))
+        // After the pixels: not this picture's.
+        val idat = plain.size - 12 - 12
+        val late = plain.copyOf(idat).let { withChunk(it + plain.copyOfRange(idat, plain.size), "tEXt", byteArrayOf(65, 0, 66)) }
+        assertNull(Pictures.iccProfile(late))
+        for (b in listOf(iccp("p", 1, z(linear)), iccp("p", 0, z(gray)))) assertEquals(0x80, grey(Pictures.inSrgb(b, Pictures.decode(b)!!).argb[5]))
+    }
+
+    /** A tall picture is converted a band of rows at a time: every row of it. */
+    @Test
+    fun everyRowOfATallPictureIsDrawnInSrgb() {
+        val b = profiled(3, 200) { _, _ -> 0xff808080.toInt() }
+        val p = Pictures.inSrgb(b, Pictures.decode(b)!!)
+        assertTrue(p.argb.all { grey(it) in 0xb9..0xbf })
+    }
+
     @Test
     fun packKeepsAColourProfileOrDrawsThePictureInSrgb() {
         val kept = profiled(64, 64) { _, _ -> 0xff808080.toInt() }
+        val other = profiled(64, 64) { _, _ -> 0xff707070.toInt() }
         val dir = folder(
             info("""{"format":2}"""),
             "com.a/icon.png" to kept,
             "com.b/icon.png" to profiled(600, 600) { _, _ -> 0xff808080.toInt() },
+            "com.c/icon.png" to withChunk(other, "tEXt", "Author\u0000x".toByteArray()),
+            "com.d/icon.png" to withChunk(withChunk(withChunk(png(64, 64) { _, _ -> 0xff606060.toInt() }, "gAMA", ints(100000)), "cHRM", ints(*SRGB_CHRM)),
+                "tEXt", "a\u0000b".toByteArray()),
         )
         val (r, out) = packed(dir)
-        // Unchanged: as it was, profile and all.
+        // Unchanged: as it was, profile and all, without its text.
         ZipFile(out).use { z -> assertTrue(z.getInputStream(z.getEntry("com.a/icon.png")).readBytes().contentEquals(kept)) }
+        ZipFile(out).use { z -> assertTrue(z.getInputStream(z.getEntry("com.c/icon.png")).readBytes().contentEquals(other)) }
         // Made smaller: drawn again in sRGB (without the profile its values are read as sRGB's).
         val small = image(out, "com.b/icon.png")
         assertEquals(Pictures.COLOR_MAX, small.width)
         assertTrue(grey(small.getRGB(256, 256)) in 0xb9..0xbf)
         assertEquals(1, r.resized)
+        // Primaries kept as they were, the text left out.
+        ZipFile(out).use { z ->
+            val d = z.getInputStream(z.getEntry("com.d/icon.png")).readBytes()
+            assertNotNull(Pictures.primaries(d))
+            assertFalse(String(d, Charsets.ISO_8859_1).contains("tEXt"))
+        }
     }
 
     @Test
@@ -386,6 +467,32 @@ class LibtoolsTest {
         val (_, again) = packed(back)
         assertEquals(names(out).sorted(), names(again).sorted())
         assertEquals(mapOf("com.b" to "com.a"), infoOf(again)["aliases"])
+    }
+
+    /**
+     * An alias of an entry point gives its package the app's dynamic pictures when written out (§2.11, §4.3); a package's
+     * own alias comes first, whatever the order of the aliases.
+     */
+    @Test
+    fun unpackGivesAnEntryPointsPackageItsAppsDynamicPictures() {
+        val zip = zipOf(
+            info("""{"format":2,"name":"T","aliases":{"com.e/com.e.Main":"com.a","com.f/com.f.Main":"com.a","com.f":"com.g"}}"""),
+            "com.a/icon.png" to opaque(), "com.a/.dynamic_sunny.png" to opaque(30), "com.g/icon.png" to opaque(70), "com.g/.dynamic_fog.png" to opaque(90),
+        )
+        val back = File(tmp.root, "back-entry-dynamic")
+        Unpack.run(Library.open(zip), back, expandAliases = true, force = false)
+        assertTrue(File(back, "com.e/.dynamic_sunny.png").isFile)
+        assertTrue(File(back, "com.f/.dynamic_fog.png").isFile)
+        assertFalse(File(back, "com.f/.dynamic_sunny.png").exists())
+        // (Each picture as the app has it.)
+        assertTrue(File(back, "com.e/.dynamic_sunny.png").readBytes().contentEquals(File(back, "com.a/.dynamic_sunny.png").readBytes()))
+        // Packed again: the same pictures, read back as before.
+        val (_, again) = packed(back)
+        LibraryZip.open(again).use { z ->
+            val d = LibraryZip.dynamicPictures(LibraryZip.scan(z) { true })
+            assertEquals(listOf("sunny"), d.getValue("com.e").keys.toList())
+            assertEquals(listOf("fog"), d.getValue("com.f").keys.toList())
+        }
     }
 
     /** A clock app that is an alias has its app's icon: no note that launchers show nothing for it. */

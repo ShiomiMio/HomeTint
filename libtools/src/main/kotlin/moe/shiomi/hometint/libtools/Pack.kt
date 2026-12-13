@@ -227,28 +227,36 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         var p = Pictures.decode(bytes) ?: return Picture.Skip(Msg.t("the PNG can't be decoded", "PNG 无法解码"))
         var reshaped = false
         var resized = false
+        // (Colours made sRGB's already, or none left to make: a white shape.)
+        var inSrgb = false
         if (!o.lossless) when (img.kind) {
             LibraryZip.Kind.MONO, LibraryZip.Kind.MONO_DAY, LibraryZip.Kind.MONO_CLOCK -> if (p.square && p.hasTransparency()) {
                 // (Opaque or not square: HomeTint generates a shape from the picture, so it stays as drawn.)
                 // (Counted when a visible pixel wasn't white: colours under full transparency were never seen.)
                 if (p.argb.any { (it ushr 24) != 0 && (it and 0xffffff) != 0xffffff }) reshaped = true
                 p = Pictures.shapeOnly(p)
+                inSrgb = true
                 if (p.width > Pictures.MONO_MAX) { p = Pictures.fit(p, Pictures.MONO_MAX); resized = true }
             }
             LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND,
             LibraryZip.Kind.DYNAMIC -> if (!p.square || p.width > Pictures.COLOR_MAX) {
                 // (Drawn again without its colour profile: in sRGB first.)
                 p = Pictures.fit(Pictures.inSrgb(bytes, p), minOf(Pictures.COLOR_MAX, maxOf(p.width, p.height)))
+                inSrgb = true
                 resized = true
             }
             // (The fallback's pictures are laid over each other as drawn: left as they are.)
             LibraryZip.Kind.COVER, LibraryZip.Kind.FALLBACK -> {}
         }
-        // Unchanged with its own colour profile (a theme's Display P3 pictures): kept, as written again it would lose it.
-        if (!reshaped && !resized && PngCompress.hasColorProfile(bytes)) return Picture.Done(bytes)
+        // Unchanged with its own colour profile (a theme's Display P3 pictures): kept without its metadata, as written
+        // again it would lose its colours; written again otherwise (16 bits a channel, reshaped), in sRGB.
+        val profiled = PngCompress.hasColorProfile(bytes)
+        if (profiled && !reshaped && !resized && !p.bitDepth16) return Picture.Done(PngCompress.stripped(bytes) ?: bytes)
+        if (profiled && !inSrgb) p = Pictures.inSrgb(bytes, p)
         val encoded = PngCompress.encode(p.width, p.height, p.argb, o.thorough)
-        // Lossless and already smaller as it was (rare): kept, the pixels are the same either way.
-        val out = if (!reshaped && !resized && !p.bitDepth16 && bytes.size <= encoded.size) bytes else encoded
+        // Lossless and already smaller as it was (rare): kept without its metadata, the pixels are the same either way.
+        val kept = if (!reshaped && !resized && !p.bitDepth16) PngCompress.stripped(bytes) else null
+        val out = if (kept != null && kept.size <= encoded.size) kept else encoded
         return Picture.Done(out, reshaped, resized)
     }
 

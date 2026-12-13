@@ -107,29 +107,128 @@ object Pictures {
     }
 
     /**
-     * [p], decoded from PNG [b], with its colours in sRGB, as Android draws such a picture: unchanged when [b] has no
-     * RGB ICC profile. (Alpha as it was; fully transparent pixels as they were.)
+     * [p] (decoded from PNG [b], or drawn from it at another size) with its colours in sRGB, as Android draws such a
+     * picture: by its RGB ICC profile, else by its primaries (cHRM, with gAMA's curve, else sRGB's); unchanged when it
+     * has neither or an sRGB chunk. (Alpha as it was; fully transparent pixels as they were.)
      */
     fun inSrgb(b: ByteArray, p: Pixels): Pixels {
-        val profile = iccProfile(b) ?: return p
-        val n = p.argb.size
-        val src = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, p.width, p.height, 3, null)
-        val s = (src.dataBuffer as DataBufferByte).data
-        for (k in 0 until n) {
-            val c = p.argb[k]
-            s[3 * k] = (c ushr 16).toByte()
-            s[3 * k + 1] = (c ushr 8).toByte()
-            s[3 * k + 2] = c.toByte()
+        val convert = converter(b) ?: return p
+        val out = p.argb.copyOf()
+        // (A band of rows at a time: a large picture needs no second copy of itself.)
+        var y = 0
+        while (y < p.height) {
+            val rows = minOf(BAND, p.height - y)
+            if (!convert(out, y * p.width, p.width, rows)) return p
+            y += rows
         }
-        val dst = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, p.width, p.height, 3, null)
-        runCatching { ColorConvertOp(ICC_ColorSpace(profile), ColorSpace.getInstance(ColorSpace.CS_sRGB), null).filter(src, dst) }
-            .onFailure { return p }
-        val d = (dst.dataBuffer as DataBufferByte).data
-        return Pixels(p.width, p.height, IntArray(n) { k ->
-            val c = p.argb[k]
-            if (c ushr 24 == 0) c
-            else (c and 0xff000000.toInt()) or ((d[3 * k].toInt() and 0xff) shl 16) or ((d[3 * k + 1].toInt() and 0xff) shl 8) or (d[3 * k + 2].toInt() and 0xff)
-        }, p.bitDepth16)
+        return Pixels(p.width, p.height, out, p.bitDepth16)
+    }
+
+    private const val BAND = 64
+
+    /** What turns [b]'s colours into sRGB's: argb, from, width, rows (in place, alpha kept); false when it can't. */
+    private fun converter(b: ByteArray): ((IntArray, Int, Int, Int) -> Boolean)? {
+        iccProfile(b)?.let { profile ->
+            val op = runCatching { ColorConvertOp(ICC_ColorSpace(profile), ColorSpace.getInstance(ColorSpace.CS_sRGB), null) }.getOrNull()
+                ?: return null
+            return { argb, from, width, rows ->
+                val src = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, width, rows, 3, null)
+                val s = (src.dataBuffer as DataBufferByte).data
+                for (k in 0 until width * rows) {
+                    val c = argb[from + k]
+                    s[3 * k] = (c ushr 16).toByte()
+                    s[3 * k + 1] = (c ushr 8).toByte()
+                    s[3 * k + 2] = c.toByte()
+                }
+                val dst = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, width, rows, 3, null)
+                runCatching { op.filter(src, dst) }.isSuccess.also { ok ->
+                    if (ok) {
+                        val d = (dst.dataBuffer as DataBufferByte).data
+                        for (k in 0 until width * rows) {
+                            val c = argb[from + k]
+                            if (c ushr 24 == 0) continue
+                            argb[from + k] = (c and 0xff000000.toInt()) or ((d[3 * k].toInt() and 0xff) shl 16) or
+                                ((d[3 * k + 1].toInt() and 0xff) shl 8) or (d[3 * k + 2].toInt() and 0xff)
+                        }
+                    }
+                }
+            }
+        }
+        val (m, gamma) = primaries(b) ?: return null
+        val decode = DoubleArray(256) { v -> val x = v / 255.0; if (gamma != null) Math.pow(x, 1 / gamma) else srgbToLinear(x) }
+        return { argb, from, width, rows ->
+            for (k in from until from + width * rows) {
+                val c = argb[k]
+                if (c ushr 24 == 0) continue
+                val r = decode[(c ushr 16) and 0xff]
+                val g = decode[(c ushr 8) and 0xff]
+                val bl = decode[c and 0xff]
+                fun out(i: Int) = (linearToSrgb((m[i] * r + m[i + 1] * g + m[i + 2] * bl).coerceIn(0.0, 1.0)) * 255 + 0.5).toInt()
+                argb[k] = (c and 0xff000000.toInt()) or (out(0) shl 16) or (out(3) shl 8) or out(6)
+            }
+            true
+        }
+    }
+
+    private fun srgbToLinear(x: Double) = if (x <= 0.04045) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4)
+    private fun linearToSrgb(x: Double) = if (x <= 0.0031308) x * 12.92 else 1.055 * Math.pow(x, 1 / 2.4) - 0.055
+
+    /**
+     * [b]'s primaries (cHRM, before its pixels, with no sRGB or ICC chunk) as the matrix from its linear RGB to sRGB's
+     * (white adapted to D65, Bradford), with its gAMA (the exponent its values were encoded with; null: sRGB's curve).
+     */
+    internal fun primaries(b: ByteArray): Pair<DoubleArray, Double?>? {
+        if (!isPng(b)) return null
+        var chrm: DoubleArray? = null
+        var gamma: Double? = null
+        var i = 8
+        fun int(at: Int) = ((b[at].toInt() and 0xff) shl 24) or ((b[at + 1].toInt() and 0xff) shl 16) or
+            ((b[at + 2].toInt() and 0xff) shl 8) or (b[at + 3].toInt() and 0xff)
+        while (i + 12 <= b.size) {
+            val length = int(i)
+            if (length < 0 || length > b.size - i - 12) return null
+            when (String(b, i + 4, 4, Charsets.ISO_8859_1)) {
+                "sRGB", "iCCP" -> return null
+                "cHRM" -> if (length == 32) chrm = DoubleArray(8) { int(i + 8 + 4 * it) / 100000.0 }
+                "gAMA" -> if (length == 4) gamma = int(i + 8) / 100000.0
+                "IDAT" -> break
+            }
+            i += 12 + length
+        }
+        val c = chrm ?: return null
+        val g = gamma?.takeIf { it > 0.01 && it < 10 }
+        if (gamma != null && g == null) return null
+        fun xyz(x: Double, y: Double) = if (y <= 0) null else doubleArrayOf(x / y, 1.0, (1 - x - y) / y)
+        val w = xyz(c[0], c[1]) ?: return null
+        val r = xyz(c[2], c[3]) ?: return null
+        val gr = xyz(c[4], c[5]) ?: return null
+        val bl = xyz(c[6], c[7]) ?: return null
+        // Columns r, g, b scaled so that their sum is the white.
+        val p = doubleArrayOf(r[0], gr[0], bl[0], r[1], gr[1], bl[1], r[2], gr[2], bl[2])
+        val s = mul(inverse(p) ?: return null, w)
+        val toXyz = DoubleArray(9) { p[it] * s[it % 3] }
+        val bradford = doubleArrayOf(0.8951, 0.2664, -0.1614, -0.7502, 1.7135, 0.0367, 0.0389, -0.0685, 1.0296)
+        val d65 = doubleArrayOf(0.95047, 1.0, 1.08883)
+        val from = mul(bradford, w)
+        val to = mul(bradford, d65)
+        val scale = doubleArrayOf(to[0] / from[0], 0.0, 0.0, 0.0, to[1] / from[1], 0.0, 0.0, 0.0, to[2] / from[2])
+        val adapt = mul(mul(inverse(bradford)!!, scale), bradford)
+        val xyzToSrgb = doubleArrayOf(3.2404542, -1.5371385, -0.4985314, -0.9692660, 1.8760108, 0.0415560, 0.0556434, -0.2040259, 1.0572252)
+        return mul(mul(xyzToSrgb, adapt), toXyz) to g
+    }
+
+    private fun mul(a: DoubleArray, b: DoubleArray): DoubleArray =
+        if (b.size == 3) DoubleArray(3) { i -> a[3 * i] * b[0] + a[3 * i + 1] * b[1] + a[3 * i + 2] * b[2] }
+        else DoubleArray(9) { k -> val i = k / 3; val j = k % 3; a[3 * i] * b[j] + a[3 * i + 1] * b[3 + j] + a[3 * i + 2] * b[6 + j] }
+
+    private fun inverse(m: DoubleArray): DoubleArray? {
+        val det = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6])
+        if (Math.abs(det) < 1e-12) return null
+        return doubleArrayOf(
+            (m[4] * m[8] - m[5] * m[7]) / det, (m[2] * m[7] - m[1] * m[8]) / det, (m[1] * m[5] - m[2] * m[4]) / det,
+            (m[5] * m[6] - m[3] * m[8]) / det, (m[0] * m[8] - m[2] * m[6]) / det, (m[2] * m[3] - m[0] * m[5]) / det,
+            (m[3] * m[7] - m[4] * m[6]) / det, (m[1] * m[6] - m[0] * m[7]) / det, (m[0] * m[4] - m[1] * m[3]) / det,
+        )
     }
 
     /** PNG [b] as a picture to draw with, its colours in sRGB ([inSrgb]); null when [decode] can't read it. */
