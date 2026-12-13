@@ -28,6 +28,12 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
     private val names = HashSet<String>()
     private var entries = 0
     private var closed = false
+
+    /**
+     * Most entries (folders counted): one that would go past it is not written ([put] and [folder] say false). Huawei's
+     * and Honor's theme apps unzip an icons module of at most 20000 entries.
+     */
+    var limit = Int.MAX_VALUE
     private val dosTime: Int
     private val dosDate: Int
 
@@ -45,7 +51,8 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
     /** Folder [name] ("preview/") as an entry of its own; false when it is there already. */
     fun folder(name: String): Boolean {
         val n = if (name.endsWith('/')) name else "$name/"
-        if (!names.add(n)) return false
+        if (n in names || entries >= limit) return false
+        names += n
         header(n, STORED, 0, 0, 0, directory = true)
         return true
     }
@@ -62,6 +69,13 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
     fun put(name: String, input: InputStream, level: Int = Deflater.BEST_COMPRESSION, folders: Boolean = true): Boolean {
         if (name in names) return false
         var slash = if (folders) name.indexOf('/') else -1
+        var needed = 1
+        while (slash > 0) {
+            if (name.substring(0, slash + 1) !in names) needed++
+            slash = name.indexOf('/', slash + 1)
+        }
+        if (entries + needed > limit) return false
+        slash = if (folders) name.indexOf('/') else -1
         while (slash > 0) {
             val _ = folder(name.substring(0, slash + 1))
             slash = name.indexOf('/', slash + 1)

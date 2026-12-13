@@ -97,7 +97,7 @@ object HwtTheme {
             author = field("author", Limits.AUTHOR_MAX),
             designer = field("designer", Limits.AUTHOR_MAX),
             version = field("version", Limits.VERSION_MAX),
-            brief = field("briefinfo", Limits.DESCRIPTION_MAX, multiline = true),
+            brief = field("briefinfo", Limits.DESCRIPTION_MAX, multiline = true).ifEmpty { field("briefInfo", Limits.DESCRIPTION_MAX, multiline = true) },
         )
     }
 
@@ -756,15 +756,26 @@ object HwtTheme {
         "preview/preview_unlock_0.jpg" to (1080 to 2160),
         "preview/preview_widget_0.jpg" to (1080 to 2160),
         "preview/preview_widget_1.jpg" to (1080 to 2160),
+        // (Huawei's theme app on a tablet in landscape shows only these, as its own tablet themes have them.)
+        "preview/preview_land_icons_0.jpg" to (2560 to 1600),
+        "preview/preview_land_unlock_0.jpg" to (2560 to 1600),
+        "preview/preview_land_widget_0.jpg" to (2560 to 1600),
     )
 
-    /** Folders named as entries of their own: Honor's theme manager doesn't find a local theme without "preview/". */
+    /**
+     * Most entries of an icons module (folders counted): Huawei's and Honor's theme apps unzip no more (Honor's then
+     * fails to apply the theme). Icons past it are left out.
+     */
+    const val MODULE_ENTRIES = 20_000
+
+    /** Folders named as entries of their own: Huawei's and Honor's theme apps list no local theme without "preview/". */
     private val FOLDERS = listOf("preview/", "unlock/", "wallpaper/")
 
     /**
-     * The version a theme written here says it is made for. A theme's version is the theme engine's, not the theme's
-     * own: Honor's theme app (MagicOS 10) lists themes that say 12 and passes over ones that said "8.0.0" (as the
-     * themes Magic Themer exported before it changed this).
+     * The version a theme written here gives. HarmonyOS 4.2's and MagicOS 11's theme apps compare it only with that of
+     * a theme they take as the same one (same title and author or designer): the higher replaces the other (Honor's
+     * deletes the other's file). Their own themes say 12.x to 14.x (Huawei) and 11.0.x (Honor); Magic Themer's
+     * exports, which MagicOS 10 users apply, say 12.
      */
     const val THEME_VERSION = "12"
 
@@ -782,7 +793,7 @@ object HwtTheme {
     /**
      * Writes a theme file to [out] in the order Honor's theme app is known to list (as Magic Themer found on MagicOS
      * 10): each folder as an entry followed by its pictures (those [picture] gives for [PICTURES], asked after the
-     * icons), the lock screen's "slide" style, Huawei's and Honor's launcher modules when [calendarText] gives
+     * icons), the lock screen as every official theme of both has it (magazine, its wallpaper), Huawei's and Honor's launcher modules when [calendarText] gives
      * calendars' text colours, [description], then the icons module (a zip of the icons [icons] puts, each a name in
      * the module and a PNG; putting says whether it went in, a name given twice only the first time).
      * Every entry with its sizes in its header (ThemeZipWriter). The module is made in a temporary file: no icon is
@@ -793,6 +804,7 @@ object HwtTheme {
         val module = File.createTempFile("hwt-icons", ".zip")
         try {
             ThemeZipWriter(FileOutputStream(module)).use { m ->
+                m.limit = MODULE_ENTRIES
                 icons { name, png -> m.put(name, png, java.util.zip.Deflater.DEFAULT_COMPRESSION) }
             }
             ThemeZipWriter(out).use { z ->
@@ -1015,12 +1027,13 @@ object HwtTheme {
                             }
                         }
                     }
+                    // (Past MODULE_ENTRIES the theme apps don't unzip the module: added icons stop there.)
+                    inner.limit = MODULE_ENTRIES
                     extra { n, png ->
                         val stem = n.substringBeforeLast('.')
-                        if (stem in present || inner.has(n)) false
+                        if (stem in present || inner.has(n) || !inner.put(n, png, Deflater.DEFAULT_COMPRESSION)) false
                         else {
                             present += stem
-                            inner.put(n, png, Deflater.DEFAULT_COMPRESSION)
                             any = true
                             if (stemOf(n) != null) added++
                             true
@@ -1227,11 +1240,13 @@ object HwtTheme {
     /** The author a theme written here gives when its library names none (themes apps list a theme by its author). */
     const val WRITER = "HomeTint"
 
-    private const val UNLOCK = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<HWTheme>\n  <item style=\"slide\"/>\n</HWTheme>\n"
+    private const val UNLOCK = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<HWTheme>\n  <item style=\"magazine\"/>\n" +
+        "  <item wallpaper=\"unlock_wallpaper_0.jpg\"/>\n</HWTheme>\n"
 
     /**
-     * The description as the themes Honor's theme app lists have it: [THEME_VERSION] whatever [d] says, the default font,
-     * no screen (as Magic Themer writes them; MagicOS 10 applies those on both screens of a foldable).
+     * The description as Huawei's and Honor's theme apps read it: [THEME_VERSION] whatever [d] says, the default font,
+     * no screen (they read it only for lock-screen styles HomeTint doesn't write; Magic Themer's exports have none,
+     * which MagicOS 10 applies on both screens of a foldable).
      */
     private fun descriptionXml(d: Description): String {
         fun x(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
@@ -1244,7 +1259,11 @@ object HwtTheme {
             append("  <version>").append(THEME_VERSION).append("</version>\n")
             append("  <font>Default</font>\n")
             append("  <font-cn>默认</font-cn>\n")
-            if (d.brief.isNotEmpty()) append("  <briefinfo>").append(x(d.brief)).append("</briefinfo>\n")
+            // (Huawei's theme app reads "briefinfo", Honor's "briefInfo".)
+            if (d.brief.isNotEmpty()) {
+                append("  <briefinfo>").append(x(d.brief)).append("</briefinfo>\n")
+                append("  <briefInfo>").append(x(d.brief)).append("</briefInfo>\n")
+            }
             append("</HwTheme>\n")
         }
     }

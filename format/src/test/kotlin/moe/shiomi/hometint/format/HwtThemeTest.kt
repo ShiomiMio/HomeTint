@@ -259,7 +259,7 @@ class HwtThemeTest {
     fun writtenThemesHaveWhatThemeManagersLookFor() {
         val pictures = HwtTheme.PICTURES.keys.associateWith { byteArrayOf(1, 2, 3) }
         val theme = HwtTheme.Theme(
-            HwtTheme.Description(title = "Mine <1>", titleCn = "我的", author = "A", version = HwtTheme.version("v2.1")),
+            HwtTheme.Description(title = "Mine <1>", titleCn = "我的", author = "A", version = HwtTheme.version("v2.1"), brief = "Icons"),
             listOf("com.a.png" to png(), "com.a.Main.png" to png(), "com.a.png" to png(side = 64)),
             pictures,
         )
@@ -276,7 +276,14 @@ class HwtThemeTest {
             assertEquals("我的", d.titleCn)
             // (The theme engine's version, not the library's; no screen.)
             assertEquals(HwtTheme.THEME_VERSION, d.version)
-            assertFalse(String(z.getInputStream(z.getEntry("description.xml")).readBytes()).contains("<screen>"))
+            val xml = String(z.getInputStream(z.getEntry("description.xml")).readBytes())
+            assertFalse(xml.contains("<screen>"))
+            // (The description as Huawei's theme app reads it and as Honor's does.)
+            assertTrue(xml.contains("<briefinfo>Icons</briefinfo>") && xml.contains("<briefInfo>Icons</briefInfo>"))
+            assertEquals("Icons", d.brief)
+            // The lock screen as every official theme of both has it.
+            val unlock = String(z.getInputStream(z.getEntry("unlock/theme.xml")).readBytes())
+            assertTrue(unlock.contains("style=\"magazine\"") && unlock.contains("wallpaper=\"unlock_wallpaper_0.jpg\""))
             // Previews first, the description next to the icons at the end.
             assertEquals("preview/", names.first())
             assertEquals(listOf("description.xml", "icons"), names.takeLast(2))
@@ -292,6 +299,34 @@ class HwtThemeTest {
         // Read back as a library.
         val (c, _) = libraryOf(f) { if (it == "com.a.Main") "com.a/com.a.Main" else null }
         assertEquals(2, c.icons)
+    }
+
+    /** Honor's description ("briefInfo") is read as Huawei's ("briefinfo"). */
+    @Test
+    fun honorsDescriptionIsRead() {
+        assertEquals("Hi", HwtTheme.description("<HwTheme><title>T</title><briefInfo>Hi</briefInfo></HwTheme>".toByteArray()).brief)
+    }
+
+    /**
+     * An icons module has at most [HwtTheme.MODULE_ENTRIES] entries, folders counted (the theme apps unzip no more):
+     * icons past that are left out, an icon with layers whole or not at all.
+     */
+    @Test
+    fun iconsModulesStopAtWhatThemeAppsUnzip() {
+        val picture = png()
+        val theme = HwtTheme.Theme(HwtTheme.Description(title = "Many"),
+            (0 until HwtTheme.MODULE_ENTRIES - 1).map { "com.p$it.png" to picture } +
+                listOf("com.x/foreground.png" to picture, "com.y.png" to picture, "com.z.png" to picture), emptyMap())
+        val f = File(dir, "many.hwt")
+        f.outputStream().use { HwtTheme.write(theme, it) }
+        ZipFile(f).use { z ->
+            val inner = ZipInputStream(z.getInputStream(z.getEntry("icons"))).use { i -> generateSequence { i.nextEntry }.map { it.name }.toList() }
+            assertEquals(HwtTheme.MODULE_ENTRIES, inner.size)
+            // (The layer needed its folder too: two entries where one was left.)
+            assertFalse("com.x/" in inner || "com.x/foreground.png" in inner)
+            assertTrue("com.y.png" in inner)
+            assertFalse("com.z.png" in inner)
+        }
     }
 
     /**
