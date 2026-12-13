@@ -3,6 +3,7 @@
 package moe.shiomi.hometint.app.data
 
 import java.io.File
+import java.util.zip.CRC32
 import moe.shiomi.hometint.app.TestContext
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.Rules
@@ -160,6 +161,40 @@ class StoreTest {
         assertTrue(f.exists())
         Store.collectGarbage(Store.config)
         assertFalse(f.exists())
+    }
+
+    /** A PNG of one 1x1 picture: [depth] bits a channel, with an [extra] chunk before its pixels and [after] after them. */
+    private fun png(depth: Int, extra: Pair<String, ByteArray>? = null, after: Pair<String, ByteArray>? = null): ByteArray {
+        fun chunk(type: String, data: ByteArray): ByteArray {
+            val body = type.toByteArray() + data
+            val crc = CRC32().apply { update(body) }.value.toInt()
+            fun int(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+            return int(data.size) + body + int(crc)
+        }
+        val ihdr = byteArrayOf(0, 0, 0, 1, 0, 0, 0, 1, depth.toByte(), 6, 0, 0, 0)
+        val signature = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10)
+        return signature + chunk("IHDR", ihdr) + (extra?.let { chunk(it.first, it.second) } ?: ByteArray(0)) +
+            chunk("IDAT", byteArrayOf(1, 2, 3)) + (after?.let { chunk(it.first, it.second) } ?: ByteArray(0)) + chunk("IEND", ByteArray(0))
+    }
+
+    @Test
+    fun picturesWithTheirOwnProfileLeaveAsTheyAreWithoutMetadata() {
+        val text = "tEXt" to "Author\u0000someone".toByteArray()
+        // (What 1.0.4 made, cached where it kept it.)
+        val plain = png(8)
+        File(ctx.cacheDir, "png-min").apply { mkdirs() }.resolve(Store.idOf('c', plain) + ".png").writeBytes(byteArrayOf(8))
+        val profile = "iCCP" to "P3\u0000\u0000".toByteArray() + byteArrayOf(0x78, 0x01)
+        // (A picture with its own profile, with a text chunk: kept without it.)
+        for ((kept, given) in listOf(png(8, profile) to png(8, profile, text))) {
+            assertTrue(kept.contentEquals(Store.smallest(given, 'c')))
+            // Cached as made.
+            assertTrue(kept.contentEquals(File(File(ctx.cacheDir, "png-min-2"), Store.idOf('c', given) + ".png").readBytes()))
+            assertTrue(kept.contentEquals(Store.smallest(given, 'c')))
+        }
+        // The cache answers before the file is read; what 1.0.4 cached is gone.
+        File(File(ctx.cacheDir, "png-min-2"), Store.idOf('c', plain) + ".png").writeBytes(byteArrayOf(9))
+        assertTrue(byteArrayOf(9).contentEquals(Store.smallest(plain, 'c')))
+        assertFalse(File(ctx.cacheDir, "png-min").exists())
     }
 
     @Test

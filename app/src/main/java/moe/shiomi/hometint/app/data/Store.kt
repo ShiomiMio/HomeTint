@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -160,6 +161,7 @@ object Store {
         }
         gcHoldUntil = 0L
         saveFailed = false
+        oldPngMinGone = false
         when (val r = Durable.read(configFile) { Config.fromJson(JSONObject(String(it, Charsets.UTF_8))) }) {
             is Durable.Read.Ok -> {
                 config = r.value
@@ -310,8 +312,9 @@ object Store {
     /**
      * HomeTint's PNG [f] as small as PngCompress makes it, without changing how a pixel looks: for what leaves the phone
      * (libraries shared, exported or uploaded, icon packs). Kept in the cache under its own name (a content hash: never
-     * stale); the file as it is when that is smaller, it can't be read, it has its own colour profile or 16 bits a
-     * channel.
+     * stale); the file as it is when that is smaller or it can't be read, and as it is without its metadata
+     * ([PngCompress.stripped]) when its colours aren't sRGB's (a theme's Display P3 layers): written again here, they
+     * would be cut to sRGB's. One of 16 bits a channel is written again at 8 (LIBRARY_FORMAT §3), in sRGB.
      */
     @WorkerThread
     fun smallest(f: File): ByteArray = smallest(f.name) { f.readBytes() }
@@ -320,26 +323,39 @@ object Store {
     @WorkerThread
     fun smallest(bytes: ByteArray, kind: Char): ByteArray = smallest(hash(kind, bytes) + ".png") { bytes }
 
+    /** Where [smallest] keeps what it made ("png-min" before 1.0.5 made pictures with a colour profile sRGB's). */
+    private const val PNG_MIN = "png-min-2"
+
+    @Volatile private var oldPngMinGone = false
+
     private fun smallest(name: String, read: () -> ByteArray): ByteArray {
-        val original = read()
-        // A picture with its own colour profile (a theme's Display P3 layers) as it is: decoded and written again here its
-        // colours would be read as sRGB's. (Checked before the cache, which may hold such a picture made smaller.)
-        if (moe.shiomi.hometint.format.PngCompress.hasColorProfile(original)) return original
-        // (Nor one of 16 bits a channel, IHDR's bit depth: decoded here it would be 8.)
-        if (original.size > 24 && original[1] == 'P'.code.toByte() && original[12] == 'I'.code.toByte() && original[24].toInt() == 16) return original
-        val cache = File(File(app.cacheDir, "png-min").apply { mkdirs() }, name)
-        if (cache.isFile && cache.length() > 0) return cache.readBytes()
-        // (Not premultiplied: the pixels exactly as the file has them.)
-        val o = BitmapFactory.Options().apply {
-            inPremultiplied = false
-            inPreferredConfig = Bitmap.Config.ARGB_8888
+        if (!oldPngMinGone) {
+            oldPngMinGone = true
+            bestEffort { File(app.cacheDir, "png-min").deleteRecursively() }
         }
-        val b = BitmapFactory.decodeByteArray(original, 0, original.size, o) ?: return original
-        val px = IntArray(b.width * b.height)
-        b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
-        val small = runCatching { moe.shiomi.hometint.format.PngCompress.encode(b.width, b.height, px) }.getOrNull()
-        b.recycle()
-        val best = if (small != null && small.size < original.size) small else original
+        val cache = File(File(app.cacheDir, PNG_MIN).apply { mkdirs() }, name)
+        if (cache.isFile && cache.length() > 0) return cache.readBytes()
+        val original = read()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
+        // (Android's own reading says what its colours are; an sRGB profile is sRGB's. Where it says nothing, its chunks.)
+        val space = bounds.outColorSpace
+        val own = if (space != null) space != ColorSpace.get(ColorSpace.Named.SRGB) else moe.shiomi.hometint.format.PngCompress.hasColorProfile(original)
+        val deep = bounds.outConfig == Bitmap.Config.RGBA_F16 ||
+            (original.size > 24 && original[1] == 'P'.code.toByte() && original[12] == 'I'.code.toByte() && original[24].toInt() == 16)
+        val best = if (own && !deep) moe.shiomi.hometint.format.PngCompress.stripped(original) ?: original else {
+            // (Not premultiplied: the pixels exactly as the file has them; in sRGB, as getPixels gives them.)
+            val o = BitmapFactory.Options().apply {
+                inPremultiplied = false
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val b = BitmapFactory.decodeByteArray(original, 0, original.size, o) ?: return original
+            val px = IntArray(b.width * b.height)
+            b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+            val small = runCatching { moe.shiomi.hometint.format.PngCompress.encode(b.width, b.height, px) }.getOrNull()
+            b.recycle()
+            if (small != null && (small.size < original.size || deep || own)) small else original
+        }
         bestEffort { writeAtomic(cache, best) }
         return best
     }

@@ -34,8 +34,9 @@ object PngCompress {
         var i = 8
         var primaries = false
         while (i + 8 <= png.size) {
-            val length = ((png[i].toInt() and 0xff) shl 24) or ((png[i + 1].toInt() and 0xff) shl 16) or
-                ((png[i + 2].toInt() and 0xff) shl 8) or (png[i + 3].toInt() and 0xff)
+            val length = intAt(png, i)
+            // (A chunk past the end: a broken file, whatever it says.)
+            if (length < 0 || length > png.size - i - 12) return false
             when (String(png, i + 4, 4, Charsets.ISO_8859_1)) {
                 "iCCP" -> return true
                 // (Primaries with an sRGB chunk are sRGB's, as ImageMagick writes them: a picture as any other.)
@@ -44,11 +45,37 @@ object PngCompress {
                 // (Colour chunks come before the pixels.)
                 "IDAT" -> return primaries
             }
-            if (length < 0 || length > png.size - i - 12) return primaries
             i += 12 + length
         }
         return primaries
     }
+
+    /** What a picture kept as it is keeps of its file ([stripped]): its pixels and how their colours are meant. */
+    private val KEPT = setOf("IHDR", "PLTE", "tRNS", "IDAT", "IEND", "iCCP", "cHRM", "gAMA", "sRGB", "sBIT", "cICP", "mDCV", "cLLI")
+
+    /**
+     * PNG [png] without what isn't its pixels or their colours (text, time, Exif and so on: a picture kept as it is
+     * carries no one's metadata out); null when it isn't a whole PNG.
+     */
+    fun stripped(png: ByteArray): ByteArray? {
+        if (png.size < 8 || !png.copyOf(8).contentEquals(SIGNATURE)) return null
+        val out = java.io.ByteArrayOutputStream(png.size)
+        out.write(png, 0, 8)
+        var i = 8
+        while (i + 8 <= png.size) {
+            val length = intAt(png, i)
+            if (length < 0 || length > png.size - i - 12) return null
+            val type = String(png, i + 4, 4, Charsets.ISO_8859_1)
+            if (type in KEPT) out.write(png, i, 12 + length)
+            i += 12 + length
+            // (Nothing after the end: what follows it is no picture.)
+            if (type == "IEND") return out.toByteArray()
+        }
+        return null
+    }
+
+    private fun intAt(b: ByteArray, i: Int) = ((b[i].toInt() and 0xff) shl 24) or ((b[i + 1].toInt() and 0xff) shl 16) or
+        ((b[i + 2].toInt() and 0xff) shl 8) or (b[i + 3].toInt() and 0xff)
 
     /**
      * The smallest PNG this encoder makes of [argb] ([width] × [height], row by row, 0xAARRGGBB, not premultiplied).

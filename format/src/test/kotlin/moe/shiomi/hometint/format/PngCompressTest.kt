@@ -13,6 +13,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -212,5 +213,30 @@ class PngCompressTest {
         assertTrue(!PngCompress.hasColorProfile(bad))
         assertTrue(!PngCompress.hasColorProfile(ByteArray(0)))
         assertTrue(!PngCompress.hasColorProfile(byteArrayOf(1, 2, 3)))
+        // A profile chunk whose length runs past the end: a broken file, no profile.
+        val cut = with("iCCP", "P3".toByteArray() + byteArrayOf(0, 0) + ByteArray(40)).let { it.copyOf(8 + 12 + 13 + 20) }
+        assertTrue(!PngCompress.hasColorProfile(cut))
+    }
+
+    /** A picture kept as it is keeps its pixels and how their colours are meant, and nothing else of its file. */
+    @Test
+    fun strippedKeepsPixelsAndColoursOnly() {
+        val plain = PngCompress.encode(2, 2, IntArray(4) { 0xff336699.toInt() })
+        fun with(b: ByteArray, type: String, data: ByteArray): ByteArray {
+            val body = type.toByteArray(Charsets.US_ASCII) + data
+            val crc = CRC32().apply { update(body) }.value.toInt()
+            fun int(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+            val ihdrEnd = 8 + 12 + 13
+            return b.copyOf(ihdrEnd) + int(data.size) + body + int(crc) + b.copyOfRange(ihdrEnd, b.size)
+        }
+        val coloured = with(with(plain, "cHRM", ByteArray(32)), "iCCP", "P3".toByteArray() + byteArrayOf(0, 0, 1, 2))
+        assertArrayEquals(coloured, PngCompress.stripped(coloured))
+        val meta = with(with(with(coloured, "tEXt", "Author\u0000x".toByteArray()), "eXIf", ByteArray(10)), "tIME", ByteArray(7))
+        assertArrayEquals(coloured, PngCompress.stripped(meta))
+        // What follows its end is left out; a broken file is none.
+        assertArrayEquals(coloured, PngCompress.stripped(meta + byteArrayOf(1, 2, 3)))
+        assertNull(PngCompress.stripped(meta.copyOf(meta.size - 5)))
+        assertNull(PngCompress.stripped(byteArrayOf(1, 2, 3)))
+        assertEquals(decode(plain).argb.toList(), decode(PngCompress.stripped(plain)!!).argb.toList())
     }
 }
