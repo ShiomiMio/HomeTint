@@ -503,12 +503,22 @@ part of a library becomes:
 - The launchers take an icon's layers only when its folder (`<name>/`) is an entry of its own in the icons module,
   as in Huawei's and Honor's themes: HomeTint writes each folder's entry before the files it adds. The files it keeps
   of a theme it writes over keep their folders as the theme has them: an entry the theme lacks is not added.
-- A theme HomeTint writes gives `12` as its version in description.xml (the theme engine's version, as in the themes
-  Honor's theme app lists), not the library's, and no screen. Its title is none of the titles of the themes in the
-  themes folder HomeTint was given, as the theme app passes over a theme whose title it lists already; a theme written
-  over the one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt`. For a
-  library that names no author it names HomeTint, and the author as the designer when the library names none; reading
-  a theme, neither is taken as the library's author or designer.
+- A theme HomeTint writes gives `12` as its version in description.xml, not the library's, and no screen: the theme
+  apps (HarmonyOS 4.2's, MagicOS 11's) compare neither with the system, only the versions of two themes they take as
+  the same one (the same title and author on Huawei's, title and designer on Honor's). Of those the higher version
+  replaces the other, whose file Honor's deletes; of two of the same version the one listed first stays, with its
+  previews kept by its file. So a theme's title is none of the titles of the themes in the themes folder HomeTint was
+  given, and a theme written again goes under another file name (`-2` added or taken off). A theme written over the
+  one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt` (Honor's theme app
+  lists `.hwt` too, Huawei's only `.hwt`). For a library that names no author it names HomeTint, and the author as the
+  designer when the library names none; reading a theme, neither is taken as the library's author or designer.
+- Both theme apps need a `preview/` folder entry and the icons module. A theme HomeTint makes of a library alone has
+  the previews the theme apps list it by, with its icons (Honor's the cover, Huawei's the lock screen's), landscape
+  ones (`preview_land_*.jpg`, the only ones Huawei's shows on a tablet held sideways), the lock screen as every
+  official theme has it (magazine style, the theme's lock-screen wallpaper), and its description as both `briefinfo`
+  (Huawei's) and `briefInfo` (Honor's). Its icons module has at most 20000 entries, folders counted: the theme apps
+  unzip no more (Honor's then can't apply the theme); icons past that are left out, also of those added to a theme
+  written over.
 - Writing a library over a theme (the one it was imported from, or one on the phone) changes only what is icons: every
   other entry stays byte for byte, and so do the icons module's own files (masks, borders, backgrounds, shortcut
   badges, folder shapes) and every icon that looks the same as the library's would, with its layers and dynamic icons.

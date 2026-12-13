@@ -100,6 +100,7 @@ private fun ThemesScreen(nav: Nav) {
     fun say(text: Int) = UiTasks.say(held, UiTasks.Message({ it.getString(text) }, dismissible = true))
 
     val folder = remember(tick, resumed) { HwtThemes.folderLabel(ctx) }
+    val folderRead = remember(tick, resumed) { HwtThemes.folderRead(ctx) }
     val lost = remember(tick, resumed) { HwtThemes.folderLost(ctx) }
     val themeApp = remember(resumed) { HwtThemes.hasThemeApp(ctx) }
     // The themes in the folder, read off the main thread (again when the folder, the libraries or the page's turn
@@ -281,7 +282,7 @@ private fun ThemesScreen(nav: Nav) {
                         lost -> Text(stringResource(R.string.themes_folder_lost), color = MaterialTheme.colorScheme.error)
                         folder == null -> Text(stringResource(R.string.themes_folder_choose, HwtThemes.defaultFolder()))
                         // (Another folder than the one the theme app reads: said, as themes there don't show up.)
-                        !folder.equals(HwtThemes.defaultFolder(), ignoreCase = true) ->
+                        !folderRead ->
                             Text(lines(folder, stringResource(R.string.themes_folder_other, HwtThemes.defaultFolder())))
                         else -> Text(folder)
                     }

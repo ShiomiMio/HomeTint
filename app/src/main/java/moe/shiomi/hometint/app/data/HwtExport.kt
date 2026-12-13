@@ -440,8 +440,12 @@ object HwtExport {
         return n
     }
 
-    /** The previews that show icons; the others (lock screen, widgets) show the wallpaper. */
-    private val WITH_ICONS = setOf("preview/cover.jpg", "preview/icon_small.jpg", "preview/icon_small_1.jpg", "preview/preview_icons_0.jpg")
+    /**
+     * The previews that show icons: the icons' and those the theme apps list a theme by (Honor's the cover, Huawei's
+     * the lock screen's, in landscape on a tablet its landscape one); the widgets' show the wallpaper.
+     */
+    private val WITH_ICONS = setOf("preview/cover.jpg", "preview/icon_small.jpg", "preview/icon_small_1.jpg", "preview/preview_icons_0.jpg",
+        "preview/preview_unlock_0.jpg", "preview/preview_land_icons_0.jpg", "preview/preview_land_unlock_0.jpg")
 
     /** File name for library [lib]'s theme (plain ASCII; today's date when its name has none; ".hnt" on an Honor phone). */
     fun fileName(lib: LibraryRef): String =

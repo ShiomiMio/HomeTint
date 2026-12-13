@@ -63,8 +63,26 @@ object HwtThemes {
     /** Bumped when the folder or the themes in it change: pages read it again. */
     val tick = mutableIntStateOf(0)
 
-    /** The folder the theme app reads on this phone's brand. */
-    fun defaultFolder(): String = if (brand("HONOR")) "Honor/Themes" else "Huawei/Themes"
+    /**
+     * The folder the theme app reads on this phone's brand: "<prefix>/Themes", the prefix a system property gives
+     * (hw.system.folderPrefix on Huawei's, mscw.system.folderPrefix on Honor's, as their theme apps read it), else the
+     * brand's name.
+     */
+    fun defaultFolder(): String {
+        val honor = brand("HONOR")
+        val prefix = systemProperty(if (honor) "mscw.system.folderPrefix" else "hw.system.folderPrefix")?.trim()?.trim('/')
+        return (prefix?.ifEmpty { null } ?: if (honor) "Honor" else "Huawei") + "/Themes"
+    }
+
+    /**
+     * Whether the chosen folder is the one the theme app reads: [defaultFolder], on the phone's own storage for Honor's
+     * (which reads only that one; Huawei's reads it on every storage).
+     */
+    fun folderRead(ctx: Context): Boolean {
+        val t = prefs(ctx).getString("tree", null)?.let(Uri::parse) ?: return false
+        val id = runCatching { DocumentsContract.getTreeDocumentId(t) }.getOrNull() ?: return false
+        return id.substringAfter(':').equals(defaultFolder(), ignoreCase = true) && (!brand("HONOR") || id.substringBefore(':') == "primary")
+    }
 
     /**
      * The extension of a theme written here: Honor's own ".hnt" on an Honor phone or MagicOS (the themes its theme app
@@ -461,7 +479,7 @@ object HwtThemes {
                     val lib = library(op.library)
                     copy(ctx, t.uri, base)
                     temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it) }
-                    val placed = place(ctx, tree, t.file, t.uri, temp)
+                    val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp)
                     if (placed != t.file) setRecord(ctx, t.file, null)
                     // (Its own library's icons put back in: still that library's theme.)
                     val own = t.record?.own == true && t.record.library == lib.id
@@ -498,10 +516,21 @@ object HwtThemes {
             copy(ctx, t.uri, base)
             temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it) }
         }
-        val placed = place(ctx, tree, t.file, t.uri, temp)
+        val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp)
         if (placed != t.file) setRecord(ctx, t.file, null)
         setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated), generated, own, size = temp.length()))
         return placed
+    }
+
+    /**
+     * The name theme [file] is written again under: another one ("-2" added before its extension, or taken off). The
+     * theme apps keep what they show of a theme (its previews, its description) by its file while a theme of the same
+     * title, author and version is there: written over under its own name, it would show as it was (HarmonyOS 4.2's and
+     * MagicOS 11's theme apps; a higher version instead makes Honor's delete the file it had, this one).
+     */
+    private fun renamed(file: String, themes: List<Installed>): String {
+        val stem = file.substringBeforeLast('.')
+        return unique(stem.replace(Regex("-[0-9]{1,3}$"), "") + file.substring(stem.length), themes.mapTo(HashSet()) { it.file.lowercase() })
     }
 
     /** [name], or with "-2", "-3"… before its extension when the folder has a file of that name ([taken], in lower case). */
@@ -541,8 +570,9 @@ object HwtThemes {
     }.getOrNull()
 
     /**
-     * [temp] put in the folder as [name]: a new file, or over theme [existing]; written beside it first under a hidden
-     * name and then renamed (the theme app never finds half a theme). Returns the file's name as the folder has it.
+     * [temp] put in the folder as [name]: a new file, or in place of theme [existing] (removed once [temp] is there);
+     * written beside it first under a hidden name and then renamed (the theme app never finds half a theme). In a
+     * folder that can't rename, [existing] is written over as it is named. Returns the file's name as the folder has it.
      */
     private fun place(ctx: Context, tree: Uri, name: String, existing: Uri?, temp: File): String {
         val cr = ctx.contentResolver
@@ -588,7 +618,7 @@ object HwtThemes {
             } finally {
                 keep.delete()
             }
-            return name
+            return nameOf(ctx, existing) ?: name
         }
         val placed = runCatching { DocumentsContract.renameDocument(cr, part, name) }.getOrNull()
         if (placed == null) {
