@@ -488,8 +488,8 @@ class HwtThemeTest {
         assertEquals(2, r.replaced)
         assertEquals(1, r.added)
         ZipFile(out).use { z ->
-            // (Its folders as the theme has them: entries of their own only where it has them.)
-            assertEquals(listOf("description.xml", "unlock/theme.xml", "wallpaper/home_wallpaper_0.jpg", "icons", "fonts/x.ttf"),
+            // (Its folders as the theme has them: entries of their own only where it has them. The module last.)
+            assertEquals(listOf("description.xml", "unlock/theme.xml", "wallpaper/home_wallpaper_0.jpg", "fonts/x.ttf", "icons"),
                 z.entries().asSequence().map { it.name }.toList())
             assertArrayEquals(description, bytesOf(z, "description.xml"))
             assertArrayEquals(wallpaper, bytesOf(z, "wallpaper/home_wallpaper_0.jpg"))
@@ -519,7 +519,8 @@ class HwtThemeTest {
         val (r2, out2) = rewritten(bare, replace = { null }, extra = listOf("com.b.png" to new, "com.b.png" to new))
         assertEquals(1, r2.added)
         ZipFile(out2).use { z ->
-            assertEquals(listOf("description.xml", "preview/cover.jpg", "icons"), z.entries().asSequence().map { it.name }.toList())
+            // (With "preview/" as an entry of its own, which theme apps list a theme by.)
+            assertEquals(listOf("description.xml", "preview/cover.jpg", "preview/", "icons"), z.entries().asSequence().map { it.name }.toList())
             assertEquals(listOf("com.b.png"), moduleOf(z).keys.toList())
         }
     }
@@ -746,6 +747,45 @@ class HwtThemeTest {
     }
 
     @Test
+    fun aLauncherModuleThatCantBeReadIsKeptAsItIs() {
+        val odd = "not a zip".toByteArray()
+        val f = file(zipBytes(listOf("com.huawei.android.launcher" to odd, "description.xml" to description, "icons" to zipBytes(listOf("com.a.png" to png())))))
+        val out = File.createTempFile("rewritten", ".hwt", dir)
+        val t = LibraryZip.CalendarText(0xFF112233.toInt(), 0xFF445566.toInt(), null)
+        ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { null }, calendarText = t) { } } }
+        ZipFile(out).use { z -> assertArrayEquals(odd, z.getInputStream(z.getEntry("com.huawei.android.launcher")).readBytes()) }
+    }
+
+    @Test
+    fun aColourWithoutAnEndIsReadQuickly() {
+        val xml = ("<resources>\n<color name=\"calendar_dynamic\">" + " ".repeat(60_000) + "\n</resources>\n").toByteArray()
+        val start = System.nanoTime()
+        val r = HwtTheme.recoloured(xml, LibraryZip.CalendarText(0xFF112233.toInt(), null, null))
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 2_000)
+        assertTrue(r != null && String(r).contains("<color name=\"calendar_dynamic\">#FF112233</color>"))
+    }
+
+    @Test
+    fun aThemeWrittenOverStaysWithinWhatHonorsThemeAppTakes() {
+        // A theme of 99.6 MiB, most of it a wallpaper that doesn't compress: icons added fill what is left, no more.
+        val rnd = java.util.Random(7)
+        val wall = ByteArray(((HwtTheme.THEME_BYTES - (400L shl 10))).toInt()).also(rnd::nextBytes)
+        val f = File.createTempFile("big", ".hwt", dir)
+        ZipOutputStream(f.outputStream()).use { z ->
+            z.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
+            for ((n, b) in listOf("description.xml" to description, "wallpaper/home_wallpaper_0.jpg" to wall, "icons" to zipBytes(listOf("com.a.png" to png())))) {
+                z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry()
+            }
+        }
+        assertTrue(f.length() <= HwtTheme.THEME_BYTES)
+        val icons = (1..20).map { i -> "com.n$i.png" to (png() + ByteArray(64 shl 10).also(rnd::nextBytes)) }
+        val (r, out) = rewritten(f, budget = 1L shl 30, replace = { null }, extra = icons)
+        assertTrue(out.length() <= HwtTheme.THEME_BYTES)
+        assertTrue(r.added in 1..19)
+        assertEquals(20 - r.added, r.refused.size)
+    }
+
+    @Test
     fun rewritingSetsOnlyCalendarTextColoursInLauncherModules() {
         val xml = """
             <?xml version="1.0" encoding="utf-8"?>
@@ -762,8 +802,8 @@ class HwtThemeTest {
         val out = File.createTempFile("rewritten", ".hwt", dir)
         ZipFile(f).use { z -> out.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { png(side = 64) }, calendarText = t) { } } }
         ZipFile(out).use { z ->
-            // Honor's module added before the description; Huawei's kept where it was.
-            assertEquals(listOf("com.huawei.android.launcher", "com.hihonor.android.launcher", "description.xml", "icons", "wallpaper/home_wallpaper_0.jpg"),
+            // Honor's module added before the description; Huawei's kept where it was; the icons module last.
+            assertEquals(listOf("com.huawei.android.launcher", "com.hihonor.android.launcher", "description.xml", "wallpaper/home_wallpaper_0.jpg", "icons"),
                 z.entries().toList().map { it.name })
             val inner = LinkedHashMap<String, ByteArray>()
             ZipInputStream(z.getInputStream(z.getEntry("com.huawei.android.launcher"))).use { i ->

@@ -454,6 +454,9 @@ object HwtThemes {
         // (What a write that was stopped with the app left behind; one write runs at a time.)
         val now = System.currentTimeMillis()
         work.listFiles()?.forEach { if (now - it.lastModified() > 3_600_000L) it.delete() }
+        // (And the temporary files theme writing keeps in the cache itself: "hwt-icons…zip", "hwt…part".)
+        ctx.cacheDir.listFiles { f -> f.isFile && f.name.startsWith("hwt") && (f.name.endsWith(".zip") || f.name.endsWith(".part")) }
+            ?.forEach { if (now - it.lastModified() > 3_600_000L) it.delete() }
         val temp = File(work, "out-" + System.nanoTime() + ".hwt")
         val base = File(work, "base-" + System.nanoTime() + ".hwt")
         try {
@@ -485,7 +488,7 @@ object HwtThemes {
                     val lib = library(op.library)
                     copy(ctx, t.uri, base)
                     temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut) }
-                    val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp)
+                    val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp, t.file)
                     if (placed != t.file) setRecord(ctx, t.file, null)
                     // (Its own library's icons put back in: still that library's theme.)
                     val own = t.record?.own == true && t.record.library == lib.id
@@ -522,7 +525,7 @@ object HwtThemes {
             copy(ctx, t.uri, base)
             temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut) }
         }
-        val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp)
+        val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp, t.file)
         if (placed != t.file) setRecord(ctx, t.file, null)
         setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated), generated, own, size = temp.length()))
         return placed
@@ -578,9 +581,11 @@ object HwtThemes {
     /**
      * [temp] put in the folder as [name]: a new file, or in place of theme [existing] (removed once [temp] is there);
      * written beside it first under a hidden name and then renamed (the theme app never finds half a theme). In a
-     * folder that can't rename, [existing] is written over as it is named. Returns the file's name as the folder has it.
+     * folder that can't rename, [existing] is written over as it is named. [existingName]: [existing]'s name, which it
+     * gets back when [temp] can't be put in place. (Set aside as ".<name>.old", which [list] puts back under
+     * [name] after a write stopped before [name] was there.) Returns the file's name as the folder has it.
      */
-    private fun place(ctx: Context, tree: Uri, name: String, existing: Uri?, temp: File): String {
+    private fun place(ctx: Context, tree: Uri, name: String, existing: Uri?, temp: File, existingName: String = name): String {
         val cr = ctx.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         fun fill(doc: Uri, from: File = temp) {
@@ -628,7 +633,7 @@ object HwtThemes {
         }
         val placed = runCatching { DocumentsContract.renameDocument(cr, part, name) }.getOrNull()
         if (placed == null) {
-            bestEffort { DocumentsContract.renameDocument(cr, aside, name) }
+            bestEffort { DocumentsContract.renameDocument(cr, aside, existingName) }
             bestEffort { DocumentsContract.deleteDocument(cr, part) }
             throw IOException("can't put $name in place")
         }

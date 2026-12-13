@@ -41,6 +41,9 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
      */
     var byteLimit = Long.MAX_VALUE
 
+    /** Entries written so far, folders counted. */
+    val count: Int get() = entries
+
     /** The zip's bytes so far, its directory and end counted. */
     val size: Long get() = out.count + central.size() + END
     private val dosTime: Int

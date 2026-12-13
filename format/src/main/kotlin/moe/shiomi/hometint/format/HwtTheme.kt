@@ -775,6 +775,9 @@ object HwtTheme {
      */
     const val THEME_BYTES = 100L shl 20
 
+    /** Most bytes of a theme file Huawei's theme app takes (HarmonyOS 4.2): what a larger theme written over stays within. */
+    const val HUAWEI_THEME_BYTES = 200L shl 20
+
     /** Most bytes of the icons module of a theme made of a library alone: [THEME_BYTES] less its pictures. Icons past it are left out. */
     const val MODULE_BYTES = THEME_BYTES - (4L shl 20)
 
@@ -1022,8 +1025,16 @@ object HwtTheme {
         val folder = module == null && entries.any { it.name.replace('\\', '/').startsWith("$ICONS/") }
         // Icon stems the module has (replaced or kept): an added icon of the same name is not put in.
         val present = HashSet<String>()
-        /** The icons module in a temporary file: the entries of module [from] (when there is one), then the icons added; null when it has none. */
-        fun moduleFile(from: ZipEntry?): File? {
+        // Entries of the icons folder written (folders counted).
+        var inFolderCount = 0
+        // (Honor's theme app takes a theme within THEME_BYTES, Huawei's one within HUAWEI_THEME_BYTES: a theme within the
+        // first stays within it, a larger one within the second.)
+        val cap = if (File(source.name).length() <= THEME_BYTES) THEME_BYTES else HUAWEI_THEME_BYTES
+        /**
+         * The icons module in a temporary file: the entries of module [from] (when there is one), then the icons added;
+         * null when it has none. Written last into [outer], it takes what is left of [cap] there.
+         */
+        fun moduleFile(from: ZipEntry?, outer: ThemeZipWriter): File? {
             var any = from != null
             val f = File.createTempFile("hwt-icons", ".zip")
             try {
@@ -1057,12 +1068,12 @@ object HwtTheme {
                             }
                         }
                     }
-                    // (Past MODULE_ENTRIES the theme apps don't unzip the module, past THEME_BYTES Honor's may not
-                    // take the theme: added icons stop there, or when the theme is larger already at the most an entry
-                    // can be.)
+                    // (Past MODULE_ENTRIES the theme apps don't unzip the module; past the cap they don't take the
+                    // theme: added icons stop there. The module's entry in the theme: its headers, and deflate's stored
+                    // blocks at the worst, 5 bytes each 16 KB.)
                     inner.limit = MODULE_ENTRIES
-                    val others = File(source.name).length() - (from?.compressedSize?.coerceAtLeast(0) ?: 0)
-                    inner.byteLimit = maxOf(inner.size, if (others + inner.size <= THEME_BYTES) THEME_BYTES - others - (1L shl 20) else THEME_BYTES)
+                    val room = cap - outer.size - 76 - 2 * ICONS.length
+                    inner.byteLimit = maxOf(inner.size, room - room / 3000 - 64)
                     extra(put({ files -> files.none { it.first.substringBeforeLast('.') in present } && inner.fits(files) }) { n, png ->
                         val stem = n.substringBeforeLast('.')
                         if (stem in present || inner.has(n)) false
@@ -1085,7 +1096,7 @@ object HwtTheme {
         // (A theme without a module gets one only when there are icons for it: an empty module isn't nothing to a
         // launcher.)
         fun putModule(z: ThemeZipWriter, from: ZipEntry?) {
-            val f = moduleFile(from) ?: return
+            val f = moduleFile(from, z) ?: return
             try {
                 f.inputStream().use { z.put(ICONS, it, Deflater.BEST_SPEED) }
             } finally {
@@ -1110,18 +1121,18 @@ object HwtTheme {
                 if (inFolder && appFolderOf(path.removePrefix("$ICONS/"))?.let(replaces) == true) continue
                 if (inFolder && iconFolderOf(path.removePrefix("$ICONS/"))?.let(replaces) == true) continue
                 if (e.isDirectory) {
-                    z.folder(name)
+                    if (z.folder(name) && inFolder) inFolderCount++
                     continue
                 }
-                if (e === module) {
-                    putModule(z, e)
-                    continue
-                }
+                // (The module goes last, sized by what the rest of the theme takes.)
+                if (e === module) continue
                 if (path == DESCRIPTION) putLaunchers(z)
                 if (text != null && path in LAUNCHERS) {
                     val bytes = source.getInputStream(e).use { LibraryZip.readLimited(counted(it), MAX_LAUNCHER_MODULE_BYTES.toInt()) }
-                    z.put(name, bytes?.let { withCalendarText(it, text, LAUNCHERS.getValue(path)) } ?: launcherModules(text).getValue(path),
-                        Deflater.DEFAULT_COMPRESSION, folders = false)
+                    // (One that can't be read is copied as it is: its other resources are the theme's.)
+                    val given = bytes?.let { withCalendarText(it, text, LAUNCHERS.getValue(path)) } ?: bytes
+                    if (given != null) z.put(name, given, Deflater.DEFAULT_COMPRESSION, folders = false)
+                    else source.getInputStream(e).use { z.put(name, counted(it), Deflater.DEFAULT_COMPRESSION, folders = false) }
                     continue
                 }
                 // (Its name left free for the library's layer of that icon.)
@@ -1129,6 +1140,7 @@ object HwtTheme {
                 val stem = if (inFolder) stemOf(path.removePrefix("$ICONS/")) else null
                 val picture = stem?.let(replace)
                 if (stem != null) present += stem
+                if (inFolder) inFolderCount++
                 val level = if (media(name)) Deflater.BEST_SPEED else Deflater.DEFAULT_COMPRESSION
                 if (picture != null) {
                     z.put(name, picture, level, folders = false)
@@ -1146,22 +1158,24 @@ object HwtTheme {
                 // (Its folders as the theme has them: an entry for one it lacks would change what launchers take.)
                 source.getInputStream(e).use { z.put(name, counted(it), level, folders = false) }
             }
-            if (module == null) {
-                // A folder gets the added icons in it; a theme without a module, a module of them.
-                if (folder) {
-                    extra(put({ files -> files.none { it.first.substringBeforeLast('.') in present } && z.fits(files.map { "$ICONS/${it.first}" to it.second }) }) { n, png ->
-                        val stem = n.substringBeforeLast('.')
-                        if (stem in present || z.has("$ICONS/$n")) false
-                        else {
-                            present += stem
-                            z.put("$ICONS/$n", png, Deflater.BEST_SPEED)
-                            if (stemOf(n) != null) added++
-                            true
-                        }
-                    })
-                } else putModule(z, null)
-            }
+            // (Theme apps list a theme only with "preview/" as an entry of its own.)
+            if (entries.any { it.name.replace('\\', '/').startsWith("preview/") }) z.folder("preview/")
             putLaunchers(z)
+            if (folder) {
+                // A folder gets the added icons in it, within what a module may hold.
+                z.limit = z.count + maxOf(0, MODULE_ENTRIES - inFolderCount)
+                z.byteLimit = maxOf(z.size, cap)
+                extra(put({ files -> files.none { it.first.substringBeforeLast('.') in present } && z.fits(files.map { "$ICONS/${it.first}" to it.second }) }) { n, png ->
+                    val stem = n.substringBeforeLast('.')
+                    if (stem in present || z.has("$ICONS/$n")) false
+                    else if (!z.put("$ICONS/$n", png, Deflater.BEST_SPEED)) false.also { refused += n }
+                    else {
+                        present += stem
+                        if (stemOf(n) != null) added++
+                        true
+                    }
+                })
+            } else putModule(z, module)
         }
         return Rewritten(replaced, added, refused)
     }
@@ -1196,15 +1210,16 @@ object HwtTheme {
      * Launcher module [module] (a zip with [LAUNCHER_RESOURCES]) giving calendars' text [t]'s colours: those of its
      * three colours [t] has set where it has them, added before its root's end where it hasn't, everything else in it
      * as it was (resources it can't read as text too); one without the resources file gets one whose root is [root].
-     * A module that gives those colours already is [module] itself. Null when [module] can't be read as a zip.
+     * A module that gives those colours already is [module] itself. Null when [module] can't be read as a zip (then
+     * kept as it is).
      */
     internal fun withCalendarText(module: ByteArray, t: LibraryZip.CalendarText, root: String): ByteArray? = try {
         val b = ByteArrayOutputStream()
         var found = false
         var changed = false
+        var files = 0
         ThemeZipWriter(b).use { w ->
             ZipInputStream(Capped(module.inputStream(), MAX_LAUNCHER_MODULE_BYTES)).use { zin ->
-                var files = 0
                 var unpacked = 0L
                 while (true) {
                     val e = zin.nextEntry ?: break
@@ -1225,6 +1240,9 @@ object HwtTheme {
                     } else w.put(e.name, bytes, Deflater.DEFAULT_COMPRESSION, folders = false)
                 }
             }
+            // (Bytes with no entry found that aren't an empty zip, its end record alone: not a zip read.)
+            val empty = module.size >= 4 && module[0] == 0x50.toByte() && module[1] == 0x4B.toByte() && module[2] == 5.toByte() && module[3] == 6.toByte()
+            if (files == 0 && !empty) return null
             if (!found) w.put(LAUNCHER_RESOURCES, launcherResources(t, root), Deflater.DEFAULT_COMPRESSION).also { changed = true }
         }
         // (A module that gives those colours already stays as it is.)
@@ -1249,7 +1267,9 @@ object HwtTheme {
         for ((name, color) in listOf("calendar_dynamic" to t.weekday, "calendar_dynamic_date" to t.date, "calendar_dynamic_shadow" to t.shadow)) {
             color ?: continue
             val value = LibraryZip.colorText(color)
-            val r = Regex("(<color\\s+name\\s*=\\s*[\"']$name[\"']\\s*>)\\s*([^<]*?)\\s*(</color\\s*>)")
+            // (Spaces kept in the value, which is read trimmed: a pattern for them on either side could take very long
+            // on many spaces without an end tag.)
+            val r = Regex("(<color\\s+name\\s*=\\s*[\"']$name[\"']\\s*>)([^<]*)(</color\\s*>)")
             val m = r.find(text)
             // (A colour the theme says already, however written, stays as it is written.)
             if (m != null && LibraryZip.color(m.groupValues[2]) == color) continue
