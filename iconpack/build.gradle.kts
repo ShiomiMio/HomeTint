@@ -40,6 +40,8 @@ android {
 
     buildTypes {
         release {
+            // (No git revision in the APK: the same source gives the same bytes from a clone, a worktree or a tarball.)
+            vcsInfo.include = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
