@@ -68,11 +68,14 @@ private fun UpdateScreen(nav: Nav, done: () -> Unit) {
         LaunchedEffect(Unit) { done() }
         return
     }
-    // The system's confirmation, started here while the page is in front (an app in the background may not start it).
+    // The system's confirmation, started here while the page is in front (an app in the background may not start it:
+    // the system drops it without a word, so it waits for the page's next resume).
     val resumed = LocalResumeCount.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val confirm = AppUpdates.confirm
     LaunchedEffect(resumed, confirm) {
         val c = confirm ?: return@LaunchedEffect
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
         AppUpdates.confirm = null
         runCatching { ctx.startActivity(c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { AppUpdates.installFailed = it.message ?: it.toString() }

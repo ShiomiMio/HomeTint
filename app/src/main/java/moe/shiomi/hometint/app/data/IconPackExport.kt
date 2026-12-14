@@ -322,6 +322,19 @@ object IconPackExport {
          */
         val drafts = mutableStateMapOf<String, Record>()
 
+        /**
+         * Sessions of new packs given up at start ([startAuto]): their "aborted" isn't the user's, so their pending records
+         * stay, and the icon pack page makes them again when it is in front ([orphans]).
+         */
+        val interrupted: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** New packs whose install an earlier run of HomeTint left unfinished: pending, and nothing here works on them. */
+        @WorkerThread
+        fun orphans(ctx: Context): List<Record> {
+            val made = records(ctx).map { it.pkg }.toSet()
+            return pending(ctx).filter { it.pkg !in made }
+        }
+
         /** A new pack that couldn't be made (its package and why), until a page has said it: it has no row to say it. */
         var failed by mutableStateOf<Pair<String, String>?>(null)
 
@@ -468,10 +481,15 @@ object IconPackExport {
     fun startAuto(ctx: Context) {
         appContext = ctx.applicationContext
         // Install sessions left by an earlier run of HomeTint wait for a confirmation nothing will show any more: given
-        // up (a pack that still needs installing is made again).
+        // up (a pack that still needs installing is made again; a new one by the icon pack page, see [Task.interrupted]).
         bestEffort {
             val installer = ctx.packageManager.packageInstaller
-            installer.mySessions.forEach { bestEffort { installer.abandonSession(it.sessionId) } }
+            val made = records(ctx).map { it.pkg }.toSet()
+            val new = pending(ctx).map { it.pkg }.filter { it !in made }.toSet()
+            installer.mySessions.forEach {
+                if (it.appPackageName in new) Task.interrupted += it.sessionId
+                bestEffort { installer.abandonSession(it.sessionId) }
+            }
         }
         Store.observe { scheduleAuto() }
         scheduleAuto()

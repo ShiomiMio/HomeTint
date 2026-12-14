@@ -121,13 +121,24 @@ private fun IconPacksScreen(nav: Nav) {
                 IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it), false) }
         }
     }
-    // The system's confirmation of a first install, started here when the page is in front.
+    // The system's confirmation of a first install, started here when the page is in front: an app in the background
+    // may not start it (the system drops it without a word), so it waits for the page's next resume.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(resumed, states.values.toList()) {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
         states.entries.filter { it.value is State.Confirm }.map { it.key to it.value as State.Confirm }.forEach { (pkg, s) ->
             states[pkg] = State.Installing
             runCatching { ctx.startActivity(s.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 .onFailure { states[pkg] = State.Failed(it.message ?: it.toString(), false) }
         }
+    }
+    // A new pack whose install an earlier run of HomeTint left unfinished (killed in the background before the system's
+    // confirmation was shown): made and installed again, now that the page is in front.
+    LaunchedEffect(resumed) {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
+        val orphans = withContext(Dispatchers.IO) { runCatching { IconPackExport.Task.orphans(ctx) }.getOrDefault(emptyList()) }
+        orphans.filter { states[it.pkg] == null && it.pkg !in IconPackExport.Task.drafts && IconPackExport.Task.running != it.pkg }
+            .forEach { IconPackExport.Task.export(ctx, it) }
     }
     val newText = stringResource(R.string.new_icon_pack)
     val keyHeader = stringResource(R.string.pack_key)

@@ -5,6 +5,10 @@
 - Icon packs: a new pack shows on the icon packs page while it is being made, and when it can't be made or the
   system doesn't install it, the page says why (before, its row disappeared and nothing seemed to happen). A pack
   made while another one is being made waits for it instead of being dropped.
+- Icon packs and HomeTint updates: the system's install confirmation that arrives while HomeTint is in the background
+  now waits and shows when you come back (before, the system dropped it and the pack stayed at "Installing…"). A new
+  pack whose install was cut short because the system closed HomeTint in the background is made again and its
+  confirmation shown the next time the icon packs page opens (before, it disappeared).
 
 ## 1.0.5 (2026-12-13)
 

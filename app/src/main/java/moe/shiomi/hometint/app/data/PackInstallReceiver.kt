@@ -17,6 +17,8 @@ class PackInstallReceiver : BroadcastReceiver() {
         val app = ctx.applicationContext
         val states = IconPackExport.Task.states
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        // (A session HomeTint gave up at start: the pack is made again, see IconPackExport.Task.interrupted.)
+        if (IconPackExport.Task.interrupted.remove(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1))) return
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // The system's confirmation (and, the first time, its "install unknown apps" setting): started by the icon
             // pack page when it is in front (an app in the background may not start it).
