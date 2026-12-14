@@ -316,15 +316,29 @@ object IconPackExport {
         /** Package -> how its last make-and-install went (shown on its row until the page is left). */
         val states = mutableStateMapOf<String, State>()
 
+        /**
+         * New packs being made, before they have a record or a pending one: their row meanwhile (the page lists only
+         * packs it has a record of). Left when the pack is pending, or when making it failed.
+         */
+        val drafts = mutableStateMapOf<String, Record>()
+
+        /** A new pack that couldn't be made (its package and why), until a page has said it: it has no row to say it. */
+        var failed by mutableStateOf<Pair<String, String>?>(null)
+
         private val main = Handler(Looper.getMainLooper())
 
         /** Makes pack [r] (a new one, or the next version of one) and installs it. */
         fun export(ctx: Context, r: Record) {
-            if (running != null) return
             val app = ctx.applicationContext
+            // (Another pack is being made: this one waits for it, as [save] does, rather than being dropped.)
+            if (running != null) {
+                main.postDelayed({ export(app, r) }, 500)
+                return
+            }
             running = r.pkg
             progress = 0
             states[r.pkg] = State.Building
+            drafts[r.pkg] = r
             Thread({
                 // (Whatever fails, the task ends and the row says so: nothing may leave it running.)
                 val apk = try {
@@ -345,22 +359,32 @@ object IconPackExport {
                     file
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
+                    val message = e.message ?: e.toString()
+                    val known = runCatching { (records(app) + pending(app)).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
                         running = null
-                        states[r.pkg] = State.Failed(e.message ?: e.toString(), false)
+                        states[r.pkg] = State.Failed(message, false)
+                        drafts.remove(r.pkg)
+                        if (!known) failed = r.pkg to message
                     }
                     return@Thread
                 }
                 main.post {
                     running = null
                     states[r.pkg] = State.Installing
+                    drafts.remove(r.pkg)
                 }
                 try {
                     Installer.install(app, apk, r.pkg)
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: install failed", e)
+                    val message = e.message ?: e.toString()
                     dropPending(app, r.pkg)
-                    main.post { states[r.pkg] = State.Failed(e.message ?: e.toString(), false) }
+                    val known = runCatching { records(app).any { it.pkg == r.pkg } }.getOrDefault(false)
+                    main.post {
+                        states[r.pkg] = State.Failed(message, false)
+                        if (!known) failed = r.pkg to message
+                    }
                 }
             }, "HomeTintPack").start()
         }

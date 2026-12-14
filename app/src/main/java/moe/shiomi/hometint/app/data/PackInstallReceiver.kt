@@ -24,6 +24,7 @@ class PackInstallReceiver : BroadcastReceiver() {
             states[pkg] = IconPackExport.State.Confirm(confirm)
             return
         }
+        val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         val done = goAsync()
         Thread({
             try {
@@ -35,6 +36,14 @@ class PackInstallReceiver : BroadcastReceiver() {
                 if (!saved && status == PackageInstaller.STATUS_SUCCESS) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         states[pkg] = IconPackExport.State.Failed("installed, but its record couldn't be saved", false)
+                    }
+                }
+                // A new pack the system didn't install has no row any more (its pending record is gone): the page says
+                // why in its place.
+                if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED &&
+                    IconPackExport.records(app).none { it.pkg == pkg }) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        IconPackExport.Task.failed = pkg to message.ifEmpty { "status $status" }
                     }
                 }
             } catch (t: Throwable) {
@@ -52,7 +61,6 @@ class PackInstallReceiver : BroadcastReceiver() {
             // Cancelled by the user: nothing to report.
             PackageInstaller.STATUS_FAILURE_ABORTED -> states.remove(pkg)
             else -> {
-                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
                 states[pkg] = IconPackExport.State.Failed(message, status == PackageInstaller.STATUS_FAILURE_CONFLICT ||
                     message.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
             }

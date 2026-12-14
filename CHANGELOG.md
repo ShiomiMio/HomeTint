@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6 (unreleased)
+
+- Icon packs: a new pack shows on the icon packs page while it is being made, and when it can't be made or the
+  system doesn't install it, the page says why (before, its row disappeared and nothing seemed to happen). A pack
+  made while another one is being made waits for it instead of being dropped.
+
 ## 1.0.5 (2026-12-13)
 
 - About shows the author's profile picture in every build without loading it from GitHub, and names the artist

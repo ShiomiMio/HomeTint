@@ -103,7 +103,8 @@ private fun IconPacksScreen(nav: Nav) {
     val recordsTick = IconPackExport.recordsTick.intValue
     // (Read again when the author's key changes too: whether a pack is ours depends on it.)
     val keyTick = PackKeys.tick.intValue
-    val rows by produceState<List<PackRow>?>(null, tick, resumed, running, reload, recordsTick, keyTick, states.values.toList()) {
+    val drafts = IconPackExport.Task.drafts.values.toList()
+    val rows by produceState<List<PackRow>?>(null, tick, resumed, running, reload, recordsTick, keyTick, states.values.toList(), drafts) {
         value = withContext(Dispatchers.IO) {
             val records = IconPackExport.records(ctx)
             val stamps = HashMap<Pair<Style, String?>, String>()
@@ -113,7 +114,10 @@ private fun IconPacksScreen(nav: Nav) {
                     r.library != null && Store.config.libraries.none { it.id == r.library })
             } +
                 // A new pack still being installed.
-                IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }.map { PackRow(it.pkg, it, null, false) } +
+                IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }.map { PackRow(it.pkg, it, null, false) }.let { pending ->
+                    // (And one still being made, before it is pending.)
+                    pending + drafts.filter { d -> records.none { it.pkg == d.pkg } && pending.none { it.pkg == d.pkg } }.map { PackRow(it.pkg, it, null, false) }
+                } +
                 IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it), false) }
         }
     }
@@ -130,6 +134,17 @@ private fun IconPacksScreen(nav: Nav) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    // A new pack that couldn't be made or installed: it has no row to say so, so the page says it.
+    val failed = IconPackExport.Task.failed
+    LaunchedEffect(failed) {
+        val (_, why) = failed ?: return@LaunchedEffect
+        // (Shown in the page's scope: clearing [failed] ends this effect.)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(resources.getString(R.string.pack_failed, why), withDismissAction = true, duration = SnackbarDuration.Indefinite)
+        }
+        IconPackExport.Task.failed = null
+    }
     // Sharing or saving a pack's APK: first a word about applied libraries whose licence may not allow passing it on (the
     // author decides). Third: true when it is to be saved.
     var licenceWarning by remember { mutableStateOf<Triple<String, List<String>, Boolean>?>(null) }
