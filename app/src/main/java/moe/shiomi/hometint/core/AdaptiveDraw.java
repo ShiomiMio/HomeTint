@@ -5,6 +5,7 @@ package moe.shiomi.hometint.core;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.drawable.AdaptiveIconDrawable;
@@ -29,7 +30,8 @@ public final class AdaptiveDraw {
         AdaptiveIconDrawable a = (AdaptiveIconDrawable) d;
         Bitmap b = layer != null && layer.getWidth() == size && layer.getHeight() == size && layer.isMutable()
                 ? layer : Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        b.eraseColor(0);
+        // (Black under the layers, as AdaptiveIconDrawable draws them.)
+        b.eraseColor(Color.BLACK);
         Canvas c = new Canvas(b);
         Drawable bg = a.getBackground();
         Drawable fg = a.getForeground();

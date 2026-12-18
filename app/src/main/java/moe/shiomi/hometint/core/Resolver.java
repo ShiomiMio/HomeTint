@@ -363,12 +363,24 @@ public final class Resolver {
         forgetThemed(ai.packageName, id, ai.icon);
         Resources own = ownResources(res);
         Drawable d = own.getDrawable(id, null);
-        if (d instanceof BitmapDrawable) {
-            android.util.TypedValue v = new android.util.TypedValue();
-            own.getValue(id, v, true);
-            if (v.string != null && v.string.toString().endsWith(".xml")) return null;
-        }
+        if (d instanceof BitmapDrawable && !declaresBitmap(own, id)) return null;
         return d;
+    }
+
+    /** Whether drawable [id] is a picture or an XML &lt;bitmap&gt;/&lt;nine-patch&gt;: then a BitmapDrawable is the app's own. */
+    private static boolean declaresBitmap(Resources res, int id) {
+        try {
+            android.util.TypedValue v = new android.util.TypedValue();
+            res.getValue(id, v, true);
+            if (v.string == null || !v.string.toString().endsWith(".xml")) return true;
+            try (XmlResourceParser p = res.getXml(id)) {
+                int ev = p.next();
+                while (ev != XmlPullParser.START_TAG && ev != XmlPullParser.END_DOCUMENT) ev = p.next();
+                return ev == XmlPullParser.START_TAG && ("bitmap".equals(p.getName()) || "nine-patch".equals(p.getName()));
+            }
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
     /** HwThemeManager.removeIconCache(name, package, id, app icon id): SDK-listed on both brands' firmware. */
@@ -486,9 +498,34 @@ public final class Resolver {
         String stamp = f.length() + ":" + f.lastModified() + ":";
         String known = glyphFiles.get(f.getPath());
         if (known != null && known.startsWith(stamp)) return known.endsWith("1");
-        boolean glyph = pngHasTransparency(f);
+        boolean glyph = pngHasTransparency(f) && !mostlyOpaque(f);
         glyphFiles.put(f.getPath(), stamp + (glyph ? "1" : "0"));
         return glyph;
+    }
+
+    /** Whether picture [f] is opaque nearly everywhere (an alpha channel kept full): a picture, not a glyph. */
+    private static boolean mostlyOpaque(@NonNull File f) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            int side = Math.max(o.outWidth, o.outHeight);
+            if (side <= 0) return false;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = Math.max(1, Integer.highestOneBit(side / 48));
+            Bitmap b = BitmapFactory.decodeFile(f.getPath(), o);
+            if (b == null) return false;
+            int w = b.getWidth();
+            int h = b.getHeight();
+            int[] px = new int[w * h];
+            b.getPixels(px, 0, w, 0, 0, w, h);
+            b.recycle();
+            int opaque = 0;
+            for (int c : px) if ((c >>> 24) > 128) opaque++;
+            return opaque > px.length * 0.95f;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     static boolean pngHasTransparency(@NonNull File f) {

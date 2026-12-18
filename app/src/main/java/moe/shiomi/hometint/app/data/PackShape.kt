@@ -161,7 +161,15 @@ enum class PackShape(val id: String, val pathData: String?) {
         fun preview(ctx: Context): PackShape? {
             if (!supported(ctx)) return null
             val chosen = runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, VIVO_PACK_SETTING) }.getOrNull() ?: return null
-            return IconPackExport.records(ctx).firstOrNull { it.pkg == chosen }?.shape?.takeIf { it != SYSTEM }
+            // (Asked for every preview drawn: the records are read again only when the choice or the records change.)
+            val key = chosen + "/" + IconPackExport.recordsTick.intValue
+            lastPreview?.let { (k, shape) -> if (k == key) return shape }
+            val shape = IconPackExport.records(ctx).firstOrNull { it.pkg == chosen }?.shape?.takeIf { it != SYSTEM }
+            lastPreview = key to shape
+            return shape
         }
+
+        @Volatile
+        private var lastPreview: Pair<String, PackShape?>? = null
     }
 }

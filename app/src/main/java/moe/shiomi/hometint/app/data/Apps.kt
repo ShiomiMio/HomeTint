@@ -91,6 +91,11 @@ object Previews {
     fun plate(ctx: Context, size: Int): Bitmap? {
         // (Where the launcher cuts a pack's icons to the pack's shape, the chosen pack's: OriginOS, which no module runs on.)
         val packShape = PackShape.preview(ctx)
+        // (Another pack chosen in vivo's launcher: icons drawn in the former one's shape are dropped.)
+        val shapeId = packShape?.id ?: ""
+        val before = lastShape
+        lastShape = shapeId
+        if (before != null && before != shapeId) cache.evictAll()
         val reported = if (packShape == null) LauncherShape.plate(ctx) else null
         val key = "$size/${reported?.generationId}/${packShape?.id}"
         synchronized(plates) { plates[key]?.let { return it } }
@@ -192,6 +197,9 @@ object Previews {
 
     @Volatile
     private var lastColors: Pair<Int, Int>? = null
+
+    @Volatile
+    private var lastShape: String? = null
 
     /** Drops renders made with other themed colours (dark mode or the wallpaper changed); called as a page opens. */
     fun sync(ctx: Context) {
