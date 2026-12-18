@@ -109,6 +109,9 @@
         <package android:name="com.android.launcher" />
     </queries>
 
+    <!-- No com.oplus.support_uxonline, support_fancy_icon or uxicon_support_editicon meta-data, ever: ColorOS would
+         then hand this app its processed icons (theme, applied icon pack, edited icons) instead of the apps' own,
+         and HomeTint would read its own packs back. -->
     <application
         android:name=".app.HomeTintApp"
         android:allowBackup="false"

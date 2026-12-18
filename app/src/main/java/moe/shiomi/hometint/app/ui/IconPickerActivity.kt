@@ -396,7 +396,7 @@ class IconPickerActivity : ComposeActivity() {
             }
             MODE_REDRAW -> {
                 val pkgs = LinkedHashSet<String>()
-                for (dir in Resolver.REDRAW_DIRS) File(dir).listFiles()?.forEach { f -> if (File(f, "monochrome.png").isFile) pkgs += f.name }
+                for (dir in Resolver.REDRAW_DIRS) File(dir).listFiles()?.forEach { f -> if (File(f, "monochrome.png").isFile && Resolver.systemRedrawFile(f.name, null) != null) pkgs += f.name }
                 if (pkgs.isEmpty()) {
                     ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                         .forEach { if (Resolver.systemRedrawFile(it.activityInfo.packageName, null) != null) pkgs += it.activityInfo.packageName }

@@ -268,7 +268,7 @@ public final class Resolver {
             android.content.res.TypedArray a = res.obtainTypedArray(arr);
             try {
                 int id = a.length() >= day ? a.getResourceId(day - 1, 0) : 0;
-                return id == 0 ? null : res.getDrawable(id, null);
+                return id == 0 ? null : appDrawable(pm, info.applicationInfo, id);
             } finally {
                 a.recycle();
             }
@@ -307,8 +307,8 @@ public final class Resolver {
     }
 
     /**
-     * The icon exactly as declared by the app, bypassing the framework's ART+ processing; for a calendar with an icon
-     * per day, today's (as launchers draw it).
+     * The icon exactly as declared by the app, bypassing the system's icon processing (ART+, themes); for a calendar
+     * with an icon per day, today's (as launchers draw it). Null when the system only hands out its themed copy.
      */
     @Nullable
     public static Drawable rawIcon(@NonNull PackageManager pm, @NonNull ActivityInfo info) {
@@ -316,9 +316,10 @@ public final class Resolver {
         Drawable today = dayIcon(pm, info, day());
         if (today != null) return today;
         try {
-            int id = info.getIconResource();
+            // (The fields, not getIconResource(): on Huawei/Honor that call marks the icon for theming.)
+            int id = info.icon != 0 ? info.icon : info.applicationInfo.icon;
             if (id == 0) return null;
-            return pm.getResourcesForApplication(info.applicationInfo).getDrawable(id, null);
+            return appDrawable(pm, info.applicationInfo, id);
         } catch (Throwable t) {
             return null;
         }
@@ -328,7 +329,68 @@ public final class Resolver {
         ApplicationInfo ai = info.applicationInfo;
         if (info.icon != 0 && info.icon != ai.icon) return null;
         int round = roundIconRes(pm, ai);
-        return round == 0 ? null : pm.getResourcesForApplication(ai).getDrawable(round, null);
+        return round == 0 ? null : appDrawable(pm, ai, round);
+    }
+
+    /**
+     * Huawei's and Honor's theme engine: every drawable id once asked for as an icon (getIconResource, loadIcon,
+     * LauncherActivityInfo.getIcon) is themed on each later load in the process (flattened onto the theme's plate,
+     * no monochrome layer), through any Resources object, and the result stays in that ResourcesImpl's cache.
+     */
+    private static final Class<?> HW_THEME = hwTheme();
+    private static volatile java.lang.reflect.Method hwForget;
+
+    /** (A vendor class, not Android's: present only on Huawei/Honor firmware, where its methods are SDK-listed.) */
+    @SuppressLint("PrivateApi")
+    @Nullable
+    private static Class<?> hwTheme() {
+        try {
+            return Class.forName("android.hwtheme.HwThemeManager");
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * Drawable [id] of app [ai] as the app declares it. On Huawei/Honor the icon mark is taken off first and the
+     * drawable is loaded through resources of its own (no cache of themed copies); a bitmap where the app declares
+     * an XML drawable is still the theme's, and gives null.
+     */
+    @Nullable
+    static Drawable appDrawable(@NonNull PackageManager pm, @NonNull ApplicationInfo ai, int id) throws Exception {
+        Resources res = pm.getResourcesForApplication(ai);
+        if (HW_THEME == null) return res.getDrawable(id, null);
+        forgetThemed(ai.packageName, id, ai.icon);
+        Resources own = ownResources(res);
+        Drawable d = own.getDrawable(id, null);
+        if (d instanceof BitmapDrawable) {
+            android.util.TypedValue v = new android.util.TypedValue();
+            own.getValue(id, v, true);
+            if (v.string != null && v.string.toString().endsWith(".xml")) return null;
+        }
+        return d;
+    }
+
+    /** HwThemeManager.removeIconCache(name, package, id, app icon id): SDK-listed on both brands' firmware. */
+    private static void forgetThemed(String pkg, int id, int appIcon) {
+        try {
+            java.lang.reflect.Method m = hwForget;
+            if (m == null) {
+                m = HW_THEME.getMethod("removeIconCache", String.class, String.class, int.class, int.class);
+                hwForget = m;
+            }
+            m.invoke(null, null, pkg, id, appIcon);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Resources with a ResourcesImpl of their own, so none of the themed copies cached for the app's shared one.
+     * (The constructor is deprecated for apps building their own resources; this is the one way to get a fresh cache.)
+     */
+    @SuppressWarnings("deprecation")
+    private static Resources ownResources(Resources res) {
+        return new Resources(res.getAssets(), res.getDisplayMetrics(), res.getConfiguration());
     }
 
     /**
@@ -394,7 +456,7 @@ public final class Resolver {
         }
         if (info != null) return nativeMono(pm, info);
         ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
-        return ai.icon == 0 ? null : mono(pm.getResourcesForApplication(ai).getDrawable(ai.icon, null));
+        return ai.icon == 0 ? null : mono(appDrawable(pm, ai, ai.icon));
     }
 
     private static Drawable generated(Resources res, Drawable raw, GenMode mode) {
@@ -412,6 +474,48 @@ public final class Resolver {
         return f == null ? null : bitmap(res, BitmapFactory.decodeFile(f.getPath()));
     }
 
+    /** Whether redraw file [f] is a glyph, by path -> "length:modified:answer". */
+    private static final ConcurrentHashMap<String, String> glyphFiles = new ConcurrentHashMap<>();
+
+    /**
+     * Whether picture [f] can be a glyph: it has transparent parts. ColorOS also downloads redraws that are a grey
+     * copy of the whole icon (Kindle's: an opaque greyscale PNG), which only make sense drawn as pictures. Read from
+     * the PNG header: alpha channel, or a tRNS chunk before the image data; other formats are left to the decoder.
+     */
+    static boolean isGlyphFile(@NonNull File f) {
+        String stamp = f.length() + ":" + f.lastModified() + ":";
+        String known = glyphFiles.get(f.getPath());
+        if (known != null && known.startsWith(stamp)) return known.endsWith("1");
+        boolean glyph = pngHasTransparency(f);
+        glyphFiles.put(f.getPath(), stamp + (glyph ? "1" : "0"));
+        return glyph;
+    }
+
+    static boolean pngHasTransparency(@NonNull File f) {
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(f), 512))) {
+            if (in.readLong() != 0x89504E470D0A1A0AL) return true;
+            for (int chunk = 0; chunk < 64; chunk++) {
+                int len = in.readInt();
+                int type = in.readInt();
+                if (len < 0) return true;
+                if (type == 0x49484452) { // IHDR
+                    if (len < 13) return true;
+                    in.skipBytes(9);
+                    int colour = in.readUnsignedByte();
+                    if (colour == 4 || colour == 6) return true;
+                    in.skipBytes(len - 10 + 4);
+                    continue;
+                }
+                if (type == 0x74524E53) return true; // tRNS
+                if (type == 0x49444154 || type == 0x49454E44) return false; // IDAT, IEND
+                if (in.skipBytes(len + 4) < len + 4) return true;
+            }
+            return true;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     @Nullable
     public static File systemRedrawFile(@NonNull String pkg, @Nullable String act) {
         String[] names = act == null ? new String[]{"monochrome.png"}
@@ -421,7 +525,7 @@ public final class Resolver {
         for (String name : names) {
             for (String dir : REDRAW_DIRS) {
                 File f = new File(dir + pkg, name);
-                if (f.isFile()) return f;
+                if (f.isFile() && isGlyphFile(f)) return f;
             }
         }
         return null;

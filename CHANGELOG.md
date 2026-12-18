@@ -6,6 +6,18 @@
   (before, one shape in Settings applied to every pack). Settings › OriginOS icon shape offers the option on any
   phone, so packs for OriginOS can be made elsewhere; it is on by default where the launcher uses the shape. Packs
   made before keep the shape chosen for all of them. On OriginOS, previews show the shape of the pack in use.
+- ColorOS/OxygenOS: a system redraw that is a grey copy of the whole icon (ColorOS downloads such pictures for some
+  newly installed apps, Kindle's for one) is no longer taken as the app's glyph; it gave a solid dark icon a moment
+  after the app was installed. Those apps keep their generated icon.
+- Huawei/Honor: Monet icons, icon packs, libraries and themes are made from the apps' own icons. Before, the system
+  handed HomeTint its themed copies (flattened onto the theme's plate, without the monochrome layer), so an applied
+  HomeTint theme was read back into new icons and apps' own monochrome icons were not used.
+- An icon pack's own icon is HomeTint's glyph on every phone. Before, it could become a plain grid (One UI and HyperOS
+  with an icon theme) or the previous pack's icon (vivo).
+- Without the LSPosed module, the app-drawer preview shows the app's original icon on every phone (it showed the
+  icon theme's or icon pack's copy on One UI and vivo).
+- Generated glyphs and colour previews draw adaptive icons in the icon mask themselves: on HyperOS they no longer
+  carry the system's outline along the edge.
 
 ## 1.0.6 (2026-12-18)
 

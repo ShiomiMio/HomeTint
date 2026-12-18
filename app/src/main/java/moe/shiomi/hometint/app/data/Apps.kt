@@ -21,6 +21,7 @@ import java.text.Collator
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.LauncherShape
+import moe.shiomi.hometint.core.AdaptiveDraw
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
@@ -133,18 +134,17 @@ object Previews {
 
     /**
      * The drawer icon as the launcher shows it (ART+, redraws), taken from its icon cache through the module. Without
-     * the module the framework's icon, which in this process is the app's original icon (no ART+).
+     * the module the app's original icon, read from its resources (Resolver.rawIcon): what the framework hands this
+     * process can be a themed or icon-pack copy (One UI icon themes, Huawei/Honor themes, vivo icon packs).
      */
     @WorkerThread
     fun drawerIcon(ctx: Context, entry: AppEntry, size: Int): Bitmap? {
         if (Edition.MODULE) LauncherBridge.drawerIcon(ctx, entry.activityTarget)?.let {
             return shaped(ctx, if (it.width == size && it.height == size) it else it.scale(size, size))
         }
-        val d = runCatching { entry.lai.getIcon(ctx.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
-        return shaped(ctx, createBitmap(size, size).also { b ->
-            d.setBounds(0, 0, size, size)
-            d.draw(Canvas(b))
-        })
+        val d = Resolver.rawIcon(ctx.packageManager, entry.info)
+            ?: runCatching { entry.lai.getIcon(ctx.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
+        return shaped(ctx, createBitmap(size, size).also { b -> AdaptiveDraw.draw(d, Canvas(b), size, null) })
     }
 
     /**

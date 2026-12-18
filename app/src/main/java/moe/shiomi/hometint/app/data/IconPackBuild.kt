@@ -5,7 +5,6 @@ package moe.shiomi.hometint.app.data
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.AdaptiveIconDrawable
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
@@ -681,10 +680,10 @@ internal object IconPackBuild {
                 table.file("drawable", "ht_icon", xmlFile("res/drawable/ht_icon.xml", xml))
             }
         } else {
-            val own = (ctx.packageManager.getApplicationIcon(ctx.packageName) as? AdaptiveIconDrawable)?.let {
-                (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) it.monochrome else null) ?: it.foreground
-            }
-            own?.let { themed("icon", Glyphs.render(it)) } ?: themed("icon", Glyphs.render(ctx.resources.getDrawable(R.drawable.ic_grid_view, ctx.theme)))
+            // HomeTint's own glyph from its resources: the package manager may hand out a themed or icon-pack copy of
+            // the app icon (vivo, One UI, HyperOS, Huawei/Honor), even the previous pack's icon for HomeTint.
+            val own = runCatching { ctx.resources.getDrawable(R.drawable.ic_launcher_monochrome, ctx.theme) }.getOrNull()
+            themed("icon", Glyphs.render(own ?: ctx.resources.getDrawable(R.drawable.ic_grid_view, ctx.theme)))
         }
 
         // The name as the user gave it, the number of icons, and what the pack's page shows (the template says the

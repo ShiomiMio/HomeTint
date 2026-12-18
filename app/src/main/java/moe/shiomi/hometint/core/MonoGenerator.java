@@ -33,6 +33,8 @@ public final class MonoGenerator {
         final Bitmap argb = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
         final Canvas canvas = new Canvas(argb);
         final Bitmap src = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        /** An adaptive icon's layers before the mask (AdaptiveDraw). */
+        final Bitmap layer = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
         final int[] px = new int[SIZE * SIZE];
         final float[] value = new float[SIZE * SIZE];
         final Paint filter = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -76,8 +78,7 @@ public final class MonoGenerator {
         try {
             int saved = s.canvas.save();
             try {
-                icon.setBounds(0, 0, SIZE, SIZE);
-                icon.draw(s.canvas);
+                AdaptiveDraw.draw(icon, s.canvas, SIZE, s.layer);
             } finally {
                 s.canvas.restoreToCount(saved);
             }

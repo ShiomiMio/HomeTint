@@ -19,6 +19,7 @@ import moe.shiomi.hometint.app.data.Libraries.Made
 import moe.shiomi.hometint.app.data.Libraries.Task
 import moe.shiomi.hometint.app.data.Libraries.launcherActivities
 import moe.shiomi.hometint.app.data.Libraries.newLibId
+import moe.shiomi.hometint.core.AdaptiveDraw
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Resolver
@@ -701,8 +702,7 @@ object LibraryMaker {
 
     private fun draw(d: Drawable, size: Int): Bitmap? = runCatching {
         val b = createBitmap(size, size)
-        d.setBounds(0, 0, size, size)
-        d.draw(Canvas(b))
+        AdaptiveDraw.draw(d, Canvas(b), size, null)
         b
     }.getOrNull()
 
