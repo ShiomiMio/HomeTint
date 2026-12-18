@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import moe.shiomi.hometint.app.data.PackShape
-import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.ThemedScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -337,8 +336,6 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             if (oplus && moduleActive) add("scope")
             if (oplus && Edition.MODULE) add("system")
             add("kind")
-            // (vivo cuts every icon of a pack to the pack's mask: the shape packs made here give it.)
-            if (PackShape.supported(ctx)) add("pack_shape")
         }
         if (iconRows.isNotEmpty()) group(iconsHeader, iconRows.size, key = { iconRows[it] }, id = "scope") { i, shapes ->
             if (iconRows[i] == "kind") {
@@ -353,22 +350,6 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     supportingContent = { Text(stringResource(R.string.same_kind_summary)) },
                     trailingContent = { SettingSwitch(c.sameKind) },
                 ) { Text(stringResource(R.string.same_kind)) }
-            } else if (iconRows[i] == "pack_shape") {
-                ChoiceRow(
-                    stringResource(R.string.pack_shape), shapes,
-                    listOf(
-                        PackShape.SYSTEM to stringResource(R.string.follow_system),
-                        PackShape.CIRCLE to stringResource(R.string.pack_shape_circle),
-                        PackShape.SQUARE to stringResource(R.string.pack_shape_square),
-                        PackShape.COOKIE to stringResource(R.string.pack_shape_cookie),
-                        PackShape.ARCH to stringResource(R.string.pack_shape_arch),
-                    ),
-                    c.packShape,
-                    supporting = stringResource(R.string.pack_shape_summary),
-                ) { v ->
-                    Store.update { it.copy(packShape = v) }
-                    Previews.clear()
-                }
             } else if (iconRows[i] == "scope") {
                 ChoiceRow(
                     stringResource(R.string.themed_scope), shapes,
@@ -434,6 +415,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             if (UiPrefs.languageSupported) add("lang")
             add("community")
             add("themes")
+            add("origin_shapes")
             // (Hidden, it opens from LSPosed's module list: offered while LSPosed is there, or to show it again.)
             if (moduleActive || hidden) add("hide")
             // (The start page's hint while no framework loads HomeTint: where "don't show again" is taken back.)
@@ -470,6 +452,19 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     supportingContent = { Text(stringResource(R.string.themes_setting_summary)) },
                     trailingContent = { SettingSwitch(on) },
                 ) { Text(stringResource(R.string.themes)) }
+            } else if (general[i] == "origin_shapes") {
+                // The OriginOS shape on the pack screen (on by default where the launcher cuts packs' icons to it).
+                val on = PackShape.offered(ctx)
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(),
+                    onClick = { UiPrefs.setOriginShapes(ctx, !on) },
+                    shapes = shapes,
+                    colors = segmentedColors(),
+                    modifier = Modifier.switchRow(on),
+                    leadingContent = { IconRes(R.drawable.ic_grid_view) },
+                    supportingContent = { Text(stringResource(R.string.origin_shapes_summary)) },
+                    trailingContent = { SettingSwitch(on) },
+                ) { Text(stringResource(R.string.origin_shapes)) }
             } else if (general[i] == "community") {
                 // The community libraries, the network use one can switch off (About still loads the contributors).
                 val on = UiPrefs.community

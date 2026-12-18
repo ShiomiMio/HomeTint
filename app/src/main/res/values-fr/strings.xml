@@ -203,6 +203,8 @@
     <string name="theme_too_large">Ce thème est trop volumineux</string>
     <string name="theme_unreadable">Impossible de lire ce thème</string>
     <string name="themes_setting_summary">Installer et mettre à jour des thèmes dans le dossier de l’app Thèmes</string>
+    <string name="origin_shapes">Forme des icônes OriginOS</string>
+    <string name="origin_shapes_summary">Proposer la forme des icônes OriginOS lors de la création et de la modification des packs d’icônes</string>
     <string name="convert_files">Convertir un fichier APK ou de thème</string>
     <string name="converting">Conversion…</string>
     <string name="convert_unknown">Ni un pack d’icônes ni un thème Huawei/Honor</string>
@@ -339,12 +341,13 @@
     <string name="system_icons_summary">S’applique aux Paramètres, au menu de partage et aux autres écrans système. Les icônes sont recadrées selon la forme des icônes système.</string>
     <string name="same_kind">Mêmes icônes pour les applis système du même type</string>
     <string name="same_kind_summary">Si une bibliothèque d’icônes n’a pas d’icône pour les Contacts, l’Appareil photo, l’Horloge ou une autre appli système de cet appareil, elle utilise son icône pour l’appli du même type d’autres appareils.</string>
-    <string name="pack_shape">Forme des packs d’icônes</string>
+    <string name="pack_shape">Forme des icônes</string>
+    <string name="pack_shape_default">Par défaut d’OriginOS</string>
     <string name="pack_shape_circle">Cercle</string>
     <string name="pack_shape_square">Carré</string>
     <string name="pack_shape_cookie">Biscuit</string>
     <string name="pack_shape_arch">Arche</string>
-    <string name="pack_shape_summary">Après la mise à jour d’un pack, choisissez un autre style dans Paramètres d’accueil › Icônes › Style d’icône, puis à nouveau ce pack.</string>
+    <string name="pack_shape_summary">S’applique uniquement sur OriginOS</string>
     <string name="system_icons_no_root">L’accès root est requis. Accordez-le à HomeTint dans votre gestionnaire root.</string>
     <string name="system_icons_art_off">Activez d’abord ART+ dans les paramètres d’icônes du système.</string>
     <string name="system_icons_theme">Indisponible tant qu’un thème ou un pack d’icônes tiers est appliqué.</string>

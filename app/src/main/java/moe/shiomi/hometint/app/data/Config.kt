@@ -273,7 +273,10 @@ data class Config(
      * also stands in for this phone's app of that kind, when no applied library has one for it (Store.standIns).
      */
     val sameKind: Boolean = true,
-    /** The shape packs made here give their icons where the system cuts a pack's icons to its mask (PackShape: vivo). */
+    /**
+     * The OriginOS shape chosen once for every pack (PackShape), before each pack had its own: kept so that pack records
+     * from then take it (IconPackExport); nothing sets it any more.
+     */
     val packShape: PackShape = PackShape.SYSTEM,
 ) {
     fun chainText() = chain.filter { it.enabled }.joinToString(",") { it.stage.id }

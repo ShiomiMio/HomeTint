@@ -137,6 +137,8 @@ object IconPackExport {
         val savedVersion: Long = 0,
         /** How to reach the author, shown on the pack's page (none: no such group). */
         val contacts: List<Contacts.Entry> = emptyList(),
+        /** The shape OriginOS cuts its icons to (PackShape). */
+        val shape: PackShape = PackShape.SYSTEM,
     )
 
     // ---- records -----------------------------------------------------------------------------------------------
@@ -187,7 +189,9 @@ object IconPackExport {
                 PackSupport.email(o.optString("req").ifEmpty { null }), support(ctx, o.optJSONArray("sup")),
                 PackNames.version(o.optString("vn").ifEmpty { null }), o.optString("sg").takeIf(PackKeys::isFingerprint),
                 o.optInt("miss").coerceAtLeast(0), o.optString("lib").takeIf(Config::isLibraryId), o.optLong("svc").coerceAtLeast(0),
-                contacts(o.optJSONArray("con")))
+                contacts(o.optJSONArray("con")),
+                // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
+                if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape)
         }
     }.getOrElse { emptyList() }
 
@@ -243,6 +247,7 @@ object IconPackExport {
                         it.signer?.let { f -> put("sg", f) }
                         it.library?.let { l -> put("lib", l) }
                         if (it.savedVersion > 0) put("svc", it.savedVersion)
+                        put("shape", it.shape.id)
                         if (it.support.isNotEmpty()) put("sup", JSONArray().apply {
                             it.support.forEach { s -> put(JSONObject().put("k", s.kind.id).put("l", s.label).put("v", s.value)) }
                         })
@@ -556,7 +561,7 @@ object IconPackExport {
             if (!r.auto || Task.states[r.pkg].let { it != null && it !is State.Done && it !is State.Failed }) return@firstNotNullOfOrNull null
             if (r.library != null && Store.config.libraries.none { it.id == r.library }) return@firstNotNullOfOrNull null
             val inst = installed(ctx, r.pkg) ?: return@firstNotNullOfOrNull null
-            if (!inst.ours || !installedByUs(ctx, r.pkg) || stamp(ctx, r.style, r.library) == r.stamp) null
+            if (!inst.ours || !installedByUs(ctx, r.pkg) || stamp(ctx, r.style, r.library, r.shape) == r.stamp) null
             else r.copy(versionCode = maxOf(r.versionCode, inst.versionCode) + 1)
         }
     }.getOrNull()
@@ -698,15 +703,14 @@ object IconPackExport {
      * icon isn't noticed).
      */
     @WorkerThread
-    fun stamp(ctx: Context, style: Style, library: String? = null): String {
+    fun stamp(ctx: Context, style: Style, library: String? = null, shape: PackShape = PackShape.SYSTEM): String {
         val lib = library?.let { id -> Store.config.libraries.firstOrNull { it.id == id } }
         // (A pack of a library that was removed matches nothing: it is made of nothing any more.)
         if (library != null && lib == null) return ""
         val apps = Apps.load(ctx)
         val s = stampOf(if (lib != null) libraryConfig(lib) else Store.config, apps.mapTo(HashSet()) { it.pkg }, apps.map { it.activityTarget },
             style, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib)
-        // (Every pack carries the shape chosen for vivo, a library's too; packs without one keep the stamps they had.)
-        val shape = Store.config.packShape
+        // (A pack carries its OriginOS shape, a library's too; packs without one keep the stamps they had.)
         return if (shape == PackShape.SYSTEM) s else MessageDigest.getInstance("SHA-1").digest("$s/${shape.id}".toByteArray())
             .joinToString("") { "%02x".format(it) }
     }

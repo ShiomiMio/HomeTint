@@ -203,6 +203,8 @@
     <string name="theme_too_large">Эта тема слишком большая</string>
     <string name="theme_unreadable">Не удалось прочитать эту тему</string>
     <string name="themes_setting_summary">Установка и обновление тем в папке приложения «Темы»</string>
+    <string name="origin_shapes">Форма значков OriginOS</string>
+    <string name="origin_shapes_summary">Предлагать форму значков OriginOS при создании и изменении наборов значков</string>
     <string name="convert_files">Преобразовать файл APK или темы</string>
     <string name="converting">Преобразование…</string>
     <string name="convert_unknown">Это не набор значков и не тема Huawei/Honor</string>
@@ -339,12 +341,13 @@
     <string name="system_icons_summary">Действует в приложении «Настройки», меню «Поделиться» и других системных экранах. Значки обрезаются по форме системных значков.</string>
     <string name="same_kind">Одинаковые значки для системных приложений одного типа</string>
     <string name="same_kind_summary">Если в библиотеке значков нет значка для «Контактов», «Камеры», «Часов» или другого системного приложения этого телефона, используется её значок для такого же приложения других телефонов.</string>
-    <string name="pack_shape">Форма наборов значков</string>
+    <string name="pack_shape">Форма значков</string>
+    <string name="pack_shape_default">По умолчанию в OriginOS</string>
     <string name="pack_shape_circle">Круг</string>
     <string name="pack_shape_square">Квадрат</string>
     <string name="pack_shape_cookie">Печенье</string>
     <string name="pack_shape_arch">Арка</string>
-    <string name="pack_shape_summary">После обновления набора выберите другой стиль в разделе «Настройки главного экрана › Значки › Стиль значков», а затем снова этот набор.</string>
+    <string name="pack_shape_summary">Действует только в OriginOS</string>
     <string name="system_icons_no_root">Требуется root-доступ. Предоставьте его HomeTint в root-менеджере.</string>
     <string name="system_icons_art_off">Сначала включите ART+ в системных настройках значков.</string>
     <string name="system_icons_theme">Недоступно, пока применена сторонняя тема или набор значков.</string>

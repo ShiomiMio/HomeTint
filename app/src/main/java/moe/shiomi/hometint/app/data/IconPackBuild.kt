@@ -184,7 +184,7 @@ internal object IconPackBuild {
         val monoLibrary = HashMap<ComponentName, String>()
         fun monoExtras(cn: ComponentName): PackExtras? = if (lib != null) ownExtras else monoLibrary[cn]?.let { extras[it] }
         val ownMono = HashMap<String, String>().apply { for (i in own) if (!i.color && i.target != null) putIfAbsent(i.target, i.file) }
-        val stamp = stamp(ctx, r.style, r.library)
+        val stamp = stamp(ctx, r.style, r.library, r.shape)
         // The template: its resources (the dialog's theme, strings, MDC's own) under the pack's package, ids unchanged
         // (its code refers to them), and the pack's own added after them.
         val template = template(ctx)
@@ -853,7 +853,7 @@ internal object IconPackBuild {
         val text = mapText(fallback)
         // (Also in res/raw, where some launchers read it.)
         table.file("raw", "appfilter", put("res/raw/ht_appfilter.xml", text.toByteArray()))
-        // The shape chosen for vivo (PackShape), which reads the map from assets only and cuts every icon a pack draws
+        // The pack's OriginOS shape (PackShape): vivo reads the map from assets only and cuts every icon a pack draws
         // to its mask: a mask and a white back plate in that shape there, as the first pictures of the fallback lines.
         // They are nine-patches, which vivo decodes as pictures and ColorOS (which reads the same map first) drops, so
         // there the pack's own fallback pictures, after them, are the only ones (none: as a pack without fallback lines).
@@ -865,7 +865,7 @@ internal object IconPackBuild {
         // (The other copies hold every icon, for launchers that read them. An app installed later whose items were left
         // out of this copy gets its icon there once the pack is made again.)
         val assetItems = assetItems(map, specials.size) { it.first.packageName in installed }
-        val shape = Store.config.packShape
+        val shape = r.shape
         // (Nine-patch sources for the Android project export, by the path of the compiled picture.)
         val ninePatchSources = HashMap<String, ByteArray>()
         val assetText = if (shape == PackShape.SYSTEM) mapText(fallback, assetItems) else {

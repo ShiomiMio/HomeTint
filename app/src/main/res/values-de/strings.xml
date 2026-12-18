@@ -203,6 +203,8 @@
     <string name="theme_too_large">Dieses Theme ist zu groß</string>
     <string name="theme_unreadable">Theme konnte nicht gelesen werden</string>
     <string name="themes_setting_summary">Themes im Ordner der Themes-App installieren und aktualisieren</string>
+    <string name="origin_shapes">OriginOS-Symbolform</string>
+    <string name="origin_shapes_summary">Beim Erstellen und Bearbeiten von Symbolpaketen die OriginOS-Symbolform anbieten</string>
     <string name="convert_files">APK- oder Theme-Datei konvertieren</string>
     <string name="converting">Wird konvertiert…</string>
     <string name="convert_unknown">Weder ein Symbolpaket noch ein Huawei/Honor-Theme</string>
@@ -339,12 +341,13 @@
     <string name="system_icons_summary">Gilt für Einstellungen, das Teilen-Menü und andere Systemansichten. Symbole werden auf die Form der Systemsymbole zugeschnitten.</string>
     <string name="same_kind">Gleiche Symbole für gleichartige System-Apps</string>
     <string name="same_kind_summary">Hat eine Symbolbibliothek kein Symbol für Kontakte, Kamera, Uhr oder eine andere System-App dieses Geräts, wird ihr Symbol für die gleichartige App anderer Geräte verwendet.</string>
-    <string name="pack_shape">Form der Symbolpakete</string>
+    <string name="pack_shape">Symbolform</string>
+    <string name="pack_shape_default">OriginOS-Standard</string>
     <string name="pack_shape_circle">Kreis</string>
     <string name="pack_shape_square">Quadrat</string>
     <string name="pack_shape_cookie">Keks</string>
     <string name="pack_shape_arch">Bogen</string>
-    <string name="pack_shape_summary">Nach einem Update des Pakets unter Einstellungen der Startseite › Symbole › Symbolstil einen anderen Stil und dann wieder dieses Paket wählen.</string>
+    <string name="pack_shape_summary">Wirkt nur unter OriginOS</string>
     <string name="system_icons_no_root">Root-Zugriff erforderlich. Gewähre ihn HomeTint in deinem Root-Manager.</string>
     <string name="system_icons_art_off">Aktiviere zuerst ART+ in den Symboleinstellungen des Systems.</string>
     <string name="system_icons_theme">Nicht verfügbar, solange ein Design oder Symbolpaket eines Drittanbieters angewendet ist.</string>

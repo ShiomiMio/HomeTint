@@ -75,6 +75,7 @@ import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.PackKeys
 import moe.shiomi.hometint.app.data.PackNames
+import moe.shiomi.hometint.app.data.PackShape
 import moe.shiomi.hometint.app.data.PackSupport
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.format.Contacts
@@ -138,6 +139,9 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     val newSigner by produceState<String?>(null) { value = withContext(Dispatchers.IO) { runCatching { PackKeys.forNewPack(ctx) }.getOrNull() } }
     var style by rememberSaveable { mutableStateOf(r?.style ?: Style.MONET) }
     var auto by rememberSaveable { mutableStateOf(r?.auto ?: true) }
+    // (Offered as Settings says; hidden, the pack keeps the one it has.)
+    var shape by rememberSaveable { mutableStateOf(r?.shape ?: PackShape.SYSTEM) }
+    val shapeOffered = remember { PackShape.offered(ctx) }
     // (A new pack keeps its launcher entry: the pack's page is an app of its own; its switch hides it.)
     var hidden by rememberSaveable { mutableStateOf(r?.hidden ?: false) }
     var page by rememberSaveable { mutableStateOf(r?.page ?: true) }
@@ -234,6 +238,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             style = style,
                             hidden = if (r == null) hidden else r.hidden,
                             auto = auto,
+                            shape = shape,
                             author = a,
                             description = Safe.text(description.text.toString(), LibraryRef.DESCRIPTION_MAX, multiline = true),
                             homepage = Safe.https(homepageText),
@@ -248,6 +253,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             support = support,
                             contacts = contacts,
                         )
+                        // (On OriginOS the previews show the chosen pack's shape.)
+                        if (r != null && r.shape != shape) moe.shiomi.hometint.app.data.Previews.clear()
                         IconPackExport.Task.export(ctx, made)
                         done()
                     }
@@ -324,6 +331,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         // What it holds and how it behaves.
         val behaviour = buildList {
             add("style")
+            if (shapeOffered) add("shape")
             add("auto")
             if (r == null) add("hidden")
         }
@@ -334,6 +342,18 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                     listOf(Style.MONET to stringResource(R.string.section_mono), Style.COLOR to stringResource(R.string.section_color)),
                     style,
                 ) { style = it }
+                "shape" -> ChoiceRow(
+                    stringResource(R.string.pack_shape), shapes,
+                    listOf(
+                        PackShape.SYSTEM to stringResource(R.string.pack_shape_default),
+                        PackShape.CIRCLE to stringResource(R.string.pack_shape_circle),
+                        PackShape.SQUARE to stringResource(R.string.pack_shape_square),
+                        PackShape.COOKIE to stringResource(R.string.pack_shape_cookie),
+                        PackShape.ARCH to stringResource(R.string.pack_shape_arch),
+                    ),
+                    shape,
+                    supporting = stringResource(R.string.pack_shape_summary),
+                ) { shape = it }
                 "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }
                 // (When it is made: afterwards the pack switches its launcher entry itself.)
                 else -> SwitchItem(stringResource(R.string.hide_icon), hidden, shapes) { hidden = it }

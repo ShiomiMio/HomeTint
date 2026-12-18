@@ -88,8 +88,8 @@ object Previews {
 
     @WorkerThread
     fun plate(ctx: Context, size: Int): Bitmap? {
-        // (Where packs' icons are cut to a shape chosen here, that shape: vivo, which no module runs on.)
-        val packShape = PackShape.preview(ctx, Store.config)
+        // (Where the launcher cuts a pack's icons to the pack's shape, the chosen pack's: OriginOS, which no module runs on.)
+        val packShape = PackShape.preview(ctx)
         val reported = if (packShape == null) LauncherShape.plate(ctx) else null
         val key = "$size/${reported?.generationId}/${packShape?.id}"
         synchronized(plates) { plates[key]?.let { return it } }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7 (unreleased)
+
+- Icon packs: each pack has its own OriginOS icon shape, chosen on the pack's screen when it is created or edited
+  (before, one shape in Settings applied to every pack). Settings › OriginOS icon shape offers the option on any
+  phone, so packs for OriginOS can be made elsewhere; it is on by default where the launcher uses the shape. Packs
+  made before keep the shape chosen for all of them. On OriginOS, previews show the shape of the pack in use.
+
 ## 1.0.6 (2026-12-18)
 
 - Icon packs: a new pack shows on the icon packs page while it is being made, and when it can't be made or the

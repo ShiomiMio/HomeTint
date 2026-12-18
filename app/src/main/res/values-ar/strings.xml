@@ -203,6 +203,8 @@
     <string name="theme_too_large">هذه السمة كبيرة جدًا</string>
     <string name="theme_unreadable">تعذّرت قراءة هذه السمة</string>
     <string name="themes_setting_summary">تثبيت السمات وتحديثها في مجلد تطبيق السمات</string>
+    <string name="origin_shapes">شكل أيقونات OriginOS</string>
+    <string name="origin_shapes_summary">عرض خيار شكل أيقونات OriginOS عند إنشاء حزم الأيقونات وتعديلها</string>
     <string name="convert_files">تحويل ملف APK أو ملف سمة</string>
     <string name="converting">جارٍ التحويل…</string>
     <string name="convert_unknown">ليست حزمة أيقونات ولا سمة Huawei/Honor</string>
@@ -339,12 +341,13 @@
     <string name="system_icons_summary">ينطبق على «الإعدادات» وقائمة المشاركة وشاشات النظام الأخرى. يتم قص الأيقونات حسب شكل أيقونات النظام.</string>
     <string name="same_kind">الأيقونة نفسها لتطبيقات النظام من النوع نفسه</string>
     <string name="same_kind_summary">إذا لم تتضمن مكتبة الأيقونات أيقونة لجهات الاتصال أو الكاميرا أو الساعة أو تطبيق نظام آخر على هذا الهاتف، فستُستخدم أيقونتها للتطبيق من النوع نفسه على الهواتف الأخرى.</string>
-    <string name="pack_shape">شكل حزم الأيقونات</string>
+    <string name="pack_shape">شكل الأيقونات</string>
+    <string name="pack_shape_default">الإعداد التلقائي في OriginOS</string>
     <string name="pack_shape_circle">دائرة</string>
     <string name="pack_shape_square">مربع</string>
     <string name="pack_shape_cookie">بسكويت</string>
     <string name="pack_shape_arch">قوس</string>
-    <string name="pack_shape_summary">بعد تحديث الحزمة، اختر نمطًا آخر في إعدادات الشاشة الرئيسية › الأيقونات › نمط الأيقونة، ثم اختر هذه الحزمة مرة أخرى.</string>
+    <string name="pack_shape_summary">يسري على OriginOS فقط</string>
     <string name="system_icons_no_root">يلزم الحصول على صلاحية الروت. امنح HomeTint هذه الصلاحية في مدير الروت.</string>
     <string name="system_icons_art_off">فعّل ART+ أولًا من إعدادات الأيقونات في النظام.</string>
     <string name="system_icons_theme">غير متاح أثناء تطبيق مظهر أو حزمة أيقونات من جهة خارجية.</string>

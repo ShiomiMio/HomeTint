@@ -108,10 +108,10 @@ internal fun IconPacksScreen(nav: Nav) {
     val rows by produceState<List<PackRow>?>(null, tick, resumed, running, reload, recordsTick, keyTick, states.values.toList(), drafts) {
         value = withContext(Dispatchers.IO) {
             val records = IconPackExport.records(ctx)
-            val stamps = HashMap<Pair<Style, String?>, String>()
+            val stamps = HashMap<Triple<Style, String?, moe.shiomi.hometint.app.data.PackShape>, String>()
             records.map { r ->
                 PackRow(r.pkg, r, IconPackExport.installed(ctx, r.pkg),
-                    stamps.getOrPut(r.style to r.library) { IconPackExport.stamp(ctx, r.style, r.library) } != r.stamp,
+                    stamps.getOrPut(Triple(r.style, r.library, r.shape)) { IconPackExport.stamp(ctx, r.style, r.library, r.shape) } != r.stamp,
                     r.library != null && Store.config.libraries.none { it.id == r.library })
             } +
                 // A new pack still being installed.

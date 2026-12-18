@@ -69,6 +69,19 @@ class IconPackRecordsTest {
     }
 
     @Test
+    fun eachPackKeepsItsShape() {
+        // (A record from before each pack had its own takes the one then chosen for every pack: none here.)
+        file.writeText(JSONObject().put("packs", JSONArray().put(record(a)).put(record(b).put("shape", "circle")))
+            .put("pending", JSONArray()).toString())
+        assertEquals(listOf(PackShape.SYSTEM, PackShape.CIRCLE), IconPackExport.records(ctx).map { it.shape })
+        // Saved, each record names its own.
+        assertTrue(IconPackExport.noteSaved(ctx, a, 2))
+        assertEquals(listOf(PackShape.SYSTEM, PackShape.CIRCLE), IconPackExport.records(ctx).map { it.shape })
+        val saved = JSONObject(file.readText()).getJSONArray("packs")
+        assertEquals(listOf("system", "circle"), (0 until saved.length()).map { saved.getJSONObject(it).getString("shape") })
+    }
+
+    @Test
     fun changedPackagesCountOnlyWithinTheBootTheyWereKeptIn() {
         // (The system counts from 0 again after each start: a number kept before it means nothing.)
         assertEquals(42, IconPackExport.changedSince(42, 7, 7))

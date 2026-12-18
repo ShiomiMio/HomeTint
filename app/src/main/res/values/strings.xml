@@ -207,6 +207,8 @@
     <string name="theme_too_large">This theme is too large</string>
     <string name="theme_unreadable">Couldn’t read this theme</string>
     <string name="themes_setting_summary">Install and update themes in the Themes app’s folder</string>
+    <string name="origin_shapes">OriginOS icon shape</string>
+    <string name="origin_shapes_summary">Offer the OriginOS icon shape when creating and editing icon packs</string>
     <string name="convert_files">Convert APK or theme file</string>
     <string name="converting">Converting…</string>
     <string name="convert_unknown">Not an icon pack or a Huawei/Honor theme</string>
@@ -343,12 +345,13 @@
     <string name="system_icons_summary">Applies to Settings, the share sheet and other system screens. Icons are cropped to the system icon shape.</string>
     <string name="same_kind">Icons of the same kind of system app</string>
     <string name="same_kind_summary">When an icon library has no icon for this device’s Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other devices.</string>
-    <string name="pack_shape">Icon pack shape</string>
+    <string name="pack_shape">Icon shape</string>
+    <string name="pack_shape_default">OriginOS default</string>
     <string name="pack_shape_circle">Circle</string>
     <string name="pack_shape_square">Square</string>
     <string name="pack_shape_cookie">Cookie</string>
     <string name="pack_shape_arch">Arch</string>
-    <string name="pack_shape_summary">After a pack updates, choose another style in Home settings › Icons › Icon style, then this pack again.</string>
+    <string name="pack_shape_summary">Only takes effect on OriginOS</string>
     <string name="system_icons_no_root">Root access is required. Grant it to HomeTint in your root manager.</string>
     <string name="system_icons_art_off">Turn on ART+ in the system’s icon settings first.</string>
     <string name="system_icons_theme">Not available while a third-party theme or icon pack is applied.</string>

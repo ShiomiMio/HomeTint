@@ -203,6 +203,8 @@
     <string name="theme_too_large">Bu tema çok büyük</string>
     <string name="theme_unreadable">Bu tema okunamadı</string>
     <string name="themes_setting_summary">Temalar uygulamasının klasöründe tema yükler ve günceller</string>
+    <string name="origin_shapes">OriginOS simge şekli</string>
+    <string name="origin_shapes_summary">Simge paketi oluştururken ve düzenlerken OriginOS simge şekli seçeneğini sunar</string>
     <string name="convert_files">APK veya tema dosyasını dönüştür</string>
     <string name="converting">Dönüştürülüyor…</string>
     <string name="convert_unknown">Simge paketi veya Huawei/Honor teması değil</string>
@@ -339,12 +341,13 @@
     <string name="system_icons_summary">Ayarlar, paylaşım sayfası ve diğer sistem ekranları için geçerlidir. Simgeler sistem simge şekline kırpılır.</string>
     <string name="same_kind">Aynı türdeki sistem uygulamalarına aynı simge</string>
     <string name="same_kind_summary">Bir simge kitaplığında bu telefonun Kişiler, Kamera, Saat veya başka bir sistem uygulaması için simge yoksa, diğer telefonlardaki aynı türden uygulama için olan simgesi kullanılır.</string>
-    <string name="pack_shape">Simge paketi şekli</string>
+    <string name="pack_shape">Simge şekli</string>
+    <string name="pack_shape_default">OriginOS varsayılanı</string>
     <string name="pack_shape_circle">Daire</string>
     <string name="pack_shape_square">Kare</string>
     <string name="pack_shape_cookie">Kurabiye</string>
     <string name="pack_shape_arch">Kemer</string>
-    <string name="pack_shape_summary">Paket güncellendikten sonra Ana ekran ayarları › Simgeler › Simge stili bölümünde başka bir stil, ardından yeniden bu paketi seçin.</string>
+    <string name="pack_shape_summary">Yalnızca OriginOS’ta geçerlidir</string>
     <string name="system_icons_no_root">HomeTint’in root erişimine ihtiyacı var. Bu erişimi root yöneticinizden verin.</string>
     <string name="system_icons_art_off">Önce sistemin simge ayarlarında ART+ seçeneğini açın.</string>
     <string name="system_icons_theme">Üçüncü taraf bir tema veya simge paketi uygulanmışken kullanılamaz.</string>

@@ -16,7 +16,8 @@ import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 
 /**
- * The shape icon packs give their icons on vivo's OriginOS 7 (since its December 2026 update, launcher 17.0.0.454).
+ * The shape a HomeTint icon pack gives its icons on OriginOS (vivo's OriginOS 7, since its December 2026 update: launcher
+ * 17.0.0.454). Each pack has its own (IconPackExport.Record.shape).
  * Its framework (com.vivo.content.iconsplit.ThirdPartyIconPackHelper) draws a pack's icons itself: an adaptive or other
  * drawn icon is cut by the pack's `<iconmask>` (drawn DST_OUT: opaque where the icon goes), and an app the pack has no
  * icon for is cut by it too and put on the pack's `<iconback>`. A pack without either gets vivo's own (a squircle and a
@@ -146,10 +147,21 @@ enum class PackShape(val id: String, val pathData: String?) {
         private const val VIVO_LAUNCHER = "com.bbk.launcher2"
         private const val VIVO_LISTS_PACKS = 170000454L
 
+        /** Whether the pack screen offers the shape: as set in Settings, else where the launcher cuts packs' icons to it. */
+        fun offered(ctx: Context): Boolean = moe.shiomi.hometint.app.UiPrefs.originShapes ?: supported(ctx)
+
         /** vivo's setting naming the icon pack chosen (Settings.Secure; any app may read it, it isn't one Android declares). */
         const val VIVO_PACK_SETTING = "third_icon_pack_package"
 
-        /** The shape previews show icons in: the chosen one where packs are drawn in it, else null (the system's). */
-        fun preview(ctx: Context, c: Config): PackShape? = c.packShape.takeIf { it != SYSTEM && supported(ctx) }
+        /**
+         * The shape previews show icons in: on OriginOS, that of the HomeTint pack chosen in the launcher, when it has
+         * one; else null (the system's).
+         */
+        @androidx.annotation.WorkerThread
+        fun preview(ctx: Context): PackShape? {
+            if (!supported(ctx)) return null
+            val chosen = runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, VIVO_PACK_SETTING) }.getOrNull() ?: return null
+            return IconPackExport.records(ctx).firstOrNull { it.pkg == chosen }?.shape?.takeIf { it != SYSTEM }
+        }
     }
 }

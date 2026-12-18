@@ -203,6 +203,8 @@
     <string name="theme_too_large">Este tema es demasiado grande</string>
     <string name="theme_unreadable">No se pudo leer este tema</string>
     <string name="themes_setting_summary">Instala y actualiza temas en la carpeta de la app Temas</string>
+    <string name="origin_shapes">Forma de iconos de OriginOS</string>
+    <string name="origin_shapes_summary">Ofrece la forma de iconos de OriginOS al crear y editar paquetes de iconos</string>
     <string name="convert_files">Convertir archivo APK o de tema</string>
     <string name="converting">Convirtiendo…</string>
     <string name="convert_unknown">No es un paquete de iconos ni un tema de Huawei/Honor</string>
@@ -339,12 +341,13 @@
     <string name="system_icons_summary">Se aplica a Ajustes, al menú para compartir y a otras pantallas del sistema. Los iconos se recortan a la forma de icono del sistema.</string>
     <string name="same_kind">Mismos iconos para apps del sistema del mismo tipo</string>
     <string name="same_kind_summary">Si una biblioteca de iconos no tiene icono para Contactos, Cámara, Reloj u otra app del sistema de este teléfono, usa su icono para la app del mismo tipo de otros teléfonos.</string>
-    <string name="pack_shape">Forma de los paquetes de iconos</string>
+    <string name="pack_shape">Forma de los iconos</string>
+    <string name="pack_shape_default">Predeterminada de OriginOS</string>
     <string name="pack_shape_circle">Círculo</string>
     <string name="pack_shape_square">Cuadrado</string>
     <string name="pack_shape_cookie">Galleta</string>
     <string name="pack_shape_arch">Arco</string>
-    <string name="pack_shape_summary">Tras actualizar un paquete, elige otro estilo en Ajustes de inicio › Iconos › Estilo de icono y luego vuelve a elegir este paquete.</string>
+    <string name="pack_shape_summary">Solo tiene efecto en OriginOS</string>
     <string name="system_icons_no_root">Se necesita acceso root. Concédelo a HomeTint en tu gestor de root.</string>
     <string name="system_icons_art_off">Primero activa ART+ en los ajustes de iconos del sistema.</string>
     <string name="system_icons_theme">No disponible mientras haya un tema o un paquete de iconos de terceros aplicado.</string>

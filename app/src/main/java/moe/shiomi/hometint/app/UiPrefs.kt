@@ -53,6 +53,10 @@ object UiPrefs {
     var themes by mutableStateOf<Boolean?>(null)
         private set
 
+    /** Whether the pack screen offers the OriginOS shape; null: where the launcher cuts packs' icons to it (PackShape.offered). */
+    var originShapes by mutableStateOf<Boolean?>(null)
+        private set
+
     private fun p(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     fun load(ctx: Context) {
@@ -62,11 +66,17 @@ object UiPrefs {
         style = SchemeStyle.entries.firstOrNull { it.key == p.getString("scheme_style", null) } ?: SchemeStyle.AUTO
         community = p.getBoolean("community", true)
         themes = if (p.contains("themes")) p.getBoolean("themes", false) else null
+        originShapes = if (p.contains("origin_shapes")) p.getBoolean("origin_shapes", false) else null
     }
 
     fun setThemes(ctx: Context, on: Boolean) {
         themes = on
         p(ctx).edit { putBoolean("themes", on) }
+    }
+
+    fun setOriginShapes(ctx: Context, on: Boolean) {
+        originShapes = on
+        p(ctx).edit { putBoolean("origin_shapes", on) }
     }
 
     fun setCommunity(ctx: Context, on: Boolean) {

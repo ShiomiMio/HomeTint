@@ -203,6 +203,8 @@
     <string name="theme_too_large">此主題過大</string>
     <string name="theme_unreadable">無法讀取此主題</string>
     <string name="themes_setting_summary">在主題應用程式讀取的資料夾中安裝和更新主題</string>
+    <string name="origin_shapes">OriginOS 圖示形狀</string>
+    <string name="origin_shapes_summary">在建立和編輯圖示包時提供 OriginOS 圖示形狀選項</string>
     <string name="convert_files">轉換 APK 或主題檔案</string>
     <string name="converting">正在轉換…</string>
     <string name="convert_unknown">不是圖示包，也不是華為/榮耀主題</string>
@@ -339,12 +341,13 @@
     <string name="system_icons_summary">適用於設定、分享選單等系統介面。圖示將裁剪為系統圖示形狀。</string>
     <string name="same_kind">同類系統應用程式使用相同圖示</string>
     <string name="same_kind_summary">圖示庫沒有本機聯絡人、相機、時鐘等系統應用程式的圖示時，使用它為其他手機上同類應用程式提供的圖示。</string>
-    <string name="pack_shape">圖示包形狀</string>
+    <string name="pack_shape">圖示形狀</string>
+    <string name="pack_shape_default">OriginOS 預設</string>
     <string name="pack_shape_circle">圓形</string>
     <string name="pack_shape_square">方形</string>
     <string name="pack_shape_cookie">曲奇</string>
     <string name="pack_shape_arch">拱形</string>
-    <string name="pack_shape_summary">圖示包更新後，請在「桌面設定 › 圖示 › 圖示風格」中先換成其他風格，再換回這個圖示包。</string>
+    <string name="pack_shape_summary">僅對 OriginOS 有效</string>
     <string name="system_icons_no_root">需要 root 權限。請在 root 管理器中授權 HomeTint。</string>
     <string name="system_icons_art_off">請先在系統的圖示設定中開啟 ART+。</string>
     <string name="system_icons_theme">套用第三方主題或圖示包時，此功能不會生效。</string>
