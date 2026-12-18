@@ -72,4 +72,25 @@ class RedrawGlyphTest {
         assertTrue(alpha[4] > 240)
         assertTrue(alpha[0] < 15)
     }
+
+    /** A rounded picture: its transparent black corners are neither tone, and stay transparent. */
+    @Test
+    fun transparentCornersStayOut() {
+        val side = 20
+        val px = IntArray(side * side) { i ->
+            val x = i % side
+            val y = i / side
+            val corner = (x < 3 || x > 16) && (y < 3 || y > 16)
+            when {
+                corner -> 0
+                x in 8..11 -> 0xFFF0F0F0.toInt()
+                else -> 0xFF606060.toInt()
+            }
+        }
+        val alpha = MonoGenerator.pictureAlpha(px)
+        assertTrue(alpha[10 * side + 9] > 240)
+        assertTrue(alpha[10 * side + 2] < 15)
+        assertTrue(alpha[0] == 0)
+        assertTrue(alpha[19 * side + 19] == 0)
+    }
 }

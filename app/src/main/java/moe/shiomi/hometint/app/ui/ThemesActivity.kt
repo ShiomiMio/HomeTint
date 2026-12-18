@@ -146,6 +146,7 @@ internal fun ThemesScreen(nav: Nav) {
                 is HwtThemes.LibraryGoneException -> R.string.theme_library_gone
                 is Libraries.TooLargeException, is HwtTheme.TooLargeException -> R.string.theme_too_large
                 is Libraries.NoIconsException -> R.string.convert_no_icons
+                is Libraries.LockedThemeException -> R.string.theme_locked
                 is Convert.UnknownException -> R.string.convert_unknown
                 else -> R.string.theme_write_failed
             })
@@ -169,7 +170,8 @@ internal fun ThemesScreen(nav: Nav) {
         }
     }
 
-    // An icon pack's APK, picked and copied (Convert.inspect), installed as a new theme; nothing of it is installed.
+    // An icon pack's APK or another system's theme, picked and copied (Convert.inspect), installed as a new theme; nothing
+    // of it is installed.
     val pickPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         UiTasks.scope.launch {
@@ -178,9 +180,11 @@ internal fun ThemesScreen(nav: Nav) {
             when {
                 s == null -> say(when (r.exceptionOrNull()) {
                     is Libraries.TooLargeException -> R.string.convert_too_large
-                    is Convert.UnknownException -> R.string.convert_not_pack
+                    is Libraries.LockedThemeException -> R.string.theme_locked
+                    is Convert.UnknownException -> R.string.convert_unknown
                     else -> R.string.file_unreadable
                 })
+                s.foreign -> HwtThemes.Job.start(app, Op.FromPack(s.file.path, s.name, theme = true))
                 s.kind != Convert.Kind.PACK -> {
                     Convert.discard(s)
                     say(R.string.convert_not_pack)
@@ -258,7 +262,7 @@ internal fun ThemesScreen(nav: Nav) {
                     FloatingActionButtonMenuItem(
                         onClick = {
                             fabMenu = false
-                            if (runCatching { pickPack.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream")) }.isFailure) say(R.string.theme_write_failed)
+                            if (runCatching { pickPack.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream", "application/zip", "application/x-zip-compressed")) }.isFailure) say(R.string.theme_write_failed)
                         },
                         icon = { Icon(painterResource(R.drawable.ic_grid_view), contentDescription = null) },
                         text = { Text(stringResource(R.string.new_theme_pack)) },

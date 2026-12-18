@@ -108,6 +108,7 @@ fun rememberConverter(held: String): () -> Unit {
         val s = r.getOrElse { e ->
             say(when (e) {
                 is Libraries.TooLargeException -> R.string.convert_too_large
+                is Libraries.LockedThemeException -> R.string.theme_locked
                 is Convert.UnknownException -> R.string.convert_unknown
                 else -> R.string.file_unreadable
             })

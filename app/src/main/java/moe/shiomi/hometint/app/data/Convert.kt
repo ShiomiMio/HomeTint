@@ -93,6 +93,7 @@ object Convert {
             copy(ctx, uri, file)
             // Another system's theme (HyperOS, OriginOS, ColorOS, One UI): becomes an icon pack or a Huawei / Honor theme.
             ForeignThemes.peek(ctx, file)?.let { d ->
+                if (ForeignThemes.locked(file)) throw Libraries.LockedThemeException()
                 return Source(file, Kind.THEME, ForeignThemes.title(ctx, d).ifEmpty { "Theme" }, d.version, foreign = true)
             }
             IconPacks.archive(ctx, file)?.let { a ->
@@ -326,8 +327,23 @@ object Convert {
      */
     @WorkerThread
     fun themeTheme(ctx: Context, s: Source, progress: (Int) -> Unit, taken: Set<String>, leftOut: (Int) -> Unit): Pair<File, Int> {
-        val inspection = Libraries.inspectOwned(ctx, s.file, s.name)
         val f = File(dir(ctx), "out-" + System.nanoTime() + ".hwt")
+        try {
+            return f to f.outputStream().use { o -> foreignTheme(ctx, s.file, s.name, o, progress, taken, leftOut) }
+        } catch (t: Throwable) {
+            f.delete()
+            throw t
+        }
+    }
+
+    /**
+     * Another system's theme [file] written to [out] as a Huawei / Honor theme of its own (see [themeTheme]), titled
+     * apart from the themes [taken]; the icons written.
+     */
+    @WorkerThread
+    fun foreignTheme(ctx: Context, file: File, name: String, out: java.io.OutputStream, progress: (Int) -> Unit, taken: Set<String>,
+                     leftOut: (Int) -> Unit): Int {
+        val inspection = Libraries.inspectOwned(ctx, file, name)
         try {
             return Store.holdingFiles {
                 val made = Libraries.iconsOf(ctx, inspection, progress)
@@ -335,12 +351,9 @@ object Convert {
                 val author = lib.author.ifEmpty { HwtTheme.WRITER }
                 val (title, titleCn) = HwtExport.unique(lib.name to lib.title(Locale.SIMPLIFIED_CHINESE), taken)
                 val description = HwtTheme.Description(title = title, titleCn = titleCn, author = author,
-                    designer = lib.designer.ifEmpty { author }, brief = lib.description)
-                f to f.outputStream().use { o -> HwtExport.writeTheme(ctx, description, made.icons, made.extras, o, leftOut = leftOut) }
+                    designer = lib.designer.ifEmpty { author }, version = lib.version, brief = lib.description)
+                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out, leftOut = leftOut)
             }
-        } catch (t: Throwable) {
-            f.delete()
-            throw t
         } finally {
             Libraries.discard(inspection)
         }

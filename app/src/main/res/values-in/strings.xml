@@ -220,11 +220,12 @@
     <string name="system_themes_applied">Tema yang digunakan</string>
     <string name="system_themes_built_in">Tema bawaan</string>
     <string name="system_themes_system_icons">Ikon aplikasi sistem</string>
+    <string name="system_huawei">Huawei/Honor</string>
     <string name="convert_not_pack">Bukan paket ikon</string>
     <string name="convert_no_icons">Tidak ada ikonnya untuk aplikasi di perangkat ini</string>
     <string name="convert_too_large">File ini terlalu besar</string>
     <string name="new_theme_library">Dari pustaka ikon</string>
-    <string name="new_theme_pack">Dari file paket ikon</string>
+    <string name="new_theme_pack">Dari file paket ikon atau tema</string>
     <string name="theme_restore_failed">Tidak dapat mengembalikan tema</string>
     <string name="pack_file">File APK…</string>
     <string name="pack_file_other">File ini adalah paket ikon lain</string>

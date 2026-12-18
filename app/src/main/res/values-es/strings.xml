@@ -220,11 +220,12 @@
     <string name="system_themes_applied">Tema en uso</string>
     <string name="system_themes_built_in">Temas integrados</string>
     <string name="system_themes_system_icons">Iconos de apps del sistema</string>
+    <string name="system_huawei">Huawei/Honor</string>
     <string name="convert_not_pack">No es un paquete de iconos</string>
     <string name="convert_no_icons">Ninguno de sus iconos es de una app de este dispositivo</string>
     <string name="convert_too_large">Este archivo es demasiado grande</string>
     <string name="new_theme_library">Desde una biblioteca de iconos</string>
-    <string name="new_theme_pack">Desde un archivo de paquete de iconos</string>
+    <string name="new_theme_pack">Desde un archivo de paquete de iconos o de tema</string>
     <string name="theme_restore_failed">No se pudo recuperar el tema</string>
     <string name="pack_file">Archivo APK…</string>
     <string name="pack_file_other">Este archivo es otro paquete de iconos</string>

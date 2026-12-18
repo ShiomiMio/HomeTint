@@ -406,8 +406,11 @@ object HwtThemes {
         /** Theme [file]'s icons from library [library] (everything else in it stays). */
         data class Replace(val file: String, val library: String) : Op
 
-        /** The icon pack in APK [apk] (a copy in the cache, Convert.inspect) as a new theme named [name]. */
-        data class FromPack(val apk: String, val name: String) : Op
+        /**
+         * The icon pack in APK [apk] (a copy in the cache, Convert.inspect) as a new theme named [name]; [theme]: the file
+         * is another system's theme instead (HyperOS, OriginOS, ColorOS, One UI), its icons made into the new theme.
+         */
+        data class FromPack(val apk: String, val name: String, val theme: Boolean = false) : Op
     }
 
     /** Writing a theme, one at a time, outside the page (a rotation doesn't stop it). */
@@ -496,7 +499,10 @@ object HwtThemes {
                     return placed
                 }
                 is Op.FromPack -> {
-                    temp.outputStream().use { Convert.packTheme(ctx, File(op.apk), it, taken = titles(themes, null), leftOut = Job::leftOut) }
+                    temp.outputStream().use {
+                        if (op.theme) Convert.foreignTheme(ctx, File(op.apk), op.name, it, {}, titles(themes, null), Job::leftOut)
+                        else Convert.packTheme(ctx, File(op.apk), it, taken = titles(themes, null), leftOut = Job::leftOut)
+                    }
                     val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
                     val name = unique(HwtTheme.fileName(op.name, date, extension()), themes.mapTo(HashSet()) { it.file.lowercase() })
                     return place(ctx, tree, name, null, temp)

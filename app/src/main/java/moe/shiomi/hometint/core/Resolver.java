@@ -572,13 +572,18 @@ public final class Resolver {
                 : "com.android.contacts".equals(pkg) && act.contains("Dialtacts")
                 ? new String[]{act + "_monochrome.png", "dialer_monochrome.png", "monochrome.png"}
                 : new String[]{act + "_monochrome.png", "monochrome.png"};
+        // A glyph first, wherever it is: a grey picture of the whole icon (converted, with some loss) only when there
+        // is no glyph.
+        File picture = null;
         for (String name : names) {
             for (String dir : REDRAW_DIRS) {
                 File f = new File(dir + pkg, name);
-                if (f.isFile()) return f;
+                if (!f.isFile()) continue;
+                if (isGlyphFile(f)) return f;
+                if (picture == null) picture = f;
             }
         }
-        return null;
+        return picture;
     }
 
     private static Drawable bitmap(Resources res, Bitmap b) {

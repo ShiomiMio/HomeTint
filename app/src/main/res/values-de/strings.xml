@@ -220,11 +220,12 @@
     <string name="system_themes_applied">Aktives Design</string>
     <string name="system_themes_built_in">Vorinstallierte Designs</string>
     <string name="system_themes_system_icons">Symbole der System-Apps</string>
+    <string name="system_huawei">Huawei/Honor</string>
     <string name="convert_not_pack">Kein Symbolpaket</string>
     <string name="convert_no_icons">Keines der Symbole gehört zu einer App auf diesem Gerät</string>
     <string name="convert_too_large">Diese Datei ist zu groß</string>
     <string name="new_theme_library">Aus einer Symbolbibliothek</string>
-    <string name="new_theme_pack">Aus einer Symbolpaket-Datei</string>
+    <string name="new_theme_pack">Aus einer Symbolpaket- oder Designdatei</string>
     <string name="theme_restore_failed">Theme konnte nicht wiederhergestellt werden</string>
     <string name="pack_file">APK-Datei…</string>
     <string name="pack_file_other">Diese Datei ist ein anderes Symbolpaket</string>

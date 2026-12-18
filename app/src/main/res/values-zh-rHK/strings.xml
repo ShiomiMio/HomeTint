@@ -220,11 +220,12 @@
     <string name="system_themes_applied">正在使用的主題</string>
     <string name="system_themes_built_in">系統內建主題</string>
     <string name="system_themes_system_icons">系統應用程式圖示</string>
+    <string name="system_huawei">華為/榮耀</string>
     <string name="convert_not_pack">不是圖示包</string>
     <string name="convert_no_icons">其中沒有本機應用程式的圖示</string>
     <string name="convert_too_large">此檔案過大</string>
     <string name="new_theme_library">從圖示庫</string>
-    <string name="new_theme_pack">從圖示包檔案</string>
+    <string name="new_theme_pack">從圖示包或主題檔案</string>
     <string name="theme_restore_failed">無法還原主題</string>
     <string name="pack_file">APK 檔案…</string>
     <string name="pack_file_other">此檔案是另一個圖示包</string>

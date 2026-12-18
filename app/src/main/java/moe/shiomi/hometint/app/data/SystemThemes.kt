@@ -4,14 +4,19 @@ package moe.shiomi.hometint.app.data
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.content.edit
+import androidx.core.graphics.scale
 import java.io.File
 import java.io.InputStream
+import java.nio.channels.SeekableByteChannel
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import moe.shiomi.hometint.app.Edition
@@ -20,6 +25,7 @@ import moe.shiomi.hometint.format.ForeignTheme
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
+import moe.shiomi.hometint.format.ZipIndex
 import moe.shiomi.hometint.format.bestEffort
 
 /**
@@ -40,7 +46,8 @@ object SystemThemes {
 
     /** A system whose themes HomeTint reads. */
     enum class Os(val folder: String?) {
-        COLOROS("ColorOS/ThemeStore/Themes/.data"),
+        // (Its downloads are in "Themes/.data", hidden: the folder above is the one the file picker can choose.)
+        COLOROS("ColorOS/ThemeStore/Themes"),
         HYPEROS("MIUI/theme"),
         ORIGINOS(".dwd/c/o/m/b/b/k/t/h/e/m/e/T"),
         ONEUI(null),
@@ -108,28 +115,55 @@ object SystemThemes {
         class ThemePark(val dir: File) : Place
         /** A system folder read with root ([path]); [kind] what it holds. */
         class System(val path: String, val kind: RootKind) : Place
+        /** A theme file in a folder only root reads. */
+        class SystemFile(val path: String) : Place
     }
 
-    enum class RootKind { APPLIED, BUILT_IN, MOD_ICONS }
+    enum class RootKind { APPLIED, BUILT_IN, MOD_ICONS, DOWNLOADS }
 
-    /** A theme found: [name] its file's name (or a system folder's path). */
-    class Found(val key: String, val name: String, val place: Place, val size: Long = -1, val modified: Long = 0)
+    /**
+     * A theme found: [name] its file's name (or a system folder's path); [identity] what it is and says about itself,
+     * when that could be read without copying it; [folder] where a file read with root is.
+     */
+    class Found(val key: String, val name: String, val place: Place, val size: Long = -1, val modified: Long = 0,
+                val identity: ForeignTheme.Identity? = null, val folder: String? = null)
 
     /** A group of themes found: in a chosen folder ([tree]), One UI's own, or a system's folders read with root. */
     class Group(val tree: Uri?, val label: String, val themes: List<Found>, val lost: Boolean = false)
 
     private val EXTENSIONS = setOf("mtz", "itz", "ctd", "hwt", "hnt", "zip", "apk", "theme")
 
+    /** Extensions only themes have: such a file is listed even when what it is can't be told (a zip64, say). */
+    private val THEME_EXTENSIONS = setOf("mtz", "itz", "ctd", "hwt", "hnt")
+
+    /** What files are, by "key:size:modified" (read once while the app runs; a changed file is read again). */
+    private val identities = HashMap<String, Result<ForeignTheme.Identity?>>()
+
+    private fun identify(c: SeekableByteChannel): ForeignTheme.Identity? =
+        ZipIndex.read(c)?.let { index -> ForeignTheme.identify(index.names) { n, max -> index.read(n, max) } }
+
+    /** [read] on [uri]'s bytes as a channel that seeks (the document's own descriptor: nothing is copied). */
+    private fun <T> withChannel(ctx: Context, uri: Uri, read: (SeekableByteChannel) -> T): T? =
+        ctx.contentResolver.openFileDescriptor(uri, "r")?.let { pfd -> ParcelFileDescriptor.AutoCloseInputStream(pfd).use { read(it.channel) } }
+
+    private fun identity(key: String, open: () -> ForeignTheme.Identity?): ForeignTheme.Identity? {
+        synchronized(identities) { identities[key]?.let { return it.getOrNull() } }
+        val r = runCatching(open)
+        synchronized(identities) { identities[key] = r }
+        return r.getOrNull()
+    }
+
     /** What there is: the chosen folders' themes, then One UI's, then those read with root (when root is given). */
     @WorkerThread
     fun list(ctx: Context): List<Group> {
+        sweep(ctx)
         val out = ArrayList<Group>()
         for (tree in folders(ctx)) {
             val found = runCatching { documents(ctx, tree) }.getOrNull()
             out += Group(tree, label(tree), found.orEmpty(), lost = found == null)
         }
         oneUi()?.let { out += it }
-        if (Edition.MODULE && rootAsked(ctx)) rootThemes()?.let { out += it }
+        if (Edition.MODULE && rootAsked(ctx)) rootCached()?.let { out += it }
         return out
     }
 
@@ -150,10 +184,15 @@ object SystemThemes {
                         continue
                     }
                     val size = it.getLong(3)
+                    val modified = it.getLong(4)
                     val ext = name.substringAfterLast('.', "").lowercase()
-                    // (ColorOS keeps its downloads without an extension.)
-                    if (ext !in EXTENSIONS && !(ext.isEmpty() && size > MIN_THEME_BYTES)) continue
-                    out += Found("doc:$child", name, Place.Document(DocumentsContract.buildDocumentUriUsingTree(tree, child)), size, it.getLong(4))
+                    // (A file without an extension is looked at too: such a theme can be told by what is in it.)
+                    if (ext !in EXTENSIONS && ext.isNotEmpty()) continue
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, child)
+                    // What it is, from its zip directory and a few small entries; files that are no theme are left out.
+                    val identity = identity("doc:$child:$size:$modified") { withChannel(ctx, uri, ::identify) }
+                    if (identity == null && ext !in THEME_EXTENSIONS) continue
+                    out += Found("doc:$child", name, Place.Document(uri), size, modified, identity)
                 }
             }
             return true
@@ -163,7 +202,6 @@ object SystemThemes {
     }
 
     private const val MAX_FOUND = 500
-    private const val MIN_THEME_BYTES = 16L shl 10
 
     private const val OVERLAYS = "/data/overlays"
 
@@ -171,7 +209,12 @@ object SystemThemes {
     private fun oneUi(): Group? {
         val found = ArrayList<Found>()
         File("$OVERLAYS/main_packages").listFiles()?.filter { it.isFile && it.name.endsWith(".apk") && it.canRead() }?.sortedByDescending { it.lastModified() }
-            ?.forEach { found += Found("oneui:${it.name}", it.name.removeSuffix(".apk"), Place.Readable(it), it.length(), it.lastModified()) }
+            ?.forEach { f ->
+                val identity = identity("oneui:${f.name}:${f.length()}:${f.lastModified()}") {
+                    java.nio.file.Files.newByteChannel(f.toPath()).use(::identify)
+                } ?: return@forEach
+                found += Found("oneui:${f.name}", f.name.removeSuffix(".apk"), Place.Readable(f), f.length(), f.lastModified(), identity)
+            }
         val park = File("$OVERLAYS/themepark/icons")
         if (park.listFiles()?.any { it.name.endsWith(".png") } == true) found += Found("themepark", "Theme Park", Place.ThemePark(park))
         return found.takeIf { it.isNotEmpty() }?.let { Group(null, "One UI", it) }
@@ -184,11 +227,20 @@ object SystemThemes {
 
     fun setRootAsked(ctx: Context, on: Boolean) {
         prefs(ctx).edit { putBoolean("root", on) }
+        synchronized(this) { rootRead = null }
         tick.intValue++
     }
 
-    /** Each system's folders: the theme in use, those it comes with, HyperOS's own icons for its apps. */
+    /**
+     * Each system's folders: the theme in use, those it comes with, HyperOS's own icons for its apps, and downloads
+     * other apps can't read (HyperOS's theme app keeps them in its own folder; the others' are read with root too, so
+     * no folder needs choosing).
+     */
     private val ROOT_PLACES: List<Pair<String, RootKind>> = listOf(
+        "/data/media/0/Android/data/com.android.thememanager/files/MIUI/theme" to RootKind.DOWNLOADS,
+        "/data/media/0/MIUI/theme" to RootKind.DOWNLOADS,
+        "/data/media/0/ColorOS/ThemeStore/Themes" to RootKind.DOWNLOADS,
+        "/data/media/0/.dwd/c/o/m/b/b/k/t/h/e/m/e" to RootKind.DOWNLOADS,
         "/data/theme" to RootKind.APPLIED,
         "/my_product/media/theme" to RootKind.BUILT_IN,
         "/data/system/theme" to RootKind.APPLIED,
@@ -200,18 +252,77 @@ object SystemThemes {
         "/system/etc/theme" to RootKind.BUILT_IN,
     )
 
-    /** The folders read with root that exist (one root call); null when root is refused. */
-    private fun rootThemes(): Group? {
-        val script = ROOT_PLACES.joinToString("\n") { (p, _) -> "[ -d '$p' ] && echo '$p'" } + "\ntrue"
-        val r = Root.run(script, 10_000)
-        val there = r.output?.lines()?.map { it.trim() }?.toSet() ?: return null
-        val found = ROOT_PLACES.filter { it.first in there }.map { (p, kind) -> Found("root:$p", p, Place.System(p, kind)) }
-        return Group(null, "root", found)
+    /** The last root read and when (the page lists again each time it is back; root isn't asked again for a minute). */
+    private var rootRead: Pair<Long, Group?>? = null
+
+    private fun rootCached(): Group? {
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(this) { rootRead?.let { (at, g) -> if (now - at < 60_000L) return g } }
+        val g = rootThemes()
+        synchronized(this) { rootRead = now to g }
+        return g
     }
+
+    /**
+     * The folders read with root that exist (a theme each, but for downloads), and the theme files in them, three levels
+     * down (one root call); null when root is refused.
+     */
+    private fun rootThemes(): Group? {
+        val script = ROOT_PLACES.joinToString("\n") { (p, _) ->
+            "if [ -d '$p' ]; then echo 'D $p'; find '$p' -maxdepth 3 -type f \\( -name '*.mtz' -o -name '*.itz' -o -name '*.ctd' -o -name '*.hwt' " +
+                "-o -name '*.hnt' \\) 2>/dev/null | head -n 200 | sed 's/^/F /'; fi"
+        } + "\ntrue"
+        val r = Root.run(script, 20_000)
+        val lines = r.output?.lines()?.map { it.trim() } ?: return null
+        val dirs = lines.filter { it.startsWith("D ") }.mapTo(HashSet()) { it.substring(2) }
+        val found = ArrayList<Found>()
+        for ((p, kind) in ROOT_PLACES) if (p in dirs && kind != RootKind.DOWNLOADS) found += Found("root:$p", p, Place.System(p, kind))
+        for (l in lines) {
+            if (!l.startsWith("F /") || l.contains('\'') || l.contains("/../")) continue
+            val path = l.substring(2)
+            found += Found("rootfile:$path", path.substringAfterLast('/'), Place.SystemFile(path), folder = path.substringBeforeLast('/'))
+        }
+        return Group(null, "root", found.distinctBy { it.key })
+    }
+
+    /** Longest side of a cover that is read. */
+    private const val MAX_COVER_SIDE = 8192
+
+    /** [f]'s cover (its preview picture's middle square), [px] wide, or null. */
+    @WorkerThread
+    fun cover(ctx: Context, f: Found, px: Int): Bitmap? = runCatching {
+        val name = f.identity?.cover ?: return null
+        val read = { c: SeekableByteChannel -> ZipIndex.read(c)?.read(name, 16 shl 20) }
+        val bytes = when (val p = f.place) {
+            is Place.Document -> withChannel(ctx, p.uri, read)
+            is Place.Readable -> java.nio.file.Files.newByteChannel(p.file.toPath()).use(read)
+            else -> null
+        } ?: return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0 || maxOf(o.outWidth, o.outHeight) > MAX_COVER_SIDE) return null
+        var sample = 1
+        while (minOf(o.outWidth, o.outHeight) / (sample * 2) >= px) sample *= 2
+        val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val side = minOf(b.width, b.height)
+        val square = Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
+        if (side == px) square else square.scale(px, px)
+    }.getOrNull()
 
     // ---- opening ---------------------------------------------------------------------------------------------------
 
     private fun cache(ctx: Context) = File(ctx.cacheDir, "system-themes").apply { mkdirs() }
+
+    /**
+     * The cache folder, without the copies an hour old (an import or conversion has read its own copy by then; a copy
+     * is handed on as a uri, so it can't be deleted as soon as it was read).
+     */
+    private fun sweep(ctx: Context): File {
+        val dir = cache(ctx)
+        val now = System.currentTimeMillis()
+        dir.listFiles()?.forEach { if (now - it.lastModified() > 3_600_000L) it.deleteRecursively() }
+        return dir
+    }
 
     /**
      * A uri HomeTint can read [f] from (to import or convert it as a picked file is): the document itself, or a copy
@@ -220,20 +331,31 @@ object SystemThemes {
      */
     @WorkerThread
     fun open(ctx: Context, f: Found): Uri? {
-        val dir = cache(ctx)
-        val now = System.currentTimeMillis()
-        // (Copies an hour old are gone: an import or conversion has read its own copy by then.)
-        dir.listFiles()?.forEach { if (now - it.lastModified() > 3_600_000L) it.deleteRecursively() }
+        val dir = sweep(ctx)
         val copy = when (val p = f.place) {
             is Place.Document -> return p.uri
             is Place.Readable -> {
                 if (p.file.length() > Libraries.MAX_TOTAL_BYTES) throw Libraries.TooLargeException(p.file.name)
-                File(dir, "oneui-" + System.nanoTime() + ".apk").also { out -> p.file.inputStream().use { i -> out.outputStream().use { i.copyTo(it) } } }
+                File(dir, "oneui-" + System.nanoTime() + ".apk").also { out ->
+                    try {
+                        p.file.inputStream().use { i -> out.outputStream().use { i.copyTo(it) } }
+                    } catch (t: Throwable) {
+                        out.delete()
+                        throw t
+                    }
+                }
             }
             is Place.ThemePark -> File(dir, "themepark-" + System.nanoTime() + ".hwt").takeIf { out ->
-                ForeignThemes.themePark(p.dir, "Theme Park", Libraries.launcherActivities(ctx), out) > 0 || run { out.delete(); false }
+                val n = try {
+                    ForeignThemes.themePark(p.dir, "Theme Park", Libraries.launcherActivities(ctx), out)
+                } catch (t: Throwable) {
+                    out.delete()
+                    throw t
+                }
+                n > 0 || run { out.delete(); false }
             }
             is Place.System -> rootCopy(ctx, p)
+            is Place.SystemFile -> rootFile(ctx, p.path)
         } ?: return null
         return androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", copy)
     }
@@ -244,7 +366,12 @@ object SystemThemes {
      */
     @WorkerThread
     fun oneUiApk(ctx: Context, uri: Uri): Uri? {
-        val copy = File(cache(ctx), "picked-" + System.nanoTime() + ".apk")
+        // Copied only when its manifest names One UI's overlay permissions (read in place, from its zip directory).
+        val maybe = runCatching {
+            withChannel(ctx, uri) { c -> ZipIndex.read(c)?.read("AndroidManifest.xml", 8 shl 20)?.let(::namesOverlayPermission) }
+        }.getOrNull()
+        if (maybe == false) return null
+        val copy = File(sweep(ctx), "picked-" + System.nanoTime() + ".apk")
         var theme = false
         try {
             Convert.copy(ctx, uri, copy)
@@ -259,12 +386,53 @@ object SystemThemes {
         }
     }
 
+    /** HomeTint's own file in its cache, written with root (its owner and the cache folder's SELinux label). */
+    private fun owned(dir: File, file: File): String {
+        val uid = android.os.Process.myUid()
+        return """
+            chown $uid:$uid '${file.path}'
+            chcon "${'$'}(ls -Zd '${dir.path}' | cut -d' ' -f1)" '${file.path}' 2>/dev/null
+            chmod 600 '${file.path}'
+        """.trimIndent()
+    }
+
+    /** Theme file [path], copied with root into the cache (at most as large as a picked file). */
+    private fun rootFile(ctx: Context, path: String): File? {
+        val dir = cache(ctx)
+        if (path.contains('\'') || dir.path.contains('\'')) return null
+        val ext = path.substringAfterLast('.', "zip").lowercase().takeIf { it in THEME_EXTENSIONS } ?: "zip"
+        val copy = File(dir, "rootfile-" + System.nanoTime() + "." + ext)
+        val script = """
+            [ "${'$'}(stat -c %s '$path')" -le ${Libraries.MAX_TOTAL_BYTES} ] || exit 1
+            cp '$path' '${copy.path}' || exit 1
+        """.trimIndent() + "\n" + owned(dir, copy)
+        val r = Root.run(script, 60_000)
+        if (r.output == null || !copy.isFile) {
+            copy.delete()
+            return null
+        }
+        return copy
+    }
+
+    private const val OVERLAY_PERMISSION = "SAMSUNG_OVERLAY_"
+
+    /** Whether binary manifest [m] has the overlay permissions' prefix among its strings (UTF-8 or UTF-16). */
+    private fun namesOverlayPermission(m: ByteArray): Boolean {
+        fun has(needle: ByteArray): Boolean {
+            outer@ for (i in 0..m.size - needle.size) {
+                for (j in needle.indices) if (m[i + j] != needle[j]) continue@outer
+                return true
+            }
+            return false
+        }
+        return has(OVERLAY_PERMISSION.toByteArray(Charsets.UTF_8)) || has(OVERLAY_PERMISSION.toByteArray(Charsets.UTF_16LE))
+    }
+
     /** The theme's files of folder [p], copied with root as a tar and made into a zip ([THEME_PARTS] only). */
     private fun rootCopy(ctx: Context, p: Place.System): File? {
         val dir = cache(ctx)
         val tar = File(dir, "root-" + System.nanoTime() + ".tar")
         val path = p.path
-        val uid = android.os.Process.myUid()
         if (path.contains('\'') || dir.path.contains('\'')) return null
         // Only the files a theme's icons are in (its description, icons and what goes with them; not its wallpapers,
         // sounds or fonts). A theme in use may be a level or more down (OriginOS: "<user>/style/<n>/"): the first
@@ -277,24 +445,25 @@ object SystemThemes {
               cd "${'$'}(dirname "${'$'}t")" || exit 1
             fi
             set --
-            for f in *; do [ -e "${'$'}f" ] || continue; case "${'$'}f" in description.xml|themeInfo.xml|allApps.xml|icons|dynamicicons|res|launcher|themeicon|resources|descriptions|dynamic|*.png) set -- "${'$'}@" "${'$'}f";; esac; done
+            for f in *; do [ -e "${'$'}f" ] || continue; case "${'$'}f" in description.xml|themeInfo.xml|allApps.xml|icons|dynamicicons|res|launcher|themeicon|resources|descriptions|dynamic|*.png) set -- "${'$'}@" "./${'$'}f";; esac; done
             [ ${'$'}# -gt 0 ] || exit 1
             tar -cf '${tar.path}' "${'$'}@" || exit 1
-            # (HomeTint's own file, as one it wrote: its owner and the cache folder's SELinux label.)
-            chown $uid:$uid '${tar.path}'
-            chcon "${'$'}(ls -Zd '${dir.path}' | cut -d' ' -f1)" '${tar.path}' 2>/dev/null
-            chmod 600 '${tar.path}'
-        """.trimIndent()
+        """.trimIndent() + "\n" + owned(dir, tar)
         val r = Root.run(script, 60_000)
         if (r.output == null || !tar.isFile) {
             tar.delete()
             return null
         }
         try {
-            if (tar.length() > Libraries.MAX_TOTAL_BYTES) return null
+            if (tar.length() > Libraries.MAX_TOTAL_BYTES) throw Libraries.TooLargeException(path.substringAfterLast('/'))
             val zip = File(dir, "root-" + System.nanoTime() + if (p.kind == RootKind.MOD_ICONS) ".hwt" else ".zip")
-            if (p.kind == RootKind.MOD_ICONS) modIcons(tar, zip) else tarToZip(tar, zip)
-            return zip.takeIf { it.isFile && it.length() > 0 }
+            try {
+                if (p.kind == RootKind.MOD_ICONS) modIcons(tar, zip) else tarToZip(tar, zip)
+            } catch (t: Throwable) {
+                zip.delete()
+                throw t
+            }
+            return zip.takeIf { it.isFile && it.length() > 0 } ?: run { zip.delete(); null }
         } finally {
             tar.delete()
         }
@@ -343,6 +512,8 @@ object SystemThemes {
                 if (header.all { it == 0.toByte() }) break
                 if (++count > LibraryZip.MAX_ENTRIES) break
                 val size = octal(header, 124, 12)
+                // (A size that can't be read: what follows can't be found either.)
+                if (size < 0) break
                 val type = header[156].toInt().toChar()
                 var name = longName ?: run {
                     val prefix = text(header, 345, 155)
@@ -404,5 +575,5 @@ object SystemThemes {
     }
 
     private fun octal(b: ByteArray, at: Int, len: Int): Long =
-        text(b, at, len).trim().toLongOrNull(8) ?: 0L
+        text(b, at, len).trim().let { if (it.isEmpty()) 0L else it.toLongOrNull(8)?.takeIf { n -> n >= 0 } ?: -1L }
 }

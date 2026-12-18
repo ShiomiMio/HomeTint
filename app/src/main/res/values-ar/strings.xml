@@ -220,11 +220,12 @@
     <string name="system_themes_applied">السمة المستخدمة</string>
     <string name="system_themes_built_in">السمات المدمجة</string>
     <string name="system_themes_system_icons">أيقونات تطبيقات النظام</string>
+    <string name="system_huawei">Huawei/Honor</string>
     <string name="convert_not_pack">ليست حزمة أيقونات</string>
     <string name="convert_no_icons">لا توجد فيها أيقونة لأي تطبيق على هذا الجهاز</string>
     <string name="convert_too_large">هذا الملف كبير جدًا</string>
     <string name="new_theme_library">من مكتبة أيقونات</string>
-    <string name="new_theme_pack">من ملف حزمة أيقونات</string>
+    <string name="new_theme_pack">من ملف حزمة أيقونات أو سمة</string>
     <string name="theme_restore_failed">تعذّرت استعادة السمة</string>
     <string name="pack_file">ملف APK…</string>
     <string name="pack_file_other">هذا الملف حزمة أيقونات أخرى</string>

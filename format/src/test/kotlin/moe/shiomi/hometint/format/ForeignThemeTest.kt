@@ -162,4 +162,46 @@ class ForeignThemeTest {
         }
         assertTrue(File(dir, "tmp").listFiles().orEmpty().isEmpty())
     }
+
+    /** [f]'s index and what it is, read as the themes page reads a document (its directory and small entries only). */
+    private fun identify(f: File): ForeignTheme.Identity? = Files.newByteChannel(f.toPath()).use { c ->
+        val index = ZipIndex.read(c) ?: return null
+        ForeignTheme.identify(index.names) { n, max -> index.read(n, max) }
+    }
+
+    @Test
+    fun identifiesEachSystemFromItsIndex() {
+        val mtz = file(listOf("description.xml" to miui, "icons" to zipBytes(listOf("res/drawable-xxhdpi/com.a.png" to png())),
+            "preview/preview_launcher_0.jpg" to png(), "preview/preview_cover_0.jpg" to png()))
+        identify(mtz)!!.let {
+            assertEquals(ForeignTheme.System.HYPEROS, it.system)
+            assertEquals("Pure", it.description.title)
+            assertEquals("preview/preview_cover_0.jpg", it.cover)
+        }
+        val ctd = file(listOf("themeInfo.xml" to "<OppoSmartPhoneThemeInfo><Summary>Sea</Summary><Author>B</Author></OppoSmartPhoneThemeInfo>".toByteArray(),
+            "resources/icons" to zipBytes(listOf("allApps.xml" to "<x/>".toByteArray())), "previews/a.jpg" to png()))
+        identify(ctd)!!.let {
+            assertEquals(ForeignTheme.System.COLOROS, it.system)
+            assertEquals("Sea", it.description.title)
+            assertEquals("previews/a.jpg", it.cover)
+        }
+        val itz = file(listOf("description.xml" to "<theme><titles><title locale=\"en_US\"><![CDATA[Leaf]]></title></titles></theme>".toByteArray(),
+            "icons/com.a.png" to png()))
+        assertEquals(ForeignTheme.System.ORIGINOS, identify(itz)!!.system)
+        val hwt = file(listOf("description.xml" to "<HwTheme><title>H</title></HwTheme>".toByteArray(), "icons" to zipBytes(listOf("com.a.png" to png()))))
+        identify(hwt)!!.let {
+            assertEquals(ForeignTheme.System.HUAWEI, it.system)
+            assertEquals("H", it.description.title)
+        }
+        val apk = file(listOf("AndroidManifest.xml" to byteArrayOf(0), "assets/themes.json" to "{\"header\":{\"title\":\"Night \\\"Sky\\\"\",\"x\":1}}".toByteArray()))
+        identify(apk)!!.let {
+            assertEquals(ForeignTheme.System.ONEUI, it.system)
+            assertEquals("Night \"Sky\"", it.description.title)
+        }
+        // A library, or a zip that is no theme: nothing.
+        assertNull(identify(file(listOf(LibraryZip.INFO to "{}".toByteArray()))))
+        assertNull(identify(file(listOf("a.txt" to "x".toByteArray()))))
+        // Not a zip at all.
+        assertNull(identify(File.createTempFile("not-zip", ".bin", dir).apply { writeBytes(ByteArray(100) { 1 }) }))
+    }
 }

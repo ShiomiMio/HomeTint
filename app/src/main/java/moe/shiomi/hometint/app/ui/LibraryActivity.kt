@@ -204,14 +204,15 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
         val readable = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use { true } == true }.getOrDefault(false) }
         if (!readable) return@launch unreadable()
         // An icon pack's APK file: made into a library from there (nothing installed).
+        val name = withContext(Dispatchers.IO) { displayName(ctx, uri) }
         val apk = withContext(Dispatchers.IO) {
-            runCatching { ctx.contentResolver.getType(uri) }.getOrNull() == Convert.APK_TYPE || displayName(ctx, uri)?.endsWith(".apk", ignoreCase = true) == true
+            runCatching { ctx.contentResolver.getType(uri) }.getOrNull() == Convert.APK_TYPE || name?.endsWith(".apk", ignoreCase = true) == true
         }
         if (apk) {
             // One UI's theme or icon package: read as a theme (its icons drawn), not as an icon pack.
             val theme = withContext(Dispatchers.IO) { runCatching { moe.shiomi.hometint.app.data.SystemThemes.oneUiApk(ctx.applicationContext, uri) }.getOrNull() }
             if (theme != null) {
-                if (runCatching { ImportPreviewActivity.open(ctx, theme, displayName(ctx, uri)?.substringBeforeLast('.').orEmpty()) }.isFailure) return@launch unreadable()
+                if (runCatching { ImportPreviewActivity.open(ctx, theme, name?.substringBeforeLast('.').orEmpty()) }.isFailure) return@launch unreadable()
                 handled()
                 return@launch
             }
@@ -231,8 +232,7 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             if (r == SnackbarResult.ActionPerformed) bestEffort { ctx.startActivity(SettingsActivity.restore(ctx, uri)) }
             return@launch
         }
-        val name = withContext(Dispatchers.IO) { displayName(ctx, uri) } ?: resources.getString(R.string.libraries)
-        if (runCatching { ImportPreviewActivity.open(ctx, uri, name) }.isFailure) return@launch unreadable()
+        if (runCatching { ImportPreviewActivity.open(ctx, uri, name ?: resources.getString(R.string.libraries)) }.isFailure) return@launch unreadable()
         handled()
     }
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

@@ -9,7 +9,13 @@
   paid theme's encrypted icons are said, not read) and One UI's theme and icon packages are imported as a library, or
   converted into an icon pack APK or a Huawei / Honor theme (Convert asks which).
 - Themes on this device (new page): themes in folders you choose (the system's own download folder offered first), One
-  UI's, and with root (LSPosed edition) the theme in use and those the system comes with; each imported or converted.
+  UI's, and with root (LSPosed edition) the theme in use, those the system comes with and the theme apps' downloads
+  other apps can't read; each imported or converted. Each theme shows its name, author, system and cover; files that
+  are no theme are left out.
+- Huawei / Honor themes: "From an icon pack or theme file" also takes another system's theme and installs it as a new
+  theme.
+- ColorOS/OxygenOS: a system redraw that is a glyph is used before a grey picture of the whole icon found elsewhere,
+  and a picture with transparent corners no longer gives dark corners in its glyph.
 - `hometint-libtools from-theme` reads HyperOS, OriginOS and ColorOS themes too.
 
 ## 1.0.7 (2026-12-18)

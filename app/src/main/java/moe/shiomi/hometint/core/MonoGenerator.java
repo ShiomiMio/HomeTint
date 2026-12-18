@@ -271,12 +271,16 @@ public final class MonoGenerator {
     static int[] pictureAlpha(@NonNull int[] px) {
         int[] hist = new int[256];
         int[] lum = new int[px.length];
+        long total = 0;
         for (int i = 0; i < px.length; i++) {
             lum[i] = Math.round(lum(px[i]) * 255f);
+            // (Transparent parts, such as a rounded picture's corners, are no tone of it.)
+            if ((px[i] >>> 24) < 128) continue;
             hist[lum[i]]++;
+            total++;
         }
         // Otsu: the threshold that best separates the two tones
-        long total = px.length, sumAll = 0;
+        long sumAll = 0;
         for (int v = 0; v < 256; v++) sumAll += (long) v * hist[v];
         long below = 0, sumBelow = 0;
         double best = -1, middle = 127.5;
@@ -302,7 +306,7 @@ public final class MonoGenerator {
         int[] out = new int[px.length];
         for (int i = 0; i < px.length; i++) {
             float s = smoothstep(t - 0.05f, t + 0.05f, lum[i] / 255f);
-            out[i] = Math.round(255f * (inkDark ? 1f - s : s));
+            out[i] = Math.round((px[i] >>> 24) * (inkDark ? 1f - s : s));
         }
         return out;
     }

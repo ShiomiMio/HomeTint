@@ -70,6 +70,11 @@ object ForeignThemes {
         }
     }
 
+    /** Whether [file] is a ColorOS theme that is locked (paid, encrypted): see [ForeignTheme.locked]. */
+    fun locked(file: File): Boolean = runCatching {
+        LibraryZip.open(file).use { z -> ForeignTheme.kindOf(z) == ForeignTheme.Kind.COLOROS && ForeignTheme.locked(z) }
+    }.getOrDefault(false)
+
     private fun label(ctx: Context, apk: File): String = runCatching {
         ctx.packageManager.getPackageArchiveInfo(apk.path, 0)?.applicationInfo?.let { ai ->
             ai.sourceDir = apk.path

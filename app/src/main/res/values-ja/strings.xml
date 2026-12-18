@@ -220,11 +220,12 @@
     <string name="system_themes_applied">使用中のテーマ</string>
     <string name="system_themes_built_in">プリインストールのテーマ</string>
     <string name="system_themes_system_icons">システムアプリのアイコン</string>
+    <string name="system_huawei">Huawei/Honor</string>
     <string name="convert_not_pack">アイコンパックではありません</string>
     <string name="convert_no_icons">この端末のアプリのアイコンがありません</string>
     <string name="convert_too_large">このファイルは大きすぎます</string>
     <string name="new_theme_library">アイコンライブラリから</string>
-    <string name="new_theme_pack">アイコンパックのファイルから</string>
+    <string name="new_theme_pack">アイコンパックまたはテーマのファイルから</string>
     <string name="theme_restore_failed">テーマを元に戻せませんでした</string>
     <string name="pack_file">APK ファイル…</string>
     <string name="pack_file_other">このファイルは別のアイコンパックです</string>
