@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Only the folders a shared library is written to (Libraries.shareFile) and community downloads (Community). -->
+<!-- Only the folders a shared library is written to (Libraries.shareFile), community downloads (Community) and themes
+     read from this phone's folders (SystemThemes). -->
 <paths>
     <cache-path name="shared" path="shared/" />
     <cache-path name="community" path="community/" />
+    <cache-path name="system-themes" path="system-themes/" />
 </paths>

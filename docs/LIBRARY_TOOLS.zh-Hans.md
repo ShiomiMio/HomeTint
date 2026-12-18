@@ -15,7 +15,7 @@
 - [别名：可以用，也可以不用](#别名可以用也可以不用)
 - [unpack：解包](#unpack解包)
 - [system-apps：其他手机上的系统应用](#system-apps其他手机上的系统应用)
-- [from-theme：从华为/荣耀主题开始](#from-theme从华为荣耀主题开始)
+- [from-theme：从主题开始](#from-theme从主题开始)
 - [upgrade：把旧图标库升级到最新](#upgrade把旧图标库升级到最新)
 - [preview：在浏览器中查看所有图标](#preview在浏览器中查看所有图标)
 - [在 CI 中使用](#在-ci-中使用)
@@ -74,7 +74,7 @@ hometint-libtools pack 海盐图标
 | `upgrade <文件夹或 zip>` | 把为旧版 HomeTint 制作的图标库升级到最新 |
 | `preview <文件夹或 zip>` | 生成 HTML 页面，按手机上的效果显示每个图标 |
 | `system-apps [<文件夹或 zip>]` | 列出各类系统应用及其在各品牌上的包名 |
-| `from-theme <主题>` | 把华为/荣耀主题转换成图标库 |
+| `from-theme <主题>` | 把主题（华为/荣耀、HyperOS、OriginOS、ColorOS）转换成图标库 |
 | `help <命令>` | 查看某个命令的全部选项 |
 
 `check` 和 `pack` 可以处理文件夹或 zip，包括别人发布的图标库和 HomeTint 导出的图标库。
@@ -284,13 +284,15 @@ OxygenOS、One UI、OriginOS、MIUI/HyperOS（部分类别）、AOSP 和 Pixel �
 
 Android 的联系人包名（`com.android.contacts`）不会列出：在很多手机上它同时也是电话应用。
 
-## from-theme：从华为/荣耀主题开始
+## from-theme：从主题开始
 
 ```
 hometint-libtools from-theme Crown.hwt -o Crown.zip
 ```
 
-按 HomeTint「导入」的方式把 `.hwt` 或 `.hnt` 主题转换成图标库：每个图标作为彩色图标（含分层），时钟，日历背景及其
+按 HomeTint「导入」的方式把主题转换成图标库。华为/荣耀主题（`.hwt`、`.hnt`）直接读取；HyperOS / MIUI（`.mtz`）、
+OriginOS（`.itz`）和 ColorOS / OxygenOS 主题会像应用中一样先改写为华为主题（ColorOS 付费主题的图标已加密，无法读取）。
+One UI 的主题包只能在应用中读取，因为其图标是 Android 资源。图标库包含：每个图标作为彩色图标（含分层），时钟，日历背景及其
 文字颜色，天气图标的各张图片，以及主题中没有图标的应用的样式。图标保留主题中的包名；之后可用
 `system-apps --copy` 补上其他手机的包名。以 Activity 类名命名的图标，主题中有其所在包的图标时作为入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），“电话”的图标（`…DialtactsActivity`）作为 Android 联系人（`com.android.contacts`）的入口保留；

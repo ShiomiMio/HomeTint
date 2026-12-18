@@ -5,6 +5,12 @@
 - ColorOS/OxygenOS: a system redraw that is a grey picture of the whole icon (Kindle's) is turned into a glyph:
   the tone that covers less of the picture (Kindle's reader and the ground). 1.0.7 left such apps without a system
   redraw.
+- Other systems' themes, on every phone: HyperOS / MIUI (.mtz), OriginOS (.itz), ColorOS / OxygenOS (free themes; a
+  paid theme's encrypted icons are said, not read) and One UI's theme and icon packages are imported as a library, or
+  converted into an icon pack APK or a Huawei / Honor theme (Convert asks which).
+- Themes on this device (new page): themes in folders you choose (the system's own download folder offered first), One
+  UI's, and with root (LSPosed edition) the theme in use and those the system comes with; each imported or converted.
+- `hometint-libtools from-theme` reads HyperOS, OriginOS and ColorOS themes too.
 
 ## 1.0.7 (2026-12-18)
 

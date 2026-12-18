@@ -51,6 +51,13 @@ the rest of the theme unchanged. An icon pack's APK file converts to a theme, an
 installing either. The themes page shows on EMUI, HarmonyOS and MagicOS, and elsewhere once switched on in Settings
 (not yet tested on a Huawei or Honor phone).
 
+Other systems' themes are read the same way, on every phone: HyperOS / MIUI (.mtz), OriginOS (.itz), ColorOS /
+OxygenOS (free themes; a paid theme's icons are encrypted) and One UI's theme and icon packages. Each can be imported
+as a library or converted into an icon pack APK or a Huawei / Honor theme. "Themes on this device" lists the themes in
+folders you choose (the system's own download folder first), One UI's, and with root (LSPosed edition) the theme in
+use and those the system comes with. HomeTint writes no theme of these systems: their theme apps take only their own
+store's or signed files, so an icon pack is the way to bring icons there.
+
 To make your own, pick icons app by app from the ones your apps show now, or follow
 [Creating icon libraries](docs/CREATING_LIBRARIES.md). [`hometint-libtools`](docs/LIBRARY_TOOLS.md) checks a
 library and packs it as small as possible.

@@ -697,6 +697,36 @@ class LibtoolsTest {
     }
 
     @Test
+    fun fromThemeReadsOtherSystemsThemes() {
+        // HyperOS: icons a zip of drawables; OriginOS: an icons folder with its description.
+        val icons = ByteArrayOutputStream().also { b ->
+            ZipOutputStream(b).use { z ->
+                z.putNextEntry(ZipEntry("res/drawable-xxhdpi/com.example.app.png")); z.write(opaque()); z.closeEntry()
+            }
+        }.toByteArray()
+        val mtz = File(tmp.root, "m.mtz")
+        ZipOutputStream(mtz.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("description.xml")); z.write("<theme><title>M</title><author>A</author><version>1.0</version></theme>".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("icons")); z.write(icons); z.closeEntry()
+        }
+        val out = File(tmp.root, "m.zip")
+        assertEquals(0, cli(ByteArrayOutputStream(), "from-theme", mtz.path, "-o", out.path))
+        assertEquals(0, Check(Library.open(out)).run().errors)
+        assertTrue(names(out).any { it.endsWith("com.example.app/icon.png") })
+        val itz = File(tmp.root, "v.itz")
+        ZipOutputStream(itz.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("description.xml")); z.write("<theme><title>V</title></theme>".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("icons/com.example.other.png")); z.write(opaque()); z.closeEntry()
+            z.putNextEntry(ZipEntry("launcher/icon_mask.png")); z.write(shape()); z.closeEntry()
+        }
+        val out2 = File(tmp.root, "v.zip")
+        assertEquals(0, cli(ByteArrayOutputStream(), "from-theme", itz.path, "-o", out2.path))
+        assertTrue(names(out2).any { it.endsWith("com.example.other/icon.png") })
+        // No temporary files left beside it.
+        assertTrue(tmp.root.listFiles()!!.none { it.name.startsWith("hometint-theme") })
+    }
+
+    @Test
     fun upgradeRaisesTheVersionsLastNumber() {
         assertEquals("1.3", Upgrade.bump("1.2"))
         assertEquals("2.0.10", Upgrade.bump("2.0.9"))

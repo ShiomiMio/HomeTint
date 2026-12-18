@@ -19,6 +19,7 @@ sealed interface Dest {
     data object Libraries : Dest { override val key = "libraries" }
     data object IconPacks : Dest { override val key = "icon_packs" }
     data object Themes : Dest { override val key = "themes" }
+    data object SystemThemes : Dest { override val key = "system_themes" }
     data object Community : Dest { override val key = "community" }
     data object Settings : Dest { override val key = "settings" }
     data object About : Dest { override val key = "about" }
@@ -31,6 +32,7 @@ sealed interface Dest {
         Libraries -> Intent(ctx, LibraryActivity::class.java)
         IconPacks -> Intent(ctx, IconPacksActivity::class.java)
         Themes -> Intent(ctx, ThemesActivity::class.java)
+        SystemThemes -> Intent(ctx, SystemThemesActivity::class.java)
         Community -> Intent(ctx, CommunityActivity::class.java)
         Settings -> Intent(ctx, SettingsActivity::class.java)
         About -> Intent(ctx, AboutActivity::class.java)

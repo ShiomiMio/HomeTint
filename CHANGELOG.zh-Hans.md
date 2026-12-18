@@ -3,6 +3,9 @@
 ## 1.0.8（未发布）
 
 - ColorOS/OxygenOS：整张图标的灰度图形式的系统重绘（例如 Kindle）会转成单色图形，取图中面积较小的色调（Kindle 是读书的人和地面）。1.0.7 中这类应用没有系统重绘。
+- 其他系统的主题，任何手机均可：HyperOS / MIUI（.mtz）、OriginOS（.itz）、ColorOS / OxygenOS（免费主题；付费主题的图标已加密，会提示而不读取）以及 One UI 的主题包和图标包，可导入为图标库，或转换为图标包 APK 或华为/荣耀主题（转换时选择）。
+- 新增「本机主题」页面：列出你选择的文件夹中的主题（优先打开系统自己的下载文件夹）、One UI 中的主题，以及（LSPosed 版，需 root）正在使用的主题和系统内置主题，均可导入或转换。
+- `hometint-libtools from-theme` 也能读取 HyperOS、OriginOS 和 ColorOS 主题。
 
 ## 1.0.7 (2026-12-18)
 

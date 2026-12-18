@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+package moe.shiomi.hometint.format
+
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/**
+ * Other systems' theme files, read for their app icons and rewritten in a Huawei theme's layout ([toHwt]), which
+ * [HwtTheme.toLibrary] then reads as any Huawei theme: so a library, an icon pack and a Huawei / Honor theme can be made
+ * of them. Only pictures and the description are read: nothing a theme declares is followed, nested zips are copied
+ * out with the same limits as the theme itself, and names that are not a package or class name are skipped.
+ *
+ * - HyperOS / MIUI (".mtz"): "description.xml" and an "icons" zip of "res/drawable[-sw720dp][-<density>]/<name>.png",
+ *   the name a package, an activity's class name, or "<package>#<class>" (miui.content.res.ThemeResourcesSystem,
+ *   IconCustomizer); "icon_mask.png", "icon_background.png", "icon_border.png" beside them; a "dynamicicons" zip of
+ *   calendars', clocks' and weather icons ("layer_animating_icons/<package>/<layer>/{fancy,quiet}/…").
+ * - OriginOS (".itz"): "description.xml" (vivo's, root element "theme") and "icons/<package or class>.png", or the
+ *   same in "themeicon/icons.zip"; the look for other apps in "launcher/" ("icon_mask.png", "icon_bg.png",
+ *   "icon_border.png").
+ * - ColorOS / OxygenOS (the theme store's ".ctd", or a theme's folder): "themeInfo.xml" (title, author, version) and
+ *   an icons module, a zip in "resources/" or the folder itself: "allApps.xml" ("<icon name=… package=…/>", one picture
+ *   for one or more packages) and the pictures in "res/drawable-xxhdpi/" (com.heytap.themestore's IconImporter).
+ *   A paid theme's modules are encrypted: none of them is a zip, and the theme has no icons that can be read.
+ */
+object ForeignTheme {
+    enum class Kind { HYPEROS, ORIGINOS, COLOROS }
+
+    /** A theme with no icons that can be read; [locked]: its modules are encrypted (a paid ColorOS theme). */
+    class EmptyException(val locked: Boolean = false) : java.io.IOException(if (locked) "encrypted" else "no icons")
+
+    /** What kind of theme [zip] is; null for a Huawei / Honor theme, a library and anything else. */
+    fun kindOf(zip: ZipFile): Kind? {
+        var description: ZipEntry? = null
+        var iconsZip = false
+        var iconsFolder = false
+        var vivo = false
+        var vivoMask = false
+        var oppo = false
+        for ((i, e) in zip.entries().asSequence().withIndex()) {
+            if (i >= LibraryZip.MAX_ENTRIES) return null
+            val name = e.name.replace('\\', '/')
+            val file = name.substringAfterLast('/')
+            if (file == LibraryZip.INFO) return null
+            if (file == COLOROS_INFO || file == COLOROS_ICONS || name.startsWith("resources/") && !e.isDirectory) oppo = true
+            when {
+                name == HwtTheme.DESCRIPTION && !e.isDirectory -> description = e
+                name == HwtTheme.ICONS && !e.isDirectory -> iconsZip = true
+                name.startsWith("icons/") -> iconsFolder = true
+                name == "themeicon/icons.zip" || name.startsWith("launcher/icon_") -> vivo = true
+            }
+            if (name == "launcher/icon_mask.png") vivoMask = true
+        }
+        // A theme as a system keeps it in use (no description): told by what it has.
+        val d = description?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_DESCRIPTION) } }
+            ?: return when {
+                oppo -> Kind.COLOROS
+                iconsZip -> Kind.HYPEROS
+                iconsFolder && vivoMask -> Kind.ORIGINOS
+                else -> null
+            }
+        val text = HwtTheme.decode(d)
+        if (text.contains("<HwTheme")) return null
+        if (!text.contains("<theme")) return null
+        return when {
+            iconsZip -> Kind.HYPEROS
+            iconsFolder || vivo -> Kind.ORIGINOS
+            else -> null
+        }
+    }
+
+    /** What [zip], a theme of [kind], says about itself (read without its icons). */
+    fun describe(zip: ZipFile, kind: Kind): HwtTheme.Description {
+        fun read(name: String) = zip.entries().asSequence().firstOrNull { !it.isDirectory && it.name.replace('\\', '/').let { n -> n == name || n.endsWith("/$name") } }
+            ?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_DESCRIPTION) } }
+        return when (kind) {
+            Kind.COLOROS -> read(COLOROS_INFO)?.let(::colorOsDescription)
+            else -> zip.getEntry(HwtTheme.DESCRIPTION)?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_DESCRIPTION) } }?.let(::description)
+        } ?: HwtTheme.Description()
+    }
+
+    /** What a theme says about itself, as a Huawei theme's description has it. */
+    fun description(bytes: ByteArray): HwtTheme.Description {
+        val text = HwtTheme.decode(bytes)
+        fun clean(s: String?, max: Int, multiline: Boolean = false) = s?.let { Safe.text(HwtTheme.unescape(it), max, multiline) }.orEmpty()
+        fun localized(group: String, tag: String, max: Int, multiline: Boolean = false): Pair<String, String> {
+            val block = HwtTheme.element(text, group) ?: return "" to ""
+            val all = Regex("<$tag(\\s[^>]*)?>").findAll(block).mapNotNull { m ->
+                val locale = Regex("locale\\s*=\\s*[\"']([A-Za-z_-]{1,12})[\"']").find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
+                val end = block.indexOf("</$tag", m.range.last + 1).takeIf { it >= 0 } ?: return@mapNotNull null
+                locale.lowercase().replace('-', '_') to clean(block.substring(m.range.last + 1, end), max, multiline)
+            }.filter { it.second.isNotEmpty() }.toList()
+            val cn = all.firstOrNull { it.first == "zh_cn" }?.second ?: all.firstOrNull { it.first.startsWith("zh") }?.second.orEmpty()
+            val en = all.firstOrNull { it.first.startsWith("en") }?.second ?: all.firstOrNull { !it.first.startsWith("zh") }?.second.orEmpty()
+            return en to cn
+        }
+        val (title, titleCn) = localized("titles", "title", Limits.NAME_MAX)
+        val (author, authorCn) = localized("authors", "author", Limits.AUTHOR_MAX)
+        val (designer, designerCn) = localized("designers", "designer", Limits.AUTHOR_MAX)
+        val (brief, briefCn) = localized("descriptions", "description", Limits.DESCRIPTION_MAX, multiline = true)
+        val plainTitle = clean(HwtTheme.element(text, "title"), Limits.NAME_MAX)
+        return HwtTheme.Description(
+            title = title.ifEmpty { plainTitle.takeIf { titleCn.isEmpty() }.orEmpty() },
+            titleCn = titleCn,
+            author = author.ifEmpty { authorCn }.ifEmpty { clean(HwtTheme.element(text, "author"), Limits.AUTHOR_MAX) },
+            designer = designer.ifEmpty { designerCn }.ifEmpty { clean(HwtTheme.element(text, "designer"), Limits.AUTHOR_MAX) },
+            version = clean(HwtTheme.element(text, "version"), Limits.VERSION_MAX),
+            brief = briefCn.ifEmpty { brief }.ifEmpty { clean(HwtTheme.element(text, "description"), Limits.DESCRIPTION_MAX, true) },
+        )
+    }
+
+    /**
+     * Theme [zip] of [kind] written to [out] as a Huawei theme: its description, and an icons module with each app's
+     * icon ("<package or class>.png", the largest a HyperOS theme has), its look for other apps (icon_mask.png,
+     * icon_background.png, icon_border.png) and calendars' backgrounds ("dynamic_icons/<package>/calendar_background.png").
+     * Nested zips are copied into [temp] (deleted again), all of it counted against [budget] bytes
+     * ([HwtTheme.TooLargeException] past it). Returns the icons written; [EmptyException] when there are none.
+     */
+    fun toHwt(zip: ZipFile, kind: Kind, out: OutputStream, budget: Long, temp: File): Int {
+        val reader = Reader(budget, temp)
+        try {
+            val icons = LinkedHashMap<String, Source>()
+            val fallback = LinkedHashMap<String, Source>()
+            val dynamic = LinkedHashMap<String, Source>()
+            val outer = Tree.of(zip, reader)
+            var description = outer.read(HwtTheme.DESCRIPTION, MAX_DESCRIPTION)?.let(::description) ?: HwtTheme.Description()
+            var locked = false
+            when (kind) {
+                Kind.HYPEROS -> hyperOs(outer, icons, fallback, dynamic)
+                Kind.ORIGINOS -> originOs(outer, icons, fallback)
+                Kind.COLOROS -> colorOs(outer, icons) { locked = true }?.let { description = it }
+            }
+            if (icons.isEmpty()) throw EmptyException(locked)
+            write(out, description, icons, fallback, dynamic)
+            return icons.size
+        } finally {
+            reader.close()
+        }
+    }
+
+    private const val MAX_DESCRIPTION = 64 shl 10
+
+    // ---- HyperOS ---------------------------------------------------------------------------------------------------
+
+    private val DRAWABLE = Regex("^res/drawable(-sw\\d{1,4}dp)?(?:-(xxxhdpi|xxhdpi|xhdpi|hdpi|mdpi|ldpi|tvdpi|nodpi|anydpi|\\d{2,4}dpi))?(?:-v\\d{1,2})?/([^/]+)$")
+
+    private fun density(q: String?): Int = when (q) {
+        null, "", "nodpi", "anydpi" -> 0
+        "xxxhdpi" -> 640
+        "xxhdpi" -> 480
+        "xhdpi" -> 320
+        "hdpi" -> 240
+        "tvdpi" -> 213
+        "mdpi" -> 160
+        "ldpi" -> 120
+        else -> q.removeSuffix("dpi").toIntOrNull() ?: 0
+    }
+
+    /**
+     * HyperOS's own names for apps that are another app's on HyperOS (IconCustomizer.sIconMapping: the launcher reads
+     * the second name's icon for the first app): an icon under the second name only is also the first app's.
+     */
+    internal val HYPEROS_ALIASES = listOf(
+        "com.android.contacts.activities.TwelveKeyDialer" to "com.android.contacts.TwelveKeyDialer",
+        "com.miui.weather2" to "com.miui.weather",
+        "com.miui.gallery" to "com.android.gallery",
+        "com.android.gallery3d" to "com.cooliris.media",
+        "com.xiaomi.market" to "com.miui.supermarket",
+        "com.wali.miui.networkassistant" to "com.android.monitor",
+        "com.xiaomi.scanner" to "com.miui.barcodescanner",
+        "com.miui.calculator" to "com.android.calculator2",
+        "com.xiaomi.misettings" to "com.android.settings",
+        "com.miui.themestore" to "com.android.thememanager",
+        "com.miui.securitymanager" to "com.miui.securitycenter",
+    )
+
+    private val CALENDARS = setOf("com.android.calendar", "com.xiaomi.calendar", "com.miui.calendar")
+
+    private fun hyperOs(outer: Tree, icons: MutableMap<String, Source>, fallback: MutableMap<String, Source>,
+                        dynamic: MutableMap<String, Source>) {
+        val inner = outer.nested(HwtTheme.ICONS) ?: return
+        // The largest picture of each name (a phone's own screen width first: no "-sw720dp").
+        class Best(val src: Source, val rank: Int)
+        val best = LinkedHashMap<String, Best>()
+        for (name in inner.names) {
+            if (name.startsWith("nightmode/")) continue
+            val m = DRAWABLE.find(name)
+            val file = m?.groupValues?.get(3) ?: name.takeIf { '/' !in it } ?: continue
+            val rank = density(m?.groupValues?.get(2)) * 2 + if (m?.groupValues?.get(1).isNullOrEmpty()) 1 else 0
+            val stem = picture(file) ?: continue
+            val key = when (stem.lowercase()) {
+                "icon_mask", "icon_background", "icon_border" -> "#" + stem.lowercase()
+                else -> {
+                    // "<package>#<class>": the class's icon (a class starting with "." is the package's).
+                    val pkg = stem.substringBefore('#')
+                    val cls = stem.substringAfter('#', "").let { if (it.startsWith(".")) pkg + it else it }
+                    (cls.ifEmpty { pkg }).takeIf { HwtTheme.stemOf("$it.png") != null } ?: continue
+                }
+            }
+            val had = best[key]
+            if (had == null || rank > had.rank) best[key] = Best(Source(inner, name), rank)
+        }
+        for ((key, b) in best) {
+            if (key.startsWith("#")) fallback[key.substring(1)] = b.src else icons[key] = b.src
+        }
+        for ((app, named) in HYPEROS_ALIASES) {
+            if (app !in icons) icons[named]?.let { icons[app] = it }
+        }
+        // Calendars' backgrounds and still pictures of other dynamic icons (clocks, weather) an app has no icon for.
+        val dyn = outer.nested("dynamicicons") ?: return
+        val quiet = LinkedHashMap<String, Pair<Int, String>>()
+        for (name in dyn.names) {
+            val parts = name.split('/')
+            val pkg = parts.getOrNull(1)?.takeIf { Safe.PACKAGE.matches(it) } ?: continue
+            when {
+                parts.size == 5 && parts[0] == "layer_animating_icons" && parts[3] == "fancy" && parts[4] == "bg.png" && pkg in CALENDARS && parts[2] == "0" ->
+                    dynamic.putIfAbsent("$pkg/calendar_background", Source(dyn, name))
+                parts.size == 5 && parts[0] == "layer_animating_icons" && parts[3] == "quiet" && parts[4] == "quietImage.png" -> {
+                    val layer = parts[2].toIntOrNull() ?: continue
+                    if (quiet[pkg].let { it == null || layer < it.first }) quiet[pkg] = layer to name
+                }
+                parts.size == 4 && (parts[0] == "animating_icons" || parts[0] == "fancy_icons") && parts[3] == "quietImage.png" ->
+                    quiet.putIfAbsent(pkg, Int.MAX_VALUE to name)
+            }
+        }
+        for ((pkg, q) in quiet) if (pkg !in icons && pkg !in CALENDARS) icons[pkg] = Source(dyn, q.second)
+    }
+
+    // ---- OriginOS --------------------------------------------------------------------------------------------------
+
+    /** Widget variants beside an app's icon ("<name>_1x1.png", "_special_1x1", "_single_2x2"). */
+    private val VIVO_VARIANT = Regex("_(?:special_|single_)?\\d+x\\d+$")
+
+    private fun originOs(outer: Tree, icons: MutableMap<String, Source>, fallback: MutableMap<String, Source>) {
+        fun take(tree: Tree, prefix: String) {
+            for (name in tree.names) {
+                if (!name.startsWith(prefix)) continue
+                val file = name.removePrefix(prefix)
+                val stem = picture(file) ?: continue
+                if ('/' in stem || VIVO_VARIANT.containsMatchIn(stem)) continue
+                if (HwtTheme.stemOf("$stem.png") == null) continue
+                icons.putIfAbsent(stem, Source(tree, name))
+            }
+        }
+        take(outer, "icons/")
+        outer.nested("themeicon/icons.zip")?.let { z ->
+            take(z, "icons/")
+            take(z, "")
+        }
+        for ((file, as_) in listOf("icon_mask" to "icon_mask", "icon_bg" to "icon_background", "icon_border" to "icon_border", "icon_cover" to "icon_border")) {
+            val name = outer.names.firstOrNull { it == "launcher/$file.png" || it == "launcher/$file.webp" } ?: continue
+            fallback.putIfAbsent(as_, Source(outer, name))
+        }
+    }
+
+    // ---- ColorOS ---------------------------------------------------------------------------------------------------
+
+    private const val COLOROS_INFO = "themeInfo.xml"
+    private const val COLOROS_ICONS = "allApps.xml"
+    private val COLOROS_DENSITIES = listOf("xxhdpi", "xxxhdpi", "xhdpi", "hdpi", "mdpi")
+
+    /** ColorOS's theme description (themeInfo.xml: OppoSmartPhoneThemeInfo). */
+    internal fun colorOsDescription(bytes: ByteArray): HwtTheme.Description {
+        val text = HwtTheme.decode(bytes)
+        fun f(tag: String, max: Int, multiline: Boolean = false) = HwtTheme.element(text, tag)?.let { Safe.text(HwtTheme.unescape(it), max, multiline) }.orEmpty()
+        val title = f("Summary", Limits.NAME_MAX).ifEmpty { f("Title", Limits.NAME_MAX) }
+        val chinese = title.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
+        return HwtTheme.Description(
+            title = if (chinese) "" else title,
+            titleCn = if (chinese) title else "",
+            author = f("Author", Limits.AUTHOR_MAX),
+            version = f("VersionName", Limits.VERSION_MAX),
+            brief = f("Description", Limits.DESCRIPTION_MAX, multiline = true).takeIf { it != title }.orEmpty(),
+        )
+    }
+
+    /** The icons of a ColorOS theme ([outer] or a module in its "resources/"); its description, when it has one. */
+    private fun colorOs(outer: Tree, icons: MutableMap<String, Source>, locked: () -> Unit): HwtTheme.Description? {
+        fun take(tree: Tree): Boolean {
+            val list = tree.names.filter { it == COLOROS_ICONS || it.endsWith("/$COLOROS_ICONS") }.minByOrNull { it.length } ?: return false
+            val base = list.removeSuffix(COLOROS_ICONS)
+            val xml = tree.read(list, MAX_DESCRIPTION * 4)?.let(HwtTheme::decode) ?: return false
+            val before = icons.size
+            for (m in Regex("<icon\\s([^>]*)/?>").findAll(xml)) {
+                val attrs = m.groupValues[1]
+                fun attr(n: String) = Regex("\\b$n\\s*=\\s*[\"']([^\"']{1,200})[\"']").find(attrs)?.groupValues?.get(1)
+                val file = attr("name")?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+")) } ?: continue
+                val pkg = attr("package")?.takeIf { Safe.PACKAGE.matches(it) } ?: continue
+                val path = COLOROS_DENSITIES.map { base + "res/drawable-$it/" + file }.firstOrNull { it in tree.names } ?: continue
+                icons.putIfAbsent(pkg, Source(tree, path))
+            }
+            return icons.size > before
+        }
+        if (!take(outer)) {
+            var modules = 0
+            var zips = 0
+            for (name in outer.names) {
+                if (!name.startsWith("resources/")) continue
+                modules++
+                val module = outer.nested(name) ?: continue
+                zips++
+                if (take(module)) break
+            }
+            // (Modules none of which is a zip: encrypted, AES with a key the store gets for the buyer.)
+            if (modules > 0 && zips == 0) locked()
+        }
+        return outer.names.firstOrNull { it == COLOROS_INFO || it.endsWith("/$COLOROS_INFO") }?.let { outer.read(it, MAX_DESCRIPTION) }?.let(::colorOsDescription)
+    }
+
+    // ---- reading ---------------------------------------------------------------------------------------------------
+
+    /** "name.png" / "name.webp" -> "name"; null for other files. */
+    private fun picture(file: String): String? {
+        val lower = file.lowercase()
+        return when {
+            lower.endsWith(".png") -> file.dropLast(4)
+            lower.endsWith(".webp") -> file.dropLast(5)
+            else -> null
+        }?.takeIf { it.isNotEmpty() }
+    }
+
+    /** A picture in a [Tree]. */
+    class Source internal constructor(internal val tree: Tree, internal val name: String)
+
+    /** Counts what is read against the budget and holds nested zips' copies. */
+    internal class Reader(private val budget: Long, private val temp: File) : AutoCloseable {
+        private var read = 0L
+        private val opened = ArrayList<Pair<ZipFile, File>>()
+
+        fun count(n: Long) {
+            read += n
+            if (read > budget) throw HwtTheme.TooLargeException()
+        }
+
+        /** [input] (a nested zip) copied into a file of its own and opened; null when it isn't a zip. */
+        fun nested(input: InputStream): ZipFile? {
+            val f = File.createTempFile("theme", ".zip", temp.apply { mkdirs() })
+            try {
+                f.outputStream().use { o ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        count(n.toLong())
+                        o.write(buf, 0, n)
+                    }
+                }
+                val z = try {
+                    LibraryZip.open(f)
+                } catch (_: ZipException) {
+                    f.delete()
+                    return null
+                }
+                opened += z to f
+                return z
+            } catch (t: Throwable) {
+                f.delete()
+                throw t
+            }
+        }
+
+        override fun close() {
+            for ((z, f) in opened) {
+                bestEffort { z.close() }
+                f.delete()
+            }
+            opened.clear()
+        }
+    }
+
+    /** The files of a zip, by their names ("/" between parts); entries leaving the zip refuse it all. */
+    internal class Tree private constructor(private val zip: ZipFile, private val reader: Reader) {
+        val names: List<String>
+        private val entries = HashMap<String, ZipEntry>()
+
+        init {
+            for ((i, e) in zip.entries().asSequence().withIndex()) {
+                if (i >= LibraryZip.MAX_ENTRIES) throw HwtTheme.TooLargeException()
+                if (Safe.escapes(e.name)) throw Safe.UnsafeZipException()
+                if (e.isDirectory) continue
+                entries.putIfAbsent(e.name.replace('\\', '/'), e)
+            }
+            names = entries.keys.sorted()
+        }
+
+        /** File [name], at most [max] bytes (null when larger, missing or unreadable). */
+        fun read(name: String, max: Int = LibraryZip.MAX_ENTRY_BYTES): ByteArray? {
+            val e = entries[name] ?: return null
+            if (e.size > max) return null
+            val bytes = zip.getInputStream(e).use { LibraryZip.readLimited(it, max) } ?: return null
+            reader.count(bytes.size.toLong())
+            return bytes
+        }
+
+        /** Nested zip [name] as a tree of its own; null when there is none. */
+        fun nested(name: String): Tree? {
+            val e = entries[name] ?: return null
+            val z = zip.getInputStream(e).use { reader.nested(it) } ?: return null
+            return Tree(z, reader)
+        }
+
+        companion object {
+            fun of(zip: ZipFile, reader: Reader) = Tree(zip, reader)
+        }
+    }
+
+    // ---- writing ---------------------------------------------------------------------------------------------------
+
+    private fun write(out: OutputStream, d: HwtTheme.Description, icons: Map<String, Source>, fallback: Map<String, Source>,
+                      dynamic: Map<String, Source>) {
+        val module = java.io.ByteArrayOutputStream()
+        // (The module is built in memory one picture at a time: at most the budget, which the pictures were read within.)
+        ZipOutputStream(module).use { z ->
+            for ((stem, src) in icons) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem.png", it) }
+            for ((name, src) in fallback) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$name.png", it) }
+            for ((name, src) in dynamic) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "dynamic_icons/$name.png", it) }
+        }
+        ZipOutputStream(out).use { z ->
+            put(z, HwtTheme.DESCRIPTION, descriptionXml(d).toByteArray(Charsets.UTF_8))
+            put(z, HwtTheme.ICONS, module.toByteArray())
+        }
+    }
+
+    /**
+     * A Huawei theme of [d] and [files] (names in its icons module, as [toHwt] writes them: "<package or class>.png",
+     * "icon_mask.png"…, each a picture) on [out]: for themes read elsewhere (One UI's, whose pictures are resources).
+     */
+    fun writeHwt(out: OutputStream, d: HwtTheme.Description, files: Iterable<Pair<String, ByteArray>>) {
+        val module = java.io.ByteArrayOutputStream()
+        ZipOutputStream(module).use { z ->
+            val seen = HashSet<String>()
+            for ((name, bytes) in files) if (seen.add(name)) put(z, name, bytes)
+        }
+        ZipOutputStream(out).use { z ->
+            put(z, HwtTheme.DESCRIPTION, descriptionXml(d).toByteArray(Charsets.UTF_8))
+            put(z, HwtTheme.ICONS, module.toByteArray())
+        }
+    }
+
+    private fun descriptionXml(d: HwtTheme.Description): String {
+        fun x(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        return buildString {
+            append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<HwTheme>\n")
+            append("  <title>").append(x(d.title)).append("</title>\n")
+            append("  <title-cn>").append(x(d.titleCn)).append("</title-cn>\n")
+            append("  <author>").append(x(d.author)).append("</author>\n")
+            append("  <designer>").append(x(d.designer)).append("</designer>\n")
+            append("  <version>").append(x(d.version)).append("</version>\n")
+            if (d.brief.isNotEmpty()) append("  <briefinfo>").append(x(d.brief)).append("</briefinfo>\n")
+            append("</HwTheme>\n")
+        }
+    }
+
+    private fun put(z: ZipOutputStream, name: String, bytes: ByteArray) {
+        z.putNextEntry(ZipEntry(name).apply {
+            method = ZipEntry.STORED
+            size = bytes.size.toLong()
+            compressedSize = bytes.size.toLong()
+            crc = CRC32().apply { update(bytes) }.value
+        })
+        z.write(bytes)
+        z.closeEntry()
+    }
+}

@@ -15,7 +15,7 @@
 - [別名：可以用，也可以不用](#別名可以用也可以不用)
 - [unpack：解包](#unpack解包)
 - [system-apps：其他手機上的系統應用程式](#system-apps其他手機上的系統應用程式)
-- [from-theme：從華為/榮耀主題開始](#from-theme從華為榮耀主題開始)
+- [from-theme：從主題開始](#from-theme從主題開始)
 - [upgrade：把舊圖示庫升級到最新](#upgrade把舊圖示庫升級到最新)
 - [preview：在瀏覽器中查看所有圖示](#preview在瀏覽器中查看所有圖示)
 - [在 CI 中使用](#在-ci-中使用)
@@ -74,7 +74,7 @@ hometint-libtools pack 海鹽圖示
 | `upgrade <資料夾或 zip>` | 把為舊版 HomeTint 製作的圖示庫升級到最新 |
 | `preview <資料夾或 zip>` | 產生 HTML 頁面，依手機上的效果顯示每個圖示 |
 | `system-apps [<資料夾或 zip>]` | 列出各類系統應用程式及其在各品牌上的套件名稱 |
-| `from-theme <主題>` | 把華為/榮耀主題轉換成圖示庫 |
+| `from-theme <主題>` | 把主題（華為/榮耀、HyperOS、OriginOS、ColorOS）轉換成圖示庫 |
 | `help <命令>` | 查看某個指令的所有選項 |
 
 `check` 和 `pack` 可以處理資料夾或 zip，包括別人發布的圖示庫和 HomeTint 匯出的圖示庫。
@@ -284,13 +284,15 @@ OxygenOS、One UI、OriginOS、MIUI/HyperOS（部分類別）、AOSP 和 Pixel �
 
 Android 的聯絡人套件名稱（`com.android.contacts`）不會列出：在很多手機上它同時也是電話應用程式。
 
-## from-theme：從華為/榮耀主題開始
+## from-theme：從主題開始
 
 ```
 hometint-libtools from-theme Crown.hwt -o Crown.zip
 ```
 
-按 HomeTint「匯入」的方式把 `.hwt` 或 `.hnt` 主題轉換成圖示庫：每個圖示作為彩色圖示（含分層），時鐘，日曆背景及其
+按 HomeTint「匯入」的方式把主題轉換成圖示庫。華為/榮耀主題（`.hwt`、`.hnt`）直接讀取；HyperOS / MIUI（`.mtz`）、
+OriginOS（`.itz`）和 ColorOS / OxygenOS 主題會像應用程式中一樣先改寫為華為主題（ColorOS 付費主題的圖示已加密，無法讀取）。
+One UI 的主題包只能在應用程式中讀取，因為其圖示是 Android 資源。圖示庫包含：每個圖示作為彩色圖示（含分層），時鐘，日曆背景及其
 文字顏色，天氣圖示的各張圖片，以及主題中沒有圖示的應用程式的樣式。圖示保留主題中的套件名稱；之後可用
 `system-apps --copy` 補上其他手機的套件名稱。以 Activity 類別名稱命名的圖示，主題中有它所屬套件的圖示時作為入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），「電話」圖示（`…DialtactsActivity`）作為 Android 聯絡人（`com.android.contacts`）的入口保留；

@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package moe.shiomi.hometint.app.ui
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.app.data.Convert
+import moe.shiomi.hometint.app.data.Libraries
+import moe.shiomi.hometint.app.data.SystemThemes
+import moe.shiomi.hometint.app.data.UiTasks
+
+/**
+ * Themes already on this phone (app/data/SystemThemes.kt), of every system HomeTint reads: in folders chosen here (the
+ * system's own download folder offered first), One UI's own, and with root (the LSPosed edition) the theme in use and
+ * those the system comes with. Each is imported as a library or converted (into an icon pack or a Huawei / Honor
+ * theme), as a picked file is; nothing of the system's is changed.
+ */
+class SystemThemesActivity : ComposeActivity() {
+    override val dest get() = Dest.SystemThemes
+
+    @Composable
+    override fun Content() = SystemThemesScreen(ActivityNav(this))
+}
+
+@Composable
+internal fun SystemThemesScreen(nav: Nav) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext
+    val tick = SystemThemes.tick.intValue
+    val resumed = LocalResumeCount.current
+    val snackbar = remember { SnackbarHostState() }
+    val held = heldKey("system_themes")
+    HeldMessages(held, snackbar)
+    fun say(text: Int) = UiTasks.say(held, UiTasks.Message({ it.getString(text) }, dismissible = true))
+    // (Its picker unused: a theme here is handed to it by [Convert.pick]; it asks where the result goes and says how it went.)
+    rememberConverter(held)
+
+    val groups by produceState<List<SystemThemes.Group>?>(null, tick, resumed) {
+        value = withContext(Dispatchers.IO) { runCatching { SystemThemes.list(app) }.getOrDefault(emptyList()) }
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) SystemThemes.addFolder(app, tree)
+    }
+    fun addFolder() {
+        if (runCatching { pickFolder.launch(SystemThemes.initialUri()) }.isFailure) say(R.string.file_unreadable)
+    }
+    // The theme being read (copied with root, or Theme Park's icons drawn): its key, while it is.
+    var opening by remember { mutableStateOf<String?>(null) }
+    fun open(f: SystemThemes.Found, then: (Uri) -> Unit) {
+        if (opening != null) return
+        opening = f.key
+        UiTasks.scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { SystemThemes.open(app, f) } }
+            opening = null
+            val uri = r.getOrNull()
+            when {
+                uri != null -> then(uri)
+                r.exceptionOrNull() is Libraries.TooLargeException -> say(R.string.import_too_large)
+                else -> say(R.string.file_unreadable)
+            }
+        }
+    }
+
+    val rootHeader = stringResource(R.string.system_themes_root_header)
+    Page(
+        title = stringResource(R.string.system_themes),
+        onBack = nav.back,
+        snackbar = snackbar,
+        fabSpace = true,
+        fab = {
+            ExtendedFloatingActionButton(
+                onClick = { addFolder() },
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                text = { Text(stringResource(R.string.system_themes_add_folder)) },
+            )
+        },
+    ) {
+        // Reading the system's own folders with root: asked for once (a root manager prompts), the LSPosed edition only.
+        if (Edition.MODULE) group(null, 1, id = "root") { _, shapes ->
+            val on = remember(tick) { SystemThemes.rootAsked(app) }
+            SegmentedListItem(
+                onClick = { SystemThemes.setRootAsked(app, !on) },
+                shapes = shapes,
+                colors = segmentedColors(),
+                verticalAlignment = listItemAlignment(),
+                modifier = Modifier.switchRow(on),
+                trailingContent = { SettingSwitch(on) },
+            ) { Text(stringResource(R.string.system_themes_root)) }
+        }
+        val list = groups
+        if (list == null) {
+            item(contentType = "loading") { Box(Modifier.size(Spacing.Space700)) { LoadingIndicator() } }
+            return@Page
+        }
+        if (list.isEmpty()) item(contentType = "empty") { EmptyState(stringResource(R.string.system_themes_empty), R.drawable.ic_file_open) }
+        for (g in list) {
+            // A chosen folder: its row first (where it is; to stop reading it), then its themes.
+            val header = when {
+                g.tree != null -> null
+                g.label == "root" -> rootHeader
+                else -> g.label
+            }
+            val folderRow = if (g.tree != null) 1 else 0
+            val count = folderRow + g.themes.size
+            group(header, count, key = { if (it < folderRow) "folder" else g.themes[it - folderRow].key }, id = g.tree?.toString() ?: g.label) { i, shapes ->
+                var menu by remember { mutableStateOf(false) }
+                val tree = g.tree
+                val actions = buildList<Triple<Int, Int, () -> Unit>> {
+                    if (i < folderRow && tree != null) {
+                        add(Triple(R.string.remove, R.drawable.ic_delete) { SystemThemes.removeFolder(app, tree) })
+                    } else {
+                        val f = g.themes[i - folderRow]
+                        add(Triple(R.string.theme_import, R.drawable.ic_library_add) {
+                            open(f) { uri -> if (runCatching { ImportPreviewActivity.open(ctx, uri, f.name.substringBeforeLast('.')) }.isFailure) say(R.string.file_unreadable) }
+                        })
+                        add(Triple(R.string.convert, R.drawable.ic_sync) { open(f) { uri -> Convert.pick(app, held, uri) } })
+                    }
+                }
+                Box {
+                    if (i < folderRow) SegmentedListItem(
+                        onClick = { menu = true },
+                        modifier = Modifier.secondaryClick { menu = true },
+                        shapes = shapes,
+                        colors = segmentedColors(),
+                        verticalAlignment = listItemAlignment(),
+                        leadingContent = {
+                            if (g.lost) Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            else IconRes(R.drawable.ic_file_open)
+                        },
+                        supportingContent = if (g.lost) ({ Text(stringResource(R.string.file_unreadable), color = MaterialTheme.colorScheme.error) }) else null,
+                    ) { Text(g.label) }
+                    else {
+                        val f = g.themes[i - folderRow]
+                        SegmentedListItem(
+                            onClick = { menu = true },
+                            modifier = Modifier.secondaryClick { menu = true },
+                            shapes = shapes,
+                            colors = segmentedColors(),
+                            verticalAlignment = listItemAlignment(),
+                            leadingContent = { IconRes(if (f.place is SystemThemes.Place.System) R.drawable.ic_settings else R.drawable.ic_collections) },
+                            trailingContent = if (opening == f.key) ({ LoadingIndicator(Modifier.size(Spacing.Space300)) }) else null,
+                            supportingContent = when (val p = f.place) {
+                                is SystemThemes.Place.System -> ({ Text(stringResource(when (p.kind) {
+                                    SystemThemes.RootKind.APPLIED -> R.string.system_themes_applied
+                                    SystemThemes.RootKind.BUILT_IN -> R.string.system_themes_built_in
+                                    SystemThemes.RootKind.MOD_ICONS -> R.string.system_themes_system_icons
+                                })) })
+                                else -> null
+                            },
+                        ) { Text(f.name) }
+                    }
+                    DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            actions.forEachIndexed { index, (label, icon, run) ->
+                                DropdownMenuItem(
+                                    onClick = {
+                                        menu = false
+                                        run()
+                                    },
+                                    text = { Text(stringResource(label)) },
+                                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                                    shape = MenuDefaults.itemShape(index, actions.size).shape,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

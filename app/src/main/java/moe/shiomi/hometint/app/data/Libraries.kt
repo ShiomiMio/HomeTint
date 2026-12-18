@@ -65,6 +65,9 @@ object Libraries {
     /** The zip holds no usable PNG / WebP image. */
     class NoIconsException : IllegalArgumentException("no icons")
 
+    /** Another system's theme whose icons are encrypted (a paid ColorOS theme): nothing of it can be read. */
+    class LockedThemeException : IllegalArgumentException("theme encrypted")
+
     /**
      * The zip is past a limit: its aliases would add more icons than any library needs ([LibraryZip.MAX_ALIASED], as the
      * community server refuses them), or its pictures more bytes than an import reads. Nothing is installed.
@@ -572,6 +575,32 @@ object Libraries {
 
     private fun read(ctx: Context, file: File, fallbackName: String): Inspection {
         val activities = launcherActivities(ctx)
+        // Another system's theme (ForeignThemes): rewritten as a Huawei theme first, then read as one; nothing of the
+        // file itself is kept with the library (no theme of that kind is written back over it).
+        val hwt = File(file.parentFile, newId() + ".hwt")
+        val foreign = try {
+            ForeignThemes.normalise(ctx, file, hwt)
+        } catch (e: moe.shiomi.hometint.format.ForeignTheme.EmptyException) {
+            hwt.delete()
+            throw if (e.locked) LockedThemeException() else NoIconsException()
+        } catch (t: Throwable) {
+            hwt.delete()
+            throw t
+        }
+        if (foreign != null) {
+            file.delete()
+            val converted = File(hwt.parentFile, newId() + ".zip")
+            try {
+                convertTheme(hwt, converted, activities)
+                return read(converted, ForeignThemes.title(ctx, foreign).ifEmpty { fallbackName }, activities, true)
+            } catch (t: Throwable) {
+                converted.delete()
+                throw t
+            } finally {
+                hwt.delete()
+            }
+        }
+        hwt.delete()
         val theme = LibraryZip.open(file).use(HwtTheme::isTheme)
         if (!theme) return read(file, fallbackName, activities, false)
         // A Huawei / Honor theme: its icons as a library zip of their own, read as any other; the theme's copy stays

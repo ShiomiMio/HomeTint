@@ -16,7 +16,7 @@ as described in [Creating icon libraries](CREATING_LIBRARIES.md).
 - [Aliases: optional](#aliases-optional)
 - [unpack: unpack a zip](#unpack-unpack-a-zip)
 - [system-apps: system apps on other phones](#system-apps-system-apps-on-other-phones)
-- [from-theme: start from a Huawei/Honor theme](#from-theme-start-from-a-huaweihonor-theme)
+- [from-theme: start from a theme](#from-theme-start-from-a-theme)
 - [upgrade: bring an older library up to date](#upgrade-bring-an-older-library-up-to-date)
 - [preview: see every icon in a browser](#preview-see-every-icon-in-a-browser)
 - [In CI](#in-ci)
@@ -79,7 +79,7 @@ Import the resulting `SeaSalt.zip` in HomeTint.
 | `upgrade <folder or zip>` | Brings a library made for an earlier HomeTint up to date |
 | `preview <folder or zip>` | Writes an HTML page that shows every icon as phones draw it |
 | `system-apps [<folder or zip>]` | Kinds of system app and their packages on each brand |
-| `from-theme <theme>` | Turns a Huawei/Honor theme into a library |
+| `from-theme <theme>` | Turns a theme (Huawei/Honor, HyperOS, OriginOS, ColorOS) into a library |
 | `help <command>` | Every option of one command |
 
 `check` and `pack` take a folder or a zip, including libraries others released and libraries HomeTint exported.
@@ -320,13 +320,16 @@ Pixel; without a library it lists them all.
 
 Android's Contacts package (`com.android.contacts`) is left out: on many phones it is the Phone app too.
 
-## from-theme: start from a Huawei/Honor theme
+## from-theme: start from a theme
 
 ```
 hometint-libtools from-theme Crown.hwt -o Crown.zip
 ```
 
-Turns a `.hwt` or `.hnt` theme into a library the way HomeTint's "Import" does: each icon as a colour icon with its
+Turns a theme into a library the way HomeTint's "Import" does. Huawei/Honor themes (`.hwt`, `.hnt`) are read as they
+are; HyperOS / MIUI (`.mtz`), OriginOS (`.itz`) and ColorOS / OxygenOS themes are first rewritten as a Huawei theme, as
+the app does (a paid ColorOS theme's icons are encrypted and can't be read). One UI's theme packages are read by the
+app only, as their icons are Android resources. The library has each icon as a colour icon with its
 layers, the clock and the calendar background with its text colours, the weather icon's pictures, and the theme's look
 for apps without an icon. Icons keep the theme's package names; `system-apps --copy` then adds the other phones'. An
 icon named by an activity class is kept as an entry point when the theme has an icon for its package (as

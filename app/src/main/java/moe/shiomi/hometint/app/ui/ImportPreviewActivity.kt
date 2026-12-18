@@ -238,6 +238,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     stringResource(
                         when (e) {
                             is Libraries.NoIconsException -> R.string.import_no_icons
+                            is Libraries.LockedThemeException -> R.string.theme_locked
                             is Libraries.TooLargeException -> R.string.import_too_large
                             is Safe.UnsafeZipException -> R.string.unsafe_zip
                             else -> R.string.import_failed

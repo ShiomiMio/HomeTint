@@ -377,9 +377,21 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (dest.canonicalFile == theme.canonicalFile) throw UserError(t("The output can't replace the theme: choose another name with -o", "输出不能覆盖主题文件：请用 -o 指定另一个文件名"))
         if (dest.exists() && "--force" !in a.flags) throw UserError(t("${dest.path} exists (--force replaces it)", "${dest.path} 已存在（加 --force 覆盖）"))
         val tmp = File.createTempFile("hometint-theme", ".zip", dest.absoluteFile.parentFile)
+        // Another system's theme (HyperOS .mtz, OriginOS .itz, ColorOS / OxygenOS): rewritten as a Huawei theme first,
+        // as HomeTint does.
+        val hwt = File.createTempFile("hometint-theme", ".hwt", dest.absoluteFile.parentFile)
+        val parts = File(hwt.path + ".parts")
         val converted = try {
-            val c = java.util.zip.ZipFile(theme).use { z ->
-                if (!moe.shiomi.hometint.format.HwtTheme.isTheme(z)) throw UserError(t("${theme.path} is not a Huawei/Honor theme", "${theme.path} 不是华为/荣耀主题"))
+            val kind = try {
+                java.util.zip.ZipFile(theme).use { z -> moe.shiomi.hometint.format.ForeignTheme.kindOf(z)?.also { k ->
+                    hwt.outputStream().use { moe.shiomi.hometint.format.ForeignTheme.toHwt(z, k, it, MAX_THEME_BYTES, parts) }
+                } }
+            } catch (e: moe.shiomi.hometint.format.ForeignTheme.EmptyException) {
+                throw UserError(if (e.locked) t("${theme.path}'s icons are encrypted (a paid theme): they can't be read", "${theme.path} 的图标已加密（付费主题），无法读取")
+                    else t("${theme.path} has no app icons: there is no library to make of it", "${theme.path} 里没有应用图标，无法生成图标库"))
+            }
+            val c = java.util.zip.ZipFile(if (kind != null) hwt else theme).use { z ->
+                if (!moe.shiomi.hometint.format.HwtTheme.isTheme(z)) throw UserError(t("${theme.path} is not a theme HomeTint reads", "${theme.path} 不是 HomeTint 能读取的主题"))
                 // (Huawei's and Honor's Phone icon, named by its entry point only: Android's Contacts package's, as
                 // those phones have it.)
                 tmp.outputStream().use { o ->
@@ -400,12 +412,14 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             throw UserError(t("${theme.path} can't be read as a zip", "${theme.path} 无法作为 zip 读取"))
         } finally {
             tmp.delete()
+            hwt.delete()
+            parts.deleteRecursively()
         }
         out.println(t("Wrote ${dest.path}: ${n(converted.icons, "icon")}", "已写入 ${dest.path}：${converted.icons} 个图标"))
         if (converted.skipped > 0) out.println(t("Left out ${n(converted.skipped, "icon")} no app could be told from (an entry point's name alone).",
             "有 ${converted.skipped} 个图标无法判断属于哪个应用（只有入口名称），没有写入。"))
-        out.println(t("Icons keep the theme's package names (Huawei's or Honor's). `$TOOL system-apps <folder>` lists the other phones' apps of the same kinds.",
-            "图标保留主题里的包名（华为或荣耀的）。`$TOOL system-apps <文件夹>` 会列出其他手机上同类应用的包名。"))
+        out.println(t("Icons keep the theme's package names (its system's). `$TOOL system-apps <folder>` lists the other phones' apps of the same kinds.",
+            "图标保留主题里的包名（主题所属系统的）。`$TOOL system-apps <文件夹>` 会列出其他手机上同类应用的包名。"))
         return 0
     }
 
@@ -641,20 +655,25 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         )
         "from-theme" -> t(
             """
-            |Usage: $TOOL from-theme <theme.hwt|.hnt> [-o library.zip] [--force]
+            |Usage: $TOOL from-theme <theme> [-o library.zip] [--force]
             |
-            |Turns a Huawei/Honor theme into a library as HomeTint does: its icons as colour icons with their layers,
-            |clocks, calendar backgrounds and text colours, the weather icon's pictures, and its look for apps without
-            |an icon. Icons keep the theme's package names; PNG pictures only (the JDK reads no WebP).
+            |Turns a theme into a library as HomeTint does: a Huawei/Honor theme (.hwt, .hnt), a HyperOS / MIUI theme
+            |(.mtz), an OriginOS theme (.itz) or a ColorOS / OxygenOS theme (free themes; a paid theme's icons are
+            |encrypted). Its icons become colour icons with their layers, clocks, calendar backgrounds and text colours,
+            |the weather icon's pictures, and its look for apps without an icon. Icons keep the theme's package names;
+            |PNG pictures only (the JDK reads no WebP). One UI's theme packages are read by the app only (their icons
+            |are Android resources).
             |
             |  -o, --out FILE     The library zip (default: the theme's name, .zip)
             |  --force            Replace an existing file
             |""",
             """
-            |用法：$TOOL from-theme <主题.hwt|.hnt> [-o 图标库.zip] [--force]
+            |用法：$TOOL from-theme <主题> [-o 图标库.zip] [--force]
             |
-            |按 HomeTint 的方式把华为/荣耀主题转换成图标库：图标作为彩色图标（含分层）、时钟、日历背景和日历文字颜色、
-            |天气图标的各张图片，以及没有图标的应用的样式。图标保留主题中的包名；只读取 PNG 图片（JDK 无法读取 WebP）。
+            |按 HomeTint 的方式把主题转换成图标库：华为/荣耀主题（.hwt、.hnt）、HyperOS / MIUI 主题（.mtz）、
+            |OriginOS 主题（.itz）或 ColorOS / OxygenOS 主题（免费主题；付费主题的图标已加密）。图标作为彩色图标
+            |（含分层）、时钟、日历背景和日历文字颜色、天气图标的各张图片，以及没有图标的应用的样式。图标保留主题中的
+            |包名；只读取 PNG 图片（JDK 无法读取 WebP）。One UI 的主题包只能在应用中读取（其图标是 Android 资源）。
             |
             |  -o, --out 文件     输出的图标库 zip（默认：主题文件名，扩展名 .zip）
             |  --force            覆盖已有文件
@@ -748,7 +767,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  init <folder>        Start a new library
             |  upgrade <lib>        Bring a library made with an earlier version up to date
             |  preview <folder|zip> Write an HTML page that shows every icon as phones draw it
-            |  from-theme <theme>   Turn a Huawei/Honor theme into a library
+            |  from-theme <theme>   Turn a theme (Huawei/Honor, HyperOS, OriginOS, ColorOS) into a library
             |  system-apps [<lib>]  Kinds of system app and their packages on each brand
             |  help <command>       Options of one command
             |
@@ -768,7 +787,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |  init <文件夹>        新建图标库
             |  upgrade <图标库>     把旧版制作的图标库升级到最新
             |  preview <文件夹|zip> 生成 HTML 页面，按手机上的效果显示每个图标
-            |  from-theme <主题>    把华为/荣耀主题转换成图标库
+            |  from-theme <主题>    把主题（华为/荣耀、HyperOS、OriginOS、ColorOS）转换成图标库
             |  system-apps [<图标库>]  各类系统应用及其在各品牌上的包名
             |  help <命令>          查看某个命令的选项
             |

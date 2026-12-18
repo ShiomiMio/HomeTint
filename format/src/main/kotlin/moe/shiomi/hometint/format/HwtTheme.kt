@@ -102,7 +102,7 @@ object HwtTheme {
     }
 
     /** The content of [text]'s first <[tag]> element (attributes allowed) up to its end tag; null when it has none. */
-    private fun element(text: String, tag: String): String? {
+    internal fun element(text: String, tag: String): String? {
         var at = 0
         while (true) {
             val i = text.indexOf("<$tag", at)
@@ -128,7 +128,7 @@ object HwtTheme {
     }
 
     /** UTF-8 (with or without its BOM) or UTF-16 with a BOM. */
-    private fun decode(b: ByteArray): String {
+    internal fun decode(b: ByteArray): String {
         if (b.size >= 2 && b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte()) return String(b, 2, b.size - 2, Charsets.UTF_16BE)
         if (b.size >= 2 && b[0] == 0xFF.toByte() && b[1] == 0xFE.toByte()) return String(b, 2, b.size - 2, Charsets.UTF_16LE)
         return String(b, Charsets.UTF_8).removePrefix("\uFEFF")
@@ -146,7 +146,7 @@ object HwtTheme {
         }.getOrNull()
     }
 
-    private fun unescape(s: String): String {
+    internal fun unescape(s: String): String {
         val out = StringBuilder()
         var at = 0
         while (true) {

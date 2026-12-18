@@ -430,8 +430,9 @@ internal fun MainScreen(nav: Nav) {
         libraryNotices(notices, resources)
         // (The community libraries, unless switched off: beside the libraries they add to.)
         val community = CommunityFeature.enabled
-        // (Huawei / Honor themes: on those phones, and wherever a theme folder was chosen.)
-        val iconRows = listOfNotNull(0, 1, 2, if (community) 3 else null, 4, if (themesOffered) 5 else null)
+        // (Huawei / Honor themes: on those phones, and wherever a theme folder was chosen. Themes on this phone, of every
+        // system HomeTint reads: on every phone.)
+        val iconRows = listOfNotNull(0, 1, 2, if (community) 3 else null, 4, if (themesOffered) 5 else null, 6)
         group(iconsHeader, iconRows.size) { i, shapes ->
             when (iconRows[i]) {
                 0 -> NavItem(R.drawable.ic_apps, stringResource(R.string.apps), rulesSummary, shapes, sel(Dest.Apps)) { nav.open(Dest.Apps) }
@@ -441,7 +442,8 @@ internal fun MainScreen(nav: Nav) {
                     sel(Dest.Community)) { nav.open(Dest.Community) }
                 // HomeTint's icons as an icon pack app, for launchers that use icon packs (no root needed there).
                 4 -> NavItem(R.drawable.ic_grid_view, stringResource(R.string.icon_packs), packSummary, shapes, sel(Dest.IconPacks)) { nav.open(Dest.IconPacks) }
-                else -> NavItem(R.drawable.ic_file_open, stringResource(R.string.themes), themesSummary, shapes, sel(Dest.Themes)) { nav.open(Dest.Themes) }
+                5 -> NavItem(R.drawable.ic_file_open, stringResource(R.string.themes), themesSummary, shapes, sel(Dest.Themes)) { nav.open(Dest.Themes) }
+                else -> NavItem(R.drawable.ic_sync, stringResource(R.string.system_themes), null, shapes, sel(Dest.SystemThemes)) { nav.open(Dest.SystemThemes) }
             }
         }
         group(moreHeader, 2) { i, shapes ->

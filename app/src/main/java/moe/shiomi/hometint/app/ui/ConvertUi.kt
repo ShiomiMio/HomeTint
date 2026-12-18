@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 
-// Converting an icon pack's APK file into a Huawei / Honor theme file, or a theme into an icon pack's APK (Convert),
-// from the Libraries page: always there, whether the themes page is offered or not.
+// Converting an icon pack's APK file into a Huawei / Honor theme file, a theme into an icon pack's APK, and another
+// system's theme into either (Convert), from the Libraries page: on every phone, whether the themes page is offered or not.
 package moe.shiomi.hometint.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,13 +38,18 @@ fun rememberConverter(held: String): () -> Unit {
     // The picked file waiting for where its conversion goes: kept with the page (across rotation, and the app being
     // stopped while the file picker is open).
     var waiting by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    // What the waiting file becomes (chosen for another system's theme, which can become either).
+    var target by rememberSaveable { mutableStateOf<Convert.Target?>(null) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     /** Where the waiting file's conversion goes ([uri]: the document just made; null: none chosen). */
     fun saved(uri: android.net.Uri?) {
         val s = Convert.Source.restore(app, waiting)
+        val t = target ?: s?.target
         waiting = null
+        target = null
         when {
             uri == null -> Convert.discard(s)
-            s != null -> Convert.start(app, s, uri)
+            s != null && t != null -> Convert.start(app, s, uri, t)
             // (Its copy is gone: nothing to write, and a document just made is removed again.)
             else -> {
                 UiTasks.scope.launch { withContext(Dispatchers.IO) { Convert.deleteIfEmpty(app, uri) } }
@@ -56,7 +62,45 @@ fun rememberConverter(held: String): () -> Unit {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) Convert.pick(app, held, uri)
     }
-    // A file read: where its conversion goes is asked next.
+    /** Asks where [s]'s conversion into [t] goes. */
+    fun saveAs(s: Convert.Source, t: Convert.Target) {
+        target = t
+        val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
+        val opened = runCatching {
+            when (t) {
+                Convert.Target.THEME -> saveTheme.launch(HwtTheme.fileName(s.name, date, HwtThemes.extension()))
+                Convert.Target.PACK -> savePack.launch(IconPackExport.apkName(s.name, s.version.ifEmpty { "1.0" }))
+            }
+        }
+        if (opened.isFailure) {
+            waiting = null
+            target = null
+            Convert.discard(s)
+            say(R.string.export_failed)
+        }
+    }
+    if (choosing) {
+        val s = Convert.Source.restore(app, waiting)
+        if (s == null) {
+            choosing = false
+        } else {
+            ChoiceDialog(
+                title = stringResource(R.string.convert_to),
+                options = listOf(Convert.Target.PACK to stringResource(R.string.opt_pack), Convert.Target.THEME to stringResource(R.string.convert_to_hwt)),
+                selected = null,
+                confirm = stringResource(R.string.select),
+                onDismiss = {
+                    choosing = false
+                    waiting = null
+                    Convert.discard(s)
+                },
+            ) { t ->
+                choosing = false
+                saveAs(s, t)
+            }
+        }
+    }
+    // A file read: where its conversion goes is asked next (and what it becomes, for another system's theme).
     val picked = Convert.picked[held]
     LaunchedEffect(picked) {
         val r = picked ?: return@LaunchedEffect
@@ -71,18 +115,8 @@ fun rememberConverter(held: String): () -> Unit {
         }
         Convert.discard(Convert.Source.restore(app, waiting))
         waiting = s.save()
-        val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
-        val opened = runCatching {
-            when (s.kind) {
-                Convert.Kind.PACK -> saveTheme.launch(HwtTheme.fileName(s.name, date, HwtThemes.extension()))
-                Convert.Kind.THEME -> savePack.launch(IconPackExport.apkName(s.name, s.version.ifEmpty { "1.0" }))
-            }
-        }
-        if (opened.isFailure) {
-            waiting = null
-            Convert.discard(s)
-            say(R.string.export_failed)
-        }
+        val t = s.target
+        if (t == null) choosing = true else saveAs(s, t)
     }
     // How a conversion went: handed to the held messages, which outlive this effect.
     val finished = Convert.finished
@@ -96,8 +130,9 @@ fun rememberConverter(held: String): () -> Unit {
             return@LaunchedEffect
         }
         say(when {
-            e == null -> if (f.kind == Convert.Kind.PACK) R.string.theme_exported else R.string.pack_apk_saved
+            e == null -> if (f.target == Convert.Target.THEME) R.string.theme_exported else R.string.pack_apk_saved
             e is Libraries.NoIconsException -> R.string.convert_no_icons
+            e is Libraries.LockedThemeException -> R.string.theme_locked
             e is Libraries.TooLargeException || e is HwtTheme.TooLargeException -> R.string.convert_too_large
             e is Convert.UnknownException -> R.string.convert_unknown
             else -> R.string.export_failed

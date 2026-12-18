@@ -208,6 +208,13 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             runCatching { ctx.contentResolver.getType(uri) }.getOrNull() == Convert.APK_TYPE || displayName(ctx, uri)?.endsWith(".apk", ignoreCase = true) == true
         }
         if (apk) {
+            // One UI's theme or icon package: read as a theme (its icons drawn), not as an icon pack.
+            val theme = withContext(Dispatchers.IO) { runCatching { moe.shiomi.hometint.app.data.SystemThemes.oneUiApk(ctx.applicationContext, uri) }.getOrNull() }
+            if (theme != null) {
+                if (runCatching { ImportPreviewActivity.open(ctx, theme, displayName(ctx, uri)?.substringBeforeLast('.').orEmpty()) }.isFailure) return@launch unreadable()
+                handled()
+                return@launch
+            }
             if (runCatching { ctx.startActivity(Intent(ctx, CreateLibraryActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.isFailure) {
                 return@launch unreadable()
             }

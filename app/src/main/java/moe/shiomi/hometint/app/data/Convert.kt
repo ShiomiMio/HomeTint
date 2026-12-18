@@ -45,16 +45,31 @@ object Convert {
     /** What a picked file is. */
     enum class Kind { PACK, THEME }
 
-    /** A picked file, copied into the cache ([file]): an icon pack or a theme, its name and version. */
-    class Source(val file: File, val kind: Kind, val name: String, val version: String) {
+    /** What a file becomes: an icon pack's APK, or a Huawei / Honor theme. */
+    enum class Target { PACK, THEME }
+
+    /**
+     * A picked file, copied into the cache ([file]): an icon pack or a theme, its name and version. [foreign]: another
+     * system's theme (ForeignThemes), which can become either [Target].
+     */
+    class Source(val file: File, val kind: Kind, val name: String, val version: String, val foreign: Boolean = false) {
+        /** What it becomes when there is only one choice. */
+        val target: Target? get() = when {
+            kind == Kind.PACK -> Target.THEME
+            foreign -> null
+            else -> Target.PACK
+        }
+
         /** As a page keeps it (across rotation, and the app being stopped while a file picker is open). */
-        fun save() = arrayListOf(file.path, kind.name, name, version)
+        fun save() = arrayListOf(file.path, kind.name, name, version, foreign.toString())
 
         companion object {
             /** A source [save]d before, while its copy is still there. */
             fun restore(ctx: Context, saved: List<String>?): Source? = runCatching {
-                val (path, kind, name, version) = saved ?: return null
-                Source(File(path).takeIf { it.isFile && it.parentFile == dir(ctx) } ?: return null, Kind.valueOf(kind), name, version)
+                val s = saved ?: return null
+                val (path, kind, name, version) = s
+                Source(File(path).takeIf { it.isFile && it.parentFile == dir(ctx) } ?: return null, Kind.valueOf(kind), name, version,
+                    s.getOrNull(4) == "true")
             }.getOrNull()
         }
     }
@@ -76,6 +91,10 @@ object Convert {
         val file = File(dir, "in-" + System.nanoTime())
         try {
             copy(ctx, uri, file)
+            // Another system's theme (HyperOS, OriginOS, ColorOS, One UI): becomes an icon pack or a Huawei / Honor theme.
+            ForeignThemes.peek(ctx, file)?.let { d ->
+                return Source(file, Kind.THEME, ForeignThemes.title(ctx, d).ifEmpty { "Theme" }, d.version, foreign = true)
+            }
             IconPacks.archive(ctx, file)?.let { a ->
                 if (runCatching { IconPacks.items(a.res, a.pkg) }.getOrDefault(emptyList()).isEmpty()) throw UnknownException()
                 return Source(file, Kind.PACK, a.name, a.version)
@@ -207,7 +226,7 @@ object Convert {
         private set
 
     /** How the last conversion went (the icons written; [leftOut]: those a theme had no room for), until a page has said it. */
-    class Finished(val kind: Kind, val result: Result<Int>, val leftOut: Int = 0)
+    class Finished(val target: Target, val result: Result<Int>, val leftOut: Int = 0)
 
     var finished by mutableStateOf<Finished?>(null)
 
@@ -218,10 +237,10 @@ object Convert {
      * fails, the document goes again if it was written to or is empty (an existing file chosen to be written over is
      * left as it was). Waits while another conversion runs.
      */
-    fun start(ctx: Context, s: Source, out: Uri) {
+    fun start(ctx: Context, s: Source, out: Uri, target: Target) {
         val app = ctx.applicationContext
         if (running != null) {
-            main.postDelayed({ start(app, s, out) }, 500)
+            main.postDelayed({ start(app, s, out, target) }, 500)
             return
         }
         running = s.kind
@@ -232,8 +251,9 @@ object Convert {
             var left = 0
             val r = runCatching {
                 // (Made in the cache first: [out] is written only with a finished file.)
-                val (made, icons) = when (s.kind) {
-                    Kind.PACK -> {
+                val (made, icons) = when {
+                    s.kind == Kind.THEME && target == Target.THEME -> themeTheme(app, s, step, HwtThemes.takenTitles(app)) { left = it }
+                    s.kind == Kind.PACK -> {
                         val f = File(dir(app), "out-" + System.nanoTime() + ".hwt")
                         try {
                             f to f.outputStream().use { o -> packTheme(app, s.file, o, step, HwtThemes.takenTitles(app)) { left = it } }
@@ -242,13 +262,13 @@ object Convert {
                             throw t
                         }
                     }
-                    Kind.THEME -> themePack(app, s, step)
+                    else -> themePack(app, s, step)
                 }
                 try {
                     wrote = true
                     writeDocument(app, out, made)
                 } finally {
-                    if (s.kind == Kind.THEME) made.parentFile?.deleteRecursively() else made.delete()
+                    if (s.kind == Kind.THEME && target == Target.PACK) made.parentFile?.deleteRecursively() else made.delete()
                 }
                 icons
             }.onFailure { Log.w("HomeTint", "conversion failed", it) }
@@ -259,7 +279,7 @@ object Convert {
             s.file.delete()
             main.post {
                 running = null
-                finished = Finished(s.kind, r, if (r.isSuccess) left else 0)
+                finished = Finished(target, r, if (r.isSuccess) left else 0)
             }
         }, "HomeTintConvert").start()
     }
@@ -296,6 +316,33 @@ object Convert {
                 )
                 HwtExport.writeTheme(ctx, description, made.icons, made.extras, out, leftOut = leftOut)
             }
+        }
+    }
+
+    /**
+     * Theme [s] (another system's) written as a Huawei / Honor theme of its own, in the cache: made into a library first
+     * ([Libraries.iconsOf]: its icons as colour icons, its look for other apps), named, credited and versioned as the
+     * theme says. Nothing is installed and no library is added.
+     */
+    @WorkerThread
+    fun themeTheme(ctx: Context, s: Source, progress: (Int) -> Unit, taken: Set<String>, leftOut: (Int) -> Unit): Pair<File, Int> {
+        val inspection = Libraries.inspectOwned(ctx, s.file, s.name)
+        val f = File(dir(ctx), "out-" + System.nanoTime() + ".hwt")
+        try {
+            return Store.holdingFiles {
+                val made = Libraries.iconsOf(ctx, inspection, progress)
+                val lib = made.entry("convert", null)
+                val author = lib.author.ifEmpty { HwtTheme.WRITER }
+                val (title, titleCn) = HwtExport.unique(lib.name to lib.title(Locale.SIMPLIFIED_CHINESE), taken)
+                val description = HwtTheme.Description(title = title, titleCn = titleCn, author = author,
+                    designer = lib.designer.ifEmpty { author }, brief = lib.description)
+                f to f.outputStream().use { o -> HwtExport.writeTheme(ctx, description, made.icons, made.extras, o, leftOut = leftOut) }
+            }
+        } catch (t: Throwable) {
+            f.delete()
+            throw t
+        } finally {
+            Libraries.discard(inspection)
         }
     }
 

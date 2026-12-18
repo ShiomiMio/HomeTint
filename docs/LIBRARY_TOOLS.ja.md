@@ -14,7 +14,7 @@
 - [エイリアス：使っても使わなくてもよい](#エイリアス使っても使わなくてもよい)
 - [unpack：展開](#unpack展開)
 - [system-apps：ほかの端末のシステムアプリ](#system-appsほかの端末のシステムアプリ)
-- [from-theme：Huawei/Honor のテーマから始める](#from-themehuaweihonor-のテーマから始める)
+- [from-theme：テーマから始める](#from-themeテーマから始める)
 - [upgrade：古いアイコンライブラリを最新にする](#upgrade古いアイコンライブラリを最新にする)
 - [preview：すべてのアイコンをブラウザで確認](#previewすべてのアイコンをブラウザで確認)
 - [CI での使用](#ci-での使用)
@@ -73,7 +73,7 @@ hometint-libtools pack SeaSalt
 | `upgrade <folder or zip>` | 以前の HomeTint 向けに作ったアイコンライブラリを最新にする |
 | `preview <folder or zip>` | 端末での表示どおりに各アイコンを並べた HTML ページを生成 |
 | `system-apps [<folder or zip>]` | システムアプリの種類と、各ブランドでのパッケージ名を表示 |
-| `from-theme <theme>` | Huawei/Honor のテーマをアイコンライブラリに変換 |
+| `from-theme <theme>` | テーマ（Huawei/Honor、HyperOS、OriginOS、ColorOS）をアイコンライブラリに変換 |
 | `help <command>` | 特定のコマンドのすべてのオプションを表示 |
 
 `check` と `pack` はフォルダまたは zip を処理します。ほかの人が公開したアイコンライブラリや、HomeTint でエクスポートしたアイコンライブラリも対象です。
@@ -282,13 +282,15 @@ AOSP、Pixel のパッケージ名に対応しています。ライブラリを�
 
 Android の連絡先パッケージ（`com.android.contacts`）は一覧に出ません。多くの端末では電話アプリも兼ねているためです。
 
-## from-theme：Huawei/Honor のテーマから始める
+## from-theme：テーマから始める
 
 ```
 hometint-libtools from-theme Crown.hwt -o Crown.zip
 ```
 
-HomeTint の「インポート」と同じ方法で `.hwt` または `.hnt` のテーマをライブラリに変換します。各アイコンはレイヤー付きの
+HomeTint の「インポート」と同じ方法でテーマをライブラリに変換します。Huawei/Honor のテーマ（`.hwt`、`.hnt`）はそのまま読み込み、
+HyperOS / MIUI（`.mtz`）、OriginOS（`.itz`）、ColorOS / OxygenOS のテーマはアプリと同じく先に Huawei のテーマに書き換えます（ColorOS
+の有料テーマのアイコンは暗号化されていて読み込めません）。One UI のテーマパッケージはアイコンが Android のリソースのため、アプリでのみ読み込めます。各アイコンはレイヤー付きの
 カラーアイコンになり、時計、カレンダーの背景と文字色、天気アイコンの画像、アイコンのないアプリ向けのテーマの見た目も
 含まれます。アイコンはテーマのパッケージ名のままです。ほかの端末のパッケージ名は `system-apps --copy` で追加できます。
 Activity クラス名で名付けたアイコンは、テーマにそのパッケージのアイコンがあればエントリとして残し
