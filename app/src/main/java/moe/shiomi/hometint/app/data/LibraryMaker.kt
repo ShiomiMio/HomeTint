@@ -225,7 +225,10 @@ object LibraryMaker {
             fun layer(l: Drawable?) = l?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
             PackExtras.Layers(layer(d.foreground), layer(d.background)).takeIf { it.files.isNotEmpty() }?.let { layers[file] = it }
         }
-        /** Drawable [name]'s picture for dark mode beside its colour file [file], when the pack has one (PackExtras.darks). */
+        /**
+         * Drawable [name]'s picture for dark mode beside its colour file [file], when the pack has one (PackExtras.darks):
+         * colour files are named by their content, so one the same as [file] is none.
+         */
         fun keepDark(name: String, file: String) {
             if (file in darks || darks.size >= PackExtras.MAX_LAYERED || name in clockTags) return
             IconPacks.nightPicture(ctx, pack, name)?.let(::saveColorPicture)?.takeIf { it != file }?.let { darks[file] = it }

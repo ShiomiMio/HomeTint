@@ -10,6 +10,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -224,6 +225,78 @@ class ForeignThemeTest {
         assertEquals(setOf("com.android.calculator2", "com.coloros.calculator", "com.a"), names.toSet())
         assertEquals("默认版", lib.info.name)
         assertEquals("6.0.0", lib.info.version)
+    }
+
+    /** Layers as HwtPictures makes them, told by size and by what was asked. */
+    private val layering = object : HwtTheme.Pictures {
+        val asked = ArrayList<String>()
+        override fun flat(foreground: ByteArray?, background: ByteArray?): ByteArray =
+            png(ImageHeader.size(foreground!!)!!.first * 2 / 3).also { asked += "flat ${ImageHeader.size(foreground)} ${background?.let(ImageHeader::size)}" }
+        override fun square(hand: ByteArray): ByteArray = hand
+        override fun fallback(backs: List<ByteArray>, mask: ByteArray?, border: ByteArray?): HwtTheme.Fallback? = null
+        override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray? = null
+        override fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray =
+            png(width).also { asked += "placed ${ImageHeader.size(picture)} ${width}x$height at $left,$top" }
+    }
+
+    @Test
+    fun colorOsBuiltInThemeReadsItsUxIcons() {
+        val info = "<OppoSmartPhoneThemeInfo><Author>OPPO</Author><Summary>默认版</Summary></OppoSmartPhoneThemeInfo>".toByteArray()
+        val allApps = """<iconinfo><icon name="ic_launcher_settings.png" package="com.android.settings"/></iconinfo>""".toByteArray()
+        val f = file(listOf(
+            "themeInfo.xml" to info,
+            "allApps.xml" to allApps,
+            // Settings: both layers and a foreground for dark mode; a denser folder wins over hdpi.
+            "uxicons/hdpi/com.android.settings/recbg.png" to png(120),
+            "uxicons/hdpi/com.android.settings/recfg.png" to png(120),
+            "uxicons/xhdpi/com.android.settings/recbg.png" to png(240),
+            "uxicons/xhdpi/com.android.settings/recfg.png" to png(240),
+            "uxicons/xhdpi/com.android.settings/rec_night.png" to png(240),
+            "uxicons/xhdpi/com.android.settings/recfg_1x2.png" to png(240),
+            "uxicons/xhdpi/com.android.settings/monochrome.png" to png(240),
+            // Contacts' dialer, an entry point of the store's, and one without a foreground.
+            "uxicons/xhdpi/com.android.contacts/recfg.png" to png(240),
+            "uxicons/xhdpi/com.android.contacts/dialer_recfg.png" to png(240),
+            "uxicons/xhdpi/com.oppo.store/com.oppo.store.Festival_recfg.png" to png(240),
+            "uxicons/xhdpi/com.oppo.store/recbg.png" to png(240),
+            // Clock: the densest folder has no foreground, so hdpi's is taken.
+            "uxicons/hdpi/com.coloros.alarmclock/recfg.png" to png(120),
+            "uxicons/xhdpi/com.coloros.alarmclock/rec_night.png" to png(240),
+        ))
+        ZipFile(f).use { assertEquals(ForeignTheme.Kind.COLOROS, ForeignTheme.kindOf(it)) }
+        val hwtNames = ArrayList<String>()
+        val lib = convert(f, layering, hwtNames).second
+        // (Layers kept as the library's too. An entry point's class alone is taken for a package where no app has it.)
+        assertEquals(setOf("com.android.settings/icon.png", "com.android.settings/.icon_foreground.png", "com.android.settings/.icon_background.png",
+            "com.android.settings/.icon_dark.png", "com.android.contacts/icon.png", "com.android.contacts/.icon_foreground.png",
+            "com.android.contacts/com.android.contacts.activities.DialtactsActivity_icon.png",
+            "com.android.contacts/.com.android.contacts.activities.DialtactsActivity_icon_foreground.png",
+            "com.oppo.store.Festival/icon.png", "com.oppo.store.Festival/.icon_foreground.png",
+            "com.coloros.alarmclock/icon.png", "com.coloros.alarmclock/.icon_foreground.png"), lib.items.map { it.path }.toSet())
+        assertTrue("com.android.settings/foreground.png" in hwtNames)
+        assertTrue("com.android.settings/background.png" in hwtNames)
+        assertTrue("com.android.settings/dark.png" in hwtNames)
+        assertFalse("com.android.contacts/dark.png" in hwtNames)
+        // Each layer given the adaptive margin: 240 px as the middle of 360.
+        assertTrue("placed (240, 240) 360x360 at 60.0,60.0" in layering.asked)
+        assertEquals("默认版", lib.info.name)
+        assertEquals(1, LibraryZip.darks(lib).size)
+    }
+
+    @Test
+    fun colorOsBuiltInThemeIsFoundInAFolder() {
+        val f = file(listOf("theme/uxicons/xhdpi/com.android.settings/recfg.png" to png(240)))
+        ZipFile(f).use { assertEquals(ForeignTheme.Kind.COLOROS, ForeignTheme.kindOf(it)) }
+    }
+
+    @Test
+    fun colorOsBuiltInThemeWithoutPicturesIsEmpty() {
+        val f = file(listOf("uxicons/xhdpi/com.android.settings/recfg.png" to png(240)))
+        ZipFile(f).use { z ->
+            assertThrows(ForeignTheme.EmptyException::class.java) {
+                ByteArrayOutputStream().use { ForeignTheme.toHwt(z, ForeignTheme.Kind.COLOROS, it, 64L shl 20, File(dir, "tmp")) }
+            }
+        }
     }
 
     @Test

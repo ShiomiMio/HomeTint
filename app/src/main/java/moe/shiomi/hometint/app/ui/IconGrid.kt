@@ -113,13 +113,16 @@ fun IconGrid(padding: PaddingValues, snackbar: SnackbarHostState, open: (AppEntr
             }.also { MissingMono.put(key, it) }
         }
     }
-    val showDark = !color && dark
+    // (Colour icons look the same in both modes but for those with a picture for dark mode: the choice only then.)
+    val hasDark = remember(data) { data?.colors?.values?.any { v -> v.count { it == ':' } >= 2 } == true }
+    val themed = !color || hasDark
+    val showDark = themed && dark
     val scheme = remember(showDark, UiPrefs.colorMode, UiPrefs.style) { Theming.scheme(ctx, showDark, UiPrefs.colorMode, UiPrefs.style) }
     val columns = maxOf(4, ((windowWidthDp() - windowMargin() * 2) / CELL).toInt())
     val listState = rememberLazyListState()
     LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState)) {
-        // Monet or colour icons; Monet ones in light or dark (the colour icons look the same in both).
-        group(null, if (color) 1 else 2, id = "choices") { i, shapes ->
+        // Monet or colour icons; in light or dark.
+        group(null, if (themed) 2 else 1, id = "choices") { i, shapes ->
             if (i == 0) {
                 ChoiceRow(
                     stringResource(R.string.pack_style), shapes,
@@ -231,7 +234,7 @@ private fun IconCell(e: AppEntry, d: PreviewData, color: Boolean, dark: Boolean,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (color) {
-            PreviewImage("color:${e.activityTarget}:${d.revision}:$dark", Spacing.Space700) { Previews.colorIcon(ctx, e, d.colors, size) }
+            PreviewImage("color:${e.activityTarget}:${d.revision}:$dark", Spacing.Space700) { Previews.colorIcon(ctx, e, d.colors, size, dark) }
         } else {
             // Its Monet icon, else (no glyph: the launcher keeps it) its own icon.
             PreviewImage("app:${e.activityTarget}:${d.revision}:$dark", Spacing.Space700, { Previews.drawerIcon(ctx, e, size) }) {

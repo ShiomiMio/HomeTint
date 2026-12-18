@@ -291,8 +291,9 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 ```
 
 按 HomeTint「匯入」的方式把主題轉換成圖示庫。華為/榮耀主題（`.hwt`、`.hnt`）直接讀取；HyperOS / MIUI（`.mtz`）、
-OriginOS（`.itz`）和 ColorOS / OxygenOS 主題會像應用程式中一樣先改寫為華為主題（ColorOS 付費主題的圖示已加密，無法讀取）。
-One UI 的主題包只能在應用程式中讀取，因為其圖示是 Android 資源。圖示庫包含：每個圖示作為彩色圖示（含分層和深色版本〔HyperOS〕），時鐘，日曆背景及其
+OriginOS（`.itz`）和 ColorOS / OxygenOS 主題會像應用程式中一樣先改寫為華為主題（ColorOS 付費主題的圖示已加密，無法讀取；ColorOS 內建主題，即
+`/my_product/media/theme` 的副本，從其 `uxicons` 資料夾讀取）。
+One UI 的主題包只能在應用程式中讀取，因為其圖示是 Android 資源。圖示庫包含：每個圖示作為彩色圖示（含分層和深色版本〔HyperOS、ColorOS 內建主題〕），時鐘，日曆背景及其
 文字顏色，天氣圖示的各張圖片，以及主題中沒有圖示的應用程式的樣式。圖示保留主題中的套件名稱；之後可用
 `system-apps --copy` 補上其他手機的套件名稱。以 Activity 類別名稱命名的圖示，主題中有它所屬套件的圖示時作為入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），「電話」圖示（`…DialtactsActivity`）作為 Android 聯絡人（`com.android.contacts`）的入口保留；

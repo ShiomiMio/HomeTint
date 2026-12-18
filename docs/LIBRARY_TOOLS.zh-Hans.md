@@ -291,8 +291,9 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 ```
 
 按 HomeTint「导入」的方式把主题转换成图标库。华为/荣耀主题（`.hwt`、`.hnt`）直接读取；HyperOS / MIUI（`.mtz`）、
-OriginOS（`.itz`）和 ColorOS / OxygenOS 主题会像应用中一样先改写为华为主题（ColorOS 付费主题的图标已加密，无法读取）。
-One UI 的主题包只能在应用中读取，因为其图标是 Android 资源。图标库包含：每个图标作为彩色图标（含分层和深色版本〔HyperOS〕），时钟，日历背景及其
+OriginOS（`.itz`）和 ColorOS / OxygenOS 主题会像应用中一样先改写为华为主题（ColorOS 付费主题的图标已加密，无法读取；ColorOS 内置主题，即
+`/my_product/media/theme` 的副本，从其 `uxicons` 文件夹读取）。
+One UI 的主题包只能在应用中读取，因为其图标是 Android 资源。图标库包含：每个图标作为彩色图标（含分层和深色版本〔HyperOS、ColorOS 内置主题〕），时钟，日历背景及其
 文字颜色，天气图标的各张图片，以及主题中没有图标的应用的样式。图标保留主题中的包名；之后可用
 `system-apps --copy` 补上其他手机的包名。以 Activity 类名命名的图标，主题中有其所在包的图标时作为入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），“电话”的图标（`…DialtactsActivity`）作为 Android 联系人（`com.android.contacts`）的入口保留；

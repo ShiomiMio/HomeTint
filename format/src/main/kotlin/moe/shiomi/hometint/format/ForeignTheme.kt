@@ -27,6 +27,7 @@ import java.util.zip.ZipOutputStream
  * - ColorOS / OxygenOS (the theme store's ".ctd", or a theme's folder): "themeInfo.xml" (title, author, version) and
  *   an icons module, a zip in "resources/" or the folder itself: "allApps.xml" ("<icon name=… package=…/>", one picture
  *   for one or more packages) and the pictures in "res/drawable-xxhdpi/" (com.heytap.themestore's IconImporter).
+ *   ColorOS's built-in theme (/my_product/media/theme) has its icons in "uxicons/<density>/<package>/" instead.
  *   A paid theme's modules are encrypted: none of them is a zip, and the theme has no icons that can be read.
  */
 object ForeignTheme {
@@ -58,8 +59,9 @@ object ForeignTheme {
             val name = raw.replace('\\', '/')
             val file = name.trimEnd('/').substringAfterLast('/')
             if (file == LibraryZip.INFO) return null
-            // (ColorOS's modules are in "resources/"; its icons module is "resources/icons".)
-            if (file == COLOROS_INFO || file == COLOROS_ICONS || name == "resources/icons") oppo = true
+            // (ColorOS's modules are in "resources/"; its icons module is "resources/icons"; its built-in theme's icons
+            // are in "uxicons/".)
+            if (file == COLOROS_INFO || file == COLOROS_ICONS || name == "resources/icons" || UX_FILE.containsMatchIn(name)) oppo = true
             when {
                 name == HwtTheme.DESCRIPTION -> description = true
                 name == HwtTheme.ICONS -> iconsZip = true
@@ -233,9 +235,10 @@ object ForeignTheme {
                 Kind.ORIGINOS -> originOs(outer, icons, fallback)
                 Kind.COLOROS -> colorOs(outer, icons) { locked = true }?.let { description = it }
             }
-            if (icons.isEmpty()) throw EmptyException(locked)
+            val built = if (kind == Kind.COLOROS) colorOsBuiltIn(outer, icons.keys, made, pictures) else 0
+            if (icons.isEmpty() && built == 0) throw EmptyException(locked)
             write(out, description, icons, fallback, dynamic, temp, darks, made)
-            return icons.size
+            return icons.size + built
         } finally {
             reader.close()
         }
@@ -468,6 +471,80 @@ object ForeignTheme {
             if (modules > 0 && zips == 0) locked()
         }
         return outer.names.firstOrNull { it == COLOROS_INFO || it.endsWith("/$COLOROS_INFO") }?.let { outer.read(it, MAX_DESCRIPTION) }?.let(::colorOsDescription)
+    }
+
+    /**
+     * ColorOS's own icons in its built-in theme ("uxicons/<density>/<package>/", android.app.uxicons): the Rectangle
+     * style's background and foreground layers ("recbg.png", "recfg.png"; "<Activity>_" before them for an entry
+     * point, "dialer_" for Contacts' dialer) and the foreground it draws in dark mode over a gradient from #383838 to
+     * #151515 ("rec_night.png"; RectangleStyle.tryLoadThemeContent). Its layers fill the icon: they are written as
+     * Huawei's layers, the adaptive margin added ("<name>/foreground.png", "…/background.png"), and the dark mode
+     * picture of the dark layers drawn as an icon by [pictures] ("<name>/dark.png"; none without). Names [taken]
+     * already are skipped. Returns how many icons were written.
+     */
+    private fun colorOsBuiltIn(outer: Tree, taken: Set<String>, made: MutableMap<String, ByteArray>, pictures: HwtTheme.Pictures?): Int {
+        // package -> prefix ("" for the app) -> the layers of the densest folder with its foreground (layer -> path).
+        class Found(val dpi: Int, val layers: Map<String, String>)
+        val byFolder = LinkedHashMap<String, Pair<Int, HashMap<String, HashMap<String, String>>>>()
+        for (n in outer.names) {
+            val m = UX_FILE.find(n) ?: continue
+            val l = UX_LAYER.find(n.substring(m.groupValues[1].length)) ?: continue
+            val pkg = m.groupValues[3].takeIf { Safe.PACKAGE.matches(it) } ?: continue
+            val folder = byFolder.getOrPut(m.groupValues[1]) { density(m.groupValues[2]) to HashMap() }.second
+            folder.getOrPut(pkg + "|" + l.groupValues[1]) { HashMap() }[l.groupValues[2]] = n
+        }
+        val best = LinkedHashMap<String, LinkedHashMap<String, Found>>()
+        for ((dpi, folder) in byFolder.values) for ((key, layers) in folder) {
+            if ("recfg" !in layers) continue
+            val sets = best.getOrPut(key.substringBefore('|')) { LinkedHashMap() }
+            val prefix = key.substringAfter('|')
+            if ((sets[prefix]?.dpi ?: -1) < dpi) sets[prefix] = Found(dpi, layers)
+        }
+        var count = 0
+        for ((pkg, found) in best) {
+            for ((prefix, f) in found) {
+                val layers = f.layers
+                val name = when (prefix) {
+                    "" -> pkg
+                    "dialer" -> if (pkg == "com.android.contacts") SystemApps.DIALER_CLASS else continue
+                    else -> prefix.takeIf { '.' in it && Safe.target("$pkg/$it") != null } ?: continue
+                }
+                if (name in taken || made.containsKey("$name/foreground.png")) continue
+                val fg = layers["recfg"]?.let { outer.read(it) }?.takeIf { ImageHeader.usable(it.inputStream()) } ?: continue
+                val (w, h) = ImageHeader.read(fg.inputStream()) ?: continue
+                if (w != h || w > LibraryZip.MAX_IMAGE_SIDE * 2 / 3) continue
+                fun padded(layer: ByteArray): ByteArray? = pictures?.placed(layer, w * 3 / 2, w * 3 / 2, w / 4.0, w / 4.0)
+                val bg = layers["recbg"]?.let { outer.read(it) }?.takeIf { ImageHeader.read(it.inputStream()) == w to h }
+                val fgLayer = padded(fg) ?: continue
+                made["$name/foreground.png"] = fgLayer
+                bg?.let(::padded)?.let { made["$name/background.png"] = it }
+                val night = layers["rec_night"]?.let { outer.read(it) }?.takeIf { ImageHeader.read(it.inputStream()) == w to h }
+                if (night != null && pictures != null) {
+                    val dark = pictures.flat(padded(night), padded(darkPlate(w)))
+                    if (dark != null) made["$name/${HwtTheme.DARK}.png"] = dark
+                }
+                count++
+            }
+        }
+        return count
+    }
+
+    /** "…uxicons/<density>/<package>/<file>.png": the folder (to the package), density and package. */
+    private val UX_FILE = Regex("^((?:.*/)?uxicons/(xxxhdpi|xxhdpi|xhdpi|hdpi|mdpi)/([^/]{1,200})/)[^/]+\\.png$")
+
+    /** A Rectangle-style layer's file in a package folder: its prefix ("" for the app) and layer. */
+    private val UX_LAYER = Regex("^(?:([A-Za-z0-9_.$]{1,200})_)?(recbg|recfg|rec_night)\\.png$")
+
+    /** ColorOS's dark mode background for its icons, [side] px a side: #383838 at the top to #151515 at the bottom. */
+    internal fun darkPlate(side: Int): ByteArray {
+        val argb = IntArray(side * side)
+        for (y in 0 until side) {
+            val t = if (side > 1) (y + 0.5) / side else 0.5
+            val v = (0x38 + (0x15 - 0x38) * t + 0.5).toInt()
+            val c = (0xff shl 24) or (v shl 16) or (v shl 8) or v
+            argb.fill(c, y * side, (y + 1) * side)
+        }
+        return PngCompress.encode(side, side, argb)
     }
 
     // ---- reading ---------------------------------------------------------------------------------------------------

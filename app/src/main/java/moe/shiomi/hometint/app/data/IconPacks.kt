@@ -777,9 +777,10 @@ object IconPacks {
     fun picture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching { picture(resources(ctx, pkg), pkg, name) }.getOrNull()
 
     /**
-     * Drawable [name] of pack [pkg] as a picture in dark mode ([picture]'s way), when the pack draws it otherwise there:
-     * another file for it (a "-night" resource), or a drawable in XML that comes out otherwise (colours of its own for
-     * dark mode). Null when it is the same in both modes or can't be read.
+     * Drawable [name] of pack [pkg] as a picture in dark mode ([picture]'s way), where the pack may draw it otherwise
+     * there: another file for it (a "-night" resource), or a drawable in XML (colours of its own for dark mode), which
+     * may come out the same as in light mode (the caller compares the two pictures). Null for a picture file that is
+     * the same in both modes, or one that can't be read.
      */
     @SuppressLint("DiscouragedApi")
     fun nightPicture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching {
@@ -789,12 +790,8 @@ object IconPacks {
         val id = day.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
         fun path(r: Resources) = TypedValue().also { r.getValue(id, it, true) }.string?.toString()
         val dayPath = path(day)
-        val nightPath = path(night)
-        if (dayPath != nightPath) return@runCatching picture(res, pkg, name, night = true)
-        if (dayPath == null || !dayPath.endsWith(".xml", ignoreCase = true)) return@runCatching null
-        val a = picture(res, pkg, name) ?: return@runCatching null
-        val b = picture(res, pkg, name, night = true) ?: return@runCatching null
-        b.takeIf { !it.sameAs(a) }
+        if (dayPath == path(night) && (dayPath == null || !dayPath.endsWith(".xml", ignoreCase = true))) return@runCatching null
+        picture(res, pkg, name, night = true)
     }.getOrNull()
 
     /**

@@ -328,9 +328,10 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 Turns a theme into a library the way HomeTint's "Import" does. Huawei/Honor themes (`.hwt`, `.hnt`) are read as they
 are; HyperOS / MIUI (`.mtz`), OriginOS (`.itz`) and ColorOS / OxygenOS themes are first rewritten as a Huawei theme, as
-the app does (a paid ColorOS theme's icons are encrypted and can't be read). One UI's theme packages are read by the
+the app does (a paid ColorOS theme's icons are encrypted and can't be read; ColorOS' built-in theme, a copy of
+`/my_product/media/theme`, is read from its `uxicons` folder). One UI's theme packages are read by the
 app only, as their icons are Android resources. The library has each icon as a colour icon with its
-layers and its dark version (HyperOS), the clock and the calendar background with its text colours, the weather icon's pictures, and the theme's look
+layers and its dark version (HyperOS, ColorOS' built-in theme), the clock and the calendar background with its text colours, the weather icon's pictures, and the theme's look
 for apps without an icon. Icons keep the theme's package names; `system-apps --copy` then adds the other phones'. An
 icon named by an activity class is kept as an entry point when the theme has an icon for its package (as
 `com.android.stk.StkLauncherActivity2` for `com.android.stk`), and the Phone icon (`…DialtactsActivity`) as Android

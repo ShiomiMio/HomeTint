@@ -124,16 +124,15 @@ object Previews {
 
     /**
      * The colour icon the launcher shows for [entry] (drawer, search, recents; the home screen where it has no Monet
-     * icon): the one [colors] gives it (Store.colorMap: "file:shape", "-" for the system's own), drawn as the launcher
-     * draws it (IconRender.renderColor: cut to the system shape, or kept as made in the square an icon covers); else
-     * its own icon.
+     * icon): the one [colors] gives it (Store.colorMap: "file:shape[:dark]", "-" for the system's own), in dark mode
+     * with [dark] (its picture for dark mode, when it has one), drawn as the launcher draws it (IconRender.renderColor:
+     * cut to the system shape, or kept as made in the square an icon covers); else its own icon.
      */
     @WorkerThread
-    fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int): Bitmap? {
-        // ("file:shape[:dark]": the picture for dark mode while this app is in it, as the launcher draws it.)
+    fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = dark(ctx)): Bitmap? {
         val spec = (colors[entry.activityTarget] ?: colors[entry.pkg])?.takeIf { it != "-" }?.split(':') ?: return drawerIcon(ctx, entry, size)
-        val night = ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val image = (spec.getOrNull(2)?.takeIf { night }?.let(Store::color) ?: Store.color(spec[0])) ?: return drawerIcon(ctx, entry, size)
+        // (A picture for dark mode that can't be read: the icon, as the launcher draws it then.)
+        val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return drawerIcon(ctx, entry, size)
         val plate = plate(ctx, size)
         val shaped = spec.getOrNull(1) == "system"
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)

@@ -29,7 +29,8 @@ import java.util.concurrent.atomic.AtomicReference
  * libraries and per-app choices, the same map the launcher gets).
  *
  * Files are the Rectangle style's (the loader requires the foreground): recbg = the image's edge colour, recfg = the
- * image, rec_night = the image over ColorOS' dark plate. Other styles' single images (mat, peb, day) are moved aside
+ * image, rec_night = what the loader draws over its own dark plate in dark mode (the library's picture for dark mode,
+ * PackExtras.darks, or the image). Other styles' single images (mat, peb, day) are moved aside
  * while ours are there, so those styles fall back to the same layers. A launcher activity with an icon of its own
  * reads "<Activity>_" files (Contacts' dialer: "dialer_"), the app itself the plain names.
  *
@@ -46,6 +47,9 @@ object SystemIcons {
     private const val SIZE = 432
     private const val PREFS = "system_icons"
 
+    /** An image's picture for dark mode beside its bg.png and fg.png (the run's [script] reads it for rec_night). */
+    private const val NIGHT = "night.png"
+
     private val PKG = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
     private val ACTIVITY = Regex("^[A-Za-z0-9_.$]+$")
     private val NAME = Regex("^[A-Za-z0-9_.$]+\\.png$")
@@ -56,8 +60,11 @@ object SystemIcons {
     var problem by mutableStateOf<Problem?>(null)
         private set
 
-    /** One place to fill: [prefix] "" (the app) or "<Activity>_", with colour file [file]. */
-    internal data class Slot(val pkg: String, val prefix: String, val file: String)
+    /**
+     * One place to fill: [prefix] "" (the app) or "<Activity>_", with colour file [file] and its picture for dark
+     * mode [dark], when its library has one.
+     */
+    internal data class Slot(val pkg: String, val prefix: String, val file: String, val dark: String? = null)
 
     private val exec = Executors.newSingleThreadExecutor { Thread(it, "HomeTintSystemIcons").apply { priority = Thread.MIN_PRIORITY } }
     private val pending = AtomicReference<List<Slot>?>()
@@ -105,7 +112,12 @@ object SystemIcons {
         for (pkg in map.keys.mapTo(LinkedHashSet()) { it.substringBefore('/') }) {
             if (!PKG.matches(pkg)) continue
             val appIcon = runCatching { pm.getApplicationInfo(pkg, 0).icon }.getOrNull() ?: continue
-            fun file(value: String?) = value?.takeIf { it != "-" }?.substringBefore(':')?.takeIf(Config::isColorId)
+            // ("file:shape[:dark]".)
+            fun slot(prefix: String, value: String?): Slot? {
+                val parts = value?.takeIf { it != "-" }?.split(':') ?: return null
+                val file = parts[0].takeIf(Config::isColorId) ?: return null
+                return Slot(pkg, prefix, file, parts.getOrNull(2)?.takeIf(Config::isColorId))
+            }
             // The loader asks for "<Activity>_" files when the activity's icon isn't the app's.
             for (a in runCatching { la.getActivityList(pkg, user) }.getOrNull().orEmpty()) {
                 val name = a.componentName.className
@@ -115,10 +127,10 @@ object SystemIcons {
                 val key = "$pkg|$prefix"
                 if (!decided.add(key)) continue
                 val value = map["$pkg/$name"] ?: map[pkg]
-                file(value)?.let { out[key] = Slot(pkg, prefix, it) }
+                slot(prefix, value)?.let { out[key] = it }
             }
             // The app itself, where no launcher activity decided it.
-            if (decided.add("$pkg|")) file(map[pkg])?.let { out["$pkg|"] = Slot(pkg, "", it) }
+            if (decided.add("$pkg|")) slot("", map[pkg])?.let { out["$pkg|"] = it }
         }
         return out.values.toList()
     }
@@ -153,18 +165,21 @@ object SystemIcons {
         val tracked = fold(text)
         val settingsProblem = settingsProblem(text)
 
-        // 2. The images, once per colour file.
+        // 2. The images, once per colour file (and its picture for dark mode: a file has one at most, Store.colorMap).
         val dir = File(ctx.cacheDir, "uxicons").apply { deleteRecursively(); mkdirs() }
         val sources = HashMap<String, File>()
-        for (id in slots.mapTo(LinkedHashSet()) { it.file }) {
-            val b = Store.color(id) ?: continue
-            val d = File(dir, id).apply { mkdirs() }
+        val nights = HashSet<String>()
+        for (s in slots.distinctBy { it.file }) {
+            val b = Store.color(s.file) ?: continue
+            val d = File(dir, s.file).apply { mkdirs() }
             val fg = square(b)
             File(d, "fg.png").writeBytes(Store.png(fg))
             File(d, "bg.png").writeBytes(Store.png(plate(IconRender.edgeColor(fg))))
-            sources[id] = d
+            Store.color(s.dark)?.let { File(d, NIGHT).writeBytes(Store.png(square(it))); nights += s.file }
+            sources[s.file] = d
         }
-        val ready = slots.filter { it.file in sources }
+        // (A picture for dark mode that can't be read: the image in dark mode too.)
+        val ready = slots.filter { it.file in sources }.map { if (it.dark != null && it.file !in nights) it.copy(dark = null) else it }
 
         // 3. One script: keep the manifest compact, then each step, journalled as it is done.
         val script = script(tracked, ready) { sources.getValue(it).path }
@@ -190,7 +205,7 @@ object SystemIcons {
             val d = source(s.file)
             wanted["${s.pkg}|${s.prefix}recbg.png"] = "$d/bg.png"
             wanted["${s.pkg}|${s.prefix}recfg.png"] = "$d/fg.png"
-            wanted["${s.pkg}|${s.prefix}rec_night.png"] = "$d/fg.png"
+            wanted["${s.pkg}|${s.prefix}rec_night.png"] = if (s.dark != null) "$d/$NIGHT" else "$d/fg.png"
             for (other in listOf("mat.png", "peb.png", "day.png")) hide += "${s.pkg}|${s.prefix}$other"
         }
         val script = StringBuilder()

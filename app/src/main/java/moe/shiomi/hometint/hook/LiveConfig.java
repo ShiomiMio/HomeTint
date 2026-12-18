@@ -226,7 +226,7 @@ final class LiveConfig {
      * system's shape.
      */
     static final class ColorIcon {
-        // (Package-private, not private: no synthetic accessors. Draw with file(), which picks by mode.)
+        // (Package-private, not private: no synthetic accessors. Draw with bitmap(), which picks by mode.)
         final String file;
         final String dark;
         final boolean shaped;
@@ -237,9 +237,13 @@ final class LiveConfig {
             this.shaped = shaped;
         }
 
-        /** The file to draw now: the dark picture while the launcher is in dark mode, when there is one. */
-        String file() {
-            return dark != null && night ? dark : file;
+        /**
+         * The picture to draw now, [size] px a side at most: the one for dark mode while the launcher is in dark mode,
+         * when there is one and it can be read, else the icon's (null when that can't be read).
+         */
+        Bitmap bitmap(int size) {
+            Bitmap b = dark != null && night ? colorFile(dark, size) : null;
+            return b != null ? b : colorFile(file, size);
         }
     }
 

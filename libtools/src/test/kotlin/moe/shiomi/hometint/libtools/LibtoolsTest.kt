@@ -273,6 +273,20 @@ class LibtoolsTest {
         for (b in listOf(iccp("p", 1, z(linear)), iccp("p", 0, z(gray)))) assertEquals(0x80, grey(Pictures.inSrgb(b, Pictures.decode(b)!!).argb[5]))
     }
 
+    /** A grey PNG's values are taken as they are (sRGB, as on Android), not as the JDK's linear grey. */
+    @Test
+    fun greyPicturesKeepTheirValues() {
+        val img = BufferedImage(4, 4, BufferedImage.TYPE_BYTE_GRAY)
+        for (y in 0 until 4) for (x in 0 until 4) img.raster.setSample(x, y, 0, 0x38)
+        val grey8 = ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
+        assertTrue(Pictures.decode(grey8)!!.argb.all { it == 0xff383838.toInt() })
+        // (HomeTint's own encoder writes grey pictures as grey, with alpha too.)
+        val greyAlpha = moe.shiomi.hometint.format.PngCompress.encode(4, 4, IntArray(16) { if (it == 0) 0x80151515.toInt() else 0xff151515.toInt() })
+        val p = Pictures.decode(greyAlpha)!!
+        assertEquals(0x80151515.toInt(), p.argb[0])
+        assertEquals(0xff151515.toInt(), p.argb[5])
+    }
+
     /** A tall picture is converted a band of rows at a time: every row of it. */
     @Test
     fun everyRowOfATallPictureIsDrawnInSrgb() {

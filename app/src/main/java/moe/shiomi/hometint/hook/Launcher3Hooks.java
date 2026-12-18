@@ -176,7 +176,7 @@ final class Launcher3Hooks {
         LiveConfig.ColorIcon color = LiveConfig.colorFor(ai.packageName, ai.name);
         // (Decoded for 64 dp, above any launcher icon's size: the drawable is drawn at the launcher's icon size later.)
         Bitmap colorBitmap = color == null ? null
-                : LiveConfig.colorFile(color.file(), Math.round(64 * ctx.getResources().getDisplayMetrics().density));
+                : color.bitmap(Math.round(64 * ctx.getResources().getDisplayMetrics().density));
         if (!plain && colorBitmap == null) return d;
         Rules rules = LiveConfig.rules();
         // The app's own monochrome layer comes first and it has one (and no rule says otherwise): that is what the

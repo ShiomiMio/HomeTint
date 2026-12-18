@@ -290,7 +290,8 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 HomeTint の「インポート」と同じ方法でテーマをライブラリに変換します。Huawei/Honor のテーマ（`.hwt`、`.hnt`）はそのまま読み込み、
 HyperOS / MIUI（`.mtz`）、OriginOS（`.itz`）、ColorOS / OxygenOS のテーマはアプリと同じく先に Huawei のテーマに書き換えます（ColorOS
-の有料テーマのアイコンは暗号化されていて読み込めません）。One UI のテーマパッケージはアイコンが Android のリソースのため、アプリでのみ読み込めます。各アイコンはレイヤーとダークモード版（HyperOS）付きの
+の有料テーマのアイコンは暗号化されていて読み込めません。ColorOS の内蔵テーマ（`/my_product/media/theme` のコピー）は
+`uxicons` フォルダから読み込みます）。One UI のテーマパッケージはアイコンが Android のリソースのため、アプリでのみ読み込めます。各アイコンはレイヤーとダークモード版（HyperOS、ColorOS の内蔵テーマ）付きの
 カラーアイコンになり、時計、カレンダーの背景と文字色、天気アイコンの画像、アイコンのないアプリ向けのテーマの見た目も
 含まれます。アイコンはテーマのパッケージ名のままです。ほかの端末のパッケージ名は `system-apps --copy` で追加できます。
 Activity クラス名で名付けたアイコンは、テーマにそのパッケージのアイコンがあればエントリとして残し

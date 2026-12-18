@@ -50,7 +50,19 @@ object Pictures {
         } ?: return null
         val w = img.width
         val h = img.height
-        return Pixels(w, h, img.getRGB(0, 0, w, h, null, 0, w), img.colorModel.componentSize.any { it > 8 })
+        val argb = img.getRGB(0, 0, w, h, null, 0, w)
+        // (A grey PNG's values are sRGB's, as Android reads them; the JDK takes them for linear grey and brightens them
+        // on the way to RGB: the grey is read from the samples, the alpha kept.)
+        if (img.colorModel.colorSpace.type == java.awt.color.ColorSpace.TYPE_GRAY) {
+            val r = img.raster
+            val bits = img.colorModel.componentSize[0]
+            for (y in 0 until h) for (x in 0 until w) {
+                val v = r.getSample(x, y, 0).let { if (bits > 8) it shr (bits - 8) else if (bits < 8) it * 255 / ((1 shl bits) - 1) else it }
+                val i = y * w + x
+                argb[i] = (argb[i] and 0xff000000.toInt()) or (v * 0x010101)
+            }
+        }
+        return Pixels(w, h, argb, img.colorModel.componentSize.any { it > 8 })
     }
 
     /** Largest ICC profile read from a PNG (Display P3's is under 1 KB; a bad file may claim far more). */

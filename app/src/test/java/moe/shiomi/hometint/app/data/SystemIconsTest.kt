@@ -63,6 +63,14 @@ class SystemIconsTest {
         assertFalse("undo_" in s.substringAfter("HT_EOF\nmv"))
     }
 
+    @Test
+    fun nightIsTheDarkPictureWhenThereIsOne() {
+        val s = SystemIcons.script(SystemIcons.fold(""), listOf(SystemIcons.Slot("com.x.y", "", a, b), SystemIcons.Slot("com.x.z", "", b))) { "/src/$it" }
+        assertTrue("put 'com.x.y' 'rec_night.png' '/src/$a/night.png' ''" in s)
+        assertTrue("put 'com.x.y' 'recfg.png' '/src/$a/fg.png' ''" in s)
+        assertTrue("put 'com.x.z' 'rec_night.png' '/src/$b/fg.png' ''" in s)
+    }
+
     /**
      * Writes the script for a device test: build/sysicons/in.txt holds a scenario name on its first line and the
      * output of the read step after it; the script goes to build/sysicons/out.sh. Skipped without the input.

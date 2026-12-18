@@ -435,8 +435,9 @@ object SystemThemes {
         val path = p.path
         if (path.contains('\'') || dir.path.contains('\'')) return null
         // Only the files a theme's icons are in (its description, icons and what goes with them; not its wallpapers,
-        // sounds or fonts). A theme in use may be a level or more down (OriginOS: "<user>/style/<n>/"): the first
-        // folder with icons in it then.
+        // sounds or fonts; of ColorOS's built-in icons, "uxicons", the layers ForeignTheme reads, at most 4000, so tar's
+        // arguments stay well under the system's limit). A theme in use may be a level or more down (OriginOS:
+        // "<user>/style/<n>/"): the first folder with icons in it then.
         val script = """
             cd '$path' || exit 1
             if [ ! -e icons ] && [ ! -e allApps.xml ] && [ ! -e dynamic ] && ! ls *.png >/dev/null 2>&1; then
@@ -446,6 +447,9 @@ object SystemThemes {
             fi
             set --
             for f in *; do [ -e "${'$'}f" ] || continue; case "${'$'}f" in description.xml|themeInfo.xml|allApps.xml|icons|dynamicicons|res|launcher|themeicon|resources|descriptions|dynamic|*.png) set -- "${'$'}@" "./${'$'}f";; esac; done
+            if [ -d uxicons ]; then
+              for f in ${'$'}(find ./uxicons -mindepth 3 -maxdepth 3 -type f \( -name '*recbg.png' -o -name '*recfg.png' -o -name '*rec_night.png' \) 2>/dev/null | head -n 4000); do set -- "${'$'}@" "${'$'}f"; done
+            fi
             [ ${'$'}# -gt 0 ] || exit 1
             tar -cf '${tar.path}' "${'$'}@" || exit 1
         """.trimIndent() + "\n" + owned(dir, tar)
