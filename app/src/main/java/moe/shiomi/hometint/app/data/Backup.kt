@@ -237,6 +237,8 @@ object Backup {
         } finally {
             pool.shutdownNow()
         }
+        // (Timing for the log export, which carries the app's logcat on purpose.)
+        @Suppress("LogConditional")
         android.util.Log.i("HomeTint", "restore: $images images ($here already here, ${copied.get()} kept as they are) in ${(System.nanoTime() - t0) / 1_000_000} ms")
         // A file the backup doesn't carry may already be here (the backup was made on this phone).
         fun id(old: String?): String? = old?.let { ids[it] ?: it.takeIf(::isHere) }

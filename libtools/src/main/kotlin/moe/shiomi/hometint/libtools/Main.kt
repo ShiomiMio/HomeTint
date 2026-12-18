@@ -287,7 +287,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         val saved = if (r.inputBytes > 0) Math.round((1 - r.outputBytes.toDouble() / r.inputBytes) * 100) else 0
         out.println("  " + t("Size: ${size(r.inputBytes)} → ${size(r.outputBytes)}", "大小：${size(r.inputBytes)} → ${size(r.outputBytes)}") + if (saved > 0) " (−$saved%)" else "")
         val counts = ArrayList<String>()
-        counts += t("${n(r.pictures, "image")}", "${r.pictures} 张图片")
+        counts += t(n(r.pictures, "image"), "${r.pictures} 张图片")
         if (r.aliasesAdded > 0) counts += t("${n(r.aliasesAdded, "app")} written as aliases", "${r.aliasesAdded} 个应用写成了别名")
         if (r.aliasExtras > 0) counts += t("${n(r.aliasExtras, "image")} of aliases' calendars, clocks and layers left out (aliases take their app's)", "省去了别名的 ${r.aliasExtras} 张日历、时钟和图层图片（别名会使用对应应用的）")
         if (r.entryPointsDropped > 0) counts += t("entry points of ${n(r.entryPointsDropped, "package")} without icons left out", "${r.entryPointsDropped} 个没有图标的包名的入口已省去")

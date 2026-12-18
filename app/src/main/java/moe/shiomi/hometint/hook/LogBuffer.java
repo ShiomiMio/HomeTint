@@ -3,6 +3,8 @@
 package moe.shiomi.hometint.hook;
 
 import android.util.Log;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Locale;
 
@@ -13,6 +15,8 @@ final class LogBuffer {
     private static final int MAX_LINES = 300;
     private static final int MAX_TRACE = 4000;
     private static final ArrayDeque<String> lines = new ArrayDeque<>(MAX_LINES);
+    /** Month-day time.millis, as logcat (the phone's current time zone on each line). */
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS ", Locale.ROOT);
 
     static void add(int priority, String msg, Throwable t) {
         String level;
@@ -23,7 +27,7 @@ final class LogBuffer {
             default: level = "I"; break;
         }
         StringBuilder b = new StringBuilder(msg.length() + 32)
-                .append(String.format(Locale.ROOT, "%1$tm-%1$td %1$tT.%1$tL ", System.currentTimeMillis()))
+                .append(TIME.format(LocalDateTime.now()))
                 .append(level).append(' ').append(msg);
         if (t != null) {
             String trace = Log.getStackTraceString(t);

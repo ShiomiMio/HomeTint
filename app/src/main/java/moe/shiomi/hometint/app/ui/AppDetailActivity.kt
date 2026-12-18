@@ -110,7 +110,7 @@ private enum class SaveKind(val label: Int) {
 }
 
 @Composable
-private fun AppDetailScreen(component: String, nav: Nav) {
+internal fun AppDetailScreen(component: String, nav: Nav) {
     val ctx = LocalContext.current
     val cn = remember(component) { ComponentName.unflattenFromString(component) }
     // The app list is usually cached by the list page; when it isn't (restored process), load it off the main thread.

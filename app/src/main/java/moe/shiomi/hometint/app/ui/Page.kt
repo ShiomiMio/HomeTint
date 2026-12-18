@@ -143,6 +143,8 @@ fun TooltipIconButton(icon: Int, label: String, position: TooltipAnchorPosition 
  * A screen with a flexible top app bar (large on the first screen, medium elsewhere) over a lazy column with the
  * window margins.
  */
+// (fab is an optional floating button; the page's content is the lazy list builder, last.)
+@Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @Composable
 fun Page(
     title: String,

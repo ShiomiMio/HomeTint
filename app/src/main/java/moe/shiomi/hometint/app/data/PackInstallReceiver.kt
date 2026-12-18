@@ -31,10 +31,14 @@ class PackInstallReceiver : BroadcastReceiver() {
         Thread({
             try {
                 // (commitPending and dropPending never throw; false: the record couldn't be saved, which the row says.)
+                val update = status == PackageInstaller.STATUS_SUCCESS && IconPackExport.records(app).any { it.pkg == pkg }
                 val saved = when (status) {
                     PackageInstaller.STATUS_SUCCESS -> IconPackExport.commitPending(app, pkg)
                     else -> IconPackExport.dropPending(app, pkg)
                 }
+                // (vivo's and ColorOS' launchers keep showing the version they read until the pack is chosen again, One UI's
+                // until its Theme Park theme is made again: the start page says so.)
+                if (update && moe.shiomi.hometint.app.Launchers.keepsOldPack(app, pkg)) moe.shiomi.hometint.app.UiPrefs.setRepick(app, pkg)
                 if (!saved && status == PackageInstaller.STATUS_SUCCESS) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         states[pkg] = IconPackExport.State.Failed("installed, but its record couldn't be saved", false)
@@ -45,7 +49,7 @@ class PackInstallReceiver : BroadcastReceiver() {
                 if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED &&
                     IconPackExport.records(app).none { it.pkg == pkg }) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        IconPackExport.Task.failed = pkg to message.ifEmpty { "status $status" }
+                        IconPackExport.Task.failed = IconPackExport.Task.Failure(pkg, message.ifEmpty { "status $status" }, installer = true)
                     }
                 }
             } catch (t: Throwable) {
@@ -60,11 +64,13 @@ class PackInstallReceiver : BroadcastReceiver() {
                 // Another pack may be waiting for its automatic update.
                 IconPackExport.scheduleAuto()
             }
-            // Cancelled by the user: nothing to report.
-            PackageInstaller.STATUS_FAILURE_ABORTED -> states.remove(pkg)
+            // Cancelled by the user: nothing to report. (Refused by the system, as Xiaomi's refuses an install no one
+            // confirmed: said.)
+            PackageInstaller.STATUS_FAILURE_ABORTED ->
+                if (message.contains("Permission denied")) states[pkg] = IconPackExport.State.Failed(message, false) else states.remove(pkg)
             else -> {
-                states[pkg] = IconPackExport.State.Failed(message, status == PackageInstaller.STATUS_FAILURE_CONFLICT ||
-                    message.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
+                val conflict = status == PackageInstaller.STATUS_FAILURE_CONFLICT || message.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
+                states[pkg] = IconPackExport.State.Failed(message, conflict, !conflict && moe.shiomi.hometint.app.Launchers.samsungAutoBlocker(app))
             }
         }
     }

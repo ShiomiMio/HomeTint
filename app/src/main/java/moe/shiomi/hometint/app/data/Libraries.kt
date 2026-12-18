@@ -325,7 +325,7 @@ object Libraries {
      * name's) new icon. Returns it and what changed, for its Undo.
      */
     @WorkerThread
-    private fun replaceLibrary(id: String, made: Made): Pair<LibraryRef, UpdateUndo> {
+    internal fun replaceLibrary(id: String, made: Made): Pair<LibraryRef, UpdateUndo> {
         if (Store.config.libraries.none { it.id == id }) throw IllegalStateException("library removed")
         val oldIcons = Store.libraryIcons(id)
         val oldExtras = Store.packExtras(id)
@@ -764,12 +764,12 @@ object Libraries {
      * icons ([Inspection.theme]) become what [content] says: colour icons, Monet icons generated from them, or both.
      */
     @WorkerThread
-    private fun fromZip(ctx: Context, s: Inspection, community: String?, content: Content = Content.COLOR, keepOriginal: Boolean = true,
+    internal fun fromZip(ctx: Context, s: Inspection, community: String?, content: Content = Content.COLOR, keepOriginal: Boolean = true,
                         progress: (Int) -> Unit): Made {
         val installed = launcherActivities(ctx).keys
         val icons = ArrayList<LibIcon>()
         var cover: String? = null
-        var kept: File? = null
+        val kept: File?
         var extras: PackExtras? = null
         try {
             ZipFile(s.file).use { z ->

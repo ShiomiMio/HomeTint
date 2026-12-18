@@ -182,13 +182,18 @@ object Community {
         val joined: Long, val entries: List<Entry>, val support: List<PackSupport.Entry>,
     )
 
-    /** [stale]: the server could not be reached; this is the copy from the last visit. [newer]: a later format. */
-    /** [notice]: the server's announcement in this device's language (a change to its privacy policy told in advance, say). */
+    /**
+     * [stale]: the server could not be reached; this is the copy from the last visit. [newer]: a later format.
+     * [notice]: the server's announcement in this device's language (a change to its privacy policy told in advance,
+     * say).
+     */
     class Catalog(val name: String, val entries: List<Entry>, val stale: Boolean, val newer: Boolean, val privacy: String? = null, val notice: String? = null)
 
-    /** Who runs a server and where it keeps data (a country code), told before signing in. */
-    /** [policies]: the version of its policies in force ("" from servers before versions). */
-    /** [available]: false where the service is not offered (the visitor's country or region). */
+    /**
+     * Who runs a server and where it keeps data (a country code), told before signing in. [policies]: the version of
+     * its policies in force ("" from servers before versions). [available]: false where the service is not offered (the
+     * visitor's country or region).
+     */
     class Info(val operator: String, val contact: String, val location: String, val policies: String = "", val available: Boolean = true)
 
     /** [source]'s [Info]; null from servers before it. Thrown when it can't be reached. */
@@ -211,11 +216,6 @@ object Community {
         authed(ctx, source, "POST", "api/v1/users/$login/report", Json.write(body).toByteArray())
     }
 
-    /** The signed-in user's view: own libraries (hidden ones too), space used, limits. */
-    /**
-     * [liked] / [favorites]: the user's likes and kept libraries; [support]: how people can support them; [deleteAt]:
-     * when the account is to be deleted (0: not asked); [deleteDays]: how long the server waits before it deletes one.
-     */
     /**
      * A moderation decision about the user: [kind] "library" ([library], named [name], taken down) or "account"
      * (banned); [rule] the rule broken (a report reason, or "repeated"); [note] the admin's note; [appeal] and its
@@ -229,7 +229,12 @@ object Community {
         val standing get() = status != "overturned"
     }
 
-    /** [decisions] about the user; [banned]: their account is; [warned]: a further violation may cost the account. */
+    /**
+     * The signed-in user's view: own libraries (hidden ones too), space used, limits. [liked] / [favorites]: the user's
+     * likes and kept libraries; [support]: how people can support them; [deleteAt]: when the account is to be deleted
+     * (0: not asked); [deleteDays]: how long the server waits before it deletes one. [decisions] about the user;
+     * [banned]: their account is; [warned]: a further violation may cost the account.
+     */
     class Me(
         val login: String, val admin: Boolean, val used: Long, val quota: Long, val maxSize: Long, val libraries: List<Entry>,
         val liked: Set<String> = emptySet(), val favorites: Set<String> = emptySet(), val support: List<PackSupport.Entry> = emptyList(),
@@ -1089,7 +1094,6 @@ object Community {
         out.write(Json.write(o).toByteArray())
     }
 
-    /** The user agreed to [source]'s privacy terms before signing in there (asked once per source). */
     /**
      * Whether the user agreed at [source] to its policies in [version] ("" for servers before versions: agreed at all).
      * An agreement to an older version doesn't count: people agree again after a change.
@@ -1100,6 +1104,7 @@ object Community {
         return version.isEmpty() || p.getString("consentVersion:" + key(source), "") == version
     }
 
+    /** The user agreed to [source]'s privacy terms before signing in there (asked once per source). */
     fun consent(ctx: Context, source: String, version: String = "") = prefs(ctx).edit {
         putLong("consent:" + key(source), System.currentTimeMillis())
         putString("consentVersion:" + key(source), version)

@@ -84,7 +84,7 @@ private const val UNDO_TAG = "theme_undo"
 private fun themeLibraries() = Store.config.libraries.filter { it.count + it.color > 0 }
 
 @Composable
-private fun ThemesScreen(nav: Nav) {
+internal fun ThemesScreen(nav: Nav) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext
     val locale = LocalConfiguration.current.locales[0]

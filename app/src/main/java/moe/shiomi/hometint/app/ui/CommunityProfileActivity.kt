@@ -61,7 +61,7 @@ class CommunityProfileActivity : ComposeActivity() {
 }
 
 @Composable
-private fun CommunityProfileScreen(nav: Nav) {
+internal fun CommunityProfileScreen(nav: Nav) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }

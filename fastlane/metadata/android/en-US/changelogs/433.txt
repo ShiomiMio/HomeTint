@@ -1,0 +1,6 @@
+- vivo OriginOS 7 joins the party: packs show up in the launcher's Icon style, with vivo's own icon shape
+- One UI: Good Lock's Theme Park makes your pack into an icon theme, and HomeTint walks you there
+- Updated a pack? HomeTint tells you when the launcher needs it picked again
+- New packs show while they're being made, and say why if something goes wrong
+- Huawei & Honor themes keep their names and every icon in place
+- Plus a pile of fixes ✨

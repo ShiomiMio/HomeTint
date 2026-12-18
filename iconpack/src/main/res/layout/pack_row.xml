@@ -5,6 +5,7 @@
 -->
 <com.google.android.material.listitem.ListItemLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
@@ -35,17 +36,18 @@
                 android:visibility="gone" />
 
             <LinearLayout
-                android:id="@+id/texts"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
+                <!-- (Selectable text would take the row's taps.) -->
                 <TextView
                     android:id="@+id/label"
                     style="@style/Widget.Material3.TextView.ListItem.LabelText"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    tools:ignore="SelectableText" />
 
                 <!-- (m3 Lists: supporting text up to three lines, truncated beyond.) -->
                 <TextView

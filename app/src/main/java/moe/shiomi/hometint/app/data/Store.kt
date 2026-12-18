@@ -549,7 +549,6 @@ object Store {
         }
     }
 
-    /** target -> mask id from the enabled libraries (first library wins); [installed] limits it to those apps. */
     /**
      * The libraries whose icons a pack made now holds, for its credits: each applied library that gives at least one
      * app here its Monet or colour icon (the first library wins an app, as in libraryMap and colorMap), and the ones
@@ -574,6 +573,7 @@ object Store {
         return c.libraries.filter { it.id in used }
     }
 
+    /** target -> mask id from the enabled libraries (first library wins); [installed] limits it to those apps. */
     fun libraryMap(c: Config, installed: Set<String>?): LinkedHashMap<String, String> =
         libraryOwners(c, installed).mapValuesTo(LinkedHashMap()) { it.value.second }
 

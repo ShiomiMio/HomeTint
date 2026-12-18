@@ -188,7 +188,7 @@ final class Launcher3Hooks {
         // The icon the launcher just loaded serves as the app's icon (a copy: stages set bounds on it).
         Drawable.ConstantState state = d.getConstantState();
         Drawable raw = state != null ? state.newDrawable(ctx.getResources()) : null;
-        Resolver.Result r = Resolver.resolve(ctx, new ComponentName(ai.packageName, ai.name), ai, rules, LiveConfig.FILES, raw);
+        Resolver.Result r = Resolver.resolve(ctx, new ComponentName(ai.packageName, ai.name), ai, rules, raw, LiveConfig.FILES);
         // The app's own layer is what the launcher uses anyway.
         Drawable glyph = r.glyph != null && r.source != Resolver.Source.NATIVE ? r.glyph : null;
         if (glyph == null && colorBitmap == null) return d;

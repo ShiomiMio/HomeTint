@@ -11,7 +11,7 @@ ru, tr, ar (right to left), vi, id (resource folder `values-in`, locale config `
 
 | Language | Address the user | Notes |
 |---|---|---|
-| en | imperative, "you" | US spelling; en-GB: colour, licence (noun), customised, cancelled. Sentence case. |
+| en | imperative, "you" | US spelling; en-GB: colour, licence (noun), customised, cancelled. Sentence case. Apostrophe ’ (en, fr, tr too; strings_gen.py rejects a straight one). |
 | zh-CN | 你 | Quotes “”. Labels and snackbars end without 。; body text (status bodies, notices, dialog text) ends with 。. |
 | zh-TW | 你 | Quotes 「」. Taiwan words: 程式, 檔案, 資料, 設定, 預設, 復原, 套用, 檢舉, 勾選. |
 | zh-HK | 你 | Quotes 「」. Hong Kong words: 記錄, 新增, 剔選, 上載, 讚好, 舉報, 帳戶, 私隱. |

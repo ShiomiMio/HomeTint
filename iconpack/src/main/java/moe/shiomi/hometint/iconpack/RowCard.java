@@ -7,6 +7,7 @@ import android.util.AttributeSet;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Switch;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.material.listitem.ListItemCardView;
 
@@ -18,11 +19,11 @@ public final class RowCard extends ListItemCardView {
     /** The row's switch, or null when the row is no switch. */
     Boolean switchOn;
 
-    public RowCard(@NonNull Context context, AttributeSet attrs) {
+    public RowCard(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
     }
 
-    public RowCard(@NonNull Context context, AttributeSet attrs, int defStyleAttr) {
+    public RowCard(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
     }
 

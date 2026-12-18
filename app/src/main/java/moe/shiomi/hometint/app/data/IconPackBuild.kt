@@ -56,6 +56,16 @@ internal object IconPackBuild {
         "org.icontheme.CHANGES_WITH_MATERIAL_YOU_COLORS", "org.icontheme.CHANGES_WITH_DARK_MODE", "org.icontheme.FALLBACK_TO_THEMED_ICON",
     )
 
+    /** The most items in the assets copy of the icon map (see where it is written), as ColorOS reads at once. */
+    private const val ASSET_ITEMS = 4000
+
+    /** [map]'s items for the assets copy (see where it is written): every one [here], then others up to ASSET_ITEMS. */
+    internal fun <T> assetItems(map: List<T>, keywords: Int, here: (T) -> Boolean): List<T> {
+        if (map.size + keywords <= ASSET_ITEMS) return map
+        var room = ASSET_ITEMS - keywords - map.count(here)
+        return map.filter { here(it) || room-- > 0 }
+    }
+
     /** What Lawnchair lists themed-icon sources by (Lawnicons' filter). */
     private const val THEMED_ICON_ACTION = "app.lawnchair.icons.THEMED_ICON"
 
@@ -431,6 +441,8 @@ internal object IconPackBuild {
         val here = apps.mapTo(HashSet()) { it.component }
         // (A pack holds at most 65535 resources of a type and files: icons for apps not here stop short of that.)
         var outsideLeftOut = 0
+        // (The entry points given a package's own icon, not one of its entry points': see the order below.)
+        val packageWide = HashSet<ComponentName>()
         for (o in outsideIcons(c, installed, r.style, extras)) {
             if (table.count("drawable") > OUTSIDE_DRAWABLES) {
                 outsideLeftOut++
@@ -438,7 +450,7 @@ internal object IconPackBuild {
             }
             val pkg = o.target.substringBefore('/')
             val components = (if ('/' in o.target) listOf(o.target.substringAfter('/')) else o.entryPoints)
-                .map { ComponentName(pkg, it) }.filter { it !in mapped && it !in here }
+                .map { ComponentName(pkg, fullClass(pkg, it)) }.distinct().filter { it !in mapped && it !in here }
             // (A package's Monet icon with no entry point known still goes in the themed-icon map, which names packages.)
             val packageOnly = components.isEmpty() && !o.color && '/' !in o.target && o.entryPoints.isEmpty()
             if (components.isEmpty() && !packageOnly) continue
@@ -449,6 +461,7 @@ internal object IconPackBuild {
             fileNames.putIfAbsent(o.file, "ht_$name")
             for (cn in components) {
                 mapped += cn
+                if ('/' !in o.target) packageWide += cn
                 map += Triple(cn, "ht_$name", o.name)
                 if (!o.color) {
                     themedIcons += ThemedIcon(pkg, cn.className, glyph(name), o.name)
@@ -472,7 +485,7 @@ internal object IconPackBuild {
                 val acts = (colorOwners[pkg]?.let { extras[it] }?.components?.get(pkg)) ?: anyEntryPoints[pkg] ?: continue
                 val themed = themedIcons.firstOrNull { it.pkg == pkg && it.cls == m.first.className }
                 for (act in acts) {
-                    val cn = ComponentName(pkg, act)
+                    val cn = ComponentName(pkg, fullClass(pkg, act))
                     if (cn in mapped || cn in here) continue
                     mapped += cn
                     map += Triple(cn, m.second, m.third)
@@ -625,6 +638,19 @@ internal object IconPackBuild {
             iconDrawable(name, file)?.let { specials += keyword to it }
         }
         if (map.isEmpty()) throw Libraries.NoIconsException()
+        // Launchers that look an icon up by package (vivo's and ColorOS', for an app's own icon: Settings' lists, the
+        // share sheet) take the first item for that package: each package's main entry point first, the one showing the
+        // app's own icon (else the one the app starts with), and for an app not here one given the package's own icon.
+        // (Otherwise in order: apps here by name, then apps not here.)
+        val mains = HashMap<String, ComponentName>()
+        for ((pkg, entries) in apps.groupBy { it.pkg }) {
+            val own = entries.filter { it.info.icon == 0 || it.info.icon == it.info.applicationInfo.icon }
+            val start = runCatching { ctx.packageManager.getLaunchIntentForPackage(pkg)?.component }.getOrNull()
+            (own.firstOrNull { it.component == start } ?: own.firstOrNull() ?: entries.firstOrNull { it.component == start })
+                ?.let { mains[pkg] = it.component }
+        }
+        for (cn in map) if (cn.first in packageWide) mains.putIfAbsent(cn.first.packageName, cn.first)
+        mainFirst(map, mains, { it.first }, { it.packageName })
         // What colour packs draw for apps they have no icon for: the back plate, mask and picture on top of the icon pack
         // its library (else the first applied library that has them) was converted from.
         val fallback = if (r.style != Style.COLOR) null else (r.library?.let { extras[it] } ?: c.libraries.firstNotNullOfOrNull { l ->
@@ -812,11 +838,11 @@ internal object IconPackBuild {
             }
             table.file("xml", GRAYSCALE_MAP, xmlFile("res/xml/ht_grayscale_icon_map.xml", grayscale))
         }
-        val text = buildString {
+        fun mapText(fallback: PackFallback?, items: List<Triple<ComponentName, String, String>> = map) = buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
             fallback?.let { append(fallbackText(it)) }
             // (Class names may hold any character: escaped.)
-            for ((cn, d, name) in map) append("    <item component=\"ComponentInfo{").append(xml(cn.packageName)).append('/').append(xml(cn.className))
+            for ((cn, d, name) in items) append("    <item component=\"ComponentInfo{").append(xml(cn.packageName)).append('/').append(xml(cn.className))
                 .append("}\" drawable=\"").append(d).append("\" name=\"").append(xml(name.filterNot { it.isISOControl() })).append("\" />\n")
             for ((cn, prefix) in calendars) append("    <calendar component=\"ComponentInfo{").append(xml(cn.packageName)).append('/')
                 .append(xml(cn.className)).append("}\" prefix=\"").append(prefix).append("\" />\n")
@@ -824,8 +850,39 @@ internal object IconPackBuild {
             for (k in clocks) append(clockText(k))
             append("</resources>\n")
         }
+        val text = mapText(fallback)
         // (Also in res/raw, where some launchers read it.)
         table.file("raw", "appfilter", put("res/raw/ht_appfilter.xml", text.toByteArray()))
+        // The shape chosen for vivo (PackShape), which reads the map from assets only and cuts every icon a pack draws
+        // to its mask: a mask and a white back plate in that shape there, as the first pictures of the fallback lines.
+        // They are nine-patches, which vivo decodes as pictures and ColorOS (which reads the same map first) drops, so
+        // there the pack's own fallback pictures, after them, are the only ones (none: as a pack without fallback lines).
+        // (The other copies keep what they had: launchers that read those don't cut a pack's own icons.)
+        // The assets copy is read by ColorOS (first) and vivo (alone), which use it only for apps on the phone: ColorOS
+        // reads 4000 items at a time, an app further on getting its own icon until they are read, and vivo reads the
+        // whole file again for each app without an item of its own. So it holds every item of a package here, then
+        // items of packages not here while there's room (ASSET_ITEMS in all, keywords counted), in the map's order.
+        // (The other copies hold every icon, for launchers that read them. An app installed later whose items were left
+        // out of this copy gets its icon there once the pack is made again.)
+        val assetItems = assetItems(map, specials.size) { it.first.packageName in installed }
+        val shape = Store.config.packShape
+        // (Nine-patch sources for the Android project export, by the path of the compiled picture.)
+        val ninePatchSources = HashMap<String, ByteArray>()
+        val assetText = if (shape == PackShape.SYSTEM) mapText(fallback, assetItems) else {
+            fun ninePatch(name: String, b: android.graphics.Bitmap): String {
+                // (Not through png(): pictures are shrunk before they go in, which would drop the nine-patch chunk.)
+                val path = put("res/drawable-nodpi/ht_$name.png", PackShape.ninePatch(PackShape.png(b), b.width, b.height))
+                table.file("drawable", "ht_$name", path, nodpi)
+                ninePatchSources[path] = PackShape.png(PackShape.ninePatchSource(b))
+                return "ht_$name"
+            }
+            // (The pack's own page shows its icons in it there too.)
+            table.string("hometint_vivo_shape", shape.pathData!!)
+            val side = PackShape.PACK_SIDE
+            val mask = ninePatch("vivo_mask", shape.mask(side)!!)
+            val back = ninePatch("vivo_back", shape.plate(side)!!)
+            mapText(PackFallback(fallback?.backs.orEmpty(), fallback?.mask, fallback?.upon, fallback?.scale ?: 1f, vivoBack = back, vivoMask = mask), assetItems)
+        }
         // A pack of one library holds that library as it is, so HomeTint makes the same library of it again (PackAsset).
         val asset = lib?.let { PackAsset.json(it, own, ownExtras, ::fileDrawable).toString().toByteArray() }
 
@@ -855,7 +912,8 @@ internal object IconPackBuild {
             allowBackup = false,
             // (MDC's Expressive buttons take their padding as paddingStart/End: ignored without RTL support.)
             supportsRtl = true,
-            queries = listOf(ctx.packageName),
+            // (One UI: Good Lock's Theme Park, which the page offers as where the pack is used.)
+            queries = listOf(ctx.packageName) + if (r.page) listOf(moe.shiomi.hometint.app.Launchers.THEME_PARK, moe.shiomi.hometint.app.Launchers.GOOD_LOCK) else emptyList(),
             // The page names the apps in the phone's language, lists the apps the pack has no icon for, and the
             // launchers it can be chosen in: it sees launchable apps and launchers (no other package visibility).
             queryIntents = if (!r.page) emptyList() else listOf(
@@ -890,25 +948,54 @@ internal object IconPackBuild {
                 }
             }
             for ((path, bytes) in files) w.add(path, bytes)
-            w.add("assets/appfilter.xml", text.toByteArray())
+            w.add("assets/appfilter.xml", assetText.toByteArray())
             asset?.let { w.add("assets/" + IconPacks.HOMETINT_ASSET, it) }
             w.add("resources.arsc", table.build())
             w.finish()
         }
         if (project != null) {
-            sources(ctx, project, r.pkg, table, files, docs, manifest, text, asset)
+            sources(ctx, project, r.pkg, table, files, docs, manifest, assetText, asset, ninePatchSources)
             return unsigned to input
         }
         // The key it was signed with before (a pack never changes signer); missing here, it can't be made.
         val (key, cert) = PackKeys.signerFor(ctx, r) ?: error(ctx.getString(moe.shiomi.hometint.R.string.pack_key_missing))
         ApkWriter.sign(unsigned, signed, key, cert)
         unsigned.delete()
+        // (Timing for the log export, which carries the app's logcat on purpose.)
+        @Suppress("LogConditional")
         Log.i(TAG, "icon pack: ${map.size} icons (${map.size - mappedHere} for apps not here) from ${apps.size} apps built in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         if (outsideLeftOut > 0) Log.w(TAG, "icon pack: $outsideLeftOut icons for apps not here left out (too many resources)")
         return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis())
     }
 
     private val DEX = Regex("classes\\d*\\.dex")
+
+    /**
+     * Class [act] of package [pkg] in full (".Main" is "<pkg>.Main", as Android reads it): vivo matches an item's
+     * component only as written in full.
+     */
+    internal fun fullClass(pkg: String, act: String): String = if (act.startsWith('.')) pkg + act else act
+
+    /**
+     * [map] with each package's item for [mains] (its main entry point) moved up to where that package's first item
+     * was; everything else stays in order.
+     */
+    internal fun <T, K> mainFirst(map: MutableList<T>, mains: Map<String, K>, key: (T) -> K, pkgOf: (K) -> String) {
+        val byKey = map.associateBy(key)
+        val seen = HashSet<String>()
+        val out = ArrayList<T>(map.size)
+        for (m in map) {
+            val k = key(m)
+            val pkg = pkgOf(k)
+            if (seen.add(pkg)) {
+                val main = mains[pkg]?.let(byKey::get)
+                if (main != null && main !== m) out += main
+                out += m
+            } else if (mains[pkg] != k) out += m
+        }
+        map.clear()
+        map.addAll(out)
+    }
 
     /**
      * The compiled icon map (res/xml/appfilter): an item per app ([items]: "package/class", drawable name, app name) with
@@ -982,11 +1069,11 @@ internal object IconPackBuild {
         else -> null
     }
 
-    /** An app's (or a package's: [cls] empty) glyph in the themed-icon map, and its name. */
     /**
-     * An entry of the themed-icon map; [days] (0: none), a calendar's glyphs for each day as an array, which the map
-     * names in an entry of its own before this one: launchers take the last entry for a package (this glyph, so they
-     * show what they did before), HomeTint reads both (IconPacks.themed).
+     * An app's (or a package's: [cls] empty) glyph in the themed-icon map, and its name. An entry of the themed-icon
+     * map; [days] (0: none), a calendar's glyphs for each day as an array, which the map names in an entry of its own
+     * before this one: launchers take the last entry for a package (this glyph, so they show what they did before),
+     * HomeTint reads both (IconPacks.themed).
      */
     private class ThemedIcon(val pkg: String, val cls: String, val glyph: Int, val name: String, val days: Int = 0)
 
@@ -1014,21 +1101,33 @@ internal object IconPackBuild {
 
     /**
      * What a colour pack draws for apps it has no icon for, as launchers read it from the icon map (ADW's iconback,
-     * iconmask, iconupon, scale): drawable names, and the app icon's [scale].
+     * iconmask, iconupon, scale): drawable names, and the app icon's [scale]. [vivoBack], [vivoMask]: the shape chosen
+     * for vivo (PackShape), first in the text map's fallback lines, which vivo reads the first picture of and ColorOS
+     * drops (nine-patches); the compiled map has neither.
      */
-    internal class PackFallback(val backs: List<String>, val mask: String?, val upon: String?, val scale: Float) {
+    internal class PackFallback(
+        val backs: List<String>, val mask: String?, val upon: String?, val scale: Float,
+        val vivoBack: String? = null, val vivoMask: String? = null,
+    ) {
         /** [scale] as the icon map writes it ("0.8": at most 4 decimals, never an exponent). */
         val factor: String get() = java.math.BigDecimal(scale.toString()).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
     }
 
     /** [f]'s lines in the text icon map. */
     internal fun fallbackText(f: PackFallback): String = buildString {
-        if (f.backs.isNotEmpty()) {
+        // (At most 32 pictures a line, as PackGuard takes them.)
+        val backs = (listOfNotNull(f.vivoBack) + f.backs).take(32)
+        if (backs.isNotEmpty()) {
             append("    <iconback")
-            f.backs.forEachIndexed { i, d -> append(" img").append(i + 1).append("=\"").append(d).append('"') }
+            backs.forEachIndexed { i, d -> append(" img").append(i + 1).append("=\"").append(d).append('"') }
             append(" />\n")
         }
-        f.mask?.let { append("    <iconmask img1=\"").append(it).append("\" />\n") }
+        val masks = listOfNotNull(f.vivoMask, f.mask)
+        if (masks.isNotEmpty()) {
+            append("    <iconmask")
+            masks.forEachIndexed { i, d -> append(" img").append(i + 1).append("=\"").append(d).append('"') }
+            append(" />\n")
+        }
         f.upon?.let { append("    <iconupon img1=\"").append(it).append("\" />\n") }
         append("    <scale factor=\"").append(f.factor).append("\" />\n")
     }
@@ -1125,6 +1224,7 @@ internal object IconPackBuild {
     private fun sources(
         ctx: Context, project: Project, pkg: String, table: ResTable, files: Map<String, ByteArray>,
         docs: Map<String, Axml.Document>, manifest: Axml.Document, appfilter: String, asset: ByteArray?,
+        ninePatches: Map<String, ByteArray>,
     ) {
         val names: (Int) -> String? = { id ->
             if (id ushr 24 == 0x01) runCatching { ctx.resources.getResourceName(id) }.getOrNull() else table.name(id)
@@ -1134,6 +1234,8 @@ internal object IconPackBuild {
         for (a in added) if (a.isFile) {
             val path = a.string ?: continue
             val dir = path.removePrefix("res/").substringBefore('/')
+            // (A nine-patch as its source, which aapt2 compiles to the same picture and chunk.)
+            ninePatches[path]?.let { project.files[res + dir + "/" + a.name + ".9.png"] = it; continue }
             project.files[res + dir + "/" + a.name + "." + path.substringAfterLast('.')] =
                 docs[path]?.toText(names)?.toByteArray() ?: files.getValue(path)
         }

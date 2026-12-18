@@ -52,6 +52,8 @@ private const val TURN_MS = 20_000
  * It is there and turning from the first frame (no entrance to wait for), and still with animations off.
  * [error]: something went wrong rather than nothing being there (error container colours).
  */
+// (action is an optional button under the text, not the state's content.)
+@Suppress("ComposableLambdaParameterNaming")
 @Composable
 fun EmptyState(
     text: String,

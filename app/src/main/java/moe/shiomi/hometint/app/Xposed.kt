@@ -38,6 +38,8 @@ object Xposed {
         XposedServiceHelper.registerListener(object : XposedServiceHelper.OnServiceListener {
             override fun onServiceBind(s: XposedService) {
                 service = s
+                // (Timing for the log export, which carries the app's logcat on purpose.)
+                @Suppress("LogConditional")
                 android.util.Log.i("HomeTint", "framework service after " +
                     (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()) + " ms")
                 Store.onServiceBound()

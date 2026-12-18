@@ -110,17 +110,22 @@ object HwtExport {
         val shown = ArrayList<Bitmap>()
         var written = 0
         var left = 0
+        val named = names(ctx, chosen)
+        // (A package's layers only when each of its entry points here has layers of its own: see packagesOfEntryPoints.)
+        val entryPackages = packagesOfEntryPoints(chosen)
+        fun layered(n: Named) = n.icons.firstOrNull()?.let { it.color && extras?.layers?.containsKey(it.file) == true } == true
+        val flatPackages = named.filter { (name, n) -> name in entryPackages && !layered(n) }.mapTo(HashSet()) { entryPackages.getValue(it.key) }
         HwtTheme.write(out, description, { put ->
             // Clocks, calendars and other dynamic pictures first: icons past what a theme holds are left out, not these.
             if (chosen.keys.any { HwtTheme.iconName(it) != null }) extras?.let { putExtras(ctx, it, put) }
-            for ((name, named) in names(ctx, chosen)) {
+            for ((name, named) in named) {
                 val (icon, png) = named.icons.firstNotNullOfOrNull { i -> picture(ctx, i)?.let { i to it } } ?: continue
                 // (Names are each other's only once: one not put did not fit, HwtTheme.MODULE_ENTRIES and MODULE_BYTES.)
                 if (!put("$name.png", png)) {
                     if (named.app) left++
                     continue
                 }
-                if (icon.color) putLayers(extras, icon.file, name, put)
+                if (icon.color && name !in flatPackages) putLayers(extras, icon.file, name, put)
                 // (An entry point's icon under its package's name too: the same app.)
                 if (!named.app) continue
                 written++
@@ -135,6 +140,17 @@ object HwtExport {
         if (left > 0) leftOut(left)
         return written
     }
+
+    /**
+     * The package of each entry point [chosen] names, by the name its icon goes under in a theme (its class name).
+     * Huawei's and Honor's launchers look an entry point up as "<class>/" (layers), then "<package>/", then "<class>.png",
+     * then "<package>.png" (HwResourcesImpl.getThemeIcon, HarmonyOS 4.2 and MagicOS alike): a package's layers stand in
+     * front of an entry point's picture alone.
+     */
+    private fun packagesOfEntryPoints(chosen: Map<String, List<LibIcon>>): Map<String, String> = chosen.keys.mapNotNull { target ->
+        val t = Safe.target(target)?.takeIf { '/' in it } ?: return@mapNotNull null
+        (HwtTheme.iconName(t)?.removeSuffix(".png") ?: return@mapNotNull null) to t.substringBefore('/')
+    }.toMap()
 
     /** Icons [icons] under a name in a theme; [app]: for an app or entry point of its own (else its package's name). */
     private class Named(val icons: List<LibIcon>, val app: Boolean)
@@ -409,6 +425,15 @@ object HwtExport {
         for (k in kept) pictures.remove(k)
         /** Whether the theme's files for [name] give way to the library's: it has an icon for it, not the theme's own. */
         fun open(name: String) = name !in kept && has(name)
+        // Packages whose layers go (the theme's and the library's): one of their entry points gets the library's picture
+        // without layers of its own, which they would stand in front of (packagesOfEntryPoints).
+        val entryPackages = packagesOfEntryPoints(chosen)
+        val flatPackages = HashMap<String, Boolean>()
+        fun dropsLayers(pkg: String): Boolean = flatPackages.getOrPut(pkg) {
+            entryPackages.any { (name, p) ->
+                p == pkg && open(name) && done[name]?.let { it.color && extras?.layers?.containsKey(it.file) == true } != true
+            }
+        }
         // Calendars' text in the library's colours when its calendar backgrounds take the place of every one the theme has.
         val text = extras?.calendarText?.takeIf { t ->
             !t.isEmpty && survey.calendars.all(::open) && extras.dateBackgrounds.keys.any { target -> alsoAs(target).any(::open) }
@@ -433,7 +458,7 @@ object HwtExport {
         // (Those written as the theme's own layers alone, without a picture.)
         val layersOnly = HashSet<String>()
         val r = LibraryZip.open(base).use { z ->
-            HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text) { put ->
+            HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text, ::dropsLayers) { put ->
                 for (name in byName.keys) {
                     if (name in kept || (name in done && name !in pictures)) continue
                     val theirs = theirsFor(name)
@@ -444,13 +469,16 @@ object HwtExport {
                     var any = false
                     if (theirs.picture == null) layersOnly += name
                     theirs.picture?.let { if (put("$name.png", it)) any = true }
-                    theirs.foreground?.let { if (put("$name/foreground.png", it)) any = true }
-                    theirs.background?.let { if (put("$name/background.png", it)) any = true }
+                    // (Both layers or neither: one alone draws a bare foreground or a blank plate.)
+                    if (!dropsLayers(name) && put.all(listOfNotNull(theirs.foreground?.let { "$name/foreground.png" to it },
+                            theirs.background?.let { "$name/background.png" to it }))) any = true
                     if (any) asTheirs += name
                     pictures.remove(name)
                 }
                 // The layers of the icons written (the theme's own of those left out).
-                for ((name, icon) in done) if (name !in kept && name !in asTheirs && icon?.color == true) putLayers(extras, icon.file, name, put)
+                for ((name, icon) in done.entries.toList()) {
+                    if (name !in kept && name !in asTheirs && icon?.color == true && !dropsLayers(name)) putLayers(extras, icon.file, name, put)
+                }
                 // Their clocks, calendars' backgrounds and other dynamic pictures (the theme's own of those left out).
                 extras?.let { putExtras(ctx, it, put, ::open, fallback = false) }
             }

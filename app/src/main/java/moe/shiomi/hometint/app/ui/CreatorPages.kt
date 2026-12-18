@@ -80,6 +80,8 @@ private fun Loading(failed: Boolean, retry: () -> Unit) {
 }
 
 /** A list item holding figures under a title (a period, a library). */
+// (labels is an optional slot above the figures, not the item's content; onClick stays last.)
+@Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @Composable
 private fun FiguresItem(title: String, figures: List<Pair<Long, Int>>, shapes: androidx.compose.material3.ListItemShapes,
                         labels: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
@@ -94,7 +96,7 @@ private fun FiguresItem(title: String, figures: List<Pair<Long, Int>>, shapes: a
 }
 
 @Composable
-private fun CreatorStatsScreen(nav: Nav) {
+internal fun CreatorStatsScreen(nav: Nav) {
     val ctx = LocalContext.current
     val source = remember { Community.current(ctx) }
     val signedIn = remember(source) { source != null && Community.login(ctx, source) != null }
@@ -162,7 +164,7 @@ private fun CreatorStatsScreen(nav: Nav) {
 }
 
 @Composable
-private fun CommunityAdminsScreen(nav: Nav) {
+internal fun CommunityAdminsScreen(nav: Nav) {
     val ctx = LocalContext.current
     val res = LocalResources.current
     val source = remember { Community.current(ctx) }

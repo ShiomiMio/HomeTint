@@ -19,6 +19,9 @@
         <intent>
             <action android:name="com.oplus.wallpapers.action.THEME_EDIT" />
         </intent>
+        <!-- One UI: Good Lock's Theme Park, where a theme is made of the pack. -->
+        <package android:name="com.samsung.android.themedesigner" />
+        <package android:name="com.samsung.android.goodlock" />
     </queries>
 
     <application

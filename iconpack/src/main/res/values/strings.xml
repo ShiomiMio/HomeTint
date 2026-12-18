@@ -29,7 +29,7 @@
     <string name="hometint_collapsed">Collapsed</string>
     <string name="hometint_back">Back</string>
     <string name="hometint_pick_icon">Choose an icon</string>
-    <string name="hometint_hide_icon_lawnchair">Lawnchair then can\'t open this pack to pick an icon</string>
+    <string name="hometint_hide_icon_lawnchair">Lawnchair then can’t open this pack to pick an icon</string>
     <string name="hometint_support">Support the author</string>
     <string name="hometint_support_code">Payment code</string>
     <string name="hometint_request">Request icons</string>
@@ -41,7 +41,7 @@
     <string name="hometint_request_subject">%1$s: icon request</string>
     <string name="hometint_save_image">Save to gallery</string>
     <string name="hometint_saved">Saved to Pictures</string>
-    <string name="hometint_save_failed">Couldn\'t save the picture</string>
+    <string name="hometint_save_failed">Couldn’t save the picture</string>
     <string name="hometint_copied">Copied</string>
     <string name="hometint_licenses">Open-source licenses</string>
     <string name="hometint_sources">Icon sources</string>
@@ -57,8 +57,8 @@
         <item quantity="other">%d icons · Made with HomeTint</item>
     </plurals>
     <plurals name="hometint_not_included">
-        <item quantity="one">%d app isn\'t in this icon pack</item>
-        <item quantity="other">%d apps aren\'t in this icon pack</item>
+        <item quantity="one">%d app isn’t in this icon pack</item>
+        <item quantity="other">%d apps aren’t in this icon pack</item>
     </plurals>
     <plurals name="hometint_apps">
         <item quantity="one">Icons for %d app</item>
@@ -69,8 +69,8 @@
         <item quantity="other">%d have an icon</item>
     </plurals>
     <plurals name="hometint_device_missing">
-        <item quantity="one">%d doesn\'t</item>
-        <item quantity="other">%d don\'t</item>
+        <item quantity="one">%d doesn’t</item>
+        <item quantity="other">%d don’t</item>
     </plurals>
     <plurals name="hometint_device_all">
         <item quantity="one">The %d app has an icon</item>

@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app
 
+import android.annotation.SuppressLint
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -10,6 +11,8 @@ import android.os.Binder
 import android.os.Bundle
 
 /** adb diagnostics only (shell or root): renders previews off-screen and reports what happened. */
+// (Registered by the LSPosed edition only, in src/lsposed/AndroidManifest.xml; the no-root edition leaves it out.)
+@SuppressLint("Registered")
 class StatusProvider : ContentProvider() {
     override fun onCreate() = true
 

@@ -411,10 +411,10 @@ class HwtThemeTest {
 
     @Test
     fun fileNamesVersionsAndIconNames() {
-        assertEquals("HomeTint-Pixel-Icons.hwt", HwtTheme.fileName("Pixel Icons!", "x"))
-        assertEquals("HomeTint-Cafe.hwt", HwtTheme.fileName("Café", "x"))
-        assertEquals("HomeTint-Cafe.hnt", HwtTheme.fileName("Café", "x", ".hnt"))
-        assertEquals("HomeTint-20261205.hwt", HwtTheme.fileName("莫奈图标", "20261205"))
+        assertEquals("HomeTint_Pixel_Icons.hwt", HwtTheme.fileName("Pixel Icons!", "x"))
+        assertEquals("HomeTint_Cafe.hwt", HwtTheme.fileName("Café", "x"))
+        assertEquals("HomeTint_Cafe.hnt", HwtTheme.fileName("Café", "x", ".hnt"))
+        assertEquals("HomeTint_20261205.hwt", HwtTheme.fileName("莫奈图标", "20261205"))
         assertEquals("1.2.3", HwtTheme.version("1.2.3"))
         assertEquals("1.0.0", HwtTheme.version("2026-12"))
         assertEquals("1.0.0", HwtTheme.version(""))
@@ -676,6 +676,27 @@ class HwtThemeTest {
             // they were (com.c's without one: launchers draw com.c as before).
             assertEquals(listOf("com.a.png", "com.c/foreground.png", "com.a/", "com.a/foreground.png", "com.b.png"), m.keys.toList())
             assertArrayEquals(new, m["com.a/foreground.png"])
+        }
+    }
+
+    @Test
+    fun rewritingLeavesOutLayersThatWouldHideAnEntryPointsPicture() {
+        // (Launchers look "<package>/" up before "<class>.png": Contacts' layers would stand in for Phone's picture.)
+        val f = theme(listOf(
+            "com.a.png" to png(), "com.a/foreground.png" to png(), "com.a/background.png" to png(),
+            "dynamic_icons/com.a/calendar_background.png" to png(),
+        ))
+        val new = png(side = 64)
+        val out = File.createTempFile("rewritten", ".hwt", dir)
+        ZipFile(f).use { z ->
+            out.outputStream().use { o ->
+                HwtTheme.rewrite(z, o, 64L shl 20, { null }, dropsLayers = { it == "com.a" }) { put -> val _ = put("com.a.Phone.png", new) }
+            }
+        }
+        ZipFile(out).use { z ->
+            val m = moduleOf(z)
+            // (The package's picture and dynamic icons stay: only its layers go.)
+            assertEquals(listOf("com.a.png", "dynamic_icons/com.a/calendar_background.png", "com.a.Phone.png"), m.keys.toList())
         }
     }
 

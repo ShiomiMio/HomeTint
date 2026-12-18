@@ -167,15 +167,15 @@ data class LibraryRef(
 }
 
 /**
- * An icon in a library; [target] is the app it is matched to, if any. [source] is set on a copy of a borrowed icon:
- * the rule it was borrowed for ("redraw:pkg", "pkg:pkg/Activity"); the copy only matches while that rule is in place.
- */
-/**
  * The colour icon chosen for one app: [file] is the icon (null: the system's own icon, even where an applied library
  * has one); [from] says where it was picked ("library", "pack", "image") and [label] names it.
  */
 data class ColorRule(val file: String?, val shape: ColorShape = ColorShape.KEEP, val from: String = "", val label: String = "")
 
+/**
+ * An icon in a library; [target] is the app it is matched to, if any. [source] is set on a copy of a borrowed icon:
+ * the rule it was borrowed for ("redraw:pkg", "pkg:pkg/Activity"); the copy only matches while that rule is in place.
+ */
 data class LibIcon(
     val name: String,
     val file: String,
@@ -273,6 +273,8 @@ data class Config(
      * also stands in for this phone's app of that kind, when no applied library has one for it (Store.standIns).
      */
     val sameKind: Boolean = true,
+    /** The shape packs made here give their icons where the system cuts a pack's icons to its mask (PackShape: vivo). */
+    val packShape: PackShape = PackShape.SYSTEM,
 ) {
     fun chainText() = chain.filter { it.enabled }.joinToString(",") { it.stage.id }
 
@@ -288,6 +290,7 @@ data class Config(
         put("scope", scope.id)
         if (systemIcons) put("system_icons", true)
         if (!sameKind) put("same_kind", false)
+        if (packShape != PackShape.SYSTEM) put("pack_shape", packShape.id)
         put("color_rules", JSONObject().apply {
             colorRules.forEach { (k, v) ->
                 put(k, JSONObject().put("s", v.shape.id).put("from", v.from).put("n", v.label).apply { v.file?.let { put("f", it) } })
@@ -385,6 +388,7 @@ data class Config(
                 scope = ThemedScope.of(o.optString("scope")),
                 systemIcons = o.optBoolean("system_icons", false),
                 sameKind = o.optBoolean("same_kind", true),
+                packShape = PackShape.of(o.optString("pack_shape")),
                 colorRules = LinkedHashMap<String, ColorRule>().apply {
                     o.optJSONObject("color_rules")?.let { r ->
                         r.keys().forEach { k ->
@@ -432,7 +436,7 @@ data class Config(
             return out
         }
 
-        private fun ruleJson(r: AppRule) = JSONObject().apply {
+        internal fun ruleJson(r: AppRule) = JSONObject().apply {
             put("kind", r.kind.name.lowercase())
             r.arg?.let { put("arg", it) }
             r.mode?.let { put("mode", it.id) }
@@ -478,7 +482,7 @@ data class Config(
             )
         }
 
-        fun libIconsToJson(icons: List<LibIcon>) = JSONObject().put("icons", JSONArray().apply {
+        fun libIconsToJson(icons: List<LibIcon>): JSONObject = JSONObject().put("icons", JSONArray().apply {
             icons.forEach {
                 put(JSONObject().put("n", it.name).put("f", it.file).apply {
                     it.target?.let { t -> put("t", t) }

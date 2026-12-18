@@ -307,8 +307,6 @@ fun ConsentDialog(source: String, signIn: Boolean = true, onDismiss: () -> Unit,
                         if (text.isNotEmpty()) Text(text)
                     }
                 }
-                val link = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(
-                    color = MaterialTheme.colorScheme.primary, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
                 PolicyLinks(source, R.string.community_consent_terms)
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = Spacing.Space600)

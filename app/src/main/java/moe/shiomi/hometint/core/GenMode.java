@@ -2,6 +2,9 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.core;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
 /** How a monochrome glyph is derived from a coloured icon. */
 public enum GenMode {
     /** Whatever differs from the icon's plate colour; the silhouette when the icon has no plate. */
@@ -19,7 +22,8 @@ public enum GenMode {
         this.id = id;
     }
 
-    public static GenMode of(String id) {
+    @NonNull
+    public static GenMode of(@Nullable String id) {
         if (id != null) {
             for (GenMode m : values()) if (m.id.equals(id)) return m;
         }

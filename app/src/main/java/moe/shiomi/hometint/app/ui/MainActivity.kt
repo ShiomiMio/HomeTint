@@ -108,23 +108,37 @@ private enum class StatusAction(val label: Int) {
  * then a pack, then choosing the pack in that launcher, then (when it isn't already) making that launcher the home app.
  */
 private sealed interface Guide {
-    data object Launcher : Guide
+    /** [samsung]: One UI Home, which shows icon packs through Theme Park. */
+    class Launcher(val samsung: Boolean) : Guide
     data object Make : Guide
     class Apply(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String) : Guide
     class Home(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val open: Intent) : Guide
+    /** The home app shows a pack's update once the pack is chosen again (vivo's, ColorOS': UiPrefs.repick). */
+    class Repick(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String) : Guide
 
     companion object {
         fun of(ctx: android.content.Context): Guide? {
-            if (Edition.MODULE) return null
+            // (Huawei's and Honor's launchers take themes, which their own row makes, not icon packs.)
+            val home = moe.shiomi.hometint.app.Launchers.home(ctx)
+            if (home in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS) return null
             val launcher = moe.shiomi.hometint.app.Launchers.forPacks(ctx).firstOrNull()
+            // (In either edition, however the pack was first applied: the home app shows its update only once it is
+            // chosen again.)
+            UiPrefs.repick(ctx)?.let { pkg ->
+                val record = moe.shiomi.hometint.app.data.IconPackExport.records(ctx).firstOrNull { it.pkg == pkg }
+                if (launcher != null && launcher.pkg == home && record != null &&
+                    moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, pkg) != null) return Repick(launcher, record.name)
+                UiPrefs.setRepick(ctx, null)
+            }
+            if (Edition.MODULE) return null
             if (!UiPrefs.guideDone(ctx)) {
-                launcher ?: return Launcher
+                launcher ?: return Launcher(home == moe.shiomi.hometint.app.Launchers.SAMSUNG)
                 val pack = moe.shiomi.hometint.app.data.IconPackExport.records(ctx)
                     .firstOrNull { moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, it.pkg) != null } ?: return Make
                 return Apply(launcher, pack.name)
             }
             // (The pack shows only on the home screen of the launcher that applies it: the default one is listed first.)
-            if (launcher == null || UiPrefs.guideHomeDone(ctx) || launcher.pkg == moe.shiomi.hometint.app.Launchers.home(ctx)) return null
+            if (launcher == null || UiPrefs.guideHomeDone(ctx) || launcher.pkg == home) return null
             return moe.shiomi.hometint.app.Launchers.homeSettings(ctx)?.let { Home(launcher, it) }
         }
     }
@@ -135,7 +149,7 @@ private class Status(val tone: Tone, val title: Int, val body: String?, val acti
 
 /** Module status and the menu; beside a page (large screens), that page's row shows as selected. */
 @Composable
-private fun MainScreen(nav: Nav) {
+internal fun MainScreen(nav: Nav) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val tick = Store.tick.intValue
@@ -348,7 +362,7 @@ private fun MainScreen(nav: Nav) {
 
     // Asks GitHub for a newer version once a day, when the start page shows (switched off in Settings).
     LaunchedEffect(resumed) { if (AppUpdates.due()) AppUpdates.checkNow(ctx) }
-    val guideHeader = stringResource(R.string.guide_header)
+    val guideHeader = stringResource(if (guide is Guide.Repick) R.string.icon_packs else R.string.guide_header)
     Page(title = stringResource(R.string.app_name), onBack = null, large = true, snackbar = snackbar) {
         trouble?.let { t -> group(null, 1, id = "trouble") { _, shapes -> TroubleItem(t, shapes) } }
         // Until the first answer: a checking row in the list colours (as NavTint), so the menu doesn't jump. (The no-root
@@ -387,7 +401,7 @@ private fun MainScreen(nav: Nav) {
             group(guideHeader, 1, id = "guide") { _, shapes ->
                 GuideItem(g, shapes) {
                     when (g) {
-                        Guide.Launcher -> Unit
+                        is Guide.Launcher -> Unit
                         // (On top of the packs page: back there it shows the pack being made, and starts the system's
                         // install confirmation, which an app's page may only start while in front.)
                         Guide.Make -> {
@@ -400,6 +414,10 @@ private fun MainScreen(nav: Nav) {
                                 UiPrefs.setGuideDone(ctx)
                                 guideTick++
                             }
+                        }
+                        is Guide.Repick -> if (runCatching { ctx.startActivity(g.launcher.open) }.isSuccess) {
+                            UiPrefs.setRepick(ctx, null)
+                            guideTick++
                         }
                         is Guide.Home -> if (runCatching { ctx.startActivity(g.open) }.isSuccess) {
                             UiPrefs.setGuideHomeDone(ctx)
@@ -505,14 +523,19 @@ private fun MovedItem(packs: Int, shapes: ListItemShapes, onUninstall: () -> Uni
 private fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
     val ctx = LocalContext.current
     val (title, summary, action) = when (g) {
-        Guide.Launcher -> Triple(stringResource(R.string.guide_launcher), stringResource(R.string.guide_launcher_summary), null)
+        is Guide.Launcher -> Triple(stringResource(R.string.guide_launcher),
+            stringResource(if (g.samsung) R.string.guide_launcher_summary_samsung else R.string.guide_launcher_summary), null)
         Guide.Make -> Triple(stringResource(R.string.guide_make), stringResource(R.string.guide_make_summary), stringResource(R.string.create))
-        is Guide.Apply -> Triple(stringResource(R.string.guide_apply, g.launcher.label), stringResource(R.string.guide_apply_summary, g.pack),
+        is Guide.Apply -> Triple(stringResource(R.string.guide_apply, g.launcher.appLabel), stringResource(R.string.guide_apply_summary, g.pack),
             stringResource(R.string.open))
+        is Guide.Repick -> Triple(stringResource(R.string.guide_repick, g.pack), stringResource(
+            if (g.launcher.pkg == moe.shiomi.hometint.app.Launchers.SAMSUNG) R.string.guide_repick_summary_samsung else R.string.guide_repick_summary,
+        ), stringResource(R.string.open))
         is Guide.Home -> Triple(stringResource(R.string.guide_home, g.launcher.label), stringResource(R.string.guide_home_summary),
             stringResource(R.string.open))
     }
-    val launcher = (g as? Guide.Apply)?.launcher ?: (g as? Guide.Home)?.launcher
+    // (The app where the pack is chosen, else the launcher to make the home app.)
+    val launcher = (g as? Guide.Apply)?.launcher?.appPkg ?: (g as? Guide.Home)?.launcher?.pkg ?: (g as? Guide.Repick)?.launcher?.pkg
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
@@ -520,8 +543,8 @@ private fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
         leadingContent = {
             if (launcher != null) {
                 val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
-                PreviewImage("guide:${launcher.pkg}", Spacing.Space700) {
-                    runCatching { ctx.packageManager.getApplicationIcon(launcher.pkg).toBitmap(px, px) }.getOrNull()
+                PreviewImage("guide:$launcher", Spacing.Space700) {
+                    runCatching { ctx.packageManager.getApplicationIcon(launcher).toBitmap(px, px) }.getOrNull()
                 }
             } else IconRes(if (g == Guide.Make) R.drawable.ic_grid_view else R.drawable.ic_info)
         },

@@ -171,6 +171,14 @@ object UiPrefs {
 
     fun setGuideHomeDone(ctx: Context) = p(ctx).edit { putBoolean("guide_home_done", true) }
 
+    /**
+     * A pack HomeTint updated while the home app shows the update only once the pack is chosen again (vivo's, ColorOS';
+     * Launchers.keepsOldPack); null once the screen where it is chosen was opened from the start page.
+     */
+    fun repick(ctx: Context): String? = p(ctx).getString("repick", null)
+
+    fun setRepick(ctx: Context, pkg: String?) = p(ctx).edit { if (pkg == null) remove("repick") else putString("repick", pkg) }
+
     fun setMoveHint(ctx: Context, on: Boolean) = p(ctx).edit { putBoolean("move_hint", on) }
 
     fun setLastActive(ctx: Context, line: String?) {

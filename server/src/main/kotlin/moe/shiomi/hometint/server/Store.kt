@@ -59,10 +59,10 @@ data class Library(
     fun kind(i: Int): String = previewKinds.getOrNull(i) ?: if (color == 0) "mono" else "color"
 }
 
-/** [byId]: the reporter's GitHub user number (0 in reports from before it was kept); [counts]: towards hiding by itself. */
 /**
- * [library]: what is reported, a library's id, "user:<number>" for a user's display name ([subject]: the name as it
- * was then), or "avatar:<number>:<sha>" for a picture of theirs ([Store.avatarKey]; [subject]: its SHA-256).
+ * [byId]: the reporter's GitHub user number (0 in reports from before it was kept); [counts]: towards hiding by itself.
+ * [library]: what is reported, a library's id, "user:<number>" for a user's display name ([subject]: the name as it was
+ * then), or "avatar:<number>:<sha>" for a picture of theirs ([Store.avatarKey]; [subject]: its SHA-256).
  */
 data class Report(val library: String, val by: String, val reason: String, val note: String, val at: Long, val byId: Long = 0, val counts: Boolean = true, val subject: String = "")
 
@@ -85,9 +85,11 @@ data class KeptCopy(val sha: String, val library: String, val name: String, val 
 /** Reporters ("#<user number>", or a name for reports from before numbers were kept) an admin overruled, last [at]. */
 private data class Overruled(val reporters: Set<String>, val at: Long)
 
-/** A signed-in user's session; only its hash is kept. */
-/** [seasoned]: the GitHub account was older than a month when signing in (its reports count towards hiding). */
-/** [hosting]: signed in from a data centre's network (only that is kept, never the address); [created]: when. */
+/**
+ * A signed-in user's session; only its hash is kept. [seasoned]: the GitHub account was older than a month when signing
+ * in (its reports count towards hiding). [hosting]: signed in from a data centre's network (only that is kept, never
+ * the address); [created]: when.
+ */
 data class Session(val hash: String, val login: String, val userId: Long, val expires: Long, val seasoned: Boolean = false, val hosting: Boolean = false, val created: Long = 0)
 
 /** What an admin did, kept a year: [admin] (their user number), [action], on [target] (a library, decision or user). */
@@ -125,9 +127,9 @@ data class Decision(
 
 /**
  * A way to reach an author about their libraries, shown on their page: [kind] "email" (an address) or "link" (an https
- * page); [label] names it ("" : the address, or the page's host).
+ * page); [label] names it ("" : the address, or the page's host). A way to reach a user, as Contacts keeps it; [entry]
+ * reads it (null: not one, as an old record might be).
  */
-/** A way to reach a user, as Contacts keeps it; [entry] reads it (null: not one, as an old record might be). */
 data class Contact(val kind: String, val label: String, val value: String) {
     val entry: moe.shiomi.hometint.format.Contacts.Entry? get() = moe.shiomi.hometint.format.Contacts.entry(kind, label, value)
 }

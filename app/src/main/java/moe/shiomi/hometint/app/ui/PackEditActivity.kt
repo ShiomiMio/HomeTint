@@ -103,7 +103,7 @@ class PackEditActivity : ComposeActivity() {
 private fun authorPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
 @Composable
-private fun PackEditScreen(nav: Nav, pkg: String?, done: () -> Unit) {
+internal fun PackEditScreen(nav: Nav, pkg: String?, done: () -> Unit) {
     val ctx = LocalContext.current
     // The pack being edited and the names of the others (read off the main thread).
     val loaded by produceState<Pair<Record?, List<Record>>?>(null, pkg) {

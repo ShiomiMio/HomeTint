@@ -108,7 +108,7 @@ private const val TAB_ME = 2
 internal val LOGIN_NAME = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
 
 @Composable
-private fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = false) {
+internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = false) {
     if (owner != null && !LOGIN_NAME.matches(owner)) {
         LaunchedEffect(Unit) { nav.back?.invoke() }
         return

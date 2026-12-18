@@ -50,7 +50,7 @@ class CommunitySupportActivity : ComposeActivity() {
 }
 
 @Composable
-private fun CommunitySupportScreen(nav: Nav) {
+internal fun CommunitySupportScreen(nav: Nav) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }

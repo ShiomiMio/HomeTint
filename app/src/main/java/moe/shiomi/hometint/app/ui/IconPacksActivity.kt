@@ -70,7 +70,6 @@ import moe.shiomi.hometint.app.data.IconPackExport.State
 import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
-import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.format.bestEffort
 
 /**
@@ -85,13 +84,15 @@ class IconPacksActivity : ComposeActivity() {
     override fun Content() = IconPacksScreen(ActivityNav(this))
 }
 
-/** One row: a pack this phone made (with its record), or one installed without a record here. */
-/** [libraryGone]: a pack of one library that was removed since (it can't be made again). */
+/**
+ * One row: a pack this phone made (with its record), or one installed without a record here. [libraryGone]: a pack of
+ * one library that was removed since (it can't be made again).
+ */
 private class PackRow(val pkg: String, val record: Record?, val installed: IconPackExport.Installed?, val changed: Boolean,
                       val libraryGone: Boolean = false)
 
 @Composable
-private fun IconPacksScreen(nav: Nav) {
+internal fun IconPacksScreen(nav: Nav) {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     val resumed = LocalResumeCount.current
@@ -148,17 +149,22 @@ private fun IconPacksScreen(nav: Nav) {
     // A new pack that couldn't be made or installed: it has no row to say so, so the page says it.
     val failed = IconPackExport.Task.failed
     LaunchedEffect(failed) {
-        val (_, why) = failed ?: return@LaunchedEffect
+        val f = failed ?: return@LaunchedEffect
         // (Shown in the page's scope: clearing [failed] ends this effect.)
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(resources.getString(R.string.pack_failed, why), withDismissAction = true, duration = SnackbarDuration.Indefinite)
+            // (Samsung's Auto Blocker stops it without a word of its own: the page says where to turn it off.)
+            val text = if (f.installer && moe.shiomi.hometint.app.Launchers.samsungAutoBlocker(ctx)) resources.getString(R.string.pack_auto_blocker)
+                else resources.getString(R.string.pack_failed, f.why)
+            snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Indefinite)
         }
         IconPackExport.Task.failed = null
     }
     // Sharing or saving a pack's APK: first a word about applied libraries whose licence may not allow passing it on (the
     // author decides). Third: true when it is to be saved.
     var licenceWarning by remember { mutableStateOf<Triple<String, List<String>, Boolean>?>(null) }
+    // Uninstalling the pack ColorOS' icon style is set to (its package and name): change the style first?
+    var uninstallChosen by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun shareNow(pkg: String) = scope.launch {
         val uri = withContext(Dispatchers.IO) { runCatching { IconPackExport.shareFile(ctx, pkg) }.getOrNull() }
         if (uri == null) {
@@ -329,6 +335,25 @@ private fun IconPacksScreen(nav: Nav) {
         }
     }
 
+    uninstallChosen?.let { (pkg, name) ->
+        AlertDialog(
+            onDismissRequest = { uninstallChosen = null },
+            title = { Text(stringResource(R.string.pack_uninstall_chosen, name)) },
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    uninstallChosen = null
+                    moe.shiomi.hometint.app.Launchers.packChooser(ctx, moe.shiomi.hometint.core.Keys.LAUNCHER)?.let { val _ = runCatching { ctx.startActivity(it) } }
+                }) { Text(stringResource(R.string.pack_change_style)) }
+            },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    uninstallChosen = null
+                    IconPackExport.Installer.uninstall(ctx, pkg)
+                }) { Text(stringResource(R.string.pack_uninstall_anyway)) }
+            },
+        )
+    }
+
     licenceWarning?.let { (pkg, libs, saving) ->
         AlertDialog(
             onDismissRequest = { licenceWarning = null },
@@ -346,10 +371,10 @@ private fun IconPacksScreen(nav: Nav) {
             },
         )
     }
-    // The Pixel and AOSP launchers read no icon packs: said, since then a pack does nothing here. (ColorOS' launcher
-    // does, through its theme editor; owner-tested.)
-    val home = remember(resumed) { Launchers.current(ctx) }
-    val unsupported = home in Keys.NO_ICON_PACKS && runCatching { ctx.packageManager.getPackageInfo(home, 0) }.isSuccess
+    // A home app that reads no icon packs (Launchers.readsPacks): said, since then a pack does nothing here.
+    val home = remember(resumed) { Launchers.home(ctx) }
+    // (Asked again on each return: Theme Park may have been installed, vivo's launcher updated.)
+    val unsupported = remember(resumed, home) { home?.let { !Launchers.readsPacks(ctx, it) } ?: false }
 
     Page(
         title = stringResource(R.string.icon_packs),
@@ -374,7 +399,9 @@ private fun IconPacksScreen(nav: Nav) {
                     modifier = Modifier.fillParentMaxHeight())
                 else EmptyState(
                     stringResource(R.string.packs_empty), R.drawable.ic_grid_view,
-                    supporting = if (unsupported) stringResource(R.string.packs_launcher_unsupported) else null,
+                    supporting = if (!unsupported) null else stringResource(
+                        if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported,
+                    ),
                     modifier = Modifier.fillParentMaxHeight(),
                 )
             }
@@ -392,7 +419,7 @@ private fun IconPacksScreen(nav: Nav) {
         if (unsupported && list.isNotEmpty()) {
             item(contentType = "notice", key = "unsupported") {
                 Text(
-                    stringResource(R.string.packs_launcher_unsupported),
+                    stringResource(if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Spacing.Space200),
@@ -425,7 +452,11 @@ private fun IconPacksScreen(nav: Nav) {
                             else when (state) {
                                 State.Building -> add(if (running == row.pkg && IconPackExport.Task.progress > 0) pluralStringResource(R.plurals.icon_count, IconPackExport.Task.progress, IconPackExport.Task.progress) else stringResource(R.string.creating))
                                 State.Installing, is State.Confirm -> add(stringResource(R.string.pack_installing))
-                                is State.Failed -> add(if (state.conflict) stringResource(R.string.pack_conflict) else stringResource(R.string.pack_failed, state.message.ifEmpty { "—" }))
+                                is State.Failed -> add(when {
+                                    state.conflict -> stringResource(R.string.pack_conflict)
+                                    state.autoBlocker -> stringResource(R.string.pack_auto_blocker)
+                                    else -> stringResource(R.string.pack_failed, state.message.ifEmpty { "—" })
+                                })
                                 else -> {
                                     if (r != null) add(stringResource(R.string.value_detail, stringResource(R.string.pack_version, r.versionCode.toInt()),
                                         pluralStringResource(R.plurals.icon_count, r.icons, r.icons)))
@@ -472,7 +503,11 @@ private fun IconPacksScreen(nav: Nav) {
                     if (inst != null) {
                         // Whether it is a HomeTint pack as HomeTint makes them (a pack someone shared, too).
                         add(Triple(R.string.pack_verify, R.drawable.ic_check_circle) { verify(row.pkg) })
-                        add(Triple(R.string.uninstall, R.drawable.ic_delete) { IconPackExport.Installer.uninstall(ctx, row.pkg) })
+                        add(Triple(R.string.uninstall, R.drawable.ic_delete) {
+                            // (ColorOS keeps its icon style set to a pack that is gone: it is changed first, if the user wants.)
+                            if (moe.shiomi.hometint.app.Launchers.chosenOnColorOs(ctx, row.pkg)) uninstallChosen = row.pkg to (r?.name ?: inst.label)
+                            else IconPackExport.Installer.uninstall(ctx, row.pkg)
+                        })
                     } else if (r != null && !busy) {
                         add(Triple(R.string.delete, R.drawable.ic_delete) {
                             IconPackExport.forget(ctx, row.pkg)

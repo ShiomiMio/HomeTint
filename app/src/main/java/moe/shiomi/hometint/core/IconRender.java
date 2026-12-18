@@ -14,6 +14,8 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import java.lang.reflect.Method;
 
 /**
@@ -74,7 +76,8 @@ public final class IconRender {
      * {@code toAlpha8(render(...))}, but the recording is replayed on the CPU instead of a GPU render and read-back:
      * the outline is chosen while recording, so the result is the same. Checked against the GPU path once.
      */
-    public static Bitmap renderAlpha(Context ctx, Drawable mono, int size) {
+    @Nullable
+    public static Bitmap renderAlpha(@NonNull Context ctx, @Nullable Drawable mono, int size) {
         if (size <= 0) return null;
         if (softReplay < 0) return toAlpha8(render(ctx, mono, size));
         Drawable[] layers = layers(mono);
@@ -97,6 +100,7 @@ public final class IconRender {
     }
 
     /** "replay", "gpu" or "untested": how alpha renders are produced (log export). */
+    @NonNull
     public static String replay() {
         return softReplay > 0 ? "replay" : softReplay < 0 ? "gpu" : "untested";
     }
@@ -133,8 +137,9 @@ public final class IconRender {
      * edge colour; otherwise drawn as its author made it into [content], the square a normal icon covers in this
      * launcher's bitmaps.
      */
-    public static Bitmap renderColor(Context ctx, Bitmap color, int size, boolean shaped, android.graphics.Rect content,
-            Bitmap shape) {
+    @Nullable
+    public static Bitmap renderColor(@NonNull Context ctx, @Nullable Bitmap color, int size, boolean shaped,
+            @Nullable android.graphics.Rect content, @Nullable Bitmap shape) {
         if (size <= 0 || color == null) return null;
         Bitmap src = color.getConfig() == Bitmap.Config.HARDWARE ? color.copy(Bitmap.Config.ARGB_8888, false) : color;
         if (shaped && shape != null && shape.getWidth() == size && shape.getHeight() == size) return cutToShape(src, shape);
@@ -157,7 +162,8 @@ public final class IconRender {
      * [src] cut to [shape] (the system's icon shape at the icon's size, as the Monet plates use): the image's opaque
      * part fills the shape's box and is cut to it; see-through parts inside take the colour along its edge.
      */
-    public static Bitmap cutToShape(Bitmap src, Bitmap shape) {
+    @NonNull
+    public static Bitmap cutToShape(@NonNull Bitmap src, @NonNull Bitmap shape) {
         int size = shape.getWidth();
         android.graphics.Rect area = alphaBounds(shape, 128);
         android.graphics.Rect content = opaqueSquare(src);
@@ -177,7 +183,8 @@ public final class IconRender {
     }
 
     /** The square around the opaque part (alpha > 200) of [b], centred on it; all of [b] when nothing is opaque. */
-    public static android.graphics.Rect opaqueSquare(Bitmap b) {
+    @NonNull
+    public static android.graphics.Rect opaqueSquare(@NonNull Bitmap b) {
         android.graphics.Rect r = alphaBounds(b, 200);
         int side = Math.max(r.width(), r.height());
         int cx = r.centerX(), cy = r.centerY();
@@ -207,12 +214,12 @@ public final class IconRender {
     }
 
     /** Average colour of the opaque pixels along the image's edge (white when there are none). */
-    public static int edgeColor(Bitmap b) {
+    public static int edgeColor(@NonNull Bitmap b) {
         return edgeColor(b, new android.graphics.Rect(0, 0, b.getWidth(), b.getHeight()));
     }
 
     /** Average colour of the opaque pixels along the border of [r] (inside the image; white when there are none). */
-    public static int edgeColor(Bitmap b, android.graphics.Rect r) {
+    public static int edgeColor(@NonNull Bitmap b, @NonNull android.graphics.Rect r) {
         int x0 = Math.max(0, r.left), y0 = Math.max(0, r.top);
         int x1 = Math.min(b.getWidth(), r.right) - 1, y1 = Math.min(b.getHeight(), r.bottom) - 1;
         if (x1 < x0 || y1 < y0) return 0xFFFFFFFF;
@@ -235,7 +242,8 @@ public final class IconRender {
     }
 
     /** ARGB render: mono == null gives the plate, otherwise the glyph. */
-    public static Bitmap render(Context ctx, Drawable mono, int size) {
+    @Nullable
+    public static Bitmap render(@NonNull Context ctx, @Nullable Drawable mono, int size) {
         if (size <= 0) return null;
         Drawable[] layers = layers(mono);
         Drawable fg = layers[0];
@@ -264,7 +272,7 @@ public final class IconRender {
      * How large the framework draws a glyph compared with a plain adaptive layout (1 = same), measured with a
      * centred square covering a quarter of the 108 dp canvas. Launcher side; 0 if it can't be measured.
      */
-    public static float measureGlyphScale(Context ctx, int size) {
+    public static float measureGlyphScale(@NonNull Context ctx, int size) {
         Bitmap b = render(ctx, new InsetDrawable(new ColorDrawable(0xFFFFFFFF), 0.375f), size);
         if (b == null) return 0f;
         int min = size, max = -1;
@@ -281,14 +289,15 @@ public final class IconRender {
     }
 
     /** ALPHA_8 copy with rowBytes == width, which the launcher's icon cache relies on. */
-    public static Bitmap toAlpha8(Bitmap argb) {
+    @Nullable
+    public static Bitmap toAlpha8(@Nullable Bitmap argb) {
         if (argb == null) return null;
         Bitmap alpha = Bitmap.createBitmap(argb.getWidth(), argb.getHeight(), Bitmap.Config.ALPHA_8);
         new Canvas(alpha).drawBitmap(argb, 0, 0, null);
         return alpha;
     }
 
-    public static boolean persistable(Bitmap mono) {
+    public static boolean persistable(@NonNull Bitmap mono) {
         return !mono.isRecycled() && mono.getConfig() == Bitmap.Config.ALPHA_8 && mono.getRowBytes() == mono.getWidth();
     }
 
@@ -404,12 +413,13 @@ public final class IconRender {
     }
 
     /** "framework" (ART+ builder), "adaptive" (plain AdaptiveIconDrawable) or "untested". */
+    @NonNull
     public static String renderer() {
         return unavailable ? "adaptive" : validated ? "framework" : "untested";
     }
 
     /** Share of clearly visible pixels (alpha &gt; 128), sampled on a grid. */
-    public static float coverage(Bitmap b) {
+    public static float coverage(@Nullable Bitmap b) {
         if (b == null) return 0f;
         Bitmap s = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
         int w = s.getWidth(), h = s.getHeight();
@@ -452,7 +462,8 @@ public final class IconRender {
     }
 
     /** Plate + glyph tinted with the given colours, as the launcher draws a themed icon. */
-    public static Bitmap compose(Bitmap plate, Bitmap glyph, int bg, int fg) {
+    @NonNull
+    public static Bitmap compose(@NonNull Bitmap plate, @Nullable Bitmap glyph, int bg, int fg) {
         int w = plate.getWidth();
         int h = plate.getHeight();
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);

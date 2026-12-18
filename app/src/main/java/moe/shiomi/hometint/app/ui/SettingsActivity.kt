@@ -7,6 +7,8 @@ package moe.shiomi.hometint.app.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import moe.shiomi.hometint.app.data.PackShape
+import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.ThemedScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -230,7 +232,7 @@ private fun nearestLanguage(tag: String): String {
 }
 
 @Composable
-private fun SettingsScreen(nav: Nav, handed: Handed? = null) {
+internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val tick = Store.tick.intValue
@@ -335,6 +337,8 @@ private fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             if (oplus && moduleActive) add("scope")
             if (oplus && Edition.MODULE) add("system")
             add("kind")
+            // (vivo cuts every icon of a pack to the pack's mask: the shape packs made here give it.)
+            if (PackShape.supported(ctx)) add("pack_shape")
         }
         if (iconRows.isNotEmpty()) group(iconsHeader, iconRows.size, key = { iconRows[it] }, id = "scope") { i, shapes ->
             if (iconRows[i] == "kind") {
@@ -349,6 +353,22 @@ private fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     supportingContent = { Text(stringResource(R.string.same_kind_summary)) },
                     trailingContent = { SettingSwitch(c.sameKind) },
                 ) { Text(stringResource(R.string.same_kind)) }
+            } else if (iconRows[i] == "pack_shape") {
+                ChoiceRow(
+                    stringResource(R.string.pack_shape), shapes,
+                    listOf(
+                        PackShape.SYSTEM to stringResource(R.string.follow_system),
+                        PackShape.CIRCLE to stringResource(R.string.pack_shape_circle),
+                        PackShape.SQUARE to stringResource(R.string.pack_shape_square),
+                        PackShape.COOKIE to stringResource(R.string.pack_shape_cookie),
+                        PackShape.ARCH to stringResource(R.string.pack_shape_arch),
+                    ),
+                    c.packShape,
+                    supporting = stringResource(R.string.pack_shape_summary),
+                ) { v ->
+                    Store.update { it.copy(packShape = v) }
+                    Previews.clear()
+                }
             } else if (iconRows[i] == "scope") {
                 ChoiceRow(
                     stringResource(R.string.themed_scope), shapes,

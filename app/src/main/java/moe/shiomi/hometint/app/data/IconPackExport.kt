@@ -260,7 +260,7 @@ object IconPackExport {
 
     /** Pack [r] is being installed: kept aside, so a cancelled or failed install leaves its record as it was. */
     @Synchronized
-    private fun savePending(ctx: Context, r: Record) = save(ctx, records(ctx), pending(ctx).filter { it.pkg != r.pkg } + r)
+    internal fun savePending(ctx: Context, r: Record) = save(ctx, records(ctx), pending(ctx).filter { it.pkg != r.pkg } + r)
 
     /** Pack [pkg] was installed: its pending record becomes its record. False when that couldn't be saved. */
     @Synchronized
@@ -285,7 +285,7 @@ object IconPackExport {
 
     /** The highest version of pack [pkg] saved to a file here; 0: none. */
     @Synchronized
-    private fun savedVersion(ctx: Context, pkg: String): Long =
+    internal fun savedVersion(ctx: Context, pkg: String): Long =
         (records(ctx) + pending(ctx)).filter { it.pkg == pkg }.maxOfOrNull { it.savedVersion } ?: 0
 
     /** False when that couldn't be saved. */
@@ -335,8 +335,18 @@ object IconPackExport {
             return pending(ctx).filter { it.pkg !in made }
         }
 
-        /** A new pack that couldn't be made (its package and why), until a page has said it: it has no row to say it. */
-        var failed by mutableStateOf<Pair<String, String>?>(null)
+        /**
+         * A new pack that couldn't be made or installed, until a page has said it: it has no row to say it. [installer]:
+         * the system's installer refused it (Samsung's Auto Blocker may be why).
+         */
+        class Failure(val pkg: String, val why: String, val installer: Boolean = false)
+
+        /** See [Failure]. */
+        var failed by mutableStateOf<Failure?>(null)
+
+        /** Packs asked to be made while another was (main thread): each waits once, see [export]. */
+        private val waiting = HashSet<String>()
+        private val queued = HashMap<String, Record>()
 
         private val main = Handler(Looper.getMainLooper())
 
@@ -345,7 +355,13 @@ object IconPackExport {
             val app = ctx.applicationContext
             // (Another pack is being made: this one waits for it, as [save] does, rather than being dropped.)
             if (running != null) {
-                main.postDelayed({ export(app, r) }, 500)
+                // (Asked again while it waits: it is made once, with what is asked last.)
+                queued[r.pkg] = r
+                if (waiting.add(r.pkg)) {
+                    if (running != r.pkg) states[r.pkg] = State.Building
+                    drafts[r.pkg] = r
+                    main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it) } }, 500)
+                }
                 return
             }
             running = r.pkg
@@ -378,7 +394,7 @@ object IconPackExport {
                         running = null
                         states[r.pkg] = State.Failed(message, false)
                         drafts.remove(r.pkg)
-                        if (!known) failed = r.pkg to message
+                        if (!known) failed = Failure(r.pkg, message)
                     }
                     return@Thread
                 }
@@ -396,7 +412,7 @@ object IconPackExport {
                     val known = runCatching { records(app).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
                         states[r.pkg] = State.Failed(message, false)
-                        if (!known) failed = r.pkg to message
+                        if (!known) failed = Failure(r.pkg, message)
                     }
                 }
             }, "HomeTintPack").start()
@@ -461,7 +477,7 @@ object IconPackExport {
         data class Confirm(val intent: Intent) : State
         data object Done : State
         /** [conflict]: a package of that name signed with another key is installed (it must be removed first). */
-        data class Failed(val message: String, val conflict: Boolean) : State
+        data class Failed(val message: String, val conflict: Boolean, val autoBlocker: Boolean = false) : State
     }
 
     // ---- automatic updates ------------------------------------------------------------------------------------------
@@ -687,8 +703,12 @@ object IconPackExport {
         // (A pack of a library that was removed matches nothing: it is made of nothing any more.)
         if (library != null && lib == null) return ""
         val apps = Apps.load(ctx)
-        return stampOf(if (lib != null) libraryConfig(lib) else Store.config, apps.mapTo(HashSet()) { it.pkg }, apps.map { it.activityTarget },
+        val s = stampOf(if (lib != null) libraryConfig(lib) else Store.config, apps.mapTo(HashSet()) { it.pkg }, apps.map { it.activityTarget },
             style, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib)
+        // (Every pack carries the shape chosen for vivo, a library's too; packs without one keep the stamps they had.)
+        val shape = Store.config.packShape
+        return if (shape == PackShape.SYSTEM) s else MessageDigest.getInstance("SHA-1").digest("$s/${shape.id}".toByteArray())
+            .joinToString("") { "%02x".format(it) }
     }
 
     /**
@@ -787,16 +807,23 @@ object IconPackExport {
     object Installer {
         const val EXTRA_PACKAGE = "moe.shiomi.hometint.extra.PACK"
 
+        /** The system asks for every install (see [install]). Xiaomi, Redmi and POCO phones all name Xiaomi. */
+        private val confirmsEach = android.os.Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
+
         /**
          * Hands [apk] to the system installer. The first install asks the user (and, once, to allow HomeTint to install
-         * apps); a later version of a pack HomeTint installed goes through without asking (Android 12+).
+         * apps); a later version of a pack HomeTint installed goes through without asking (Android 12+), except on
+         * Xiaomi's phones, whose system refuses an install no one confirmed from an installer of its own list
+         * (HyperOS 4's PackageManagerServiceImpl.assertValidApkAndInstaller): there each one asks.
          */
         @WorkerThread
         fun install(ctx: Context, apk: File, pkg: String) {
             val installer = ctx.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(pkg)
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                setRequireUserAction(
+                    if (confirmsEach) PackageInstaller.SessionParams.USER_ACTION_REQUIRED else PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED,
+                )
             }
             val id = installer.createSession(params)
             try {

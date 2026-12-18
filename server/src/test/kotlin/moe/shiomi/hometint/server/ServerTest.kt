@@ -367,7 +367,7 @@ class ServerTest {
         assertEquals(303, post("web/reviews-seen", mapOf("token" to token(received), "back" to "/me/reviews"), aliceWeb).statusCode())
         assertFalse(String(send("GET", "account", language = "en", cookie = aliceWeb).body()).contains("2 new"))
         assertEquals(303, post("web/review-reply/$carols", mapOf("token" to token(received), "back" to "/me/reviews", "text" to "Try the light one"), aliceWeb).statusCode())
-        assertTrue(String(send("GET", "library/$id", language = "en").body()).contains("review-reply-label\">Author&#39;s reply<"))
+        assertTrue(String(send("GET", "library/$id", language = "en").body()).contains("review-reply-label\">Author’s reply<"))
         assertTrue(String(send("GET", "me/written", language = "en", cookie = webSignIn("carol", "/")).body()).contains("New reply"))
         // Their figures: counts only.
         val stats = send("GET", "me/stats", language = "en", cookie = aliceWeb)
@@ -2053,7 +2053,7 @@ class ServerTest {
         // The overview: its periods, the charts (nothing counted yet is drawn as 0), no operator's site without its file.
         val overview = page("admin/overview")
         assertTrue(overview.contains("class=\"chart\"") && overview.contains("admin/overview?days=7") && overview.contains("Last 30 days"))
-        assertFalse(overview.contains("Operator&#39;s website") || overview.contains("Operator's website"))
+        assertFalse(overview.contains("Operator’s website"))
         assertTrue(page("admin/overview?days=365").contains("""href="/admin/overview?days=365" aria-current="true""""))
         assertTrue(page("admin/overview?days=12").contains("Last 30 days"))
         assertTrue(page("admin/overview", "zh-CN").contains("数据概览"))

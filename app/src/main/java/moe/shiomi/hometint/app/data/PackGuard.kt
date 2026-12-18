@@ -213,7 +213,9 @@ object PackGuard {
     /** What a colour pack draws for apps it has no icon for (IconPackBuild.fallbackText): its own drawables and a scale. */
     private val FALLBACK = listOf(
         Regex("^    <iconback( img([1-9]|[12][0-9]|3[0-2])=\"ht_[a-z0-9_]{1,160}\"){1,32} />$"),
-        Regex("^    <icon(mask|upon) img1=\"ht_[a-z0-9_]{1,160}\" />$"),
+        // (A mask's second picture: the pack's own after the one for vivo, see IconPackBuild.PackFallback.)
+        Regex("^    <iconmask img1=\"ht_[a-z0-9_]{1,160}\"( img2=\"ht_[a-z0-9_]{1,160}\")? />$"),
+        Regex("^    <iconupon img1=\"ht_[a-z0-9_]{1,160}\" />$"),
         Regex("^    <scale factor=\"[0-9](\\.[0-9]{1,8})?\" />$"),
     )
 

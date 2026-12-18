@@ -177,7 +177,7 @@ object SystemIcons {
             problem = if (r.denied) Problem.NO_ROOT else Problem.FAILED
             return false
         }
-        prefs.edit { putBoolean("written", ready.isNotEmpty() || r.output.orEmpty().contains("warn")) }
+        prefs.edit { putBoolean("written", ready.isNotEmpty() || r.output.contains("warn")) }
         problem = if (ready.isEmpty()) null else settingsProblem
         return true
     }

@@ -78,4 +78,29 @@ class PackAppfilterTest {
         val name = Regex("""DRAWABLE_ID\s*=\s*"([^"]+)"""").find(pack)?.groupValues?.get(1)
         assertEquals(IconPackBuild.DRAWABLE_ID, name)
     }
+
+    @Test
+    fun eachPackagesMainEntryComesFirst() {
+        // (Launchers that look an icon up by package take the package's first item.)
+        val map = mutableListOf("c/Call", "a/One", "c/Contacts", "b/Two", "c/Other", "a/Main")
+        IconPackBuild.mainFirst(map, mapOf("c" to "c/Contacts", "a" to "a/Main", "b" to "b/Missing"), { it }, { it.substringBefore('/') })
+        assertEquals(listOf("c/Contacts", "c/Call", "a/Main", "a/One", "b/Two", "c/Other"), map)
+    }
+
+    @Test
+    fun shortClassNamesAreWrittenInFull() {
+        assertEquals("com.a.Main", IconPackBuild.fullClass("com.a", ".Main"))
+        assertEquals("org.b.Main", IconPackBuild.fullClass("com.a", "org.b.Main"))
+    }
+
+    @Test
+    fun assetsCopyKeepsAppsHereThenOthersUpToTheLimit() {
+        val small = listOf("here", "away")
+        assertEquals(small, IconPackBuild.assetItems(small, 0) { it == "here" })
+        val big = (0 until 5000).map { if (it % 2 == 0) "away$it" else "here$it" }
+        val kept = IconPackBuild.assetItems(big, 10) { it.startsWith("here") }
+        assertEquals(3990, kept.size)
+        assertEquals(2500, kept.count { it.startsWith("here") })
+        assertEquals(big.filter { it in kept.toSet() }, kept)
+    }
 }

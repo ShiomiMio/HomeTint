@@ -2,6 +2,8 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.core;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,14 +33,18 @@ public final class IconStamps {
      * From the config as the settings app writes it: [rules], [library] and [colors] are "target=value" lines, a target
      * "package" or "package/activity".
      */
-    public static IconStamps of(int version, String rules, String library, String colors, String chain, float scale,
-                                String genMode, String scope, boolean debug) {
+    @NonNull
+    public static IconStamps of(int version, @Nullable String rules, @Nullable String library, @Nullable String colors,
+                                @Nullable String chain, float scale, @Nullable String genMode, @Nullable String scope,
+                                boolean debug) {
         return of(version, rules, library, colors, chain, scale, genMode, scope, debug, 0);
     }
 
     /** [rebuild]: Keys.REBUILD, raised to draw every icon again. */
-    public static IconStamps of(int version, String rules, String library, String colors, String chain, float scale,
-                                String genMode, String scope, boolean debug, long rebuild) {
+    @NonNull
+    public static IconStamps of(int version, @Nullable String rules, @Nullable String library, @Nullable String colors,
+                                @Nullable String chain, float scale, @Nullable String genMode, @Nullable String scope,
+                                boolean debug, long rebuild) {
         String global = "v" + version + "-" + Long.toHexString(hash(
                 String.valueOf(chain) + '|' + scale + '|' + genMode + '|' + scope + '|' + debug + '|' + rebuild));
         Map<String, List<String>> lines = new HashMap<>();
@@ -56,13 +62,15 @@ public final class IconStamps {
     }
 
     /** What app [pkg]'s state adds to the global part: empty when the config names it nowhere. */
-    public String appPart(String pkg) {
+    @NonNull
+    public String appPart(@Nullable String pkg) {
         String s = pkg == null ? null : apps.get(pkg);
         return s != null ? s : "";
     }
 
     /** App [pkg]'s whole state. */
-    public String forPackage(String pkg) {
+    @NonNull
+    public String forPackage(@Nullable String pkg) {
         return global + appPart(pkg);
     }
 

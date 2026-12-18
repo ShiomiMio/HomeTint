@@ -148,7 +148,7 @@ class LibraryActivity : ComposeActivity() {
 }
 
 /** A zip handed to the page and when it arrived. */
-private data class Incoming(val uri: Uri, val at: Long)
+internal data class Incoming(val uri: Uri, val at: Long)
 
 /** Open dialog, kept across rotation and window changes. */
 private sealed interface LibDialog {
@@ -178,7 +178,7 @@ private val libDialogSaver = listSaver<LibDialog?, Any?>(
 )
 
 @Composable
-private fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
+internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     // Library names and descriptions in the app's language, where their authors translated them.

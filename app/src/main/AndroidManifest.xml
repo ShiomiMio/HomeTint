@@ -25,8 +25,10 @@
     <uses-permission
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />
+    <!-- (androidx.core's own name for its permission, removed here: not one HomeTint names.) -->
     <permission
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:ignore="PermissionNamingConvention"
         tools:node="remove" />
 
     <queries>
@@ -50,6 +52,13 @@
         <intent>
             <action android:name="android.settings.MANAGE_DEFAULT_APPS_SETTINGS" />
         </intent>
+        <!-- vivo's Home settings › Icons › Icon style, where its launcher's icon pack is chosen -->
+        <intent>
+            <action android:name="com.bbk.launcher2.action.ICON_SETTINGS_ACTIVITY" />
+        </intent>
+        <!-- Good Lock's Theme Park, which makes One UI icon themes of icon packs (it may show no launcher icon) -->
+        <package android:name="com.samsung.android.themedesigner" />
+        <package android:name="com.samsung.android.goodlock" />
         <!-- ColorOS' theme editor, where its launcher's icon pack is chosen -->
         <intent>
             <action android:name="com.oplus.wallpapers.action.THEME_EDIT" />
@@ -77,6 +86,25 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="com.teslacoilsw.launcher.THEME" />
+        </intent>
+        <!-- Filters some packs declare alone (IconPacks.ACTIONS): themed-icon sources, older launchers' and dashboards'. -->
+        <intent>
+            <action android:name="app.lawnchair.icons.THEMED_ICON" />
+        </intent>
+        <intent>
+            <action android:name="org.adw.launcher.icons.ACTION_PICK_ICON" />
+        </intent>
+        <intent>
+            <action android:name="com.fede.launcher.THEME_ICONPACK" />
+        </intent>
+        <intent>
+            <action android:name="net.oneplus.launcher.icons.ACTION_PICK_ICON" />
+        </intent>
+        <intent>
+            <action android:name="ginlemon.smartlauncher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="ch.deletescape.lawnchair.ICONPACK" />
         </intent>
         <package android:name="com.android.launcher" />
     </queries>

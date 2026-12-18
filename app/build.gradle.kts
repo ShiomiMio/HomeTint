@@ -128,9 +128,13 @@ android {
     lint {
         // ColorResourcesOverride is MDC's own (restricted) entry for applying a generated colour scheme.
         disable += setOf("RestrictedApi")
+        // (The same words in different places are separate strings on purpose: each is translated for its place.)
+        disable += setOf("DuplicateStrings")
         // Lint warnings fail the build like compiler warnings (see the root build.gradle.kts).
         warningsAsErrors = !providers.gradleProperty("hometint.allowWarnings").isPresent
         abortOnError = true
+        // (Every check, those off by default too.)
+        checkAllWarnings = true
     }
 }
 

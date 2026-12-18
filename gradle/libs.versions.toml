@@ -11,7 +11,7 @@ zxing = "3.5.4"
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposed" }
 libxposed-service = { module = "io.github.libxposed:service", version.ref = "libxposed" }
-androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.19.1" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.20.0" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.0" }
 androidx-window = { module = "androidx.window:window", version = "1.5.1" }
 compose-bom = { module = "androidx.compose:compose-bom", version = "2026.12.00" }
@@ -24,7 +24,7 @@ compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 junit = { module = "junit:junit", version.ref = "junit" }
-org-json = { module = "org.json:json", version = "20260814" }
+org-json = { module = "org.json:json", version = "20261213" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

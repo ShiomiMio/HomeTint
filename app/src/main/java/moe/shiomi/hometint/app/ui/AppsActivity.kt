@@ -103,7 +103,7 @@ private class AppsData(val items: List<AppItem>, val rules: Rules, val revision:
 
 /** [pick]: choose an app with its own monochrome layer and hand its component to [onPick]. */
 @Composable
-private fun AppsScreen(nav: Nav, pick: Boolean = false, onPick: (String) -> Unit = {}) {
+internal fun AppsScreen(nav: Nav, pick: Boolean = false, onPick: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     // Again on every return to the page: apps may have been installed or removed meanwhile (cheap when not).
@@ -410,6 +410,8 @@ private fun loadApps(ctx: Context, pick: Boolean): AppsData {
             AppItem(e, Sources.of(ctx, e, rules), rule != null, rules.scale * (rule?.scale ?: 1f))
         }
     }
+    // (Timing for the log export, which carries the app's logcat on purpose.)
+    @Suppress("LogConditional")
     android.util.Log.i("HomeTint", "apps list: ${items.size} apps in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
     return AppsData(items, rules, revision)
 }

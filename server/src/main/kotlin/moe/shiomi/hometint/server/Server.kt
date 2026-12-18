@@ -231,7 +231,6 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private val purger = Executors.newSingleThreadScheduledExecutor()
     private val syncer = Executors.newSingleThreadScheduledExecutor()
 
-    /** Counts a download of library [id] by [who] (once a day each; "a…": someone signed out). */
     /** A sign-in, for the admins' overview; a first one when the server knew nothing of [userId] (see [Store.people]). */
     private fun countSignIn(userId: Long) {
         if (userId !in store.people()) stats.add("account:new")
@@ -261,6 +260,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         uploads.computeIfPresent(key) { _, list -> synchronized(list) { list.remove(stamp); list.takeIf { it.isNotEmpty() } } }
     }
 
+    /** Counts a download of library [id] by [who] (once a day each; "a…": someone signed out). */
     private fun countDownload(id: String, who: String) {
         val day = System.currentTimeMillis() / 86_400_000
         // (Later days only: a thread that read the clock just before midnight must not turn the day back.)
@@ -649,7 +649,6 @@ class Server(private val config: ServerConfig, private val store: Store) {
         c.webHtml(200, web.page(lang, lang.t("about_support") + " · " + config.name, web.donate(lang), webViewer(c), back = "/"), lang.tag)
     }
 
-    /** Moderation on the web, for admins (others: not found). */
     /**
      * Where the community is offered, the countries named in the page's language and sorted: with an allow-list, its
      * countries but the blocked ones; else all but the blocked ones.
@@ -704,6 +703,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         else -> "public"
     }
 
+    /** Moderation on the web, for admins (others: not found). */
     private fun webAdmin(c: Call) {
         val lang = webLang(c)
         val s = webAdminOnly(c, "/admin") ?: return
@@ -1767,10 +1767,9 @@ class Server(private val config: ServerConfig, private val store: Store) {
         })
     }
 
-    /** A decision as its user sees it. */
     /**
-     * [full]: with the part of the policy it was for, for admins and in the user's export of their data; the user's
-     * page is told only that the policy was broken (and what an admin chose to add).
+     * A decision as its user sees it. [full]: with the part of the policy it was for, for admins and in the user's
+     * export of their data; the user's page is told only that the policy was broken (and what an admin chose to add).
      */
     private fun decisionJson(d: Decision, full: Boolean = false, now: Long = System.currentTimeMillis()): Map<String, Any?> = linkedMapOf<String, Any?>(
         "id" to d.id, "kind" to d.kind, "note" to d.note, "at" to d.at,
@@ -1863,10 +1862,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
         }
     }
 
-    /** What waits for an admin: hidden libraries not yet decided (with their reports), appeals, accounts to look at. */
     /** A library before an admin: its reports and what speaks against its uploader. */
     internal class Case(val lib: Library, val reports: List<Report>, val risk: Risk)
 
+    /** What waits for an admin: hidden libraries not yet decided (with their reports), appeals, accounts to look at. */
     internal class Queue(
         val review: List<Case>, val appeals: List<Decision>,
         /** Libraries reported but not hidden (too few reports that count), and decisions of the last month. */

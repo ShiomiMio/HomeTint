@@ -158,7 +158,7 @@ private object Inspections {
 }
 
 @Composable
-private fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: String?, owner: String? = null, ownerName: String? = null,
+internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: String?, owner: String? = null, ownerName: String? = null,
                         ownerAvatar: String? = null, token: String, installed: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current

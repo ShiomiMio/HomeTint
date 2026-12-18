@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import androidx.annotation.Nullable;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -15,7 +16,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
  */
 public final class PackDialogActivity extends Activity {
     @Override
-    protected void onCreate(Bundle state) {
+    protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
         // Asked for an icon (the launcher entry opens this screen in a pack without a page): the icons to choose from,
         // which answer the app that asked.

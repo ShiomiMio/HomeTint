@@ -64,6 +64,8 @@ import moe.shiomi.hometint.R
  * choices under it as a connected button group. The same row as NavTint's. [leading]: the list item's leading content
  * (what the choice makes, when it shows: a picture).
  */
+// (leading is an optional picture beside the title, not the row's content; onSelect stays last as a trailing lambda.)
+@Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @Composable
 fun <T> ChoiceRow(
     title: String,

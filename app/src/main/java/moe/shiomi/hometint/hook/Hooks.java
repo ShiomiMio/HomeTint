@@ -49,7 +49,7 @@ final class Hooks {
     private static boolean folderContextHooked;
 
     /** Hooks collected first and installed together, so a missing target never leaves the launcher half hooked. */
-    private static final class Plan {
+    static final class Plan {
         private final List<Executable> targets = new ArrayList<>();
         private final List<XposedInterface.Hooker> hookers = new ArrayList<>();
         /** Names of the optional hooks (null for a required one). */

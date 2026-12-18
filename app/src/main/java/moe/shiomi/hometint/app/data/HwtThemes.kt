@@ -449,7 +449,7 @@ object HwtThemes {
     }
 
     @WorkerThread
-    private fun run(ctx: Context, op: Op): String {
+    internal fun run(ctx: Context, op: Op): String {
         val work = File(ctx.cacheDir, "themes").apply { mkdirs() }
         // (What a write that was stopped with the app left behind; one write runs at a time.)
         val now = System.currentTimeMillis()
@@ -532,22 +532,26 @@ object HwtThemes {
     }
 
     /**
-     * The name theme [file] is written again under: another one ("-2" added before its extension, or taken off). The
+     * The name theme [file] is written again under: another one ("_2" added before its extension, or taken off), with
+     * only the characters Huawei's theme app keeps (a name from before HomeTint wrote "_" in place of "-", too). The
      * theme apps keep what they show of a theme (its previews, its description) by its file while a theme of the same
      * title, author and version is there: written over under its own name, it would show as it was (HarmonyOS 4.2's and
      * MagicOS 11's theme apps; a higher version instead makes Honor's delete the file it had, this one).
      */
     private fun renamed(file: String, themes: List<Installed>): String {
         val stem = file.substringBeforeLast('.')
-        return unique(stem.replace(Regex("-[0-9]{1,3}$"), "") + file.substring(stem.length), themes.mapTo(HashSet()) { it.file.lowercase() })
+        // (Only letters, digits, "_" and spaces before the first dot, or Huawei's theme app renames it to the time:
+        // ThemeInfo.checkThemeFileName. A theme from elsewhere may have others.)
+        val plain = stem.replace(Regex("[-_][0-9]{1,3}$"), "").replace(Regex("[^0-9A-Za-z_ ]+"), "_").trim('_', ' ').ifEmpty { "HomeTint" }
+        return unique(plain + file.substring(stem.length), themes.mapTo(HashSet()) { it.file.lowercase() })
     }
 
-    /** [name], or with "-2", "-3"… before its extension when the folder has a file of that name ([taken], in lower case). */
+    /** [name], or with "_2", "_3"… before its extension when the folder has a file of that name ([taken], in lower case). */
     private fun unique(name: String, taken: Set<String>): String {
         if (name.lowercase() !in taken) return name
         val stem = name.substringBeforeLast('.')
         val ext = name.substring(stem.length)
-        return (2..999).asSequence().map { "$stem-$it$ext" }.first { it.lowercase() !in taken }
+        return (2..999).asSequence().map { "${stem}_$it$ext" }.first { it.lowercase() !in taken }
     }
 
     /** The titles of [themes] but file [except] (lower case): see [takenTitles]. */

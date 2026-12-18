@@ -292,7 +292,7 @@ private fun ReviewDialog(
 }
 
 /** The check of an answer or review typed in a [TextInputDialog]: cleaned, within the limits, or null. */
-private fun replyText(raw: String, maxLength: Int, maxLines: Int): String? =
+internal fun replyText(raw: String, maxLength: Int, maxLines: Int): String? =
     Safe.text(raw, maxLength, multiline = true).trim().takeIf { it.isNotEmpty() && raw.length <= maxLength && it.lines().size <= maxLines }
 
 /**
@@ -397,7 +397,7 @@ private class ReviewActions(
  * catalog lists it (read off the main thread first).
  */
 @Composable
-private fun CommunityLibraryScreen(nav: Nav, sourceArg: String?, id: String, name: String?, composeFirst: Boolean) {
+internal fun CommunityLibraryScreen(nav: Nav, sourceArg: String?, id: String, name: String?, composeFirst: Boolean) {
     val ctx = LocalContext.current
     if (!Community.isId(id)) {
         LaunchedEffect(Unit) { nav.back?.invoke() }
@@ -605,7 +605,7 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
 }
 
 @Composable
-private fun ReviewListScreen(nav: Nav, received: Boolean) {
+internal fun ReviewListScreen(nav: Nav, received: Boolean) {
     val ctx = LocalContext.current
     val res = LocalResources.current
     val source = remember { Community.current(ctx) }

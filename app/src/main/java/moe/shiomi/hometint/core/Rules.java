@@ -3,6 +3,8 @@
 package moe.shiomi.hometint.core;
 
 import android.content.SharedPreferences;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -40,7 +42,8 @@ public final class Rules {
             this.id = id;
         }
 
-        public static Stage of(String id) {
+        @Nullable
+        public static Stage of(@Nullable String id) {
             for (Stage s : values()) if (s.id.equals(id)) return s;
             return null;
         }
@@ -57,7 +60,8 @@ public final class Rules {
         public final GenMode mode;
         public final float scale;
 
-        public Rule(Kind kind, String pkg, String act, String file, GenMode mode, float scale) {
+        public Rule(@NonNull Kind kind, @Nullable String pkg, @Nullable String act, @Nullable String file, @Nullable GenMode mode,
+                    float scale) {
             this.kind = kind;
             this.pkg = pkg;
             this.act = act;
@@ -67,6 +71,7 @@ public final class Rules {
         }
 
         /** Cache key of the glyph this rule produces (independent of the target). */
+        @NonNull
         public String sourceKey() {
             switch (kind) {
                 case PKG: return "pkg:" + pkg + "/" + act;
@@ -77,6 +82,7 @@ public final class Rules {
         }
 
         /** The source part of a rule line, without scale. */
+        @NonNull
         public String format() {
             switch (kind) {
                 case PKG: return "pkg:" + pkg + (act != null ? "/" + act : "");
@@ -87,6 +93,7 @@ public final class Rules {
             }
         }
 
+        @NonNull
         public String formatWithScale() {
             return scale == 1f ? format() : format() + " " + formatScale(scale);
         }
@@ -113,15 +120,17 @@ public final class Rules {
 
     public static final Rules DEFAULT = parse("", "", Keys.DEFAULT_CHAIN, 1f, GenMode.AUTO.id, false, 0);
 
-    public static Rules from(SharedPreferences p) {
+    @NonNull
+    public static Rules from(@Nullable SharedPreferences p) {
         if (p == null) return DEFAULT;
         return parse(p.getString(Keys.RULES, ""), p.getString(Keys.LIBRARY, ""),
                 p.getString(Keys.CHAIN, Keys.DEFAULT_CHAIN), p.getFloat(Keys.SCALE, 1f),
                 p.getString(Keys.GEN_MODE, GenMode.AUTO.id), p.getBoolean(Keys.DEBUG, false), p.getLong(Keys.STAMP, 0));
     }
 
-    public static Rules parse(String rulesText, String libraryText, String chain, float scale, String genMode,
-                              boolean debug, long stamp) {
+    @NonNull
+    public static Rules parse(@Nullable String rulesText, @Nullable String libraryText, @Nullable String chain, float scale,
+                              @Nullable String genMode, boolean debug, long stamp) {
         Map<String, Rule> rules = new HashMap<>();
         for (String line : lines(rulesText)) {
             int eq = line.indexOf('=');
@@ -148,7 +157,8 @@ public final class Rules {
                 debug, stamp);
     }
 
-    public Rule find(String pkg, String act) {
+    @Nullable
+    public Rule find(@Nullable String pkg, @Nullable String act) {
         if (pkg == null) return null;
         if (act != null) {
             Rule r = rules.get(pkg + "/" + act);
@@ -157,7 +167,8 @@ public final class Rules {
         return rules.get(pkg);
     }
 
-    public String libraryFile(String pkg, String act) {
+    @Nullable
+    public String libraryFile(@Nullable String pkg, @Nullable String act) {
         if (pkg == null || library.isEmpty()) return null;
         if (act != null) {
             String id = library.get(pkg + "/" + act);
@@ -166,7 +177,8 @@ public final class Rules {
         return library.get(pkg);
     }
 
-    public static String normalizeTarget(String t) {
+    @NonNull
+    public static String normalizeTarget(@NonNull String t) {
         int slash = t.indexOf('/');
         if (slash < 0) return t;
         String pkg = t.substring(0, slash).trim();
@@ -176,7 +188,8 @@ public final class Rules {
     }
 
     /** "source [scale]", e.g. "native 0.85" or "redraw:com.foo 1.1"; null when malformed. */
-    public static Rule parseRule(String value) {
+    @Nullable
+    public static Rule parseRule(@NonNull String value) {
         String[] parts = WHITESPACE.split(value.trim());
         if (parts.length == 0 || parts[0].isEmpty()) return null;
         float scale = 1f;
@@ -222,6 +235,7 @@ public final class Rules {
         return Math.max(Keys.MIN_SCALE, Math.min(Keys.MAX_SCALE, s));
     }
 
+    @NonNull
     public static String formatScale(float s) {
         String t = String.format(Locale.ROOT, "%.3f", s);
         while (t.endsWith("0")) t = t.substring(0, t.length() - 1);

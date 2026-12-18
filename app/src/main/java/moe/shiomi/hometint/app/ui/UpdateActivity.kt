@@ -58,7 +58,7 @@ class UpdateActivity : ComposeActivity() {
 }
 
 @Composable
-private fun UpdateScreen(nav: Nav, done: () -> Unit) {
+internal fun UpdateScreen(nav: Nav, done: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val locale = resources.configuration.locales[0]

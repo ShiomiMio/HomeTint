@@ -163,7 +163,7 @@ private fun loadPackCandidates(ctx: Context, pack: String): PackCandidates {
 private fun authorPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
 @Composable
-private fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate: String? = null, packFile: Uri? = null, done: () -> Unit) {
+internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate: String? = null, packFile: Uri? = null, done: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -226,7 +226,6 @@ private fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, 
     val pd = packData?.takeIf { it.pack == pack }
     val metaRead = pack != null && packMeta?.first == packKey
     val meta = packMeta?.takeIf { metaRead }?.second
-    val monoPack = source == IconSource.PACK && meta?.mono == true
     // A monochrome pack's glyphs are taken as they are for Monet icons (as the create button passes it on); HomeTint's
     // own packs hold its masks as they are (LibraryMaker.createFromPack).
     val direct = meta?.mono == true && !meta.hometint

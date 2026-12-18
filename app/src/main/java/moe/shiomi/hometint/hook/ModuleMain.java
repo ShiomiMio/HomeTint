@@ -4,6 +4,7 @@ package moe.shiomi.hometint.hook;
 
 import android.os.SystemClock;
 import android.util.Log;
+import androidx.annotation.NonNull;
 import io.github.libxposed.api.XposedModule;
 import moe.shiomi.hometint.BuildConfig;
 import moe.shiomi.hometint.core.Keys;
@@ -19,13 +20,13 @@ public final class ModuleMain extends XposedModule {
     private volatile String installError;
 
     @Override
-    public void onModuleLoaded(ModuleLoadedParam param) {
+    public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
         self = this;
         process = param.getProcessName();
     }
 
     @Override
-    public void onPackageReady(PackageReadyParam param) {
+    public void onPackageReady(@NonNull PackageReadyParam param) {
         String pkg = param.getPackageName();
         if (!Keys.LAUNCHERS.contains(pkg) || !param.isFirstPackage()) return;
         if (process != null && !process.equals(pkg)) return;

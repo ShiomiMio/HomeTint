@@ -38,7 +38,7 @@ enum class LicenseText(val id: String, val title: String) {
 }
 
 @Composable
-private fun LicenseScreen(license: LicenseText, nav: Nav) {
+internal fun LicenseScreen(license: LicenseText, nav: Nav) {
     val ctx = LocalContext.current
     val paragraphs by produceState(emptyList<String>(), license) {
         value = withContext(Dispatchers.IO) {

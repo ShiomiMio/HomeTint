@@ -804,15 +804,6 @@ object HwtTheme {
     }
 
     /**
-     * Writes a theme file to [out] in the order Honor's theme app is known to list (as Magic Themer found on MagicOS
-     * 10): each folder as an entry followed by its pictures (those [picture] gives for [PICTURES], asked after the
-     * icons), the lock screen as every official theme of both has it (magazine, its wallpaper), Huawei's and Honor's launcher modules when [calendarText] gives
-     * calendars' text colours, [description], then the icons module (a zip of the icons [icons] puts, each a name in
-     * the module and a PNG; putting says whether it went in, a name given twice only the first time).
-     * Every entry with its sizes in its header (ThemeZipWriter). The module is made in a temporary file: no icon is
-     * held once it is put.
-     */
-    /**
      * How [write] and [rewrite] are given the icons module's entries: one at a time (false: not written), or [all] of a
      * group that is of use only whole (a clock's dial and hands, an icon's two layers), or none of it.
      */
@@ -827,6 +818,15 @@ object HwtTheme {
         override fun invoke(name: String, png: ByteArray) = put(name, png)
     }
 
+    /**
+     * Writes a theme file to [out] in the order Honor's theme app is known to list (as Magic Themer found on MagicOS
+     * 10): each folder as an entry followed by its pictures (those [picture] gives for [PICTURES], asked after the
+     * icons), the lock screen as every official theme of both has it (magazine, its wallpaper), Huawei's and Honor's launcher modules when [calendarText] gives
+     * calendars' text colours, [description], then the icons module (a zip of the icons [icons] puts, each a name in
+     * the module and a PNG; putting says whether it went in, a name given twice only the first time).
+     * Every entry with its sizes in its header (ThemeZipWriter). The module is made in a temporary file: no icon is
+     * held once it is put.
+     */
     fun write(out: OutputStream, description: Description, icons: (Put) -> Unit, calendarText: LibraryZip.CalendarText?,
               picture: (String) -> ByteArray?) {
         val module = File.createTempFile("hwt-icons", ".zip")
@@ -995,8 +995,11 @@ object HwtTheme {
         replaces: (String) -> Boolean = { false },
         titles: Pair<String, String>? = null,
         calendarText: LibraryZip.CalendarText? = null,
+        dropsLayers: (String) -> Boolean = { false },
         extra: (Put) -> Unit,
     ): Rewritten {
+        // (The layers of the icons [replaces] says, and of those [dropsLayers] says while their pictures stay.)
+        fun layersGo(name: String) = replaces(name) || dropsLayers(name)
         var read = 0L
         var replaced = 0
         var added = 0
@@ -1048,12 +1051,12 @@ object HwtTheme {
                                 if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
                                 // (A replaced app's layer folder goes whole: with its entry left, the launcher would
                                 // draw the icon of layers that are gone, a blank one.)
-                                val gone = appFolderOf(ie.name)?.let(replaces) == true || iconFolderOf(ie.name)?.let(replaces) == true
+                                val gone = appFolderOf(ie.name)?.let(replaces) == true || iconFolderOf(ie.name)?.let(::layersGo) == true
                                 if (ie.isDirectory) {
                                     if (!gone) inner.folder(ie.name)
                                     continue
                                 }
-                                if (gone || inner.has(ie.name) || layerOf(ie.name)?.first?.let(replaces) == true) {
+                                if (gone || inner.has(ie.name) || layerOf(ie.name)?.first?.let(::layersGo) == true) {
                                     drain(zin)
                                     continue
                                 }
@@ -1119,7 +1122,7 @@ object HwtTheme {
                 val inFolder = folder && path.startsWith("$ICONS/")
                 // (A replaced app's dynamic and animated icons: the launcher would show them instead.)
                 if (inFolder && appFolderOf(path.removePrefix("$ICONS/"))?.let(replaces) == true) continue
-                if (inFolder && iconFolderOf(path.removePrefix("$ICONS/"))?.let(replaces) == true) continue
+                if (inFolder && iconFolderOf(path.removePrefix("$ICONS/"))?.let(::layersGo) == true) continue
                 if (e.isDirectory) {
                     if (z.folder(name) && inFolder) inFolderCount++
                     continue
@@ -1136,7 +1139,7 @@ object HwtTheme {
                     continue
                 }
                 // (Its name left free for the library's layer of that icon.)
-                if (inFolder && layerOf(path.removePrefix("$ICONS/"))?.first?.let(replaces) == true) continue
+                if (inFolder && layerOf(path.removePrefix("$ICONS/"))?.first?.let(::layersGo) == true) continue
                 val stem = if (inFolder) stemOf(path.removePrefix("$ICONS/")) else null
                 val picture = stem?.let(replace)
                 if (stem != null) present += stem
@@ -1334,13 +1337,15 @@ object HwtTheme {
     fun version(v: String): String = v.trim().removePrefix("v").removePrefix("V").takeIf { Regex("^\\d{1,4}(\\.\\d{1,4}){1,3}$").matches(it) } ?: "1.0.0"
 
     /**
-     * A theme's file name: Huawei's and Honor's theme managers want one in plain ASCII. Letters, digits and "-" of
-     * [name]; [fallback] when nothing is left; ending in [extension] (".hwt", or Honor's ".hnt").
+     * A theme's file name: Huawei's and Honor's theme managers want one in plain ASCII, Huawei's of letters, digits, "_"
+     * and spaces before its first dot (ThemeInfo.checkThemeFileName; another name is taken as "<time>.hwt", a new theme
+     * each time). Letters and digits of [name] joined by "_"; [fallback] (the same) when nothing is left; ending in
+     * [extension] (".hwt", or Honor's ".hnt").
      */
     fun fileName(name: String, fallback: String, extension: String = ".hwt"): String {
-        val ascii = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD)
-            .replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').take(60)
-        return "HomeTint-" + ascii.ifEmpty { fallback } + extension
+        fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD)
+            .replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').take(60)
+        return "HomeTint_" + plain(name).ifEmpty { plain(fallback) } + extension
     }
 
     private fun put(z: ZipOutputStream, name: String, bytes: ByteArray) {

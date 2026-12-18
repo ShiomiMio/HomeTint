@@ -2,6 +2,9 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.core;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
 /**
  * Contract between the settings app and the launcher hook. The app writes these into the LSPosed remote
  * preferences group {@link #GROUP} (and icon masks as remote files {@code i<hex>}); the launcher only reads them.
@@ -57,18 +60,19 @@ public final class Keys {
     /** The settings app's own provider (adb self-test only). */
     public static final String STATUS_AUTHORITY = "moe.shiomi.hometint.status";
 
-    /**
-     * Settings app → launcher queries. The app calls an exported provider of the launcher; the hook answers
-     * methods starting with {@link #BRIDGE_PREFIX} for the settings app only. (The other direction can't work on
-     * ColorOS: the launcher may not start the app's process.)
-     */
+    // ---- settings app → launcher bridge -----------------------------------------------------------------------------
+    // Settings app → launcher queries. The app calls an exported provider of the launcher; the hook answers
+    // methods starting with {@link #BRIDGE_PREFIX} for the settings app only. (The other direction can't work on
+    // ColorOS: the launcher may not start the app's process.)
+
     /**
      * The launcher provider the bridge answers on. ColorOS: its settings provider ("<launcher package>.settings").
      * Launcher3 guards that one with ACCESS_LAUNCHER_DATA, which apps can't hold, so there the grid provider
      * ("<launcher package>.grid_control", exported without a permission; it checks callers in its own code, which the
      * bridge answers before) is used.
      */
-    public static String bridgeAuthority(String launcher) {
+    @NonNull
+    public static String bridgeAuthority(@NonNull String launcher) {
         return launcher + (PIXEL_LAUNCHER.equals(launcher) || AOSP_LAUNCHER.equals(launcher) ? ".grid_control" : ".settings");
     }
     public static final String BRIDGE_PREFIX = "hometint:";
@@ -114,7 +118,7 @@ public final class Keys {
     public static final float MAX_SCALE = 1.5f;
 
     /** Remote file names: "i" + lowercase hex; libxposed forbids separators and dots. */
-    public static boolean isFileId(String s) {
+    public static boolean isFileId(@Nullable String s) {
         if (s == null || s.length() < 2 || s.length() > 64 || s.charAt(0) != 'i') return false;
         for (int i = 1; i < s.length(); i++) {
             char c = s.charAt(i);

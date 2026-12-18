@@ -57,12 +57,101 @@ object Launchers {
         .map { Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         .firstOrNull { runCatching { ctx.packageManager.resolveActivity(it, 0) }.getOrNull() != null }
 
-    /** A launcher here that applies icon packs, and the screen where it does: its settings (ColorOS: the theme editor). */
-    class PackLauncher(val pkg: String, val label: String, val open: Intent)
+    /**
+     * A launcher here that applies icon packs, and the screen where it does: its settings (ColorOS: the theme editor,
+     * vivo: Home settings › Icons › Icon style), or another app's ([appPkg], [appLabel]: One UI's through Good Lock's
+     * Theme Park).
+     */
+    class PackLauncher(val pkg: String, val label: String, val open: Intent, val appPkg: String = pkg, val appLabel: String = label)
+
+    /** vivo's launcher: on OriginOS 7 since its December 2026 update it applies icon packs (PackShape.supported). */
+    const val VIVO = "com.bbk.launcher2"
+    /** vivo's Home settings › Icons › Icon style, where an icon pack is chosen (exported, no permission). */
+    private const val VIVO_ICON_SETTINGS = "com.bbk.launcher2.action.ICON_SETTINGS_ACTIVITY"
+    /** One UI Home, which reads no icon packs: Good Lock's Theme Park makes a theme of one ([THEME_PARK]). */
+    const val SAMSUNG = "com.sec.android.app.launcher"
+    const val THEME_PARK = "com.samsung.android.themedesigner"
+    const val GOOD_LOCK = "com.samsung.android.goodlock"
+
+    /** Xiaomi's launcher (HyperOS): it reads only Xiaomi themes' icons, no icon packs (HyperOS 4's firmware). */
+    private const val MIUI_HOME = "com.miui.home"
 
     /**
-     * The launchers here that apply icon packs, the default home app first, as a pack's page lists them: those with a
-     * settings screen, and ColorOS' through its theme editor; not Pixel's or AOSP's, which read no icon packs.
+     * Whether launcher [pkg] can show an icon pack, and where it is chosen: null when it can't (Pixel's and AOSP's;
+     * Huawei's and Honor's, which take themes instead; Xiaomi's; vivo's before it lists packs; One UI's without Theme Park), else
+     * the screen, and the app it belongs to when not the launcher.
+     */
+    private fun packScreen(ctx: Context, pkg: String): Triple<Intent, String, String?>? {
+        val pm = ctx.packageManager
+        fun resolves(i: Intent) = runCatching { pm.resolveActivity(i, 0) }.getOrNull()
+        return when {
+            pkg in Keys.NO_ICON_PACKS || pkg in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS || pkg == MIUI_HOME -> null
+            pkg == Keys.LAUNCHER -> resolves(Intent(Keys.COLOROS_THEME_EDIT))?.let {
+                Triple(Intent(Keys.COLOROS_THEME_EDIT).setClassName(it.activityInfo.packageName, it.activityInfo.name), pkg, null)
+            }
+            pkg == VIVO -> if (!moe.shiomi.hometint.app.data.PackShape.supported(ctx)) null
+                else resolves(Intent(VIVO_ICON_SETTINGS).setPackage(VIVO))?.let { Triple(Intent(VIVO_ICON_SETTINGS).setClassName(VIVO, it.activityInfo.name), pkg, null) }
+            // (Theme Park may have no launcher entry of its own: then Good Lock, which lists it.)
+            pkg == SAMSUNG -> runCatching {
+                pm.getApplicationInfo(THEME_PARK, 0)
+                pm.getLaunchIntentForPackage(THEME_PARK) ?: pm.getLaunchIntentForPackage(GOOD_LOCK)
+            }.getOrNull()?.let { open ->
+                Triple(open, THEME_PARK, runCatching { pm.getApplicationInfo(THEME_PARK, 0).loadLabel(pm).toString() }.getOrNull())
+            }
+            else -> resolves(Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(pkg))?.let {
+                Triple(Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClassName(pkg, it.activityInfo.name), pkg, null)
+            }
+        }
+    }
+
+    /** ColorOS' setting naming the icon pack chosen (Settings.System; any app may read it, it isn't one Android declares). */
+    private const val COLOROS_PACK_SETTING = "icon_pack_name"
+
+    /**
+     * Whether the home app keeps showing pack [pack]'s icons as they were before it was updated, until the pack is chosen
+     * again: vivo's (its framework reads a pack once) and ColorOS' (its launcher keeps the icons it drew), only when
+     * [pack] is the one chosen there or the setting naming it can't be read; One UI's through Theme Park.
+     */
+    fun keepsOldPack(ctx: Context, pack: String): Boolean {
+        val home = home(ctx) ?: return false
+        // (One UI: Theme Park made a theme of the pack's pictures, which only a new theme replaces. Which pack it was
+        // made of isn't known.)
+        if (home == SAMSUNG) return readsPacks(ctx, home)
+        if (home != VIVO && home != Keys.LAUNCHER) return false
+        // (No setting: no pack is chosen. A setting that can't be read: it may be this one.)
+        val chosen = runCatching { chosenPack(ctx, home) ?: return false }.getOrNull()
+        return (chosen == null || chosen == pack) && readsPacks(ctx, home)
+    }
+
+    /**
+     * Whether [pack] is the icon pack ColorOS' theme editor has chosen. ColorOS doesn't forget the choice when the pack
+     * is uninstalled (vivo's launcher does): its icon style would stay set to a pack that is gone.
+     */
+    fun chosenOnColorOs(ctx: Context, pack: String): Boolean =
+        home(ctx) == Keys.LAUNCHER && runCatching { chosenPack(ctx, Keys.LAUNCHER) }.getOrNull() == pack && readsPacks(ctx, Keys.LAUNCHER)
+
+    /** The screen where home app [home] chooses its icon pack, or null when it has none. */
+    fun packChooser(ctx: Context, home: String): Intent? = packScreen(ctx, home)?.first?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** The icon pack home app [home] (vivo's or ColorOS') has chosen; null when none is. */
+    private fun chosenPack(ctx: Context, home: String): String? = when (home) {
+        VIVO -> android.provider.Settings.Secure.getString(ctx.contentResolver, moe.shiomi.hometint.app.data.PackShape.VIVO_PACK_SETTING)
+        else -> android.provider.Settings.System.getString(ctx.contentResolver, COLOROS_PACK_SETTING)
+    }?.takeIf { it.isNotEmpty() }
+
+    /**
+     * Whether Samsung's Auto Blocker is on: it stops apps that didn't come from a store from installing packs (One UI
+     * 6.1.1 and later; Settings › Security and privacy › Auto Blocker).
+     */
+    fun samsungAutoBlocker(ctx: Context): Boolean = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+        runCatching { android.provider.Settings.Secure.getInt(ctx.contentResolver, "rampart_blocked_unknown_apps", 0) == 1 }.getOrDefault(false)
+
+    /** Whether home app [pkg] can show an icon pack (see packScreen). */
+    fun readsPacks(ctx: Context, pkg: String): Boolean = packScreen(ctx, pkg) != null
+
+    /**
+     * The launchers here that apply icon packs, the default home app first, as a pack's page lists them (see
+     * packScreen).
      */
     fun forPacks(ctx: Context): List<PackLauncher> {
         val pm = ctx.packageManager
@@ -73,15 +162,10 @@ object Launchers {
         for (r in runCatching { pm.queryIntentActivities(home, 0) }.getOrDefault(emptyList())) {
             val p = r.activityInfo.packageName
             // (Settings' FallbackHome answers HOME as well.)
-            if (!seen.add(p) || p in Keys.NO_ICON_PACKS || p == "com.android.settings" || p == ctx.packageName) continue
-            val open = if (p == Keys.LAUNCHER) {
-                val edit = pm.resolveActivity(Intent(Keys.COLOROS_THEME_EDIT), 0) ?: continue
-                Intent(Keys.COLOROS_THEME_EDIT).setClassName(edit.activityInfo.packageName, edit.activityInfo.name)
-            } else {
-                val s = pm.resolveActivity(Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(p), 0) ?: continue
-                Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClassName(p, s.activityInfo.name)
-            }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            val l = PackLauncher(p, r.loadLabel(pm).toString(), open)
+            if (!seen.add(p) || p == "com.android.settings" || p == ctx.packageName) continue
+            val (open, appPkg, appLabel) = packScreen(ctx, p) ?: continue
+            val label = r.loadLabel(pm).toString()
+            val l = PackLauncher(p, label, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), appPkg, appLabel ?: label)
             if (p == current) out.add(0, l) else out += l
         }
         return out

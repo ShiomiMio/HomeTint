@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.6 (unreleased)
+## 1.0.6 (2026-12-18)
 
 - Icon packs: a new pack shows on the icon packs page while it is being made, and when it can't be made or the
   system doesn't install it, the page says why (before, its row disappeared and nothing seemed to happen). A pack
@@ -9,6 +9,26 @@
   now waits and shows when you come back (before, the system dropped it and the pack stayed at "Installing…"). A new
   pack whose install was cut short because the system closed HomeTint in the background is made again and its
   confirmation shown the next time the icon packs page opens (before, it disappeared).
+- Icon packs on vivo (OriginOS 7, launcher 17.0.0.454 or later): packs are listed in the launcher's Icon style and
+  draw as they should. A pack carries vivo's icon mask and background, puts each app's main entry first, and covers
+  the apps vivo's launcher reads by name. Settings › Icon pack shape (vivo only) picks the shape packs are cut to.
+  vivo's and ColorOS' launchers show a pack's update only once it is chosen again: the start page then offers to
+  open the place to do that.
+- Icon packs on One UI: One UI Home reads no icon packs itself; HomeTint and each pack's page point to Good Lock's
+  Theme Park, which makes an icon theme of a pack, and after a pack's update the start page says to make the theme
+  again. When Samsung's Auto Blocker stops a pack's install, the page says so and where to turn it off.
+- Icon packs on ColorOS/OxygenOS: uninstalling the pack in use first offers to change the icon style (the launcher
+  would otherwise keep showing a pack that is gone).
+- Each pack's own page lists only launchers that read icon packs, and opens each one where a pack is chosen (vivo's
+  Icon style, ColorOS' theme editor, Theme Park on One UI); Pixel, AOSP, Huawei and Honor launchers are left out.
+  HomeTint also finds packs that declare only older launchers' or dashboards' filters.
+- Huawei/Honor themes: an app whose icon the launcher finds by its package gets no icon folders that would hide that
+  icon. Themes are saved as HomeTint_<name>.hwt, with only the characters Huawei's theme app keeps in a file name
+  (a theme rewritten under another name loses the others too), so the theme app no longer renames them.
+- Xiaomi (HyperOS): its launcher reads no icon packs and is no longer offered for them; a pack update asks for
+  confirmation, since the system refuses one no one confirmed (before, it failed without a word). Xiaomi's system apps
+  (Video, Health, Wallet, Themes, GetApps, Security and others) are matched with other brands' apps of the same kind.
+- Built with every compiler and Lint warning treated as an error; dependencies updated.
 
 ## 1.0.5 (2026-12-13)
 

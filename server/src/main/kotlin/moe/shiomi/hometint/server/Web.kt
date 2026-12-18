@@ -386,9 +386,9 @@ ${if (kept.isEmpty()) empty(lang, lang.t("community_empty"), null, WebIcons.BOOK
     /**
      * Where the community is offered (the gate's button leads here; open to those it turns away): everywhere but the
      * operator's list, [countries] named in the page's language and sorted; anthropic.com's supported-regions page, the
-     * other way round, as this server keeps a list of where it isn't offered.
+     * other way round, as this server keeps a list of where it isn't offered. [countries]: where it is offered when
+     * [allowList], else where it is not.
      */
-    /** [countries]: where it is offered when [allowList], else where it is not. */
     fun regions(lang: Lang, countries: List<String>, allowList: Boolean = false): String = """<main class="page doc"><article class="sheet doc regions-page">
 <h1>${lang.t("srv_regions_title")}</h1>
 """ + (if (!allowList && countries.isEmpty()) "<p>${lang.t("srv_regions_none")}</p>"

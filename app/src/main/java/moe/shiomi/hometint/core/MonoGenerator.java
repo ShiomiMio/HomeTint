@@ -7,6 +7,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * Derives a monochrome glyph from a coloured icon. The result is a white glyph with alpha on the 108 dp adaptive
@@ -27,7 +29,7 @@ public final class MonoGenerator {
      * generates a glyph for most apps, and allocating them each time made some 130 MB of garbage. At most
      * {@link #POOL} sets are kept (the settings app may generate on many threads at once).
      */
-    private static final class Scratch {
+    static final class Scratch {
         final Bitmap argb = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
         final Canvas canvas = new Canvas(argb);
         final Bitmap src = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
@@ -66,7 +68,8 @@ public final class MonoGenerator {
      * matrix or clip, when it throws halfway) is undone, and a set whose draw failed isn't given back to the pool at
      * all (the next icon would start from its state).
      */
-    public static Bitmap fromDrawable(Drawable icon, GenMode mode) {
+    @Nullable
+    public static Bitmap fromDrawable(@Nullable Drawable icon, @NonNull GenMode mode) {
         if (icon == null) return null;
         Scratch s = borrow();
         boolean ok = false;
@@ -87,7 +90,8 @@ public final class MonoGenerator {
     }
 
     /** Any bitmap of an icon (visible area, any size). */
-    public static Bitmap fromBitmap(Bitmap icon, GenMode mode) {
+    @Nullable
+    public static Bitmap fromBitmap(@Nullable Bitmap icon, @NonNull GenMode mode) {
         if (icon == null) return null;
         Scratch s = borrow();
         boolean ok = false;
@@ -237,7 +241,8 @@ public final class MonoGenerator {
      * A user-supplied monochrome icon: kept as is when it has transparency (the usual white-on-transparent
      * monochrome.png layout on the 108 dp canvas), otherwise treated as a coloured icon.
      */
-    public static Bitmap fromImportedMono(Bitmap img) {
+    @Nullable
+    public static Bitmap fromImportedMono(@Nullable Bitmap img) {
         if (img == null) return null;
         Bitmap src = img.getConfig() == Bitmap.Config.HARDWARE ? img.copy(Bitmap.Config.ARGB_8888, false) : img;
         if (!hasTransparency(src)) return fromBitmap(src, GenMode.AUTO);
@@ -256,7 +261,7 @@ public final class MonoGenerator {
     }
 
     /** The format's rule (LibraryZip.hasTransparency), which the library tool's checks go by too. */
-    public static boolean hasTransparency(Bitmap b) {
+    public static boolean hasTransparency(@NonNull Bitmap b) {
         if (!b.hasAlpha()) return false;
         return moe.shiomi.hometint.format.LibraryZip.INSTANCE.hasTransparency(b.getWidth(), b.getHeight(), (x, y) -> b.getPixel(x, y) >>> 24);
     }

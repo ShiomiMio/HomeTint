@@ -55,7 +55,7 @@ object ResText {
         val t = clean(s)
         val b = StringBuilder(t.length + 8)
         var leading = true
-        t.forEachIndexed { i, c ->
+        t.forEach { c ->
             val first = leading
             if (!space(c)) leading = false
             when (c) {

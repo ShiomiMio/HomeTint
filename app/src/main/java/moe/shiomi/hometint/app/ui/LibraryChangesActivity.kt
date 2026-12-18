@@ -97,7 +97,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.loading(label: String
  * page; Undo here puts the version before back (and ignores this one).
  */
 @Composable
-private fun RecordChangesScreen(nav: Nav, libId: String, at: Long, done: () -> Unit) {
+internal fun RecordChangesScreen(nav: Nav, libId: String, at: Long, done: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val locale = resources.configuration.locales[0]
@@ -159,7 +159,7 @@ private fun RecordChangesScreen(nav: Nav, libId: String, at: Long, done: () -> U
  * of the page it reports to, [owner]).
  */
 @Composable
-private fun SourceChangesScreen(nav: Nav, own: String, source: String, owner: String?, done: () -> Unit) {
+internal fun SourceChangesScreen(nav: Nav, own: String, source: String, owner: String?, done: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val locale = resources.configuration.locales[0]

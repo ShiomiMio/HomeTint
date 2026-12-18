@@ -12,9 +12,13 @@ plugins {
 
 android {
     lint {
+        // (The same words in different places are separate strings on purpose: each is translated for its place.)
+        disable += setOf("DuplicateStrings")
         // Lint warnings fail the build like compiler warnings (see the root build.gradle.kts).
         warningsAsErrors = !providers.gradleProperty("hometint.allowWarnings").isPresent
         abortOnError = true
+        // (Every check, those off by default too.)
+        checkAllWarnings = true
     }
     namespace = "moe.shiomi.hometint.iconpack"
     compileSdk {

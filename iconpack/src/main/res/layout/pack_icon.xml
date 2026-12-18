@@ -17,6 +17,7 @@
         android:layout_height="56dp"
         android:importantForAccessibility="no" />
 
+    <!-- (Selectable text would take the cell's taps.) -->
     <TextView
         android:id="@+id/name"
         android:layout_width="match_parent"
@@ -26,5 +27,6 @@
         android:gravity="center_horizontal"
         android:maxLines="1"
         android:textAppearance="?attr/textAppearanceLabelMedium"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        android:textColor="?attr/colorOnSurfaceVariant"
+        tools:ignore="SelectableText" />
 </LinearLayout>

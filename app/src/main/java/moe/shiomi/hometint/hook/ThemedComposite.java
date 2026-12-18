@@ -51,7 +51,7 @@ final class ThemedComposite {
 
     /** Keyed by the mono mask, which is shared by all drawables of one cached icon. */
     private static final WeakHashMap<Bitmap, Entry> cache = new WeakHashMap<>();
-    private static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     /** Composites are built here, not on the thread that binds the icons (the UI thread at start). */
     private static final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "HomeTint-themed");
@@ -61,8 +61,8 @@ final class ThemedComposite {
     });
     private static volatile boolean announced;
     /** Composites built and the time they took (on the worker), logged once ~20 s after the first. */
-    private static final java.util.concurrent.atomic.AtomicLong composeNanos = new java.util.concurrent.atomic.AtomicLong();
-    private static final java.util.concurrent.atomic.AtomicInteger composed = new java.util.concurrent.atomic.AtomicInteger();
+    static final java.util.concurrent.atomic.AtomicLong composeNanos = new java.util.concurrent.atomic.AtomicLong();
+    static final java.util.concurrent.atomic.AtomicInteger composed = new java.util.concurrent.atomic.AtomicInteger();
     private static volatile boolean plateDumped;
 
     /**
@@ -107,7 +107,7 @@ final class ThemedComposite {
     }
 
     /** UI thread: the drawables that asked before the composite was ready get it, unless they show another icon now. */
-    private static void fillWaiting(Entry e) {
+    static void fillWaiting(Entry e) {
         java.util.ArrayList<java.lang.ref.WeakReference<Object>> list;
         synchronized (cache) {
             list = new java.util.ArrayList<>(e.waiting);
@@ -150,7 +150,7 @@ final class ThemedComposite {
     }
 
     /** Masks restored from app_icons.db are HARDWARE bitmaps, which a software Canvas cannot draw. */
-    private static Bitmap software(Bitmap b) {
+    static Bitmap software(Bitmap b) {
         return b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
     }
 
@@ -159,7 +159,7 @@ final class ThemedComposite {
      * thread, so it is done once per mask, not again when the colours change. Alpha only (compose draws masks through
      * colour filters), a quarter of an ARGB copy.
      */
-    private static Bitmap softMask(Bitmap mono) {
+    static Bitmap softMask(Bitmap mono) {
         if (mono.getConfig() != Bitmap.Config.HARDWARE) return mono;
         synchronized (softMasks) {
             Bitmap s = softMasks.get(mono);

@@ -36,6 +36,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -84,8 +85,21 @@ public final class PackActivity extends AppCompatActivity {
     private static final int CHOICE = 3;
     private static final int GAP = 4;
 
-    /** Launchers HomeTint hooks that read no icon packs (HomeTint's core/Keys.NO_ICON_PACKS: Pixel, AOSP Launcher3): not offered. */
-    private static final List<String> NO_ICON_PACKS = List.of("com.google.android.apps.nexuslauncher", "com.android.launcher3");
+    /**
+     * Launchers that read no icon packs, not offered (as HomeTint's Launchers.packScreen): Pixel's and AOSP's
+     * (core/Keys.NO_ICON_PACKS), Huawei's and Honor's (they take themes: format/HwtTheme.LAUNCHERS), Xiaomi's (it reads
+     * Xiaomi themes only).
+     */
+    private static final List<String> NO_ICON_PACKS = List.of("com.google.android.apps.nexuslauncher", "com.android.launcher3",
+            "com.huawei.android.launcher", "com.hihonor.android.launcher", "com.miui.home");
+    /** vivo's launcher: it lists icon packs since its December 2026 update (version code), in Icon style (an action). */
+    private static final String VIVO_LAUNCHER = "com.bbk.launcher2";
+    private static final long VIVO_LISTS_PACKS = 170000454L;
+    private static final String VIVO_ICON_SETTINGS = "com.bbk.launcher2.action.ICON_SETTINGS_ACTIVITY";
+    /** One UI Home reads no icon packs: Good Lock's Theme Park makes a theme of one (opened through Good Lock without an entry of its own). */
+    private static final String SAMSUNG_LAUNCHER = "com.sec.android.app.launcher";
+    private static final String THEME_PARK = "com.samsung.android.themedesigner";
+    private static final String GOOD_LOCK = "com.samsung.android.goodlock";
     /** ColorOS' launcher, whose icon packs are applied in the theme editor (Home screen › Icons) rather than its settings. */
     private static final String COLOROS_LAUNCHER = "com.android.launcher";
     private static final String COLOROS_THEME_EDIT = "com.oplus.wallpapers.action.THEME_EDIT";
@@ -126,24 +140,30 @@ public final class PackActivity extends AppCompatActivity {
     private final List<Item> packCells = new ArrayList<>();
     private List<Item> missingCells = List.of();
     /** The search's results (headers and rows). */
-    private final List<Item> results = new ArrayList<>();
+    final List<Item> results = new ArrayList<>();
     private final List<Adapter> adapters = new ArrayList<>();
     /** Apps' names in the phone's language, read once. */
     private final Map<ComponentName, CharSequence> labels = new ConcurrentHashMap<>();
     /** Work that reads other apps (names, the apps the pack has no icon for), off the main thread. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private boolean monet;
+    /**
+     * The shape vivo gives this pack's icons (HomeTint's "hometint_vivo_shape": a path on a 100 × 100 canvas), on a
+     * phone that draws icon packs as vivo's OriginOS 7 does; else null. Read once (vivoShape()).
+     */
+    private android.graphics.Path vivoShape;
+    private boolean vivoShapeRead;
     /** Lawnchair is installed (launchers() notes it). */
     private boolean lawnchair;
     /** Another app asked for one of the icons (Pack.picking): only the icons, and a tap answers it. */
     private boolean picking;
     /** The preview shows the icons as at night. */
-    private boolean night;
+    boolean night;
     private Context dayContext;
     private Context nightContext;
 
     @Override
-    protected void onCreate(Bundle state) {
+    protected void onCreate(@Nullable Bundle state) {
         // Edge to edge, with status and navigation bar icons that suit the light or dark page.
         EdgeToEdge.enable(this);
         super.onCreate(state);
@@ -202,7 +222,7 @@ public final class PackActivity extends AppCompatActivity {
         if (!packCells.isEmpty()) setUpSearch();
     }
 
-    private SearchView search;
+    SearchView search;
     private OnBackPressedCallback closeSearch;
     private Adapter resultsAdapter;
     private TextView noResults;
@@ -284,7 +304,7 @@ public final class PackActivity extends AppCompatActivity {
      * The apps whose name (the phone's, or HomeTint's) holds [query], or whose package does when it is one (with a dot:
      * otherwise "go" would find every com.google app): the pack's, then the others.
      */
-    private void filter(String query) {
+    void filter(String query) {
         String q = query.trim().toLowerCase(Locale.getDefault());
         int before = results.size();
         results.clear();
@@ -593,11 +613,28 @@ public final class PackActivity extends AppCompatActivity {
             if (!seen.add(p) || NO_ICON_PACKS.contains(p) || p.equals(getPackageName()) || p.equals("com.android.settings")) continue;
             if (p.startsWith("app.lawnchair")) lawnchair = true;
             Intent open;
+            // (The app the pack is chosen in, when not the launcher: One UI's Theme Park.)
+            android.content.pm.ApplicationInfo chooser = r.activityInfo.applicationInfo;
             if (p.equals(COLOROS_LAUNCHER)) {
                 ResolveInfo edit = pm.resolveActivity(new Intent(COLOROS_THEME_EDIT), 0);
                 if (edit == null) continue;
                 open = new Intent(COLOROS_THEME_EDIT).setClassName(edit.activityInfo.packageName, edit.activityInfo.name)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            } else if (p.equals(VIVO_LAUNCHER)) {
+                if (!vivoListsPacks(pm)) continue;
+                ResolveInfo s = pm.resolveActivity(new Intent(VIVO_ICON_SETTINGS).setPackage(p), 0);
+                if (s == null) continue;
+                open = new Intent(VIVO_ICON_SETTINGS).setClassName(p, s.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            } else if (p.equals(SAMSUNG_LAUNCHER)) {
+                try {
+                    chooser = pm.getApplicationInfo(THEME_PARK, 0);
+                } catch (PackageManager.NameNotFoundException e) {
+                    continue;
+                }
+                Intent park = pm.getLaunchIntentForPackage(THEME_PARK);
+                if (park == null) park = pm.getLaunchIntentForPackage(GOOD_LOCK);
+                if (park == null) continue;
+                open = park.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             } else {
                 Intent settings = new Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(p);
                 ResolveInfo s = pm.resolveActivity(settings, 0);
@@ -605,14 +642,25 @@ public final class PackActivity extends AppCompatActivity {
                 open = new Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClassName(p, s.activityInfo.name)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             }
-            Item item = row(r.loadLabel(pm), p.equals(currentPackage) ? getString(R.string.hometint_current_launcher) : null);
-            item.image = r.activityInfo.applicationInfo.loadIcon(pm);
+            Item item = row(chooser == r.activityInfo.applicationInfo ? r.loadLabel(pm) : chooser.loadLabel(pm),
+                    p.equals(currentPackage) ? getString(R.string.hometint_current_launcher) : null);
+            item.image = chooser.loadIcon(pm);
             item.appImage = true;
             item.click = v -> start(open);
             if (p.equals(currentPackage)) out.add(0, item);
             else out.add(item);
         }
         return out;
+    }
+
+    /** Whether vivo's launcher lists icon packs: the framework draws them, and the launcher is new enough to list them. */
+    private static boolean vivoListsPacks(PackageManager pm) {
+        try {
+            Class.forName("com.vivo.content.iconsplit.ThirdPartyIconPackHelper", false, null);
+            return androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pm.getPackageInfo(VIVO_LAUNCHER, 0)) >= VIVO_LISTS_PACKS;
+        } catch (ClassNotFoundException | PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     /**
@@ -712,7 +760,7 @@ public final class PackActivity extends AppCompatActivity {
     }
 
     /** An app's name in the phone's language (the one HomeTint wrote when the app is not here). */
-    private CharSequence label(Item cell) {
+    CharSequence label(Item cell) {
         CharSequence known = labels.get(cell.component);
         if (known != null) return known;
         PackageManager pm = getPackageManager();
@@ -1014,7 +1062,7 @@ public final class PackActivity extends AppCompatActivity {
     }
 
     /** The preview changed between day and night: the icon cells again. */
-    private void showNight(boolean on) {
+    void showNight(boolean on) {
         if (on == night) return;
         night = on;
         for (Adapter a : adapters) {
@@ -1029,7 +1077,7 @@ public final class PackActivity extends AppCompatActivity {
      * The 2 dp between the items of a segmented group (Compose's ListItemDefaults.SegmentedGap, MDC's catalog
      * cat_list_item_margin): under every item but a group's last.
      */
-    private final class SegmentedGap extends RecyclerView.ItemDecoration {
+    final class SegmentedGap extends RecyclerView.ItemDecoration {
         private final int gap = Math.round(2 * getResources().getDisplayMetrics().density);
 
         @Override
@@ -1192,7 +1240,7 @@ public final class PackActivity extends AppCompatActivity {
     private float labelLine = -1;
 
     /** Label large's line height, from the theme's text appearance (m3: 20 sp). */
-    private float labelLargeLineHeight() {
+    float labelLargeLineHeight() {
         if (labelLine < 0) {
             TypedValue appearance = new TypedValue();
             getTheme().resolveAttribute(com.google.android.material.R.attr.textAppearanceLabelLarge, appearance, true);
@@ -1203,16 +1251,69 @@ public final class PackActivity extends AppCompatActivity {
         return labelLine;
     }
 
-    /** An icon cell's image: the pack's drawable (Monet ones as by day or at night, the preview's choice), else the app's own icon. */
-    private Drawable image(Item cell) {
+    /**
+     * An icon cell's image: the pack's drawable (Monet ones as by day or at night, the preview's choice), else the app's
+     * own icon; cut to vivo's shape for this pack where it has one, as vivo cuts them (pictures from the pack it shows
+     * as they are).
+     */
+    Drawable image(Item cell) {
+        Drawable d;
         if (cell.drawable != 0) {
             Context from = monet ? (night ? nightContext : dayContext) : this;
-            return AppCompatResources.getDrawable(from, cell.drawable);
+            d = AppCompatResources.getDrawable(from, cell.drawable);
+            if (d instanceof android.graphics.drawable.BitmapDrawable) return d;
+        } else {
+            try {
+                d = getPackageManager().getActivityIcon(cell.component);
+            } catch (PackageManager.NameNotFoundException e) {
+                return null;
+            }
         }
-        try {
-            return getPackageManager().getActivityIcon(cell.component);
-        } catch (PackageManager.NameNotFoundException e) {
-            return null;
+        android.graphics.Path shape = vivoShape();
+        return d == null || shape == null ? d : new Shaped(d, shape);
+    }
+
+    private android.graphics.Path vivoShape() {
+        if (!vivoShapeRead) {
+            vivoShapeRead = true;
+            String data = Pack.string(this, "hometint_vivo_shape");
+            if (!data.isEmpty()) {
+                try {
+                    Class.forName("com.vivo.content.iconsplit.ThirdPartyIconPackHelper", false, null);
+                    vivoShape = androidx.core.graphics.PathParser.createPathFromPathData(data);
+                } catch (ClassNotFoundException | RuntimeException ignored) {
+                    // (Not vivo's way of drawing packs, or a path this can't read: icons as they are.)
+                }
+            }
+        }
+        return vivoShape;
+    }
+
+    /** [d] cut to [shape] (on a 100 × 100 canvas) stretched over its bounds. */
+    private static final class Shaped extends android.graphics.drawable.DrawableWrapper {
+        private final android.graphics.Path shape;
+        private final android.graphics.Path scaled = new android.graphics.Path();
+        private final android.graphics.Matrix matrix = new android.graphics.Matrix();
+
+        Shaped(Drawable d, android.graphics.Path shape) {
+            super(d);
+            this.shape = shape;
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull android.graphics.Rect bounds) {
+            super.onBoundsChange(bounds);
+            matrix.setScale(bounds.width() / 100f, bounds.height() / 100f);
+            matrix.postTranslate(bounds.left, bounds.top);
+            shape.transform(matrix, scaled);
+        }
+
+        @Override
+        public void draw(@NonNull android.graphics.Canvas canvas) {
+            int saved = canvas.save();
+            canvas.clipPath(scaled);
+            super.draw(canvas);
+            canvas.restoreToCount(saved);
         }
     }
 }

@@ -19,6 +19,8 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.util.List;
@@ -35,7 +37,8 @@ public final class Resolver {
 
     /** Where uploaded masks come from (remote files in the launcher, local files in the app). */
     public interface Files {
-        Bitmap load(String id);
+        @Nullable
+        Bitmap load(@NonNull String id);
     }
 
     /** What produced a glyph; {@link #ORIGINAL} means the ART+ icon stays. */
@@ -68,15 +71,19 @@ public final class Resolver {
         cache.clear();
     }
 
-    public static Result resolve(Context ctx, ComponentName cn, ActivityInfo info, Rules rules, Files files) {
-        return resolve(ctx, cn, info, rules, files, null);
+    @NonNull
+    public static Result resolve(@NonNull Context ctx, @NonNull ComponentName cn, @NonNull ActivityInfo info,
+                                 @NonNull Rules rules, @NonNull Files files) {
+        return resolve(ctx, cn, info, rules, null, files);
     }
 
     /**
      * As above, with the app's icon already loaded ([raw], for instance the one the launcher just loaded; a copy, as
      * stages may set its bounds): it isn't loaded again.
      */
-    public static Result resolve(Context ctx, ComponentName cn, ActivityInfo info, Rules rules, Files files, Drawable preloaded) {
+    @NonNull
+    public static Result resolve(@NonNull Context ctx, @NonNull ComponentName cn, @NonNull ActivityInfo info,
+                                 @NonNull Rules rules, @Nullable Drawable preloaded, @NonNull Files files) {
         String pkg = cn.getPackageName();
         String act = cn.getClassName();
         Rules.Rule rule = rules.find(pkg, act);
@@ -201,7 +208,8 @@ public final class Resolver {
     }
 
     /** The app's own monochrome layer: from its icon, else from its roundIcon (e.g. Claude only has it there). */
-    public static Drawable nativeMono(PackageManager pm, ActivityInfo info) {
+    @Nullable
+    public static Drawable nativeMono(@NonNull PackageManager pm, @NonNull ActivityInfo info) {
         return nativeMono(pm, info, rawIcon(pm, info));
     }
 
@@ -224,7 +232,7 @@ public final class Resolver {
     private static volatile PackageManager lastPm;
 
     /** The package manager to ask about calendars before any icon was loaded (the launcher's). */
-    public static void usePackageManager(PackageManager pm) {
+    public static void usePackageManager(@Nullable PackageManager pm) {
         if (lastPm == null && pm != null) lastPm = pm;
     }
 
@@ -234,7 +242,7 @@ public final class Resolver {
     }
 
     /** App [info]'s array of icons per day, or 0 (read once per package; only packages named like a calendar are asked). */
-    public static int dayIconsArray(PackageManager pm, ActivityInfo info) {
+    public static int dayIconsArray(@NonNull PackageManager pm, @NonNull ActivityInfo info) {
         Integer known = dayIcons.get(info.packageName);
         if (known != null) return known;
         int arr = 0;
@@ -251,7 +259,8 @@ public final class Resolver {
     }
 
     /** App [info]'s icon for day [day] (1..31) when it has one per day, else null. */
-    public static Drawable dayIcon(PackageManager pm, ActivityInfo info, int day) {
+    @Nullable
+    public static Drawable dayIcon(@NonNull PackageManager pm, @NonNull ActivityInfo info, int day) {
         int arr = dayIconsArray(pm, info);
         if (arr == 0) return null;
         try {
@@ -272,7 +281,8 @@ public final class Resolver {
      * What app [pkg]'s icon state adds for the date: "-d" and the day for a calendar with an icon per day (a new day
      * draws it again), else "".
      */
-    public static String dayPart(String pkg) {
+    @NonNull
+    public static String dayPart(@Nullable String pkg) {
         if (pkg == null) return "";
         Integer known = dayIcons.get(pkg);
         if (known == null && pkg.contains("calendar")) {
@@ -300,7 +310,8 @@ public final class Resolver {
      * The icon exactly as declared by the app, bypassing the framework's ART+ processing; for a calendar with an icon
      * per day, today's (as launchers draw it).
      */
-    public static Drawable rawIcon(PackageManager pm, ActivityInfo info) {
+    @Nullable
+    public static Drawable rawIcon(@NonNull PackageManager pm, @NonNull ActivityInfo info) {
         lastPm = pm;
         Drawable today = dayIcon(pm, info, day());
         if (today != null) return today;
@@ -357,7 +368,8 @@ public final class Resolver {
     }
 
     /** The monochrome layer of app [info]'s icon for day [day] (a calendar with an icon per day), else null. */
-    public static Drawable dayMono(PackageManager pm, ActivityInfo info, int day) {
+    @Nullable
+    public static Drawable dayMono(@NonNull PackageManager pm, @NonNull ActivityInfo info, int day) {
         Drawable d = dayIcon(pm, info, day);
         Drawable m = d == null ? null : mono(d);
         return m == null ? null : m.mutate();
@@ -370,7 +382,8 @@ public final class Resolver {
     }
 
     /** Another app's own monochrome layer (activity [act], or the package's launcher activity / app icon). */
-    public static Drawable foreignMono(PackageManager pm, String pkg, String act) throws Exception {
+    @Nullable
+    public static Drawable foreignMono(@NonNull PackageManager pm, @NonNull String pkg, @Nullable String act) throws Exception {
         ActivityInfo info = null;
         if (act != null) {
             info = pm.getActivityInfo(new ComponentName(pkg, act), 0);
@@ -393,12 +406,14 @@ public final class Resolver {
     }
 
     /** System redraw from the uxicon dirs; same file names the framework uses for the monochrome theme. */
-    public static Drawable systemRedraw(Resources res, String pkg, String act) {
+    @Nullable
+    public static Drawable systemRedraw(@NonNull Resources res, @NonNull String pkg, @Nullable String act) {
         File f = systemRedrawFile(pkg, act);
         return f == null ? null : bitmap(res, BitmapFactory.decodeFile(f.getPath()));
     }
 
-    public static File systemRedrawFile(String pkg, String act) {
+    @Nullable
+    public static File systemRedrawFile(@NonNull String pkg, @Nullable String act) {
         String[] names = act == null ? new String[]{"monochrome.png"}
                 : "com.android.contacts".equals(pkg) && act.contains("Dialtacts")
                 ? new String[]{act + "_monochrome.png", "dialer_monochrome.png", "monochrome.png"}

@@ -131,6 +131,10 @@ PLACEHOLDER = re.compile(r"%(?:\d+\$)?[sd]")
 STRAY = re.compile(r"%(?!(?:\d+\$)?[sd]|%)")
 
 
+# Languages whose apostrophes are written ’ (GLOSSARY.md): a straight ' is an error, as Lint's TypographyQuotes says.
+CURLY_APOSTROPHE = {"en", "en-GB", "fr", "tr"}
+
+
 def placeholders(s):
     return sorted(PLACEHOLDER.findall(s))
 
@@ -153,6 +157,8 @@ def check(tag, data, quantities):
             problems.append("placeholders of %s: %s, English %s" % (k, placeholders(v), placeholders(EN["strings"][k])))
         elif STRAY.search(v):
             problems.append("stray %% in " + k)
+        elif tag in CURLY_APOSTROPHE and "'" in v:
+            problems.append("straight apostrophe in %s: write ’ (Android Lint TypographyQuotes)" % k)
     for k, forms in plurals.items():
         if k not in EN["plurals"]:
             continue

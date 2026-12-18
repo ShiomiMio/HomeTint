@@ -44,6 +44,8 @@ val allowWarnings = providers.gradleProperty("hometint.allowWarnings").isPresent
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
         compilerOptions.allWarningsAsErrors.set(!allowWarnings)
+        // (Kotlin's extra checks too: redundant modifiers, unused results and the like.)
+        compilerOptions.extraWarnings.set(true)
     }
     tasks.withType<JavaCompile>().configureEach {
         if (!allowWarnings) options.compilerArgs.add("-Werror")

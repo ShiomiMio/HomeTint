@@ -134,10 +134,18 @@ class PackGuardTest {
     fun fallbackLinesAsWritten() {
         val lines = IconPackBuild.fallbackText(IconPackBuild.PackFallback(listOf("ht_fb_back_1", "ht_fb_back_2"), "ht_fb_mask", "ht_fb_upon", 0.75f))
         PackGuard.checkAppfilter(String(appfilter).replace("<resources>\n", "<resources>\n" + lines).toByteArray())
+        // With the shape chosen for vivo first (its own mask, then the pack's).
+        val vivo = IconPackBuild.fallbackText(IconPackBuild.PackFallback(
+            listOf("ht_fb_back_1"), "ht_fb_mask", null, 0.75f, vivoBack = "ht_vivo_back", vivoMask = "ht_vivo_mask",
+        ))
+        assertTrue(vivo, vivo.contains("<iconback img1=\"ht_vivo_back\" img2=\"ht_fb_back_1\" />"))
+        assertTrue(vivo, vivo.contains("<iconmask img1=\"ht_vivo_mask\" img2=\"ht_fb_mask\" />"))
+        PackGuard.checkAppfilter(String(appfilter).replace("<resources>\n", "<resources>\n" + vivo).toByteArray())
         for (bad in listOf(
             "    <iconback img1=\"back\" />\n",
             "    <iconback img1=\"ht_a\" img33=\"ht_b\" />\n",
-            "    <iconmask img1=\"ht_a\" img2=\"ht_b\" />\n",
+            "    <iconmask img1=\"ht_a\" img2=\"ht_b\" img3=\"ht_c\" />\n",
+            "    <iconupon img1=\"ht_a\" img2=\"ht_b\" />\n",
             "    <iconupon img1=\"ht_a\" x=\"1\" />\n",
             "    <scale factor=\"1e-4\" />\n",
             "    <scale factor=\"0.123456789\" />\n",

@@ -204,7 +204,7 @@ data class PackExtras(
         private fun isFileId(s: String?) = Config.isColorId(s) || isMaskId(s)
 
         /** True when a hand of [c] turns (a clock without one is just an icon). */
-        private val Clock.turns: Boolean get() = (layers + monoLayers).any { it.role.turns }
+        internal val Clock.turns: Boolean get() = (layers + monoLayers).any { it.role.turns }
 
         internal val LibraryZip.ClockRole.turns: Boolean
             get() = this == LibraryZip.ClockRole.HOUR || this == LibraryZip.ClockRole.MINUTE || this == LibraryZip.ClockRole.SECOND
