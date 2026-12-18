@@ -27,7 +27,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -396,7 +395,7 @@ class IconPickerActivity : ComposeActivity() {
             }
             MODE_REDRAW -> {
                 val pkgs = LinkedHashSet<String>()
-                for (dir in Resolver.REDRAW_DIRS) File(dir).listFiles()?.forEach { f -> if (File(f, "monochrome.png").isFile && Resolver.systemRedrawFile(f.name, null) != null) pkgs += f.name }
+                for (dir in Resolver.REDRAW_DIRS) File(dir).listFiles()?.forEach { f -> if (File(f, "monochrome.png").isFile) pkgs += f.name }
                 if (pkgs.isEmpty()) {
                     ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                         .forEach { if (Resolver.systemRedrawFile(it.activityInfo.packageName, null) != null) pkgs += it.activityInfo.packageName }
@@ -405,7 +404,7 @@ class IconPickerActivity : ComposeActivity() {
                 val cells = pkgs.sorted().map { pkg ->
                     val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
                     Cell("redraw:$pkg", label, pkg == target?.packageName, Intent().putExtra(EXTRA_PKG, pkg)) {
-                        Resolver.systemRedrawFile(pkg, null)?.let { BitmapFactory.decodeFile(it.path) }?.let {
+                        Resolver.systemRedrawFile(pkg, null)?.let(Resolver::redrawBitmap)?.let {
                             Previews.themed(ctx, it.toDrawable(ctx.resources), size)
                         }
                     }

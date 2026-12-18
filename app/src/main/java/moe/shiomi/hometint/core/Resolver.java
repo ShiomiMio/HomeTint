@@ -483,15 +483,28 @@ public final class Resolver {
     @Nullable
     public static Drawable systemRedraw(@NonNull Resources res, @NonNull String pkg, @Nullable String act) {
         File f = systemRedrawFile(pkg, act);
-        return f == null ? null : bitmap(res, BitmapFactory.decodeFile(f.getPath()));
+        return f == null ? null : bitmap(res, redrawBitmap(f));
+    }
+
+    /**
+     * The glyph of redraw file [f]: as it is when it has transparent parts; a grey picture of the whole icon (ColorOS
+     * downloads some, e.g. Kindle's) is turned into one by {@link MonoGenerator#fromOpaquePicture}.
+     */
+    @Nullable
+    public static Bitmap redrawBitmap(@NonNull File f) {
+        Bitmap b = BitmapFactory.decodeFile(f.getPath());
+        if (b == null || isGlyphFile(f)) return b;
+        Bitmap glyph = MonoGenerator.fromOpaquePicture(b);
+        if (glyph != b) b.recycle();
+        return glyph;
     }
 
     /** Whether redraw file [f] is a glyph, by path -> "length:modified:answer". */
     private static final ConcurrentHashMap<String, String> glyphFiles = new ConcurrentHashMap<>();
 
     /**
-     * Whether picture [f] can be a glyph: it has transparent parts. ColorOS also downloads redraws that are a grey
-     * copy of the whole icon (Kindle's: an opaque greyscale PNG), which only make sense drawn as pictures. Read from
+     * Whether picture [f] is a glyph as it is: it has transparent parts. ColorOS also downloads redraws that are a
+     * grey copy of the whole icon (Kindle's: an opaque greyscale PNG), which {@link #redrawBitmap} converts. Read from
      * the PNG header: alpha channel, or a tRNS chunk before the image data; other formats are left to the decoder.
      */
     static boolean isGlyphFile(@NonNull File f) {
@@ -562,7 +575,7 @@ public final class Resolver {
         for (String name : names) {
             for (String dir : REDRAW_DIRS) {
                 File f = new File(dir + pkg, name);
-                if (f.isFile() && isGlyphFile(f)) return f;
+                if (f.isFile()) return f;
             }
         }
         return null;

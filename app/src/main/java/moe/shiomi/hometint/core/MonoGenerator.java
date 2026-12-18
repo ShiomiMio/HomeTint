@@ -239,6 +239,75 @@ public final class MonoGenerator {
     }
 
     /**
+     * An opaque grey picture of a whole icon as a glyph, on the same canvas as the picture. ColorOS downloads such
+     * pictures as some apps' redraws (Kindle's: a dark reader on a grey sky); the glyph is the tone that covers less of
+     * the picture, split from the other at Otsu's threshold, with a soft edge.
+     */
+    @Nullable
+    public static Bitmap fromOpaquePicture(@Nullable Bitmap img) {
+        if (img == null) return null;
+        int big = Math.max(img.getWidth(), img.getHeight());
+        int size = Math.min(big, Keys.MASK_MAX);
+        Bitmap src = img.getConfig() != Bitmap.Config.ARGB_8888 || img.getWidth() != size || img.getHeight() != size
+                ? scaledCopy(img, size) : img;
+        int[] px = new int[size * size];
+        src.getPixels(px, 0, size, 0, 0, size, size);
+        int[] alpha = pictureAlpha(px);
+        for (int i = 0; i < px.length; i++) px[i] = (alpha[i] << 24) | 0xFFFFFF;
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, size, 0, 0, size, size);
+        return out;
+    }
+
+    private static Bitmap scaledCopy(Bitmap img, int size) {
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Bitmap src = img.getConfig() == Bitmap.Config.HARDWARE ? img.copy(Bitmap.Config.ARGB_8888, false) : img;
+        new Canvas(out).drawBitmap(src, null, new Rect(0, 0, size, size), new Paint(Paint.FILTER_BITMAP_FLAG));
+        return out;
+    }
+
+    /** Glyph alpha (0–255) of each pixel of an opaque picture: see {@link #fromOpaquePicture}. */
+    @NonNull
+    static int[] pictureAlpha(@NonNull int[] px) {
+        int[] hist = new int[256];
+        int[] lum = new int[px.length];
+        for (int i = 0; i < px.length; i++) {
+            lum[i] = Math.round(lum(px[i]) * 255f);
+            hist[lum[i]]++;
+        }
+        // Otsu: the threshold that best separates the two tones
+        long total = px.length, sumAll = 0;
+        for (int v = 0; v < 256; v++) sumAll += (long) v * hist[v];
+        long below = 0, sumBelow = 0;
+        double best = -1, middle = 127.5;
+        int threshold = 128;
+        for (int v = 0; v < 256; v++) {
+            below += hist[v];
+            sumBelow += (long) v * hist[v];
+            long above = total - below;
+            if (below == 0 || above == 0) continue;
+            double mb = sumBelow / (double) below, ma = (sumAll - sumBelow) / (double) above;
+            double between = (double) below * above * (mb - ma) * (mb - ma);
+            if (between > best) {
+                best = between;
+                threshold = v;
+                middle = (mb + ma) / 2;
+            }
+        }
+        long dark = 0;
+        for (int v = 0; v <= threshold; v++) dark += hist[v];
+        boolean inkDark = dark <= total - dark;
+        // the edge halfway between the two tones' means, not at the split (which sits against one of them)
+        float t = (float) (middle / 255.0);
+        int[] out = new int[px.length];
+        for (int i = 0; i < px.length; i++) {
+            float s = smoothstep(t - 0.05f, t + 0.05f, lum[i] / 255f);
+            out[i] = Math.round(255f * (inkDark ? 1f - s : s));
+        }
+        return out;
+    }
+
+    /**
      * A user-supplied monochrome icon: kept as is when it has transparency (the usual white-on-transparent
      * monochrome.png layout on the 108 dp canvas), otherwise treated as a coloured icon.
      */

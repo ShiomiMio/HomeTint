@@ -11,8 +11,9 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * A system redraw is used as a glyph only when it has transparent parts: ColorOS also downloads grey copies of the
- * whole icon (Kindle's monochrome.png: an opaque greyscale PNG), which came out as a solid dark icon.
+ * A system redraw is a glyph as it is only when it has transparent parts: ColorOS also downloads grey copies of the
+ * whole icon (Kindle's monochrome.png: an opaque greyscale PNG), which came out as a solid dark icon and are now
+ * turned into a glyph.
  */
 class RedrawGlyphTest {
     private fun png(image: BufferedImage): File =
@@ -44,5 +45,31 @@ class RedrawGlyphTest {
     fun otherFilesAreLeftToTheDecoder() {
         val f = File.createTempFile("redraw", ".webp").apply { deleteOnExit(); writeBytes(byteArrayOf(1, 2, 3)) }
         assertTrue(Resolver.pngHasTransparency(f))
+    }
+
+    /** A dark figure on a lighter sky (Kindle's picture): the figure, the smaller tone, becomes the glyph. */
+    @Test
+    fun opaquePictureKeepsTheSmallerTone() {
+        val side = 20
+        val px = IntArray(side * side) { i ->
+            val x = i % side
+            val y = i / side
+            val figure = x in 7..12 && y in 6..17
+            val grey = if (figure) 10 else 120 + y * 4
+            (0xFF shl 24) or (grey shl 16) or (grey shl 8) or grey
+        }
+        val alpha = MonoGenerator.pictureAlpha(px)
+        assertTrue(alpha[10 * side + 9] > 240)
+        assertTrue(alpha[2 * side + 2] < 15)
+        assertTrue(alpha[18 * side + 18] < 15)
+    }
+
+    /** A light figure on a dark plate: the light tone becomes the glyph. */
+    @Test
+    fun lightFigureOnDarkPlate() {
+        val px = IntArray(100) { i -> if (i % 10 in 4..5) 0xFFF0F0F0.toInt() else 0xFF202020.toInt() }
+        val alpha = MonoGenerator.pictureAlpha(px)
+        assertTrue(alpha[4] > 240)
+        assertTrue(alpha[0] < 15)
     }
 }

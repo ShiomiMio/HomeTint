@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.8 (unreleased)
+
+- ColorOS/OxygenOS: a system redraw that is a grey picture of the whole icon (Kindle's) is turned into a glyph:
+  the tone that covers less of the picture (Kindle's reader and the ground). 1.0.7 left such apps without a system
+  redraw.
+
 ## 1.0.7 (2026-12-18)
 
 - Icon packs: each pack has its own OriginOS icon shape, chosen on the pack's screen when it is created or edited

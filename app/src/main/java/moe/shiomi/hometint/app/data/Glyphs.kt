@@ -3,7 +3,6 @@
 package moe.shiomi.hometint.app.data
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -46,5 +45,5 @@ object Glyphs {
     }
 
     private fun file(f: File): ByteArray? =
-        BitmapFactory.decodeFile(f.path)?.let { MonoGenerator.fromImportedMono(it) }?.let(Store::png)
+        Resolver.redrawBitmap(f)?.let { MonoGenerator.fromImportedMono(it) }?.let(Store::png)
 }
