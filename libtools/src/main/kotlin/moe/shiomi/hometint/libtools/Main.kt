@@ -176,6 +176,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (info.aliases.isNotEmpty()) out.println("  " + t("${n(info.aliases.size, "alias", "aliases")}, adding ${n(c.aliasAdded, "icon")}", "${info.aliases.size} 条别名，共添加 ${c.aliasAdded} 个图标"))
         if (c.extraIcons > 0) out.println("  " + t("${n(c.extraIcons, "more Monet icon")} to pick by hand", "另有 ${c.extraIcons} 个可手动选用的莫奈图标"))
         if (c.extraColorIcons > 0) out.println("  " + t("${n(c.extraColorIcons, "more colour icon")} to pick by hand", "另有 ${c.extraColorIcons} 个可手动选用的彩色图标"))
+        if (c.darks > 0) out.println("  " + t("${n(c.darks, "colour icon")} with a dark version", "${c.darks} 个彩色图标有深色版本"))
         if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0 || c.layered > 0 || c.clocks > 0 || c.dateBackgrounds > 0 || c.dynamicApps > 0 || c.categories > 0 || c.special > 0) {
             val parts = ArrayList<String>()
             if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历")
@@ -232,7 +233,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             "images" to c.usableImages, "imageBytes" to c.imageBytes, "zipBytes" to if (lib.isZip) lib.source.length() else null,
             "cover" to c.cover, "dedupableApps" to c.dedupable, "oversizedImages" to c.oversized,
             "calendars" to c.calendars, "fallbackPictures" to c.fallbackPictures, "entryPoints" to c.entryPoints,
-            "layeredIcons" to c.layered, "clocks" to c.clocks, "calendarBackgrounds" to c.dateBackgrounds, "dynamicApps" to c.dynamicApps,
+            "layeredIcons" to c.layered, "darkIcons" to c.darks, "clocks" to c.clocks, "calendarBackgrounds" to c.dateBackgrounds, "dynamicApps" to c.dynamicApps,
             "categories" to c.categories, "launcherKeywords" to c.special,
         )
         m["findings"] = c.findings.map { linkedMapOf("level" to it.level.name.lowercase(), "code" to it.code, "path" to it.path, "message" to it.message) }
@@ -384,7 +385,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         val converted = try {
             val kind = try {
                 java.util.zip.ZipFile(theme).use { z -> moe.shiomi.hometint.format.ForeignTheme.kindOf(z)?.also { k ->
-                    hwt.outputStream().use { moe.shiomi.hometint.format.ForeignTheme.toHwt(z, k, it, MAX_THEME_BYTES, parts) }
+                    hwt.outputStream().use { moe.shiomi.hometint.format.ForeignTheme.toHwt(z, k, it, MAX_THEME_BYTES, parts, ThemePictures) }
                 } }
             } catch (e: moe.shiomi.hometint.format.ForeignTheme.EmptyException) {
                 throw UserError(if (e.locked) t("${theme.path}'s icons are encrypted (a paid theme): they can't be read", "${theme.path} 的图标已加密（付费主题），无法读取")

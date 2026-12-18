@@ -98,6 +98,7 @@ class PackExtrasTest {
         mapOf("com.cal/com.cal.Main" to color(16)),
         moe.shiomi.hometint.format.LibraryZip.CalendarText(0xFF0A59F7.toInt(), 0xFF525458.toInt(), null),
         mapOf("com.w" to mapOf("sunny" to color(17), "ic_weather_background" to color(18))),
+        mapOf(color(7) to color(19)),
     )
 
     @Test
@@ -121,7 +122,10 @@ class PackExtrasTest {
                     .put("default", JSONArray(listOf(13, 61, -1)))))
             .put("special", JSONObject().put("BROWSER", JSONArray(listOf(color(1)))).put(":CAMERA", JSONArray(listOf(color(1), mask(1), color(2)))))
             .put("dateBackgrounds", JSONObject().put("com.cal/com.cal.Main", mask(1)).put("com.d/com.d.Main", color(3)))
+            .put("darks", JSONObject().put(color(1), mask(2)).put("../x", color(2)).put(color(3), color(4)))
         val x = PackExtras.fromJson(o)
+        // A dark picture is a colour file, of a colour file.
+        assertEquals(mapOf(color(3) to color(4)), x.darks)
         // Monet calendar days are masks, not colour files.
         assertTrue(x.monoCalendars.isEmpty())
         assertTrue(x.layers.isEmpty())
@@ -147,6 +151,7 @@ class PackExtrasTest {
         assertEquals(full.dateBackgrounds, c.dateBackgrounds)
         assertEquals(full.calendarText, c.calendarText)
         assertEquals(full.dynamic, c.dynamic)
+        assertEquals(full.darks, c.darks)
     }
 
     @Test
@@ -162,6 +167,7 @@ class PackExtrasTest {
         assertTrue(m.dateBackgrounds.isEmpty())
         assertNull(m.calendarText)
         assertTrue(m.dynamic.isEmpty())
+        assertTrue(m.darks.isEmpty())
         // A clock whose only turning hand is a colour one is no clock in a Monet library.
         val noMonoHand = full.copy(clocks = mapOf("com.clock/com.clock.Main" to full.clocks.getValue("com.clock/com.clock.Main").copy(monoLayers = emptyList())))
         assertTrue(noMonoHand.only(mono = true, color = false)!!.clocks.isEmpty())
@@ -180,6 +186,8 @@ class PackExtrasTest {
         assertTrue(s.special.isEmpty())
         assertTrue(s.layers.isEmpty())
         assertTrue(s.dynamic.isEmpty())
+        assertTrue(s.darks.isEmpty())
+        assertEquals(full.darks, full.only(mono = false, color = true, files = setOf(color(7)))!!.darks)
         assertEquals(full.dynamic, full.only(mono = false, color = true, targets = setOf("com.w/com.w.Main"), files = emptySet())!!.dynamic)
         assertEquals(full.layers, full.only(mono = false, color = true, files = setOf(color(7)))!!.layers)
         assertNull(full.copy(fallback = null).only(mono = false, color = true, targets = setOf("com.none/com.none.Main"), files = emptySet()))
@@ -197,6 +205,9 @@ class PackExtrasTest {
         assertEquals(mapOf(color(7) to PackExtras.Layers(color(8), null)), r.layers)
         assertEquals(full.categories, r.categories)
         assertEquals(full.dateBackgrounds, r.dateBackgrounds)
+        assertEquals(full.darks, r.darks)
+        // A dark picture goes with its icon or alone.
+        assertTrue(full.mapFiles { if (it == color(19)) null else it }!!.darks.isEmpty())
         // Without the Monet minute hand too, nothing of the clock turns.
         assertTrue(full.mapFiles { if (it in lost + mask(14)) null else it }!!.clocks.isEmpty())
     }

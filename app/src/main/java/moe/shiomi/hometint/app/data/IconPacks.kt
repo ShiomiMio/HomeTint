@@ -680,19 +680,27 @@ object IconPacks {
     /** A library's colour pictures are at most this a side (Libraries.normalizeColor); pack drawables are taken up to it. */
     const val PICTURE_MAX = 512
 
-    /** [res] as a phone of the highest density sees it: each drawable from the densest file the pack has for it. */
+    /**
+     * [res] as a phone of the highest density sees it, in light mode or with [night] in dark mode: each drawable from
+     * the densest file the pack has for it (whatever mode this phone is in).
+     */
     private val dense = java.util.WeakHashMap<Resources, Resources>()
+    private val denseNight = java.util.WeakHashMap<Resources, Resources>()
 
     @Suppress("DEPRECATION")
-    private fun denseOf(res: Resources): Resources = synchronized(dense) {
-        dense.getOrPut(res) {
+    private fun denseOf(res: Resources, night: Boolean = false): Resources = synchronized(dense) {
+        (if (night) denseNight else dense).getOrPut(res) {
             val metrics = android.util.DisplayMetrics().apply {
                 setTo(res.displayMetrics)
                 densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH
                 density = densityDpi / 160f
                 scaledDensity = density
             }
-            val config = android.content.res.Configuration(res.configuration).apply { densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH }
+            val config = android.content.res.Configuration(res.configuration).apply {
+                densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH
+                val mode = if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
+                uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
+            }
             Resources(res.assets, metrics, config)
         }
     }
@@ -704,8 +712,8 @@ object IconPacks {
      * (a vector) at [PICTURE_MAX]. Null when it can't be read or is past the size limits.
      */
     @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
-    fun picture(res: Resources, pkg: String, name: String): Bitmap? = runCatching {
-        val r = denseOf(res)
+    fun picture(res: Resources, pkg: String, name: String, night: Boolean = false): Bitmap? = runCatching {
+        val r = denseOf(res, night)
         val id = r.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
         if (!fits(r, id)) return@runCatching null
         val v = TypedValue()
@@ -767,6 +775,27 @@ object IconPacks {
     }
 
     fun picture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching { picture(resources(ctx, pkg), pkg, name) }.getOrNull()
+
+    /**
+     * Drawable [name] of pack [pkg] as a picture in dark mode ([picture]'s way), when the pack draws it otherwise there:
+     * another file for it (a "-night" resource), or a drawable in XML that comes out otherwise (colours of its own for
+     * dark mode). Null when it is the same in both modes or can't be read.
+     */
+    @SuppressLint("DiscouragedApi")
+    fun nightPicture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching {
+        val res = resources(ctx, pkg)
+        val day = denseOf(res)
+        val night = denseOf(res, night = true)
+        val id = day.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
+        fun path(r: Resources) = TypedValue().also { r.getValue(id, it, true) }.string?.toString()
+        val dayPath = path(day)
+        val nightPath = path(night)
+        if (dayPath != nightPath) return@runCatching picture(res, pkg, name, night = true)
+        if (dayPath == null || !dayPath.endsWith(".xml", ignoreCase = true)) return@runCatching null
+        val a = picture(res, pkg, name) ?: return@runCatching null
+        val b = picture(res, pkg, name, night = true) ?: return@runCatching null
+        b.takeIf { !it.sameAs(a) }
+    }.getOrNull()
 
     /**
      * The file of drawable [name] of pack [pkg] as it is in the pack (a PNG or WebP picture, the densest one), at most

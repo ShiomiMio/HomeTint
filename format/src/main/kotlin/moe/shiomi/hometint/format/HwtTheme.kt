@@ -361,6 +361,26 @@ object HwtTheme {
          * mask, the plate as it is under [upon].
          */
         fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray?
+
+        /**
+         * [picture] drawn as it is with its top left corner at ([left], [top]) on a clear [width] × [height] canvas (a
+         * HyperOS clock's hand where its manifest puts it).
+         */
+        fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray?
+    }
+
+    /**
+     * An icon's picture for dark mode beside it ("<name>/dark.png"), as [ForeignTheme.toHwt] writes another system's
+     * (HyperOS's "nightmode/"): Huawei's own themes have none.
+     */
+    internal const val DARK = "dark"
+
+    /** An icon's picture for dark mode ("<name>/dark.png"): its icon's name. */
+    internal fun darkOf(name: String): String? {
+        val dir = name.substringBefore('/', "")
+        val file = name.substringAfter('/', "").lowercase()
+        if (dir.isEmpty() || (file != "$DARK.png" && file != "$DARK.webp")) return null
+        return stemOf("$dir.png")
     }
 
     /** A library's fallback (§2.4, §4.5): back plates, mask, picture on top (PNGs) and the app icon's [scale]. */
@@ -398,6 +418,9 @@ object HwtTheme {
         "ic_deskclock_dial" to LibraryZip.ClockRole.BACKGROUND, "ic_deskclock_hour" to LibraryZip.ClockRole.HOUR,
         "ic_deskclock_minute" to LibraryZip.ClockRole.MINUTE, "ic_deskclock_second" to LibraryZip.ClockRole.SECOND,
     )
+
+    /** The name of a clock's picture with [role] ("ic_deskclock_hour"). */
+    internal fun clockPart(role: LibraryZip.ClockRole): String = CLOCK_PARTS.entries.first { it.value == role }.key
 
     /** A calendar's background, the launcher drawing the date on it. */
     private const val CALENDAR_BACKGROUND = "calendar_background"
@@ -545,6 +568,7 @@ object HwtTheme {
                 stemOf(n)?.let { return@walk it in targets && it !in written }
                 // (A layered icon without a picture of its own needs [pictures] to make one: its layers are of no use without.)
                 layerOf(n)?.let { return@walk it.first in targets && (it.first in flats || pictures != null) }
+                darkOf(n)?.let { return@walk it in targets }
                 dynamicOf(n)?.let { (_, file) ->
                     return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND || (pictures != null && (file == CALENDAR_PLATE || file == CLOCK_PLATE)) ||
                         isOtherDynamic(file)
@@ -570,6 +594,11 @@ object HwtTheme {
                     // (The same picture the names' pass chose for each name: the first usable one.)
                     written += stem
                     putOnce(iconPath(targets.getValue(stem)), bytes)
+                    return@walk
+                }
+                darkOf(n)?.let { stem ->
+                    val path = LibraryZip.darkPath(iconPath(targets.getValue(stem)))
+                    if (path.length <= Safe.MAX_ZIP_PATH) putOnce(path, bytes)
                     return@walk
                 }
                 layerOf(n)?.let { (stem, foreground) ->

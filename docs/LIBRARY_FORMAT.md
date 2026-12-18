@@ -47,6 +47,7 @@ MyLibrary.zip
 | `hometint-entry-points.json` (top level) | The apps' entry points (section 2.5) |
 | `<folder>/.<name>_icon.png` | A colour icon not tied to any app (section 2.6) |
 | `<folder>/.<stem>_foreground.png`, `<folder>/.<stem>_background.png` | The layers of the adaptive colour icon `<folder>/<stem>.png` or `<folder>/.<stem>.png` (section 2.7) |
+| `<folder>/.<stem>_dark.png` | The colour icon `<folder>/<stem>.png` or `<folder>/.<stem>.png` in dark mode (section 2.12) |
 | `<package>/.clock_<n>.png`, `<package>/.clock_mono_<n>.png` | The layers of the app's clock icon, colour and Monet (section 2.8) |
 | `<package>/.calendar_background.png` | The app's calendar picture without the date (section 2.9) |
 | `<package>/.dynamic_<name>.png` | A picture of the app's Huawei/Honor dynamic icon, such as a weather icon's (section 2.11) |
@@ -90,7 +91,7 @@ These files (sections 2.4 to 2.11) keep in a library what an icon pack holds bes
 packs and Huawei/Honor themes HomeTint makes from the library have it too. HomeTint writes them when it converts an icon
 pack or a theme into a library; nothing else uses them. Versions of HomeTint before 1.0.2 ignore the files (their names
 start with `.`), versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10, and versions up to 1.0.4
-also ignore section 2.11 and `calendarText` (section 2.10).
+also ignore section 2.11 and `calendarText` (section 2.10). Versions up to 1.0.7 also ignore section 2.12.
 
 **Calendars.** `<package>/.icon_1.png` to `<package>/.icon_31.png` are the app's colour icon for each day of the month;
 launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
@@ -218,6 +219,20 @@ at most 63 lower-case letters, digits, `_` and `-`, and does not end in `_icon`,
 pictures are not written this way. Only themes made from the library use these pictures; they follow the image
 requirements of colour icons. At most 64 pictures of an app and the pictures of 64 apps are used, those aliases take
 after the library's own.
+
+### 2.12 Colour icons for dark mode
+
+`<folder>/.<stem>_dark.png` is the picture for dark mode of the colour icon `<folder>/<stem>.png` (an app's: `<stem>`
+is `icon` or `<full activity class name>_icon`) or `<folder>/.<stem>.png` (section 2.6), named as its layers are
+(section 2.7). For example, `com.example/.icon_dark.png` is that of `com.example/icon.png`, and
+`icons/.star_icon_dark.png` that of `icons/.star_icon.png`. It follows the image requirements of colour icons; one
+beside no colour icon is not used. The colour icon itself stays the picture every reader uses.
+
+With the module, HomeTint draws it in place of the icon while the launcher is in dark mode. Icon packs made from the
+library carry it as the `-night` resource of the icon's drawable, which launchers take in dark mode. An alias
+(section 4.3) that uses the icon uses it too. Huawei/Honor themes have no dark icons. HomeTint keeps the dark pictures
+of an icon pack (its `-night` drawables, and drawables in XML whose colours change in dark mode) and of a HyperOS theme
+(its `nightmode/` icons). Monet icons need none: they take the wallpaper's colours in both modes.
 
 ## 3. Image requirements
 
@@ -378,8 +393,8 @@ The format evolves by the following rules, so that newer and older versions can 
    `format` reads as much as it can by the rules it knows, and does not refuse the import.
 4. **Icons are written only the way section 2 describes.** There will be no location of an app's icon that only newer
    versions can find, and older versions will not mistake colour icons for Monet icons. Colour icons not tied to any app
-   (section 2.6) and the files only icon packs and themes made from the library use (sections 2.4, 2.7 to 2.11) have
-   names starting with `.`, which older versions ignore.
+   (section 2.6) and the files beside the icons (sections 2.4, 2.7 to 2.12) have names starting with `.`, which older
+   versions ignore.
 5. **Zips without an information file can be imported.** They are read in the folder layout of System redraw; see
    section 7.
 
@@ -394,7 +409,7 @@ When HomeTint imports a library:
   specifies. Icons are saved by their content in HomeTint's own folder.
 - **Sizes are limited.** The zip is at most 256 MB with at most 60,000 entries, folders counted, and its pictures at
   most 256 MB uncompressed (a zip with more is refused); at most 20,000 icons and 40,000 other pictures (sections 2.4
-  and 2.7 to 2.11) are read; a zip whose aliases would add more than 40,000 icons is refused, and of the
+  and 2.7 to 2.12) are read; a zip whose aliases would add more than 40,000 icons is refused, and of the
   icons, the library's own and its aliases' together, 20,000 are kept, its own first; a single image is at most 2 MB
   uncompressed; the information file is at most 1 MB and the entry points file at most 4 MB; images whose declared size
   exceeds 4096 px are not decoded.
@@ -475,6 +490,7 @@ part of a library becomes:
 | Calendar backgrounds (2.9) | — | `dynamic_icons/<package>/calendar_background.png` |
 | Calendar text colours (2.10) | — | launcher modules `com.huawei.android.launcher`, `com.hihonor.android.launcher` (`theme.xml`) |
 | Dynamic pictures (2.11) | — | `dynamic_icons/<package>/<name>.png` |
+| Dark mode pictures (2.12) | The icon drawable's `-night` resource | — |
 | Launcher keywords (2.10) | appfilter `:KEYWORD` items | `:KEYWORD.png` |
 | Name, author, designer, version, description | App name and strings | description.xml |
 
@@ -497,6 +513,10 @@ part of a library becomes:
 - Huawei's launcher draws an app's own icon in the fallback at the size that fills what `icon_mask.png` covers, not at
   `fallback.scale`: a library read from a theme gives `scale` that size (a library's 0.75 may come back as 0.66, for
   example), so icon packs made from it look as the theme does.
+- Reading a HyperOS theme, its `nightmode/` icons become the icons' dark pictures (section 2.12); its icon shape
+  (`ConfigIconMask` in the icons module's `transform_config.xml`, an SVG path) becomes the fallback's mask when it has
+  no `icon_mask.png`; and a clock its dynamic icons draw (a dial and hands turning about the middle, pointing at 12 at
+  12:00) becomes a clock (section 2.8). A clock drawn any other way (text, pictures above the hands) is left out.
 - Reading a MagicOS theme, a calendar's `ic_calendar_background.png` and a clock's `ic_deskclock_background.png`
   (squares the launcher cuts to the theme's `icon_mask.png`) are cut to that mask: the calendar's takes the place of
   its `calendar_background.png`, which the launcher uses only without it, and the clock's dial is drawn on it.

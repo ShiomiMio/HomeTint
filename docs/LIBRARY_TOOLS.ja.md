@@ -186,7 +186,7 @@ Wrote D:\icons\SeaSalt.zip in 0.3 s
 
 14372 個のアイコンを含むアイコンライブラリで実測したところ、画像は合計 57.4 MB、パック後の zip は 30.0 MB で、そのうち 4152 個のアプリが自動でエイリアスとして書き込まれ、所要時間は約 40 秒でした。
 
-アイコンライブラリから作ったアイコンパックやテーマだけが使うファイル（[フォーマット仕様 §2.4〜§2.11](LIBRARY_FORMAT.ja.md#24-アイコンパックの追加要素カレンダーとフォールバック)）も zip に入れます。日付アイコン、レイヤー、時計のレイヤー、カレンダーの背景、動的画像は同じ種類のアイコンと同じように縮小して正方形に補い、フォールバックの画像はそのまま残し、エントリファイルと `hometint-icon-pack.json` は HomeTint が読み取らない項目を除いて書き直します（後者のパスは指しているアイコンに合わせます）。エイリアスは対応するアプリのカレンダー、時計、カレンダーの背景、動的画像を使うため、新しいエイリアス自身のそれらのコピーは省き、その時計の項目も省きます。アイコンライブラリにアイコンのないパッケージ名のエントリも、使われないため省きます。
+アイコンの隣に置くファイル（[フォーマット仕様 §2.4〜§2.12](LIBRARY_FORMAT.ja.md#24-アイコンパックの追加要素カレンダーとフォールバック)）も zip に入れます。日付アイコン、レイヤー、ダークモードの画像、時計のレイヤー、カレンダーの背景、動的画像は同じ種類のアイコンと同じように縮小して正方形に補い、フォールバックの画像はそのまま残し、エントリファイルと `hometint-icon-pack.json` は HomeTint が読み取らない項目を除いて書き直します（後者のパスは指しているアイコンに合わせます）。エイリアスは対応するアプリのカレンダー、時計、カレンダーの背景、動的画像を使うため、新しいエイリアス自身のそれらのコピーは省き、その時計の項目も省きます。アイコンライブラリにアイコンのないパッケージ名のエントリも、使われないため省きます。
 
 そのほかの規則：
 
@@ -290,7 +290,7 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 HomeTint の「インポート」と同じ方法でテーマをライブラリに変換します。Huawei/Honor のテーマ（`.hwt`、`.hnt`）はそのまま読み込み、
 HyperOS / MIUI（`.mtz`）、OriginOS（`.itz`）、ColorOS / OxygenOS のテーマはアプリと同じく先に Huawei のテーマに書き換えます（ColorOS
-の有料テーマのアイコンは暗号化されていて読み込めません）。One UI のテーマパッケージはアイコンが Android のリソースのため、アプリでのみ読み込めます。各アイコンはレイヤー付きの
+の有料テーマのアイコンは暗号化されていて読み込めません）。One UI のテーマパッケージはアイコンが Android のリソースのため、アプリでのみ読み込めます。各アイコンはレイヤーとダークモード版（HyperOS）付きの
 カラーアイコンになり、時計、カレンダーの背景と文字色、天気アイコンの画像、アイコンのないアプリ向けのテーマの見た目も
 含まれます。アイコンはテーマのパッケージ名のままです。ほかの端末のパッケージ名は `system-apps --copy` で追加できます。
 Activity クラス名で名付けたアイコンは、テーマにそのパッケージのアイコンがあればエントリとして残し
@@ -387,7 +387,7 @@ jobs:
 | `ok` | 合格したかどうか（終了コードと一致） |
 | `errors`、`warnings`、`notes` | 各レベルの結果の件数 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages`、`calendars`（完全なカレンダーの数）、`fallbackPictures`、`entryPoints`（読み取った Activity 名の数）、`extraColorIcons`、`layeredIcons`、`clocks`、`calendarBackgrounds`、`dynamicApps`（動的な画像のあるアプリ）、`categories`、`launcherKeywords` |
+| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages`、`calendars`（完全なカレンダーの数）、`fallbackPictures`、`entryPoints`（読み取った Activity 名の数）、`extraColorIcons`、`layeredIcons`、`darkIcons`（ダークモード版のあるカラーアイコン）、`clocks`、`calendarBackgrounds`、`dynamicApps`（動的な画像のあるアプリ）、`categories`、`launcherKeywords` |
 | `findings` | 各結果：`level`（`error` / `warning` / `note`）、`code`、`path`（`null` の場合あり）、`message` |
 | `apps` | カバーするアプリの一覧（`--list` を付けた場合のみ） |
 
@@ -445,6 +445,7 @@ jobs:
 | `entry_points` | エントリファイルが読み取られない（情報ファイルがない、または JSON オブジェクトではない）か、その一部の項目が無視されます | 情報ファイルと同じ場所に `"パッケージ名": ["完全な Activity クラス名"]` の形で書きます |
 | `entry_points_size` | エントリファイルが 4 MB を超えており、読み取られません | アイコンライブラリに必要なパッケージだけを残します |
 | `layer_icon` | レイヤー（`.<基本名>_foreground.png`）の隣にカラーアイコンがないため、使われません | 隣にアイコン `<基本名>.png` を置きます |
+| `dark_icon` | ダークモードの画像（`.<基本名>_dark.png`）の隣にカラーアイコンがないため、使われません | 隣にアイコン `<基本名>.png` を置きます |
 | `pack_data` | `hometint-icon-pack.json` が読み取られません（情報ファイルがない、または JSON オブジェクトではない） | [フォーマット仕様 §2.10](LIBRARY_FORMAT.ja.md#210-hometint-icon-packjson) のとおりに書きます |
 | `pack_data_size` | `hometint-icon-pack.json` が 4 MB を超えており、読み取られません | 小さくします |
 | `pack_data_paths` | `hometint-icon-pack.json` のパスがアイコンライブラリ内のどのアイコンも指しておらず、無視されます | パスを直すか、アイコンを追加します |

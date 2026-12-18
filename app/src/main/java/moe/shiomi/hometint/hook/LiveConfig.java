@@ -221,18 +221,35 @@ final class LiveConfig {
         return prefs;
     }
 
-    /** A colour icon for one target: its remote file and whether it is cut to the system's shape. */
+    /**
+     * A colour icon for one target: its remote file, its picture for dark mode (null: none) and whether it is cut to the
+     * system's shape.
+     */
     static final class ColorIcon {
+        // (Package-private, not private: no synthetic accessors. Draw with file(), which picks by mode.)
         final String file;
+        final String dark;
         final boolean shaped;
 
-        ColorIcon(String file, boolean shaped) {
+        ColorIcon(String file, String dark, boolean shaped) {
             this.file = file;
+            this.dark = dark;
             this.shaped = shaped;
+        }
+
+        /** The file to draw now: the dark picture while the launcher is in dark mode, when there is one. */
+        String file() {
+            return dark != null && night ? dark : file;
         }
     }
 
     private static volatile java.util.Map<String, ColorIcon> colors = java.util.Collections.emptyMap();
+
+    /** Packages with a colour icon that has a picture for dark mode: their icons are drawn again when the mode changes. */
+    static volatile java.util.Set<String> darkPackages = java.util.Collections.emptySet();
+
+    /** Whether the launcher is in dark mode (watchDate keeps it current). */
+    static volatile boolean night;
 
     /** The colour icon for an activity (its own entry, else its package's); null when none applies. */
     static ColorIcon colorFor(String pkg, String act) {
@@ -298,14 +315,27 @@ final class LiveConfig {
             if (eq <= 0) continue;
             String value = line.substring(eq + 1).trim();
             if ("-".equals(value)) {
-                m.put(line.substring(0, eq).trim(), new ColorIcon(null, false));
+                m.put(line.substring(0, eq).trim(), new ColorIcon(null, null, false));
                 continue;
             }
             String[] v = value.split(":");
             if (v.length == 0 || v[0].isEmpty()) continue;
-            m.put(line.substring(0, eq).trim(), new ColorIcon(v[0].trim(), v.length > 1 && "system".equals(v[1].trim())));
+            String dark = v.length > 2 && !v[2].trim().isEmpty() ? v[2].trim() : null;
+            m.put(line.substring(0, eq).trim(), new ColorIcon(v[0].trim(), dark, v.length > 1 && "system".equals(v[1].trim())));
         }
         return m;
+    }
+
+    /** The packages of [m]'s targets whose colour icon has a picture for dark mode. */
+    private static java.util.Set<String> darkPackages(java.util.Map<String, ColorIcon> m) {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
+            if (e.getValue().dark == null) continue;
+            String t = e.getKey();
+            int slash = t.indexOf('/');
+            out.add(slash < 0 ? t : t.substring(0, slash));
+        }
+        return out;
     }
 
     /** Each app's icon state for the launcher's icon cache (see IconStamps). */
@@ -315,9 +345,13 @@ final class LiveConfig {
         return stamps;
     }
 
-    /** App [pkg]'s part of its icon state: its config lines, and the day for a calendar with an icon per day. */
+    /**
+     * App [pkg]'s part of its icon state: its config lines, the day for a calendar with an icon per day, and dark mode
+     * for an app whose colour icon has a picture for it.
+     */
     static String appPart(String pkg) {
-        return stamps.appPart(pkg) + Resolver.dayPart(pkg);
+        String part = stamps.appPart(pkg) + Resolver.dayPart(pkg);
+        return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
     }
 
     /** App [pkg]'s whole icon state. */
@@ -352,6 +386,32 @@ final class LiveConfig {
         } catch (Throwable t) {
             ModuleMain.log("date changes not watched: " + t);
         }
+        // Dark mode, for colour icons with a picture for it: a change draws those apps' icons again.
+        try {
+            Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+            night = isNight(app.getResources().getConfiguration());
+            app.registerComponentCallbacks(new android.content.ComponentCallbacks() {
+                @Override
+                public void onConfigurationChanged(android.content.res.Configuration c) {
+                    boolean n = isNight(c);
+                    if (n == night) return;
+                    night = n;
+                    if (!darkPackages.isEmpty()) refreshSoon();
+                }
+
+                // (Required by the interface on every Android version this runs on; nothing to do.)
+                @SuppressWarnings("deprecation")
+                @Override
+                public void onLowMemory() {
+                }
+            });
+        } catch (Throwable t) {
+            ModuleMain.log("dark mode not watched: " + t);
+        }
+    }
+
+    static boolean isNight(android.content.res.Configuration c) {
+        return (c.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     /** Monet icons where the system's themed-icon switch puts them, not only on the home screen. */
@@ -373,6 +433,7 @@ final class LiveConfig {
             followSystem = p != null && "system".equals(p.getString(Keys.SCOPE, "home"));
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
             colors = parseColors(colorText);
+            darkPackages = darkPackages(colors);
             stamps = p == null ? moe.shiomi.hometint.core.IconStamps.EMPTY : moe.shiomi.hometint.core.IconStamps.of(
                     moe.shiomi.hometint.BuildConfig.VERSION_CODE, p.getString(Keys.RULES, ""), p.getString(Keys.LIBRARY, ""),
                     colorText, p.getString(Keys.CHAIN, Keys.DEFAULT_CHAIN), p.getFloat(Keys.SCALE, 1f),
@@ -381,6 +442,7 @@ final class LiveConfig {
         } catch (Throwable t) {
             followSystem = false;
             colors = java.util.Collections.emptyMap();
+            darkPackages = java.util.Collections.emptySet();
             stamps = moe.shiomi.hometint.core.IconStamps.EMPTY;
         }
         // (Content-addressed: only the remembered misses go.)

@@ -75,8 +75,11 @@ object PackGuard {
         }
     }
 
-    /** Generated entries: HomeTint's own names ("ht_" + letters, digits and underscores) in these folders only. */
-    private val GENERATED = Regex("^res/(drawable|drawable-nodpi|xml)/ht_[a-z0-9_]{1,160}\\.(png|xml)$")
+    /**
+     * Generated entries: HomeTint's own names ("ht_" + letters, digits and underscores) in these folders only (the
+     * "-night" ones hold colour icons' dark mode pictures, IconPackBuild.colorIcon).
+     */
+    private val GENERATED = Regex("^res/(drawable|drawable-nodpi|drawable-night|drawable-night-nodpi|xml)/ht_[a-z0-9_]{1,160}\\.(png|xml)$")
     private const val MAX_ENTRIES = 100_000
     private const val MAX_ENTRY = 16L shl 20
     private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)

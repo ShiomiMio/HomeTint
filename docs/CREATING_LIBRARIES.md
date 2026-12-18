@@ -186,10 +186,10 @@ written as aliases.
 
 ### Clocks, calendars and other icon pack features
 
-Calendars with an icon for each day, clocks whose hands turn, adaptive colour icons, icons for launcher keywords
+Calendars with an icon for each day, clocks whose hands turn, adaptive colour icons, colour icons for dark mode, icons for launcher keywords
 (such as `:BROWSER`), a list of icons to pick with its categories, and the calendar backgrounds, calendar text
 colours and dynamic pictures of Huawei/Honor themes are separate files beside the icons: see the
-[format specification](LIBRARY_FORMAT.md) §2.4–§2.11. HomeTint keeps them when it converts an icon pack, and the icon
+[format specification](LIBRARY_FORMAT.md) §2.4–§2.12. HomeTint keeps them when it converts an icon pack, and the icon
 packs and Huawei/Honor themes it makes from the library use them.
 
 ### Notes for yourself

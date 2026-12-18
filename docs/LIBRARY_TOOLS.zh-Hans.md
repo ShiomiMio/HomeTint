@@ -188,7 +188,7 @@ hometint-libtools pack 海盐图标
 
 以一个 14372 个图标的图标库实测：图片共 57.4 MB，打包后的压缩包为 30.0 MB，其中 4152 个应用自动写成了别名，用时约 40 秒。
 
-只有由图标库生成的图标包和主题才会用到的文件（[格式规范 §2.4 到 §2.11](LIBRARY_FORMAT.zh-Hans.md#24-图标包附加内容日历和后备样式)）也会放入压缩包：日期图标、图层、时钟图层、日历背景和动态图像同类图标一样缩小、补成正方形，后备样式的图片原样保留，入口文件和 `hometint-icon-pack.json` 重新写入，去掉 HomeTint 不会读取的条目（后者的路径跟随它所指的图标）。别名会使用对应应用的日历、时钟、日历背景和动态图，所以新别名自己的这些副本会省去，它的时钟条目也一样；图标库中没有图标的包名，它们的入口没有用处，也会省去。
+放在图标旁边的文件（[格式规范 §2.4 到 §2.12](LIBRARY_FORMAT.zh-Hans.md#24-图标包附加内容日历和后备样式)）也会放入压缩包：日期图标、图层、深色图片、时钟图层、日历背景和动态图像同类图标一样缩小、补成正方形，后备样式的图片原样保留，入口文件和 `hometint-icon-pack.json` 重新写入，去掉 HomeTint 不会读取的条目（后者的路径跟随它所指的图标）。别名会使用对应应用的日历、时钟、日历背景和动态图，所以新别名自己的这些副本会省去，它的时钟条目也一样；图标库中没有图标的包名，它们的入口没有用处，也会省去。
 
 其他规则：
 
@@ -292,7 +292,7 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 按 HomeTint「导入」的方式把主题转换成图标库。华为/荣耀主题（`.hwt`、`.hnt`）直接读取；HyperOS / MIUI（`.mtz`）、
 OriginOS（`.itz`）和 ColorOS / OxygenOS 主题会像应用中一样先改写为华为主题（ColorOS 付费主题的图标已加密，无法读取）。
-One UI 的主题包只能在应用中读取，因为其图标是 Android 资源。图标库包含：每个图标作为彩色图标（含分层），时钟，日历背景及其
+One UI 的主题包只能在应用中读取，因为其图标是 Android 资源。图标库包含：每个图标作为彩色图标（含分层和深色版本〔HyperOS〕），时钟，日历背景及其
 文字颜色，天气图标的各张图片，以及主题中没有图标的应用的样式。图标保留主题中的包名；之后可用
 `system-apps --copy` 补上其他手机的包名。以 Activity 类名命名的图标，主题中有其所在包的图标时作为入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），“电话”的图标（`…DialtactsActivity`）作为 Android 联系人（`com.android.contacts`）的入口保留；
@@ -384,7 +384,7 @@ jobs:
 | `ok` | 是否通过（与退出码一致） |
 | `errors`、`warnings`、`notes` | 各级结果的数量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages`、`calendars`（完整的日历数）、`fallbackPictures`、`entryPoints`（读取到的 Activity 名称数）、`extraColorIcons`、`layeredIcons`、`clocks`、`calendarBackgrounds`、`dynamicApps`（含动态图的应用）、`categories`、`launcherKeywords` |
+| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages`、`calendars`（完整的日历数）、`fallbackPictures`、`entryPoints`（读取到的 Activity 名称数）、`extraColorIcons`、`layeredIcons`、`darkIcons`（有深色版本的彩色图标）、`clocks`、`calendarBackgrounds`、`dynamicApps`（含动态图的应用）、`categories`、`launcherKeywords` |
 | `findings` | 每条结果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能为 `null`）、`message` |
 | `apps` | 覆盖的应用列表（仅在加 `--list` 时） |
 
@@ -442,6 +442,7 @@ jobs:
 | `entry_points` | 入口文件不会被读取（没有信息文件，或不是 JSON 对象），或其中部分条目被忽略 | 按 `"包名": ["完整 Activity 类名"]` 的格式编写，放在信息文件旁边 |
 | `entry_points_size` | 入口文件超过 4 MB，不会被读取 | 只保留图标库需要的包名 |
 | `layer_icon` | 图层（`.<主名>_foreground.png`）旁边没有彩色图标，不会被使用 | 在旁边放上图标 `<主名>.png` |
+| `dark_icon` | 深色图片（`.<主名>_dark.png`）旁边没有彩色图标，不会被使用 | 在旁边放上图标 `<主名>.png` |
 | `pack_data` | `hometint-icon-pack.json` 不会被读取（没有信息文件，或不是 JSON 对象） | 按[格式规范 §2.10](LIBRARY_FORMAT.zh-Hans.md#210-hometint-icon-packjson) 的写法编写 |
 | `pack_data_size` | `hometint-icon-pack.json` 超过 4 MB，不会被读取 | 精简内容 |
 | `pack_data_paths` | `hometint-icon-pack.json` 中有路径没有对应的图标，会被忽略 | 改正路径，或补上图标 |

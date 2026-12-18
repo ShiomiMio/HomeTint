@@ -41,7 +41,7 @@ object ForeignThemes {
             val kind = ForeignTheme.kindOf(z) ?: return null
             val temp = File(ctx.cacheDir, "foreign-" + System.nanoTime())
             try {
-                out.outputStream().use { ForeignTheme.toHwt(z, kind, it, Libraries.MAX_TOTAL_BYTES, temp) }
+                out.outputStream().use { ForeignTheme.toHwt(z, kind, it, Libraries.MAX_TOTAL_BYTES, temp, HwtPictures) }
             } catch (_: HwtTheme.TooLargeException) {
                 throw Libraries.TooLargeException("theme")
             } finally {

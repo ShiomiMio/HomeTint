@@ -171,7 +171,8 @@ object LibraryMaker {
      * in its categories) and its launchers' keywords' icons. Colour icons of [apps] the pack has no icon for: their own
      * icons as the pack draws such apps (its back plate and mask, [masked]), when it has that. Beside its icons the
      * library keeps what icon packs made from it need of the pack ([PackExtras]): its back plate, mask and picture on
-     * top, calendars' icons for each day, clocks' layers, every entry point it names for the packages it covers.
+     * top, calendars' icons for each day, clocks' layers, icons' pictures for dark mode, every entry point it names for the
+     * packages it covers.
      */
     @WorkerThread
     internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Int) -> Unit): Made {
@@ -207,6 +208,7 @@ object LibraryMaker {
         val monoCalendars = LinkedHashMap<String, List<String>>()
         val clocks = LinkedHashMap<String, PackExtras.Clock>()
         val layers = LinkedHashMap<String, PackExtras.Layers>()
+        val darks = LinkedHashMap<String, String>()
         val calendarIndex = if (content.color && contents.calendars.isNotEmpty()) IconPacks.Index(contents.calendars) else null
         // (Each drawable read once, however many apps or lists name it.)
         fun <V> HashMap<String, V?>.once(key: String, make: () -> V?): V? = if (containsKey(key)) get(key) else make().also { put(key, it) }
@@ -222,6 +224,11 @@ object LibraryMaker {
             val d = IconPacks.denseDrawable(ctx, pack, name) as? AdaptiveIconDrawable ?: return
             fun layer(l: Drawable?) = l?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
             PackExtras.Layers(layer(d.foreground), layer(d.background)).takeIf { it.files.isNotEmpty() }?.let { layers[file] = it }
+        }
+        /** Drawable [name]'s picture for dark mode beside its colour file [file], when the pack has one (PackExtras.darks). */
+        fun keepDark(name: String, file: String) {
+            if (file in darks || darks.size >= PackExtras.MAX_LAYERED || name in clockTags) return
+            IconPacks.nightPicture(ctx, pack, name)?.let(::saveColorPicture)?.takeIf { it != file }?.let { darks[file] = it }
         }
         val generated = HashMap<String, String?>()
         /** A Monet icon generated from drawable [name] (a monochrome pack's: its glyph). */
@@ -279,6 +286,7 @@ object LibraryMaker {
             if (content.color && item != null && !onlyMonet(item.drawable)) colorFile(item.drawable)?.let { f ->
                 icons += LibIcon(label, f, target, color = true)
                 keepLayers(item.drawable, f)
+                keepDark(item.drawable, f)
             }
             if (content.mono) {
                 val mask = t?.let { themedMask(it.drawable) } ?: item?.let { generatedMask(it.drawable) }
@@ -358,7 +366,7 @@ object LibraryMaker {
             for (p in IconPacks.pickable(ctx, pack)) {
                 if (listed >= PackExtras.MAX_CATEGORY_FILES || (byTitle.size >= PackExtras.MAX_CATEGORIES && p.category !in byTitle)) break
                 val label = p.name ?: Safe.text(p.drawable, 120)
-                val colour = if (content.color && !onlyMonet(p.drawable)) colorFile(p.drawable)?.takeIf { f -> loose(label, f).also { if (it) keepLayers(p.drawable, f) } } else null
+                val colour = if (content.color && !onlyMonet(p.drawable)) colorFile(p.drawable)?.takeIf { f -> loose(label, f).also { if (it) { keepLayers(p.drawable, f); keepDark(p.drawable, f) } } } else null
                 val mask = if (content.mono) (monoOf[p.drawable] ?: generatedMask(p.drawable))?.takeIf { loose(label, it) } else null
                 val file = colour ?: mask ?: continue
                 val list = byTitle.getOrPut(p.category) { ArrayList() }
@@ -382,6 +390,7 @@ object LibraryMaker {
         }
         val extras = (packExtras(ctx, pack, fallback, IconPacks.entryPoints(items), covered) ?: PackExtras()).copy(
             calendars = calendars, monoCalendars = monoCalendars, categories = categories, layers = layers, clocks = clocks, special = special,
+            darks = darks,
         )
         val cover = IconPacks.appIcon(ctx, pack)?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
         return Made(icons, extras = extras.takeIf { !it.isEmpty }) { id, _ -> madeEntry(id, info, icons, source, installed, cover) }

@@ -72,6 +72,19 @@ object ThemePictures : HwtTheme.Pictures {
         return png(out)
     }
 
+    /** At most [MAX_SIDE] a side: the canvas and the picture on it scaled alike (a clock's layers fill the icon each). */
+    override fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray? {
+        val p = read(picture) ?: return null
+        val k = minOf(1.0, MAX_SIDE / maxOf(width, height).toDouble())
+        val out = canvas(maxOf(1, Math.round(width * k).toInt()), maxOf(1, Math.round(height * k).toInt()))
+        out.createGraphics().apply {
+            smooth(this)
+            drawImage(p, java.awt.geom.AffineTransform(k, 0.0, 0.0, k, left * k, top * k), null)
+            dispose()
+        }
+        return png(out)
+    }
+
     /**
      * Huawei's launcher keeps of an app's icon what [mask] covers (alpha), the icon scaled so its picture is as wide as
      * the mask's covering part and a pixel (S − 8 of the S-wide plate without a mask); a library's mask cuts away what it

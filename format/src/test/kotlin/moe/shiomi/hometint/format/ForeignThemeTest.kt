@@ -35,16 +35,31 @@ class ForeignThemeTest {
 
     private fun file(entries: List<Pair<String, ByteArray>>) = File.createTempFile("theme", ".zip", dir).apply { writeBytes(zipBytes(entries)) }
 
+    /** Hands placed as HwtPictures places them, told by size: the canvas's side, and what was asked. */
+    private val placing = object : HwtTheme.Pictures {
+        val asked = ArrayList<String>()
+        override fun flat(foreground: ByteArray?, background: ByteArray?): ByteArray? = null
+        override fun square(hand: ByteArray): ByteArray = hand
+        override fun fallback(backs: List<ByteArray>, mask: ByteArray?, border: ByteArray?): HwtTheme.Fallback? = null
+        override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray? = null
+        override fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray =
+            png(width).also { asked += "${ImageHeader.size(picture)} ${width}x$height at $left,$top" }
+    }
+
     /** [f] as a Huawei theme, then as a library: the icons module's names and the library's icons. */
-    private fun convert(f: File): Pair<List<String>, LibraryZip.Scan> {
+    private fun convert(f: File, pictures: HwtTheme.Pictures? = null, hwtNames: MutableList<String>? = null): Pair<List<String>, LibraryZip.Scan> {
         val hwt = File.createTempFile("hwt", ".hwt", dir)
         ZipFile(f).use { z ->
             val kind = ForeignTheme.kindOf(z)!!
-            hwt.outputStream().use { ForeignTheme.toHwt(z, kind, it, 64L shl 20, File(dir, "tmp")) }
+            hwt.outputStream().use { ForeignTheme.toHwt(z, kind, it, 64L shl 20, File(dir, "tmp"), pictures) }
+        }
+        if (hwtNames != null) ZipFile(hwt).use { z ->
+            val module = z.getInputStream(z.getEntry(HwtTheme.ICONS)).readBytes()
+            java.util.zip.ZipInputStream(module.inputStream()).use { zin -> generateSequence { zin.nextEntry }.forEach { hwtNames += it.name } }
         }
         val names = ZipFile(hwt).use { z -> HwtTheme.icons(z, 64L shl 20) }
         val lib = File.createTempFile("lib", ".zip", dir)
-        ZipFile(hwt).use { z -> lib.outputStream().use { HwtTheme.toLibrary(z, it, 64L shl 20, { null }) } }
+        ZipFile(hwt).use { z -> lib.outputStream().use { HwtTheme.toLibrary(z, it, 64L shl 20, { null }, pictures) } }
         return names to ZipFile(lib).use { z -> LibraryZip.scan(z) { e -> z.getInputStream(e).use(ImageHeader::usable) } }
     }
 
@@ -77,6 +92,85 @@ class ForeignThemeTest {
         assertEquals(setOf("com.a", "com.b.Main", "com.c.Start", "com.android.gallery", "com.miui.gallery", "com.android.deskclock"), names.toSet())
         assertEquals("Pure", lib.info.name)
         assertEquals("1.0.2", lib.info.version)
+    }
+
+    private fun hand(w: Int, h: Int) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+        0, 0, (w shr 8).toByte(), w.toByte(), 0, 0, (h shr 8).toByte(), h.toByte(), 8, 6, 0, 0, 0, 0, 0, 0)
+
+    private val clockManifest = """<?xml version="1.0" encoding="utf-8"?>
+        <Icon version="1" width="351" height="351" frameRate="0" useVariableUpdater="DateTime.Minute" screenWidth="1080">
+            <ExternalCommands><!-- resume --><Trigger action="resume"><FrameRateCommand rate="5" /></Trigger></ExternalCommands>
+            <Image x="351 / 2" y="351 / 2" align="center" alignV="center" src="bg.png" />
+            <Image name="m" x="351 / 2" y="351 / 2" align="center" alignV="center" pivotX="17 / 2" pivotY="197 / 2" rotation="#minute * 6" src="m.png" />
+            <Image name="h" x="351 / 2" y="351 / 2" align="center" alignV="center" pivotX="17 / 2" pivotY="197 / 2" rotation="#hour12 * 30 + #minute / 2" src="h.png" />
+        </Icon>""".toByteArray()
+
+    @Test
+    fun hyperOsNightIconsMaskAndClock() {
+        val square = "M 0 0 L 100 0 L 100 100 L 0 100 Z"
+        val f = file(listOf(
+            "description.xml" to miui,
+            "icons" to zipBytes(listOf(
+                "transform_config.xml" to """<IconTransform><Config name="ConfigIconMask" value="M 0 42.7 C 0 27.7 0 20.3 2.9 14.6 C 5.5 9.5 9.5 5.5 14.6 2.9 C 20.3 0 27.7 0 42.7 0 L 57.3 0 C 72.3 0 79.7 0 85.4 2.9 C 90.5 5.5 94.5 9.5 97.1 14.6 C 100 20.3 100 27.7 100 42.7 V 57.3 C 100 72.3 100 79.7 97.1 85.4 C 94.5 90.5 90.5 94.5 85.4 97.1 C 79.7 100 72.3 100 57.3 100 H 42.7 C 27.7 100 20.3 100 14.6 97.1 C 9.5 94.5 5.5 90.5 2.9 85.4 C 0 79.7 0 72.3 0 57.3 L 0 42.7 Z" /></IconTransform>""".toByteArray(),
+                "res/drawable-xxhdpi/com.a.png" to png(144),
+                "nightmode/res/drawable-xxhdpi/com.a.png" to png(145),
+                "nightmode/res/drawable-xxhdpi/com.gone.png" to png(146),
+            )),
+            "dynamicicons" to zipBytes(listOf(
+                "layer_animating_icons/com.android.deskclock/config.xml" to
+                    """<Config><Variables><Variable name="layer0" value="0" type="string" /><Variable name="layer_only_quiet0" value="true" type="string" /></Variables></Config>""".toByteArray(),
+                "layer_animating_icons/com.android.deskclock/0/fancy/bg.png" to png(351),
+                "layer_animating_icons/com.android.deskclock/0/fancy/manifest.xml" to clockManifest,
+                "layer_animating_icons/com.android.deskclock/1/fancy/bg.png" to png(351),
+                "layer_animating_icons/com.android.deskclock/1/fancy/h.png" to hand(17, 197),
+                "layer_animating_icons/com.android.deskclock/1/fancy/m.png" to hand(17, 197),
+                "layer_animating_icons/com.android.deskclock/1/fancy/manifest.xml" to clockManifest,
+                "layer_animating_icons/com.android.deskclock/1/quiet/quietImage.png" to png(),
+            )),
+        ))
+        val module = ArrayList<String>()
+        val (_, lib) = convert(f, placing, module)
+        assertTrue("com.a/dark.png" in module)
+        assertTrue("com.gone/dark.png" !in module)
+        assertTrue("icon_mask.png" in module)
+        assertEquals(listOf("(17, 197) 351x351 at 167.0,77.0", "(17, 197) 351x351 at 167.0,77.0"), placing.asked)
+        val paths = lib.items.map { it.path }
+        assertTrue("com.a/.icon_dark.png" in paths)
+        assertEquals(mapOf(lib.items.first { it.path == "com.a/icon.png" } to lib.items.first { it.path == "com.a/.icon_dark.png" }), LibraryZip.darks(lib))
+        val clock = LibraryZip.clocks(lib).single()
+        assertEquals("com.android.deskclock", clock.target)
+        assertEquals(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR, LibraryZip.ClockRole.MINUTE), clock.layers.map { it.first })
+        // (Without the pictures' work, no clock.)
+        assertTrue(LibraryZip.clocks(convert(f).second).isEmpty())
+        // The shape: the corners clear, the middle covered.
+        val mask = HyperOsParts.maskPng(square)!!.let { javax.imageio.ImageIO.read(it.inputStream()) }
+        assertEquals(255, mask.getRGB(128, 128) ushr 24)
+        val rounded = HyperOsParts.iconMaskPath("""<Config name="ConfigIconMask" value="M 0 42.7 C 0 27.7 0 20.3 2.9 14.6 L 14.6 2.9 C 20.3 0 27.7 0 42.7 0 L 100 0 L 100 100 L 0 100 Z" />""".toByteArray())!!
+        val r = javax.imageio.ImageIO.read(HyperOsParts.maskPng(rounded)!!.inputStream())
+        assertEquals(0, r.getRGB(0, 0) ushr 24)
+        assertEquals(255, r.getRGB(128, 128) ushr 24)
+        assertEquals(255, r.getRGB(255, 255) ushr 24)
+    }
+
+    @Test
+    fun hyperOsClockManifestsReadOnlyAsTheyDraw() {
+        val sizes = mapOf("bg.png" to (351 to 351), "h.png" to (17 to 197), "m.png" to (17 to 197), "s.png" to (9 to 300))
+        fun clock(m: String) = HyperOsParts.clock(m.toByteArray()) { sizes[it] }
+        val ok = String(clockManifest)
+        assertEquals(listOf("bg.png", "m.png", "h.png"), clock(ok)!!.parts.map { it.src })
+        // Text, a hand turned from another point, a hand not at 12 at 12:00, a picture over the hands, a sized one: not read.
+        assertNull(clock(ok.replace("</Icon>", "<DateTime format=\"HH\"/></Icon>")))
+        assertNull(clock(ok.replace("pivotY=\"197 / 2\" rotation=\"#minute", "pivotY=\"10\" rotation=\"#minute")))
+        assertNull(clock(ok.replace("#minute * 6\"", "#minute * 6 + 90\"")))
+        assertNull(clock(ok.replace("</Icon>", "<Image src=\"bg.png\"/></Icon>")))
+        assertNull(clock(ok.replace("src=\"bg.png\"", "src=\"bg.png\" w=\"100\"")))
+        assertNull(clock(ok.replace("src=\"m.png\"", "src=\"../m.png\"")))
+        assertEquals(175.5, HyperOsParts.eval("351 / 2"))
+        assertEquals(-4.0, HyperOsParts.eval("-(1 + 3) * 2 / 2"))
+        assertNull(HyperOsParts.eval("int(3)"))
+        assertNull(HyperOsParts.eval("1 / 0"))
+        assertNull(HyperOsParts.eval("#minute * 6"))
+        assertNull(HyperOsParts.flatten("M 0 0 A 10 10 0 0 1 20 20 Z"))
     }
 
     @Test

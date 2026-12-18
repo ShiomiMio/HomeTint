@@ -87,6 +87,7 @@ object Unpack {
                 expanded++
             }
             val layered = LibraryZip.layered(scan).associateBy { it.icon }
+            val darks = LibraryZip.darks(scan)
             for ((alias, item) in LibraryZip.aliased(scan)) {
                 val ext = item.path.substringAfterLast('.')
                 val suffix = if (item.kind == LibraryZip.Kind.COLOR) "icon" else "monochrome"
@@ -96,7 +97,8 @@ object Unpack {
                 if (Safe.zipPath(path) == null || File(root, path).exists()) continue
                 write(path, byPath.getValue(item.path).read())
                 expanded++
-                // (The icon's layers beside its copy, each keeping its own extension.)
+                // (Its dark picture and layers beside its copy, each keeping its own extension.)
+                darks[item]?.let { d -> copy(LibraryZip.darkPath(path, d.path.substringAfterLast('.')), d) }
                 val l = layered[item] ?: continue
                 val (fg, bg) = LibraryZip.layerPaths("$pkg/" + path.substringAfter('/').substringBeforeLast('.') + ".png") ?: continue
                 l.foreground?.let { copy(fg.removeSuffix(".png") + "." + it.path.substringAfterLast('.'), it) }

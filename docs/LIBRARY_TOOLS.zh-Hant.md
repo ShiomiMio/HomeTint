@@ -188,7 +188,7 @@ hometint-libtools pack 海鹽圖示
 
 以一個含 14372 個圖示的圖示庫實測：圖片共 57.4 MB，打包後的壓縮檔為 30.0 MB，其中 4152 個應用程式自動寫成了別名，耗時約 40 秒。
 
-只有由圖示庫產生的圖示包和主題才會用到的檔案（[格式規範 §2.4 到 §2.11](LIBRARY_FORMAT.zh-Hant.md#24-圖示包附加內容日曆和備用樣式)）也會放入壓縮檔：日期圖示、圖層、時鐘圖層、日曆背景和動態圖像同類圖示一樣縮小、補成正方形，備用樣式的圖片原樣保留，入口檔案和 `hometint-icon-pack.json` 重新寫入，去掉 HomeTint 不會讀取的項目（後者的路徑跟隨它所指的圖示）。別名會使用對應應用程式的日曆、時鐘、日曆背景和動態圖，所以新別名自己的這些副本會省略，它的時鐘項目也一樣；圖示庫中沒有圖示的套件名稱，它們的入口沒有用處，也會省略。
+放在圖示旁邊的檔案（[格式規範 §2.4 到 §2.12](LIBRARY_FORMAT.zh-Hant.md#24-圖示包附加內容日曆和備用樣式)）也會放入壓縮檔：日期圖示、圖層、深色圖片、時鐘圖層、日曆背景和動態圖像同類圖示一樣縮小、補成正方形，備用樣式的圖片原樣保留，入口檔案和 `hometint-icon-pack.json` 重新寫入，去掉 HomeTint 不會讀取的項目（後者的路徑跟隨它所指的圖示）。別名會使用對應應用程式的日曆、時鐘、日曆背景和動態圖，所以新別名自己的這些副本會省略，它的時鐘項目也一樣；圖示庫中沒有圖示的套件名稱，它們的入口沒有用處，也會省略。
 
 其他規則：
 
@@ -292,7 +292,7 @@ hometint-libtools from-theme Crown.hwt -o Crown.zip
 
 按 HomeTint「匯入」的方式把主題轉換成圖示庫。華為/榮耀主題（`.hwt`、`.hnt`）直接讀取；HyperOS / MIUI（`.mtz`）、
 OriginOS（`.itz`）和 ColorOS / OxygenOS 主題會像應用程式中一樣先改寫為華為主題（ColorOS 付費主題的圖示已加密，無法讀取）。
-One UI 的主題包只能在應用程式中讀取，因為其圖示是 Android 資源。圖示庫包含：每個圖示作為彩色圖示（含分層），時鐘，日曆背景及其
+One UI 的主題包只能在應用程式中讀取，因為其圖示是 Android 資源。圖示庫包含：每個圖示作為彩色圖示（含分層和深色版本〔HyperOS〕），時鐘，日曆背景及其
 文字顏色，天氣圖示的各張圖片，以及主題中沒有圖示的應用程式的樣式。圖示保留主題中的套件名稱；之後可用
 `system-apps --copy` 補上其他手機的套件名稱。以 Activity 類別名稱命名的圖示，主題中有它所屬套件的圖示時作為入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），「電話」圖示（`…DialtactsActivity`）作為 Android 聯絡人（`com.android.contacts`）的入口保留；
@@ -384,7 +384,7 @@ jobs:
 | `ok` | 是否通過（與結束代碼一致） |
 | `errors`、`warnings`、`notes` | 各級結果的數量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages`、`calendars`（完整的日曆數）、`fallbackPictures`、`entryPoints`（讀取到的 Activity 名稱數）、`extraColorIcons`、`layeredIcons`、`clocks`、`calendarBackgrounds`、`dynamicApps`（含動態圖的應用程式）、`categories`、`launcherKeywords` |
+| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages`、`calendars`（完整的日曆數）、`fallbackPictures`、`entryPoints`（讀取到的 Activity 名稱數）、`extraColorIcons`、`layeredIcons`、`darkIcons`（有深色版本的彩色圖示）、`clocks`、`calendarBackgrounds`、`dynamicApps`（含動態圖的應用程式）、`categories`、`launcherKeywords` |
 | `findings` | 每條結果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能為 `null`）、`message` |
 | `apps` | 涵蓋的應用程式清單（僅在加上 `--list` 時） |
 
@@ -442,6 +442,7 @@ jobs:
 | `entry_points` | 入口檔案不會被讀取（沒有資訊檔案，或不是 JSON 物件），或其中部分項目被忽略 | 依 `"套件名稱": ["完整 Activity 類別名稱"]` 的格式編寫，放在資訊檔案旁邊 |
 | `entry_points_size` | 入口檔案超過 4 MB，不會被讀取 | 只保留圖示庫需要的套件名稱 |
 | `layer_icon` | 圖層（`.<主檔名>_foreground.png`）旁邊沒有彩色圖示，不會被使用 | 在旁邊放上圖示 `<主檔名>.png` |
+| `dark_icon` | 深色圖片（`.<主檔名>_dark.png`）旁邊沒有彩色圖示，不會被使用 | 在旁邊放上圖示 `<主檔名>.png` |
 | `pack_data` | `hometint-icon-pack.json` 不會被讀取（沒有資訊檔案，或不是 JSON 物件） | 依[格式規範 §2.10](LIBRARY_FORMAT.zh-Hant.md#210-hometint-icon-packjson) 的寫法編寫 |
 | `pack_data_size` | `hometint-icon-pack.json` 超過 4 MB，不會被讀取 | 精簡內容 |
 | `pack_data_paths` | `hometint-icon-pack.json` 中有路徑沒有對應的圖示，會被忽略 | 改正路徑，或補上圖示 |

@@ -633,10 +633,22 @@ object Store {
     internal const val SHARED_CONTACTS = "com.android.contacts"
 
     /**
-     * target -> "file:shape" for colour icons from the applied libraries (first library wins); [installed] limits it
-     * to those apps.
+     * target -> "file:shape" for colour icons from the applied libraries (first library wins), ":dark" added for one
+     * with a picture for dark mode (PackExtras.darks, of any library: an icon picked by hand has its library's too);
+     * [installed] limits it to those apps.
      */
     fun colorMap(c: Config, installed: Set<String>?): LinkedHashMap<String, String> {
+        val darks = HashMap<String, String>()
+        for (lib in c.libraries) packExtras(lib.id)?.darks?.forEach { (icon, dark) -> darks.putIfAbsent(icon, dark) }
+        val out = colorFiles(c, installed)
+        if (darks.isNotEmpty()) for (e in out.entries) {
+            val file = e.value.substringBefore(':')
+            darks[file]?.takeIf { e.value != "-" }?.let { e.setValue(e.value + ":" + it) }
+        }
+        return out
+    }
+
+    private fun colorFiles(c: Config, installed: Set<String>?): LinkedHashMap<String, String> {
         val out = LinkedHashMap<String, String>()
         // Set one by one first: a chosen icon, or the system's own (no colour icon from any library).
         val own = HashSet<String>()
@@ -753,7 +765,8 @@ object Store {
             val library = libraryMap(c, installedNow)
             val colors = colorMap(c, installedNow)
             val colorsText = colors.entries.joinToString("\n") { "${it.key}=${it.value}" }
-            val colorFiles = colors.values.filter { it != "-" }.mapTo(LinkedHashSet()) { it.substringBefore(':') }
+            // (Each icon's file and its picture for dark mode, "file:shape[:dark]".)
+            val colorFiles = colors.values.filter { it != "-" }.flatMapTo(LinkedHashSet()) { v -> v.split(':').let { listOfNotNull(it[0], it.getOrNull(2)) } }
             val files = LinkedHashSet<String>()
             c.rules.values.forEach { if (it.kind == Rules.Kind.FILE) it.arg?.let(files::add) }
             files += library.values

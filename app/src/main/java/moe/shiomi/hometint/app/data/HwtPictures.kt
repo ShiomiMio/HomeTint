@@ -91,6 +91,18 @@ internal object HwtPictures : HwtTheme.Pictures {
         return HwtTheme.Fallback(plates, cut, upon, scale.coerceIn(MIN_SCALE, MAX_SCALE))
     }
 
+    /** At most [MAX_SIDE] a side: the canvas and the picture on it scaled alike (a clock's layers fill the icon each). */
+    override fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray? {
+        val (w, h) = moe.shiomi.hometint.format.ImageHeader.size(picture) ?: return null
+        val p = read(picture) ?: return null
+        val k = minOf(1f, MAX_SIDE / maxOf(width, height).toFloat())
+        val out = canvasLike(maxOf(1, Math.round(width * k)), maxOf(1, Math.round(height * k)), p)
+        val l = (left * k).toFloat()
+        val t = (top * k).toFloat()
+        Canvas(out).drawBitmap(p, null, RectF(l, t, l + w * k, t + h * k), Paint(Paint.FILTER_BITMAP_FLAG))
+        return Store.png(out)
+    }
+
     override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray? {
         val p = read(plate) ?: return null
         val side = maxOf(p.width, p.height).coerceIn(1, MAX_SIDE)

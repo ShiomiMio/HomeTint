@@ -544,6 +544,7 @@ class HwtThemeTest {
         }
         override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray =
             png(side = 170 + (upon?.let { 1 } ?: 0)).also { asked += "plate ${mask != null} ${upon != null}" }
+        override fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray = png(side = width)
     }
 
     @Test

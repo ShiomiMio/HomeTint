@@ -63,6 +63,8 @@ class PackGuardTest {
         "resources.arsc" to (table + byteArrayOf(9)),
         "res/drawable-nodpi/ht_a_com_a.png" to png,
         "res/drawable/ht_icon.xml" to axml,
+        "res/drawable-night-nodpi/ht_a_com_a.png" to png,
+        "res/drawable-night/ht_icon.xml" to axml,
         "res/xml/ht_appfilter.xml" to axml,
         "assets/appfilter.xml" to appfilter,
     )
@@ -101,10 +103,12 @@ class PackGuardTest {
             "res/drawable/ht_A.png", "res/drawable/x.png", "res/raw/ht_a.png", "res/drawable/ht_a.png.dex",
             "res/drawable/../classes.dex", "/res/drawable/ht_a.png", "res\\drawable\\ht_a.png", "META-INF/MANIFEST.MF",
             "META-INF/services/x", "assets/other.xml", "kotlin/x.kotlin_builtins", "res/drawable/ht_a.webp", "dir/",
+            "res/drawable-night-xxhdpi/ht_a.png", "res/raw-night/ht_a.png", "res/xml-night/ht_a.xml",
         )) refused(pack().apply { put(name, png) })
         // The right name with the wrong content: a zip, a dex or a script where a picture or binary XML should be.
         refused(pack().apply { put("res/drawable-nodpi/ht_b.png", zipBytes(mapOf("classes.dex" to dex))) })
         refused(pack().apply { put("res/drawable-nodpi/ht_b.png", dex) })
+        refused(pack().apply { put("res/drawable-night-nodpi/ht_b.png", dex) })
         refused(pack().apply { put("res/xml/ht_b.xml", "<script/>".toByteArray()) })
         refused(pack().apply { put("AndroidManifest.xml", "<manifest/>".toByteArray()) })
         refused(pack().apply { put("resources.arsc", png) })

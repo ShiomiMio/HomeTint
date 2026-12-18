@@ -204,8 +204,8 @@ In one step `pack`:
 Measured on a library of 14,372 icons: 57.4 MB of pictures became a 30.0 MB zip, with 4,152 apps written as aliases,
 in about 40 seconds.
 
-Files that only icon packs and themes made from the library use ([Library format §2.4 to §2.11](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
-go into the zip too: day icons, layers, clock layers, calendar backgrounds and dynamic pictures are scaled and made square as icons of
+Files beside the icons ([Library format §2.4 to §2.12](LIBRARY_FORMAT.md#24-icon-pack-extras-calendars-and-fallback))
+go into the zip too: day icons, layers, dark pictures, clock layers, calendar backgrounds and dynamic pictures are scaled and made square as icons of
 their kind are, the fallback pictures stay as they are, and the entry points file and `hometint-icon-pack.json` are
 written again without the entries HomeTint wouldn't read (the latter's paths following the icons they name). An alias
 takes its app's calendars, clock, calendar background and dynamic pictures, so a new alias's own copies are left out, its clock's entry
@@ -330,7 +330,7 @@ Turns a theme into a library the way HomeTint's "Import" does. Huawei/Honor them
 are; HyperOS / MIUI (`.mtz`), OriginOS (`.itz`) and ColorOS / OxygenOS themes are first rewritten as a Huawei theme, as
 the app does (a paid ColorOS theme's icons are encrypted and can't be read). One UI's theme packages are read by the
 app only, as their icons are Android resources. The library has each icon as a colour icon with its
-layers, the clock and the calendar background with its text colours, the weather icon's pictures, and the theme's look
+layers and its dark version (HyperOS), the clock and the calendar background with its text colours, the weather icon's pictures, and the theme's look
 for apps without an icon. Icons keep the theme's package names; `system-apps --copy` then adds the other phones'. An
 icon named by an activity class is kept as an entry point when the theme has an icon for its package (as
 `com.android.stk.StkLauncherActivity2` for `com.android.stk`), and the Phone icon (`…DialtactsActivity`) as Android
@@ -432,7 +432,7 @@ jobs:
 | `ok` | Whether the check passed (as the exit code says) |
 | `errors`, `warnings`, `notes` | How many findings of each level |
 | `library` | `name`, `id`, `version`, `author`, `format` |
-| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read), `extraColorIcons`, `layeredIcons`, `clocks`, `calendarBackgrounds`, `dynamicApps` (apps with dynamic pictures), `categories`, `launcherKeywords` |
+| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read), `extraColorIcons`, `layeredIcons`, `darkIcons` (colour icons with a dark version), `clocks`, `calendarBackgrounds`, `dynamicApps` (apps with dynamic pictures), `categories`, `launcherKeywords` |
 | `findings` | Each finding: `level` (`error` / `warning` / `note`), `code`, `path` (may be `null`), `message` |
 | `apps` | The apps covered (with `--list` only) |
 
@@ -490,6 +490,7 @@ Codes and field names are stable between versions; `message` changes with the la
 | `entry_points` | The entry points file isn't read (no information file, or not a JSON object), or some of its entries are ignored | Write it as `"package": ["full.activity.ClassName"]` next to the information file |
 | `entry_points_size` | The entry points file is larger than 4 MB and isn't read | Keep only the packages the library needs |
 | `layer_icon` | A layer (`.<stem>_foreground.png`) has no colour icon beside it, so it isn't used | Put the icon `<stem>.png` next to it |
+| `dark_icon` | A dark picture (`.<stem>_dark.png`) has no colour icon beside it, so it isn't used | Put the icon `<stem>.png` next to it |
 | `pack_data` | `hometint-icon-pack.json` isn't read (no information file, or not a JSON object) | Write it as [Library format §2.10](LIBRARY_FORMAT.md#210-hometint-icon-packjson) shows |
 | `pack_data_size` | `hometint-icon-pack.json` is larger than 4 MB and isn't read | Make it smaller |
 | `pack_data_paths` | Paths in `hometint-icon-pack.json` name no icon in the library and are ignored | Fix the paths, or add the icons |

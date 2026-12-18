@@ -231,7 +231,7 @@ private fun IconCell(e: AppEntry, d: PreviewData, color: Boolean, dark: Boolean,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (color) {
-            PreviewImage("color:${e.activityTarget}:${d.revision}", Spacing.Space700) { Previews.colorIcon(ctx, e, d.colors, size) }
+            PreviewImage("color:${e.activityTarget}:${d.revision}:$dark", Spacing.Space700) { Previews.colorIcon(ctx, e, d.colors, size) }
         } else {
             // Its Monet icon, else (no glyph: the launcher keeps it) its own icon.
             PreviewImage("app:${e.activityTarget}:${d.revision}:$dark", Spacing.Space700, { Previews.drawerIcon(ctx, e, size) }) {

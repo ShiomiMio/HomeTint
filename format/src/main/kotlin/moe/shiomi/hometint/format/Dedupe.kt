@@ -71,6 +71,7 @@ object Dedupe {
                 LibraryZip.Kind.DAY, LibraryZip.Kind.MONO_DAY -> LibraryZip.dayOf(item.path, item.kind == LibraryZip.Kind.MONO_DAY)?.second?.toString()
                 LibraryZip.Kind.CLOCK, LibraryZip.Kind.MONO_CLOCK -> LibraryZip.clockOf(item.path)?.number?.toString()
                 LibraryZip.Kind.LAYER -> LibraryZip.layerOf(item.path)?.foreground?.toString()
+                LibraryZip.Kind.DARK -> "dark"
                 LibraryZip.Kind.DYNAMIC -> LibraryZip.dynamicOf(item.path)?.name
                 else -> ""
             }

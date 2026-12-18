@@ -17,6 +17,14 @@
 - ColorOS/OxygenOS: a system redraw that is a glyph is used before a grey picture of the whole icon found elsewhere,
   and a picture with transparent corners no longer gives dark corners in its glyph.
 - `hometint-libtools from-theme` reads HyperOS, OriginOS and ColorOS themes too.
+- Libraries: colour icons can have a dark mode picture (library format §2.12). Icon packs made from the library show
+  it when the launcher is in dark mode, and so does the LSPosed module. Converting an icon pack keeps its dark mode
+  pictures; converting a HyperOS theme keeps its `nightmode/` icons.
+- HyperOS themes: the icon shape (`ConfigIconMask`) becomes the library's mask for apps without an icon, and the
+  clock's dial and hands become a library clock.
+- Converting an icon pack while this device is in dark mode now takes the pack's light pictures as its icons.
+- `hometint-libtools check` warns about a dark picture without its colour icon (`dark_icon`) and counts colour icons
+  with a dark version.
 
 ## 1.0.7 (2026-12-18)
 

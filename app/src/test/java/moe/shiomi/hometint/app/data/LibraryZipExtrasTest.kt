@@ -48,6 +48,23 @@ class LibraryZipExtrasTest {
     }
 
     @Test
+    fun darkPicturesGoBesideTheirIcons() {
+        // An app's icon, an entry point's and one to pick: each with its picture for dark mode (§2.12).
+        val x = PackExtras(darks = mapOf(color(1) to color(2), color(3) to color(4), color(5) to color(6)))
+        val icons = mapOf(color(1) to "com.a/icon.png", color(3) to "com.a/com.a.Main_icon.png", color(5) to "special/.web_icon.png")
+        val files = Libraries.extrasFiles(x, icons) { id -> File("/colors/$id.png") }
+        assertEquals(listOf("com.a/.icon_dark.png", "com.a/.com.a.Main_icon_dark.png", "special/.web_icon_dark.png"), files.map { it.first })
+        val idOf = (files.associate { (p, f) -> p to f.name.removeSuffix(".png") } + icons.entries.associate { it.value to it.key })
+        val scan = LibraryZip.Scan("", LibraryInfo(2, "T"), (icons.values + files.map { it.first }).map(::item))
+        assertEquals(3, LibraryZip.darks(scan).size)
+        val read = Libraries.packExtras(Libraries.ZipExtras(emptyList(), null, 1f, emptyMap(), darks = LibraryZip.darks(scan))) { raw, _ -> idOf[raw] }
+        assertEquals(x.darks, read?.darks)
+        // Kinds: a dark picture is an extra colour picture, of no app; one beside no icon is used by nothing.
+        assertEquals(LibraryZip.Kind.DARK, LibraryZip.kind("com.a/.icon_dark.png", true))
+        assertTrue(LibraryZip.darks(LibraryZip.Scan("", LibraryInfo(2, "T"), listOf(item("com.b/.icon_dark.png")))).isEmpty())
+    }
+
+    @Test
     fun whatCantBeReadIsLeftOut() {
         // A day icon that can't be used drops its calendar; a back plate that can't drops alone.
         val files = Libraries.extrasFiles(extras) { id -> File("/colors/$id.png") }

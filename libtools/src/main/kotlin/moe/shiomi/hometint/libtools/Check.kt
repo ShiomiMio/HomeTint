@@ -45,6 +45,8 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     var fallbackPictures = 0
     var entryPoints = 0
     var layered = 0
+    /** Colour icons with a dark picture beside them (§2.12). */
+    var darks = 0
     var clocks = 0
     var dateBackgrounds = 0
     /** Apps with dynamic pictures (§2.11), aliases' included. */
@@ -312,7 +314,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     monoDays.getOrPut(t) { java.util.TreeSet() } += day
                 }
                 LibraryZip.Kind.FALLBACK -> fallbackPictures++
-                LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND, LibraryZip.Kind.DYNAMIC ->
+                LibraryZip.Kind.LAYER, LibraryZip.Kind.DARK, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND, LibraryZip.Kind.DYNAMIC ->
                     if (w != h) note("color_square", img.path, "${w}×$h is not square: HomeTint centres it on a transparent square (`pack` does it ahead)", "${w}×$h 不是正方形：HomeTint 会把它居中放到透明的正方形上（`pack` 会提前处理）")
                 LibraryZip.Kind.MONO_CLOCK -> {
                     if (w != h) warn("mono_square", img.path, "${w}×$h is not square: HomeTint centres it on a square as wide as its longer side, so it no longer matches the 108 dp canvas", "${w}×$h 不是正方形：HomeTint 会把它居中放到边长等于长边的正方形上，图形就不再对应 108 dp 画布")
@@ -410,6 +412,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         for (item in items) if (item.kind == LibraryZip.Kind.LAYER && item.path !in withIcon)
             warn("layer_icon", item.path, "no colour icon beside it (${LibraryZip.layerOf(item.path)?.icons?.first()}): this layer is not used",
                 "旁边没有对应的彩色图标（${LibraryZip.layerOf(item.path)?.icons?.first()}）：这个图层不会被使用")
+        val darkIcons = LibraryZip.darks(scan)
+        darks = darkIcons.size
+        val darkUsed = darkIcons.values.mapTo(HashSet()) { it.path }
+        for (item in items) if (item.kind == LibraryZip.Kind.DARK && item.path !in darkUsed)
+            warn("dark_icon", item.path, "no colour icon beside it (${LibraryZip.darkOf(item.path)?.first()}): this dark picture is not used",
+                "旁边没有对应的彩色图标（${LibraryZip.darkOf(item.path)?.first()}）：这张深色图片不会被使用")
         val clockIcons = LibraryZip.clocks(scan)
         clocks = clockIcons.size
         val clockTargets = items.mapNotNull { if (it.kind == LibraryZip.Kind.CLOCK || it.kind == LibraryZip.Kind.MONO_CLOCK) LibraryZip.clockOf(it.path)?.target else null }.toSet()

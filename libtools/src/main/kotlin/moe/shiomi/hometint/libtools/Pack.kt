@@ -253,7 +253,7 @@ class Pack(private val lib: Library, private val o: Options, private val progres
                 inSrgb = true
                 if (p.width > Pictures.MONO_MAX) { p = Pictures.fit(p, Pictures.MONO_MAX); resized = true }
             }
-            LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY, LibraryZip.Kind.LAYER, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND,
+            LibraryZip.Kind.COLOR, LibraryZip.Kind.DAY, LibraryZip.Kind.LAYER, LibraryZip.Kind.DARK, LibraryZip.Kind.CLOCK, LibraryZip.Kind.DATE_BACKGROUND,
             LibraryZip.Kind.DYNAMIC -> if (!p.square || p.width > Pictures.COLOR_MAX) {
                 // (Drawn again without its colour profile: in sRGB first.)
                 p = Pictures.fit(Pictures.inSrgb(bytes, p), minOf(Pictures.COLOR_MAX, maxOf(p.width, p.height)))
@@ -354,6 +354,8 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             l.foreground?.let { add("foreground:$a", key(it)) }
             l.background?.let { add("background:$a", key(it)) }
         }
+        val darks = LibraryZip.darks(scan)
+        for ((a, item) in icons) darks[item]?.let { add("dark:$a", key(it)) }
         for (mono in listOf(false, true)) for (c in LibraryZip.calendars(scan, mono)) c.days.forEachIndexed { i, d -> add("day:$mono:${c.target}:${i + 1}", key(d)) }
         for (c in LibraryZip.clocks(scan)) {
             add("clock:${c.target}", "${c.clock.hour}:${c.clock.minute}:${c.clock.second}")

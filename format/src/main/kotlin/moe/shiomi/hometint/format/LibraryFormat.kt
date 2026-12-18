@@ -211,6 +211,8 @@ object LibraryZip {
         MONO, COLOR, COVER, DAY, MONO_DAY, FALLBACK,
         /** A layer of an adaptive colour icon (§2.7): its foreground or background, beside the icon. */
         LAYER,
+        /** A colour icon's picture for dark mode (§2.12), beside the icon. */
+        DARK,
         /** A layer of a clock's colour or Monet icon (§2.8). */
         CLOCK, MONO_CLOCK,
         /** A calendar's background, the launcher drawing the date on it (§2.9). */
@@ -223,7 +225,7 @@ object LibraryZip {
 
         /** A colour picture (else a Monet one, or the cover). */
         val color: Boolean get() = this == COLOR || this == DAY || this == FALLBACK || this == LAYER || this == CLOCK || this == DATE_BACKGROUND ||
-            this == DYNAMIC
+            this == DYNAMIC || this == DARK
     }
 
     /** One image of a library: its name in the zip ([raw], to read it), its path from the library's top, its kind. */
@@ -356,6 +358,7 @@ object LibraryZip {
         Kind.DATE_BACKGROUND -> dateBackgroundOf(item.path)
         Kind.DYNAMIC -> dynamicOf(item.path)?.target
         Kind.LAYER -> layerOf(item.path)?.icons?.firstNotNullOfOrNull { colorTarget(it) }
+        Kind.DARK -> darkOf(item.path)?.firstNotNullOfOrNull { colorTarget(it) }
         Kind.MONO, Kind.COLOR, Kind.COVER, Kind.FALLBACK -> null
     }
 
@@ -428,6 +431,40 @@ object LibraryZip {
         val stem = m.groupValues[1]
         val icons = listOf("png", "webp").flatMap { ext -> listOf("$dir$stem.$ext", "$dir.$stem.$ext") }
         return Layer(icons, m.groupValues[2] == "foreground")
+    }
+
+    private val DARK_STEM = Regex("^\\.([^._][^/]{0,199}_icon|icon)_dark$")
+
+    /**
+     * A colour icon's picture for dark mode (§2.12): "<folder>/.<stem>_dark.png", where the icon is "<folder>/<stem>.png"
+     * (an app's: "icon", "<Activity>_icon") or "<folder>/.<stem>.png" (one not tied to an app). The icon's two possible
+     * paths with each extension; null for any other path.
+     */
+    fun darkOf(path: String): List<String>? {
+        val file = path.substringAfterLast('/')
+        val m = DARK_STEM.find(file.substringBeforeLast('.')) ?: return null
+        val dir = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+        val stem = m.groupValues[1]
+        return listOf("png", "webp").flatMap { ext -> listOf("$dir$stem.$ext", "$dir.$stem.$ext") }
+    }
+
+    /** The path of colour icon [icon]'s dark picture (§2.12), with [ext]. */
+    fun darkPath(icon: String, ext: String = "png"): String {
+        val dir = icon.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+        val stem = icon.substringAfterLast('/').substringBeforeLast('.').removePrefix(".")
+        return "$dir.${stem}_dark.$ext"
+    }
+
+    /** [scan]'s colour icons with a dark picture beside them (§2.12): icon -> its dark picture, in the zip's order. */
+    fun darks(scan: Scan): Map<Item, Item> {
+        val byPath = scan.items.filter { it.kind == Kind.COLOR }.associateBy { it.path.substringBeforeLast('.') + "." + it.path.substringAfterLast('.').lowercase() }
+        val out = LinkedHashMap<Item, Item>()
+        for (item in scan.items) {
+            if (item.kind != Kind.DARK) continue
+            val icon = darkOf(item.path)?.firstNotNullOfOrNull { byPath[it] } ?: continue
+            out.putIfAbsent(icon, item)
+        }
+        return out
     }
 
     /** Most layers a clock's icon may have (§2.8). */
@@ -754,7 +791,7 @@ object LibraryZip {
     fun appOf(item: Item, dialer: (String) -> String? = { null }): String? = when (item.kind) {
         Kind.COLOR -> colorTarget(item.path)
         Kind.MONO -> monoTarget(item.path, dialer)
-        Kind.COVER, Kind.DAY, Kind.MONO_DAY, Kind.FALLBACK, Kind.LAYER, Kind.CLOCK, Kind.MONO_CLOCK, Kind.DATE_BACKGROUND, Kind.DYNAMIC -> null
+        Kind.COVER, Kind.DAY, Kind.MONO_DAY, Kind.FALLBACK, Kind.LAYER, Kind.DARK, Kind.CLOCK, Kind.MONO_CLOCK, Kind.DATE_BACKGROUND, Kind.DYNAMIC -> null
     }
 
     /**
@@ -870,6 +907,7 @@ object LibraryZip {
             dayOf(path) != null -> Kind.DAY
             dayOf(path, mono = true) != null -> Kind.MONO_DAY
             layerOf(path) != null -> Kind.LAYER
+            darkOf(path) != null -> Kind.DARK
             clockOf(path)?.mono == false -> Kind.CLOCK
             clockOf(path)?.mono == true -> Kind.MONO_CLOCK
             dateBackgroundOf(path) != null -> Kind.DATE_BACKGROUND

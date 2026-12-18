@@ -38,6 +38,8 @@ data class PackExtras(
     val calendarText: LibraryZip.CalendarText? = null,
     /** Pictures of Huawei's and Honor's dynamic icons (an hwt theme's, as a weather icon's): package -> name -> colour file. */
     val dynamic: Map<String, Map<String, String>> = emptyMap(),
+    /** Colour icons' pictures for dark mode (§2.12): the icon's colour file -> its dark picture's colour file. */
+    val darks: Map<String, String> = emptyMap(),
 ) {
     /** A category of icons to pick (drawable.xml's `<category title>`) and its icons' files. */
     data class Category(val title: String, val files: List<String>)
@@ -61,11 +63,12 @@ data class PackExtras(
     /** The files it refers to: colour files ("c…") and masks ("i…"). */
     val files: List<String> get() = fallback?.let { f -> f.backs + listOfNotNull(f.mask, f.upon) }.orEmpty() + calendars.values.flatten() +
         monoCalendars.values.flatten() + categories.flatMap { it.files } + layers.flatMap { (icon, l) -> listOf(icon) + l.files } +
-        clocks.values.flatMap { it.files } + special.values.flatten() + dateBackgrounds.values + dynamic.values.flatMap { it.values }
+        clocks.values.flatMap { it.files } + special.values.flatten() + dateBackgrounds.values + dynamic.values.flatMap { it.values } +
+        darks.flatMap { (icon, dark) -> listOf(icon, dark) }
 
     val isEmpty: Boolean get() = fallback == null && calendars.isEmpty() && components.isEmpty() && monoCalendars.isEmpty() && categories.isEmpty() &&
         layers.isEmpty() && clocks.isEmpty() && special.isEmpty() && dateBackgrounds.isEmpty() && calendarText == null &&
-        dynamic.isEmpty()
+        dynamic.isEmpty() && darks.isEmpty()
 
     fun toJson(): JSONObject = JSONObject().apply {
         fallback?.let { f ->
@@ -104,6 +107,7 @@ data class PackExtras(
         if (dynamic.isNotEmpty()) put("dynamic", JSONObject().apply {
             dynamic.forEach { (t, m) -> put(t, JSONObject().apply { m.forEach { (name, f) -> put(name, f) } }) }
         })
+        if (darks.isNotEmpty()) put("darks", JSONObject().apply { darks.forEach { (icon, dark) -> put(icon, dark) } })
     }
 
     /**
@@ -141,7 +145,12 @@ data class PackExtras(
         val sp = special.mapValues { (_, fs) -> fs.mapNotNull(id) }.filterValues { it.isNotEmpty() }
         val db = dateBackgrounds.mapNotNull { (t, f) -> id(f)?.let { t to it } }.toMap()
         val dy = dynamic.mapValues { (_, m) -> m.mapNotNull { (n, f) -> id(f)?.let { n to it } }.toMap() }.filterValues { it.isNotEmpty() }
-        return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db, calendarText, dy).takeIf { !it.isEmpty }
+        val dk = LinkedHashMap<String, String>()
+        for ((icon, dark) in darks) {
+            val i = id(icon) ?: continue
+            id(dark)?.let { dk[i] = it }
+        }
+        return PackExtras(f, days(calendars), components, days(monoCalendars), cats, ls, cs, sp, db, calendarText, dy, dk).takeIf { !it.isEmpty }
     }
 
     /** The same without the calendars, clocks, calendars' backgrounds and dynamic pictures of [targets] (aliases, which take their app's). */
@@ -180,6 +189,7 @@ data class PackExtras(
             calendarText.takeIf { color && (targets == null || db.isNotEmpty()) },
             // (A package's, for any of its entry points too.)
             if (color) dynamic.filterKeys { packages == null || it in packages } else emptyMap(),
+            if (color) darks.filterKeys { files == null || it in files } else emptyMap(),
         ).takeIf { !it.isEmpty }
     }
 
@@ -344,7 +354,15 @@ data class PackExtras(
                     if (pictures.isNotEmpty()) dy[key] = pictures
                 }
             }
-            return PackExtras(f, cals, comps, monoCals, cats, ls, cs, sp, db, text, dy)
+            val dk = LinkedHashMap<String, String>()
+            o.optJSONObject("darks")?.let { j ->
+                for (icon in j.keys()) {
+                    if (dk.size >= MAX_LAYERED) break
+                    if (!Config.isColorId(icon)) continue
+                    j.optString(icon).takeIf(Config::isColorId)?.let { dk[icon] = it }
+                }
+            }
+            return PackExtras(f, cals, comps, monoCals, cats, ls, cs, sp, db, text, dy, dk)
         }
     }
 }

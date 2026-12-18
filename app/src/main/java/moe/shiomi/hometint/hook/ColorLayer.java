@@ -38,7 +38,7 @@ final class ColorLayer {
             LiveConfig.ColorIcon c = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
             if (c == null) return bitmapInfo;
             Bitmap icon = (Bitmap) Ref.get(bitmapInfo, "icon");
-            Bitmap color = icon == null ? null : LiveConfig.colorFile(c.file, icon.getWidth());
+            Bitmap color = icon == null ? null : LiveConfig.colorFile(c.file(), icon.getWidth());
             if (color == null || icon == null || icon.getWidth() != icon.getHeight()) return bitmapInfo;
             Bitmap own = icon.getConfig() == Bitmap.Config.HARDWARE ? icon.copy(Bitmap.Config.ARGB_8888, false) : icon;
             // (Cut to the plate the Monet icons use, so both have the system's shape at the same size.)

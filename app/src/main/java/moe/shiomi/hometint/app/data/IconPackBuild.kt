@@ -290,7 +290,7 @@ internal object IconPackBuild {
          * Colour icon [name] as an adaptive icon of layers [l] (a library keeps them at the adaptive layers' own size), as
          * the icon pack or theme it came from had it; null when a layer's picture isn't here.
          */
-        fun adaptive(name: String, l: PackExtras.Layers): Int? {
+        fun adaptive(name: String, l: PackExtras.Layers, night: Boolean = false): Int? {
             val fgLayer = l.foreground?.let { (fileDrawable(it) ?: return null).let(drawableIds::getValue) }
             val bgLayer = l.background?.let { (fileDrawable(it) ?: return null).let(drawableIds::getValue) }
             if (fgLayer == null && bgLayer == null) return null
@@ -300,11 +300,27 @@ internal object IconPackBuild {
                     element("foreground") { ref(AndroidAttrs.drawable, fgLayer ?: android.R.color.transparent) }
                 }
             }
-            return table.file("drawable", "ht_$name", xmlFile("res/drawable/ht_$name.xml", xml))
+            return if (night) table.file("drawable", "ht_$name", xmlFile("res/drawable-night/ht_$name.xml", xml), ResConfig(night = true))
+            else table.file("drawable", "ht_$name", xmlFile("res/drawable/ht_$name.xml", xml))
         }
-        /** Colour icon [name] of colour file [id] ([bytes]): adaptive where a library keeps its layers, else its picture. */
-        fun colorIcon(name: String, id: String, bytes: ByteArray): Int =
-            extras.values.firstNotNullOfOrNull { it.layers[id] }?.let { adaptive(name, it) } ?: png(name, bytes, 'c')
+        val nightNodpi = ResConfig(night = true, density = ResConfig.DENSITY_NONE)
+        /**
+         * Colour icon [name] of colour file [id] ([bytes]): adaptive where a library keeps its layers, else its picture;
+         * with its picture for dark mode (PackExtras.darks) as the same drawable's "-night" resource, which launchers
+         * take in dark mode.
+         */
+        fun colorIcon(name: String, id: String, bytes: ByteArray): Int {
+            val res = extras.values.firstNotNullOfOrNull { it.layers[id] }?.let { adaptive(name, it) } ?: png(name, bytes, 'c')
+            val dark = extras.values.firstNotNullOfOrNull { it.darks[id] } ?: return res
+            if (extras.values.firstNotNullOfOrNull { it.layers[dark] }?.let { adaptive(name, it, night = true) } == null) {
+                File(Store.colorsDir, "$dark.png").takeIf { it.isFile }?.readBytes()?.let { b ->
+                    val path = put("res/drawable-night-nodpi/ht_$name.png", b)
+                    pictureKinds[path] = 'c'
+                    table.file("drawable", "ht_$name", path, nightNodpi)
+                }
+            }
+            return res
+        }
         /** An icon of its own named [name] for library file [file]: a colour icon as it is, a mask as a Monet icon. */
         fun iconDrawable(name: String, file: String): String? {
             val color = Config.isColorId(file)
