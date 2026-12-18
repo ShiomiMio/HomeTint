@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.libtools
 
+import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.mcu.hct.Hct
 import moe.shiomi.hometint.mcu.scheme.SchemeTonalSpot
 import java.io.File
@@ -64,11 +65,15 @@ object Preview {
         for (app in apps) {
             val of = aliases[app]
             val mono = pic((check.monoByApp[app] ?: of?.let { check.monoByApp[it] })?.firstOrNull())
-            val color = pic((check.colorByApp[app] ?: of?.let { check.colorByApp[it] })?.firstOrNull())
+            val colorPath = (check.colorByApp[app] ?: of?.let { check.colorByApp[it] })?.firstOrNull()
+            val color = pic(colorPath)
+            // (Its picture for dark mode, §2.12.)
+            val dark = colorPath?.let { c -> pic(listOf("png", "webp").map { LibraryZip.darkPath(c, it) }.firstOrNull { it in byPath }) }
             rows.append("<li data-q=\"").append(esc(app.lowercase())).append("\">")
             if (mono != null) rows.append("<span class=\"m l $mono\"></span><span class=\"m d $mono\"></span>")
             else rows.append("<span class=\"none\"></span><span class=\"none\"></span>")
             if (color != null) rows.append("<span class=\"c $color\"></span>") else rows.append("<span class=\"none\"></span>")
+            if (dark != null) rows.append("<span class=\"c k $dark\"></span>")
             rows.append("<div><code>").append(esc(app)).append("</code>")
             if (of != null) rows.append("<small>→ ").append(esc(of)).append("</small>")
             rows.append("</div></li>\n")
@@ -116,14 +121,14 @@ ul.apps small{display:block;opacity:.7;font-size:11px;overflow-wrap:anywhere}
 .m.l{background:var(--lb)}.m.d{background:var(--db)}
 .m::after{content:"";position:absolute;inset:0;-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
 .m.l::after{background:var(--lf)}.m.d::after{background:var(--df)}
-.c{border-radius:0;background:var(--u) center/contain no-repeat}.none{border:1px dashed #8886}
+.c{border-radius:0;background:var(--u) center/contain no-repeat}.c.k{border-radius:8px;background-color:#1c1c1a}.none{border:1px dashed #8886}
 ul.findings{padding-left:20px}li.error b{color:#c5221f}li.warning b{color:#b06000}
 $css</style></head><body>
 <h1>$title</h1>
 <dl>$facts</dl>
 ${if (findings.isEmpty()) "<p>${t("The check found no errors or warnings.", "检查没有发现错误或警告。")}</p>" else "<ul class=\"findings\">$findings</ul>"}
 <div class="bar">$swatches<input type="search" placeholder="${t("Filter by package", "按包名筛选")}"></div>
-<p><small>${t("Each app: Monet icon on the light and dark themed-icon plates (AOSP Launcher3 colours from a sample wallpaper colour), then its colour icon.", "每个应用依次为：浅色和深色主题图标底板上的莫奈图标（按示例壁纸颜色计算的 AOSP Launcher3 配色），以及彩色图标。")}</small></p>
+<p><small>${t("Each app: Monet icon on the light and dark themed-icon plates (AOSP Launcher3 colours from a sample wallpaper colour), then its colour icon and, on a dark square, its colour icon's dark mode picture when it has one.", "每个应用依次为：浅色和深色主题图标底板上的莫奈图标（按示例壁纸颜色计算的 AOSP Launcher3 配色）、彩色图标，以及深色方块上的彩色图标深色模式图片（如有）。")}</small></p>
 <ul class="apps">
 $rows</ul>
 <script>

@@ -381,8 +381,9 @@ hometint-libtools preview SeaSalt
 ```
 
 Writes `SeaSalt-preview.html` beside the library (`preview .` writes `<folder>-preview.html` beside the folder): one file that any browser opens without a network connection. It
-shows, for every app, the Monet icon on the light and dark themed-icon plates, then the colour icon; aliases appear
-with the app they point to. The plate colours are those of AOSP Launcher3, computed from a sample wallpaper colour;
+shows, for every app, the Monet icon on the light and dark themed-icon plates, then the colour icon and, on a dark
+square, its dark mode picture (section 2.12 of the library format) when it has one; aliases appear with the app they
+point to. The plate colours are those of AOSP Launcher3, computed from a sample wallpaper colour;
 the colour can be switched at the top of the page. The page also lists the library's information and the errors and
 warnings `check` reports, and filters apps by package name.
 

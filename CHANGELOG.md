@@ -30,6 +30,7 @@
 - Use color icons in system screens (ColorOS/OxygenOS): an icon with a dark mode picture shows it there in dark mode.
 - Grid view of app icons: colour icons can be shown in light or dark when a library has dark mode pictures.
 - `hometint-libtools`: grey PNGs are read with their own values; before, they came out lighter.
+- `hometint-libtools preview` shows each colour icon's dark mode picture beside it.
 
 ## 1.0.7 (2026-12-18)
 
