@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.8 (unreleased)
+## 1.1.0-beta.1 (2026-12-18)
 
 - ColorOS/OxygenOS: a system redraw that is a grey picture of the whole icon (Kindle's) is turned into a glyph:
   the tone that covers less of the picture (Kindle's reader and the ground). 1.0.7 left such apps without a system

@@ -1,0 +1,5 @@
+- Themes from other phones: HyperOS, OriginOS, ColorOS and One UI themes become libraries, icon packs or Huawei/Honor themes, on any phone
+- New Themes on this device page: themes you've downloaded, and with root the system's own
+- Colour icons can have a dark mode version: icon packs, the LSPosed module and ColorOS system screens use it
+- ColorOS: apps like Kindle get a proper glyph from the system redraw
+- A test version: feedback welcome ✨
