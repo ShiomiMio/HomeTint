@@ -1,0 +1,5 @@
+- Each icon pack picks its own OriginOS icon shape, and you can make packs for OriginOS on any phone
+- ColorOS: newly installed apps no longer turn into a solid dark icon a moment after installing
+- Huawei & Honor: Monet icons, packs and themes are made from apps' real icons, not the theme's copies
+- A pack's own icon is always HomeTint's, and previews show apps' original icons
+- Plus smaller fixes ✨

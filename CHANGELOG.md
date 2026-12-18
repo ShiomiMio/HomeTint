@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.7 (unreleased)
+## 1.0.7 (2026-12-18)
 
 - Icon packs: each pack has its own OriginOS icon shape, chosen on the pack's screen when it is created or edited
   (before, one shape in Settings applied to every pack). Settings › OriginOS icon shape offers the option on any

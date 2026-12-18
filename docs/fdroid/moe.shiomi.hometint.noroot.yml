@@ -19,9 +19,9 @@ Repo: https://github.com/ShiomiMio/HomeTint.git
 Binaries: https://github.com/ShiomiMio/HomeTint/releases/download/v%v/HomeTint-v%v-noroot.apk
 
 Builds:
-  - versionName: 1.0.6
-    versionCode: 433
-    commit: v1.0.6
+  - versionName: 1.0.7
+    versionCode: 434
+    commit: v1.0.7
     subdir: app
     sudo:
       - apt-get update
@@ -35,5 +35,5 @@ AllowedAPKSigningKeys: 7962354cc220183e08c3fa4caaa9feee53ad0ce84af0f18189d90c4a9
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
 UpdateCheckData: gradle.properties|hometint\.versionCode=(\d+)|gradle.properties|hometint\.versionName=(.+)
-CurrentVersion: 1.0.6
-CurrentVersionCode: 433
+CurrentVersion: 1.0.7
+CurrentVersionCode: 434
