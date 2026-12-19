@@ -512,7 +512,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                             checking -> stringResource(R.string.status_checking)
                             found != null -> stringResource(R.string.app_update_found, found.version)
                             AppUpdates.last == AppUpdates.Result.FAILED -> stringResource(R.string.app_update_failed)
-                            AppUpdates.last == AppUpdates.Result.UP_TO_DATE -> stringResource(R.string.app_update_latest) + "\n" +
+                            AppUpdates.last == AppUpdates.Result.UP_TO_DATE && AppUpdates.checked > 0 -> stringResource(R.string.app_update_latest) + "\n" +
                                 stringResource(R.string.app_update_checked, android.text.format.DateUtils.formatDateTime(ctx, AppUpdates.checked,
                                     android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or
                                         android.text.format.DateUtils.FORMAT_ABBREV_MONTH))

@@ -78,19 +78,33 @@ object Xposed {
         val target: HookedTarget?,
     )
 
-    /** Snapshot of the service state; binder calls, so call off the main thread. */
+    /**
+     * Snapshot of the service state; binder calls, so call off the main thread. Null only without a service (or once
+     * it has died): a call the framework can't answer (an older API, a failed read) leaves that part unknown, so a
+     * loaded module is never shown as not loaded.
+     */
     fun status(): Status? {
         val s = service ?: return null
-        return try {
-            Status(
-                framework = "${s.frameworkName} ${s.frameworkVersion}",
-                api = s.apiVersion,
-                scoped = s.scope.contains(Launchers.current()),
-                target = s.runningTargets.firstOrNull { it.processName == Launchers.current() },
-            )
-        } catch (t: Throwable) {
+        val launcher = Launchers.current()
+        fun <T> ask(call: () -> T): T? = try {
+            call()
+        } catch (_: android.os.DeadObjectException) {
+            if (service === s) {
+                service = null
+                changed()
+            }
+            null
+        } catch (_: Throwable) {
             null
         }
+        val framework = ask { "${s.frameworkName} ${s.frameworkVersion}" }
+        val api = ask { s.apiVersion }
+        // (Not readable: taken as in the scope, so the page doesn't ask for what may be there; the launcher's own
+        // answer then tells.)
+        val scoped = ask { s.scope.contains(launcher) }
+        val target = ask { s.runningTargets.firstOrNull { it.processName == launcher } }
+        if (service !== s) return null
+        return Status(framework = framework ?: "?", api = api ?: 0, scoped = scoped ?: true, target = target)
     }
 
     /** Asks LSPosed to add the launcher to the scope; [done] gets null once approved, else LSPosed's reason. */

@@ -138,8 +138,10 @@ object AppUpdates {
         test = on
         // (Stable chosen: a test version found before is not offered.)
         if (!on && found?.test == true) keepFound(ctx, null)
-        p(ctx).edit { putBoolean("test", on).putLong("checked", 0) }
+        // (Checked again soon, for the other channel: the last answer was for this one, so it is not shown any more.)
+        p(ctx).edit { putBoolean("test", on).putLong("checked", 0).remove("last") }
         checked = 0
+        last = null
     }
 
     /** Whether the start page asks GitHub now: checking by itself is on and a day has passed (or the clock went back). */

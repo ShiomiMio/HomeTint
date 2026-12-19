@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-beta.2 (unreleased)
+
+- Settings › Updates: after switching between stable and test versions, the check row no longer says "checked on 1 January 1970"; it shows nothing until the next check.
+- LSPosed edition: HomeTint no longer shows the module as not loaded when the framework can't answer one of its questions (such as which processes it has hooked). In the first moments after the app starts, Settings no longer hides the rows that need LSPosed and shows them again.
+
 ## 1.1.0-beta.1 (2026-12-18)
 
 - ColorOS/OxygenOS: a system redraw that is a grey picture of the whole icon (Kindle's) is turned into a glyph:

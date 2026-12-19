@@ -26,12 +26,15 @@ object Edition {
     /** The module is loaded by LSPosed now: what works through it (the launcher, LSPosed's own entry) applies. */
     val moduleActive: Boolean get() = MODULE && Xposed.service != null
 
-    /** [moduleActive], read so that a composable follows LSPosed connecting or going. */
+    /**
+     * [moduleActive], read so that a composable follows LSPosed connecting or going. While the service may still bind
+     * (the first moments of the process, as when a page is restored), taken as active: rows don't vanish and come back.
+     */
     @Composable
     fun moduleActiveState(): Boolean {
         if (!MODULE) return false
         Xposed.tick.intValue
-        return Xposed.service != null
+        return Xposed.service != null || Xposed.waiting()
     }
 
     /** This edition's name, as About shows it after the version. */
