@@ -373,7 +373,7 @@
   "same_kind": "Mesmos ícones para apps do sistema do mesmo tipo",
   "same_kind_summary": "Se uma biblioteca de ícones não tiver ícone para Contatos, Câmera, Relógio ou outro app do sistema deste celular, ela usa o ícone do app do mesmo tipo de outros celulares.",
   "pack_shape": "Formato dos ícones",
-  "pack_shape_default": "Padrão do OriginOS",
+  "pack_shape_default": "Retângulo arredondado",
   "pack_shape_circle": "Círculo",
   "pack_shape_square": "Quadrado",
   "pack_shape_cookie": "Biscoito",

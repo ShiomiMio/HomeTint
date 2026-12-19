@@ -373,7 +373,7 @@
   "same_kind": "Ikon sama untuk aplikasi sistem sejenis",
   "same_kind_summary": "Jika pustaka ikon tidak punya ikon untuk Kontak, Kamera, Jam, atau aplikasi sistem lain di ponsel ini, ikonnya untuk aplikasi sejenis di ponsel lain akan digunakan.",
   "pack_shape": "Bentuk ikon",
-  "pack_shape_default": "Default OriginOS",
+  "pack_shape_default": "Persegi panjang membulat",
   "pack_shape_circle": "Lingkaran",
   "pack_shape_square": "Persegi",
   "pack_shape_cookie": "Kue",

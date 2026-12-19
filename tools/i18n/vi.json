@@ -373,7 +373,7 @@
   "same_kind": "Dùng cùng biểu tượng cho ứng dụng hệ thống cùng loại",
   "same_kind_summary": "Khi thư viện biểu tượng không có biểu tượng cho Danh bạ, Máy ảnh, Đồng hồ hoặc ứng dụng hệ thống khác của điện thoại này, thư viện sẽ dùng biểu tượng của ứng dụng cùng loại trên điện thoại khác.",
   "pack_shape": "Hình dạng biểu tượng",
-  "pack_shape_default": "Mặc định của OriginOS",
+  "pack_shape_default": "Hình chữ nhật bo góc",
   "pack_shape_circle": "Hình tròn",
   "pack_shape_square": "Hình vuông",
   "pack_shape_cookie": "Bánh quy",

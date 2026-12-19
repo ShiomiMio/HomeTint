@@ -373,7 +373,7 @@
   "same_kind": "Icons of the same kind of system app",
   "same_kind_summary": "When an icon library has no icon for this device’s Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other devices.",
   "pack_shape": "Icon shape",
-  "pack_shape_default": "OriginOS default",
+  "pack_shape_default": "Rounded rectangle",
   "pack_shape_circle": "Circle",
   "pack_shape_square": "Square",
   "pack_shape_cookie": "Cookie",

@@ -355,7 +355,7 @@
     <string name="same_kind">الأيقونة نفسها لتطبيقات النظام من النوع نفسه</string>
     <string name="same_kind_summary">إذا لم تتضمن مكتبة الأيقونات أيقونة لجهات الاتصال أو الكاميرا أو الساعة أو تطبيق نظام آخر على هذا الهاتف، فستُستخدم أيقونتها للتطبيق من النوع نفسه على الهواتف الأخرى.</string>
     <string name="pack_shape">شكل الأيقونات</string>
-    <string name="pack_shape_default">الإعداد التلقائي في OriginOS</string>
+    <string name="pack_shape_default">مستطيل بزوايا مستديرة</string>
     <string name="pack_shape_circle">دائرة</string>
     <string name="pack_shape_square">مربع</string>
     <string name="pack_shape_cookie">بسكويت</string>

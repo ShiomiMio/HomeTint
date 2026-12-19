@@ -355,7 +355,7 @@
     <string name="same_kind">同じ種類のシステムアプリに同じアイコンを使用</string>
     <string name="same_kind_summary">アイコンライブラリにこの端末の連絡先・カメラ・時計などのシステムアプリのアイコンがない場合、ほかの端末の同じ種類のアプリ用のアイコンを使用します。</string>
     <string name="pack_shape">アイコンの形</string>
-    <string name="pack_shape_default">OriginOS のデフォルト</string>
+    <string name="pack_shape_default">角丸四角形</string>
     <string name="pack_shape_circle">円形</string>
     <string name="pack_shape_square">四角形</string>
     <string name="pack_shape_cookie">クッキー</string>

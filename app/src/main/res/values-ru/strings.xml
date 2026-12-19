@@ -355,7 +355,7 @@
     <string name="same_kind">Одинаковые значки для системных приложений одного типа</string>
     <string name="same_kind_summary">Если в библиотеке значков нет значка для «Контактов», «Камеры», «Часов» или другого системного приложения этого телефона, используется её значок для такого же приложения других телефонов.</string>
     <string name="pack_shape">Форма значков</string>
-    <string name="pack_shape_default">По умолчанию в OriginOS</string>
+    <string name="pack_shape_default">Скруглённый прямоугольник</string>
     <string name="pack_shape_circle">Круг</string>
     <string name="pack_shape_square">Квадрат</string>
     <string name="pack_shape_cookie">Печенье</string>

@@ -373,7 +373,7 @@
   "same_kind": "同类系统应用使用相同图标",
   "same_kind_summary": "图标库没有本机联系人、相机、时钟等系统应用的图标时，使用它为其他手机上同类应用提供的图标。",
   "pack_shape": "图标形状",
-  "pack_shape_default": "OriginOS 默认",
+  "pack_shape_default": "圆角矩形",
   "pack_shape_circle": "圆形",
   "pack_shape_square": "方形",
   "pack_shape_cookie": "曲奇",

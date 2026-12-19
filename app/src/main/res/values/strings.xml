@@ -359,7 +359,7 @@
     <string name="same_kind">Icons of the same kind of system app</string>
     <string name="same_kind_summary">When an icon library has no icon for this device’s Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other devices.</string>
     <string name="pack_shape">Icon shape</string>
-    <string name="pack_shape_default">OriginOS default</string>
+    <string name="pack_shape_default">Rounded rectangle</string>
     <string name="pack_shape_circle">Circle</string>
     <string name="pack_shape_square">Square</string>
     <string name="pack_shape_cookie">Cookie</string>

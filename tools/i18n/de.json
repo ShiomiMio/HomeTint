@@ -373,7 +373,7 @@
   "same_kind": "Gleiche Symbole für gleichartige System-Apps",
   "same_kind_summary": "Hat eine Symbolbibliothek kein Symbol für Kontakte, Kamera, Uhr oder eine andere System-App dieses Geräts, wird ihr Symbol für die gleichartige App anderer Geräte verwendet.",
   "pack_shape": "Symbolform",
-  "pack_shape_default": "OriginOS-Standard",
+  "pack_shape_default": "Abgerundetes Rechteck",
   "pack_shape_circle": "Kreis",
   "pack_shape_square": "Quadrat",
   "pack_shape_cookie": "Keks",

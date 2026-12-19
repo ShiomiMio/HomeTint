@@ -373,7 +373,7 @@
   "same_kind": "같은 종류의 시스템 앱에 같은 아이콘 사용",
   "same_kind_summary": "아이콘 라이브러리에 이 기기의 연락처, 카메라, 시계 등 시스템 앱 아이콘이 없으면 다른 기기의 같은 종류 앱용 아이콘을 사용합니다.",
   "pack_shape": "아이콘 모양",
-  "pack_shape_default": "OriginOS 기본값",
+  "pack_shape_default": "둥근 사각형",
   "pack_shape_circle": "원형",
   "pack_shape_square": "사각형",
   "pack_shape_cookie": "쿠키",

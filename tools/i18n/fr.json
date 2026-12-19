@@ -373,7 +373,7 @@
   "same_kind": "Mêmes icônes pour les applis système du même type",
   "same_kind_summary": "Si une bibliothèque d’icônes n’a pas d’icône pour les Contacts, l’Appareil photo, l’Horloge ou une autre appli système de cet appareil, elle utilise son icône pour l’appli du même type d’autres appareils.",
   "pack_shape": "Forme des icônes",
-  "pack_shape_default": "Par défaut d’OriginOS",
+  "pack_shape_default": "Rectangle arrondi",
   "pack_shape_circle": "Cercle",
   "pack_shape_square": "Carré",
   "pack_shape_cookie": "Biscuit",
