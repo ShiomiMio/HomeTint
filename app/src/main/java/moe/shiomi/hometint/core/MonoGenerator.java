@@ -21,8 +21,11 @@ public final class MonoGenerator {
     private static final int SIZE = 192;
     /** Output canvas = 108 dp adaptive canvas; the visible 72 dp is its centre. */
     public static final int CANVAS = SIZE * 3 / 2;
-    /** Glyph size relative to the canvas, like native layers. */
-    private static final float GLYPH_MAX = 0.40f;
+    /**
+     * Glyph size (its longer side) relative to the 108 dp canvas: 48 dp, the least an adaptive icon's logo may be
+     * (developer.android.com, "Adaptive icons": at least 48 × 48 dp, at most the 66 dp safe zone).
+     */
+    private static final float GLYPH_MAX = 48f / 108f;
 
     /**
      * The working bitmaps and arrays of one generation (about 0.6 MB), reused: a full rebuild inside the launcher
