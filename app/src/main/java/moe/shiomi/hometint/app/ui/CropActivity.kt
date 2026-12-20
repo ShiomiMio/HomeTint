@@ -579,7 +579,12 @@ internal fun CropScreen(
             }
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            if (maxWidth > maxHeight) {
+            // Beside the controls when that leaves the picture more room than above them (a phone on its side, a
+            // tablet), not in a window about as wide as tall (a foldable's inner screen) where a pane would squeeze it.
+            val controlsHeight = dimensionResource(R.dimen.list_icon) + Spacing.Space200 * 4
+            val besideSide = minOf(maxWidth - FIXED_PANE - Spacing.Space200, maxHeight - Spacing.Space200)
+            val aboveSide = minOf(maxWidth - Spacing.Space200 * 2, maxHeight - controlsHeight)
+            if (besideSide > aboveSide) {
                 Row(Modifier.fillMaxSize()) {
                     pictureArea(Modifier.weight(1f).fillMaxHeight().padding(start = Spacing.Space200, bottom = Spacing.Space200))
                     controls(Modifier.width(FIXED_PANE).verticalScroll(rememberScrollState()))
