@@ -1,0 +1,6 @@
+- Crop the pictures you add: drag a square over the part you want, and choose Cut out, Center or Fill, with a live preview
+- Add icons from SVG, Android vector XML, macOS ICNS and compressed SVGZ files, besides PNG, JPEG, WebP, ICO and more
+- Generated Monet icons are a little larger, to Android's 48 dp guideline
+- Samsung: icon packs now install on Chinese One UI phones
+- Fixes: last update check showing 1970, LSPosed module shown as not loaded
+- A test version: feedback welcome ✨
