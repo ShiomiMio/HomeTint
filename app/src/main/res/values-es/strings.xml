@@ -73,6 +73,12 @@
     <string name="mode_luma">Partes claras</string>
     <string name="mode_luma_inverse">Partes oscuras</string>
     <string name="image_unusable">No se puede usar esta imagen</string>
+    <string name="crop">Recortar imagen</string>
+    <string name="crop_fit">Imagen</string>
+    <string name="crop_cutout">Recortar</string>
+    <string name="crop_fill">Llenar</string>
+    <string name="crop_centre">Centrar</string>
+    <string name="done">Listo</string>
     <string name="preview_home">Pantalla de inicio</string>
     <string name="preview_drawer">Panel de aplicaciones</string>
     <string name="section_order">Orden</string>

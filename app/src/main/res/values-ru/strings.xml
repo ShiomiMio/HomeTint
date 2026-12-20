@@ -73,6 +73,12 @@
     <string name="mode_luma">Светлые части</string>
     <string name="mode_luma_inverse">Тёмные части</string>
     <string name="image_unusable">Это изображение нельзя использовать</string>
+    <string name="crop">Обрезать изображение</string>
+    <string name="crop_fit">Изображение</string>
+    <string name="crop_cutout">Вырезать</string>
+    <string name="crop_fill">Заполнить</string>
+    <string name="crop_centre">По центру</string>
+    <string name="done">Готово</string>
     <string name="preview_home">Главный экран</string>
     <string name="preview_drawer">Меню приложений</string>
     <string name="section_order">Порядок</string>

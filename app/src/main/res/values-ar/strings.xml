@@ -73,6 +73,12 @@
     <string name="mode_luma">الأجزاء الفاتحة</string>
     <string name="mode_luma_inverse">الأجزاء الداكنة</string>
     <string name="image_unusable">لا يمكن استخدام هذه الصورة</string>
+    <string name="crop">اقتصاص الصورة</string>
+    <string name="crop_fit">الصورة</string>
+    <string name="crop_cutout">إزالة الخلفية</string>
+    <string name="crop_fill">ملء</string>
+    <string name="crop_centre">توسيط</string>
+    <string name="done">تم</string>
     <string name="preview_home">الشاشة الرئيسية</string>
     <string name="preview_drawer">درج التطبيقات</string>
     <string name="section_order">الترتيب</string>

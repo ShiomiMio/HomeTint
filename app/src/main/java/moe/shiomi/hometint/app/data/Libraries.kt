@@ -1276,8 +1276,10 @@ object Libraries {
     }
 
     /** A colour icon as a square PNG of our own, at most [COLOR_MAX] px (centred on transparency when it isn't square). */
-    internal fun normalizeColor(bytes: ByteArray): ByteArray? {
-        val b = decodeSampled(bytes, COLOR_MAX) ?: return null
+    internal fun normalizeColor(bytes: ByteArray): ByteArray? = decodeSampled(bytes, COLOR_MAX)?.let(::normalizeColor)
+
+    /** [b] as [normalizeColor] makes a colour icon of a file's picture. */
+    internal fun normalizeColor(b: Bitmap): ByteArray? {
         if (b.width < 16 || b.height < 16) return null
         val side = minOf(COLOR_MAX, maxOf(b.width, b.height))
         if (b.width == b.height && b.width <= COLOR_MAX) return Store.png(b)

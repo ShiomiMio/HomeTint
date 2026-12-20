@@ -73,6 +73,12 @@
     <string name="mode_luma">Phần sáng</string>
     <string name="mode_luma_inverse">Phần tối</string>
     <string name="image_unusable">Không dùng được hình ảnh này</string>
+    <string name="crop">Cắt ảnh</string>
+    <string name="crop_fit">Ảnh</string>
+    <string name="crop_cutout">Tách nền</string>
+    <string name="crop_fill">Lấp đầy</string>
+    <string name="crop_centre">Căn giữa</string>
+    <string name="done">Xong</string>
     <string name="preview_home">Màn hình chính</string>
     <string name="preview_drawer">Ngăn ứng dụng</string>
     <string name="section_order">Thứ tự</string>

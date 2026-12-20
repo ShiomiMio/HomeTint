@@ -21,7 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import moe.shiomi.hometint.app.data.LibIcon
+import moe.shiomi.hometint.app.data.PictureIcon
 import moe.shiomi.hometint.app.data.Libraries
+import moe.shiomi.hometint.app.data.PictureImport
 import moe.shiomi.hometint.core.MonoGenerator
 import android.content.ComponentName
 import android.content.Context
@@ -125,10 +127,11 @@ class IconPickerActivity : ComposeActivity() {
         var pending by rememberSaveable { mutableStateOf<List<String?>?>(null) }
         val held = heldKey("picker")
         HeldMessages(held, snackbar)
-        val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // The picked picture goes through the crop page (CropActivity) first.
+        val crop = rememberLauncherForActivityResult(CropActivity.Pick()) { picture ->
             val p = pending
             pending = null
-            if (uri == null) return@rememberLauncherForActivityResult
+            if (picture == null) return@rememberLauncherForActivityResult
             val lib = p?.getOrNull(0)
             val name = p?.getOrNull(1)
             val file = p?.getOrNull(2)
@@ -138,9 +141,8 @@ class IconPickerActivity : ComposeActivity() {
                 return@rememberLauncherForActivityResult
             }
             val r = Replace(lib, LibIcon(name, file, p[3], color = p[4] == "1"))
-            val app = ctx.applicationContext
             UiTasks.scope.launch {
-                val before = withContext(Dispatchers.IO) { replaceIcon(app, r, uri, how) }
+                val before = withContext(Dispatchers.IO) { replaceIcon(r, picture.picture, how, picture.fit, picture.place) }
                 if (before == null) {
                     UiTasks.say(held, UiTasks.Message({ it.getString(R.string.image_unusable) }, long = false, dismissible = true))
                     return@launch
@@ -153,9 +155,31 @@ class IconPickerActivity : ComposeActivity() {
                 }))
             }
         }
+        val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) {
+                pending = null
+                return@rememberLauncherForActivityResult
+            }
+            val app = ctx.applicationContext
+            scope.launch {
+                val picture = withContext(Dispatchers.IO) { PictureImport.read(app, uri) }
+                if (picture == null) {
+                    pending = null
+                    UiTasks.say(held, UiTasks.Message({ it.getString(R.string.image_unusable) }, long = false, dismissible = true))
+                } else {
+                    val how = pending?.getOrNull(5)
+                    val kind = when (how) {
+                        HOW_COLOR -> PictureIcon.Kind.COLOR
+                        HOW_MONO -> PictureIcon.Kind.MONO
+                        else -> PictureIcon.Kind.GENERATE
+                    }
+                    crop.launch(CropActivity.Request(picture, kind, Store.config.genMode, Store.previewRules().scale))
+                }
+            }
+        }
         val onReplace: (Replace, String) -> Unit = { r, how ->
             pending = arrayListOf(r.lib, r.icon.name, r.icon.file, r.icon.target, if (r.icon.color) "1" else "0", how)
-            pickImage.launch(arrayOf("image/*"))
+            pickImage.launch(PictureImport.TYPES)
         }
         // Browsing one library: its name (the search searches it), rather than what every library is.
         val locale = LocalConfiguration.current.locales[0]
@@ -313,18 +337,15 @@ class IconPickerActivity : ComposeActivity() {
     }
 
     /**
-     * Replaces [r]'s icon in its library by image [uri] (read and drawn again within the import limits: a colour icon,
-     * a Monet icon generated from it, or a monochrome image taken as one); the library's icons before, for Undo, or null
-     * if the image couldn't be used.
+     * Replaces [r]'s icon in its library by [picture] (cropped, drawn again: a colour icon, a Monet icon generated from
+     * it, or a monochrome picture taken as one); the library's icons before, for Undo, or null if the picture couldn't
+     * be used.
      */
-    private fun replaceIcon(ctx: Context, r: Replace, uri: android.net.Uri, how: String): List<LibIcon>? = runCatching {
-        val bytes = ctx.contentResolver.openInputStream(uri)?.use { Libraries.readLimited(it, Libraries.MAX_IMAGE_BYTES) } ?: return null
+    private fun replaceIcon(r: Replace, picture: android.graphics.Bitmap, how: String, fit: PictureIcon.Fit, place: PictureIcon.Place): List<LibIcon>? = runCatching {
         val id = when (how) {
-            HOW_COLOR -> Libraries.normalizeColor(bytes)?.let(Store::saveColor)
-            else -> {
-                val b = Libraries.decodeSampled(bytes, 1024) ?: return null
-                (if (how == HOW_MONO) MonoGenerator.fromImportedMono(b) else MonoGenerator.fromBitmap(b, Store.config.genMode))?.let { Store.saveMask(it) }
-            }
+            HOW_COLOR -> Libraries.normalizeColor(picture)?.let(Store::saveColor)
+            else -> PictureIcon.mask(picture, if (how == HOW_MONO) PictureIcon.Kind.MONO else PictureIcon.Kind.GENERATE, Store.config.genMode, fit, place)
+                ?.let { Store.saveMask(it) }
         } ?: return null
         Store.keepFilesForUndo()
         val before = Store.editLibrary(r.lib) { icons ->

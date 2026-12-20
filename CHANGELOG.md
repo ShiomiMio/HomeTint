@@ -2,6 +2,8 @@
 
 ## 1.1.0-beta.2 (unreleased)
 
+- Pictures you add yourself (an app's Monet, monochrome or colour icon, a picture dropped on the app's page, replacing an icon in a library) open a crop page first: drag the square or its corners and sides to choose the part the icon is made from (pinch or the mouse wheel zooms in for small parts), and choose whether the icon keeps only the subject, its background removed (where the square puts it, or centred), or the whole square with its background, filling the icon's shape in up to three flat tones. Placed as framed, the square is the part of the icon no launcher's shape cuts (Android's 66 dp safe zone). The icon it makes is shown below as you go.
+- Those pictures can also be SVG files (compressed .svgz too), macOS icons (.icns, their largest picture) and Android vector drawables (.xml), besides every picture format the system reads (PNG, JPEG, WebP, GIF, BMP, ICO, HEIF, AVIF). Text, embedded pictures, masks and filters in an SVG are left out.
 - Samsung: icon packs now install on phones where One UI gives every app its permission to list apps (`com.samsung.android.permission.GET_APP_LIST`); HomeTint took it for a permission the pack asked for and refused to install it.
 - Icon packs: the OriginOS icon shape "OriginOS default" is now called "Rounded rectangle", the shape vivo's launcher gives icons when a pack sets none.
 - Settings › Updates: after switching between stable and test versions, the check row no longer says "checked on 1 January 1970"; it shows nothing until the next check.

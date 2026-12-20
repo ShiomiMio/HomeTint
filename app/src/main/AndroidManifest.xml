@@ -217,6 +217,7 @@
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.LicenseActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.CreateLibraryActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.ImportPreviewActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.CropActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.LibraryChangesActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.UpdateActivity" android:exported="false" />
 

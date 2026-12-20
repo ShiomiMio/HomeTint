@@ -73,6 +73,12 @@
     <string name="mode_luma">Helle Bereiche</string>
     <string name="mode_luma_inverse">Dunkle Bereiche</string>
     <string name="image_unusable">Dieses Bild kann nicht verwendet werden</string>
+    <string name="crop">Bild zuschneiden</string>
+    <string name="crop_fit">Bild</string>
+    <string name="crop_cutout">Freistellen</string>
+    <string name="crop_fill">Füllen</string>
+    <string name="crop_centre">Zentriert</string>
+    <string name="done">Fertig</string>
     <string name="preview_home">Startbildschirm</string>
     <string name="preview_drawer">App-Drawer</string>
     <string name="section_order">Reihenfolge</string>

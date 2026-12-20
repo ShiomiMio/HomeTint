@@ -73,6 +73,12 @@
     <string name="mode_luma">亮部</string>
     <string name="mode_luma_inverse">暗部</string>
     <string name="image_unusable">無法使用此圖片</string>
+    <string name="crop">裁剪圖片</string>
+    <string name="crop_fit">圖片</string>
+    <string name="crop_cutout">去背</string>
+    <string name="crop_fill">填滿</string>
+    <string name="crop_centre">置中</string>
+    <string name="done">完成</string>
     <string name="preview_home">主畫面</string>
     <string name="preview_drawer">應用程式匣</string>
     <string name="section_order">順序</string>

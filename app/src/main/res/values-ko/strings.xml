@@ -73,6 +73,12 @@
     <string name="mode_luma">밝은 부분</string>
     <string name="mode_luma_inverse">어두운 부분</string>
     <string name="image_unusable">이 이미지는 사용할 수 없습니다</string>
+    <string name="crop">이미지 자르기</string>
+    <string name="crop_fit">이미지</string>
+    <string name="crop_cutout">배경 제거</string>
+    <string name="crop_fill">채우기</string>
+    <string name="crop_centre">가운데</string>
+    <string name="done">완료</string>
     <string name="preview_home">홈 화면</string>
     <string name="preview_drawer">앱 서랍</string>
     <string name="section_order">순서</string>

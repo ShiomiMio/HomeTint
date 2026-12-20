@@ -52,7 +52,14 @@ unlike English's, or plural forms Android doesn't use for it.
 - `opt_mono`: a choice: make the icon from a monochrome image the user picks.
 - `mode_silhouette`, `mode_luma`, `mode_luma_inverse`: how an image becomes a one-colour glyph: its whole silhouette,
   its light parts, its dark parts.
-- `reset`: tooltip of a small button that resets a size slider.
+- `reset`: tooltip of a small button that resets a size slider (and the crop page's square and zoom).
+- `crop`, `done`: the page that crops a picture the user picked to a square: its title ("Crop picture") and the
+  tooltip of its confirm button. `done` is not a snackbar.
+- `crop_fit`, `crop_cutout`, `crop_centre`, `crop_fill`: a three-button choice on that page, beside the icon it makes:
+  the picture's subject alone (its background removed) where the square has it, the subject alone centred and sized as
+  every generated icon, or the whole square, background included, filling the icon. `crop_fit` names the choice for
+  screen readers ("Picture: Cut out"). Keep the three short: they share one row with the icon (German "Freistellen",
+  French "Détourer" are the trade's own short words for a cut-out).
 - `color_mode`, `color_mode_summary`: which Material colour spec version (2021, 2025, 2026) the app uses for its own
   colours.
 - `scheme_style`, `style_*`: Android's palette style names (Wallpaper & style); use Android's translations if you know

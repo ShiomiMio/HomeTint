@@ -77,6 +77,12 @@
     <string name="mode_luma">Light parts</string>
     <string name="mode_luma_inverse">Dark parts</string>
     <string name="image_unusable">This image can’t be used</string>
+    <string name="crop">Crop picture</string>
+    <string name="crop_fit">Picture</string>
+    <string name="crop_cutout">Cut out</string>
+    <string name="crop_fill">Fill</string>
+    <string name="crop_centre">Center</string>
+    <string name="done">Done</string>
     <string name="preview_home">Home screen</string>
     <string name="preview_drawer">App drawer</string>
     <string name="section_order">Order</string>

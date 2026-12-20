@@ -12,9 +12,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -49,7 +47,9 @@ import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.Glyphs
 import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.Libraries
+import moe.shiomi.hometint.app.data.PictureIcon
 import moe.shiomi.hometint.app.data.Origin
+import moe.shiomi.hometint.app.data.PictureImport
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
@@ -79,6 +79,11 @@ private enum class Option(val label: Int) {
     IMAGE(R.string.opt_image), MONO(R.string.opt_mono), BORROW_APP(R.string.source_borrow_app),
     BORROW_REDRAW(R.string.source_borrow_redraw), NONE(R.string.source_art),
 }
+
+/** What a picked picture is imported as (AppDetailContent's crop step). */
+private const val IMPORT_IMAGE = "image"
+private const val IMPORT_MONO = "mono"
+private const val IMPORT_COLOR = "color"
 
 /** Where an app's colour icon comes from (drawer, search, recents; home where it has no Monet icon). */
 private enum class ColorOption(val label: Int) {
@@ -164,14 +169,44 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
             scope.launch { editor.borrow(AppRule(Rules.Kind.PKG, cn.packageName + "/" + cn.className, scale = rule?.scale ?: 1f), savedName) }
         }
     }
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { if (!editor.fromImage(uri, mono = false)) fail() }
-    }
-    val pickMono = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { if (!editor.fromImage(uri, mono = true)) fail() }
-    }
     // Colour icon: from a library or an icon pack (picker), or an image.
     val colorRule = remember(tick) { Store.config.colorRules[editor.target] }
+    // A picked picture is read, cropped (CropActivity), then made the icon it was picked for ([importing]: one of
+    // IMPORT_*, kept with its file name while the crop page is open).
+    var importing by rememberSaveable { mutableStateOf<String?>(null) }
+    var importName by rememberSaveable { mutableStateOf<String?>(null) }
+    val crop = rememberLauncherForActivityResult(CropActivity.Pick()) { b ->
+        val kind = importing
+        val name = importName
+        importing = null
+        importName = null
+        if (b == null || kind == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            // (Filling the icon, a colour icon is cut to the system's shape: the picture's square edge is never seen.)
+            val ok = if (kind == IMPORT_COLOR) {
+                editor.colorFromPicture(b.picture, if (b.fit == PictureIcon.Fit.FILL) ColorShape.SYSTEM else colorRule?.shape ?: ColorShape.KEEP)
+            } else editor.fromPicture(b.picture, mono = kind == IMPORT_MONO, name, b.fit, b.place)
+            if (!ok) fail()
+        }
+    }
+    fun import(uri: Uri, kind: String) = scope.launch {
+        val (picture, name) = withContext(Dispatchers.IO) { PictureImport.read(ctx, uri) to PictureImport.name(ctx, uri) }
+        if (picture == null) {
+            fail()
+            return@launch
+        }
+        importing = kind
+        importName = name
+        val purpose = when (kind) {
+            IMPORT_COLOR -> PictureIcon.Kind.COLOR
+            IMPORT_MONO -> PictureIcon.Kind.MONO
+            else -> PictureIcon.Kind.GENERATE
+        }
+        crop.launch(CropActivity.Request(picture, purpose, editor.genMode(), Store.previewRules().scale * (rule?.scale ?: 1f),
+            shaped = colorRule?.shape == ColorShape.SYSTEM))
+    }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) import(uri, IMPORT_IMAGE) }
+    val pickMono = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) import(uri, IMPORT_MONO) }
     val pickColor = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val d = res.data
         if (res.resultCode != Activity.RESULT_OK || d == null) return@rememberLauncherForActivityResult
@@ -183,9 +218,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
         val drawable = d.getStringExtra(IconPickerActivity.EXTRA_DRAWABLE)
         if (pack != null && drawable != null) scope.launch { if (!editor.colorFromPack(pack, drawable, shape)) fail() }
     }
-    val pickColorImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { if (!editor.colorFromImage(uri, colorRule?.shape ?: ColorShape.KEEP)) fail() }
-    }
+    val pickColorImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) import(uri, IMPORT_COLOR) }
     fun chooseColor(o: ColorOption) {
         when (o) {
             ColorOption.AUTO -> editor.setColor(null)
@@ -196,7 +229,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
             ColorOption.PACK -> pickColor.launch(Intent(ctx, IconPickerActivity::class.java)
                 .putExtra(IconPickerActivity.EXTRA_MODE, IconPickerActivity.MODE_PACK)
                 .putExtra(IconPickerActivity.EXTRA_TARGET, entry.component.flattenToString()))
-            ColorOption.IMAGE -> pickColorImage.launch(arrayOf("image/*"))
+            ColorOption.IMAGE -> pickColorImage.launch(PictureImport.TYPES)
         }
     }
     val colorSelected = colorOptionOf(colorRule)
@@ -226,8 +259,8 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
             Option.LIBRARY -> pickIcon.launch(picker(IconPickerActivity.MODE_LIBRARY))
             Option.PACK -> pickIcon.launch(picker(IconPickerActivity.MODE_PACK))
             Option.BORROW_REDRAW -> pickIcon.launch(picker(IconPickerActivity.MODE_REDRAW))
-            Option.IMAGE -> pickImage.launch(arrayOf("image/*"))
-            Option.MONO -> pickMono.launch(arrayOf("image/*"))
+            Option.IMAGE -> pickImage.launch(PictureImport.TYPES)
+            Option.MONO -> pickMono.launch(PictureImport.TYPES)
             Option.BORROW_APP -> pickApp.launch(Intent(ctx, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_PICK, true))
         }
     }
@@ -261,8 +294,8 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
     val colorHeader = stringResource(R.string.section_color)
     val scaleLabel = stringResource(R.string.scale)
 
-    // Drag and drop: an image dropped on the page becomes this app's icon, like "From an image".
-    DropTarget(accept = { it.startsWith("image/") }, onDrop = { uri -> scope.launch { if (!editor.fromImage(uri, mono = false)) fail() } }) {
+    // Drag and drop: a picture dropped on the page becomes this app's icon, like "From an image".
+    DropTarget(accept = PictureImport::accepts, onDrop = { uri -> import(uri, IMPORT_IMAGE) }) {
     val appInfoHeader = stringResource(R.string.section_app_info)
     Page(title = entry.label, onBack = nav.back, snackbar = snackbar) {
         group(null, 2, id = "preview") { i, shapes ->
@@ -484,12 +517,10 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     }
 
     /** An image as this app's colour icon: square (centred on transparency), at most 512 px. */
-    suspend fun colorFromImage(uri: android.net.Uri, shape: ColorShape): Boolean = withContext(Dispatchers.IO) {
+    suspend fun colorFromPicture(picture: Bitmap, shape: ColorShape): Boolean = withContext(Dispatchers.IO) {
         runCatching {
-            // Read within limits, decoded within limits and drawn again, as a library's colour icons are.
-            val bytes = ctx.contentResolver.openInputStream(uri)?.use { Libraries.readLimited(it, Libraries.MAX_IMAGE_BYTES) }
-                ?: return@runCatching false
-            val png = Libraries.normalizeColor(bytes) ?: return@runCatching false
+            // Drawn again, as a library's colour icons are.
+            val png = Libraries.normalizeColor(picture) ?: return@runCatching false
             setColor(ColorRule(Store.saveColor(png), shape, "image"))
             true
         }.getOrDefault(false)
@@ -587,28 +618,29 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
         }
     }
 
-    private fun displayName(uri: Uri): String? = runCatching {
-        ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        }
-    }.getOrNull()
+    /** How a picture is generated into this app's Monet icon: as its current one from a picture was, else the default. */
+    fun genMode(): GenMode {
+        val r = rule()
+        return (if (r?.kind == Rules.Kind.FILE && r.origin?.kind != Origin.KIND_LIBRARY) r.mode else null) ?: Store.config.genMode
+    }
 
-    /** Imports an image as a monochrome mask, or generates a mask from it. False if the image can't be used. */
-    suspend fun fromImage(uri: Uri, mono: Boolean): Boolean {
+    /**
+     * Imports a picture (cropped, named [name] after its file) as a monochrome mask, or generates a mask from it. False
+     * if it can't be used.
+     */
+    suspend fun fromPicture(bmp: Bitmap, mono: Boolean, name: String?, fit: PictureIcon.Fit, place: PictureIcon.Place): Boolean {
         val r = rule()
         val s = r?.scale ?: 1f
-        val mode = (if (r?.kind == Rules.Kind.FILE && r.origin?.kind != Origin.KIND_LIBRARY) r.mode else null) ?: Store.config.genMode
+        val mode = genMode()
         val newRule = withContext(Dispatchers.IO) {
             runCatching {
-                val name = displayName(uri)
-                val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
-                    d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    val max = maxOf(info.size.width, info.size.height)
-                    // (A small file can declare an enormous picture: refused before it is decoded.)
-                    require(max <= Libraries.MAX_IMAGE_SIDE) { "image too large" }
-                    if (max > 1024) d.setTargetSampleSize((max + 1023) / 1024)
-                }
-                if (mono) {
+                val kind = if (mono) PictureIcon.Kind.MONO else PictureIcon.Kind.GENERATE
+                if (fit == PictureIcon.Fit.FILL || place == PictureIcon.Place.FRAMED) {
+                    // (No generation mode to change afterwards: generating the picture again would centre it.)
+                    PictureIcon.mask(bmp, kind, mode, fit, place)?.let {
+                        AppRule(Rules.Kind.FILE, Store.saveMask(it), null, s, Origin(if (mono) Origin.KIND_MONO else Origin.KIND_IMAGE, name = name))
+                    }
+                } else if (mono) {
                     MonoGenerator.fromImportedMono(bmp)?.let { AppRule(Rules.Kind.FILE, Store.saveMask(it), null, s, Origin(Origin.KIND_MONO, name = name)) }
                 } else {
                     MonoGenerator.fromBitmap(bmp, mode)?.let {

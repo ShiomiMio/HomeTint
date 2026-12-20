@@ -73,6 +73,12 @@
     <string name="mode_luma">Bagian terang</string>
     <string name="mode_luma_inverse">Bagian gelap</string>
     <string name="image_unusable">Gambar ini tidak dapat digunakan</string>
+    <string name="crop">Pangkas gambar</string>
+    <string name="crop_fit">Gambar</string>
+    <string name="crop_cutout">Hapus latar</string>
+    <string name="crop_fill">Penuhi</string>
+    <string name="crop_centre">Tengahkan</string>
+    <string name="done">Selesai</string>
     <string name="preview_home">Layar utama</string>
     <string name="preview_drawer">Laci aplikasi</string>
     <string name="section_order">Urutan</string>

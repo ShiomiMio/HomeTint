@@ -73,6 +73,12 @@
     <string name="mode_luma">Parties claires</string>
     <string name="mode_luma_inverse">Parties sombres</string>
     <string name="image_unusable">Impossible d’utiliser cette image</string>
+    <string name="crop">Recadrer l’image</string>
+    <string name="crop_fit">Image</string>
+    <string name="crop_cutout">Détourer</string>
+    <string name="crop_fill">Remplir</string>
+    <string name="crop_centre">Centrer</string>
+    <string name="done">OK</string>
     <string name="preview_home">Écran d’accueil</string>
     <string name="preview_drawer">Liste des applications</string>
     <string name="section_order">Ordre</string>

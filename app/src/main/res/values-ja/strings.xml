@@ -73,6 +73,12 @@
     <string name="mode_luma">明るい部分</string>
     <string name="mode_luma_inverse">暗い部分</string>
     <string name="image_unusable">この画像は使用できません</string>
+    <string name="crop">画像を切り抜く</string>
+    <string name="crop_fit">画像</string>
+    <string name="crop_cutout">切り抜き</string>
+    <string name="crop_fill">全体</string>
+    <string name="crop_centre">中央</string>
+    <string name="done">完了</string>
     <string name="preview_home">ホーム画面</string>
     <string name="preview_drawer">アプリドロワー</string>
     <string name="section_order">順序</string>

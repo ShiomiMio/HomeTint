@@ -73,6 +73,12 @@
     <string name="mode_luma">Açık kısımlar</string>
     <string name="mode_luma_inverse">Koyu kısımlar</string>
     <string name="image_unusable">Bu görsel kullanılamıyor</string>
+    <string name="crop">Resmi kırp</string>
+    <string name="crop_fit">Resim</string>
+    <string name="crop_cutout">Dekupe</string>
+    <string name="crop_fill">Doldur</string>
+    <string name="crop_centre">Ortala</string>
+    <string name="done">Bitti</string>
     <string name="preview_home">Ana ekran</string>
     <string name="preview_drawer">Uygulama çekmecesi</string>
     <string name="section_order">Sıra</string>
