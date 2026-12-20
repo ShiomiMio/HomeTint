@@ -2,6 +2,7 @@
 
 ## 1.1.0-beta.2 (unreleased)
 
+- Samsung: icon packs now install on phones where One UI gives every app its permission to list apps (`com.samsung.android.permission.GET_APP_LIST`); HomeTint took it for a permission the pack asked for and refused to install it.
 - Icon packs: the OriginOS icon shape "OriginOS default" is now called "Rounded rectangle", the shape vivo's launcher gives icons when a pack sets none.
 - Settings › Updates: after switching between stable and test versions, the check row no longer says "checked on 1 January 1970"; it shows nothing until the next check.
 - LSPosed edition: HomeTint no longer shows the module as not loaded when the framework can't answer one of its questions (such as which processes it has hooked). In the first moments after the app starts, Settings no longer hides the rows that need LSPosed and shows them again.

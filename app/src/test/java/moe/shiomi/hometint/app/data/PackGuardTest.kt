@@ -206,9 +206,12 @@ class PackGuardTest {
     fun manifestIsTheTemplatesPagesOnly() {
         PackGuard.checkInfo(info(), "moe.shiomi.hometint.iconpack.p01")
         val pkg = "moe.shiomi.hometint.iconpack.p01"
+        // (Added to every app by Samsung's system on some One UI phones: not the pack's own.)
+        PackGuard.checkInfo(info().apply { requestedPermissions = arrayOf("com.samsung.android.permission.GET_APP_LIST") }, pkg)
         val bad = listOf<PackageInfo.() -> Unit>(
             { packageName = "com.android.settings" },
             { requestedPermissions = arrayOf("android.permission.INTERNET") },
+            { requestedPermissions = arrayOf("com.samsung.android.permission.GET_APP_LIST", "android.permission.INTERNET") },
             { services = arrayOf(ServiceInfo().apply { name = "x.S" }) },
             { activities = activities!! + ActivityInfo().apply { name = "com.evil.Phish" } },
             { applicationInfo!!.flags = applicationInfo!!.flags or ApplicationInfo.FLAG_DEBUGGABLE },

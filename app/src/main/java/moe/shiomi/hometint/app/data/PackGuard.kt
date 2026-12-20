@@ -263,13 +263,20 @@ object PackGuard {
     }
 
     /**
+     * Permissions a system adds to every app, whatever its manifest says: Samsung's app-list permission (One UI with
+     * PMRune.PM_NAL_GET_APP_LIST, where an app must hold it to list the installed apps; seen on a user's phone). A pack
+     * carries only the template's code, which never lists apps.
+     */
+    private val SYSTEM_ADDED = setOf("com.samsung.android.permission.GET_APP_LIST")
+
+    /**
      * The manifest as the system parsed it: the package it was made for, the template's pages only, nothing more.
      * [installed]: the package as installed (it may sit on adopted storage, which its flags say).
      */
     internal fun checkInfo(info: PackageInfo, pkg: String, installed: Boolean = false) {
         if (info.packageName != pkg) refuse("package ${info.packageName}")
-        val requested = info.requestedPermissions
-        if (!requested.isNullOrEmpty()) refuse("it asks for permissions: ${requested.joinToString()}")
+        val requested = info.requestedPermissions.orEmpty().filterNot { it in SYSTEM_ADDED }
+        if (requested.isNotEmpty()) refuse("it asks for permissions: ${requested.joinToString()}")
         if (!info.permissions.isNullOrEmpty()) refuse("it declares permissions")
         if (!info.services.isNullOrEmpty()) refuse("it has services")
         if (!info.providers.isNullOrEmpty()) refuse("it has content providers")
