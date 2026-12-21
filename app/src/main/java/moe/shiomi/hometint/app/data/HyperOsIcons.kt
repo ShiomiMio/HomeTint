@@ -370,7 +370,7 @@ object HyperOsIcons {
         private fun extrasOf(lib: String) = extras.getOrPut(lib) { Store.packExtras(lib) }
 
         fun drawn(e: AppEntry, rules: Rules, dark: Boolean): Drawn? {
-            val r = Previews.forApp(ctx, e, rules, SIZE, dark)
+            val r = Previews.forApp(ctx, e, rules, SIZE, dark, launcher = false)
             val monet = r.bitmap != null
             val picture = r.bitmap ?: if (hasColor(colors, e)) Previews.colorIcon(ctx, e, colors, SIZE, dark) else null
             picture ?: return null

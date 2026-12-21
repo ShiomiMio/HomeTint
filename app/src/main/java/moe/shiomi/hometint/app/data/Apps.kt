@@ -75,7 +75,8 @@ object Previews {
     }
     private val plates = HashMap<String, Bitmap>()
 
-    class Result(val bitmap: Bitmap?, val source: Resolver.Source)
+    /** [pack]: the glyph is the monochrome layer of the launcher's icon pack (LauncherPackGlyph), [source] what it stands in for. */
+    class Result(val bitmap: Bitmap?, val source: Resolver.Source, val pack: Boolean = false)
 
     private fun dark(ctx: Context) =
         ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -127,8 +128,11 @@ object Previews {
     }
 
     @WorkerThread
-    fun forApp(ctx: Context, entry: AppEntry, rules: Rules, size: Int, dark: Boolean = dark(ctx)): Result {
+    fun forApp(ctx: Context, entry: AppEntry, rules: Rules, size: Int, dark: Boolean = dark(ctx), launcher: Boolean = true): Result {
         val r = Resolver.resolve(ctx, entry.component, entry.info, rules, Store.localFiles)
+        // (On this launcher ([launcher]): its icon pack's monochrome layer, where the module puts it before a generated
+        // glyph. Not for what is made of the glyph: libraries, other systems' themes.)
+        if (launcher) LauncherPackGlyph.glyph(ctx, entry, rules, r.source, r.scale)?.let { return Result(themed(ctx, it, size, dark), r.source, pack = true) }
         return Result(themed(ctx, r.glyph, size, dark), r.source)
     }
 

@@ -65,6 +65,7 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.Apps
+import moe.shiomi.hometint.app.data.LauncherPackGlyph
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
@@ -91,7 +92,8 @@ class AppsActivity : ComposeActivity() {
     }
 }
 
-private class AppItem(val entry: AppEntry, val source: Resolver.Source, val custom: Boolean, val scale: Float)
+/** [pack]: its glyph is the launcher's icon pack's monochrome layer (LauncherPackGlyph), in place of [source]'s. */
+private class AppItem(val entry: AppEntry, val source: Resolver.Source, val custom: Boolean, val scale: Float, val pack: Boolean = false)
 
 private enum class AppFilter(val label: Int) {
     ALL(R.string.filter_all), CUSTOM(R.string.filter_custom), NATIVE(R.string.stage_native),
@@ -341,7 +343,7 @@ private fun LazyListScope.appGroup(list: List<AppItem>, d: AppsData?, pick: Bool
         val resources = LocalResources.current
         val selected = !pick && openBeside(Dest.AppDetail(item.entry.component.flattenToString())) == true
         // Where its icon comes from (its size after it, when not the usual one), then whether it has settings of its own.
-        val from = Labels.source(ctx, item.source).let { s ->
+        val from = (if (item.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, item.source)).let { s ->
             if (item.scale != 1f && item.source != Resolver.Source.ORIGINAL) stringResource(R.string.value_detail, s, Labels.percent(item.scale)) else s
         }
         val parts = lines(from, if (item.custom) stringResource(R.string.filter_custom) else null)
@@ -393,8 +395,8 @@ private fun matches(i: AppItem, f: AppFilter) = when (f) {
     AppFilter.NATIVE -> i.source == Resolver.Source.NATIVE
     AppFilter.LIBRARY -> i.source == Resolver.Source.LIBRARY
     AppFilter.SYSTEM -> i.source == Resolver.Source.SYSTEM
-    AppFilter.GENERATED -> i.source == Resolver.Source.GENERATED
-    AppFilter.ORIGINAL -> i.source == Resolver.Source.ORIGINAL
+    AppFilter.GENERATED -> i.source == Resolver.Source.GENERATED && !i.pack
+    AppFilter.ORIGINAL -> i.source == Resolver.Source.ORIGINAL && !i.pack
 }
 
 private fun loadApps(ctx: Context, pick: Boolean): AppsData {
@@ -407,7 +409,8 @@ private fun loadApps(ctx: Context, pick: Boolean): AppsData {
             if (!Sources.hasNative(ctx, e)) null else AppItem(e, Resolver.Source.NATIVE, false, 1f)
         } else {
             val rule = Apps.ruleFor(c, e).second
-            AppItem(e, Sources.of(ctx, e, rules), rule != null, rules.scale * (rule?.scale ?: 1f))
+            val source = Sources.of(ctx, e, rules)
+            AppItem(e, source, rule != null, rules.scale * (rule?.scale ?: 1f), LauncherPackGlyph.applies(ctx, e, rules, source))
         }
     }
     // (Timing for the log export, which carries the app's logcat on purpose.)

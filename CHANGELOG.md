@@ -51,6 +51,8 @@
   drawn as a full square.
 - Colour icon packs: their themed icons follow each app's own Monet rule and the order of sources, as the module does;
   a borrowed icon goes in only with its rule.
+- ColorOS (LSPosed): where the launcher's icon pack gives an app its Monet icon (no rule, nothing but a generated
+  glyph), the app list and the app's page show that icon and say "Launcher icon pack".
 - An icon pack of one library follows the "same kind" setting; a Huawei/Honor theme takes a clock's Monet layers
   when its colour pictures are missing.
 

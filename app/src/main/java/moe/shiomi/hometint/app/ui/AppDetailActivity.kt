@@ -51,6 +51,7 @@ import moe.shiomi.hometint.app.data.PictureIcon
 import moe.shiomi.hometint.app.data.Origin
 import moe.shiomi.hometint.app.data.PictureImport
 import moe.shiomi.hometint.app.data.Previews
+import moe.shiomi.hometint.app.data.LauncherPackGlyph
 import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.GenMode
@@ -103,6 +104,9 @@ private class Info(
     val system: Boolean,
     val auto: Resolver.Source,
     val source: Resolver.Source,
+    /** The launcher's icon pack gives the glyph (LauncherPackGlyph): now, and for Auto. */
+    val pack: Boolean,
+    val autoPack: Boolean,
     val packs: Boolean,
     val redraws: Boolean,
     /** What colour icon Auto gives now: the first applied library with one for this app (its name); null: the system's. */
@@ -310,7 +314,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
                             Previews.forApp(ctx, entry, Store.previewRules(), size).bitmap
                         }
                     },
-                    supportingContent = { Text(info?.let { Labels.source(ctx, it.source) } ?: "") },
+                    supportingContent = { Text(info?.let { if (it.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, it.source) } ?: "") },
                 ) { Text(stringResource(R.string.preview_home)) }
             } else {
                 SegmentedListItem(
@@ -327,7 +331,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
             val o = options[i]
             val isSel = o == selected
             val summary = when {
-                o == Option.AUTO -> info?.let { Labels.source(ctx, it.auto) }
+                o == Option.AUTO -> info?.let { if (it.autoPack) stringResource(R.string.launcher_pack) else Labels.source(ctx, it.auto) }
                 !isSel -> null
                 o == Option.BORROW_APP || o == Option.BORROW_REDRAW -> remember(rule?.arg) { appLabel(ctx, rule?.arg) }
                 o == Option.LIBRARY || o == Option.PACK || o == Option.IMAGE || o == Option.MONO -> rule?.origin?.name
@@ -476,11 +480,15 @@ private fun optionOf(r: AppRule?): Option = when (r?.kind) {
 
 private fun info(ctx: Context, e: AppEntry): Info {
     val rules = Store.previewRules()
+    val source = Resolver.resolve(ctx, e.component, e.info, rules, Store.localFiles).source
+    val auto = Sources.auto(ctx, e, rules)
     return Info(
         native = Sources.hasNative(ctx, e),
         system = Resolver.systemRedrawFile(e.pkg, e.component.className) != null,
-        auto = Sources.auto(ctx, e, rules),
-        source = Resolver.resolve(ctx, e.component, e.info, rules, Store.localFiles).source,
+        auto = auto,
+        source = source,
+        pack = LauncherPackGlyph.applies(ctx, e, rules, source),
+        autoPack = LauncherPackGlyph.applies(ctx, e, rules, auto, ownRule = false),
         packs = IconPacks.list(ctx).isNotEmpty(),
         redraws = Resolver.REDRAW_DIRS.any { dir -> java.io.File(dir).list()?.isNotEmpty() == true },
         colorAuto = Apps.targetOf(e).let { target ->
