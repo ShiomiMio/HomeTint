@@ -36,9 +36,10 @@
   the LSPosed edition applies the libraries itself, without an icon pack: on Pixel Launcher and AOSP Launcher3 colour
   and Monet clocks turn their hands and calendars show today's picture (a Monet clock at the app's icon size, its
   hands turning with the colour face's); on ColorOS / OxygenOS colour clocks turn, and colour and Monet calendars show
-  today's picture; on One UI Home and vivo's launcher colour calendars show today's picture. They are used where the
-  app's icon is the library's, also for icons picked by hand and same-kind stand-ins, and take the place of an icon
-  pack's. Not yet tested on a ColorOS phone.
+  today's picture. On One UI Home and vivo's launcher, where colour icons show in the place of the icon pack in use,
+  colour calendars show today's picture too. They are used where the app's icon is the library's, also for icons
+  picked by hand and same-kind stand-ins, and take the place of an icon pack's. In dark mode a colour calendar whose
+  icon has a picture for dark mode (§2.12) shows that picture. Not yet tested on a ColorOS phone.
 - Fixed (LSPosed edition): on Pixel Launcher and AOSP Launcher3 the icon size set for every icon or for one app now
   applies to an app's own monochrome layer, and a rule or library Monet icon for a clock or calendar with a live icon
   applies while it keeps moving. A colour icon set to System icon keeps icon packs off the app. On ColorOS / OxygenOS the

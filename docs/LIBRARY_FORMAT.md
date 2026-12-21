@@ -92,7 +92,7 @@ packs and Huawei/Honor themes HomeTint makes from the library have it too. HomeT
 pack or a theme into a library; nothing else uses them. On HyperOS, the icons the LSPosed edition writes into the
 applied theme also take a library's calendars and clocks (sections 2.4 and 2.8) as live icons, and so do the
 launchers the LSPosed edition applies libraries in itself (Pixel Launcher, AOSP Launcher3, ColorOS / OxygenOS; One UI
-Home and vivo's launcher colour calendars). Versions of HomeTint before 1.0.2 ignore the files (their names
+Home and vivo's launcher: colour calendars, where an icon pack is in use). Versions of HomeTint before 1.0.2 ignore the files (their names
 start with `.`), versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10, and versions up to 1.0.4
 also ignore section 2.11 and `calendarText` (section 2.10). Versions up to 1.0.7 also ignore section 2.12.
 

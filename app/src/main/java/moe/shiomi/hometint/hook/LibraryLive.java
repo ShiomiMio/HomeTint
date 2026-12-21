@@ -310,11 +310,22 @@ final class LibraryLive {
             Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
             if (face == null) return info;
             Clock mono = find(monoClocks, pkg, cn.getClassName());
-            Drawable glyph = mono == null ? null : monoLayers(ctx, mono, face, 1f);
+            Drawable glyph = null;
+            if (mono != null) {
+                // (The app's Monet icon is the library's only when the library stage or a library icon picked by hand
+                // gives it; at the app's glyph size.)
+                LiveConfig.beginIcon();
+                Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES);
+                if (r.source == Resolver.Source.LIBRARY || r.source == Resolver.Source.RULE_FILE) {
+                    glyph = monoLayers(ctx, mono, face, r.scale);
+                }
+            }
             Drawable live = make(pkg, face, glyph, true);
             Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
             if (entry == null) return info;
             for (String f : new String[]{"flags", "badgeInfo", "mUserHandle"}) Ref.set(entry, f, Ref.get(info, f));
+            // Without a library Monet clock, the app's Monet icon as on its old entry (MonoLayer).
+            if (glyph == null) MonoLayer.attach(ctx, lai, entry);
             return entry;
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);

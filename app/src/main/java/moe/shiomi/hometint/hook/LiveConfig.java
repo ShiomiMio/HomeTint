@@ -268,9 +268,9 @@ final class LiveConfig {
         if (c == null) c = m.get(pkg);
         // (No file: the system's own icon, set for this entry point or package.)
         if (c == null || c.file == null) return null;
-        // (A library calendar: today's picture.)
+        // (A library calendar: today's picture; the icon's own picture for dark mode stays, as days have none.)
         String day = LibraryLive.colorDay(pkg, act);
-        return day == null ? c : new ColorIcon(day, null, c.shaped);
+        return day == null ? c : new ColorIcon(day, c.dark, c.shaped);
     }
 
     /**
