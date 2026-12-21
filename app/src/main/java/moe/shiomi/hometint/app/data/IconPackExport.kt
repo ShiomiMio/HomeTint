@@ -739,12 +739,14 @@ object IconPackExport {
 
     /**
      * What a pack of library [lib] alone is made from: that library, applied (whether it is here or not), its Monet icons
-     * the only source, at their own size; no per-app settings, no other library, nothing generated.
+     * the only source, at their own size; no per-app settings, no other library, nothing generated; system apps of
+     * the same kind as HomeTint's setting says (Config.sameKind).
      */
     fun libraryConfig(lib: LibraryRef): Config = Config(
         chain = Config.DEFAULT_CHAIN.map { StageEntry(it.stage, it.stage == moe.shiomi.hometint.core.Rules.Stage.LIBRARY) },
         scale = 1f,
         libraries = listOf(lib.copy(enabled = true)),
+        sameKind = Store.config.sameKind,
     )
 
     /** What pack [r] is made from now: its library alone, or HomeTint's configuration; null when its library was removed. */

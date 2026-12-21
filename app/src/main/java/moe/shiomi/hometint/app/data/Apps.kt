@@ -105,6 +105,16 @@ object Previews {
         return p
     }
 
+    /**
+     * The Monet glyph size of target [target] ("package/class" or a package; null for an icon of no app) in config [c]:
+     * the global size times the app's own, as Resolver.resolve sizes an app's Monet icon.
+     */
+    fun glyphScale(c: Config, target: String?): Float =
+        c.scale * ((target?.let { c.rules[it] ?: c.rules[it.substringBefore('/')] })?.scale ?: 1f)
+
+    /** [glyph] at size [scale] about the middle, as Resolver sizes an app's Monet icon. */
+    fun sized(glyph: Drawable, scale: Float): Drawable = if (scale == 1f) glyph else android.graphics.drawable.InsetDrawable(glyph, (1f - scale) / 2f)
+
     /** A glyph drawn on the themed plate. */
     @WorkerThread
     fun themed(ctx: Context, glyph: Drawable?, size: Int, dark: Boolean = dark(ctx)): Bitmap? {

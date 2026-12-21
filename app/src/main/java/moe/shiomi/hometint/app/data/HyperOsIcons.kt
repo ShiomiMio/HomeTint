@@ -361,6 +361,9 @@ object HyperOsIcons {
     private class LiveMaker(private val ctx: Context, c: Config, private val colors: Map<String, String>) {
         private val owners = Store.libraryOwners(c, null)
         private val colorOwners = IconPackBuild.colorOwners(c)
+        // Apps whose icon is a library's under another target (a stand-in, one picked by hand): that target's live icon.
+        private val monoSources = IconPackBuild.liveSources(c, color = false)
+        private val colorSources = IconPackBuild.liveSources(c, color = true)
         private val extras = HashMap<String, PackExtras?>()
         private val size = HyperOsLive.SIZE
 
@@ -372,7 +375,9 @@ object HyperOsIcons {
             val picture = r.bitmap ?: if (hasColor(colors, e)) Previews.colorIcon(ctx, e, colors, SIZE, dark) else null
             picture ?: return null
             // (A colour live icon is the same in both modes: only light mode's is kept, dark mode reads it too.)
-            val live = runCatching { if (monet) monetLive(e, r.source, dark) else if (!dark) colorLive(e) else null }
+            // (Monet live icons at the app's glyph size, as its Monet icon: the global size times the app's own.)
+            val glyphScale = rules.scale * (rules.find(e.pkg, e.component.className)?.scale ?: 1f)
+            val live = runCatching { if (monet) monetLive(e, r.source, dark, glyphScale) else if (!dark) colorLive(e) else null }
                 .onFailure { Log.w(TAG, "hyperos live icon of ${e.pkg}", it) }.getOrNull()
             // (A calendar's picture is the day's, as its live icon shows it.)
             val still = (live as? HyperOsLive.Live.Calendar ?: live as? HyperOsLive.Live.TextCalendar)?.still?.let { scaled(it) } ?: Store.png(picture)
@@ -384,24 +389,29 @@ object HyperOsIcons {
             return Store.png(b.scale(SIZE, SIZE))
         }
 
-        private fun monetLive(e: AppEntry, source: Resolver.Source, dark: Boolean): HyperOsLive.Live? {
-            if (source == Resolver.Source.LIBRARY) {
-                val (t, lib) = listOf(e.activityTarget, e.pkg).firstNotNullOfOrNull { t -> owners[t]?.let { t to it.first } } ?: return null
+        private fun monetLive(e: AppEntry, source: Resolver.Source, dark: Boolean, s: Float): HyperOsLive.Live? {
+            if (source == Resolver.Source.LIBRARY || source == Resolver.Source.RULE_FILE) {
+                val (t, lib) = (monoSources[e.activityTarget] ?: monoSources[e.pkg])?.let { it.target to it.lib }
+                    ?: listOf(e.activityTarget, e.pkg).takeIf { source == Resolver.Source.LIBRARY }
+                        ?.firstNotNullOfOrNull { t -> owners[t]?.let { t to it.first } } ?: return null
                 val x = extrasOf(lib) ?: return null
-                x.monoCalendars[t]?.let { days -> return calendar(days.map { Store.mask(it) ?: return null }.map { themed(it, dark) ?: return null }) }
-                x.clocks[t]?.let { return monetClock(it, dark) }
+                x.monoCalendars[t]?.let { days -> return calendar(days.map { Store.mask(it) ?: return null }.map { themed(it, dark, s) ?: return null }) }
+                x.clocks[t]?.let { return monetClock(it, dark, s) }
                 return null
             }
             // An app's own Monet icons for each day (as Google Calendar has them).
             if (source != Resolver.Source.NATIVE && source != Resolver.Source.SYSTEM) return null
             val pm = ctx.packageManager
             if (Resolver.dayIconsArray(pm, e.info) == 0) return null
-            val days = (1..31).map { d -> Resolver.dayIcon(pm, e.info, d)?.let { Previews.themed(ctx, it, size, dark) } ?: return null }
+            // (Each day's monochrome layer, as the app's Monet icon is its own icon's.)
+            val days = (1..31).map { d -> Resolver.dayMono(pm, e.info, d)?.let { Previews.themed(ctx, sized(it, s), size, dark) } ?: return null }
             return calendar(days)
         }
 
         private fun colorLive(e: AppEntry): HyperOsLive.Live? {
-            val (t, lib) = listOf(e.activityTarget, e.pkg).firstNotNullOfOrNull { t -> colorOwners[t]?.let { t to it } } ?: return null
+            val (t, lib) = listOf(e.activityTarget, e.pkg).firstNotNullOfOrNull { t -> colorOwners[t]?.let { t to it } }
+                ?.takeIf { (t, _) -> t !in colorSources }
+                ?: (colorSources[e.activityTarget] ?: colorSources[e.pkg])?.let { it.target to it.lib } ?: return null
             val x = extrasOf(lib) ?: return null
             val shaped = (colors[e.activityTarget] ?: colors[e.pkg])?.split(':')?.getOrNull(1) == "system"
             x.calendars[t]?.let { days -> return calendar(days.map { Store.color(it) ?: return null }.map { colorPicture(it, shaped) ?: return null }) }
@@ -444,8 +454,10 @@ object HyperOsIcons {
             return HyperOsLive.Live.Calendar(pngs, pngs[Resolver.day() - 1])
         }
 
-        private fun themed(mask: Bitmap, dark: Boolean) =
-            Previews.themed(ctx, mask.toDrawable(ctx.resources), size, dark)
+        private fun themed(mask: Bitmap, dark: Boolean, s: Float) =
+            Previews.themed(ctx, sized(mask.toDrawable(ctx.resources), s), size, dark)
+
+        private fun sized(d: android.graphics.drawable.Drawable, s: Float) = Previews.sized(d, s)
 
         private fun colorPicture(image: Bitmap, shaped: Boolean): Bitmap? {
             val plate = Previews.plate(ctx, size)
@@ -463,21 +475,21 @@ object HyperOsIcons {
             role == LibraryZip.ClockRole.HOUR || role == LibraryZip.ClockRole.MINUTE || role == LibraryZip.ClockRole.SECOND
 
         /** A Monet clock: its layers tinted as Monet icons are, the face on the plate, the hands turning about the middle. */
-        private fun monetClock(k: PackExtras.Clock, dark: Boolean): HyperOsLive.Live.Clock? {
+        private fun monetClock(k: PackExtras.Clock, dark: Boolean, s: Float): HyperOsLive.Live.Clock? {
             val layers = k.monoLayers.map { it.role to (Store.mask(it.file) ?: return null) }
             if (layers.none { shown(it.first, k) != null }) return null
             val (w, h) = layers.first().second.let { it.width to it.height }
             val (below, above) = split(layers, w, h, null)
-            val face = themed(below, dark) ?: return null
+            val face = themed(below, dark, s) ?: return null
             val fg = Previews.colors(ctx, dark).second
             // (What is above the hands tinted as they are, placed as the face's glyph.)
             val top = above?.let { a ->
-                val glyph = IconRender.toAlpha8(IconRender.render(ctx, a.toDrawable(ctx.resources), size)) ?: return null
+                val glyph = IconRender.toAlpha8(IconRender.render(ctx, sized(a.toDrawable(ctx.resources), s), size)) ?: return null
                 createBitmap(size, size).also { Canvas(it).drawBitmap(glyph, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { color = fg }) }
             }
             val hands = layers.mapNotNull { (role, b) ->
                 val angle = shown(role, k) ?: return@mapNotNull null
-                val glyph = IconRender.toAlpha8(IconRender.render(ctx, b.toDrawable(ctx.resources), size)) ?: return null
+                val glyph = IconRender.toAlpha8(IconRender.render(ctx, sized(b.toDrawable(ctx.resources), s), size)) ?: return null
                 val out = createBitmap(size, size)
                 Canvas(out).drawBitmap(glyph, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { color = fg })
                 Triple(role, out, angle)

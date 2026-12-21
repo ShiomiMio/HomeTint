@@ -181,7 +181,15 @@ internal object IconPackBuild {
         val libraryMasks = if (lib != null) emptyMap() else Store.libraryOwners(c, null)
         val monoOwners = libraryMasks.mapValues { it.value.first }
         val monoLibrary = HashMap<ComponentName, String>()
-        fun monoExtras(cn: ComponentName): PackExtras? = if (lib != null) ownExtras else monoLibrary[cn]?.let { extras[it] }
+        // What libraries keep beside their icons, the applied ones' and those icons were picked from by hand.
+        val anyExtras = HashMap<String, PackExtras?>(extras)
+        fun extrasOf(id: String): PackExtras? = if (id in anyExtras) anyExtras[id] else Store.packExtras(id).also { anyExtras[id] = it }
+        // Apps whose icon is a library's under another target (a stand-in, one picked by hand): their live icons are the
+        // ones of that target, in that library; and for the apps in the pack, the target their Monet icon has there.
+        val monoSources = if (lib != null) emptyMap() else liveSources(c, color = false)
+        val colorSources = if (lib != null) emptyMap() else liveSources(c, color = true)
+        val monoSource = HashMap<ComponentName, String>()
+        fun monoExtras(cn: ComponentName): PackExtras? = if (lib != null) ownExtras else monoLibrary[cn]?.let(::extrasOf)
         val ownMono = HashMap<String, String>().apply { for (i in own) if (!i.color && i.target != null) putIfAbsent(i.target, i.file) }
         val stamp = stamp(ctx, r.style, r.library, r.shape)
         // The template: its resources (the dialog's theme, strings, MDC's own) under the pack's package, ids unchanged
@@ -310,9 +318,11 @@ internal object IconPackBuild {
          * take in dark mode.
          */
         fun colorIcon(name: String, id: String, bytes: ByteArray): Int {
-            val res = extras.values.firstNotNullOfOrNull { it.layers[id] }?.let { adaptive(name, it) } ?: png(name, bytes, 'c')
-            val dark = extras.values.firstNotNullOfOrNull { it.darks[id] } ?: return res
-            if (extras.values.firstNotNullOfOrNull { it.layers[dark] }?.let { adaptive(name, it, night = true) } == null) {
+            // (The applied libraries' first, then any library's: an icon may be picked by hand from one not applied.)
+            val x = extras.values.asSequence() + c.libraries.asSequence().filter { it.id !in extras }.mapNotNull { extrasOf(it.id) }
+            val res = x.firstNotNullOfOrNull { it.layers[id] }?.let { adaptive(name, it) } ?: png(name, bytes, 'c')
+            val dark = x.firstNotNullOfOrNull { it.darks[id] } ?: return res
+            if (x.firstNotNullOfOrNull { it.layers[dark] }?.let { adaptive(name, it, night = true) } == null) {
                 File(Store.colorsDir, "$dark.png").takeIf { it.isFile }?.readBytes()?.let { b ->
                     val path = put("res/drawable-night-nodpi/ht_$name.png", b)
                     pictureKinds[path] = 'c'
@@ -321,12 +331,25 @@ internal object IconPackBuild {
             }
             return res
         }
+        /**
+         * The Monet glyph size for target [t] ("package/class" or a package; null for no app): the global size times the
+         * app's own, as Resolver.resolve sizes an app's Monet icon.
+         */
+        fun scaleOf(t: String?): Float = Previews.glyphScale(c, t)
+        // Library masks at a glyph size, by file and size (Monet icons drawn from library files: calendars' days, clocks'
+        // layers, the themed-icon map's glyphs).
+        val sizedMasks = HashMap<Pair<String, Float>, ByteArray?>()
+        /** Mask file [id] at glyph size [scale] about the middle; null when the file isn't here. */
+        fun sizedMask(id: String, scale: Float): ByteArray? = sizedMasks.getOrPut(id to scale) {
+            File(Store.iconsDir, "$id.png").takeIf { it.isFile }?.readBytes()?.let { if (scale == 1f) it else scaledMask(ctx, it, scale) }
+        }
         /** An icon of its own named [name] for library file [file]: a colour icon as it is, a mask as a Monet icon. */
         fun iconDrawable(name: String, file: String): String? {
             val color = Config.isColorId(file)
-            val f = File(if (color) Store.colorsDir else Store.iconsDir, "$file.png").takeIf { it.isFile } ?: return null
-            val bytes = f.readBytes()
-            drawableIds["ht_$name"] = if (color) colorIcon(name, file, bytes) else themed(name, bytes)
+            drawableIds["ht_$name"] = if (color) {
+                val bytes = File(Store.colorsDir, "$file.png").takeIf { it.isFile }?.readBytes() ?: return null
+                colorIcon(name, file, bytes)
+            } else themed(name, sizedMask(file, scaleOf(null)) ?: return null)
             return "ht_$name"
         }
         // Library files by a drawable of the pack with their picture (named for its app), for the pickers' list.
@@ -334,12 +357,12 @@ internal object IconPackBuild {
         // Calendars' Monet icons for each day from the library (PackExtras.monoCalendars), by the Monet icon's name.
         val monoCalendars = HashMap<String, String?>()
         /** Monet icons for days 1 to 31 ([days]: their masks) beside Monet icon [glyph]: the prefix of their drawables. */
-        fun monoCalendar(glyph: String, days: List<String>): String? {
+        fun monoCalendar(glyph: String, days: List<String>, scale: Float): String? {
             if (glyph in monoCalendars) return monoCalendars[glyph]
             val prefix = "calm_${glyph}_"
             // (The longest name: day 31's mask, "m<prefix>31".)
             val masks = if (prefix.length + 3 > MAX_NAME) null else days.map { id ->
-                File(Store.iconsDir, "$id.png").takeIf { it.isFile }?.readBytes() ?: return null.also { monoCalendars[glyph] = null }
+                sizedMask(id, scale) ?: return null.also { monoCalendars[glyph] = null }
             }
             masks?.forEachIndexed { i, b -> themed(prefix + (i + 1), b) }
             return masks?.let { "ht_$prefix" }.also { monoCalendars[glyph] = it }
@@ -367,7 +390,8 @@ internal object IconPackBuild {
         val colorCalendars = HashMap<String, String>()
         fun colorCalendar(t: String, drawable: String): String? {
             colorCalendars[t]?.let { return it }
-            val days = colorOwners[t]?.let { extras[it] }?.calendars?.get(t) ?: return null
+            val days = colorOwners[t]?.let { extras[it] }?.calendars?.get(t)
+                ?: (colorSources[t] ?: colorSources[t.substringBefore('/')])?.let { s -> extrasOf(s.lib)?.calendars?.get(s.target) } ?: return null
             val prefix = "cal_" + drawable.removePrefix("ht_") + "_"
             if (prefix.length + 2 > MAX_NAME) return null
             val files = days.map { id -> File(Store.colorsDir, "$id.png").takeIf { it.isFile } ?: return null }
@@ -395,6 +419,11 @@ internal object IconPackBuild {
                 Style.MONET -> {
                     val got = runCatching { rendered[n].get() }.getOrNull()
                     if (got?.second == Resolver.Source.LIBRARY) (monoOwners[e.activityTarget] ?: monoOwners[e.pkg])?.let { monoLibrary[e.component] = it }
+                    if (got?.second == Resolver.Source.LIBRARY || got?.second == Resolver.Source.RULE_FILE)
+                        (monoSources[e.activityTarget] ?: monoSources[e.pkg])?.let { s ->
+                            monoLibrary[e.component] = s.lib
+                            monoSource[e.component] = s.target
+                        }
                     val mask = got?.first
                     mask?.let { b ->
                         val target = Apps.targetOf(e)
@@ -442,7 +471,7 @@ internal object IconPackBuild {
             val g = glyphOf
             val gx = monoExtras(e.component)
             if (g != null && gx != null && calendars.none { it.first == e.component }) {
-                (gx.monoCalendars[e.activityTarget] ?: gx.monoCalendars[e.pkg])?.let { monoCalendar(g, it) }
+                (gx.monoCalendars[e.activityTarget] ?: gx.monoCalendars[e.pkg] ?: monoSource[e.component]?.let { gx.monoCalendars[it] })?.let { monoCalendar(g, it, scaleOf(e.activityTarget)) }
                     ?.let { calendars += e.component to it }
             }
             if (n % 10 == 0) progress(map.size)
@@ -470,7 +499,8 @@ internal object IconPackBuild {
             val packageOnly = components.isEmpty() && !o.color && '/' !in o.target && o.entryPoints.isEmpty()
             if (components.isEmpty() && !packageOnly) continue
             val bytes = File(if (o.color) Store.colorsDir else Store.iconsDir, "${o.file}.png").takeIf { it.isFile }?.readBytes() ?: continue
-            val mask = if (o.color || c.scale == 1f) bytes else scaledMask(ctx, bytes, c.scale) ?: continue
+            val scale = scaleOf(o.target)
+            val mask = if (o.color || scale == 1f) bytes else scaledMask(ctx, bytes, scale) ?: continue
             val name = drawableName(if (o.color) "c_" else "a_", o.target, usedNames)
             drawableIds["ht_$name"] = if (o.color) colorIcon(name, o.file, bytes) else themed(name, mask)
             fileNames.putIfAbsent(o.file, "ht_$name")
@@ -486,7 +516,7 @@ internal object IconPackBuild {
             if (packageOnly) themedIcons += ThemedIcon(pkg, "", glyph(name), o.name)
             if (o.color) colorCalendar(o.target, "ht_$name")?.let { prefix -> components.forEach { calendars += it to prefix } }
             else (if (lib != null) ownExtras else monoOwners[o.target]?.let { extras[it] })?.monoCalendars?.get(o.target)
-                ?.let { monoCalendar(name, it) }?.let { prefix -> components.forEach { calendars += it to prefix } }
+                ?.let { monoCalendar(name, it, scale) }?.let { prefix -> components.forEach { calendars += it to prefix } }
             if (map.size % 50 == 0) progress(map.size)
         }
         // Apps here: their entry points this phone hasn't (kept from the icon pack a library was converted from), with
@@ -515,22 +545,40 @@ internal object IconPackBuild {
             val labels = apps.associate { it.pkg to it.label }
             val done = HashSet<String>()
             /** The glyph of mask file [id] named [name] (for the themed-icon map); null when the file isn't here. */
-            fun glyphOf(name: String, id: String): Int? {
-                val mask = File(Store.iconsDir, "$id.png").takeIf { it.isFile }?.readBytes() ?: return null
+            fun glyphOf(name: String, id: String, scale: Float): Int? {
+                val mask = sizedMask(id, scale) ?: return null
                 maskIds[name] = maskByContent.getOrPut(sha(mask)) { png("m$name", mask) }
                 return glyph(name)
             }
-            for ((l, icons) in iconsByLib) for (icon in icons) {
-                val t = icon.target
-                if (icon.color || t == null || t in done) continue
+            // (In a pack of the applied libraries, as the hook picks Monet icons: none from libraries when the order
+            // leaves them out, a borrowed icon's copy only for its rule, and an app with a rule of its own its rule's.)
+            val librariesOn = lib != null || c.chain.any { it.stage == moe.shiomi.hometint.core.Rules.Stage.LIBRARY && it.enabled }
+            fun ruleOf(t: String) = if (lib != null) null else c.rules[t] ?: c.rules[t.substringBefore('/')]
+            fun ownRule(t: String) = ruleOf(t)?.kind.let { it != null && it != moe.shiomi.hometint.core.Rules.Kind.AUTO }
+            if (lib == null) for (e in apps) {
+                val t = Apps.targetOf(e)
+                val rule = ruleOf(e.activityTarget) ?: continue
+                if (rule.kind == moe.shiomi.hometint.core.Rules.Kind.AUTO || rule.kind == moe.shiomi.hometint.core.Rules.Kind.NONE || t in done) continue
+                val res = runCatching { Resolver.resolve(ctx, e.component, e.info, rules, Store.localFiles) }.getOrNull() ?: continue
+                val mask = res.glyph?.let { g -> runCatching { Glyphs.render(g, glyphSide(g)) }.getOrNull() } ?: continue
                 val name = drawableName("a_", t, usedNames)
-                val glyph = glyphOf(name, icon.file) ?: continue
+                maskIds[name] = maskByContent.getOrPut(sha(mask)) { png("m$name", mask) }
+                done += t
+                themedIcons += ThemedIcon(e.pkg, t.substringAfter('/', ""), glyph(name), e.label)
+            }
+            if (librariesOn) for ((l, icons) in iconsByLib) for (icon in icons) {
+                val t = icon.target
+                if (icon.color || t == null || t in done || ownRule(t)) continue
+                if (icon.source != null && (lib != null || c.rules[t]?.line()?.substringBefore(' ') != icon.source)) continue
+                val name = drawableName("a_", t, usedNames)
+                val scale = scaleOf(t)
+                val glyph = glyphOf(name, icon.file, scale) ?: continue
                 done += t
                 val pkg = t.substringBefore('/')
                 // (Each day's glyph "gd<name>_<day>", its mask "md<name>_<day>": names no app's icon has, all of whose
                 // names start with a prefix of drawableName's.)
                 val days = extras[l]?.monoCalendars?.get(t)?.takeIf { name.length + 5 <= MAX_NAME }?.let { files ->
-                    files.mapIndexed { i, f -> glyphOf("d${name}_${i + 1}", f)?.let(ResValue::reference) ?: return@let null }
+                    files.mapIndexed { i, f -> glyphOf("d${name}_${i + 1}", f, scale)?.let(ResValue::reference) ?: return@let null }
                 }?.let { table.array("ht_${name}_days", it) } ?: 0
                 themedIcons += ThemedIcon(pkg, t.substringAfter('/', ""), glyph, icon.name.ifEmpty { labels[pkg] ?: pkg }, days)
             }
@@ -559,9 +607,14 @@ internal object IconPackBuild {
                 placed.takeIf { left.isEmpty() && it.any { l -> l != null && clockTurn(l.role, 0) != null } }
             }
             fun idOf(l: PackExtras.ClockLayer): Int? = fileDrawable(l.file)?.let(drawableIds::getValue)
-            val frontIds = front.map { idOf(it) ?: return null }
+            // (Monet layers at the app's glyph size, as its Monet icon; the size of each picture kept, so hands still turn
+            // about the middle.)
+            val scale = scaleOf(t)
+            fun monoIdOf(l: PackExtras.ClockLayer): Int? = if (scale == 1f) idOf(l) else
+                sizedMask(l.file, scale)?.let { b -> maskByContent.getOrPut(sha(b)) { png("s${sha(b).take(16)}", b) } }
+            val frontIds = front.map { (if (monet) monoIdOf(it) else idOf(it)) ?: return null }
             val backId = back?.let { idOf(it) ?: return null }
-            val monoIds = mono?.map { l -> if (l == null) android.R.color.transparent else idOf(l) ?: return null }
+            val monoIds = mono?.map { l -> if (l == null) android.R.color.transparent else monoIdOf(l) ?: return null }
             val name = drawableName(if (monet) "km_" else "k_", t, usedNames)
             if (name.length > MAX_NAME) return null
             val sixth = ResValue.fraction(SIXTH_PERCENT)
@@ -627,8 +680,12 @@ internal object IconPackBuild {
             return "ht_$name"
         }
         // (A library's own clocks; in a pack of several libraries, those of the library giving an app its icon.)
-        fun clockFor(cn: ComponentName, t: String, monet: Boolean): PackExtras.Clock? =
-            (if (lib != null) ownExtras else if (monet) monoExtras(cn) else colorOwners[t]?.let { extras[it] })?.clocks?.get(t)
+        fun clockFor(cn: ComponentName, t: String, monet: Boolean): PackExtras.Clock? = when {
+            lib != null -> ownExtras?.clocks?.get(t)
+            monet -> monoExtras(cn)?.let { x -> x.clocks[t] ?: monoSource[cn]?.let { x.clocks[it] } }
+            else -> colorOwners[t]?.let { extras[it] }?.clocks?.get(t)
+                ?: colorSources[t]?.let { s -> extrasOf(s.lib)?.clocks?.get(s.target) }
+        }
         val clockNames = HashMap<String, String?>()
         for (i in map.indices) {
             val (cn, d, label) = map[i]
@@ -1154,6 +1211,42 @@ internal object IconPackBuild {
         return if (l.script.isNotEmpty()) l.script.equals("Hant", ignoreCase = true) else l.country.uppercase() in setOf("TW", "HK", "MO")
     }
 
+    /** A library icon under [target] in library [lib]: where an app's live icon (clock, calendar) comes from. */
+    internal class LiveSource(val lib: String, val target: String)
+
+    /**
+     * For each target whose [color] (else Monet) icon is a library's icon under another target: a stand-in of the same
+     * kind (Store.standIns), or one picked by hand from a library (a mask rule from a library, a colour rule of a
+     * library's file); the library and that target, whose clock and calendars (PackExtras) are the app's.
+     */
+    internal fun liveSources(c: Config, color: Boolean): Map<String, LiveSource> {
+        val out = HashMap<String, LiveSource>()
+        // (A file's first library icon of this kind, any library: one picked by hand may be from a library not applied.)
+        val byFile = HashMap<String, LiveSource>()
+        val own = HashSet<String>()
+        for (l in c.libraries) for (i in Store.libraryIcons(l.id)) {
+            val t = i.target ?: continue
+            if (i.color != color || i.source != null) continue
+            byFile.putIfAbsent(i.file, LiveSource(l.id, t))
+            if (l.enabled) own += t
+        }
+        if (color) {
+            for ((t, rule) in c.colorRules) rule.file?.let(byFile::get)?.takeIf { it.target != t }?.let { out[t] = it }
+        } else {
+            for ((t, rule) in c.rules) {
+                if (rule.kind != moe.shiomi.hometint.core.Rules.Kind.FILE || rule.origin?.kind != Origin.KIND_LIBRARY) continue
+                rule.arg?.let(byFile::get)?.takeIf { it.target != t }?.let { out[t] = it }
+            }
+        }
+        // (Not for an app whose own rule gives it another icon.)
+        fun ruled(t: String) = if (color) t in c.colorRules else c.rules[t]?.kind.let { it != null && it != moe.shiomi.hometint.core.Rules.Kind.AUTO }
+        for (s in Store.standIns(c, null, color, own)) {
+            val t = s.icon.target ?: continue
+            if (s.target !in out && !ruled(s.target)) out[s.target] = LiveSource(s.lib.id, t)
+        }
+        return out
+    }
+
     /** For each app, the library its colour icon comes from, as Store.colorMap picks it (apps set one by one have none). */
     internal fun colorOwners(c: Config): Map<String, String> {
         val out = HashMap<String, String>()
@@ -1193,6 +1286,8 @@ internal object IconPackBuild {
             val own = extras[lib.id]?.components.orEmpty()
             for (icon in Store.libraryIcons(lib.id)) {
                 val t = icon.target ?: continue
+                // (A borrowed icon's copy is for a rule of an app here only.)
+                if (icon.source != null) continue
                 val pkg = t.substringBefore('/')
                 // (An app here: only its icons for one entry point, which may be one this phone hasn't.)
                 if (pkg in installed && '/' !in t) continue

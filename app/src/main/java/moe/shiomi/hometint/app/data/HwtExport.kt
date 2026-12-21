@@ -312,12 +312,14 @@ object HwtExport {
      * it was written (not without an hour and a minute hand: Huawei's and Honor's launchers would not turn it).
      */
     private fun putClock(ctx: Context, pkg: String, clock: PackExtras.Clock, put: HwtTheme.Put): Boolean {
-        if (clock.layers.isEmpty()) return monetClock(ctx, clock)?.let { (dial, hands) -> putClock(pkg, clock, dial, hands, put) } == true
+        fun monet() = monetClock(ctx, clock)?.let { (dial, hands) -> putClock(pkg, clock, dial, hands, put) } == true
+        if (clock.layers.isEmpty()) return monet()
         val read = clock.layers.mapNotNull { l -> Store.color(l.file)?.let { l to it } }
         val layers = read.map { (l, b) -> l.role to b }
         val hands = HANDS.mapNotNull { (role, file) -> layers.firstOrNull { it.first == role }?.let { Triple(role, file, it.second) } }
-        // (Huawei's and Honor's launchers turn a clock only with its dial, hour hand and minute hand all there.)
-        if (hands.none { it.first == LibraryZip.ClockRole.HOUR } || hands.none { it.first == LibraryZip.ClockRole.MINUTE }) return false
+        // (Huawei's and Honor's launchers turn a clock only with its dial, hour hand and minute hand all there: without
+        // them in colour, the Monet clock, when it has them.)
+        if (hands.none { it.first == LibraryZip.ClockRole.HOUR } || hands.none { it.first == LibraryZip.ClockRole.MINUTE }) return monet()
         val side = layers.maxOf { maxOf(it.second.width, it.second.height) }
         // The layers that don't turn, drawn as one dial (a clear one when there are none: the hands alone); one already
         // the dial's size as it is (a theme's dial read back the same file, not one encoded again).

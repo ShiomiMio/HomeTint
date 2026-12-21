@@ -31,6 +31,17 @@
 - HyperOS (LSPosed edition): a library's calendar background becomes a live calendar with the date and weekday in
   its colours; a clock's layers above the hands stay above them; a Monet clock in a Huawei/Honor theme is drawn in
   the wallpaper's colours.
+- Icon size (global and per app) now also applies to Monet live icons: clocks and calendars in icon packs and in the
+  HyperOS theme, a colour pack's themed icons, and icons for apps not on the phone (which took only the global size).
+- Live clocks and calendars are kept when a library's icon reaches an app as a stand-in for the same kind of system
+  app, or when it was picked by hand from a library (icon packs, HyperOS); icons picked from a library that isn't
+  applied keep their dark pictures and layers in icon packs.
+- HyperOS: an app's own Monet calendar (such as Google Calendar's) is drawn from each day's monochrome layer; it was
+  drawn as a full square.
+- Colour icon packs: their themed icons follow each app's own Monet rule and the order of sources, as the module does;
+  a borrowed icon goes in only with its rule.
+- An icon pack of one library follows the "same kind" setting; a Huawei/Honor theme takes a clock's Monet layers
+  when its colour pictures are missing.
 
 ## 1.1.0-beta.2 (2026-12-21)
 
