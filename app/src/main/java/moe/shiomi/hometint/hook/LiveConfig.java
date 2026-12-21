@@ -270,6 +270,26 @@ final class LiveConfig {
     }
 
     /**
+     * Whether a colour icon is set for an activity (its own entry, else its package's), the system's own icon ("-")
+     * included: an icon pack leaves such an app's icon alone.
+     */
+    static boolean colorSet(String pkg, String act) {
+        java.util.Map<String, ColorIcon> m = colors;
+        return !m.isEmpty() && (m.containsKey(pkg + "/" + act) || m.containsKey(pkg));
+    }
+
+    /** Whether package [pkg] or one of its activities has a colour icon with a picture (not the system's own icon). */
+    static boolean anyColorPicture(String pkg) {
+        java.util.Map<String, ColorIcon> m = colors;
+        if (m.isEmpty() || pkg == null) return false;
+        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
+            String k = e.getKey();
+            if (e.getValue().file != null && (k.equals(pkg) || k.startsWith(pkg + "/"))) return true;
+        }
+        return false;
+    }
+
+    /**
      * Decoded colour icons by id (content hashes, valid across config changes), up to 8 MB; a missing file is
      * remembered until the next config change, so it isn't asked for (and logged) at every icon build.
      */
@@ -358,13 +378,50 @@ final class LiveConfig {
      * for an app whose colour icon has a picture for it.
      */
     static String appPart(String pkg) {
-        String part = stamps.appPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg);
+        String part = stamps.appPart(pkg) + sourcesPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg);
         return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
     }
 
     /** App [pkg]'s whole icon state. */
     static String forPackage(String pkg) {
         return stamps.global + appPart(pkg);
+    }
+
+    /** The launcher's package manager, for the apps rules take glyphs from (watchDate sets it). */
+    private static volatile android.content.pm.PackageManager packages;
+    /** Those apps' last update times by package (-1: not installed); cleared when a package changes. */
+    static final java.util.concurrent.ConcurrentHashMap<String, Long> sourceVersions = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The versions of the apps app [pkg]'s rules take its glyph from (pkg: rules), so its icon is drawn again when one
+     * of them is updated; "" when none.
+     */
+    private static String sourcesPart(String pkg) {
+        Rules r = rules;
+        android.content.pm.PackageManager pm = packages;
+        if (pkg == null || pm == null || r.rules.isEmpty()) return "";
+        StringBuilder b = null;
+        for (java.util.Map.Entry<String, Rules.Rule> e : r.rules.entrySet()) {
+            Rules.Rule rule = e.getValue();
+            String key = e.getKey();
+            if (rule.kind != Rules.Kind.PKG || rule.pkg == null || !(key.equals(pkg) || key.startsWith(pkg + "/"))) continue;
+            long v = sourceVersions.computeIfAbsent(rule.pkg, source -> {
+                try {
+                    return pm.getPackageInfo(source, 0).lastUpdateTime;
+                } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException x) {
+                    return -1L;
+                }
+            });
+            if (b == null) b = new StringBuilder();
+            b.append("-s").append(Long.toHexString(v));
+        }
+        return b == null ? "" : b.toString();
+    }
+
+    /** Whether a rule takes a glyph from package [source]. */
+    static boolean isSource(String source) {
+        for (Rules.Rule rule : rules.rules.values()) if (rule.kind == Rules.Kind.PKG && source.equals(rule.pkg)) return true;
+        return false;
     }
 
     private static volatile boolean dateWatched;
@@ -374,7 +431,10 @@ final class LiveConfig {
      * with the date (only those apps' icons are drawn again: their state has the day in it).
      */
     static void watchDate(Context ctx) {
-        if (ctx != null) Resolver.usePackageManager(ctx.getPackageManager());
+        if (ctx != null) {
+            Resolver.usePackageManager(ctx.getPackageManager());
+            packages = ctx.getPackageManager();
+        }
         PackLayer.attach(ctx, null);
         if (dateWatched || ctx == null) return;
         dateWatched = true;
@@ -394,6 +454,31 @@ final class LiveConfig {
             else app.registerReceiver(r, f);
         } catch (Throwable t) {
             ModuleMain.log("date changes not watched: " + t);
+        }
+        // An app a rule takes a glyph from is updated or removed: the apps using it are drawn again.
+        try {
+            android.content.IntentFilter f = new android.content.IntentFilter();
+            f.addAction(android.content.Intent.ACTION_PACKAGE_ADDED);
+            f.addAction(android.content.Intent.ACTION_PACKAGE_REPLACED);
+            f.addAction(android.content.Intent.ACTION_PACKAGE_REMOVED);
+            f.addDataScheme("package");
+            android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(Context c, android.content.Intent i) {
+                    String changed = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
+                    if (changed == null) return;
+                    sourceVersions.remove(changed);
+                    if (!isSource(changed)) return;
+                    // (Its glyph, kept by source, is read again.)
+                    Resolver.clearCache();
+                    refreshSoon();
+                }
+            };
+            Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+            if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
+            else app.registerReceiver(r, f);
+        } catch (Throwable t) {
+            ModuleMain.log("package changes not watched: " + t);
         }
         // Dark mode, for colour icons with a picture for it: a change draws those apps' icons again.
         try {
@@ -466,6 +551,10 @@ final class LiveConfig {
     private static void refreshLauncher() {
         if (Launcher3Hooks.active()) {
             Launcher3Hooks.refresh();
+            return;
+        }
+        if (PackLaunchers.active()) {
+            PackLaunchers.refresh();
             return;
         }
         try {

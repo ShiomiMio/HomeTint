@@ -315,8 +315,10 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
     val otherInstalled = remember(resumed) { runCatching { ctx.packageManager.getPackageInfo(Edition.OTHER, 0) }.isSuccess }
     var moving by remember { mutableStateOf(false) }
     // An icon pack drawn by HomeTint on a launcher that reads none (the module's PackLayer), with every feature of the
-    // format: the installed packs, HomeTint's own too.
-    val packRow = Edition.MODULE && remember { moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS }
+    // format: the installed packs, HomeTint's own too. (One UI Home: hooked for icon packs alone, PackLaunchers.)
+    val packRow = Edition.MODULE && remember {
+        moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS || moe.shiomi.hometint.app.Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER
+    }
     val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow) {
         if (packRow) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
     }

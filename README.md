@@ -33,8 +33,9 @@ else.
 - **Any icon pack in the system launcher** (LSPosed edition): Settings › Launcher icon pack applies an installed
   icon pack in Pixel Launcher and AOSP Launcher3 with all of its format: calendars showing today's date, clocks whose
   hands turn, icons for the default browser, phone and other apps the pack names by role, and its back plate, mask
-  and scale for apps it has no icon for. On ColorOS / OxygenOS, whose launcher applies the pack itself, HomeTint adds
-  the calendars, turning clocks and role icons that launcher leaves out.
+  and scale for apps it has no icon for. One UI Home shows the pack chosen there too, its clocks as drawn. On
+  ColorOS / OxygenOS and vivo's launcher, which apply the pack themselves, HomeTint adds the calendars and role icons
+  they leave out, and on ColorOS / OxygenOS clocks whose hands turn.
 - **Stay up to date**: a new version of a library updates the installed one in place, and icon packs rebuild when your
   icons or apps change.
 - **Every app covered**: apps without a themed icon get one from a library, from the system's redrawn icons or

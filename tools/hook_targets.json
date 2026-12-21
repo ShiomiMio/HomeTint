@@ -19,6 +19,16 @@
       "packages": ["com.google.android.apps.nexuslauncher", "com.android.launcher3"],
       "aliases": ["launcher3"],
       "code": "Launcher3Hooks.install"
+    },
+    "oneui": {
+      "packages": ["com.sec.android.app.launcher"],
+      "aliases": ["samsung", "honeyspace"],
+      "code": "PackLaunchers.install (icon packs only)"
+    },
+    "vivo": {
+      "packages": ["com.bbk.launcher2"],
+      "aliases": ["originos"],
+      "code": "PackLaunchers.install (icon packs only)"
     }
   },
   "targets": [
@@ -510,6 +520,42 @@
     {
       "id": "BaseIconFactory.iconBitmapSize", "launchers": ["pixel"], "kind": "field", "type": "int", "source": "Launcher3Hooks.hookNoWrap",
       "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "iconBitmapSize"}, {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "mIconBitmapSize"}]
+    },
+    {
+      "id": "LauncherActivityInfoWrapper.semGetBadgedIconForIconTray", "launchers": ["oneui"], "kind": "hook", "required": true, "abstract": "throws",
+      "source": "PackLaunchers.install", "note": "where One UI Home asks for an app's icon",
+      "candidates": [{"class": "com.honeyspace.common.wrapper.LauncherActivityInfoWrapper", "name": "semGetBadgedIconForIconTray", "params": ["android.content.pm.LauncherActivityInfo", "int"]}]
+    },
+    {
+      "id": "SingletonEntryPoint.getHoneySystemSource", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "PackLaunchers.refresh",
+      "note": "with the two below, how a change reloads One UI's icons; without them the pack applies after the launcher restarts",
+      "candidates": [{"class": "com.honeyspace.common.di.SingletonEntryPoint", "name": "getHoneySystemSource", "params": []}]
+    },
+    {
+      "id": "HoneySystemSource.getIconSource", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "PackLaunchers.refresh",
+      "candidates": [{"class": "com.honeyspace.sdk.HoneySystemSource", "name": "getIconSource", "params": []}]
+    },
+    {
+      "id": "IconSource.reload", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "PackLaunchers.refresh",
+      "candidates": [{"class": "com.honeyspace.sdk.source.IconSource", "name": "reload", "params": ["java.lang.String"]}]
+    },
+    {
+      "id": "Application.generatedComponent", "launchers": ["oneui"], "kind": "call", "source": "PackLaunchers.refresh",
+      "note": "Hilt's application component (the launcher's Application subclass)",
+      "candidates": [{"class": "com.sec.android.app.launcher.LauncherApplication", "name": "generatedComponent", "params": []}]
+    },
+    {
+      "id": "IconManager.getInstance", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.refresh",
+      "note": "with updateIconDrawable, how a change redraws the apps the pack adds icons for; without them after the launcher restarts",
+      "candidates": [{"class": "com.bbk.launcher2.data.iconcache.IconManager", "name": "getInstance", "params": []}]
+    },
+    {
+      "id": "IconManager.updateIconDrawable", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.refresh",
+      "candidates": [{"class": "com.bbk.launcher2.data.iconcache.IconManager", "name": "updateIconDrawable", "params": ["android.content.pm.LauncherActivityInfo"]}]
+    },
+    {
+      "id": "LauncherActivityInfo.getIcon", "launchers": ["vivo"], "framework": true, "kind": "hook",
+      "what": "LauncherActivityInfo.getIcon(int) (PackLaunchers, vivo)"
     },
     {
       "id": "AdaptiveIconDrawable.getMonochrome", "launchers": ["pixel"], "framework": true, "kind": "hook",

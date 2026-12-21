@@ -258,7 +258,7 @@ final class Launcher3Hooks {
      * of the format, as PackLayer.full draws it. A colour icon from a library comes first (decorate).
      */
     private static Drawable withPack(Context ctx, ActivityInfo ai, Drawable d) {
-        if (ctx == null || LiveConfig.colorFor(ai.packageName, ai.name) != null) return d;
+        if (ctx == null || LiveConfig.colorSet(ai.packageName, ai.name)) return d;
         PackSource p = PackLayer.active(ctx);
         if (p == null) return d;
         Drawable packed = PackLayer.full(ctx, p, new ComponentName(ai.packageName, ai.name), d);
@@ -267,7 +267,7 @@ final class Launcher3Hooks {
 
     /**
      * [d] (the launcher's icon for [ai]) with HomeTint's glyph as its monochrome layer, or HomeTint's colour icon in
-     * its place; [d] itself when HomeTint has nothing for it or it is a live icon (clock, calendar).
+     * its place; [d] itself when HomeTint has nothing for it.
      */
     static Drawable decorate(Context ctx, ActivityInfo ai, Drawable d) {
         if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || PackLayer.drawnAsIs(d)) return d;
@@ -277,20 +277,21 @@ final class Launcher3Hooks {
         // (Decoded for 64 dp, above any launcher icon's size: the drawable is drawn at the launcher's icon size later.)
         Bitmap colorBitmap = color == null ? null
                 : color.bitmap(Math.round(64 * ctx.getResources().getDisplayMetrics().density));
-        if (!plain && colorBitmap == null) return d;
+        // (A live icon other than an adaptive one has no monochrome layer to give a glyph to.)
+        if (!plain && colorBitmap == null && !(d instanceof AdaptiveIconDrawable)) return d;
         Rules rules = LiveConfig.rules();
-        // The app's own monochrome layer comes first and it has one (and no rule says otherwise): that is what the
-        // launcher uses anyway, so nothing is resolved (the result would be left unused, below).
+        // The app's own monochrome layer comes first and it has one, at its own size (no rule, icon size 100 %): that
+        // is what the launcher uses anyway, so nothing is resolved (the result would be left unused, below).
         if (colorBitmap == null && d instanceof AdaptiveIconDrawable && !rules.chain.isEmpty()
                 && rules.chain.get(0) == Rules.Stage.NATIVE && rules.find(ai.packageName, ai.name) == null
-                && ((AdaptiveIconDrawable) d).getMonochrome() != null) return d;
+                && rules.scale == 1f && ((AdaptiveIconDrawable) d).getMonochrome() != null) return d;
         LiveConfig.beginIcon();
         // The icon the launcher just loaded serves as the app's icon (a copy: stages set bounds on it).
         Drawable.ConstantState state = d.getConstantState();
         Drawable raw = state != null ? state.newDrawable(ctx.getResources()) : null;
         Resolver.Result r = Resolver.resolve(ctx, new ComponentName(ai.packageName, ai.name), ai, rules, raw, LiveConfig.FILES);
-        // The app's own layer is what the launcher uses anyway.
-        Drawable glyph = r.glyph != null && r.source != Resolver.Source.NATIVE ? r.glyph : null;
+        // The app's own layer is what the launcher uses anyway, unless the icon size changes it.
+        Drawable glyph = r.glyph != null && (r.source != Resolver.Source.NATIVE || r.scale != 1f) ? r.glyph : null;
         if (glyph == null && colorBitmap == null) return d;
         Drawable own = d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
         Drawable mono = glyph != null ? glyph : own;
@@ -305,6 +306,7 @@ final class Launcher3Hooks {
             float inset = color.shaped ? OUTSIDE : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
             return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(fg, inset), mono);
         }
+        // (A live icon, a clock's or a calendar's, too: it keeps turning, with the glyph as its monochrome layer.)
         if (d instanceof AdaptiveIconDrawable) {
             glyphs.put(d, mono);
             return d;

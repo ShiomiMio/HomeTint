@@ -21,7 +21,18 @@
 - ColorOS / OxygenOS (LSPosed edition): with an icon pack chosen in the theme store, HomeTint adds what the launcher
   leaves out of the pack: calendars with today's picture, clocks whose hands turn and icons by role. Calendars, clocks
   and role icons from the pack take the place of the launcher's own live calendar and clock. A pack icon's monochrome
-  layer becomes the app's Monet icon glyph when no rule names one. Not yet tested on a ColorOS phone.
+  layer becomes the app's Monet icon glyph after a rule, a library icon, the app's own layer and a system redraw,
+  before a generated glyph. Not yet tested on a ColorOS phone.
+- One UI Home and vivo's launcher (LSPosed edition; add the launcher to the module's scope in LSPosed): One UI Home
+  shows the icon pack chosen in Settings › Launcher icon pack, with calendars showing today's picture, role icons and
+  the pack's back plate, mask and scale; clocks show as the pack draws them. On vivo's launcher, which applies the pack
+  chosen in its own settings, HomeTint adds today's calendars and role icons. Colour icons from libraries show on both.
+  Not yet tested on a Samsung or vivo phone.
+- Fixed (LSPosed edition): on Pixel Launcher and AOSP Launcher3 the icon size set for every icon or for one app now
+  applies to an app's own monochrome layer, and a rule or library Monet icon for a clock or calendar with a live icon
+  applies while it keeps moving. A colour icon set to System icon keeps icon packs off the app. On ColorOS / OxygenOS the
+  launcher's own live clock and calendar no longer draw over a colour icon from a library. A size-only rule no longer
+  changes which glyph an app gets. Apps whose rule takes another app's glyph are drawn again when that app is updated.
 - Conversions keep everything: a Huawei/Honor theme made of a library also carries the library, so converting it
   back gives the same library (as icon packs already did). Settings › Conversion › Only what takes effect leaves
   the library out of both. Other systems' themes keep their live icons: a HyperOS theme's clocks (every layer, a

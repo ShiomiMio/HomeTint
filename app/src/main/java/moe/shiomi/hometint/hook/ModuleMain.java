@@ -41,7 +41,7 @@ public final class ModuleMain extends XposedModule {
     @Override
     public void onPackageReady(@NonNull PackageReadyParam param) {
         String pkg = param.getPackageName();
-        if (!Keys.LAUNCHERS.contains(pkg) || !param.isFirstPackage()) return;
+        if (!(Keys.LAUNCHERS.contains(pkg) || Keys.PACK_LAUNCHERS.contains(pkg)) || !param.isFirstPackage()) return;
         if (process != null && !process.equals(pkg)) return;
         launcher = pkg;
         long t0 = SystemClock.elapsedRealtimeNanos();
@@ -56,7 +56,7 @@ public final class ModuleMain extends XposedModule {
         startupMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000f;
     }
 
-    /** The launcher package this process runs (one of Keys.LAUNCHERS). */
+    /** The launcher package this process runs (one of Keys.LAUNCHERS or Keys.PACK_LAUNCHERS). */
     static volatile String launcher = Keys.LAUNCHER;
 
     /** OplusLauncher (ColorOS): the full hooks; any other launcher is Launcher3-based. */
@@ -96,6 +96,7 @@ public final class ModuleMain extends XposedModule {
                 Hooks.install(this, launcherCl);
                 MonoLayer.warmUp();
             }
+            else if (Keys.PACK_LAUNCHERS.contains(launcher)) PackLaunchers.install(this, launcherCl);
             else Launcher3Hooks.install(this, launcherCl);
             installed = true;
             installError = null;

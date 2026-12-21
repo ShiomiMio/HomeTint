@@ -72,8 +72,14 @@ final class ColorLayer {
         }
     }
 
-    /** [info] with [icon] as its picture: itself, or a rebuilt copy where the field can't be written (null: neither). */
+    /**
+     * [info] with [icon] as its picture: itself, or a rebuilt copy where the field can't be written (null: neither). A
+     * live entry (ColorOS' clock: ClockBitmapInfo draws its own face and hands, not the picture) always becomes a plain
+     * copy, so the picture shows.
+     */
     static Object withIcon(Object info, Bitmap icon) throws Exception {
+        Class<?> base = baseClass(info.getClass());
+        if (base != null && base != info.getClass()) return copyWith(info, icon);
         return Ref.set(info, "icon", icon) ? info : copyWith(info, icon);
     }
 

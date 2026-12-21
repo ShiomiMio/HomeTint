@@ -86,16 +86,23 @@ final class MonoLayer {
             long tr = System.nanoTime();
             LiveConfig.beginIcon();
             IconRender.clearDegraded();
-            // The icon pack in use draws this app with a monochrome layer: that is its Monet glyph, unless a rule says
-            // (at the icon size set for every icon, as a glyph found by the rules).
+            // The app's rule, then its library icon, own layer or system redraw; then the monochrome layer of the icon
+            // pack in use (at the icon size set for every icon and for the app), before a generated glyph.
             android.content.ComponentName cn = lai.getComponentName();
-            android.graphics.drawable.Drawable packMono = rules.find(cn.getPackageName(), cn.getClassName()) == null
-                    ? PackLayer.mono(ctx, cn) : null;
-            if (packMono != null) packMono = Resolver.scaled(packMono, rules.scale);
-            Resolver.Result r = packMono != null ? null : Resolver.resolve(ctx, cn, lai.getActivityInfo(), rules, LiveConfig.FILES);
+            Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), rules, LiveConfig.FILES);
+            android.graphics.drawable.Drawable g = r.glyph;
+            boolean pack = false;
+            // (A rule that only sizes the icon, AUTO, takes the order as an app without one.)
+            boolean auto = r.rule == null || r.rule.kind == Rules.Kind.AUTO;
+            if (auto && (g == null || r.source == Resolver.Source.GENERATED)) {
+                android.graphics.drawable.Drawable packMono = PackLayer.mono(ctx, cn);
+                if (packMono != null) {
+                    g = Resolver.scaled(packMono, r.scale);
+                    pack = true;
+                }
+            }
             resolveNanos.addAndGet(System.nanoTime() - tr);
-            if (rules.debug) ModuleMain.debug(cn.flattenToShortString() + " -> " + (r == null ? "icon pack" : r.source));
-            android.graphics.drawable.Drawable g = r == null ? packMono : r.glyph;
+            if (rules.debug) ModuleMain.debug(cn.flattenToShortString() + " -> " + (pack ? "icon pack" : r.source));
             if (g == null) return false;
             long tg = System.nanoTime();
             Bitmap glyph = IconRender.renderAlpha(ctx, g, size);

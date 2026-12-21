@@ -61,6 +61,9 @@ final class PackLayer {
         if (cl != null) launcherCl = cl;
     }
 
+    /** Whether this launcher turns a Launcher3 clock's hands (One UI's and vivo's don't: the pack's clock as drawn). */
+    static volatile boolean liveClocks = true;
+
     static boolean drawnAsIs(Drawable d) {
         return d != null && asIs.contains(d);
     }
@@ -121,18 +124,20 @@ final class PackLayer {
     // --------------------------------------------------------------------------------------------- icon state part
 
     /**
-     * What app [pkg]'s icon state adds for the pack: the pack and its version for an app whose icon it gives here,
-     * the day for a calendar, dark mode (packs may have pictures for it); "" without a pack.
+     * What app [pkg]'s icon state adds for the pack: the pack and its version (its monochrome layers may be the app's
+     * Monet glyph, MonoLayer), and for an app whose icon it gives here the day for a calendar and dark mode (packs may
+     * have pictures for it); "" without a pack.
      */
     static String statePart(String pkg) {
         Context ctx = context;
         if (pkg == null || ctx == null) return "";
         PackSource p = active(ctx);
         if (p == null) return "";
+        String s = "-p" + Integer.toHexString(p.stamp.hashCode());
         boolean calendar = p.hasCalendar(pkg);
         boolean ours = !systemReadsPacks() || calendar || p.hasClock(pkg) || p.keywordFor(ctx, pkg) != null;
-        if (!ours) return "";
-        String s = "-p" + Integer.toHexString(p.stamp.hashCode()) + (LiveConfig.night ? "N" : "L");
+        if (!ours) return s;
+        s += LiveConfig.night ? "N" : "L";
         return calendar ? s + "d" + Resolver.day() : s;
     }
 
@@ -169,7 +174,7 @@ final class PackLayer {
     static Drawable extras(Context ctx, PackSource p, ComponentName cn) {
         int density = density(ctx);
         String item = p.itemFor(cn);
-        PackSource.Clock k = item == null ? null : p.clocks.get(item);
+        PackSource.Clock k = item == null || !liveClocks ? null : p.clocks.get(item);
         if (k != null) {
             Drawable clock = clock(p, item, k, density);
             if (clock != null) return clock;
@@ -377,6 +382,11 @@ final class PackLayer {
 
     /** Largest enlargement of a clock face (a face a third of the icon is left as it is: drawn so on purpose). */
     private static final float MAX_FILL = 1.5f;
+    /**
+     * How far the face's opaque part is taken past the icon's edge, so the launcher's shape cuts it all round (its
+     * soft rim and the shape's anti-aliased edge otherwise leave flat sides inside a round shape).
+     */
+    private static final float FILL_OVERSHOOT = 1.04f;
 
     /**
      * Clock [a] with its face filling the icon, as Launcher3 fills the icon with any other picture before cutting it to
@@ -412,7 +422,8 @@ final class PackLayer {
             face.getPixels(px, 0, size, 0, 0, size, size);
             int left = hi, top = hi, right = lo - 1, bottom = lo - 1;
             for (int y = lo; y < hi; y++) for (int x = lo; x < hi; x++) {
-                if ((px[y * size + x] >>> 24) < 16) continue;
+                // (The opaque face: its soft rim is not what fills the shape.)
+                if ((px[y * size + x] >>> 24) < 250) continue;
                 if (x < left) left = x;
                 if (x > right) right = x;
                 if (y < top) top = y;
@@ -421,8 +432,10 @@ final class PackLayer {
             if (right < left || bottom < top) return a;
             float mid = size / 2f;
             float reach = Math.max(Math.max(mid - left, right + 1 - mid), Math.max(mid - top, bottom + 1 - mid));
-            float scale = (shown / 2) / reach;
-            if (scale < 1.02f || scale > MAX_FILL) return a;
+            // (A face already filling the icon is a full-bleed one: left as it is.)
+            float fill = (shown / 2) / reach;
+            float scale = fill * FILL_OVERSHOOT;
+            if (fill < 1.005f || scale > MAX_FILL) return a;
             float grow = (1 - scale) / 2;
             Drawable[] layers = new Drawable[fg.getNumberOfLayers()];
             for (int i = 0; i < layers.length; i++) {
