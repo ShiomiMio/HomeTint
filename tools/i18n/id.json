@@ -392,6 +392,7 @@
   "system_icons_summary_hyperos": "Berlaku untuk layar utama, Setelan, dan layar lain sebagai ikon tema.",
   "system_icons_no_scope": "Pilih “System Framework” di cakupan LSPosed, lalu mulai ulang ponsel.",
   "system_icons_replaced": "Ikon tema lain telah diterapkan. Nonaktifkan lalu aktifkan lagi untuk memakai ikon HomeTint.",
+  "experimental": "Eksperimental",
   "color_icon_system": "Ikon sistem",
   "color_from": "Dari “%1$s”",
   "preview_no_mono": "Tanpa ikon Monet",

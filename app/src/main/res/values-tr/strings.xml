@@ -374,6 +374,7 @@
     <string name="system_icons_summary_hyperos">Tema simgeleri olarak ana ekran, Ayarlar ve diğer ekranlar için geçerlidir.</string>
     <string name="system_icons_no_scope">LSPosed kapsamında “System Framework” öğesini seçin, ardından telefonu yeniden başlatın.</string>
     <string name="system_icons_replaced">Başka bir temanın simgeleri uygulandı. HomeTint simgelerini kullanmak için bunu kapatıp yeniden açın.</string>
+    <string name="experimental">Deneysel</string>
     <string name="color_icon_system">Sistem simgesi</string>
     <string name="color_from">Kaynak: %1$s</string>
     <string name="preview_no_mono">Monet simgesi yok</string>

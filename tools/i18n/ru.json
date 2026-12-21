@@ -392,6 +392,7 @@
   "system_icons_summary_hyperos": "Действует на главном экране, в «Настройках» и на других экранах как значки темы.",
   "system_icons_no_scope": "Выберите «System Framework» в области действия LSPosed и перезагрузите телефон.",
   "system_icons_replaced": "Применены значки другой темы. Выключите и снова включите этот параметр, чтобы вернуть значки HomeTint.",
+  "experimental": "Экспериментально",
   "color_icon_system": "Системный значок",
   "color_from": "Из «%1$s»",
   "preview_no_mono": "Без значка Monet",

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- HyperOS (LSPosed edition, root): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons
+- HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons
   in the phone's current mode, else colour icons from libraries) into the applied theme, for the home screen, Settings
   and every other app. The rest of the theme is kept, and turning the switch off puts the previous icons back. The
   module needs the System Framework in its LSPosed scope (asked for when the switch is turned on; then restart the

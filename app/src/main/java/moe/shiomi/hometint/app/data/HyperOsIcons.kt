@@ -90,7 +90,8 @@ object HyperOsIcons {
     private val PKG = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
     private val CLASS = Regex("^[A-Za-z0-9_.$]+$")
     private val SHA = Regex("^[0-9a-f]{64}$")
-    private val PATH = Regex("^/[A-Za-z0-9/._-]+$")
+    /** A path safe inside single quotes in a script (an app's code lives in "/data/app/~~<base64>==/…"). */
+    private val PATH = Regex("^/[A-Za-z0-9/._~=-]+$")
 
     enum class Problem { NO_ROOT, NO_SCOPE, THEME, FAILED }
 
@@ -237,7 +238,9 @@ object HyperOsIcons {
             $$"""
             [ -d $$THEME ] || { echo "dir=0"; exit 0; }
             echo "dir=1"
-            [ -f $$ICONS ] && echo "cur=$(sha256sum $$ICONS | cut -d' ' -f1)"
+            cur=-
+            [ -f $$ICONS ] && cur=$(sha256sum $$ICONS | cut -d' ' -f1) && echo "cur=$cur"
+            $$FINISH_RECORD
             [ -f $$STATE/icons.sha256 ] && echo "mine=$(cat $$STATE/icons.sha256)"
             true
             """.trimIndent(),
@@ -407,7 +410,9 @@ object HyperOsIcons {
         // (An empty root written as one tag: opened, so settings can go in.)
         var out = config.replace(Regex("<IconTransform(\\s[^>]*)?/>")) { "<IconTransform${it.groupValues[1]}>\n</IconTransform>" }
         for (name in STATIC_ONLY) {
-            val tag = Regex("<Config\\s+name\\s*=\\s*\"$name\"[^>]*?/?>")
+            // (IconCustomizer.loadIconConfig reads each Config's name, any case, in either quotes; written as one tag
+            // or as a pair. A later one of the same name wins, so one added at the end does too.)
+            val tag = Regex("<Config\\s+name\\s*=\\s*([\"'])$name\\1[^>]*?(/>|>\\s*</Config\\s*>)", RegexOption.IGNORE_CASE)
             val line = "<Config name=\"$name\" value=\"false\" />"
             out = if (tag.containsMatchIn(out)) tag.replace(out, Regex.escapeReplacement(line))
             else out.replaceFirst("</IconTransform>", "    $line\n</IconTransform>")
@@ -434,6 +439,9 @@ object HyperOsIcons {
         return (PRELUDE + body).replace("@APK@", apk)
     }
 
+    /** An install stopped between putting the icons in place and recording them: the record finished ($cur known). */
+    private const val FINISH_RECORD = $$"""p="$$STATE/icons.sha256.new"; [ -f "$p" ] && [ "$cur" = "$(cat "$p")" ] && mv -f "$p" "$$STATE/icons.sha256" || true"""
+
     private val PRELUDE = $$"""
         set -e
         T=$$THEME
@@ -442,6 +450,7 @@ object HyperOsIcons {
         [ -d "$T" ]
         cur=-
         [ -f "$I" ] && cur=$(sha256sum "$I" | cut -d' ' -f1)
+        $$FINISH_RECORD
         mine=-
         [ -f "$S/icons.sha256" ] && mine=$(cat "$S/icons.sha256")
         label() { stat -c %C "$1" 2>/dev/null || ls -Zd "$1" | cut -d' ' -f1; }
@@ -500,8 +509,11 @@ object HyperOsIcons {
         [ -s "$n" ]
         attrs "$n" 644
         sha256sum "$n" | cut -d' ' -f1 > "$S/icons.sha256.new"
-        mv -f "$S/icons.sha256.new" "$S/icons.sha256"
+        chmod 644 "$S/icons.sha256.new"
+        # (The icons first, then their record: a run stopped in between is finished by the next one, which finds the
+        # pending record matching the icons in place; see PRELUDE and state().)
         mv -f "$n" "$I"
+        mv -f "$S/icons.sha256.new" "$S/icons.sha256"
         settings put global is_default_icon 1 >/dev/null 2>&1 || true
         echo installed
         refresh

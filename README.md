@@ -102,7 +102,7 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 - **ColorOS and OxygenOS** (LSPosed edition): Monet icons on the home screen, in home-screen folders and in the dock
   only; the drawer, search and recents keep the ART+ icons. App open and close animations use the themed icon too.
   Optionally, colour icons in Settings, the share sheet and other system screens.
-- **HyperOS** (LSPosed edition, root): "Use colour icons in system screens" writes HomeTint's icons into the applied
+- **HyperOS** (LSPosed edition, root; experimental): "Use colour icons in system screens" writes HomeTint's icons into the applied
   theme, for the home screen, Settings and every other app; the rest of the theme stays, and turning it off puts the
   previous icons back. The module's System Framework scope keeps HyperOS from putting the default icons back. The
   theme's live clock, calendar and weather icons become static. Not yet tested on a Xiaomi phone.

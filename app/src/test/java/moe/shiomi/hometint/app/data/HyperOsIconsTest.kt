@@ -106,6 +106,17 @@ class HyperOsIconsTest {
     }
 
     @Test
+    fun staticOnlyReplacesPairedAndOtherCaseConfigs() {
+        val config = "<IconTransform>\n<config NAME='usedynamicicon' value='true'></config>\n" +
+            "<Config name=\"SupportLayerIcon\" value=\"true\"></Config>\n</IconTransform>\n"
+        val out = HyperOsIcons.staticOnly(config)
+        assertFalse(out.contains("</config>", ignoreCase = true))
+        assertFalse(out.contains("true"))
+        assertEquals(2, Regex("<Config ").findAll(out).count())
+        javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(out.byteInputStream())
+    }
+
+    @Test
     fun markMatchesThemeGuard() {
         val guard = File("src/main/java/moe/shiomi/hometint/hook/ThemeGuard.java").readText()
         assertTrue(guard.contains("MARK = \"${HyperOsIcons.MARK}\""))

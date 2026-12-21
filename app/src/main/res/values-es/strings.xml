@@ -374,6 +374,7 @@
     <string name="system_icons_summary_hyperos">Se aplica como iconos del tema a la pantalla de inicio, Ajustes y otras pantallas.</string>
     <string name="system_icons_no_scope">Selecciona “System Framework” en el ámbito de LSPosed y reinicia el teléfono.</string>
     <string name="system_icons_replaced">Se aplicaron los iconos de otro tema. Desactiva y vuelve a activar esta opción para usar los de HomeTint.</string>
+    <string name="experimental">Experimental</string>
     <string name="color_icon_system">Icono del sistema</string>
     <string name="color_from">De %1$s</string>
     <string name="preview_no_mono">Sin icono Monet</string>

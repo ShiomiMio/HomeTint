@@ -392,6 +392,7 @@
   "system_icons_summary_hyperos": "Áp dụng cho màn hình chính, Cài đặt và các màn hình khác dưới dạng biểu tượng của chủ đề.",
   "system_icons_no_scope": "Hãy chọn “System Framework” trong phạm vi LSPosed rồi khởi động lại điện thoại.",
   "system_icons_replaced": "Biểu tượng của chủ đề khác đã được áp dụng. Tắt rồi bật lại để dùng biểu tượng của HomeTint.",
+  "experimental": "Thử nghiệm",
   "color_icon_system": "Biểu tượng hệ thống",
   "color_from": "Từ %1$s",
   "preview_no_mono": "Không có biểu tượng Monet",

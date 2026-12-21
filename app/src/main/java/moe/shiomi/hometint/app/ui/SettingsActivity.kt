@@ -385,6 +385,8 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     colors = segmentedColors(),
                     modifier = Modifier.switchRow(c.systemIcons),
                     leadingContent = { IconRes(R.drawable.ic_apps) },
+                    // (HyperOS: not yet tried on a Xiaomi phone.)
+                    overlineContent = if (hyperOs) ({ Text(stringResource(R.string.experimental)) }) else null,
                     supportingContent = {
                         Text(stringResource(problem ?: if (hyperOs) R.string.system_icons_summary_hyperos else R.string.system_icons_summary))
                     },

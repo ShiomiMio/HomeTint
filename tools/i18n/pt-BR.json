@@ -392,6 +392,7 @@
   "system_icons_summary_hyperos": "Vale para a tela inicial, Configurações e outras telas, como ícones do tema.",
   "system_icons_no_scope": "Selecione “System Framework” no escopo do LSPosed e reinicie o telefone.",
   "system_icons_replaced": "Os ícones de outro tema foram aplicados. Desative e ative de novo para usar os do HomeTint.",
+  "experimental": "Experimental",
   "color_icon_system": "Ícone do sistema",
   "color_from": "De %1$s",
   "preview_no_mono": "Sem ícone Monet",

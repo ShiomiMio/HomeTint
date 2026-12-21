@@ -27,8 +27,8 @@ public final class ThemeRefresh {
     public static void main(@NonNull String[] args) throws Exception {
         Class<?> customizer = Class.forName("miui.content.res.IconCustomizer");
         customizer.getMethod("clearCustomizedIcons", String.class).invoke(null, (Object) null);
-        // (The icons read again: ThemeResourcesSystem holds them; older versions answer through ThemeResources.)
-        for (String name : new String[]{"miui.content.res.ThemeResourcesSystem", "miui.content.res.ThemeResources"}) {
+        // (The icons read again: ThemeResources.getSystem() hands out the ThemeResourcesSystem that holds them.)
+        for (String name : new String[]{"miui.content.res.ThemeResources", "miui.content.res.ThemeResourcesSystem"}) {
             try {
                 Object system = Class.forName(name).getMethod("getSystem").invoke(null);
                 if (system == null) continue;

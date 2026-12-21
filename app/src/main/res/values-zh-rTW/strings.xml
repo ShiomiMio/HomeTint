@@ -374,6 +374,7 @@
     <string name="system_icons_summary_hyperos">以主題圖示的形式套用至桌面、設定等介面。</string>
     <string name="system_icons_no_scope">請在 LSPosed 範圍中勾選「系統框架」，然後重新啟動手機。</string>
     <string name="system_icons_replaced">已套用其他主題的圖示。關閉後再開啟即可改用 HomeTint 的圖示。</string>
+    <string name="experimental">實驗性</string>
     <string name="color_icon_system">系統圖示</string>
     <string name="color_from">來自「%1$s」</string>
     <string name="preview_no_mono">無 Monet 圖示</string>

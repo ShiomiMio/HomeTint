@@ -392,6 +392,7 @@
   "system_icons_summary_hyperos": "以主题图标的形式应用于桌面、设置等界面。",
   "system_icons_no_scope": "请在 LSPosed 作用域中勾选“系统框架”，然后重启手机。",
   "system_icons_replaced": "已应用其他主题的图标。关闭后再开启即可改用 HomeTint 的图标。",
+  "experimental": "实验性",
   "color_icon_system": "系统图标",
   "color_from": "来自“%1$s”",
   "preview_no_mono": "无莫奈图标",
