@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- HyperOS (LSPosed edition, root): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons
+  in the phone's current mode, else colour icons from libraries) into the applied theme, for the home screen, Settings
+  and every other app. The rest of the theme is kept, and turning the switch off puts the previous icons back. The
+  module needs the System Framework in its LSPosed scope (asked for when the switch is turned on; then restart the
+  phone): there it keeps HyperOS from putting the default icons back. The theme's live clock, calendar and weather
+  icons become static. The icons follow wallpaper colours, dark mode and newly installed apps. Not yet tested on a
+  Xiaomi phone.
+
 ## 1.1.0-beta.2 (2026-12-21)
 
 - Pictures you add yourself (an app's Monet, monochrome or colour icon, a picture dropped on the app's page, replacing an icon in a library) open a crop page first: drag the square or its corners and sides to choose the part the icon is made from (pinch or the mouse wheel zooms in for small parts), and choose whether the icon keeps only the subject, its background removed (where the square puts it, or centred), or the whole square with its background, filling the icon's shape in up to three flat tones. Placed as framed, the square is the part of the icon no launcher's shape cuts (Android's 66 dp safe zone). The icon it makes is shown below as you go.

@@ -77,6 +77,7 @@ import moe.shiomi.hometint.app.data.Backup
 import moe.shiomi.hometint.app.data.AutoBackup
 import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.HyperOsIcons
 import moe.shiomi.hometint.app.data.SystemIcons
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.format.Safe
@@ -307,6 +308,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
 
     val iconsHeader = stringResource(R.string.section_icons)
     val oplus = remember { moe.shiomi.hometint.app.Launchers.isOplus(ctx) }
+    val hyperOs = HyperOsIcons.supported
     val moduleActive = Edition.moduleActiveState()
     val otherInstalled = remember(resumed) { runCatching { ctx.packageManager.getPackageInfo(Edition.OTHER, 0) }.isSuccess }
     var moving by remember { mutableStateOf(false) }
@@ -330,11 +332,11 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             }
         }
         // Where Monet icons show: HomeTint's home screen only, or wherever the system's themed-icon switch says.
-        // (ColorOS launcher only: others follow the system switch, and system icon files are ColorOS' own.)
+        // (ColorOS launcher only: others follow the system switch. System icons: ColorOS' icon files, HyperOS' theme.)
         // (Where Monet icons show is the module's choice; system icon files need root: neither in the no-root edition.)
         val iconRows = buildList {
             if (oplus && moduleActive) add("scope")
-            if (oplus && Edition.MODULE) add("system")
+            if ((oplus || hyperOs) && Edition.MODULE) add("system")
             add("kind")
         }
         if (iconRows.isNotEmpty()) group(iconsHeader, iconRows.size, key = { iconRows[it] }, id = "scope") { i, shapes ->
@@ -357,23 +359,34 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     c.scope,
                 ) { v -> Store.update { it.copy(scope = v) } }
             } else {
-                // Colour icons outside the launcher (ColorOS' icon files, root): what it does, or why it doesn't.
-                val problem = if (c.systemIcons) SystemIcons.problem else null
+                // Colour icons outside the launcher (ColorOS' icon files, HyperOS' theme; root): what it does, or why
+                // it doesn't. (HyperOS: turning it on asks LSPosed for the system framework, ThemeGuard's scope.)
+                val problem = if (!c.systemIcons) null else if (hyperOs) when (HyperOsIcons.problem) {
+                    null -> null
+                    HyperOsIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
+                    HyperOsIcons.Problem.NO_SCOPE -> R.string.system_icons_no_scope
+                    HyperOsIcons.Problem.THEME -> R.string.system_icons_replaced
+                    HyperOsIcons.Problem.FAILED -> R.string.system_icons_failed
+                } else when (SystemIcons.problem) {
+                    null -> null
+                    SystemIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
+                    SystemIcons.Problem.ART_PLUS_OFF -> R.string.system_icons_art_off
+                    SystemIcons.Problem.THEME -> R.string.system_icons_theme
+                    SystemIcons.Problem.FAILED -> R.string.system_icons_failed
+                }
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
-                    onClick = { Store.update { it.copy(systemIcons = !c.systemIcons) } },
+                    onClick = {
+                        val on = !c.systemIcons
+                        Store.update { it.copy(systemIcons = on) }
+                        if (on && hyperOs && moduleActive) HyperOsIcons.requestScope()
+                    },
                     shapes = shapes,
                     colors = segmentedColors(),
                     modifier = Modifier.switchRow(c.systemIcons),
                     leadingContent = { IconRes(R.drawable.ic_apps) },
                     supportingContent = {
-                        Text(stringResource(when (problem) {
-                            null -> R.string.system_icons_summary
-                            SystemIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
-                            SystemIcons.Problem.ART_PLUS_OFF -> R.string.system_icons_art_off
-                            SystemIcons.Problem.THEME -> R.string.system_icons_theme
-                            SystemIcons.Problem.FAILED -> R.string.system_icons_failed
-                        }))
+                        Text(stringResource(problem ?: if (hyperOs) R.string.system_icons_summary_hyperos else R.string.system_icons_summary))
                     },
                     trailingContent = { SettingSwitch(c.systemIcons) },
                 ) { Text(stringResource(R.string.system_icons)) }

@@ -371,6 +371,9 @@
     <string name="system_icons_art_off">Aktifkan ART+ di setelan ikon sistem terlebih dahulu.</string>
     <string name="system_icons_theme">Tidak tersedia selama tema atau paket ikon pihak ketiga diterapkan.</string>
     <string name="system_icons_failed">Tidak dapat menulis file ikon sistem.</string>
+    <string name="system_icons_summary_hyperos">Berlaku untuk layar utama, Setelan, dan layar lain sebagai ikon tema.</string>
+    <string name="system_icons_no_scope">Pilih “System Framework” di cakupan LSPosed, lalu mulai ulang ponsel.</string>
+    <string name="system_icons_replaced">Ikon tema lain telah diterapkan. Nonaktifkan lalu aktifkan lagi untuk memakai ikon HomeTint.</string>
     <string name="color_icon_system">Ikon sistem</string>
     <string name="color_from">Dari “%1$s”</string>
     <string name="preview_no_mono">Tanpa ikon Monet</string>

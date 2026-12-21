@@ -209,6 +209,10 @@
             android:name=".app.data.PackRefreshJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".app.data.HyperOsIconsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Once a day: community libraries' updates checked, and installed where the user switched that on (JobScheduler only). -->
         <service
             android:name=".app.data.LibraryUpdateJob"

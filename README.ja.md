@@ -35,7 +35,7 @@ HomeTint は、Pixel や AOSP ベースの Android 向けのアイコンテー�
 
 ライブラリは、コミュニティからの入手、インストール済みのテーマアイコンパック（Lawnicons、Arcticons など）からの移行、任意のライブラリ zip や Huawei / Honor のテーマ（.hwt または .hnt。中のアイコンから Monet アイコンを生成可能）のインポート、アイコンパックの変換（個人での使用に限る。インストール済みのものも APK ファイルも可）で用意できます。HomeTint はサードパーティのアイコンを同梱していません。ライブラリは Huawei / Honor のテーマとして、任意の場所に保存するか、テーマアプリが読み込むフォルダにインストールできます。そのフォルダでは、ライブラリより古いテーマを示して更新でき、ほかのテーマのアイコンをライブラリのものに置き換えられます（アイコン以外の内容は変わりません）。アイコンパックの APK ファイルはテーマに、テーマはアイコンパックの APK に、どちらもインストールせずに変換できます。テーマのページは EMUI、HarmonyOS、MagicOS で表示され、ほかの端末では設定でオンにできます（Huawei や Honor の端末では未検証）。
 
-ほかのシステムのテーマも同じように、どの端末でも読み込めます：HyperOS / MIUI（.mtz）、OriginOS（.itz）、ColorOS / OxygenOS（無料テーマ。有料テーマのアイコンは暗号化されています）、One UI のテーマパッケージとアイコンパッケージ。どれもライブラリとしてインポートするか、アイコンパックの APK や Huawei / Honor のテーマに変換できます。「この端末のテーマ」には、選んだフォルダ（システム自身のダウンロードフォルダを最初に開きます）、One UI のテーマ、root がある場合（LSPosed 版）は使用中のテーマとプリインストールのテーマが並びます。HomeTint はこれらのシステムのテーマを書き込みません。各テーマアプリは自社ストアのファイルや署名済みのファイルしか受け付けないため、アイコンを届けるにはアイコンパックを使います。
+ほかのシステムのテーマも同じように、どの端末でも読み込めます：HyperOS / MIUI（.mtz）、OriginOS（.itz）、ColorOS / OxygenOS（無料テーマ。有料テーマのアイコンは暗号化されています）、One UI のテーマパッケージとアイコンパッケージ。どれもライブラリとしてインポートするか、アイコンパックの APK や Huawei / Honor のテーマに変換できます。「この端末のテーマ」には、選んだフォルダ（システム自身のダウンロードフォルダを最初に開きます）、One UI のテーマ、root がある場合（LSPosed 版）は使用中のテーマとプリインストールのテーマが並びます。各テーマアプリは自社ストアのファイルや署名済みのファイルしか受け付けないため、HomeTint はそれらのテーマを作りません。アイコンパックを読み込まない HyperOS のランチャーには、LSPosed 版が使用中のテーマへアイコンを書き込みます（後述）。
 
 自作するときは、アプリが今表示しているアイコンからアプリごとに選ぶか、[アイコンライブラリの作り方](docs/CREATING_LIBRARIES.ja.md)に沿って作ります。[`hometint-libtools`](docs/LIBRARY_TOOLS.ja.md) はライブラリを検査し、できるだけ小さい zip にパックします。
 
@@ -67,6 +67,7 @@ HomeTint は、Pixel や AOSP ベースの Android 向けのアイコンテー�
 
 - **アプリごとの設定**：取得元（アプリ内蔵、システムの再描画、4 つの生成方式、アイコンライブラリ、アイコンパックのアイコン、画像、別のアプリのレイヤー、元のアイコン）とサイズ（30〜150%）を選べます。
 - **ColorOS と OxygenOS**（LSPosed 版）：Monet アイコンはホーム画面、ホーム画面のフォルダ、ドックだけに表示され、アプリドロワー、検索、履歴は ART+ のアイコンのままです。アプリを開く・閉じるアニメーションもテーマアイコンを使います。任意で、設定や共有メニューなどのシステム画面でもカラーアイコンを使えます。
+- **HyperOS**（LSPosed 版、root が必要）：「システム画面でもカラーアイコンを使用」で HomeTint のアイコンを使用中のテーマに書き込み、ホーム画面、設定、ほかのアプリに表示します。テーマのほかの内容はそのままで、オフにすると元のアイコンに戻ります。モジュールの適用範囲の「システムフレームワーク」が、HyperOS がアイコンを既定に戻すのを防ぎます。テーマの動く時計・カレンダー・天気アイコンは静止画になります。Xiaomi の端末では未検証です。
 - **Pixel Launcher と AOSP Launcher3（Android 13–17）**（LSPosed 版）：Monet アイコンをどこに表示するかはシステムのテーマアイコンのスイッチで決まります。変更はランチャーを再起動せずにその場で反映され、ランチャーがクラッシュを繰り返すとモジュールは自動で無効になります。
 - **移行**：Lawnchair（と Neo Launcher）や Kvaesitso でアプリごとに設定したアイコンを HomeTint に移行できます。
 - **アプリ**：Material 3 Expressive で、壁紙の色に合わせて表示されます。タブレットや開いた折りたたみ端末では 2 ペイン表示になり、キーボード、マウス、ドラッグ＆ドロップ、TalkBack に対応しています。すべての設定とカスタムアイコンを 1 つの zip に、手動または変更のたびに自動でバックアップします。
@@ -137,6 +138,7 @@ HomeTint は、次のプロジェクトの成果とドキュメントを参考�
 - [material-color-utilities](https://github.com/material-foundation/material-color-utilities)：Monet アイコンの配色。
 - [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher)、[Nova Launcher](https://novalauncher.com)、[Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Kvaesitso](https://github.com/MM2-0/Kvaesitso)、[CandyBar](https://github.com/zixpo/candybar)：HomeTint がアイコンパックの読み書きで従う慣例。
 - [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) と [Arcticons](https://github.com/Arcticons-Team/Arcticons)：オープンソースのアイコンセット。HomeTint はこれらからアイコンライブラリを作るとき、そのライセンスを表示します。
+- [HyperIconPack](https://github.com/yungui314/HyperIconPack)：HyperOS が適用中のテーマのアイコンを検証・再読み込みする仕組み。HomeTint の HyperOS 対応はこれに沿っています。
 - [Magic Themer](https://github.com/tzii/magic-themer)：Honor MagicOS のテーマに関する調査（ランチャーがアイコンを名前で探す方法、テーマアプリが受け付ける説明ファイル・タイトル・アーカイブ構成）。
 - [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) と [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x)：Huawei と Honor のテーマでシステムアプリのアイコンに使われるファイル名。
 

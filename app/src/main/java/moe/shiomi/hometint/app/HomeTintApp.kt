@@ -21,6 +21,7 @@ class HomeTintApp : Application() {
         Embedding.setUp(this)
         IconPackExport.startAuto(this)
         PackRefreshJob.schedule(this)
+        if (Edition.MODULE) moe.shiomi.hometint.app.data.HyperOsIconsJob.schedule(this)
         LibraryUpdateJob.schedule(this)
         AutoBackup.start(this)
     }

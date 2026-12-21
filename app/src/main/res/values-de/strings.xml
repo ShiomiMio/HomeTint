@@ -371,6 +371,9 @@
     <string name="system_icons_art_off">Aktiviere zuerst ART+ in den Symboleinstellungen des Systems.</string>
     <string name="system_icons_theme">Nicht verfügbar, solange ein Design oder Symbolpaket eines Drittanbieters angewendet ist.</string>
     <string name="system_icons_failed">Systemsymboldateien konnten nicht geschrieben werden.</string>
+    <string name="system_icons_summary_hyperos">Gilt für den Startbildschirm, die Einstellungen und andere Ansichten, als Symbole des Designs.</string>
+    <string name="system_icons_no_scope">Wähle im LSPosed-Geltungsbereich „System Framework“ aus und starte das Telefon neu.</string>
+    <string name="system_icons_replaced">Die Symbole eines anderen Designs wurden angewendet. Schalte dies aus und wieder ein, um die von HomeTint zu verwenden.</string>
     <string name="color_icon_system">Systemsymbol</string>
     <string name="color_from">Aus %1$s</string>
     <string name="preview_no_mono">Ohne Monet-Symbol</string>

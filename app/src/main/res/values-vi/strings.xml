@@ -371,6 +371,9 @@
     <string name="system_icons_art_off">Hãy bật ART+ trong phần cài đặt biểu tượng của hệ thống trước.</string>
     <string name="system_icons_theme">Không dùng được khi đang áp dụng chủ đề hoặc gói biểu tượng của bên thứ ba.</string>
     <string name="system_icons_failed">Không ghi được tệp biểu tượng hệ thống.</string>
+    <string name="system_icons_summary_hyperos">Áp dụng cho màn hình chính, Cài đặt và các màn hình khác dưới dạng biểu tượng của chủ đề.</string>
+    <string name="system_icons_no_scope">Hãy chọn “System Framework” trong phạm vi LSPosed rồi khởi động lại điện thoại.</string>
+    <string name="system_icons_replaced">Biểu tượng của chủ đề khác đã được áp dụng. Tắt rồi bật lại để dùng biểu tượng của HomeTint.</string>
     <string name="color_icon_system">Biểu tượng hệ thống</string>
     <string name="color_from">Từ %1$s</string>
     <string name="preview_no_mono">Không có biểu tượng Monet</string>

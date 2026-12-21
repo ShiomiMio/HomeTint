@@ -55,8 +55,9 @@ Other systems' themes are read the same way, on every phone: HyperOS / MIUI (.mt
 OxygenOS (free themes; a paid theme's icons are encrypted) and One UI's theme and icon packages. Each can be imported
 as a library or converted into an icon pack APK or a Huawei / Honor theme. "Themes on this device" lists the themes in
 folders you choose (the system's own download folder first), One UI's, and with root (LSPosed edition) the theme in
-use and those the system comes with. HomeTint writes no theme of these systems: their theme apps take only their own
-store's or signed files, so an icon pack is the way to bring icons there.
+use and those the system comes with. Their theme apps take only their own store's or signed files, so HomeTint makes
+no theme for them; on HyperOS, whose launcher reads no icon packs, the LSPosed edition writes its icons into the
+applied theme instead (see below).
 
 To make your own, pick icons app by app from the ones your apps show now, or follow
 [Creating icon libraries](docs/CREATING_LIBRARIES.md). [`hometint-libtools`](docs/LIBRARY_TOOLS.md) checks a
@@ -101,6 +102,10 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 - **ColorOS and OxygenOS** (LSPosed edition): Monet icons on the home screen, in home-screen folders and in the dock
   only; the drawer, search and recents keep the ART+ icons. App open and close animations use the themed icon too.
   Optionally, colour icons in Settings, the share sheet and other system screens.
+- **HyperOS** (LSPosed edition, root): "Use colour icons in system screens" writes HomeTint's icons into the applied
+  theme, for the home screen, Settings and every other app; the rest of the theme stays, and turning it off puts the
+  previous icons back. The module's System Framework scope keeps HyperOS from putting the default icons back. The
+  theme's live clock, calendar and weather icons become static. Not yet tested on a Xiaomi phone.
 - **Pixel Launcher and AOSP Launcher3 (Android 13–17)** (LSPosed edition): the system's themed-icon switch decides where
   Monet icons show. Changes apply in place, without restarting the launcher; if the launcher keeps crashing, the module
   turns itself off.
@@ -196,6 +201,7 @@ HomeTint builds on the work and documentation of these projects:
 - [material-color-utilities](https://github.com/material-foundation/material-color-utilities): the colours Monet icons are drawn in.
 - [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher), [Nova Launcher](https://novalauncher.com), [Lawnchair](https://github.com/LawnchairLauncher/lawnchair), [Kvaesitso](https://github.com/MM2-0/Kvaesitso) and [CandyBar](https://github.com/zixpo/candybar): the icon pack conventions HomeTint reads and writes.
 - [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) and [Arcticons](https://github.com/Arcticons-Team/Arcticons): open icon sets whose licences HomeTint shows when it makes a library from them.
+- [HyperIconPack](https://github.com/yungui314/HyperIconPack): how HyperOS checks and reloads the applied theme's icons, which HomeTint's HyperOS support follows.
 - [Magic Themer](https://github.com/tzii/magic-themer): its research on Honor MagicOS themes (how the launcher names icons, the description, titles and archive layout the theme app accepts).
 - [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) and [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x): the names Huawei and Honor themes give system apps' icons.
 

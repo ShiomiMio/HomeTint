@@ -45,3 +45,11 @@ adb shell su -c "grep -h 'moe.shiomi.hometint' /data/adb/lspd/log/modules_*.log 
 - 先导出日志（设置 › 导出日志，或状态卡上的按钮）。
 - `install failed` 后面的异常指明了挂钩；用 `tools/hook_precheck.py` 对照桌面的安装包，确认目标是缺失还是抽象方法。
 - 不要删除 `app_icons.db`；`/data/oplus/uxicons` 只在确认后、先备份再写。
+
+## 4. HyperOS（以主题图标的形式写入系统图标）
+
+1. LSPosed：HomeTint 的作用域包含“系统框架”（打开开关时会申请）；重启后 logcat 有 `theme guard: N check(s) in system_server`，N ≥ 1。
+2. 设置 › 在系统界面使用彩色图标：说明行没有提示问题；`/data/system/theme/icons` 中有 `META-INF/hometint.properties` 和 `res/drawable-xxhdpi/<包名>.png`；桌面和设置显示这些图标。
+3. 等过主题校验（开机 30 分钟后，之后每 8 小时）：图标保持不变。
+4. 更换壁纸、切换深色模式：图标在一分钟内跟着变化。
+5. 关闭开关：恢复原来的图标，`/data/system/theme/.runtime/hometint` 被删除。

@@ -35,7 +35,7 @@ HomeTint 是类原生 Android（Pixel 及其他基于 AOSP 的系统）的图标
 
 图标库可以从社区获取，从已安装的主题图标包（Lawnicons、Arcticons 等）迁移，导入任意图标库 zip 或华为/荣耀主题（.hwt 或 .hnt，可用其中的图标生成莫奈图标），或由图标包转换（限个人使用；已安装的图标包或其 APK 文件均可）。HomeTint 不附带任何第三方图标。图标库也可以保存为华为/荣耀主题，存到任意位置或安装到主题应用读取的文件夹。在该文件夹中，HomeTint 会标出落后于对应图标库的主题并可更新，也可以把其他主题的图标替换为图标库的图标，主题的其余内容不变。图标包的 APK 文件可转换为主题，主题也可转换为图标包 APK，均无需安装。主题页面在 EMUI、HarmonyOS 和 MagicOS 上默认显示，其他系统可在设置中开启（尚未在华为或荣耀手机上测试）。
 
-其他系统的主题也能以同样方式读取，任何手机都可以：HyperOS / MIUI（.mtz）、OriginOS（.itz）、ColorOS / OxygenOS（免费主题；付费主题的图标已加密）以及 One UI 的主题包和图标包。每个主题都可以导入为图标库，或转换为图标包 APK 或华为/荣耀主题。「本机主题」列出你选择的文件夹（优先打开系统自己的下载文件夹）、One UI 中的主题，以及（LSPosed 版，需 root）正在使用的主题和系统内置主题。HomeTint 不会写入这些系统的主题：它们的主题应用只接受自家商店的或签名的文件，要把图标带到这些系统，请使用图标包。
+其他系统的主题也能以同样方式读取，任何手机都可以：HyperOS / MIUI（.mtz）、OriginOS（.itz）、ColorOS / OxygenOS（免费主题；付费主题的图标已加密）以及 One UI 的主题包和图标包。每个主题都可以导入为图标库，或转换为图标包 APK 或华为/荣耀主题。「本机主题」列出你选择的文件夹（优先打开系统自己的下载文件夹）、One UI 中的主题，以及（LSPosed 版，需 root）正在使用的主题和系统内置主题。这些系统的主题应用只接受自家商店的或签名的文件，HomeTint 不为它们制作主题；HyperOS 的桌面不读取图标包，LSPosed 版改为把图标写入正在使用的主题（见下文）。
 
 自己制作时，可以逐个应用从其当前显示的图标中挑选，或按[图标库制作指南](docs/CREATING_LIBRARIES.zh-Hans.md)手工制作。[`hometint-libtools`](docs/LIBRARY_TOOLS.zh-Hans.md) 可以检查图标库，并打包成尽可能小的 zip。
 
@@ -67,6 +67,7 @@ HomeTint 是类原生 Android（Pixel 及其他基于 AOSP 的系统）的图标
 
 - **逐应用设置**：选择来源（应用自带、系统重绘、四种生成方式、图标库、图标包中的图标、图片、借用其他应用的图层、原图标）和大小（30%–150%）。
 - **ColorOS 和 OxygenOS**（LSPosed 版）：莫奈图标只用于主屏幕、主屏幕文件夹和底栏，应用抽屉、搜索和最近任务保留 ART+ 图标。打开、关闭应用的动画也使用主题图标。可选：设置、分享菜单等系统界面也使用彩色图标。
+- **HyperOS**（LSPosed 版，需 root）：「在系统界面使用彩色图标」会把 HomeTint 的图标写入正在使用的主题，桌面、设置和其他应用都会显示；主题的其余内容不变，关闭后恢复原来的图标。模块作用域中的「系统框架」用于阻止 HyperOS 把图标改回默认。主题中会走动的时钟、日历和天气图标将变为静态。尚未在小米手机上测试。
 - **Pixel Launcher 和 AOSP Launcher3（Android 13–17）**（LSPosed 版）：莫奈图标在哪里显示由系统的主题图标开关决定。更改即时生效，无需重启桌面；桌面连续崩溃时，模块会自动停用。
 - **迁移**：Lawnchair（及 Neo Launcher）和 Kvaesitso 中逐个应用设置的图标可以迁移到 HomeTint。
 - **应用本身**：Material 3 Expressive，跟随壁纸配色；平板和展开的折叠屏上分为两栏；支持键盘、鼠标、拖放和 TalkBack。所有设置和自定义图标备份为一个 zip，可以手动备份，也可以在每次更改后自动备份。
@@ -137,6 +138,7 @@ HomeTint 的开发参考或使用了以下项目的成果和文档：
 - [material-color-utilities](https://github.com/material-foundation/material-color-utilities)：莫奈图标的取色。
 - [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher)、[Nova Launcher](https://novalauncher.com)、[Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Kvaesitso](https://github.com/MM2-0/Kvaesitso) 和 [CandyBar](https://github.com/zixpo/candybar)：HomeTint 读写图标包时遵循的约定。
 - [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) 和 [Arcticons](https://github.com/Arcticons-Team/Arcticons)：开源图标集，HomeTint 用它们制作图标库时会注明其许可协议。
+- [HyperIconPack](https://github.com/yungui314/HyperIconPack)：HyperOS 如何校验并重新载入主题图标，HomeTint 的 HyperOS 支持按此实现。
 - [Magic Themer](https://github.com/tzii/magic-themer)：关于荣耀 MagicOS 主题的研究（桌面如何按名称查找图标，以及主题应用接受的描述文件、标题和压缩包结构）。
 - [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) 和 [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x)：华为和荣耀主题中系统应用图标的文件名。
 

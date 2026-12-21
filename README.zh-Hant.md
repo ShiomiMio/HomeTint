@@ -35,7 +35,7 @@ HomeTint 是類原生 Android（Pixel 及其他以 AOSP 為基礎的系統）的
 
 圖示庫可以從社群取得，從已安裝的主題圖示包（Lawnicons、Arcticons 等）遷移，匯入任何圖示庫 zip 或華為/榮耀主題（.hwt 或 .hnt，可用其中的圖示產生 Monet 圖示），或由圖示包轉換（僅限個人使用；已安裝的圖示包或其 APK 檔案皆可）。HomeTint 不附帶任何第三方圖示。圖示庫也可以儲存為華為/榮耀主題，存到任意位置或安裝到主題應用程式讀取的資料夾。在該資料夾中，HomeTint 會標出落後於對應圖示庫的主題並可更新，也可以把其他主題的圖示替換為圖示庫的圖示，主題的其餘內容不變。圖示包的 APK 檔案可轉換為主題，主題也可轉換為圖示包 APK，皆不必安裝。主題頁面在 EMUI、HarmonyOS 和 MagicOS 上預設顯示，其他系統可在設定中開啟（尚未在華為或榮耀手機上測試）。
 
-其他系統的主題也能以同樣方式讀取，任何手機皆可：HyperOS / MIUI（.mtz）、OriginOS（.itz）、ColorOS / OxygenOS（免費主題；付費主題的圖示已加密）以及 One UI 的主題包和圖示包。每個主題都可以匯入為圖示庫，或轉換為圖示包 APK 或華為/榮耀主題。「本機主題」列出你選擇的資料夾（優先開啟系統自己的下載資料夾）、One UI 中的主題，以及（LSPosed 版，需 root）正在使用的主題和系統內建主題。HomeTint 不會寫入這些系統的主題：它們的主題應用程式只接受自家商店的或已簽署的檔案，要把圖示帶到這些系統，請使用圖示包。
+其他系統的主題也能以同樣方式讀取，任何手機皆可：HyperOS / MIUI（.mtz）、OriginOS（.itz）、ColorOS / OxygenOS（免費主題；付費主題的圖示已加密）以及 One UI 的主題包和圖示包。每個主題都可以匯入為圖示庫，或轉換為圖示包 APK 或華為/榮耀主題。「本機主題」列出你選擇的資料夾（優先開啟系統自己的下載資料夾）、One UI 中的主題，以及（LSPosed 版，需 root）正在使用的主題和系統內建主題。這些系統的主題應用程式只接受自家商店的或已簽署的檔案，HomeTint 不為它們製作主題；HyperOS 的桌面不讀取圖示包，LSPosed 版改為把圖示寫入正在使用的主題（見下文）。
 
 自己製作時，可以逐一從應用程式目前顯示的圖示中挑選，或依[圖示庫製作指南](docs/CREATING_LIBRARIES.zh-Hant.md)手動製作。[`hometint-libtools`](docs/LIBRARY_TOOLS.zh-Hant.md) 可以檢查圖示庫，並打包成盡可能小的 zip。
 
@@ -67,6 +67,7 @@ HomeTint 是類原生 Android（Pixel 及其他以 AOSP 為基礎的系統）的
 
 - **逐一設定應用程式**：選擇來源（應用程式內建、系統重繪、四種產生方式、圖示庫、圖示包中的圖示、圖片、借用其他應用程式的圖層、原始圖示）和大小（30%–150%）。
 - **ColorOS 和 OxygenOS**（LSPosed 版）：Monet 圖示只用於主畫面、主畫面資料夾和 Dock 列，應用程式匣、搜尋和最近使用的應用程式保留 ART+ 圖示。開啟、關閉應用程式的動畫也使用主題圖示。選用：設定、分享選單等系統介面也使用彩色圖示。
+- **HyperOS**（LSPosed 版，需 root）：「在系統介面使用彩色圖示」會把 HomeTint 的圖示寫入正在使用的主題，桌面、設定和其他應用程式都會顯示；主題的其餘內容不變，關閉後還原原本的圖示。模組範圍中的「系統框架」用於阻止 HyperOS 把圖示改回預設。主題中會走動的時鐘、日曆和天氣圖示將變為靜態。尚未在小米手機上測試。
 - **Pixel Launcher 和 AOSP Launcher3（Android 13–17）**（LSPosed 版）：Monet 圖示在哪裡顯示由系統的主題圖示開關決定。變更立即生效，不必重新啟動桌面；桌面連續當機時，模組會自動停用。
 - **遷移**：Lawnchair（及 Neo Launcher）和 Kvaesitso 中逐一為應用程式設定的圖示可以遷移到 HomeTint。
 - **應用程式本身**：Material 3 Expressive，跟隨桌布配色；平板和展開的折疊手機上分為兩欄；支援鍵盤、滑鼠、拖放和 TalkBack。所有設定和自訂圖示備份為一個 zip，可以手動備份，也可以在每次變更後自動備份。
@@ -137,6 +138,7 @@ HomeTint 的開發參考或使用了以下專案的成果和文件：
 - [material-color-utilities](https://github.com/material-foundation/material-color-utilities)：Monet 圖示的取色。
 - [ADW Launcher](https://github.com/AnderWeb/android_packages_apps_Launcher)、[Nova Launcher](https://novalauncher.com)、[Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Kvaesitso](https://github.com/MM2-0/Kvaesitso) 和 [CandyBar](https://github.com/zixpo/candybar)：HomeTint 讀寫圖示包時遵循的慣例。
 - [Lawnicons](https://github.com/LawnchairLauncher/lawnicons) 和 [Arcticons](https://github.com/Arcticons-Team/Arcticons)：開源圖示集，HomeTint 用它們製作圖示庫時會註明其授權條款。
+- [HyperIconPack](https://github.com/yungui314/HyperIconPack)：HyperOS 如何校驗並重新載入主題圖示，HomeTint 的 HyperOS 支援依此實作。
 - [Magic Themer](https://github.com/tzii/magic-themer)：關於榮耀 MagicOS 主題的研究（桌面如何依名稱查找圖示，以及主題應用程式接受的描述檔、標題和壓縮檔結構）。
 - [Huawei-To-Honor-Theme-Converter](https://github.com/buergerr/Huawei-To-Honor-Theme-Converter) 和 [Huawei_theme_package_utils](https://github.com/yanhuajun/Huawei_theme_package_utils_v9.x)：華為和榮耀主題中系統應用程式圖示的檔名。
 
