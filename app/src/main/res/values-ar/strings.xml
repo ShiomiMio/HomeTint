@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">تثبيت السمات وتحديثها في مجلد تطبيق السمات</string>
     <string name="origin_shapes">شكل أيقونات OriginOS</string>
     <string name="origin_shapes_summary">عرض خيار شكل أيقونات OriginOS عند إنشاء حزم الأيقونات وتعديلها</string>
+    <string name="conversion">التحويل</string>
+    <string name="conversion_full">الاحتفاظ بكل شيء</string>
+    <string name="conversion_effective">ما يسري فقط</string>
+    <string name="conversion_full_summary">تحتفظ السمات وحزم الأيقونات أيضًا بمكتبة الأيقونات، فلا يضيع شيء عند تحويلها مرة أخرى</string>
+    <string name="conversion_effective_summary">لا تحتوي السمات وحزم الأيقونات إلا على ما يستخدمه النظام</string>
     <string name="convert_files">تحويل ملف APK أو ملف سمة</string>
     <string name="converting">جارٍ التحويل…</string>
     <string name="convert_unknown">ليس حزمة أيقونات ولا سمة</string>

@@ -215,6 +215,11 @@
     <string name="themes_setting_summary">Install and update themes in the Themes app’s folder</string>
     <string name="origin_shapes">OriginOS icon shape</string>
     <string name="origin_shapes_summary">Offer the OriginOS icon shape when creating and editing icon packs</string>
+    <string name="conversion">Conversion</string>
+    <string name="conversion_full">Keep everything</string>
+    <string name="conversion_effective">Only what takes effect</string>
+    <string name="conversion_full_summary">Themes and icon packs also hold the icon library, so converting them back loses nothing</string>
+    <string name="conversion_effective_summary">Themes and icon packs hold only what the system uses</string>
     <string name="convert_files">Convert APK or theme file</string>
     <string name="converting">Converting…</string>
     <string name="convert_unknown">Not an icon pack or a theme</string>

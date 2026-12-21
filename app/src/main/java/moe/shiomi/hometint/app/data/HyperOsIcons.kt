@@ -216,7 +216,7 @@ object HyperOsIcons {
             return
         }
         val icons = render(ctx, c)
-        val calendars = (icons.lives.values + icons.darkLives.values).any { it is HyperOsLive.Live.Calendar }
+        val calendars = (icons.lives.values + icons.darkLives.values).any { it is HyperOsLive.Live.Calendar || it is HyperOsLive.Live.TextCalendar }
         prefs.edit { putBoolean("day_icons", calendars || Resolver.anyDayIcons()) }
         val dir = File(ctx.cacheDir, "hyperos").apply { deleteRecursively(); mkdirs() }
         try {
@@ -375,7 +375,7 @@ object HyperOsIcons {
             val live = runCatching { if (monet) monetLive(e, r.source, dark) else if (!dark) colorLive(e) else null }
                 .onFailure { Log.w(TAG, "hyperos live icon of ${e.pkg}", it) }.getOrNull()
             // (A calendar's picture is the day's, as its live icon shows it.)
-            val still = (live as? HyperOsLive.Live.Calendar)?.still?.let { scaled(it) } ?: Store.png(picture)
+            val still = (live as? HyperOsLive.Live.Calendar ?: live as? HyperOsLive.Live.TextCalendar)?.still?.let { scaled(it) } ?: Store.png(picture)
             return Drawn(still, live)
         }
 
@@ -406,7 +406,36 @@ object HyperOsIcons {
             val shaped = (colors[e.activityTarget] ?: colors[e.pkg])?.split(':')?.getOrNull(1) == "system"
             x.calendars[t]?.let { days -> return calendar(days.map { Store.color(it) ?: return null }.map { colorPicture(it, shaped) ?: return null }) }
             x.clocks[t]?.let { return colorClock(it, shaped) }
+            x.dateBackgrounds[t]?.let { bg -> return textCalendar(colorPicture(Store.color(bg) ?: return null, shaped) ?: return null, x.calendarText) }
             return null
+        }
+
+        /**
+         * A calendar of [background] on which the launcher writes the date and weekday in [text]'s colours (the built-in
+         * theme's weekday colour, and black, for one it lacks); its still picture today's, drawn the same way.
+         */
+        private fun textCalendar(background: Bitmap, text: LibraryZip.CalendarText?): HyperOsLive.Live.TextCalendar {
+            val date = text?.date ?: HyperOsLive.DATE_COLOR
+            val weekday = text?.weekday ?: HyperOsLive.WEEKDAY_COLOR
+            val still = background.copy(Bitmap.Config.ARGB_8888, true)
+            val c = Canvas(still)
+            val k = size / HyperOsLive.SIZE.toFloat()
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
+            fun draw(s: String, y: Float, textSize: Float, color: Int, width: Float) {
+                p.textSize = textSize * k
+                p.color = color
+                val w = p.measureText(s)
+                if (w > width * k) p.textSize *= width * k / w
+                val m = p.fontMetrics
+                c.drawText(s, size / 2f, y * k - (m.ascent + m.descent) / 2, p)
+            }
+            draw(Resolver.day().toString(), HyperOsLive.DATE_Y, HyperOsLive.DATE_SIZE.toFloat(), date, size.toFloat())
+            draw(java.text.SimpleDateFormat("E", java.util.Locale.getDefault()).format(java.util.Date()), HyperOsLive.WEEKDAY_Y,
+                HyperOsLive.WEEKDAY_SIZE.toFloat(), weekday, HyperOsLive.WEEKDAY_WIDTH.toFloat())
+            return HyperOsLive.Live.TextCalendar(Store.png(background), date, weekday, Store.png(still))
         }
 
         private fun calendar(days: List<Bitmap>): HyperOsLive.Live.Calendar? {
@@ -438,11 +467,14 @@ object HyperOsIcons {
             val layers = k.monoLayers.map { it.role to (Store.mask(it.file) ?: return null) }
             if (layers.none { shown(it.first, k) != null }) return null
             val (w, h) = layers.first().second.let { it.width to it.height }
-            val statics = createBitmap(w, h)
-            val sc = Canvas(statics)
-            for ((role, b) in layers) if (!isHand(role)) sc.drawBitmap(b, null, Rect(0, 0, w, h), null)
-            val face = themed(statics, dark) ?: return null
+            val (below, above) = split(layers, w, h, null)
+            val face = themed(below, dark) ?: return null
             val fg = Previews.colors(ctx, dark).second
+            // (What is above the hands tinted as they are, placed as the face's glyph.)
+            val top = above?.let { a ->
+                val glyph = IconRender.toAlpha8(IconRender.render(ctx, a.toDrawable(ctx.resources), size)) ?: return null
+                createBitmap(size, size).also { Canvas(it).drawBitmap(glyph, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { color = fg }) }
+            }
             val hands = layers.mapNotNull { (role, b) ->
                 val angle = shown(role, k) ?: return@mapNotNull null
                 val glyph = IconRender.toAlpha8(IconRender.render(ctx, b.toDrawable(ctx.resources), size)) ?: return null
@@ -450,7 +482,23 @@ object HyperOsIcons {
                 Canvas(out).drawBitmap(glyph, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { color = fg })
                 Triple(role, out, angle)
             }
-            return clock(face, hands, size / 2f, size / 2f)
+            return clock(face, hands, size / 2f, size / 2f, top)
+        }
+
+        /**
+         * A clock's [layers] that don't turn, drawn on a [w] × [h] canvas with [paint]: those under the first hand, and
+         * those above it (null when there are none).
+         */
+        private fun split(layers: List<Pair<LibraryZip.ClockRole, Bitmap>>, w: Int, h: Int, paint: Paint?): Pair<Bitmap, Bitmap?> {
+            val first = layers.indexOfFirst { isHand(it.first) }
+            val below = createBitmap(w, h)
+            var above: Bitmap? = null
+            layers.forEachIndexed { i, (role, b) ->
+                if (isHand(role)) return@forEachIndexed
+                val on = if (first in 0..<i) above ?: createBitmap(w, h).also { above = it } else below
+                Canvas(on).drawBitmap(b, null, Rect(0, 0, w, h), paint)
+            }
+            return below to above
         }
 
         /** A colour clock: the face drawn as the app's colour icon is, the hands placed the same way over it. */
@@ -458,10 +506,8 @@ object HyperOsIcons {
             val layers = k.layers.map { it.role to (Store.color(it.file) ?: return null) }
             if (layers.none { shown(it.first, k) != null }) return null
             val (w, h) = layers.first().second.let { it.width to it.height }
-            val statics = createBitmap(w, h)
-            val sc = Canvas(statics)
             val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-            for ((role, b) in layers) if (!isHand(role)) sc.drawBitmap(b, null, Rect(0, 0, w, h), paint)
+            val (statics, above) = split(layers, w, h, paint)
             val face = colorPicture(statics, shaped) ?: return null
             // (Where the face's picture went in the icon, as IconRender.renderColor puts it: the hands go the same way.)
             val plate = Previews.plate(ctx, size)
@@ -480,7 +526,8 @@ object HyperOsIcons {
                 Canvas(out).drawBitmap(b, src, dst, paint)
                 Triple(role, out, angle)
             }
-            return clock(face, hands, dst.left + (w / 2f - src.left) * sx, dst.top + (h / 2f - src.top) * sy)
+            val top = above?.let { a -> createBitmap(size, size).also { Canvas(it).drawBitmap(a, src, dst, paint) } }
+            return clock(face, hands, dst.left + (w / 2f - src.left) * sx, dst.top + (h / 2f - src.top) * sy, top)
         }
 
         private fun clock(
@@ -488,6 +535,7 @@ object HyperOsIcons {
             hands: List<Triple<LibraryZip.ClockRole, Bitmap, Float>>,
             px: Float,
             py: Float,
+            top: Bitmap? = null,
         ): HyperOsLive.Live.Clock {
             val handsStill = createBitmap(size, size)
             val still = face.copy(Bitmap.Config.ARGB_8888, true)
@@ -495,11 +543,13 @@ object HyperOsIcons {
                 Canvas(handsStill).drawBitmap(b, 0f, 0f, null)
                 Canvas(still).drawBitmap(b, 0f, 0f, null)
             }
+            top?.let { Canvas(still).drawBitmap(it, 0f, 0f, null) }
             return HyperOsLive.Live.Clock(
                 Store.png(face),
                 hands.map { (role, b, angle) -> HyperOsLive.Hand(Store.png(b), role == LibraryZip.ClockRole.MINUTE, px, py, angle) },
                 Store.png(handsStill),
                 Store.png(still),
+                top?.let { Store.png(it) },
             )
         }
     }

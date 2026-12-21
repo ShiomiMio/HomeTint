@@ -899,7 +899,8 @@ internal object IconPackBuild {
             mapText(PackFallback(fallback?.backs.orEmpty(), fallback?.mask, fallback?.upon, fallback?.scale ?: 1f, vivoBack = back, vivoMask = mask), assetItems)
         }
         // A pack of one library holds that library as it is, so HomeTint makes the same library of it again (PackAsset).
-        val asset = lib?.let { PackAsset.json(it, own, ownExtras, ::fileDrawable).toString().toByteArray() }
+        // (Not when only what launchers use is wanted: UiPrefs.fullConversion.)
+        val asset = lib?.takeIf { moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let { PackAsset.json(it, own, ownExtras, ::fileDrawable).toString().toByteArray() }
 
         val versionCode = r.versionCode
         val launcher = Manifests.IntentFilter(listOf(Intent.ACTION_MAIN), listOf(Intent.CATEGORY_LAUNCHER))

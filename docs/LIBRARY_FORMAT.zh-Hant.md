@@ -119,11 +119,11 @@
 
 ### 2.8 時鐘
 
-`<套件名稱>/.clock_<n>.png`（`<n>` 為 1 到 16，從 1 開始依序繪製）是該應用程式彩色時鐘圖示的圖層，每個都是和彩色圖示一樣的圖片：圖示包會把每個彩色圖層（包括背景）四邊各內縮六分之一，放進桌面顯示的 108 dp 自適應圖示中央的 72 dp。`<套件名稱>/.clock_mono_<n>.png` 是 Monet 時鐘圖示的圖層：和 Monet 圖示一樣是 108 dp 的畫布，原樣使用。每個圖層是什麼、圖片顯示的時間寫在 `hometint-icon-pack.json` 中（見第 2.10 節）；那裡沒有對應項目的圖層不會被使用。不認識時鐘的讀取方仍使用該應用程式的彩色或 Monet 圖示。由圖示庫產生的圖示包會讓指針隨時間轉動（`<dynamic-clock>`，以及 Android 13 起的主題化時鐘），LSPosed 版在 HyperOS 上寫入的圖示也是如此（時針和分針；不含秒針）；華為/榮耀主題中則是錶盤和指向 12 點的各個指針（`dynamic_icons/<套件名稱>/ic_deskclock_*.png`）。最多使用 64 個時鐘，別名使用的排在圖示庫自己的之後。
+`<套件名稱>/.clock_<n>.png`（`<n>` 為 1 到 16，從 1 開始依序繪製）是該應用程式彩色時鐘圖示的圖層，每個都是和彩色圖示一樣的圖片：圖示包會把每個彩色圖層（包括背景）四邊各內縮六分之一，放進桌面顯示的 108 dp 自適應圖示中央的 72 dp。`<套件名稱>/.clock_mono_<n>.png` 是 Monet 時鐘圖示的圖層：和 Monet 圖示一樣是 108 dp 的畫布，原樣使用。每個圖層是什麼、圖片顯示的時間寫在 `hometint-icon-pack.json` 中（見第 2.10 節）；那裡沒有對應項目的圖層不會被使用。不認識時鐘的讀取方仍使用該應用程式的彩色或 Monet 圖示。由圖示庫產生的圖示包會讓指針隨時間轉動（`<dynamic-clock>`，以及 Android 13 起的主題化時鐘），LSPosed 版在 HyperOS 上寫入的圖示也是如此（時針和分針，指針上方的圖層仍在指針上方；不含秒針，因為 HyperOS 每分鐘才重繪一次圖示）；華為/榮耀主題中則是錶盤和指向 12 點的各個指針（`dynamic_icons/<套件名稱>/ic_deskclock_*.png`；Monet 時鐘按桌布顏色繪製）。最多使用 64 個時鐘，別名使用的排在圖示庫自己的之後。
 
 ### 2.9 日曆背景
 
-`<套件名稱>/.calendar_background.png` 是該應用程式不帶日期的日曆圖片，由桌面在上面繪製日期，與華為/榮耀主題中的寫法相同（`dynamic_icons/<套件名稱>/calendar_background.png`）。只有由圖示庫產生的主題會用到它，圖片要求與彩色圖示相同。最多使用 256 個，別名使用的排在圖示庫自己的之後。
+`<套件名稱>/.calendar_background.png` 是該應用程式不帶日期的日曆圖片，由桌面在上面繪製日期，與華為/榮耀主題中的寫法相同（`dynamic_icons/<套件名稱>/calendar_background.png`）。由圖示庫產生的主題會用到它，LSPosed 版在 HyperOS 上寫入的圖示也會用到，桌面在上面按 `calendarText`（見第 2.10 節）的顏色寫出日期和星期；圖片要求與彩色圖示相同。最多使用 256 個，別名使用的排在圖示庫自己的之後。
 
 ### 2.10 `hometint-icon-pack.json`
 
@@ -355,7 +355,7 @@ HomeTint 透過這個格式在圖示庫、圖示包和華為/榮耀主題（.hwt
 | 日曆每日圖示（2.4） | calendar 項目；Monet：Monet 圖示包中著色圖示的 calendar 項目，彩色圖示包中主題圖示對應表的陣列 | — |
 | 備用樣式（2.4、4.5） | iconback、iconmask、iconupon、scale | icon_background_NN、icon_mask、icon_border |
 | 自適應圖層（2.7） | `<adaptive-icon>` | `<名稱>/foreground.png`、`background.png` |
-| 時鐘（2.8） | `<dynamic-clock>`；Monet：主題化時鐘 | `dynamic_icons/<套件名稱>/ic_deskclock_*.png` |
+| 時鐘（2.8） | `<dynamic-clock>`；Monet：主題化時鐘 | `dynamic_icons/<套件名稱>/ic_deskclock_*.png`；Monet：按桌布顏色繪製 |
 | 日曆背景（2.9） | — | `dynamic_icons/<套件名稱>/calendar_background.png` |
 | 日曆文字顏色（2.10） | — | 桌面模組 `com.huawei.android.launcher`、`com.hihonor.android.launcher`（`theme.xml`） |
 | 動態圖（2.11） | — | `dynamic_icons/<套件名稱>/<名稱>.png` |
@@ -364,11 +364,13 @@ HomeTint 透過這個格式在圖示庫、圖示包和華為/榮耀主題（.hwt
 | 名稱、作者、設計師、版本、簡介 | 應用程式名稱和字串 | description.xml |
 
 - HomeTint 由單一圖示庫產生的圖示包還會在 `assets/hometint-icons.json` 中帶上整個圖示庫，再轉換回來得到的是同一個圖示庫，包括表中為「—」的部分，以及圖示包中沒有位置存放的欄位（翻譯、授權、首頁、`id`、`shape`、入口未知的套件的彩色圖示）。圖示包以手機的語言顯示圖示庫的名稱和簡介；轉換回來後，圖示庫仍是自己原來的名稱和簡介。
+- HomeTint 由圖示庫產生的華為/榮耀主題同樣在圖示模組中帶上圖示庫（`hometint/library.zip`，不壓縮；`hometint/library.json` 記錄模組中其他檔案的名稱和 CRC-32 的 SHA-256），桌面不會讀取它們：主題轉換回來得到的是同一個圖示庫。寫在其他主題之上的主題，轉換回來是該圖示庫，加上那個主題中圖示庫沒有的應用程式的圖示。之後被（其他工具）改過的模組按主題讀取。在「設定 › 轉換內容 › 僅保留生效內容」下，圖示包和主題都不帶圖示庫。
 - 圖示包依應用程式的每個入口命名它的圖示：這支手機上有的入口，以及入口檔案（第 2.5 節）為其他應用程式和其他入口記錄的入口。入口只保留在圖示包中：主題最多只為一個入口命名圖示（見下文）。
 - 由多個圖示庫產生的圖示包不帶圖示庫副本。每個應用程式只有桌面取用的那一個 drawable，因此時鐘或分層圖示自己的平面圖、關鍵字圖示的另一種以及日曆背景不會帶上；Monet 圖示包中已給了 Monet 圖示的應用程式，其彩色圖示轉換回來後成為可選圖示。
 - 主題沒有 Monet 圖示。每種指針只有一張指向 12 點的圖片（從主題讀入的時鐘預設顯示 12:00）：畫在指針上方的圖層會畫到指針下方，同一種的第二根指針不會寫入。桌面只在錶盤、時針和分針都有時才讓時鐘轉動，因此沒有時針或分針的時鐘不寫入主題（應用程式使用它的圖示），沒有固定圖層的時鐘寫入透明錶盤。接近主題的上限（見下文）時，時鐘的錶盤和指針、圖示的兩個圖層只會整組寫入或整組不寫入。華為桌面依自己的規則為應用程式分配備用底板，因此某個應用程式分到的底板可能與圖示包中不同。
 - 華為桌面在備用樣式中繪製應用程式本身的圖示時，大小是填滿 `icon_mask.png` 覆蓋範圍的大小，而不是 `fallback.scale`：從主題讀入的圖示庫把這個大小作為 `scale`（例如圖示庫的 0.75 讀回來可能是 0.66），因此由它產生的圖示包與主題看起來相同。
-- 讀取HyperOS 主題時，`nightmode/` 中的圖示成為各圖示的深色圖片（見第 2.12 節）；圖示形狀（圖示模組 `transform_config.xml` 中的 `ConfigIconMask`，一條 SVG 路徑）在主題沒有 `icon_mask.png` 時成為後備樣式的遮罩；動態圖示所畫的時鐘（錶盤加繞中心轉動、12:00 時指向 12 的指針）成為時鐘（見第 2.8 節）。用其他方式畫的時鐘（文字、畫在指針上方的圖片）不會讀取。
+- 讀取HyperOS 主題時，`nightmode/` 中的圖示成為各圖示的深色圖片（見第 2.12 節）；圖示形狀（圖示模組 `transform_config.xml` 中的 `ConfigIconMask`，一條 SVG 路徑）在主題沒有 `icon_mask.png` 時成為後備樣式的遮罩；動態圖示（`layer_animating_icons/`、`animating_icons/`、`fancy_icons/`；先圖示模組中的，再 dynamicicons 模組中的）按 HyperOS 的畫法依序讀取每個圖層：時鐘（指針繞中心轉動，顯示任意時間，秒針也讀取）成為保留原圖層和該時間的時鐘（見第 2.8 節），在主題中則是錶盤和指向 12 點的指針；由 31 張日期圖片組成的日曆成為 31 個日期圖示（見第 2.4 節），其餘圖層成為日曆背景（見第 2.9 節），星期和日期文字的顏色成為 `calendarText`（見第 2.10 節）。中間產生的華為主題裡，華為主題沒有位置存放的內容放在圖示模組的 `hometint/<套件名稱>/` 和 `hometint/hometint-icon-pack.json` 中。含有其他內容（其他文字、變數、縮放的圖片）的動態圖示不會讀取；天氣圖示保留其靜態圖片。
+- 讀取 OriginOS 主題時，其動態圖示（`icons/dynamic_icon/<套件名稱>/`，帶 `manifest.xml`）成為時鐘（`enableClock`：`clock_dial`、`clock_hour`、`clock_minute`，`enableSecond` 時還有 `clock_dial_center`，按相對錶盤中心的偏移放置，並從指向 6 點轉為指向 12 點）、31 個日期圖示（`dateimage`：`1.png` 到 `31.png`），或日曆背景（`calendar_bg`）加作為 `calendarText` 的 `weektextcolor` 和 `datetextcolor`；天氣圖示的圖片（`dynamic_weather_*.png`）作為動態圖片保留（見第 2.11 節）。
 - 讀取 MagicOS 主題時，日曆的 `ic_calendar_background.png` 和時鐘的 `ic_deskclock_background.png`（桌面依主題的 `icon_mask.png` 裁切的方形底板）會依該遮罩裁好：日曆的底板取代 `calendar_background.png`（桌面只在沒有底板時才用後者），時鐘的錶盤畫在底板上。
 - 華為和榮耀的桌面只為自帶圖示的入口查找 `<完整 Activity 類別名稱>.png`，其他入口查找 `<套件名稱>.png`。例如「聯絡人」與「電話」同屬一個套件，「聯絡人」依套件名稱查找。因此，圖示庫中沒有某個套件本身的圖示時，該套件入口的圖示還會另寫一份 `<套件名稱>.png`：取該套件中第一個在寫主題的手機上不自帶圖示的入口，沒有這樣的入口時取第一個入口（不取「電話」的，它與「聯絡人」同屬一個套件）。
 - 圖示庫中沒有華為和榮耀主題給某類系統應用程式（聯絡人、電話、訊息、相機、圖庫、日曆、時鐘、計算機、檔案管理等）所用名稱的圖示時，該類應用程式的圖示也以這些名稱寫入：例如 Google 聯絡人的圖示還會寫成 `com.android.contacts.png`、`com.huawei.contacts.png` 和 `com.hihonor.contacts.png`，電話的圖示寫成 `com.android.contacts.activities.DialtactsActivity.png`；時鐘和日曆背景也寫到這些套件名稱下。讀取主題時，以 Activity 類別名稱命名的圖示是手機上該應用程式這個入口的圖示，手機上沒有時，則屬於主題以較短名稱提供圖示的那個套件（例如 `com.android.stk.StkLauncherActivity2.png` 旁有 `com.android.stk.png`），「電話」的圖示屬於 Android 聯絡人的套件；其他只以類別名稱命名的圖示不會讀入。這些名稱下的同一張圖片只算一個圖示（套件自己的圖示即使與某個入口的相同，也仍是單獨的圖示：應用程式可能有主題沒寫到的入口）；手機上沒有的華為或榮耀系統應用程式的圖示，會給手機上同類、且沒有圖示的應用程式。

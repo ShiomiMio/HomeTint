@@ -55,6 +55,7 @@ object IconPacks {
         Intent("ch.deletescape.lawnchair.ICONPACK"),
     )
 
+    /** The installed icon packs; with [own], also the ones HomeTint exported (to draw on a launcher, not to import). */
     @WorkerThread
     fun list(ctx: Context): List<Pack> {
         val pm = ctx.packageManager
@@ -87,6 +88,8 @@ object IconPacks {
         val mono: Boolean,
         /** Made by HomeTint: its Monet icons are exactly those it has glyphs for (themed-icon map, monochrome layers). */
         val hometint: Boolean = false,
+        /** Its name and description in other languages (IconPackExport.LANGUAGES), where they differ from its own. */
+        val translations: Map<String, moe.shiomi.hometint.format.LocalText> = emptyMap(),
     )
 
     private class Known(val author: String?, val license: String, val homepage: String)
@@ -120,18 +123,43 @@ object IconPacks {
         val monet = if (!hometint) null else runCatching {
             res.getIdentifier("hometint_monet", "bool", pkg).takeIf { it != 0 }?.let(res::getBoolean)
         }.getOrNull()
+        val name = Safe.text(runCatching { ai?.loadLabel(pm)?.toString() }.getOrNull(), LibraryRef.NAME_MAX)
+        val description = Safe.text(string("theme_description"), LibraryRef.DESCRIPTION_MAX, multiline = true)
         return Meta(
-            name = Safe.text(runCatching { ai?.loadLabel(pm)?.toString() }.getOrNull(), LibraryRef.NAME_MAX),
+            name = name,
             version = Safe.text(pi.versionName, LibraryRef.VERSION_MAX),
             versionCode = pi.longVersionCode,
             author = Safe.text(string("theme_author", "authorName", "developer_name") ?: known?.author, LibraryRef.AUTHOR_MAX),
             // (Dashboards' "about" text is HTML; the short description is plain.)
-            description = Safe.text(string("theme_description"), LibraryRef.DESCRIPTION_MAX, multiline = true),
+            description = description,
             homepage = Safe.https(string("authorLink", "developer_link")) ?: known?.homepage,
             license = known?.license.orEmpty(),
             mono = monet ?: (known != null || res.getIdentifier(THEMED_MAP, "xml", pkg) != 0),
             hometint = hometint,
+            translations = if (ai != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
+                translations(pm, ai, name, description) else emptyMap(),
         )
+    }
+
+    /**
+     * Pack [ai]'s name and description in each of IconPackExport.LANGUAGES where they differ from its own ([name],
+     * [description]), as the pack's resources give them for that locale.
+     */
+    // (Lint's AppBundleLocaleChanges: the locale is the pack's resources', read here; HomeTint's own never changes.)
+    @SuppressLint("AppBundleLocaleChanges")
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
+    private fun translations(pm: PackageManager, ai: ApplicationInfo, name: String, description: String): Map<String, moe.shiomi.hometint.format.LocalText> {
+        val out = LinkedHashMap<String, moe.shiomi.hometint.format.LocalText>()
+        for (tag in IconPackExport.LANGUAGES) {
+            val conf = android.content.res.Configuration().apply { setLocale(java.util.Locale.forLanguageTag(tag)) }
+            val res = runCatching { pm.getResourcesForApplication(ai, conf) }.getOrNull() ?: continue
+            val n = ai.labelRes.takeIf { it != 0 }?.let { runCatching { res.getString(it) }.getOrNull() }
+                ?.let { Safe.text(it, LibraryRef.NAME_MAX) }?.takeIf { it.isNotEmpty() && it != name }
+            val d = string(res, ai.packageName, "theme_description")?.let { Safe.text(it, LibraryRef.DESCRIPTION_MAX, multiline = true) }
+                ?.takeIf { it.isNotEmpty() && it != description }
+            if (n != null || d != null) out[tag] = moe.shiomi.hometint.format.LocalText(n, d)
+        }
+        return out
     }
 
     /** The first of string resources [names] pack [pkg] has with some text in it. */

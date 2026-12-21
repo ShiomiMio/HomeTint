@@ -18,6 +18,7 @@ import java.io.File
 import java.io.OutputStream
 import java.util.Locale
 import moe.shiomi.hometint.app.data.PackExtras.Companion.turns
+import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
@@ -71,7 +72,7 @@ object HwtExport {
                 LibraryZip.readLimited(z.getInputStream(e), 64 shl 10)?.let(HwtTheme::description) } } }.getOrNull()
             val from = setOfNotNull(own?.title, own?.titleCn).map { it.lowercase() }.filter { it.isNotEmpty() }
             val titles = if (name.first.lowercase() in from || name.second.lowercase() in from) "${name.first} (HomeTint)" to "${name.second} (HomeTint)" else name
-            return rewrite(ctx, base, chosen, extras, out, unique(titles, taken + from), leftOut)
+            return withLibrary(ctx, lib, Store.libraryIcons(lib.id), extras) { f -> rewrite(ctx, base, chosen, extras, out, unique(titles, taken + from), leftOut, f) }
         }
         val author = lib.author.ifEmpty { HwtTheme.WRITER }
         val (title, titleCn) = unique(name, taken)
@@ -82,7 +83,30 @@ object HwtExport {
             designer = lib.designer.ifEmpty { author },
             brief = lib.description,
         )
-        return writeTheme(ctx, description, chosen, extras, out, leftOut = leftOut)
+        return withLibrary(ctx, lib, Store.libraryIcons(lib.id), extras) { f -> writeTheme(ctx, description, chosen, extras, out, leftOut = leftOut, library = f) }
+    }
+
+    /**
+     * [write] given library [lib] ([icons], [extras]) as a library zip in a temporary file, for the theme to hold as it
+     * is (HwtTheme.LIBRARY: a library made of the theme is the same library again); null when it can't be written.
+     */
+    private fun <T> withLibrary(ctx: Context, lib: LibraryRef?, icons: List<LibIcon>, extras: PackExtras?, write: (File?) -> T): T {
+        // (Not when only what the system uses is wanted: UiPrefs.fullConversion.)
+        val f = lib?.takeIf { moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let {
+            val f = File.createTempFile("library", ".zip", ctx.cacheDir)
+            try {
+                f.outputStream().use { o -> Libraries.writeZip(lib, icons, extras, o) }
+                f
+            } catch (_: java.io.IOException) {
+                f.delete()
+                null
+            }
+        }
+        try {
+            return write(f)
+        } finally {
+            f?.delete()
+        }
     }
 
     /** [titles] (title, Chinese title), or both with " 2", " 3"… after them when either is one of [taken] (lower case). */
@@ -100,11 +124,11 @@ object HwtExport {
      */
     @WorkerThread
     internal fun writeTheme(ctx: Context, description: HwtTheme.Description, icons: List<LibIcon>, extras: PackExtras?, out: OutputStream,
-                            progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}): Int =
-        writeTheme(ctx, description, chosen(icons), extras, out, progress, leftOut)
+                            progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}, lib: LibraryRef? = null): Int =
+        withLibrary(ctx, lib, icons, extras) { f -> writeTheme(ctx, description, chosen(icons), extras, out, progress, leftOut, f) }
 
     private fun writeTheme(ctx: Context, description: HwtTheme.Description, chosen: Map<String, List<LibIcon>>, extras: PackExtras?,
-                           out: OutputStream, progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}): Int {
+                           out: OutputStream, progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}, library: File? = null): Int {
         val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
         // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
         val shown = ArrayList<Bitmap>()
@@ -132,7 +156,7 @@ object HwtExport {
                 if (written % 10 == 0) progress(written)
                 if (shown.size < PREVIEW_ICONS) Libraries.decodeSampled(png, HwtTheme.ICON_SIDE)?.let { shown += it }
             }
-        }, extras?.calendarText) { path ->
+        }, extras?.calendarText, library) { path ->
             val (w, h) = HwtTheme.PICTURES.getValue(path)
             jpeg(picture(w, h, from, to, if (path in WITH_ICONS) shown else emptyList()))
         }
@@ -234,7 +258,7 @@ object HwtExport {
         if (fallback) x.fallback?.let { putFallback(it, put) }
         val clocks = HashSet<String>()
         for ((target, clock) in x.clocks.entries.sortedBy { SystemApps.roleOfThemeName(it.key.substringBefore('/')) == null }) {
-            for (pkg in alsoAs(target)) if (pkg !in clocks && open(pkg) && putClock(pkg, clock, put)) clocks += pkg
+            for (pkg in alsoAs(target)) if (pkg !in clocks && open(pkg) && putClock(ctx, pkg, clock, put)) clocks += pkg
         }
         val calendars = HashSet<String>()
         for ((target, file) in x.dateBackgrounds.entries.sortedBy { SystemApps.roleOfThemeName(it.key.substringBefore('/')) == null }) {
@@ -284,10 +308,11 @@ object HwtExport {
     /**
      * Clock [clock]'s colour layers as Huawei's clock has them ("dynamic_icons/<pkg>/ic_deskclock_dial.png" and a picture
      * for each hand pointing at 12): the layers that don't turn drawn together as the dial, each hand the first layer of
-     * its kind. Whether it was written (not without an hour and a minute hand: Huawei's and Honor's launchers would not
-     * turn it).
+     * its kind; a clock of Monet layers alone drawn in the wallpaper's colours as Monet icons are (monetClock). Whether
+     * it was written (not without an hour and a minute hand: Huawei's and Honor's launchers would not turn it).
      */
-    private fun putClock(pkg: String, clock: PackExtras.Clock, put: HwtTheme.Put): Boolean {
+    private fun putClock(ctx: Context, pkg: String, clock: PackExtras.Clock, put: HwtTheme.Put): Boolean {
+        if (clock.layers.isEmpty()) return monetClock(ctx, clock)?.let { (dial, hands) -> putClock(pkg, clock, dial, hands, put) } == true
         val read = clock.layers.mapNotNull { l -> Store.color(l.file)?.let { l to it } }
         val layers = read.map { (l, b) -> l.role to b }
         val hands = HANDS.mapNotNull { (role, file) -> layers.firstOrNull { it.first == role }?.let { Triple(role, file, it.second) } }
@@ -305,16 +330,48 @@ object HwtExport {
             for ((_, l) in fixed) c.drawBitmap(l, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), paint)
             Store.png(b)
         }
-        val files = listOf("$DYNAMIC/$pkg/ic_deskclock_dial.png" to dial) + hands.map { (role, file, b) ->
+        return putClock(pkg, clock, dial, hands.map { (role, _, b) -> role to HwtPictures.sized(b, side) }, put)
+    }
+
+    /** A clock's [dial] and [hands] (each the dial's size, as [clock] shows them) as Huawei's clock has them, or nothing. */
+    private fun putClock(pkg: String, clock: PackExtras.Clock, dial: ByteArray, hands: List<Pair<LibraryZip.ClockRole, Bitmap>>,
+                         put: HwtTheme.Put): Boolean {
+        val files = listOf("$DYNAMIC/$pkg/ic_deskclock_dial.png" to dial) + hands.map { (role, b) ->
             val degrees = when (role) {
                 LibraryZip.ClockRole.HOUR -> 30f * clock.hour + clock.minute / 2f
                 LibraryZip.ClockRole.MINUTE -> 6f * clock.minute
                 else -> 6f * clock.second
             }
-            "$DYNAMIC/$pkg/$file.png" to Store.png(HwtPictures.hand(HwtPictures.sized(b, side), degrees))
+            "$DYNAMIC/$pkg/${HANDS.getValue(role)}.png" to Store.png(HwtPictures.hand(b, degrees))
         }
         // (The dial and its hands, or none: a launcher turns a clock only with all of them.)
         return put.all(files)
+    }
+
+    /**
+     * Monet clock [clock] in the light theme's colours, as a Monet icon is drawn (Previews.themed): its layers that
+     * don't turn on the themed plate as the dial, each hand (the first of its kind) in the plate's glyph colour, placed
+     * as the dial's glyph is; null without an hour and a minute hand.
+     */
+    private fun monetClock(ctx: Context, clock: PackExtras.Clock): Pair<ByteArray, List<Pair<LibraryZip.ClockRole, Bitmap>>>? {
+        val layers = clock.monoLayers.mapNotNull { l -> Store.mask(l.file)?.let { l.role to it } }
+        val hands = HANDS.keys.mapNotNull { role -> layers.firstOrNull { it.first == role } }
+        if (hands.none { it.first == LibraryZip.ClockRole.HOUR } || hands.none { it.first == LibraryZip.ClockRole.MINUTE }) return null
+        val (w, h) = layers.first().second.let { it.width to it.height }
+        val statics = createBitmap(w, h)
+        val c = Canvas(statics)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        for ((role, b) in layers) if (!role.turns) c.drawBitmap(b, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
+        val side = HwtTheme.ICON_SIDE
+        val face = Previews.themed(ctx, statics.toDrawable(ctx.resources), side, dark = false) ?: return null
+        val fg = Previews.colors(ctx, false).second
+        val tinted = hands.map { (role, b) ->
+            val glyph = IconRender.toAlpha8(IconRender.render(ctx, b.toDrawable(ctx.resources), side)) ?: return null
+            val out = createBitmap(side, side)
+            Canvas(out).drawBitmap(glyph, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { color = fg })
+            role to out
+        }
+        return Store.png(face) to tinted
     }
 
     /**
@@ -326,7 +383,9 @@ object HwtExport {
      */
     @WorkerThread
     fun rewrite(ctx: Context, base: File, lib: LibraryRef, out: OutputStream, leftOut: (Int) -> Unit = {}): Int =
-        rewrite(ctx, base, chosen(Store.libraryIcons(lib.id)), Store.packExtras(lib.id), out, null, leftOut)
+        withLibrary(ctx, lib, Store.libraryIcons(lib.id), Store.packExtras(lib.id)) { f ->
+            rewrite(ctx, base, chosen(Store.libraryIcons(lib.id)), Store.packExtras(lib.id), out, null, leftOut, f)
+        }
 
     /** One icon per app or activity (target -> its icons): the colour icon first, the Monet icon if its file is gone. */
     private fun chosen(icons: List<LibIcon>): Map<String, List<LibIcon>> {
@@ -341,7 +400,7 @@ object HwtExport {
 
     /** [titles]: the theme's title and Chinese title from now on (null: as they are). */
     private fun rewrite(ctx: Context, base: File, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, out: OutputStream,
-                        titles: Pair<String, String>?, leftOut: (Int) -> Unit = {}): Int {
+                        titles: Pair<String, String>?, leftOut: (Int) -> Unit = {}, library: File? = null): Int {
         // By the name a theme gives an icon (package or class name).
         val byName = LinkedHashMap<String, List<LibIcon>>()
         val names = names(ctx, chosen)
@@ -458,7 +517,7 @@ object HwtExport {
         // (Those written as the theme's own layers alone, without a picture.)
         val layersOnly = HashSet<String>()
         val r = LibraryZip.open(base).use { z ->
-            HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text, ::dropsLayers) { put ->
+            HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text, ::dropsLayers, library) { put ->
                 for (name in byName.keys) {
                     if (name in kept || (name in done && name !in pictures)) continue
                     val theirs = theirsFor(name)

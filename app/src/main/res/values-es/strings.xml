@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">Instala y actualiza temas en la carpeta de la app Temas</string>
     <string name="origin_shapes">Forma de iconos de OriginOS</string>
     <string name="origin_shapes_summary">Ofrece la forma de iconos de OriginOS al crear y editar paquetes de iconos</string>
+    <string name="conversion">Conversión</string>
+    <string name="conversion_full">Conservar todo</string>
+    <string name="conversion_effective">Solo lo que surte efecto</string>
+    <string name="conversion_full_summary">Los temas y paquetes de iconos también guardan la biblioteca de iconos, así que al volver a convertirlos no se pierde nada</string>
+    <string name="conversion_effective_summary">Los temas y paquetes de iconos solo contienen lo que usa el sistema</string>
     <string name="convert_files">Convertir archivo APK o de tema</string>
     <string name="converting">Convirtiendo…</string>
     <string name="convert_unknown">No es un paquete de iconos ni un tema</string>

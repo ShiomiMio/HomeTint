@@ -41,6 +41,9 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
      */
     var byteLimit = Long.MAX_VALUE
 
+    /** Each file entry's CRC-32 as it is written, by its name, when set (HwtTheme's sum of an icons module). */
+    var crcs: MutableMap<String, Long>? = null
+
     /** Entries written so far, folders counted. */
     val count: Int get() = entries
 
@@ -133,6 +136,7 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
             if (byteLimit != Long.MAX_VALUE && this.size + grows > byteLimit) return false
             for (f in newFolders) { val _ = folder(f) }
             names += name
+            crcs?.put(name, crc.value)
             header(name, if (deflater == null) STORED else DEFLATED, crc.value, data.size, size, directory = false)
             data.copyTo(out)
         }

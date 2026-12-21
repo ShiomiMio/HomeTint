@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">Themes im Ordner der Themes-App installieren und aktualisieren</string>
     <string name="origin_shapes">OriginOS-Symbolform</string>
     <string name="origin_shapes_summary">Beim Erstellen und Bearbeiten von Symbolpaketen die OriginOS-Symbolform anbieten</string>
+    <string name="conversion">Konvertierung</string>
+    <string name="conversion_full">Alles behalten</string>
+    <string name="conversion_effective">Nur Wirksames</string>
+    <string name="conversion_full_summary">Designs und Symbolpakete enthalten auch die Symbolbibliothek, sodass beim Zurückkonvertieren nichts verloren geht</string>
+    <string name="conversion_effective_summary">Designs und Symbolpakete enthalten nur, was das System nutzt</string>
     <string name="convert_files">APK- oder Theme-Datei konvertieren</string>
     <string name="converting">Wird konvertiert…</string>
     <string name="convert_unknown">Weder ein Symbolpaket noch ein Design</string>

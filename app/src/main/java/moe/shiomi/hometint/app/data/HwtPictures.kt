@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.withRotation
 import kotlin.math.roundToInt
 import moe.shiomi.hometint.format.HwtTheme
 
@@ -92,14 +93,22 @@ internal object HwtPictures : HwtTheme.Pictures {
     }
 
     /** At most [MAX_SIDE] a side: the canvas and the picture on it scaled alike (a clock's layers fill the icon each). */
-    override fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray? {
-        val (w, h) = moe.shiomi.hometint.format.ImageHeader.size(picture) ?: return null
-        val p = read(picture) ?: return null
+    override fun drawn(width: Int, height: Int, layers: List<HwtTheme.Layer>): ByteArray? {
+        val read = layers.map { l ->
+            val (w, h) = moe.shiomi.hometint.format.ImageHeader.size(l.picture) ?: return null
+            Triple(read(l.picture) ?: return null, w to h, l)
+        }
         val k = minOf(1f, MAX_SIDE / maxOf(width, height).toFloat())
-        val out = canvasLike(maxOf(1, Math.round(width * k)), maxOf(1, Math.round(height * k)), p)
-        val l = (left * k).toFloat()
-        val t = (top * k).toFloat()
-        Canvas(out).drawBitmap(p, null, RectF(l, t, l + w * k, t + h * k), Paint(Paint.FILTER_BITMAP_FLAG))
+        val out = canvasLike(maxOf(1, Math.round(width * k)), maxOf(1, Math.round(height * k)), *read.map { it.first }.toTypedArray())
+        val c = Canvas(out)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        for ((p, size, l) in read) {
+            val left = (l.left * k).toFloat()
+            val top = (l.top * k).toFloat()
+            c.withRotation(l.degrees.toFloat(), width * k / 2f, height * k / 2f) {
+                drawBitmap(p, null, RectF(left, top, left + size.first * k, top + size.second * k), paint)
+            }
+        }
         return Store.png(out)
     }
 

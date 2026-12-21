@@ -363,17 +363,167 @@ object HwtTheme {
         fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray?
 
         /**
-         * [picture] drawn as it is with its top left corner at ([left], [top]) on a clear [width] × [height] canvas (a
-         * HyperOS clock's hand where its manifest puts it).
+         * [layers] drawn in order on a clear [width] × [height] canvas, each as it is with its top left corner where it
+         * says, turned as it says about the canvas's centre (a HyperOS live icon's pictures where its manifests put them).
          */
-        fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray?
+        fun drawn(width: Int, height: Int, layers: List<Layer>): ByteArray?
     }
+
+    /** A picture [Pictures.drawn] draws: its top left corner at ([left], [top]), turned [degrees] clockwise about the canvas's centre. */
+    class Layer(val picture: ByteArray, val left: Double, val top: Double, val degrees: Double = 0.0)
 
     /**
      * An icon's picture for dark mode beside it ("<name>/dark.png"), as [ForeignTheme.toHwt] writes another system's
      * (HyperOS's "nightmode/"): Huawei's own themes have none.
      */
     internal const val DARK = "dark"
+
+    /**
+     * HomeTint's own files in a theme's icons module, as [ForeignTheme.toHwt] writes another system's theme: what a
+     * library keeps that Huawei's theme can't say ("hometint/<package>/<file>": a calendar's days "icon_<d>.png", a
+     * clock's layers as they are "clock_<n>.png"; "hometint/hometint-icon-pack.json": those clocks, as a library's
+     * §2.10 has them). Huawei's and Honor's launchers read none of them.
+     */
+    internal const val OWN = "hometint/"
+
+    private val OWN_FILE = Regex("icon_([1-9]|[12][0-9]|3[01])\\.png|clock_([1-9]|1[0-6])\\.png")
+
+    /**
+     * The library a theme HomeTint wrote of one is made of, as it is (a library zip, stored), in its icons module: what
+     * a Huawei theme can't say (Monet icons, a calendar's days, a clock's layers above its hands, categories, its info…)
+     * comes back with it. [LIBRARY_SUM] says what the rest of the module was: a module changed since is read as a theme.
+     */
+    internal const val LIBRARY = OWN + "library.zip"
+
+    /** `{"format": 1, "sum": SHA-256 of the module's other files' names and CRC-32s, "whole": the library is the theme}`. */
+    internal const val LIBRARY_SUM = OWN + "library.json"
+
+    /** Most bytes of [LIBRARY_SUM]. */
+    private const val MAX_LIBRARY_SUM = 1024
+
+    /** The SHA-256 (hex) of [crcs] (an icons module's files by name), [LIBRARY] and [LIBRARY_SUM] left out. */
+    internal fun moduleSum(crcs: Map<String, Long>): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        for ((n, c) in crcs.entries.filter { it.key != LIBRARY && it.key != LIBRARY_SUM }.sortedBy { it.key }) {
+            md.update(n.toByteArray(Charsets.UTF_8))
+            md.update("\u0000$c\n".toByteArray(Charsets.UTF_8))
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * [library] (a library zip) into module [m] as [LIBRARY], with the sum of what [m] holds so far ([m]'s crcs):
+     * [whole] when the theme is that library alone. Nothing when it doesn't fit.
+     */
+    private fun putLibrary(m: ThemeZipWriter, library: File, whole: Boolean) {
+        val crcs = m.crcs ?: return
+        val sum = "{\"format\": 1, \"sum\": \"${moduleSum(crcs)}\", \"whole\": $whole}".toByteArray()
+        if (!m.fits(listOf(LIBRARY_SUM to sum))) return
+        if (library.inputStream().use { m.put(LIBRARY, it, ThemeZipWriter.STORE) }) {
+            val _ = m.put(LIBRARY_SUM, sum, ThemeZipWriter.STORE)
+        }
+    }
+
+    /**
+     * The library theme [zip]'s icons module holds ([LIBRARY]) when the rest of the module is as HomeTint wrote it, in
+     * a temporary file (the caller deletes it), and whether the theme is that library alone; null when there is none.
+     */
+    private fun library(zip: ZipFile, budget: Long): Pair<File, Boolean>? {
+        val e = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == ICONS && !it.isDirectory } ?: return null
+        val crcs = HashMap<String, Long>()
+        var sum: ByteArray? = null
+        var file: File? = null
+        try {
+            ZipInputStream(Capped(zip.getInputStream(e), budget)).use { zin ->
+                var count = 0
+                val chunk = ByteArray(64 shl 10)
+                while (true) {
+                    val ie = zin.nextEntry ?: break
+                    if (++count > LibraryZip.MAX_ENTRIES) return null.also { file?.delete() }
+                    if (ie.isDirectory) continue
+                    when (ie.name) {
+                        LIBRARY_SUM -> sum = LibraryZip.readLimited(zin, MAX_LIBRARY_SUM)
+                        LIBRARY -> if (file == null) {
+                            val f = File.createTempFile("hwt-library", ".zip").also { file = it }
+                            f.outputStream().use { zin.copyTo(it, 64 shl 10) }
+                        }
+                        else -> {
+                            while (zin.read(chunk) >= 0) { /* read to the end: its CRC-32 checked */ }
+                            if (crcs.put(ie.name, ie.crc) != null) return null.also { file?.delete() }
+                        }
+                    }
+                }
+            }
+            val f = file ?: return null
+            val text = sum?.let { String(it, Charsets.UTF_8) }
+            val given = text?.let { Regex("\"sum\"\\s*:\\s*\"([0-9a-f]{64})\"").find(it)?.groupValues?.get(1) }
+            val format = text?.let { Regex("\"format\"\\s*:\\s*(\\d{1,3})").find(it)?.groupValues?.get(1) }
+            if (given == null || format != "1" || given != moduleSum(crcs)) return null.also { f.delete() }
+            // (A library zip HomeTint can read: one that isn't is read as a theme.)
+            val ok = runCatching { LibraryZip.open(f).use { z -> LibraryZip.scan(z) { true }.let { it.base.isEmpty() && it.items.isNotEmpty() } } }.getOrDefault(false)
+            if (!ok) return null.also { f.delete() }
+            val whole = Regex("\"whole\"\\s*:\\s*true").containsMatchIn(text)
+            return f to whole
+        } catch (x: Exception) {
+            file?.delete()
+            if (x is TooLargeException) throw x
+            return null
+        }
+    }
+
+    /**
+     * Library [own] with what theme library [theirs] has for apps (and other files) [own] has nothing for, written to
+     * [out]: a library written over a theme, with the theme's icons for apps the library has none for. [own]'s info;
+     * its icon pack data with [theirs]'s clocks of the apps taken from it, and [theirs]'s calendars' text colours
+     * when [own] has none. Returns the apps.
+     */
+    private fun merged(own: ZipFile, theirs: ZipFile, out: OutputStream): Int {
+        fun top(name: String) = name.replace('\\', '/').substringBefore('/')
+        val ownEntries = own.entries().toList().filter { !it.isDirectory && !Safe.escapes(it.name) }
+        val mine = ownEntries.mapTo(HashSet()) { top(it.name) }
+        val taken = HashSet<String>()
+        fun data(z: ZipFile) = z.getEntry(LibraryZip.PACK_DATA)?.let { e -> z.getInputStream(e).use { LibraryZip.readLimited(it, 4 shl 20) } }
+            ?.let(LibraryZip::packData) ?: LibraryZip.PackData()
+        ZipOutputStream(out).use { z ->
+            val names = HashSet<String>()
+            fun copy(from: ZipFile, e: ZipEntry) {
+                val n = e.name.replace('\\', '/')
+                if (!names.add(n)) return
+                z.putNextEntry(ZipEntry(n))
+                from.getInputStream(e).use { it.copyTo(z, 64 shl 10) }
+                z.closeEntry()
+            }
+            for (e in ownEntries) if (e.name.replace('\\', '/') != LibraryZip.PACK_DATA) copy(own, e)
+            for (e in theirs.entries()) {
+                if (e.isDirectory || Safe.escapes(e.name)) continue
+                val t = top(e.name)
+                if (t in mine || e.name.replace('\\', '/') == LibraryZip.PACK_DATA || e.name.replace('\\', '/') == LibraryZip.INFO) continue
+                if (names.size >= LibraryZip.MAX_ENTRIES) break
+                copy(theirs, e)
+                if ('/' in e.name.replace('\\', '/')) taken += t
+            }
+            val mineData = data(own)
+            val theirData = data(theirs)
+            val data = mineData.copy(
+                clocks = mineData.clocks + theirData.clocks.filterKeys { it in taken && it !in mineData.clocks },
+                calendarText = mineData.calendarText ?: theirData.calendarText,
+            )
+            if (!data.isEmpty) {
+                z.putNextEntry(ZipEntry(LibraryZip.PACK_DATA))
+                z.write(LibraryZip.packDataJson(data).toByteArray())
+                z.closeEntry()
+            }
+        }
+        return (mine + taken).count { it != LibraryZip.INFO && it != LibraryZip.PACK_DATA && it.isNotEmpty() }
+    }
+
+    /** One of HomeTint's own files ([OWN]): the app it is for and the file's name in the library's folder of it. */
+    internal fun ownOf(name: String): Pair<String, String>? {
+        if (!name.startsWith(OWN)) return null
+        val parts = name.substring(OWN.length).split('/')
+        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0]) || !OWN_FILE.matches(parts[1])) return null
+        return parts[0] to parts[1]
+    }
 
     /** An icon's picture for dark mode ("<name>/dark.png"): its icon's name. */
     internal fun darkOf(name: String): String? {
@@ -472,6 +622,29 @@ object HwtTheme {
      * the pictures kept), so few pictures are held at a time.
      */
     fun toLibrary(zip: ZipFile, out: OutputStream, budget: Long, installed: (String) -> String?, pictures: Pictures? = null): Converted {
+        // A theme HomeTint wrote of a library: that library (with the theme's icons for apps it has none for, when it
+        // was written over a theme).
+        val (own, whole) = library(zip, budget) ?: return converted(zip, out, budget, installed, pictures)
+        try {
+            if (whole) {
+                own.inputStream().use { it.copyTo(out, 64 shl 10) }
+                return Converted(LibraryZip.open(own).use { z -> LibraryZip.scan(z) { true }.items.mapTo(HashSet()) { it.path.substringBefore('/') }.size }, 0)
+            }
+            val theirs = File.createTempFile("hwt-theme", ".zip")
+            try {
+                val c = theirs.outputStream().use { converted(zip, it, budget, installed, pictures) }
+                val apps = LibraryZip.open(own).use { o -> LibraryZip.open(theirs).use { t -> merged(o, t, out) } }
+                return Converted(apps, c.skipped)
+            } finally {
+                theirs.delete()
+            }
+        } finally {
+            own.delete()
+        }
+    }
+
+    /** [toLibrary] of the theme itself. */
+    private fun converted(zip: ZipFile, out: OutputStream, budget: Long, installed: (String) -> String?, pictures: Pictures?): Converted {
         val d = zip.entries().asSequence().firstOrNull { it.name.replace('\\', '/') == DESCRIPTION && !it.isDirectory }
             ?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_DESCRIPTION_BYTES) } }
             ?.let(::description) ?: Description()
@@ -486,6 +659,7 @@ object HwtTheme {
         walk(zip, budget, { n ->
             val layer = layerOf(n)?.also { layered += it.first }
             dynamicOf(n)?.let { dynamic += it.first }
+            ownOf(n)?.let { dynamic += it.first }
             stemOf(n)?.let { it !in flats } == true || layer != null
         }) { n, bytes ->
             if (!ImageHeader.usable(bytes.inputStream())) return@walk
@@ -544,6 +718,8 @@ object HwtTheme {
         // Other dynamic pictures kept, by the app they are for.
         val others = LinkedHashMap<String, HashSet<String>>()
         val special = LinkedHashMap<String, List<String>>()
+        // HomeTint's own clocks (OWN), by the app they are for: in place of the theme's.
+        val ownClocks = LinkedHashMap<String, LibraryZip.Clock>()
         val backs = ArrayList<ByteArray>()
         var mask: ByteArray? = null
         var border: ByteArray? = null
@@ -573,8 +749,14 @@ object HwtTheme {
                     return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND || (pictures != null && (file == CALENDAR_PLATE || file == CLOCK_PLATE)) ||
                         isOtherDynamic(file)
                 }
+                if (n == OWN + LibraryZip.PACK_DATA) return@walk true
+                ownOf(n)?.let { return@walk it.first in dynamicTargets }
                 keywordOf(n) != null
             }) { n, bytes ->
+                if (n == OWN + LibraryZip.PACK_DATA) {
+                    LibraryZip.packData(bytes)?.clocks?.forEach { (named, c) -> dynamicTargets[named]?.let { ownClocks.putIfAbsent(it, c) } }
+                    return@walk
+                }
                 // (A clock's hand is a strip as tall as the clock, narrower than any picture a library takes: it is
                 // usable as the square it is put on, Pictures.square.)
                 val hand = dynamicOf(n)?.let { (_, file) -> CLOCK_PARTS[file] }.let { it != null && it != LibraryZip.ClockRole.BACKGROUND }
@@ -638,6 +820,11 @@ object HwtTheme {
                     }
                     return@walk
                 }
+                ownOf(n)?.let { (named, file) ->
+                    val pkg = dynamicTargets[named] ?: return@walk
+                    LibraryZip.appExtraPath(pkg, file)?.let { putOnce(it, bytes) }
+                    return@walk
+                }
                 keywordOf(n)?.let { k ->
                     if (k in special || special.size >= LibraryZip.MAX_SPECIAL) return@walk
                     val path = "special/.${k.drop(1).lowercase()}_icon.png"
@@ -658,7 +845,13 @@ object HwtTheme {
                 val parts = clocks[pkg] ?: continue
                 pictures?.plate(plate, mask, parts[LibraryZip.ClockRole.BACKGROUND])?.let { parts[LibraryZip.ClockRole.BACKGROUND] = it }
             }
+            // (HomeTint's own first: the clock as it is.)
+            for ((pkg, c) in ownClocks) {
+                val files = c.layers.indices.mapNotNull { LibraryZip.appExtraPath(pkg, "clock_${it + 1}.png") }
+                if (files.size == c.layers.size && files.all { it in paths }) clockData[pkg] = c
+            }
             for ((pkg, parts) in clocks) {
+                if (pkg in clockData) continue
                 val roles = CLOCK_PARTS.values.filter { it in parts }
                 if (roles.none { it != LibraryZip.ClockRole.BACKGROUND }) continue
                 val files = roles.indices.mapNotNull { LibraryZip.appExtraPath(pkg, "clock_${it + 1}.png") }
@@ -823,10 +1016,10 @@ object HwtTheme {
 
     /** Writes [theme] as a theme file (as [write] below does). */
     fun write(theme: Theme, out: OutputStream) =
-        write(out, theme.description, { put -> for ((name, png) in theme.icons) { val _ = put(name, png) } }, theme.calendarText) { theme.pictures[it] }
+        write(out, theme.description, { put -> for ((name, png) in theme.icons) { val _ = put(name, png) } }, theme.calendarText, null) { theme.pictures[it] }
 
     /** Huawei's and Honor's launcher modules (LAUNCHERS) giving calendars' text the colours [t] has. */
-    private fun launcherModules(t: LibraryZip.CalendarText): Map<String, ByteArray> = LAUNCHERS.mapValues { (_, root) ->
+    internal fun launcherModules(t: LibraryZip.CalendarText): Map<String, ByteArray> = LAUNCHERS.mapValues { (_, root) ->
         val b = ByteArrayOutputStream()
         ThemeZipWriter(b).use { it.put(LAUNCHER_RESOURCES, launcherResources(t, root), java.util.zip.Deflater.DEFAULT_COMPRESSION) }
         b.toByteArray()
@@ -857,13 +1050,15 @@ object HwtTheme {
      * held once it is put.
      */
     fun write(out: OutputStream, description: Description, icons: (Put) -> Unit, calendarText: LibraryZip.CalendarText?,
-              picture: (String) -> ByteArray?) {
+              library: File? = null, picture: (String) -> ByteArray?) {
         val module = File.createTempFile("hwt-icons", ".zip")
         try {
             ThemeZipWriter(FileOutputStream(module)).use { m ->
                 m.limit = MODULE_ENTRIES
                 m.byteLimit = MODULE_BYTES
-                icons(put(m::fits) { name, png -> m.put(name, png, java.util.zip.Deflater.DEFAULT_COMPRESSION) })
+                m.crcs = HashMap()
+                icons(put(m::fits) { name, png -> name != LIBRARY && name != LIBRARY_SUM && m.put(name, png, java.util.zip.Deflater.DEFAULT_COMPRESSION) })
+                library?.let { putLibrary(m, it, whole = true) }
             }
             ThemeZipWriter(out).use { z ->
                 for (f in FOLDERS) {
@@ -1025,6 +1220,7 @@ object HwtTheme {
         titles: Pair<String, String>? = null,
         calendarText: LibraryZip.CalendarText? = null,
         dropsLayers: (String) -> Boolean = { false },
+        library: File? = null,
         extra: (Put) -> Unit,
     ): Rewritten {
         // (The layers of the icons [replaces] says, and of those [dropsLayers] says while their pictures stay.)
@@ -1071,6 +1267,7 @@ object HwtTheme {
             val f = File.createTempFile("hwt-icons", ".zip")
             try {
                 ThemeZipWriter(FileOutputStream(f)).use { inner ->
+                    inner.crcs = HashMap()
                     if (from != null) {
                         var files = 0
                         ZipInputStream(Capped(source.getInputStream(from), budget)).use { zin ->
@@ -1085,7 +1282,9 @@ object HwtTheme {
                                     if (!gone) inner.folder(ie.name)
                                     continue
                                 }
-                                if (gone || inner.has(ie.name) || layerOf(ie.name)?.first?.let(::layersGo) == true) {
+                                // (A library a theme HomeTint wrote held: not this one's.)
+                                if (gone || inner.has(ie.name) || ie.name == LIBRARY || ie.name == LIBRARY_SUM ||
+                                    layerOf(ie.name)?.first?.let(::layersGo) == true) {
                                     drain(zin)
                                     continue
                                 }
@@ -1108,7 +1307,7 @@ object HwtTheme {
                     inner.byteLimit = maxOf(inner.size, room - room / 3000 - 64)
                     extra(put({ files -> files.none { it.first.substringBeforeLast('.') in present } && inner.fits(files) }) { n, png ->
                         val stem = n.substringBeforeLast('.')
-                        if (stem in present || inner.has(n)) false
+                        if (stem in present || inner.has(n) || n == LIBRARY || n == LIBRARY_SUM) false
                         else if (!inner.put(n, png, Deflater.DEFAULT_COMPRESSION)) false.also { refused += n }
                         else {
                             present += stem
@@ -1117,6 +1316,7 @@ object HwtTheme {
                             true
                         }
                     })
+                    if (library != null && any) putLibrary(inner, library, whole = false)
                 }
             } catch (t: Throwable) {
                 f.delete()

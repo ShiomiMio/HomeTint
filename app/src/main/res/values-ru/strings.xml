@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">Установка и обновление тем в папке приложения «Темы»</string>
     <string name="origin_shapes">Форма значков OriginOS</string>
     <string name="origin_shapes_summary">Предлагать форму значков OriginOS при создании и изменении наборов значков</string>
+    <string name="conversion">Преобразование</string>
+    <string name="conversion_full">Сохранять всё</string>
+    <string name="conversion_effective">Только то, что действует</string>
+    <string name="conversion_full_summary">Темы и наборы значков также содержат библиотеку значков, поэтому при обратном преобразовании ничего не теряется</string>
+    <string name="conversion_effective_summary">Темы и наборы значков содержат только то, что использует система</string>
     <string name="convert_files">Преобразовать файл APK или темы</string>
     <string name="converting">Преобразование…</string>
     <string name="convert_unknown">Это не набор значков и не тема</string>

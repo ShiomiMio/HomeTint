@@ -431,6 +431,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             add("community")
             add("themes")
             add("origin_shapes")
+            add("conversion")
             // (Hidden, it opens from LSPosed's module list: offered while LSPosed is there, or to show it again.)
             if (moduleActive || hidden) add("hide")
             // (The start page's hint while no framework loads HomeTint: where "don't show again" is taken back.)
@@ -467,6 +468,15 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     supportingContent = { Text(stringResource(R.string.themes_setting_summary)) },
                     trailingContent = { SettingSwitch(on) },
                 ) { Text(stringResource(R.string.themes)) }
+            } else if (general[i] == "conversion") {
+                // What a library written as a theme or an icon pack holds: the library itself too, or only what works.
+                ChoiceRow(
+                    stringResource(R.string.conversion), shapes,
+                    listOf(true to stringResource(R.string.conversion_full), false to stringResource(R.string.conversion_effective)),
+                    UiPrefs.fullConversion,
+                    supporting = stringResource(if (UiPrefs.fullConversion) R.string.conversion_full_summary else R.string.conversion_effective_summary),
+                    leading = { IconRes(R.drawable.ic_sync) },
+                ) { UiPrefs.setFullConversion(ctx, it) }
             } else if (general[i] == "origin_shapes") {
                 // The OriginOS shape on the pack screen (on by default where the launcher cuts packs' icons to it).
                 val on = PackShape.offered(ctx)

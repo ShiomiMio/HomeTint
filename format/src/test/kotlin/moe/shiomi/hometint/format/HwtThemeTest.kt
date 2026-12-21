@@ -544,7 +544,7 @@ class HwtThemeTest {
         }
         override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray =
             png(side = 170 + (upon?.let { 1 } ?: 0)).also { asked += "plate ${mask != null} ${upon != null}" }
-        override fun placed(picture: ByteArray, width: Int, height: Int, left: Double, top: Double): ByteArray = png(side = width)
+        override fun drawn(width: Int, height: Int, layers: List<HwtTheme.Layer>): ByteArray = png(side = width)
     }
 
     @Test
@@ -922,5 +922,43 @@ class HwtThemeTest {
         assertEquals(LibraryZip.CalendarText(null, 0xFF112233.toInt(), null),
             LibraryZip.packData("{\"calendarText\":{\"weekday\":\"red\",\"date\":\"#112233\"}}".toByteArray())?.calendarText)
         assertNull(LibraryZip.packData("{\"calendarText\":{\"weekday\":\"red\"}}".toByteArray())?.calendarText)
+    }
+
+    @Test
+    fun aThemeWrittenOfALibraryGivesThatLibraryBack() {
+        // (Monet icons, a calendar's days, its info: what a Huawei theme can't say.)
+        val lib = zipBytes(listOf(
+            LibraryZip.INFO to "{\"format\": 1, \"name\": \"Mine\", \"version\": \"3.1\", \"license\": \"CC0-1.0\"}".toByteArray(),
+            "com.a/icon.png" to png(), "com.a/monochrome.png" to png(side = 96), "com.c/.icon_1.png" to png(),
+        ))
+        val library = File.createTempFile("lib", ".zip", dir).apply { writeBytes(lib) }
+        val f = File(dir, "lib.hwt")
+        f.outputStream().use { o ->
+            HwtTheme.write(o, HwtTheme.Description(title = "Mine"), { put -> val _ = put("com.a.png", png()) }, null, library) { null }
+        }
+        val (c, back) = libraryOf(f)
+        assertArrayEquals(lib, back.readBytes())
+        assertEquals(2, c.icons)
+        // A module changed since (another icon in it): read as a theme.
+        val changed = File(dir, "changed.hwt")
+        ZipFile(f).use { z ->
+            val module = moduleOf(z).apply { put("com.b.png", png(side = 64)) }
+            changed.writeBytes(zipBytes(listOf("description.xml" to bytesOf(z, "description.xml"), "icons" to zipBytes(module.toList()))))
+        }
+        val read = scan(libraryOf(changed).second)
+        assertEquals(setOf("com.a/icon.png", "com.b/icon.png"), read.items.map { it.path }.toSet())
+        // Written over a theme: the library, with the theme's icons for apps it has none for.
+        val over = File(dir, "over.hwt")
+        ZipFile(theme(listOf("com.a.png" to png(side = 64), "com.d.png" to png(side = 64)))).use { z ->
+            over.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { if (it == "com.a") png() else null }, library = library) { } }
+        }
+        val merged = scan(libraryOf(over).second)
+        assertEquals(setOf("com.a/icon.png", "com.a/monochrome.png", "com.c/.icon_1.png", "com.d/icon.png"),
+            merged.items.map { it.path }.toSet() - setOf("cover.png"))
+        assertEquals("Mine", merged.info.name)
+        // Written over again: the old library goes, the new one is held.
+        val again = File(dir, "again.hwt")
+        ZipFile(over).use { z -> again.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { null }) { } } }
+        ZipFile(again).use { z -> assertFalse(HwtTheme.LIBRARY in moduleOf(z)) }
     }
 }

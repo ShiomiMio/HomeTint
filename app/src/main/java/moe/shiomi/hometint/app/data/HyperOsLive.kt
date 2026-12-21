@@ -39,8 +39,18 @@ internal object HyperOsLive {
             }
         }
 
-        /** A clock: the [face] (all but the hands), its [hands] and the hands as they are now ([handsStill]). */
-        class Clock(val face: ByteArray, val hands: List<Hand>, val handsStill: ByteArray, override val still: ByteArray) : Live()
+        /**
+         * A calendar of a background on which the launcher writes the date and the weekday as text, in [date]'s and
+         * [weekday]'s colours (ARGB), as the built-in theme's writes the weekday.
+         */
+        class TextCalendar(val background: ByteArray, val date: Int, val weekday: Int, override val still: ByteArray) : Live()
+
+        /**
+         * A clock: the [face] (all but the hands and what is above them), its [hands], the hands as they are now
+         * ([handsStill]), and the pictures above the hands ([top], none when there are none).
+         */
+        class Clock(val face: ByteArray, val hands: List<Hand>, val handsStill: ByteArray, override val still: ByteArray,
+                    val top: ByteArray? = null) : Live()
 
         /** No clock or calendar: the picture as it is, standing in for the theme's live icon. */
         class Still(override val still: ByteArray) : Live()
@@ -97,8 +107,38 @@ internal object HyperOsLive {
     private fun image(src: String, extra: String = "") =
         "<Image x=\"$CENTRE\" y=\"$CENTRE\" align=\"center\" alignV=\"center\" src=\"$src\"$extra />"
 
+    /** The date's text on a [Live.TextCalendar], centred 18 px below the middle (where the built-in theme's day pictures are). */
+    const val DATE_SIZE = 150
+    const val DATE_Y = SIZE / 2f + 18
+
+    /** The weekday's text, as the built-in theme's calendar writes it (narrowed to 190 px when wider). */
+    const val WEEKDAY_SIZE = 44
+    const val WEEKDAY_Y = SIZE / 2f - 72
+    const val WEEKDAY_WIDTH = 190
+
+    /** The colours of the built-in theme's weekday, and of a date a library gives no colour. */
+    const val WEEKDAY_COLOR = 0xFF3482FF.toInt()
+    const val DATE_COLOR = 0xFF000000.toInt()
+
+    private fun color(argb: Int): String =
+        if (argb ushr 24 == 0xFF) "#%06X".format(java.util.Locale.ROOT, argb and 0xFFFFFF) else "#%08X".format(java.util.Locale.ROOT, argb)
+
     private fun layers(live: Live): List<Layer> = when (live) {
         is Live.Still -> listOf(Layer(listOf(image("bg.png")), mapOf("bg.png" to live.still), live.still, onlyFancy = false, updater = null))
+        is Live.TextCalendar -> listOf(
+            Layer(listOf(image("bg.png")), mapOf("bg.png" to live.background), live.background, onlyFancy = false, updater = null),
+            Layer(
+                listOf("<Text x=\"$CENTRE\" y=\"$CENTRE + 18\" align=\"center\" alignV=\"center\" size=\"$DATE_SIZE\" " +
+                    "fontFamily=\"mipro-semibold\" color=\"${color(live.date)}\" textExp=\"formatDate('d',#time_sys)\" />"),
+                emptyMap(), live.still, onlyFancy = true, updater = "DateTime.Day",
+            ),
+            Layer(
+                listOf("<Text name=\"weekSize\" pivotX=\"#weekSize.text_width/2\" pivotY=\"#weekSize.text_height/2\" " +
+                    "scale=\"min(1,$WEEKDAY_WIDTH/#weekSize.text_width)\" x=\"$CENTRE\" y=\"$CENTRE - 72\" align=\"center\" alignV=\"center\" " +
+                    "size=\"$WEEKDAY_SIZE\" fontFamily=\"mipro-semibold\" color=\"${color(live.weekday)}\" textExp=\"formatDate('E',#time_sys)\" />"),
+                emptyMap(), live.still, onlyFancy = true, updater = "DateTime.Day",
+            ),
+        )
         is Live.Calendar -> listOf(
             Layer(
                 listOf(image("num.png", " srcid=\"#date\"")),
@@ -118,7 +158,7 @@ internal object HyperOsLive {
                 live.hands.withIndex().associate { (i, h) -> "hand$i.png" to h.picture },
                 live.handsStill, onlyFancy = true, updater = "DateTime.Minute",
             ),
-        )
+        ) + listOfNotNull(live.top?.let { Layer(listOf(image("top.png")), mapOf("top.png" to it), it, onlyFancy = false, updater = null) })
     }
 
     private fun num(f: Float) = if (f == f.toInt().toFloat()) f.toInt().toString() else "%.2f".format(java.util.Locale.ROOT, f)

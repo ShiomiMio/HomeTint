@@ -298,7 +298,7 @@ object Convert {
         val a = IconPacks.archive(ctx, apk) ?: throw UnknownException()
         return IconPacks.reading(a) {
             Store.holdingFiles {
-                val info = LibraryMaker.NewLibrary(a.name, a.author, a.description, a.version)
+                val info = LibraryMaker.NewLibrary(a.name, a.author, a.description, a.version, translations = a.meta.translations)
                 // (A pack HomeTint made has its library's own Monet icons too: a theme draws those of apps with no
                 // colour icon, as from the library itself, HwtExport.chosen.)
                 val content = if (a.meta.hometint) LibraryMaker.Content.BOTH else LibraryMaker.Content.COLOR
@@ -315,7 +315,7 @@ object Convert {
                     designer = lib.designer.ifEmpty { author },
                     brief = lib.description,
                 )
-                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out, leftOut = leftOut)
+                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out, leftOut = leftOut, lib = lib)
             }
         }
     }
@@ -352,7 +352,7 @@ object Convert {
                 val (title, titleCn) = HwtExport.unique(lib.name to lib.title(Locale.SIMPLIFIED_CHINESE), taken)
                 val description = HwtTheme.Description(title = title, titleCn = titleCn, author = author,
                     designer = lib.designer.ifEmpty { author }, version = lib.version, brief = lib.description)
-                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out, leftOut = leftOut)
+                HwtExport.writeTheme(ctx, description, made.icons, made.extras, out, leftOut = leftOut, lib = lib)
             }
         } finally {
             Libraries.discard(inspection)

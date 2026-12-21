@@ -373,6 +373,8 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                         homepage = Safe.https(homepageText),
                         shape = if (content.color) shape else ColorShape.KEEP,
                         libId = updating?.libId,
+                        // (A pack's own name and description in other languages, while they are the pack's.)
+                        translations = if (source == IconSource.PACK && meta != null && nameText == meta.name) meta.translations else emptyMap(),
                     )
                     if (source == IconSource.PACK && pd != null) {
                         val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = direct && content.mono)

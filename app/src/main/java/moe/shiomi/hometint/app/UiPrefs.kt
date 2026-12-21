@@ -57,6 +57,13 @@ object UiPrefs {
     var originShapes by mutableStateOf<Boolean?>(null)
         private set
 
+    /**
+     * Whether a library written as a theme or an icon pack also holds the library as it is (data only HomeTint reads),
+     * so one made of it again is the same; off, only what the system uses.
+     */
+    var fullConversion by mutableStateOf(true)
+        private set
+
     private fun p(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     fun load(ctx: Context) {
@@ -67,6 +74,12 @@ object UiPrefs {
         community = p.getBoolean("community", true)
         themes = if (p.contains("themes")) p.getBoolean("themes", false) else null
         originShapes = if (p.contains("origin_shapes")) p.getBoolean("origin_shapes", false) else null
+        fullConversion = p.getBoolean("full_conversion", true)
+    }
+
+    fun setFullConversion(ctx: Context, on: Boolean) {
+        fullConversion = on
+        p(ctx).edit { putBoolean("full_conversion", on) }
     }
 
     fun setThemes(ctx: Context, on: Boolean) {

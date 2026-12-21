@@ -961,10 +961,15 @@ object Libraries {
      * compact, at zlib's best level. [progress] gets the pictures written so far, of all.
      */
     @WorkerThread
-    fun writeZip(lib: LibraryRef, out: OutputStream, progress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int {
+    fun writeZip(lib: LibraryRef, out: OutputStream, progress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int =
+        writeZip(lib, Store.libraryIcons(lib.id), Store.packExtras(lib.id), out, progress)
+
+    /** Library [lib] of [icons] and [allExtras] (its files HomeTint's) written to [out] as [writeZip] writes one. */
+    internal fun writeZip(lib: LibraryRef, icons: List<LibIcon>, allExtras: PackExtras?, out: OutputStream,
+                          progress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int {
         val used = HashSet<String>()
         val entries = ArrayList<ZipIcon>()
-        for (icon in Store.libraryIcons(lib.id)) {
+        for (icon in icons) {
             val f = File(if (icon.color) Store.colorsDir else Store.iconsDir, "${icon.file}.png")
             if (!f.isFile) continue
             val path = zipPath(icon, used) ?: continue
@@ -972,7 +977,6 @@ object Libraries {
             entries += ZipIcon(path, icon.file, icon.color)
         }
         val n = entries.size
-        val allExtras = Store.packExtras(lib.id)
         val (aliases, kept) = dedupe(entries, allExtras)
         val files = ArrayList<Pair<String, File>>()
         lib.cover?.let { File(Store.colorsDir, "$it.png") }?.takeIf { it.isFile }?.let { files += "cover.png" to it }

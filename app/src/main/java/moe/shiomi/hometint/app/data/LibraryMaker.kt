@@ -51,9 +51,11 @@ object LibraryMaker {
         val homepage: String? = null,
         val shape: ColorShape = ColorShape.KEEP,
         val libId: String? = null,
+        val translations: Map<String, moe.shiomi.hometint.format.LocalText> = emptyMap(),
     ) {
         companion object {
-            fun of(lib: LibraryRef) = NewLibrary(lib.name, lib.author, lib.description, lib.version, lib.license, lib.homepage, lib.shape, lib.libId)
+            fun of(lib: LibraryRef) = NewLibrary(lib.name, lib.author, lib.description, lib.version, lib.license, lib.homepage, lib.shape, lib.libId,
+                lib.translations)
         }
     }
 
@@ -118,7 +120,7 @@ object LibraryMaker {
     private fun madeEntry(id: String, info: NewLibrary, icons: List<LibIcon>, source: LibSource, installed: Set<String>, cover: String? = null) = LibraryRef(
         id, info.name, false, icons.count { !it.color }, icons.mapNotNullTo(HashSet()) { it.target?.substringBefore('/')?.takeIf(installed::contains) }.size,
         author = info.author, description = info.description, version = info.version, color = icons.count { it.color },
-        license = info.license, homepage = info.homepage, shape = info.shape, cover = cover,
+        license = info.license, homepage = info.homepage, shape = info.shape, cover = cover, translations = info.translations,
         libId = info.libId ?: newLibId(), source = source,
     )
 

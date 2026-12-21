@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">Instal dan perbarui tema di folder aplikasi Tema</string>
     <string name="origin_shapes">Bentuk ikon OriginOS</string>
     <string name="origin_shapes_summary">Tawarkan bentuk ikon OriginOS saat membuat dan mengedit paket ikon</string>
+    <string name="conversion">Konversi</string>
+    <string name="conversion_full">Simpan semuanya</string>
+    <string name="conversion_effective">Hanya yang berlaku</string>
+    <string name="conversion_full_summary">Tema dan paket ikon juga menyimpan pustaka ikon, jadi tidak ada yang hilang saat dikonversi kembali</string>
+    <string name="conversion_effective_summary">Tema dan paket ikon hanya berisi yang digunakan sistem</string>
     <string name="convert_files">Konversi file APK atau tema</string>
     <string name="converting">Mengonversi…</string>
     <string name="convert_unknown">Bukan paket ikon atau tema</string>

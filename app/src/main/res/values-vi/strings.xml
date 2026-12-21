@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">Cài đặt và cập nhật chủ đề trong thư mục của ứng dụng Chủ đề</string>
     <string name="origin_shapes">Hình dạng biểu tượng OriginOS</string>
     <string name="origin_shapes_summary">Cung cấp tùy chọn hình dạng biểu tượng OriginOS khi tạo và chỉnh sửa gói biểu tượng</string>
+    <string name="conversion">Chuyển đổi</string>
+    <string name="conversion_full">Giữ mọi thứ</string>
+    <string name="conversion_effective">Chỉ nội dung có hiệu lực</string>
+    <string name="conversion_full_summary">Chủ đề và gói biểu tượng lưu cả thư viện biểu tượng nên khi chuyển đổi ngược lại không mất gì</string>
+    <string name="conversion_effective_summary">Chủ đề và gói biểu tượng chỉ chứa những gì hệ thống dùng</string>
     <string name="convert_files">Chuyển đổi tệp APK hoặc chủ đề</string>
     <string name="converting">Đang chuyển đổi…</string>
     <string name="convert_unknown">Không phải gói biểu tượng hay chủ đề</string>

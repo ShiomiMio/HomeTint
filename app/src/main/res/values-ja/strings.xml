@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">テーマアプリが読み込むフォルダーでテーマをインストール、更新します</string>
     <string name="origin_shapes">OriginOS のアイコンの形</string>
     <string name="origin_shapes_summary">アイコンパックの作成・編集時に OriginOS のアイコンの形を選択できるようにします</string>
+    <string name="conversion">変換内容</string>
+    <string name="conversion_full">すべて残す</string>
+    <string name="conversion_effective">反映される内容のみ</string>
+    <string name="conversion_full_summary">テーマとアイコンパックにアイコンライブラリも保存し、アイコンライブラリに戻しても内容が失われません</string>
+    <string name="conversion_effective_summary">テーマとアイコンパックにはシステムが使う内容だけを含めます</string>
     <string name="convert_files">APK またはテーマファイルを変換</string>
     <string name="converting">変換しています…</string>
     <string name="convert_unknown">アイコンパックでもテーマでもありません</string>

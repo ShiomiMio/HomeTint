@@ -161,15 +161,18 @@ clock icon: 108 dp canvases like Monet icons, used as they are.
 What each layer is and the time the pictures show are in `hometint-icon-pack.json` (section 2.10); layers without an
 entry there are not used. The app's colour or Monet icon stays the picture readers that don't know clocks use. Icon
 packs made from the library turn the hands with the time (`<dynamic-clock>`, and the themed clock of Android 13 and
-later), and so do the icons the LSPosed edition writes on HyperOS (hour and minute hands; a second hand is left
-out); Huawei/Honor themes get a dial and each hand pointing at 12 (`dynamic_icons/<package>/ic_deskclock_*.png`).
+later), and so do the icons the LSPosed edition writes on HyperOS (hour and minute hands, with the layers above them
+over the hands; a second hand is left out, as HyperOS draws icons again only once a minute); Huawei/Honor themes get a
+dial and each hand pointing at 12 (`dynamic_icons/<package>/ic_deskclock_*.png`; a Monet clock drawn in the
+wallpaper's colours).
 At most 64 clocks are used, those aliases take after the library's own.
 
 ### 2.9 Calendar backgrounds
 
 `<package>/.calendar_background.png` is the app's calendar picture without the date, which the launcher draws on it, as
-Huawei/Honor themes have it (`dynamic_icons/<package>/calendar_background.png`). Only themes made from the library use
-it; it follows the image requirements of colour icons. At most 256 are used, those aliases take after the library's
+Huawei/Honor themes have it (`dynamic_icons/<package>/calendar_background.png`). Themes made from the library use it,
+and on HyperOS the icons the LSPosed edition writes, on which the launcher writes the date and the weekday in the
+colours of `calendarText` (section 2.10); it follows the image requirements of colour icons. At most 256 are used, those aliases take after the library's
 own.
 
 ### 2.10 `hometint-icon-pack.json`
@@ -488,7 +491,7 @@ part of a library becomes:
 | Calendar day icons (2.4) | calendar items; Monet: calendar items of tinted icons in a Monet pack, a themed-icon map array in a colour pack | — |
 | Fallback (2.4, 4.5) | iconback, iconmask, iconupon, scale | icon_background_NN, icon_mask, icon_border |
 | Adaptive layers (2.7) | `<adaptive-icon>` | `<name>/foreground.png`, `background.png` |
-| Clocks (2.8) | `<dynamic-clock>`; Monet: themed clock | `dynamic_icons/<package>/ic_deskclock_*.png` |
+| Clocks (2.8) | `<dynamic-clock>`; Monet: themed clock | `dynamic_icons/<package>/ic_deskclock_*.png`; Monet: drawn in the wallpaper's colours |
 | Calendar backgrounds (2.9) | — | `dynamic_icons/<package>/calendar_background.png` |
 | Calendar text colours (2.10) | — | launcher modules `com.huawei.android.launcher`, `com.hihonor.android.launcher` (`theme.xml`) |
 | Dynamic pictures (2.11) | — | `dynamic_icons/<package>/<name>.png` |
@@ -500,6 +503,12 @@ part of a library becomes:
   converting it back gives the same library, with what the table shows as "—" and the fields packs have no place for
   (translations, licence, homepage, `id`, `shape`, colour icons of packages whose entry points are unknown). The pack
   shows the library's name and description in the phone's language; converted back, the library has its own again.
+- A Huawei/Honor theme HomeTint makes of a library likewise holds the library in its icons module
+  (`hometint/library.zip`, stored, with `hometint/library.json`: the SHA-256 of the module's other files' names and
+  CRC-32s), which the launchers don't read: converting the theme back gives the same library. A theme written over
+  another one gives the library with that theme's icons for apps the library has none for. A module changed since
+  (by another tool) is read as a theme. With Settings › Conversion › Only what takes effect, neither icon packs nor
+  themes carry the library.
 - An icon pack names an app's icon by each of its entry points: those this phone has, and for other apps and other
   entry points the ones the entry points file (section 2.5) keeps. Entry points stay with packs only: a theme names
   one entry point's icon at most (below).
@@ -517,8 +526,19 @@ part of a library becomes:
   example), so icon packs made from it look as the theme does.
 - Reading a HyperOS theme, its `nightmode/` icons become the icons' dark pictures (section 2.12); its icon shape
   (`ConfigIconMask` in the icons module's `transform_config.xml`, an SVG path) becomes the fallback's mask when it has
-  no `icon_mask.png`; and a clock its dynamic icons draw (a dial and hands turning about the middle, pointing at 12 at
-  12:00) becomes a clock (section 2.8). A clock drawn any other way (text, pictures above the hands) is left out.
+  no `icon_mask.png`. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
+  first, then the dynamicicons module's) are read as HyperOS draws them, every layer in order: a clock (hands turning
+  about the middle at any time they show, a second hand too) becomes a clock with its layers as they are and that time
+  (section 2.8), and a theme its dial and hands pointing at 12; a calendar of 31 day pictures becomes 31 day icons
+  (section 2.4), its other layers a calendar background (section 2.9), and the colours of its weekday and date text
+  `calendarText` (section 2.10). In the intermediate Huawei theme, what Huawei's has no place for goes in
+  `hometint/<package>/` and `hometint/hometint-icon-pack.json` of the icons module. A live icon with anything else
+  (other text, variables, sized pictures) is left out; a weather icon keeps its still picture.
+- Reading an OriginOS theme, its live icons (`icons/dynamic_icon/<package>/`, with `manifest.xml`) become a clock
+  (`enableClock`: `clock_dial`, `clock_hour`, `clock_minute` and with `enableSecond` `clock_dial_center`, placed by
+  their offsets from the dial's middle and turned from 6 to 12), 31 day icons (`dateimage`: `1.png` to `31.png`) or a
+  calendar background (`calendar_bg`) with `weektextcolor` and `datetextcolor` as `calendarText`; a weather icon's
+  pictures (`dynamic_weather_*.png`) are kept as dynamic pictures (section 2.11).
 - Reading a MagicOS theme, a calendar's `ic_calendar_background.png` and a clock's `ic_deskclock_background.png`
   (squares the launcher cuts to the theme's `icon_mask.png`) are cut to that mask: the calendar's takes the place of
   its `calendar_background.png`, which the launcher uses only without it, and the clock's dial is drawn on it.

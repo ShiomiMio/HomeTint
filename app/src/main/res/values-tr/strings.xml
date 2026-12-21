@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">Temalar uygulamasının klasöründe tema yükler ve günceller</string>
     <string name="origin_shapes">OriginOS simge şekli</string>
     <string name="origin_shapes_summary">Simge paketi oluştururken ve düzenlerken OriginOS simge şekli seçeneğini sunar</string>
+    <string name="conversion">Dönüştürme</string>
+    <string name="conversion_full">Her şeyi koru</string>
+    <string name="conversion_effective">Yalnızca etkili olanlar</string>
+    <string name="conversion_full_summary">Temalar ve simge paketleri simge kitaplığını da içerir, geri dönüştürürken hiçbir şey kaybolmaz</string>
+    <string name="conversion_effective_summary">Temalar ve simge paketleri yalnızca sistemin kullandıklarını içerir</string>
     <string name="convert_files">APK veya tema dosyasını dönüştür</string>
     <string name="converting">Dönüştürülüyor…</string>
     <string name="convert_unknown">Simge paketi ya da tema değil</string>

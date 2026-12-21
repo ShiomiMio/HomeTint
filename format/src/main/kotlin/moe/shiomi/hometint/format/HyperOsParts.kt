@@ -189,70 +189,226 @@ internal object HyperOsParts {
         return polys.takeIf { it.isNotEmpty() }
     }
 
-    // ---- clocks ----------------------------------------------------------------------------------------------------
+    // ---- live icons ------------------------------------------------------------------------------------------------
 
-    /** What a clock's manifest draws: one picture, where, and how it turns. */
-    internal class Placed(val src: String, val left: Double, val top: Double, val role: LibraryZip.ClockRole)
-
-    /** A clock as its manifest draws it: on a [width] × [height] canvas, [parts] from the bottom up. */
-    internal class Clock(val width: Int, val height: Int, val parts: List<Placed>)
-
-    /** Elements a clock's manifest may have for it to be read: pictures, and commands that only set its frame rate. */
-    private val CLOCK_TAGS = setOf("Icon", "Image", "ExternalCommands", "Trigger", "FrameRateCommand")
-    private val TAG = Regex("<([A-Za-z][\\w.]*)")
-    private val IMAGE = Regex("<Image\\b([^>]*)>")
-    private val ATTR = Regex("([A-Za-z]+)\\s*=\\s*\"([^\"]*)\"")
-    private val ICON = Regex("<Icon\\b([^>]*)>")
+    /** What a picture of a live icon is: drawn as it is, a hand turned by the time, or the picture of the day of the month. */
+    internal enum class Role { STILL, HOUR, MINUTE, SECOND, DAY }
 
     /**
-     * The clock [manifest] (a layer's fancy/manifest.xml) draws, each picture's size from [size] (its name in the
-     * manifest's folder -> width and height, null when missing): a dial (pictures that don't turn, under the hands, the
-     * first only) and hands that turn about the canvas's centre with the hour, minute or second and point at 12 at
-     * 12:00:00. Null for anything else: other elements (text, groups, variables), pictures sized, faded or hidden by the
-     * manifest, a picture that doesn't turn over a hand, a hand turning about another point or by any other rule.
+     * A picture of a live icon where its manifest draws it: [src] (a path in the theme's tree), its top left corner at
+     * ([left], [top]) on the icon's canvas, and what it is. The day's picture: [days], the 31 pictures in order ([src]
+     * the first), each placed by its own size as the manifest aligns it ([dayLeft]).
      */
-    fun clock(manifest: ByteArray, size: (String) -> Pair<Int, Int>?): Clock? {
+    internal class Placed(val src: String, val left: Double, val top: Double, val role: Role, val days: List<String> = emptyList(),
+                          private val x: Double = 0.0, private val y: Double = 0.0, private val alignX: Double = 0.0, private val alignY: Double = 0.0) {
+        /** Where day picture [width] × [height] has its top left corner. */
+        fun dayLeft(width: Int, height: Int): Pair<Double, Double> = (x - alignX * width) to (y - alignY * height)
+    }
+
+    /**
+     * A live icon as HyperOS draws it: on a [width] × [height] canvas, [parts] from the bottom up (the layers shown as
+     * still pictures, then those its manifests draw); the time its hands show as they are ([hour], [minute],
+     * [second]; [angles]: the angle from 12 each hand's picture points at as it is); the colours (ARGB) of the weekday
+     * and date text a calendar writes, when it does.
+     */
+    internal class Live(val width: Int, val height: Int, val parts: List<Placed>, val hour: Int, val minute: Int, val second: Int,
+                        val angles: Map<Role, Double>, val weekday: Int?, val date: Int?) {
+        val isClock: Boolean get() = parts.any { it.role == Role.HOUR } && parts.any { it.role == Role.MINUTE }
+        val isCalendar: Boolean get() = !isClock
+    }
+
+    /** The three forms of live icons in a theme's tree and the folder each keeps an app's in. */
+    internal enum class Form(val folder: String) {
+        LAYERED("layer_animating_icons/"), FANCY("fancy_icons/"), ANIMATING("animating_icons/");
+    }
+
+    /**
+     * The live icon of [name] in [form] under [prefix] ("" or "nightmode/") of a theme's dynamic icons, as HyperOS draws
+     * it: in the layered form, each layer of config.xml in order (one shown only as a still picture: its
+     * quiet/quietImage.png; else what its fancy/manifest.xml draws); in the others, what its one manifest draws.
+     * [read] gives a file of the tree (null when missing), [size] a picture's width and height. A clock (an hour and a
+     * minute hand, each at most once) or a calendar (the picture or the text of the day, once, and no hands); null for
+     * anything else or anything drawn otherwise than [manifest] reads.
+     */
+    fun live(prefix: String, form: Form, name: String, read: (String) -> ByteArray?, size: (String) -> Pair<Int, Int>?): Live? {
+        val root = prefix + form.folder + name + "/"
+        val drawn = ArrayList<Drawn>()
+        var width = 0
+        var height = 0
+        val stills = ArrayList<Pair<Int, String>>()
+        when (form) {
+            Form.LAYERED -> {
+                val config = read(root + "config.xml")?.let { String(it, Charsets.UTF_8) } ?: return null
+                val vars = VARIABLE.findAll(config).associate { it.groupValues[1] to it.groupValues[2] }
+                val layers = vars.keys.mapNotNull { LAYER.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }.sorted()
+                if (layers.isEmpty() || layers.size > MAX_LAYERS) return null
+                for (i in layers) {
+                    val folder = vars["layer$i"]?.takeIf { FOLDER.matches(it) } ?: return null
+                    if (vars["layer_only_quiet$i"] == "true") {
+                        stills += drawn.size to root + folder + "/quiet/quietImage.png"
+                    } else {
+                        val path = root + folder + "/fancy/"
+                        drawn += manifest(read(path + "manifest.xml") ?: return null, path, size) ?: return null
+                    }
+                }
+            }
+            Form.FANCY -> drawn += manifest(read(root + "manifest.xml") ?: return null, root, size) ?: return null
+            Form.ANIMATING -> drawn += manifest(read(root + "fancy/manifest.xml") ?: return null, root + "fancy/", size) ?: return null
+        }
+        for (d in drawn) {
+            if (width == 0) { width = d.width; height = d.height }
+            if (d.width != width || d.height != height) return null
+        }
+        for ((_, src) in stills) {
+            val (w, h) = size(src) ?: return null
+            if (width == 0) { width = w; height = h }
+            if (w != width || h != height) return null
+        }
+        if (width == 0) return null
+        // The layers in order: a still one where it stands among those drawn.
+        val parts = ArrayList<Placed>()
+        val angles = HashMap<Role, Pair<Double, Double>>()
+        var weekday: Int? = null
+        var date: Int? = null
+        var s = 0
+        for ((i, d) in drawn.withIndex()) {
+            while (s < stills.size && stills[s].first <= i) parts += Placed(stills[s++].second, 0.0, 0.0, Role.STILL)
+            parts += d.parts
+            for ((role, a) in d.angles) if (angles.put(role, a) != null) return null
+            weekday = d.weekday ?: weekday
+            date = d.date ?: date
+        }
+        while (s < stills.size) parts += Placed(stills[s++].second, 0.0, 0.0, Role.STILL)
+        val roles = parts.map { it.role }.filter { it != Role.STILL }
+        if (roles.toSet().size != roles.size) return null
+        val clock = Role.HOUR in roles && Role.MINUTE in roles
+        val calendar = Role.DAY in roles || date != null
+        if (clock == calendar || (calendar && (roles.any { it != Role.DAY } || (Role.DAY in roles && date != null)))) return null
+        if (!clock && (Role.HOUR in roles || Role.MINUTE in roles)) return null
+        // The time the hands show as they are: each points (−its turn at 12:00:00) from 12.
+        fun shown(role: Role, per: Double): Int? {
+            val (turn, _) = angles[role] ?: return 0
+            val a = Math.floorMod(Math.round(-turn * 1000), 360_000L) / 1000.0
+            return Math.round(a / per).toInt().takeIf { abs(it * per - a) < 1.0 || abs(it * per - a - 360) < 1.0 }
+        }
+        val minute = (shown(Role.MINUTE, 6.0) ?: return null) % 60
+        val second = (shown(Role.SECOND, 6.0) ?: return null) % 60
+        val hour = angles[Role.HOUR]?.let { (turn, perMinute) ->
+            val a = Math.floorMod(Math.round(-turn * 1000), 360_000L) / 1000.0 - perMinute * minute
+            val h = Math.round(a / 30).toInt()
+            h.takeIf { abs(h * 30 - a) < 1.0 }?.let { Math.floorMod(it, 12) }
+        } ?: if (clock) return null else 0
+        val shownAngles = angles.mapValues { (_, a) -> Math.floorMod(Math.round(-a.first * 1000), 360_000L) / 1000.0 }
+        return Live(width, height, parts, hour, minute, second, shownAngles, weekday, date)
+    }
+
+    /** What one manifest draws: its canvas, its pictures, its hands' turns at 12:00:00 (and an hour hand's per minute). */
+    private class Drawn(val width: Int, val height: Int, val parts: List<Placed>, val angles: Map<Role, Pair<Double, Double>>,
+                        val weekday: Int?, val date: Int?)
+
+    /** Elements a live icon's manifest may have for it to be read: pictures, date text, and commands that only set its frame rate. */
+    private val LIVE_TAGS = setOf("Icon", "Image", "Text", "ExternalCommands", "Trigger", "FrameRateCommand")
+    private val TAG = Regex("<([A-Za-z][\\w.]*)")
+    private val ELEMENT = Regex("<(Image|Text)\\b([^>]*)>")
+    private val ATTR = Regex("([A-Za-z]+)\\s*=\\s*\"([^\"]*)\"")
+    private val ICON = Regex("<Icon\\b([^>]*)>")
+    private val VARIABLE = Regex("<Variable\\s+name\\s*=\\s*\"(\\w{1,40})\"\\s+value\\s*=\\s*\"([^\"]{0,40})\"")
+    private val LAYER = Regex("layer(\\d{1,2})")
+    private val FOLDER = Regex("[A-Za-z0-9_]{1,40}")
+    private val WEEKDAY = Regex("formatDate\\(\\s*'E{1,4}'\\s*,\\s*#time_sys\\s*\\)")
+    private val DATE = Regex("formatDate\\(\\s*'d{1,2}'\\s*,\\s*#time_sys\\s*\\)")
+    private val COLOR = Regex("#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")
+    private const val MAX_LAYERS = 16
+
+    /**
+     * What [manifest] (in [folder] of the tree) draws, each picture's size from [size] (its path -> width and height,
+     * null when missing): pictures as they are; hands turning about the canvas's centre at the hour's, minute's or
+     * second's pace (at whatever time they show); the picture of the day ("<name>.png" with srcid="#date": "<name>_1.png"
+     * to "_31.png"); the weekday's and the date's text, of which the colour is kept. Null for anything else: other
+     * elements (groups, variables, other text), pictures sized, faded or hidden, a hand turning about another point or
+     * at another pace.
+     */
+    private fun manifest(manifest: ByteArray, folder: String, size: (String) -> Pair<Int, Int>?): Drawn? {
         val text = String(manifest, Charsets.UTF_8).replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
             .replace(Regex("<\\?.*?\\?>", RegexOption.DOT_MATCHES_ALL), "")
-        if (TAG.findAll(text).any { it.groupValues[1] !in CLOCK_TAGS }) return null
+        if (TAG.findAll(text).any { it.groupValues[1] !in LIVE_TAGS }) return null
         val icon = ICON.find(text)?.let { attrs(it.groupValues[1]) } ?: return null
         val w = icon["width"]?.let { eval(it) }?.toInt() ?: return null
         val h = icon["height"]?.let { eval(it) }?.toInt() ?: return null
         if (w !in LibraryZip.MIN_IMAGE_SIDE..LibraryZip.MAX_IMAGE_SIDE || h !in LibraryZip.MIN_IMAGE_SIDE..LibraryZip.MAX_IMAGE_SIDE) return null
         val parts = ArrayList<Placed>()
-        for (m in IMAGE.findAll(text)) {
-            val a = attrs(m.groupValues[1].removeSuffix("/"))
-            if (a.keys.any { it !in IMAGE_ATTRS }) return null
-            val src = a["src"]?.takeIf { s -> s.isNotEmpty() && '/' !in s && '\\' !in s && !s.startsWith(".") } ?: return null
-            val (iw, ih) = size(src) ?: return null
-            val x = eval(a["x"] ?: "0") ?: return null
-            val y = eval(a["y"] ?: "0") ?: return null
-            val left = x - when (a["align"] ?: "left") { "left" -> 0.0; "center" -> iw / 2.0; "right" -> iw.toDouble(); else -> return null }
-            val top = y - when (a["alignV"] ?: "top") { "top" -> 0.0; "center" -> ih / 2.0; "bottom" -> ih.toDouble(); else -> return null }
-            val rotation = a["rotation"]
-            val role = if (rotation == null || eval(rotation) == 0.0) LibraryZip.ClockRole.BACKGROUND else {
-                // (Turned by the time: pointing at 12 at 12:00:00, about the canvas's centre.)
-                if (eval(rotation, TIME_ZERO) != 0.0) return null
-                val role = when {
-                    "#hour" in rotation -> LibraryZip.ClockRole.HOUR
-                    "#minute" in rotation -> LibraryZip.ClockRole.MINUTE
-                    "#second" in rotation -> LibraryZip.ClockRole.SECOND
+        val angles = HashMap<Role, Pair<Double, Double>>()
+        var weekday: Int? = null
+        var date: Int? = null
+        for (m in ELEMENT.findAll(text)) {
+            val a = attrs(m.groupValues[2].removeSuffix("/"))
+            if (m.groupValues[1] == "Text") {
+                val exp = a["textExp"]?.trim() ?: return null
+                val color = a["color"]?.trim()?.let { COLOR.matchEntire(it) }?.groupValues?.get(1)
+                    ?.let { if (it.length == 6) (0xFF000000 or it.toLong(16)).toInt() else it.toLong(16).toInt() } ?: return null
+                when {
+                    WEEKDAY.matches(exp) && weekday == null -> weekday = color
+                    DATE.matches(exp) && date == null -> date = color
                     else -> return null
                 }
-                val px = eval(a["pivotX"] ?: return null) ?: return null
-                val py = eval(a["pivotY"] ?: return null) ?: return null
-                if (abs(left + px - w / 2.0) > 1.5 || abs(top + py - h / 2.0) > 1.5) return null
-                role
+                continue
             }
-            if (role == LibraryZip.ClockRole.BACKGROUND && parts.isNotEmpty()) return null
-            parts += Placed(src, left, top, role)
+            if (a.keys.any { it !in IMAGE_ATTRS }) return null
+            if ((a["cornerRadius"]?.let { eval(it) } ?: 0.0) != 0.0) return null
+            val src = a["src"]?.takeIf { s -> s.isNotEmpty() && '/' !in s && '\\' !in s && !s.startsWith(".") } ?: return null
+            val srcid = a["srcid"]?.replace(" ", "")
+            val days = when (srcid) {
+                null -> emptyList()
+                "#date" -> {
+                    val stem = src.substringBeforeLast('.')
+                    val ext = src.substringAfterLast('.', "png")
+                    (1..31).map { "$folder${stem}_$it.$ext" }
+                }
+                else -> return null
+            }
+            val first = days.firstOrNull() ?: (folder + src)
+            val (iw, ih) = size(first) ?: return null
+            val x = eval(a["x"] ?: "0") ?: return null
+            val y = eval(a["y"] ?: "0") ?: return null
+            val dx = when (a["align"] ?: "left") { "left" -> 0.0; "center" -> 0.5; "right" -> 1.0; else -> return null }
+            val dy = when (a["alignV"] ?: "top") { "top" -> 0.0; "center" -> 0.5; "bottom" -> 1.0; else -> return null }
+            val left = x - dx * iw
+            val top = y - dy * ih
+            val rotation = a["rotation"]
+            if (days.isNotEmpty()) {
+                // (Each day's picture placed by its own size: as the manifest aligns it.)
+                if (rotation != null || days.drop(1).any { size(it) == null }) return null
+                parts += Placed(first, left, top, Role.DAY, days, x, y, dx, dy)
+                continue
+            }
+            if (rotation == null || eval(rotation) == 0.0) {
+                parts += Placed(first, left, top, Role.STILL)
+                continue
+            }
+            // A hand: turned by the time at a hand's pace, about the canvas's centre.
+            val zero = eval(rotation, TIME_ZERO) ?: return null
+            fun per(v: String) = eval(rotation, TIME_ZERO + (v to 1.0))?.minus(zero)
+            fun near(d: Double?, v: Double) = d != null && abs(d - v) < 1e-6
+            val hour = per("hour12")
+            val minute = per("minute")
+            val second = per("second")
+            val role = when {
+                near(hour, 30.0) && (near(minute, 0.0) || near(minute, 0.5)) && (near(second, 0.0) || near(second, 0.5 / 60)) -> Role.HOUR
+                near(hour, 0.0) && near(minute, 6.0) && (near(second, 0.0) || near(second, 0.1)) -> Role.MINUTE
+                near(hour, 0.0) && near(minute, 0.0) && near(second, 6.0) -> Role.SECOND
+                else -> return null
+            }
+            if (per("hour24")?.let { near(it, 0.0) } != true || per("msec")?.let { abs(it) < 0.01 } != true) return null
+            val px = eval(a["pivotX"] ?: return null) ?: return null
+            val py = eval(a["pivotY"] ?: return null) ?: return null
+            if (abs(left + px - w / 2.0) > 1.5 || abs(top + py - h / 2.0) > 1.5) return null
+            if (angles.put(role, zero to (minute ?: 0.0)) != null) return null
+            parts += Placed(first, left, top, role)
         }
-        val roles = parts.map { it.role }
-        if (LibraryZip.ClockRole.HOUR !in roles || LibraryZip.ClockRole.MINUTE !in roles || roles.toSet().size != roles.size) return null
-        return Clock(w, h, parts)
+        return Drawn(w, h, parts, angles, weekday, date)
     }
 
-    private val IMAGE_ATTRS = setOf("src", "x", "y", "align", "alignV", "pivotX", "pivotY", "rotation", "name")
+    private val IMAGE_ATTRS = setOf("src", "srcid", "x", "y", "align", "alignV", "pivotX", "pivotY", "rotation", "name", "cornerRadius")
 
     /** Each time variable at 12:00:00. */
     private val TIME_ZERO = mapOf("hour12" to 0.0, "hour24" to 0.0, "minute" to 0.0, "second" to 0.0, "msec" to 0.0)

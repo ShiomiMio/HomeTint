@@ -211,6 +211,11 @@
     <string name="themes_setting_summary">在主题应用读取的文件夹中安装和更新主题</string>
     <string name="origin_shapes">OriginOS 图标形状</string>
     <string name="origin_shapes_summary">在创建和编辑图标包时提供 OriginOS 图标形状选项</string>
+    <string name="conversion">转换内容</string>
+    <string name="conversion_full">完整保留</string>
+    <string name="conversion_effective">仅保留生效内容</string>
+    <string name="conversion_full_summary">主题和图标包同时保存图标库，转换回图标库时不丢失内容</string>
+    <string name="conversion_effective_summary">主题和图标包只包含系统会使用的内容</string>
     <string name="convert_files">转换 APK 或主题文件</string>
     <string name="converting">正在转换…</string>
     <string name="convert_unknown">不是图标包，也不是主题</string>

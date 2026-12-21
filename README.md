@@ -30,6 +30,9 @@ else.
 - **Browse and apply**: download a library from the community and apply it as an icon pack in Lawnchair, Nova,
   Kvaesitso or any other launcher that uses icon packs. With root, the LSPosed edition applies it in Pixel Launcher and
   AOSP Launcher3 directly.
+  hands turn, icons for the default browser, phone and other apps the pack names by role, and its back plate, mask
+  and scale for apps it has no icon for. On ColorOS / OxygenOS, whose launcher applies the pack itself, HomeTint adds
+  the calendars, turning clocks and role icons that launcher leaves out.
 - **Stay up to date**: a new version of a library updates the installed one in place, and icon packs rebuild when your
   icons or apps change.
 - **Every app covered**: apps without a themed icon get one from a library, from the system's redrawn icons or
@@ -48,7 +51,8 @@ personal use, installed or as an APK file. HomeTint bundles no third-party icons
 Huawei / Honor theme, anywhere or in the folder the Themes app reads. In that folder HomeTint marks themes that are
 behind their library and updates them, and can replace the icons of any other theme with a library's icons, leaving
 the rest of the theme unchanged. An icon pack's APK file converts to a theme, and a theme to an icon pack APK, without
-installing either. The themes page shows on EMUI, HarmonyOS and MagicOS, and elsewhere once switched on in Settings
+installing either. Icon packs and themes made of a library carry the library too, so converting them back gives
+the same library (unless Settings › Conversion says only what takes effect). The themes page shows on EMUI, HarmonyOS and MagicOS, and elsewhere once switched on in Settings
 (not yet tested on a Huawei or Honor phone).
 
 Other systems' themes are read the same way, on every phone: HyperOS / MIUI (.mtz), OriginOS (.itz), ColorOS /

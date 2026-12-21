@@ -220,24 +220,24 @@ object ForeignTheme {
         try {
             val icons = LinkedHashMap<String, Source>()
             val fallback = LinkedHashMap<String, Source>()
-            val dynamic = LinkedHashMap<String, Source>()
             val darks = LinkedHashMap<String, Source>()
+            val text = arrayOfNulls<LibraryZip.CalendarText>(1)
             val made = LinkedHashMap<String, ByteArray>()
             val outer = Tree.of(zip, reader)
             var description = outer.read(HwtTheme.DESCRIPTION, MAX_DESCRIPTION)?.let(::description) ?: HwtTheme.Description()
             var locked = false
             when (kind) {
                 Kind.HYPEROS -> {
-                    hyperOs(outer, icons, fallback, dynamic, darks, made, pictures)
+                    hyperOs(outer, icons, fallback, darks, made, pictures, text)
                     // (An icons module with ColorOS's list in it: ColorOS's theme in use.)
                     if (icons.isEmpty()) outer.nested(HwtTheme.ICONS)?.let { colorOs(it, icons) {} }
                 }
-                Kind.ORIGINOS -> originOs(outer, icons, fallback)
+                Kind.ORIGINOS -> originOs(outer, icons, fallback, made, pictures, text)
                 Kind.COLOROS -> colorOs(outer, icons) { locked = true }?.let { description = it }
             }
             val built = if (kind == Kind.COLOROS) colorOsBuiltIn(outer, icons.keys, made, pictures) else 0
             if (icons.isEmpty() && built == 0) throw EmptyException(locked)
-            write(out, description, icons, fallback, dynamic, temp, darks, made)
+            write(out, description, icons, fallback, temp, darks, made, text[0])
             return icons.size + built
         } finally {
             reader.close()
@@ -280,11 +280,12 @@ object ForeignTheme {
         "com.miui.securitymanager" to "com.miui.securitycenter",
     )
 
+    /** HyperOS's calendars: their still pictures show one day (taken for none when a calendar can't be read as one). */
     private val CALENDARS = setOf("com.android.calendar", "com.xiaomi.calendar", "com.miui.calendar")
 
     private fun hyperOs(outer: Tree, icons: MutableMap<String, Source>, fallback: MutableMap<String, Source>,
-                        dynamic: MutableMap<String, Source>, darks: MutableMap<String, Source>, made: MutableMap<String, ByteArray>,
-                        pictures: HwtTheme.Pictures?) {
+                        darks: MutableMap<String, Source>, made: MutableMap<String, ByteArray>, pictures: HwtTheme.Pictures?,
+                        text: Array<LibraryZip.CalendarText?>) {
         val inner = outer.nested(HwtTheme.ICONS) ?: return
         // The largest picture of each name (a phone's own screen width first: no "-sw720dp"); in dark mode, those under
         // "nightmode/" (the same tree again, IconCustomizer's night icons).
@@ -323,72 +324,130 @@ object ForeignTheme {
             inner.read(HyperOsParts.TRANSFORM_CONFIG, MAX_DESCRIPTION)?.let(HyperOsParts::iconMaskPath)?.let(HyperOsParts::maskPng)
                 ?.let { made["icon_mask.png"] = it }
         }
-        // Calendars' backgrounds and still pictures of other dynamic icons (clocks, weather) an app has no icon for.
-        val dyn = outer.nested("dynamicicons") ?: return
-        val quiet = LinkedHashMap<String, Pair<Int, String>>()
-        for (name in dyn.names) {
-            val parts = name.split('/')
-            val pkg = parts.getOrNull(1)?.takeIf { Safe.PACKAGE.matches(it) } ?: continue
-            when {
-                parts.size == 5 && parts[0] == "layer_animating_icons" && parts[3] == "fancy" && parts[4] == "bg.png" && pkg in CALENDARS && parts[2] == "0" ->
-                    dynamic.putIfAbsent("$pkg/calendar_background", Source(dyn, name))
-                parts.size == 5 && parts[0] == "layer_animating_icons" && parts[3] == "quiet" && parts[4] == "quietImage.png" -> {
-                    val layer = parts[2].toIntOrNull() ?: continue
-                    if (quiet[pkg].let { it == null || layer < it.first }) quiet[pkg] = layer to name
-                }
-                parts.size == 4 && (parts[0] == "animating_icons" || parts[0] == "fancy_icons") && parts[3] == "quietImage.png" ->
-                    quiet.putIfAbsent(pkg, Int.MAX_VALUE to name)
-            }
-        }
-        for ((pkg, q) in quiet) if (pkg !in icons && pkg !in CALENDARS) icons[pkg] = Source(dyn, q.second)
-        if (pictures != null) hyperOsClocks(dyn, made, pictures)
+        // Live icons: clocks and calendars as HyperOS draws them; still pictures of the others (weather) an app has no icon
+        // for. The icons module's first (HyperOS reads them before the dynamicicons module's, and HomeTint writes its there).
+        hyperOsLive(listOfNotNull(inner, outer.nested("dynamicicons")), icons, darks, made, pictures, text)
     }
 
     private const val NIGHT = "nightmode/"
 
+    /** The forms a theme's live icons come in, the one taken first first (HyperOS's own are layered). */
+    private val LIVE_FORMS = listOf(HyperOsParts.Form.LAYERED, HyperOsParts.Form.ANIMATING, HyperOsParts.Form.FANCY)
+
     /**
-     * Clocks among [dyn]'s dynamic icons ("layer_animating_icons/<package>/<layer>/fancy/manifest.xml": the first layer
-     * shown when icons move that is a clock HyperOsParts.clock reads, with a dial) as Huawei's clock pictures in [made],
-     * each placed on the clock's canvas by [pictures].
+     * The live icons of [trees] (a HyperOS theme's icons and dynamicicons modules; an app's in the first that has it) for a
+     * Huawei theme and the library made of it: each app's
+     * still picture (quiet/quietImage.png; under "nightmode/", for dark mode) for an app the icons module has no icon
+     * for, but a calendar (whose still picture shows one day); with [pictures], each clock and calendar as HyperOS draws
+     * it (HyperOsParts.live; its first form of [LIVE_FORMS]) as Huawei's: a clock's dial (its pictures that don't turn)
+     * and its hands pointing at 12, a calendar's background (its pictures but the day's) and its text's colours in
+     * [text]. What Huawei's theme can't say is kept in HomeTint's own files ([HwtTheme.OWN]): a clock's layers as they
+     * are and the time they show, a calendar's 31 days.
      */
-    private fun hyperOsClocks(dyn: Tree, made: MutableMap<String, ByteArray>, pictures: HwtTheme.Pictures) {
-        val layers = LinkedHashMap<String, java.util.TreeMap<Int, String>>()
-        for (name in dyn.names) {
-            val parts = name.split('/')
-            if (parts.size != 5 || parts[0] != "layer_animating_icons" || parts[3] != "fancy" || parts[4] != "manifest.xml") continue
-            val pkg = parts[1].takeIf { Safe.PACKAGE.matches(it) } ?: continue
-            val n = parts[2].toIntOrNull()?.takeIf { it in 0..99 } ?: continue
-            if (layers.size >= LibraryZip.MAX_CLOCKS && pkg !in layers) continue
-            layers.getOrPut(pkg) { java.util.TreeMap() }[n] = name
+    private fun hyperOsLive(trees: List<Tree>, icons: MutableMap<String, Source>, darks: MutableMap<String, Source>,
+                            made: MutableMap<String, ByteArray>, pictures: HwtTheme.Pictures?, text: Array<LibraryZip.CalendarText?>) {
+        // The apps with live icons, in the trees' order, and the tree and forms of each (light mode's; dark mode's still pictures).
+        val forms = LinkedHashMap<String, Pair<Tree, MutableSet<HyperOsParts.Form>>>()
+        for (tree in trees) for (name in tree.names) {
+            if (name.startsWith(NIGHT)) continue
+            val form = HyperOsParts.Form.entries.firstOrNull { name.startsWith(it.folder) } ?: continue
+            val app = name.substring(form.folder.length).substringBefore('/', "").takeIf { Safe.PACKAGE.matches(it) } ?: continue
+            if (forms.size >= MAX_LIVE && app !in forms) continue
+            val had = forms.getOrPut(app) { tree to LinkedHashSet() }
+            if (had.first === tree) had.second += form
         }
-        for ((pkg, byNumber) in layers) {
-            // (Layers HyperOS shows only while icons stand still: config.xml's layer_only_quiet<N>.)
-            val config = dyn.read("layer_animating_icons/$pkg/config.xml", MAX_DESCRIPTION)?.let { String(it, Charsets.UTF_8) }.orEmpty()
-            val quietOnly = Regex("name\\s*=\\s*\"layer_only_quiet(\\d{1,2})\"\\s+value\\s*=\\s*\"true\"").findAll(config)
-                .mapNotNull { m ->
-                    val i = m.groupValues[1]
-                    Regex("name\\s*=\\s*\"layer$i\"\\s+value\\s*=\\s*\"(\\d{1,2})\"").find(config)?.groupValues?.get(1)?.toIntOrNull() ?: i.toIntOrNull()
-                }.toSet()
-            for ((n, manifest) in byNumber) {
-                if (n in quietOnly) continue
-                val folder = manifest.substringBeforeLast('/')
-                val bytes = dyn.read(manifest, MAX_DESCRIPTION) ?: continue
-                val read = HashMap<String, ByteArray?>()
-                fun picture(src: String) = read.getOrPut(src) { dyn.read("$folder/$src")?.takeIf { ImageHeader.usable(it.inputStream()) } }
-                val clock = HyperOsParts.clock(bytes) { src -> picture(src)?.let { ImageHeader.size(it) } } ?: continue
-                if (clock.parts.first().role != LibraryZip.ClockRole.BACKGROUND) continue
-                val out = LinkedHashMap<String, ByteArray>()
-                for (p in clock.parts) {
-                    val b = picture(p.src) ?: break
-                    val size = ImageHeader.size(b) ?: break
-                    val whole = p.left == 0.0 && p.top == 0.0 && size.first == clock.width && size.second == clock.height
-                    val placed = if (whole) b else pictures.placed(b, clock.width, clock.height, p.left, p.top) ?: break
-                    out["dynamic_icons/$pkg/${HwtTheme.clockPart(p.role)}.png"] = placed
-                }
-                if (out.size == clock.parts.size) made.putAll(out)
-                break
+        val ownClocks = LinkedHashMap<String, LibraryZip.Clock>()
+        val named = HashMap<Tree, Set<String>>()
+        for ((app, found) in forms) {
+            val (dyn, has) = found
+            val names = named.getOrPut(dyn) { dyn.names.toHashSet() }
+            val ordered = LIVE_FORMS.filter { it in has }
+            fun still(prefix: String) = ordered.firstNotNullOfOrNull { f ->
+                listOf("quiet/quietImage.png", "0/quiet/quietImage.png").map { prefix + f.folder + app + "/" + it }.firstOrNull { it in names }
+            }
+            val read = HashMap<String, ByteArray?>()
+            fun file(path: String) = read.getOrPut(path) { dyn.read(path) }
+            fun size(path: String) = file(path)?.takeIf { ImageHeader.usable(it.inputStream()) }?.let { ImageHeader.size(it) }
+            val live = if (pictures == null) null
+            else ordered.firstNotNullOfOrNull { HyperOsParts.live("", it, app, ::file, ::size) }
+            if (app !in icons && !(live?.isCalendar ?: (app in CALENDARS))) {
+                still("")?.let { icons[app] = Source(dyn, it) }
+                still(NIGHT)?.let { darks[app] = Source(dyn, it) }
+            }
+            if (live == null || pictures == null) continue
+            if (live.isClock) hyperOsClock(app, live, ::file, made, pictures)?.let { if (ownClocks.size < LibraryZip.MAX_CLOCKS) ownClocks[app] = it }
+            else hyperOsCalendar(app, live, ::file, made, pictures, text)
+            read.clear()
+        }
+        if (ownClocks.isNotEmpty()) {
+            made[HwtTheme.OWN + LibraryZip.PACK_DATA] = LibraryZip.packDataJson(LibraryZip.PackData(clocks = ownClocks)).toByteArray()
+        }
+    }
+
+    /** Most apps whose live icons are read from a theme. */
+    private const val MAX_LIVE = 256
+
+    /**
+     * Clock [live] of [app] as Huawei's into [made] ("dynamic_icons/<app>/ic_deskclock_dial.png" of the pictures that
+     * don't turn, a picture of each hand pointing at 12) and as it is into HomeTint's own files (each layer drawn alone
+     * on the clock's canvas: "hometint/<app>/clock_<n>.png"): the library's clock it is; null when a picture can't be read.
+     */
+    private fun hyperOsClock(app: String, live: HyperOsParts.Live, file: (String) -> ByteArray?, made: MutableMap<String, ByteArray>,
+                             pictures: HwtTheme.Pictures): LibraryZip.Clock? {
+        val w = live.width
+        val h = live.height
+        val layers = live.parts.map { p -> p to HwtTheme.Layer(file(p.src) ?: return null, p.left, p.top) }
+        val out = LinkedHashMap<String, ByteArray>()
+        out["dynamic_icons/$app/${HwtTheme.clockPart(LibraryZip.ClockRole.BACKGROUND)}.png"] =
+            pictures.drawn(w, h, layers.filter { it.first.role == HyperOsParts.Role.STILL }.map { it.second }) ?: return null
+        val roles = ArrayList<LibraryZip.ClockRole>()
+        for ((i, pair) in layers.withIndex()) {
+            val (p, layer) = pair
+            val role = when (p.role) {
+                HyperOsParts.Role.HOUR -> LibraryZip.ClockRole.HOUR
+                HyperOsParts.Role.MINUTE -> LibraryZip.ClockRole.MINUTE
+                HyperOsParts.Role.SECOND -> LibraryZip.ClockRole.SECOND
+                else -> if (i == 0) LibraryZip.ClockRole.BACKGROUND else LibraryZip.ClockRole.STATIC
+            }
+            if (p.role != HyperOsParts.Role.STILL) {
+                // (Huawei's hand points at 12: turned back by the angle it shows.)
+                val turned = HwtTheme.Layer(layer.picture, layer.left, layer.top, -(live.angles[p.role] ?: 0.0))
+                out["dynamic_icons/$app/${HwtTheme.clockPart(role)}.png"] = pictures.drawn(w, h, listOf(turned)) ?: return null
+            }
+            out[HwtTheme.OWN + "$app/clock_${i + 1}.png"] = pictures.drawn(w, h, listOf(layer)) ?: return null
+            roles += role
+        }
+        if (roles.size > LibraryZip.MAX_CLOCK_LAYERS) return null
+        made.putAll(out)
+        return LibraryZip.Clock(roles, emptyList(), live.hour, live.minute, live.second)
+    }
+
+    /**
+     * Calendar [live] of [app] as Huawei's into [made] ("dynamic_icons/<app>/calendar_background.png": its pictures but
+     * the day's, on which the launcher writes the date) and, with the day's pictures, its 31 days as HomeTint's own files
+     * ("hometint/<app>/icon_<d>.png"); its text's colours, the first a theme gives, into [text].
+     */
+    private fun hyperOsCalendar(app: String, live: HyperOsParts.Live, file: (String) -> ByteArray?, made: MutableMap<String, ByteArray>,
+                                pictures: HwtTheme.Pictures, text: Array<LibraryZip.CalendarText?>) {
+        val w = live.width
+        val h = live.height
+        val stills = live.parts.filter { it.role != HyperOsParts.Role.DAY }.map { HwtTheme.Layer(file(it.src) ?: return, it.left, it.top) }
+        val out = LinkedHashMap<String, ByteArray>()
+        out["dynamic_icons/$app/calendar_background.png"] = pictures.drawn(w, h, stills) ?: return
+        val day = live.parts.firstOrNull { it.role == HyperOsParts.Role.DAY }
+        if (day != null) {
+            // (Each day drawn where it stands among the pictures.)
+            val at = live.parts.indexOf(day)
+            for ((d, src) in day.days.withIndex()) {
+                val bytes = file(src) ?: return
+                val (dw, dh) = ImageHeader.size(bytes) ?: return
+                val (left, top) = day.dayLeft(dw, dh)
+                val all = stills.toMutableList().apply { add(at, HwtTheme.Layer(bytes, left, top)) }
+                out[HwtTheme.OWN + "$app/icon_${d + 1}.png"] = pictures.drawn(w, h, all) ?: return
             }
         }
+        made.putAll(out)
+        if (text[0] == null && (live.weekday != null || live.date != null)) text[0] = LibraryZip.CalendarText(live.weekday, live.date, null)
     }
 
     // ---- OriginOS --------------------------------------------------------------------------------------------------
@@ -396,7 +455,8 @@ object ForeignTheme {
     /** Widget variants beside an app's icon ("<name>_1x1.png", "_special_1x1", "_single_2x2"). */
     private val VIVO_VARIANT = Regex("_(?:special_|single_)?\\d+x\\d+$")
 
-    private fun originOs(outer: Tree, icons: MutableMap<String, Source>, fallback: MutableMap<String, Source>) {
+    private fun originOs(outer: Tree, icons: MutableMap<String, Source>, fallback: MutableMap<String, Source>,
+                         made: MutableMap<String, ByteArray>, pictures: HwtTheme.Pictures?, text: Array<LibraryZip.CalendarText?>) {
         fun take(tree: Tree, prefix: String) {
             for (name in tree.names) {
                 if (!name.startsWith(prefix)) continue
@@ -415,6 +475,77 @@ object ForeignTheme {
         for ((file, as_) in listOf("icon_mask" to "icon_mask", "icon_bg" to "icon_background", "icon_border" to "icon_border", "icon_cover" to "icon_border")) {
             val name = outer.names.firstOrNull { it == "launcher/$file.png" || it == "launcher/$file.webp" } ?: continue
             fallback.putIfAbsent(as_, Source(outer, name))
+        }
+        originOsLive(outer, made, pictures, text)
+    }
+
+    /** Where an OriginOS theme keeps its live icons ("icons/dynamic_icon/<package>/"). */
+    private const val VIVO_LIVE = "icons/dynamic_icon/"
+
+    /** The density folders OriginOS looks in first, largest first ("res/drawable-sw360dp-<density>/"). */
+    private val VIVO_DENSITIES = listOf("xxxhdpi", "xxhdpi", "xhdpi", "hdpi").map { "res/drawable-sw360dp-$it/" }
+
+    /** OriginOS's weather pictures (DynamicWeatherIcon): kept by their names as a weather icon's dynamic pictures. */
+    private val VIVO_WEATHER = listOf("sun", "cloudy", "overcast", "fog", "haze", "rain", "thunder", "snow", "degree", "minus")
+        .map { "dynamic_weather_$it" }
+
+    /**
+     * An OriginOS theme's live icons (its framework's DynamicClockIcon, DynamicCalendarIcon and DynamicWeatherIcon, the
+     * classic form every OriginOS reads) as Huawei's: a clock (manifest.xml's enableClock) as its dial and each hand
+     * ("clock_hour", "clock_minute", "clock_dial_center" with enableSecond) placed by its offsets from the dial's middle
+     * and turned from pointing at 6 to pointing at 12; a calendar of 31 pictures (dateimage) as HomeTint's own days
+     * ([HwtTheme.OWN]), one of a background (calendar_bg) with the text's colours (weektextcolor, datetextcolor: the
+     * first theme's into [text]) as Huawei's; a weather icon's pictures kept by their names. Pictures in a density
+     * folder before those beside the manifest.
+     */
+    private fun originOsLive(outer: Tree, made: MutableMap<String, ByteArray>, pictures: HwtTheme.Pictures?, text: Array<LibraryZip.CalendarText?>) {
+        val apps = outer.names.asSequence().filter { it.startsWith(VIVO_LIVE) }
+            .mapNotNull { it.removePrefix(VIVO_LIVE).substringBefore('/', "").takeIf { p -> Safe.PACKAGE.matches(p) } }.distinct().take(16).toList()
+        for (app in apps) {
+            val dir = "$VIVO_LIVE$app/"
+            fun path(file: String) = (VIVO_DENSITIES.map { dir + it + file } + (dir + file)).firstOrNull { it in outer.names }
+            fun picture(vararg files: String) = files.firstNotNullOfOrNull { f -> path("$f.png")?.let { outer.read(it) }?.takeIf { ImageHeader.usable(it.inputStream()) } }
+            val manifest = path("manifest.xml")?.let { outer.read(it, MAX_DESCRIPTION) }?.let(HwtTheme::decode).orEmpty()
+            fun tag(name: String) = Regex("<$name>\\s*([^<]{1,20}?)\\s*</$name>").find(manifest)?.groupValues?.get(1)
+            fun int(name: String) = tag(name)?.toDoubleOrNull()?.toInt() ?: 0
+            if (tag("enableClock") == "true") {
+                pictures ?: continue
+                val dial = picture("clock_dial", "clock_dial_0") ?: continue
+                val (w, h) = ImageHeader.size(dial) ?: continue
+                val hands = listOfNotNull(
+                    picture("clock_hour")?.let { Triple(LibraryZip.ClockRole.HOUR, it, int("hourleftoffset") to int("hourtopoffset")) },
+                    picture("clock_minute")?.let { Triple(LibraryZip.ClockRole.MINUTE, it, int("minleftoffset") to int("mintopoffset")) },
+                    picture("clock_dial_center")?.takeIf { tag("enableSecond") == "true" }
+                        ?.let { Triple(LibraryZip.ClockRole.SECOND, it, int("centerleftoffset") to int("centertopoffset")) },
+                )
+                if (hands.size < 2 || hands[1].first != LibraryZip.ClockRole.MINUTE) continue
+                val out = LinkedHashMap<String, ByteArray>()
+                out["dynamic_icons/$app/${HwtTheme.clockPart(LibraryZip.ClockRole.BACKGROUND)}.png"] = dial
+                for ((role, hand, offset) in hands) {
+                    // (Its picture points at 6, about the dial's middle: turned half round, at 12.)
+                    val layer = HwtTheme.Layer(hand, w / 2.0 + offset.first, h / 2.0 + offset.second, 180.0)
+                    out["dynamic_icons/$app/${HwtTheme.clockPart(role)}.png"] = pictures.drawn(w, h, listOf(layer)) ?: continue
+                }
+                if (out.size == hands.size + 1) made.putAll(out)
+                continue
+            }
+            if (tag("calendar") == "false" && tag("vivodefault") != "true") {
+                if (tag("dateimage") == "true") {
+                    val days = (1..LibraryZip.DAYS).map { d -> (dir + "$d.png").takeIf { it in outer.names }?.let { outer.read(it) }
+                        ?.takeIf { ImageHeader.usable(it.inputStream()) } }
+                    if (days.all { it != null }) days.forEachIndexed { i, b -> made[HwtTheme.OWN + "$app/icon_${i + 1}.png"] = b!! }
+                    continue
+                }
+                val bg = picture("calendar_bg", "calendar_bg_0") ?: continue
+                made["dynamic_icons/$app/calendar_background.png"] = bg
+                // (Colours opaque, as OriginOS draws them; 0 is its default.)
+                fun color(name: String) = int(name).takeIf { it != 0 }?.let { it or (0xFF shl 24) }
+                val weekday = if (tag("calendartweek") == "false") null else color("weektextcolor") ?: 0xFFFFFFFF.toInt()
+                val date = if (tag("calendardate") == "false") null else color("datetextcolor") ?: 0xFF3E3E3E.toInt()
+                if (text[0] == null && (weekday != null || date != null)) text[0] = LibraryZip.CalendarText(weekday, date, null)
+                continue
+            }
+            for (name in VIVO_WEATHER) picture(name)?.let { made["dynamic_icons/$app/$name.png"] = it }
         }
     }
 
@@ -513,7 +644,7 @@ object ForeignTheme {
                 val fg = layers["recfg"]?.let { outer.read(it) }?.takeIf { ImageHeader.usable(it.inputStream()) } ?: continue
                 val (w, h) = ImageHeader.read(fg.inputStream()) ?: continue
                 if (w != h || w > LibraryZip.MAX_IMAGE_SIDE * 2 / 3) continue
-                fun padded(layer: ByteArray): ByteArray? = pictures?.placed(layer, w * 3 / 2, w * 3 / 2, w / 4.0, w / 4.0)
+                fun padded(layer: ByteArray): ByteArray? = pictures?.drawn(w * 3 / 2, w * 3 / 2, listOf(HwtTheme.Layer(layer, w / 4.0, w / 4.0)))
                 val bg = layers["recbg"]?.let { outer.read(it) }?.takeIf { ImageHeader.read(it.inputStream()) == w to h }
                 val fgLayer = padded(fg) ?: continue
                 made["$name/foreground.png"] = fgLayer
@@ -651,11 +782,11 @@ object ForeignTheme {
     // ---- writing ---------------------------------------------------------------------------------------------------
 
     private fun write(out: OutputStream, d: HwtTheme.Description, icons: Map<String, Source>, fallback: Map<String, Source>,
-                      dynamic: Map<String, Source>, temp: File, darks: Map<String, Source> = emptyMap(), made: Map<String, ByteArray> = emptyMap()) {
-        withModule(out, d, temp) { z ->
+                      temp: File, darks: Map<String, Source> = emptyMap(), made: Map<String, ByteArray> = emptyMap(),
+                      calendarText: LibraryZip.CalendarText? = null) {
+        withModule(out, d, temp, calendarText) { z ->
             for ((stem, src) in icons) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem.png", it) }
             for ((name, src) in fallback) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$name.png", it) }
-            for ((name, src) in dynamic) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "dynamic_icons/$name.png", it) }
             for ((stem, src) in darks) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem/${HwtTheme.DARK}.png", it) }
             for ((name, bytes) in made) put(z, name, bytes)
         }
@@ -665,7 +796,8 @@ object ForeignTheme {
      * A Huawei theme of [d] on [out], its icons module written by [fill] into a file in [temp] first (not in memory: a
      * module may be hundreds of megabytes) and then copied in, stored.
      */
-    private fun withModule(out: OutputStream, d: HwtTheme.Description, temp: File?, fill: (ZipOutputStream) -> Unit) {
+    private fun withModule(out: OutputStream, d: HwtTheme.Description, temp: File?, calendarText: LibraryZip.CalendarText? = null,
+                           fill: (ZipOutputStream) -> Unit) {
         val module = File.createTempFile("hwt-icons", ".zip", temp?.apply { mkdirs() })
         try {
             ZipOutputStream(module.outputStream().buffered()).use(fill)
@@ -688,6 +820,8 @@ object ForeignTheme {
                 })
                 module.inputStream().use { it.copyTo(z, 64 * 1024) }
                 z.closeEntry()
+                // (The colours of calendars' text, in Huawei's and Honor's launcher modules.)
+                calendarText?.takeIf { !it.isEmpty }?.let { t -> for ((name, bytes) in HwtTheme.launcherModules(t)) put(z, name, bytes) }
             }
         } finally {
             module.delete()
