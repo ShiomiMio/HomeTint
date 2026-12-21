@@ -2,13 +2,14 @@
 
 ## Unreleased
 
-- HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons
-  in the phone's current mode, else colour icons from libraries) into the applied theme, for the home screen, Settings
+- HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons,
+  else colour icons from libraries, for light and dark mode) into the applied theme, for the home screen, Settings
   and every other app. The rest of the theme is kept, and turning the switch off puts the previous icons back. The
   module needs the System Framework in its LSPosed scope (asked for when the switch is turned on; then restart the
-  phone): there it keeps HyperOS from putting the default icons back. The theme's live clock, calendar and weather
-  icons become static. The icons follow wallpaper colours, dark mode and newly installed apps. Not yet tested on a
-  Xiaomi phone.
+  phone): there it keeps HyperOS from putting the default icons back. Clocks and calendars from icon libraries that
+  keep them (§2.4, §2.8 of the library format) become live icons that move with the time; apps HomeTint draws no icon
+  for keep the theme's own live icons. The icons follow wallpaper colours and newly installed apps. Not yet tested on
+  a Xiaomi phone.
 
 ## 1.1.0-beta.2 (2026-12-21)
 

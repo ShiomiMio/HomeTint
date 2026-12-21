@@ -104,8 +104,9 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
   Optionally, colour icons in Settings, the share sheet and other system screens.
 - **HyperOS** (LSPosed edition, root; experimental): "Use colour icons in system screens" writes HomeTint's icons into the applied
   theme, for the home screen, Settings and every other app; the rest of the theme stays, and turning it off puts the
-  previous icons back. The module's System Framework scope keeps HyperOS from putting the default icons back. The
-  theme's live clock, calendar and weather icons become static. Not yet tested on a Xiaomi phone.
+  previous icons back. The module's System Framework scope keeps HyperOS from putting the default icons back. Icons
+  for dark mode are written too. Clocks and calendars from icon libraries that keep them move with the time; the
+  theme's own live icons of other apps stay. Not yet tested on a Xiaomi phone.
 - **Pixel Launcher and AOSP Launcher3 (Android 13–17)** (LSPosed edition): the system's themed-icon switch decides where
   Monet icons show. Changes apply in place, without restarting the launcher; if the launcher keeps crashing, the module
   turns itself off.

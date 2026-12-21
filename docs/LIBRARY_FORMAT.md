@@ -89,7 +89,8 @@ and the `__MACOSX` folder don't count.
 
 These files (sections 2.4 to 2.11) keep in a library what an icon pack holds besides an icon for each app, so the icon
 packs and Huawei/Honor themes HomeTint makes from the library have it too. HomeTint writes them when it converts an icon
-pack or a theme into a library; nothing else uses them. Versions of HomeTint before 1.0.2 ignore the files (their names
+pack or a theme into a library; nothing else uses them. On HyperOS, the icons the LSPosed edition writes into the
+applied theme also take a library's calendars and clocks (sections 2.4 and 2.8) as live icons. Versions of HomeTint before 1.0.2 ignore the files (their names
 start with `.`), versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10, and versions up to 1.0.4
 also ignore section 2.11 and `calendarText` (section 2.10). Versions up to 1.0.7 also ignore section 2.12.
 
@@ -160,7 +161,8 @@ clock icon: 108 dp canvases like Monet icons, used as they are.
 What each layer is and the time the pictures show are in `hometint-icon-pack.json` (section 2.10); layers without an
 entry there are not used. The app's colour or Monet icon stays the picture readers that don't know clocks use. Icon
 packs made from the library turn the hands with the time (`<dynamic-clock>`, and the themed clock of Android 13 and
-later); Huawei/Honor themes get a dial and each hand pointing at 12 (`dynamic_icons/<package>/ic_deskclock_*.png`).
+later), and so do the icons the LSPosed edition writes on HyperOS (hour and minute hands; a second hand is left
+out); Huawei/Honor themes get a dial and each hand pointing at 12 (`dynamic_icons/<package>/ic_deskclock_*.png`).
 At most 64 clocks are used, those aliases take after the library's own.
 
 ### 2.9 Calendar backgrounds

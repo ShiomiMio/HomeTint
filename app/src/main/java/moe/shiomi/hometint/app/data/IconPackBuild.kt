@@ -1154,7 +1154,7 @@ internal object IconPackBuild {
     }
 
     /** For each app, the library its colour icon comes from, as Store.colorMap picks it (apps set one by one have none). */
-    private fun colorOwners(c: Config): Map<String, String> {
+    internal fun colorOwners(c: Config): Map<String, String> {
         val out = HashMap<String, String>()
         for (lib in c.libraries) {
             if (!lib.enabled || lib.color == 0) continue

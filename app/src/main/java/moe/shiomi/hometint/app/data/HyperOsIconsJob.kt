@@ -12,9 +12,9 @@ import android.provider.Settings
 import android.util.Log
 
 /**
- * HyperOS: the theme's icons drawn again when the system colours or the dark-mode setting change while HomeTint isn't
- * open (HyperOsIcons; Monet icons take both). A job the system starts when one of those settings is written; it
- * schedules itself again each time, as such a job runs once. (New apps and the day come with PackRefreshJob.)
+ * HyperOS: the theme's icons drawn again when the system colours change while HomeTint isn't open (HyperOsIcons;
+ * Monet icons take them, and the theme has both modes' icons). A job the system starts when that setting is written;
+ * it schedules itself again each time, as such a job runs once. (New apps and the day come with PackRefreshJob.)
  */
 class HyperOsIconsJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
@@ -36,8 +36,8 @@ class HyperOsIconsJob : JobService() {
     companion object {
         private const val ID = 4203
 
-        /** The settings Android writes for the wallpaper's colours and for dark mode. */
-        private val SETTINGS = listOf("theme_customization_overlay_packages", "ui_night_mode")
+        /** The setting Android writes for the wallpaper's colours. */
+        private val SETTINGS = listOf("theme_customization_overlay_packages")
 
         /** On HyperOS while the switch is on; [again]: from the job itself, which has just run. */
         fun schedule(ctx: Context, again: Boolean = false) {

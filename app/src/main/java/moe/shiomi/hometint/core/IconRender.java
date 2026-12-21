@@ -192,7 +192,8 @@ public final class IconRender {
     }
 
     /** Bounding box of the pixels with alpha above [min]; the whole bitmap when there are none. */
-    private static android.graphics.Rect alphaBounds(Bitmap b, int min) {
+    @NonNull
+    public static android.graphics.Rect alphaBounds(@NonNull Bitmap b, int min) {
         int w = b.getWidth(), h = b.getHeight();
         int minX = w, minY = h, maxX = -1, maxY = -1;
         int step = Math.max(1, Math.min(w, h) / 128);
