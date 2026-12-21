@@ -127,6 +127,8 @@ final class Hooks {
                 if (!LiveConfig.colorSet(lai.getComponentName().getPackageName(), lai.getComponentName().getClassName())) {
                     info = PackLayer.applyBitmap((Context) chain.getArg(0), lai, info);
                 }
+                // A library's colour clock turns (its live clock entry).
+                info = LibraryLive.applyBitmap((Context) chain.getArg(0), lai, info);
             }
             return info;
         });
@@ -240,14 +242,16 @@ final class Hooks {
         }, "newConstantState");
 
         // ColorOS' own live calendar and clock ("fancy" icons, drawn over the cached one): left out for an app whose
-        // calendar or clock the icon pack in use has, or that a library gives a colour icon, so that one shows.
+        // calendar or clock the icon pack in use has, or that a library gives a colour icon, calendar or clock, so that
+        // one shows.
         Class<?> cFancy = Ref.find("com.android.launcher3.icons.IconCacheExtImplV2", cl);
         if (cFancy != null) {
             for (Method m : cFancy.getDeclaredMethods()) {
                 if (!m.getName().startsWith("loadFancyIcon")) continue;
                 plan.add(m, chain -> {
                     String pkg = fancyPackage(chain);
-                    return PackLayer.ownsLiveIcon(pkg) || LiveConfig.anyColorPicture(pkg) ? null : chain.proceed();
+                    return PackLayer.ownsLiveIcon(pkg) || LiveConfig.anyColorPicture(pkg) || LibraryLive.ownsLiveIcon(pkg)
+                            ? null : chain.proceed();
                 },
                         "IconCacheExtImplV2." + m.getName());
             }

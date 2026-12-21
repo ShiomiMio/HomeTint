@@ -60,6 +60,12 @@ public final class Keys {
     public static final String SCOPE = "themed_scope";
     /** Colour icons: lines "target=file:shape" ("keep" or "system"); the files are remote files named "c" + hex. */
     public static final String COLORS = "colors";
+    /**
+     * Libraries' live icons for the apps whose icon is a library's, one per line: "target=K|hour,minute,second|role:file;…"
+     * a colour clock (colour files), "k|…" a Monet clock (masks), "D|file;…" a colour calendar's 31 days, "d|…" a
+     * Monet calendar's (roles as LibraryZip.ClockRole ids).
+     */
+    public static final String LIVE = "live";
     /** The icon pack HomeTint draws on a launcher that reads none (package name, "" none). */
     public static final String ICON_PACK = "icon_pack";
     public static final String DEBUG = "debug";

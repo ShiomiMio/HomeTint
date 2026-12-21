@@ -108,15 +108,16 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
   image, another app's layer, original) and the size (30–150 %).
 - **ColorOS and OxygenOS** (LSPosed edition): Monet icons on the home screen, in home-screen folders and in the dock
   only; the drawer, search and recents keep the ART+ icons. App open and close animations use the themed icon too.
-  Optionally, colour icons in Settings, the share sheet and other system screens.
+  Optionally, colour icons in Settings, the share sheet and other system screens. Colour clocks and calendars from
+  icon libraries that keep them move with the time, and so do Monet calendars.
 - **HyperOS** (LSPosed edition, root; experimental): "Use colour icons in system screens" writes HomeTint's icons into the applied
   theme, for the home screen, Settings and every other app; the rest of the theme stays, and turning it off puts the
   previous icons back. The module's System Framework scope keeps HyperOS from putting the default icons back. Icons
   for dark mode are written too. Clocks and calendars from icon libraries that keep them move with the time; the
   theme's own live icons of other apps stay. Not yet tested on a Xiaomi phone.
 - **Pixel Launcher and AOSP Launcher3 (Android 13–17)** (LSPosed edition): the system's themed-icon switch decides where
-  Monet icons show. Changes apply in place, without restarting the launcher; if the launcher keeps crashing, the module
-  turns itself off.
+  Monet icons show. Clocks and calendars from icon libraries that keep them, colour and Monet, move with the time.
+  Changes apply in place, without restarting the launcher; if the launcher keeps crashing, the module turns itself off.
 - **Move over**: icons set app by app in Lawnchair (and Neo Launcher) and Kvaesitso.
 - **The app**: Material 3 Expressive in your wallpaper's colours; two panes on tablets and unfolded foldables;
   keyboard, mouse, drag and drop and TalkBack. Backup of all settings and custom icons in one zip, by hand or after

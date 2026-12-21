@@ -90,7 +90,9 @@ and the `__MACOSX` folder don't count.
 These files (sections 2.4 to 2.11) keep in a library what an icon pack holds besides an icon for each app, so the icon
 packs and Huawei/Honor themes HomeTint makes from the library have it too. HomeTint writes them when it converts an icon
 pack or a theme into a library; nothing else uses them. On HyperOS, the icons the LSPosed edition writes into the
-applied theme also take a library's calendars and clocks (sections 2.4 and 2.8) as live icons. Versions of HomeTint before 1.0.2 ignore the files (their names
+applied theme also take a library's calendars and clocks (sections 2.4 and 2.8) as live icons, and so do the
+launchers the LSPosed edition applies libraries in itself (Pixel Launcher, AOSP Launcher3, ColorOS / OxygenOS; One UI
+Home and vivo's launcher colour calendars). Versions of HomeTint before 1.0.2 ignore the files (their names
 start with `.`), versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10, and versions up to 1.0.4
 also ignore section 2.11 and `calendarText` (section 2.10). Versions up to 1.0.7 also ignore section 2.12.
 

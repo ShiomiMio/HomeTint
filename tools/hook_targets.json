@@ -499,6 +499,62 @@
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "shader"}]
     },
     {
+      "id": "ClockAnimationInfo.baseDrawableState", "launchers": ["pixel"], "kind": "field", "source": "LibraryLive.faceOf",
+      "note": "a library Monet clock on an app's own live clock: its layers and time read from it (without it, the app's icon shows as a still face)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "baseDrawableState"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$AnimationInfo", "name": "baseDrawableState"}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.hourLayerIndex", "launchers": ["pixel"], "kind": "field", "source": "LibraryLive.faceOf",
+      "note": "a library Monet clock on an app's own live clock: its layers and time read from it (without it, the app's icon shows as a still face)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "hourLayerIndex"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$AnimationInfo", "name": "hourLayerIndex"}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.minuteLayerIndex", "launchers": ["pixel"], "kind": "field", "source": "LibraryLive.faceOf",
+      "note": "a library Monet clock on an app's own live clock: its layers and time read from it (without it, the app's icon shows as a still face)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "minuteLayerIndex"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$AnimationInfo", "name": "minuteLayerIndex"}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.secondLayerIndex", "launchers": ["pixel"], "kind": "field", "source": "LibraryLive.faceOf",
+      "note": "a library Monet clock on an app's own live clock: its layers and time read from it (without it, the app's icon shows as a still face)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "secondLayerIndex"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$AnimationInfo", "name": "secondLayerIndex"}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.defaultHour", "launchers": ["pixel"], "kind": "field", "source": "LibraryLive.faceOf",
+      "note": "a library Monet clock on an app's own live clock: its layers and time read from it (without it, the app's icon shows as a still face)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "defaultHour"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$AnimationInfo", "name": "defaultHour"}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.defaultMinute", "launchers": ["pixel"], "kind": "field", "source": "LibraryLive.faceOf",
+      "note": "a library Monet clock on an app's own live clock: its layers and time read from it (without it, the app's icon shows as a still face)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "defaultMinute"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$AnimationInfo", "name": "defaultMinute"}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.defaultSecond", "launchers": ["pixel"], "kind": "field", "source": "LibraryLive.faceOf",
+      "note": "a library Monet clock on an app's own live clock: its layers and time read from it (without it, the app's icon shows as a still face)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "defaultSecond"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$AnimationInfo", "name": "defaultSecond"}
+      ]
+    },
+    {
       "id": "BaseIconFactory.createBadgedIconBitmap", "launchers": ["pixel"], "kind": "hook", "source": "Launcher3Hooks.hookNoWrap",
       "note": "icon pack pictures drawn as the pack made them; without it they show on the launcher's plate",
       "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "createBadgedIconBitmap", "params": ["android.graphics.drawable.Drawable", "com.android.launcher3.icons.BaseIconFactory$IconOptions"]}]

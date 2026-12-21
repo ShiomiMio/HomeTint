@@ -1,0 +1,487 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+package moe.shiomi.hometint.hook;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.pm.LauncherActivityInfo;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RotateDrawable;
+import android.os.Build;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import moe.shiomi.hometint.core.Keys;
+import moe.shiomi.hometint.core.Resolver;
+import moe.shiomi.hometint.core.Rules;
+
+/**
+ * Libraries' live icons for the apps whose icon is a library's, as the settings app publishes them (Keys.LIVE), when
+ * the module applies libraries itself: a calendar shows today's picture (a colour one through LiveConfig.colorFor, a
+ * Monet one through today's file in the rules, LiveConfig.rules), and a clock turns its hands: Launcher3's own live
+ * clock made of the library's layers (Pixel / AOSP Launcher3: icon; ColorOS: applyBitmap, colour clocks).
+ */
+final class LibraryLive {
+    private LibraryLive() {}
+
+    /** A clock's layers (roles as LibraryZip.ClockRole ids, files) first to last, and the time ([hour] 0–11) they show. */
+    static final class Clock {
+        final int hour;
+        final int minute;
+        final String[] roles;
+        final String[] files;
+
+        Clock(int hour, int minute, String[] roles, String[] files) {
+            this.hour = hour;
+            this.minute = minute;
+            this.roles = roles;
+            this.files = files;
+        }
+    }
+
+    private static final String HOUR = "hour";
+    private static final String MINUTE = "minute";
+    private static final String SECOND = "second";
+    private static final String BACKGROUND = "background";
+    /** Share of the 108 dp layers outside the 72 dp viewport, on each side (colour pictures fill the viewport). */
+    private static final float OUTSIDE = 1f / 6f;
+
+    private static volatile Map<String, Clock> colorClocks = Collections.emptyMap();
+    private static volatile Map<String, Clock> monoClocks = Collections.emptyMap();
+    private static volatile Map<String, String[]> colorDays = Collections.emptyMap();
+    private static volatile Map<String, String[]> monoDays = Collections.emptyMap();
+    /** What each package's icon state adds for its lines (a change draws its icon again). */
+    private static volatile Map<String, String> parts = Collections.emptyMap();
+    /** Packages with a calendar (their icon state has the day). */
+    private static volatile Set<String> calendarPackages = Collections.emptySet();
+    /** The packages with a colour clock or calendar (the launcher's own live icon stays out: ColorOS). */
+    private static volatile Set<String> colorPackages = Collections.emptySet();
+
+    /** Reads the published lines ([text], Keys.LIVE). */
+    static void load(String text) {
+        Map<String, Clock> cc = new HashMap<>();
+        Map<String, Clock> mc = new HashMap<>();
+        Map<String, String[]> cd = new HashMap<>();
+        Map<String, String[]> md = new HashMap<>();
+        Map<String, List<String>> lines = new HashMap<>();
+        Set<String> cal = new HashSet<>();
+        Set<String> col = new HashSet<>();
+        if (text != null) for (String line : text.split("\n")) {
+            int eq = line.indexOf('=');
+            if (eq <= 0 || line.length() < eq + 3 || line.charAt(eq + 2) != '|') continue;
+            String target = Rules.normalizeTarget(line.substring(0, eq).trim());
+            char kind = line.charAt(eq + 1);
+            String body = line.substring(eq + 3);
+            boolean color = kind == 'K' || kind == 'D';
+            boolean read;
+            if (kind == 'K' || kind == 'k') {
+                Clock k = clock(body, color);
+                if (k != null) (color ? cc : mc).put(target, k);
+                read = k != null;
+            } else if (kind == 'D' || kind == 'd') {
+                String[] days = body.split(";");
+                read = days.length == 31 && allFiles(days, color);
+                if (read) (color ? cd : md).put(target, days);
+            } else {
+                read = false;
+            }
+            if (!read) continue;
+            String pkg = packageOf(target);
+            lines.computeIfAbsent(pkg, p -> new ArrayList<>()).add(line);
+            if (kind == 'D' || kind == 'd') cal.add(pkg);
+            if (color) col.add(pkg);
+        }
+        Map<String, String> ps = new HashMap<>();
+        for (Map.Entry<String, List<String>> e : lines.entrySet()) {
+            List<String> l = e.getValue();
+            Collections.sort(l);
+            ps.put(e.getKey(), "-L" + Integer.toHexString(String.join("\n", l).hashCode()));
+        }
+        colorClocks = cc;
+        monoClocks = mc;
+        colorDays = cd;
+        monoDays = md;
+        parts = ps;
+        calendarPackages = cal;
+        colorPackages = col;
+        todayBase = null;
+    }
+
+    /** "hour,minute,second|role:file;…" ([color]: colour files, else masks); null when malformed. */
+    private static Clock clock(String body, boolean color) {
+        int bar = body.indexOf('|');
+        if (bar <= 0) return null;
+        String[] time = body.substring(0, bar).split(",");
+        String[] layers = body.substring(bar + 1).split(";");
+        if (time.length != 3 || layers.length == 0) return null;
+        String[] roles = new String[layers.length];
+        String[] files = new String[layers.length];
+        for (int i = 0; i < layers.length; i++) {
+            int colon = layers[i].indexOf(':');
+            if (colon <= 0) return null;
+            roles[i] = layers[i].substring(0, colon);
+            files[i] = layers[i].substring(colon + 1);
+        }
+        if (!allFiles(files, color)) return null;
+        try {
+            int hour = Integer.parseInt(time[0].trim());
+            int minute = Integer.parseInt(time[1].trim());
+            if (hour < 0 || hour > 11 || minute < 0 || minute > 59) return null;
+            return new Clock(hour, minute, roles, files);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Whether every one of [ids] is a remote file's name: colour files ("c" + hex) when [color], else masks. */
+    private static boolean allFiles(String[] ids, boolean color) {
+        for (String id : ids) {
+            if (color ? !isColorId(id) : !Keys.isFileId(id)) return false;
+        }
+        return true;
+    }
+
+    private static boolean isColorId(String s) {
+        if (s == null || s.length() < 2 || s.length() > 64 || s.charAt(0) != 'c') return false;
+        for (int i = 1; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f')) return false;
+        }
+        return true;
+    }
+
+    private static String packageOf(String target) {
+        int slash = target.indexOf('/');
+        return slash < 0 ? target : target.substring(0, slash);
+    }
+
+    private static <T> T find(Map<String, T> m, String pkg, String act) {
+        if (m.isEmpty() || pkg == null) return null;
+        T v = act == null ? null : m.get(pkg + "/" + act);
+        return v != null ? v : m.get(pkg);
+    }
+
+    // ------------------------------------------------------------------------------------------------- state
+
+    /** What app [pkg]'s icon state adds: its live icons' lines, and the day for a calendar; "" when it has none. */
+    static String statePart(String pkg) {
+        if (pkg == null) return "";
+        String s = parts.get(pkg);
+        if (s == null) return "";
+        return calendarPackages.contains(pkg) ? s + "d" + Resolver.day() : s;
+    }
+
+    /** Whether a library calendar is in use (a new day draws it again). */
+    static boolean anyCalendars() {
+        return !calendarPackages.isEmpty();
+    }
+
+    /** Whether a library gives package [pkg] a colour clock or calendar (the launcher's own live one then stays out). */
+    static boolean ownsLiveIcon(String pkg) {
+        return pkg != null && colorPackages.contains(pkg);
+    }
+
+    // ----------------------------------------------------------------------------------------------- calendars
+
+    /** Today's colour file of the library calendar for [pkg] / [act]; null when it has none. */
+    static String colorDay(String pkg, String act) {
+        String[] days = find(colorDays, pkg, act);
+        return days == null ? null : days[Resolver.day() - 1];
+    }
+
+    private static volatile Rules todayBase;
+    private static volatile int todayDay;
+    private static volatile Rules today;
+
+    /** [base] with each library Monet calendar's picture for today in place of its icon. */
+    static Rules today(Rules base) {
+        Map<String, String[]> days = monoDays;
+        if (days.isEmpty()) return base;
+        int day = Resolver.day();
+        Rules t = today;
+        if (todayBase == base && todayDay == day && t != null) return t;
+        Map<String, String> files = new HashMap<>();
+        for (Map.Entry<String, String[]> e : days.entrySet()) files.put(e.getKey(), e.getValue()[day - 1]);
+        t = base.withFiles(files);
+        today = t;
+        todayDay = day;
+        todayBase = base;
+        return t;
+    }
+
+    // -------------------------------------------------------------------------------------------------- clocks
+
+    /** A clock face: its background, its foreground layers, the hands' layers (-1: none) and the time they show. */
+    static final class Face {
+        Drawable back;
+        final List<Drawable> layers = new ArrayList<>();
+        int hour = -1;
+        int minute = -1;
+        int second = -1;
+        int defaultHour;
+        int defaultMinute;
+        int defaultSecond;
+    }
+
+    /**
+     * Pixel / AOSP Launcher3: app [ai]'s live clock from a library ([d]: the launcher's icon for it), or null when no
+     * library gives it one (the icon is then made as for any app). A colour clock is the face, drawn as made, as an
+     * icon pack's; else the app's icon as it would show (a live clock of its own keeps turning). A Monet clock's layers
+     * become the monochrome layer, at the same layer indexes so its hands turn with the face's, at the app's glyph
+     * size; without one, the app's glyph is.
+     */
+    static Drawable icon(Context ctx, ActivityInfo ai, Drawable d) {
+        if (ctx == null || ai == null || d == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null;
+        String pkg = ai.packageName;
+        String act = ai.name;
+        Clock color = find(colorClocks, pkg, act);
+        // ("System icon": the app's own.)
+        if (color != null && LiveConfig.colorSet(pkg, act) && LiveConfig.colorFor(pkg, act) == null) color = null;
+        Clock mono = find(monoClocks, pkg, act);
+        if (color == null && mono == null) return null;
+        try {
+            Rules rules = LiveConfig.rules();
+            // The app's own monochrome layer comes before libraries and it has one (a live clock's copy, below, loses
+            // it): that one, as for any app (Launcher3Hooks.decorate).
+            int own = rules.chain.indexOf(Rules.Stage.NATIVE);
+            int lib = rules.chain.indexOf(Rules.Stage.LIBRARY);
+            Drawable ownMono = own >= 0 && (lib < 0 || own < lib) && rules.find(pkg, act) == null && rules.scale == 1f
+                    && d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
+            if (ownMono != null) mono = null;
+            if (color == null && mono == null) return null;
+            LiveConfig.beginIcon();
+            Drawable.ConstantState state = d.getConstantState();
+            Drawable raw = state != null ? state.newDrawable(ctx.getResources()) : null;
+            Resolver.Result r = Resolver.resolve(ctx, new ComponentName(pkg, act), ai, rules, raw, LiveConfig.FILES);
+            // (The app's Monet icon is the library's only when the library stage or a library icon picked by hand gives it.)
+            if (mono != null && r.source != Resolver.Source.LIBRARY && r.source != Resolver.Source.RULE_FILE) mono = null;
+            if (color == null && mono == null) return null;
+            int px = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
+            Face face = null;
+            boolean asIs = false;
+            if (color != null) {
+                face = colorFace(ctx, color, px);
+                asIs = face != null;
+            }
+            if (face == null) {
+                if (mono == null) return null;
+                Drawable shown = Launcher3Hooks.decorate(ctx, ai, Launcher3Hooks.withPack(ctx, ai, d));
+                asIs = PackLayer.drawnAsIs(shown);
+                face = faceOf(shown, mono);
+            }
+            if (face == null) return null;
+            Drawable glyph = mono != null ? monoLayers(ctx, mono, face, r.scale) : null;
+            if (glyph == null) glyph = ownMono;
+            if (glyph == null) {
+                glyph = r.glyph != null ? r.glyph : d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
+            }
+            Drawable live = make(pkg, face, glyph, color != null && asIs);
+            if (live != null && asIs) PackLayer.drawAsIs(live);
+            return live;
+        } catch (Throwable t) {
+            ModuleMain.log("library clock for " + pkg + " left out: " + t);
+            return null;
+        }
+    }
+
+    /**
+     * ColorOS: the launcher's cache entry [info] for [lai] as the library's colour clock, made by the launcher's own
+     * icon factory (a live clock entry); [info] itself when no library gives it one.
+     */
+    static Object applyBitmap(Context ctx, LauncherActivityInfo lai, Object info) {
+        if (ctx == null || lai == null || info == null) return info;
+        ComponentName cn = lai.getComponentName();
+        String pkg = cn.getPackageName();
+        Clock color = find(colorClocks, pkg, cn.getClassName());
+        if (color == null || LiveConfig.colorSet(pkg, cn.getClassName()) && LiveConfig.colorFor(pkg, cn.getClassName()) == null) return info;
+        try {
+            Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
+            if (face == null) return info;
+            Clock mono = find(monoClocks, pkg, cn.getClassName());
+            Drawable glyph = mono == null ? null : monoLayers(ctx, mono, face, 1f);
+            Drawable live = make(pkg, face, glyph, true);
+            Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
+            if (entry == null) return info;
+            for (String f : new String[]{"flags", "badgeInfo", "mUserHandle"}) Ref.set(entry, f, Ref.get(info, f));
+            return entry;
+        } catch (Throwable t) {
+            ModuleMain.log("library clock for " + pkg + " left out: " + t);
+            return info;
+        }
+    }
+
+    /** Launcher3's live clock of [face] with [glyph] as its monochrome layer ([fill]: the face drawn to fill the icon). */
+    private static Drawable make(String pkg, Face face, Drawable glyph, boolean fill) {
+        LayerDrawable fg = new LayerDrawable(face.layers.toArray(new Drawable[0]));
+        fg.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+        Drawable back = face.back != null ? face.back : new ColorDrawable(0);
+        AdaptiveIconDrawable base = glyph != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? new AdaptiveIconDrawable(back, fg, glyph) : new AdaptiveIconDrawable(back, fg);
+        PackSource.Clock k = new PackSource.Clock(face.hour, face.minute, face.second, face.defaultHour, face.defaultMinute, face.defaultSecond);
+        AdaptiveIconDrawable clock = fill ? PackLayer.filled(base, k) : base;
+        // (Any id: the drawable comes from here.)
+        return PackLayer.liveClock("library clock for " + pkg, 1, id -> clock, k);
+    }
+
+    /** A library colour clock's face: its layers' pictures filling the icon's visible part; null when one can't be read. */
+    private static Face colorFace(Context ctx, Clock k, int px) {
+        Face f = new Face();
+        f.defaultHour = k.hour;
+        f.defaultMinute = k.minute;
+        for (int i = 0; i < k.files.length; i++) {
+            String role = k.roles[i];
+            // (Launcher3 turns no second hand.)
+            if (SECOND.equals(role)) continue;
+            Bitmap b = LiveConfig.colorFile(k.files[i], px);
+            if (b == null) return null;
+            Drawable picture = new BitmapDrawable(ctx.getResources(), b);
+            if (BACKGROUND.equals(role) && f.back == null) {
+                f.back = new InsetDrawable(picture, OUTSIDE);
+                continue;
+            }
+            if (HOUR.equals(role) && f.hour < 0) f.hour = f.layers.size();
+            else if (MINUTE.equals(role) && f.minute < 0) f.minute = f.layers.size();
+            else role = "";
+            f.layers.add(new InsetDrawable(turned(picture, role, k, f), OUTSIDE));
+        }
+        return f.layers.isEmpty() ? null : f;
+    }
+
+    /**
+     * The face of icon [shown] (the app's as it would show) for a Monet clock [mono]: a live clock's own layers and
+     * hands (Launcher3's ClockDrawableWrapper), else the icon as a picture with room for [mono]'s hands.
+     */
+    private static Face faceOf(Drawable shown, Clock mono) {
+        Face f = new Face();
+        Object info = shown instanceof AdaptiveIconDrawable && shown.getClass() != AdaptiveIconDrawable.class ? animationInfo(shown) : null;
+        Object base = info == null ? null : Ref.get(info, "baseDrawableState");
+        Drawable made = base instanceof Drawable.ConstantState ? ((Drawable.ConstantState) base).newDrawable() : null;
+        if (made instanceof AdaptiveIconDrawable && ((AdaptiveIconDrawable) made).getForeground() instanceof LayerDrawable) {
+            AdaptiveIconDrawable a = (AdaptiveIconDrawable) made;
+            LayerDrawable fg = (LayerDrawable) a.getForeground();
+            f.back = a.getBackground();
+            for (int i = 0; i < fg.getNumberOfLayers(); i++) {
+                Drawable l = fg.getDrawable(i);
+                f.layers.add(l != null ? l : new ColorDrawable(0));
+            }
+            f.hour = Ref.getInt(info, "hourLayerIndex", -1);
+            f.minute = Ref.getInt(info, "minuteLayerIndex", -1);
+            f.second = Ref.getInt(info, "secondLayerIndex", -1);
+            f.defaultHour = Ref.getInt(info, "defaultHour", 0);
+            f.defaultMinute = Ref.getInt(info, "defaultMinute", 0);
+            f.defaultSecond = Ref.getInt(info, "defaultSecond", 0);
+        } else {
+            f.defaultHour = mono.hour;
+            f.defaultMinute = mono.minute;
+            if (shown instanceof AdaptiveIconDrawable) {
+                f.back = ((AdaptiveIconDrawable) shown).getBackground();
+                Drawable fg = ((AdaptiveIconDrawable) shown).getForeground();
+                f.layers.add(fg != null ? fg : new ColorDrawable(0));
+            } else {
+                // (A legacy icon on a white plate, as launchers wrap them.)
+                f.back = new ColorDrawable(Color.WHITE);
+                f.layers.add(new InsetDrawable(shown, OUTSIDE + 0.08f));
+            }
+        }
+        // Room for the Monet clock's hands where the face has none of that kind.
+        for (String role : mono.roles) {
+            if (HOUR.equals(role) && (f.hour < 0 || f.hour >= f.layers.size())) {
+                f.hour = f.layers.size();
+                f.layers.add(new ColorDrawable(0));
+            } else if (MINUTE.equals(role) && (f.minute < 0 || f.minute >= f.layers.size())) {
+                f.minute = f.layers.size();
+                f.layers.add(new ColorDrawable(0));
+            }
+        }
+        return f;
+    }
+
+    /** Launcher3's clock animation info held by live clock [d] (its field's name by version); null when none. */
+    private static Object animationInfo(Drawable d) {
+        Object info = Ref.get(d, "animationInfo");
+        return info != null ? info : Ref.get(d, "mAnimationInfo");
+    }
+
+    /**
+     * Monet clock [k]'s layers as a monochrome layer list for [face]: each hand at the face's layer of that hand (turned
+     * from the face's time), the rest together at its first other layer, each at glyph size [scale]; null when a mask
+     * can't be read.
+     */
+    private static Drawable monoLayers(Context ctx, Clock k, Face face, float scale) {
+        Drawable[] slots = new Drawable[face.layers.size()];
+        List<Drawable> statics = new ArrayList<>();
+        for (int i = 0; i < k.files.length; i++) {
+            String role = k.roles[i];
+            if (SECOND.equals(role)) continue;
+            Bitmap b = LiveConfig.FILES.load(k.files[i]);
+            if (b == null) return null;
+            Drawable mask = new BitmapDrawable(ctx.getResources(), b);
+            int at = HOUR.equals(role) ? face.hour : MINUTE.equals(role) ? face.minute : -1;
+            if (at >= 0 && at < slots.length && slots[at] == null) slots[at] = Resolver.scaled(turned(mask, role, k, face), scale);
+            else statics.add(mask);
+        }
+        if (!statics.isEmpty()) {
+            Drawable s;
+            if (statics.size() == 1) {
+                s = statics.get(0);
+            } else {
+                LayerDrawable l = new LayerDrawable(statics.toArray(new Drawable[0]));
+                l.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+                s = l;
+            }
+            s = Resolver.scaled(s, scale);
+            int free = -1;
+            for (int i = 0; i < slots.length && free < 0; i++) {
+                if (i != face.hour && i != face.minute && i != face.second && slots[i] == null) free = i;
+            }
+            if (free >= 0) {
+                slots[free] = s;
+            } else {
+                Drawable[] more = new Drawable[slots.length + 1];
+                System.arraycopy(slots, 0, more, 0, slots.length);
+                more[slots.length] = s;
+                slots = more;
+            }
+        }
+        for (int i = 0; i < slots.length; i++) if (slots[i] == null) slots[i] = new ColorDrawable(0);
+        LayerDrawable mono = new LayerDrawable(slots);
+        mono.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+        return mono;
+    }
+
+    /**
+     * Picture [d] of a hand of [role] drawn at [pic]'s time, turned by the level Launcher3 gives that layer for the
+     * time from [face]'s default time (ClockDrawableWrapper: the hour hand's level is hours since that time × 60 + the
+     * minute, the minute hand's that × 60 + minutes since it); [d] itself for a layer that doesn't turn.
+     */
+    private static Drawable turned(Drawable d, String role, Clock pic, Face face) {
+        float from;
+        float span;
+        if (HOUR.equals(role)) {
+            from = 30f * (face.defaultHour - pic.hour) - pic.minute / 2f;
+            span = 5000f;
+        } else if (MINUTE.equals(role)) {
+            from = 6f * (face.defaultMinute - pic.minute);
+            span = 60000f;
+        } else {
+            return d;
+        }
+        RotateDrawable r = new RotateDrawable();
+        r.setDrawable(d);
+        r.setFromDegrees(from);
+        r.setToDegrees(from + span);
+        return r;
+    }
+}

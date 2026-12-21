@@ -217,8 +217,9 @@ final class LiveConfig {
         launcherCl = cl;
     }
 
+    /** The rules, with library Monet calendars' pictures for today (LibraryLive.today). */
     static Rules rules() {
-        return rules;
+        return LibraryLive.today(rules);
     }
 
     static SharedPreferences prefs() {
@@ -266,7 +267,10 @@ final class LiveConfig {
         ColorIcon c = m.get(pkg + "/" + act);
         if (c == null) c = m.get(pkg);
         // (No file: the system's own icon, set for this entry point or package.)
-        return c == null || c.file == null ? null : c;
+        if (c == null || c.file == null) return null;
+        // (A library calendar: today's picture.)
+        String day = LibraryLive.colorDay(pkg, act);
+        return day == null ? c : new ColorIcon(day, null, c.shaped);
     }
 
     /**
@@ -378,7 +382,8 @@ final class LiveConfig {
      * for an app whose colour icon has a picture for it.
      */
     static String appPart(String pkg) {
-        String part = stamps.appPart(pkg) + sourcesPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg);
+        String part = stamps.appPart(pkg) + sourcesPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg)
+                + LibraryLive.statePart(pkg);
         return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
     }
 
@@ -446,7 +451,7 @@ final class LiveConfig {
             android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, android.content.Intent i) {
-                    if (Resolver.anyDayIcons() || PackLayer.anyCalendars()) refreshSoon();
+                    if (Resolver.anyDayIcons() || PackLayer.anyCalendars() || LibraryLive.anyCalendars()) refreshSoon();
                 }
             };
             Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
@@ -528,6 +533,7 @@ final class LiveConfig {
             iconPack = p == null ? "" : p.getString(Keys.ICON_PACK, "");
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
             colors = parseColors(colorText);
+            LibraryLive.load(p == null ? null : p.getString(Keys.LIVE, ""));
             darkPackages = darkPackages(colors);
             stamps = p == null ? moe.shiomi.hometint.core.IconStamps.EMPTY : moe.shiomi.hometint.core.IconStamps.of(
                     moe.shiomi.hometint.BuildConfig.VERSION_CODE, p.getString(Keys.RULES, ""), p.getString(Keys.LIBRARY, ""),
@@ -537,6 +543,7 @@ final class LiveConfig {
         } catch (Throwable t) {
             followSystem = false;
             colors = java.util.Collections.emptyMap();
+            LibraryLive.load(null);
             darkPackages = java.util.Collections.emptySet();
             stamps = moe.shiomi.hometint.core.IconStamps.EMPTY;
         }

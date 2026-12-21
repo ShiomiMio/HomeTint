@@ -648,6 +648,56 @@ object Store {
         return out
     }
 
+    /** The live icons the launcher draws for apps whose icon is a library's ([Keys.LIVE]) and the files they need. */
+    internal class LiveIcons(val text: String, val masks: Set<String>, val colors: Set<String>)
+
+    /**
+     * For each app ([installed] ones; all without) whose Monet or colour icon comes from a library that keeps a live
+     * icon for it (PackExtras: clocks, calendars), that live icon, as [Keys.LIVE] lines: the library giving the app's
+     * icon as for its static icon (libraryOwners, IconPackBuild.colorOwners), or the one an icon picked by hand or a
+     * stand-in comes from (IconPackBuild.liveSources). An app whose own rule gives it another Monet icon gets no Monet
+     * live icon.
+     */
+    internal fun liveIcons(c: Config, installed: Set<String>?): LiveIcons {
+        fun here(t: String) = installed == null || t.substringBefore('/') in installed
+        val monet = LinkedHashMap<String, IconPackBuild.LiveSource>()
+        for ((t, owner) in libraryOwners(c, installed)) monet[t] = IconPackBuild.LiveSource(owner.first, t)
+        for ((t, src) in IconPackBuild.liveSources(c, false)) if (here(t)) monet[t] = src
+        // (A rule other than a library icon picked by hand: the app's Monet icon isn't the library's.)
+        fun ruled(t: String) = listOfNotNull(c.rules[t], c.rules[t.substringBefore('/')]).firstOrNull()?.let { r ->
+            r.kind != Rules.Kind.AUTO && !(r.kind == Rules.Kind.FILE && r.origin?.kind == Origin.KIND_LIBRARY)
+        } ?: false
+        val color = LinkedHashMap<String, IconPackBuild.LiveSource>()
+        for ((t, lib) in IconPackBuild.colorOwners(c)) if (here(t)) color[t] = IconPackBuild.LiveSource(lib, t)
+        for ((t, src) in IconPackBuild.liveSources(c, true)) if (here(t)) color[t] = src
+        fun <V> lookup(m: Map<String, V>, t: String): V? = m[t] ?: m[t.substringBefore('/')]
+        val lines = ArrayList<String>()
+        val masks = HashSet<String>()
+        val colors = HashSet<String>()
+        fun clockLine(t: String, kind: Char, k: PackExtras.Clock, layers: List<PackExtras.ClockLayer>, into: MutableSet<String>) {
+            if (layers.isEmpty()) return
+            into += layers.map { it.file }
+            lines += "$t=$kind|${k.hour},${k.minute},${k.second}|" + layers.joinToString(";") { "${it.role.id}:${it.file}" }
+        }
+        fun daysLine(t: String, kind: Char, days: List<String>, into: MutableSet<String>) {
+            if (days.size != PackExtras.DAYS) return
+            into += days
+            lines += "$t=$kind|" + days.joinToString(";")
+        }
+        for ((t, src) in monet) {
+            if (ruled(t)) continue
+            val x = packExtras(src.lib) ?: continue
+            lookup(x.clocks, src.target)?.let { clockLine(t, 'k', it, it.monoLayers, masks) }
+            lookup(x.monoCalendars, src.target)?.let { daysLine(t, 'd', it, masks) }
+        }
+        for ((t, src) in color) {
+            val x = packExtras(src.lib) ?: continue
+            lookup(x.clocks, src.target)?.let { clockLine(t, 'K', it, it.layers, colors) }
+            lookup(x.calendars, src.target)?.let { daysLine(t, 'D', it, colors) }
+        }
+        return LiveIcons(lines.sorted().joinToString("\n"), masks, colors)
+    }
+
     private fun colorFiles(c: Config, installed: Set<String>?): LinkedHashMap<String, String> {
         val out = LinkedHashMap<String, String>()
         // Set one by one first: a chosen icon, or the system's own (no colour icon from any library).
@@ -776,10 +826,14 @@ object Store {
             val files = LinkedHashSet<String>()
             c.rules.values.forEach { if (it.kind == Rules.Kind.FILE) it.arg?.let(files::add) }
             files += library.values
+            val live = liveIcons(c, installedNow)
+            files += live.masks
+            colorFiles += live.colors
             val rulesText = c.rulesText()
             val libraryText = library.entries.joinToString("\n") { "${it.key}=${it.value}" }
             val chain = c.chainText()
-            val digest = listOf(rulesText, libraryText, chain, c.scale, c.genMode.id, c.debug, c.scope.id, colorsText, files.sorted(), c.launcherPack).toString()
+            val digest = listOf(rulesText, libraryText, chain, c.scale, c.genMode.id, c.debug, c.scope.id, colorsText, files.sorted(), c.launcherPack,
+                live.text).toString()
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val published = st.getString("digest", null) == digest && prefs.getLong(Keys.STAMP, 0) == st.getLong("stamp", -1)
@@ -801,6 +855,7 @@ object Store {
                 putString(Keys.SCOPE, c.scope.id)
                 putString(Keys.COLORS, colorsText)
                 putString(Keys.ICON_PACK, c.launcherPack)
+                putString(Keys.LIVE, live.text)
                 putBoolean(Keys.DEBUG, c.debug)
                 putLong(Keys.STAMP, stamp)
                 putLong(Keys.REBUILD, rebuild)

@@ -167,6 +167,24 @@ public final class Rules {
         return rules.get(pkg);
     }
 
+    /**
+     * The same with the glyph file of each target of [files] (target -> file id) put in: its library match, and its
+     * own file rule's file (a library calendar's picture for today); itself when [files] is empty.
+     */
+    @NonNull
+    public Rules withFiles(@NonNull Map<String, String> files) {
+        if (files.isEmpty()) return this;
+        Map<String, String> lib = new HashMap<>(library);
+        Map<String, Rule> rs = new HashMap<>(rules);
+        for (Map.Entry<String, String> e : files.entrySet()) {
+            String t = normalizeTarget(e.getKey());
+            Rule r = rs.get(t);
+            if (r != null && r.kind == Kind.FILE) rs.put(t, new Rule(Kind.FILE, null, null, e.getValue(), null, r.scale));
+            else lib.put(t, e.getValue());
+        }
+        return new Rules(rs, lib, chain, scale, genMode, debug, stamp);
+    }
+
     @Nullable
     public String libraryFile(@Nullable String pkg, @Nullable String act) {
         if (pkg == null || library.isEmpty()) return null;

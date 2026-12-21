@@ -102,7 +102,9 @@ final class Launcher3Hooks {
             try {
                 Context ctx = remember(chain.getThisObject());
                 Context use = ctx != null ? ctx : context;
-                Drawable d = decorate(use, info, withPack(use, info, (Drawable) r));
+                // (A library's live clock first: its icon is the library's, over an icon pack's.)
+                Drawable lib = LibraryLive.icon(use, info, (Drawable) r);
+                Drawable d = lib != null ? lib : decorate(use, info, withPack(use, info, (Drawable) r));
                 made.add(d);
                 return d;
             } catch (Throwable t) {
@@ -257,7 +259,7 @@ final class Launcher3Hooks {
      * The launcher's icon [d] for [ai], or the icon pack chosen in HomeTint's (this launcher reads none): every feature
      * of the format, as PackLayer.full draws it. A colour icon from a library comes first (decorate).
      */
-    private static Drawable withPack(Context ctx, ActivityInfo ai, Drawable d) {
+    static Drawable withPack(Context ctx, ActivityInfo ai, Drawable d) {
         if (ctx == null || LiveConfig.colorSet(ai.packageName, ai.name)) return d;
         PackSource p = PackLayer.active(ctx);
         if (p == null) return d;

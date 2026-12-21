@@ -64,6 +64,11 @@ final class PackLayer {
     /** Whether this launcher turns a Launcher3 clock's hands (One UI's and vivo's don't: the pack's clock as drawn). */
     static volatile boolean liveClocks = true;
 
+    /** Drawable [d] (a library's live clock) drawn as made, as pack pictures are. */
+    static void drawAsIs(Drawable d) {
+        if (d != null) asIs.add(d);
+    }
+
     static boolean drawnAsIs(Drawable d) {
         return d != null && asIs.contains(d);
     }
@@ -306,7 +311,7 @@ final class PackLayer {
     }
 
     /** The launcher's cache entry for drawable [d], made by its own icon factory (LauncherIcons); null when it can't. */
-    private static Object launcherBitmap(Context ctx, Drawable d) {
+    static Object launcherBitmap(Context ctx, Drawable d) {
         Object factory = null;
         try {
             Class<?> icons = Ref.find("com.android.launcher3.icons.LauncherIcons", launcherCl);
@@ -340,10 +345,19 @@ final class PackLayer {
      * level) for the pack's clock drawable [name]; null where the launcher has none or the drawable doesn't fit.
      */
     private static Drawable clock(PackSource p, String name, PackSource.Clock k, int density) {
-        Method make = clockFactory();
         int id = p.id(name);
         if (id == 0) return null;
-        if (make == null) return clockByParts(p, name, k, id, density);
+        return liveClock(name, id, res -> adaptiveClock(p.drawable(res, density), k), k);
+    }
+
+    /**
+     * Launcher3's own live clock for the clock drawable [load] gives for [id] (an adaptive icon whose foreground layers
+     * [k]'s hands are; a monochrome layer list's same layers turn too, for themed icons); null where the launcher has
+     * none or the drawable doesn't fit. [name] is for the log.
+     */
+    static Drawable liveClock(String name, int id, IntFunction<Drawable> load, PackSource.Clock k) {
+        Method make = clockFactory();
+        if (make == null) return clockByParts(name, load.apply(id), k);
         try {
             // The clock app meta-data keys (the launcher's, not classes in it).
             String key = "com.android.launcher3.";
@@ -355,7 +369,6 @@ final class PackLayer {
             b.putInt(key + "DEFAULT_HOUR", k.hour);
             b.putInt(key + "DEFAULT_MINUTE", k.minute);
             b.putInt(key + "DEFAULT_SECOND", k.second);
-            IntFunction<Drawable> load = res -> adaptiveClock(p.drawable(res, density), k);
             Class<?>[] params = make.getParameterTypes();
             Object d = params.length == 3 ? make.invoke(null, Build.VERSION.SDK_INT, b, load) : make.invoke(null, b, load);
             return d instanceof Drawable ? (Drawable) d : null;
@@ -395,7 +408,7 @@ final class PackLayer {
      * the background and the layers other than [k]'s hands draw; every layer is enlarged alike, so the hands keep
      * their place on it. [a] itself where its face already fills the icon or can't be measured.
      */
-    private static AdaptiveIconDrawable filled(AdaptiveIconDrawable a, PackSource.Clock k) {
+    static AdaptiveIconDrawable filled(AdaptiveIconDrawable a, PackSource.Clock k) {
         if (!(a.getForeground() instanceof LayerDrawable)) return a;
         LayerDrawable fg = (LayerDrawable) a.getForeground();
         int size = 216;
@@ -444,7 +457,11 @@ final class PackLayer {
             }
             LayerDrawable big = new LayerDrawable(layers);
             big.setPaddingMode(fg.getPaddingMode());
-            return new AdaptiveIconDrawable(back == null ? null : new InsetDrawable(back, grow), big);
+            Drawable b = back == null ? null : new InsetDrawable(back, grow);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && a.getMonochrome() != null) {
+                return new AdaptiveIconDrawable(b, big, a.getMonochrome());
+            }
+            return new AdaptiveIconDrawable(b, big);
         } catch (RuntimeException e) {
             return a;
         } finally {
@@ -457,17 +474,16 @@ final class PackLayer {
 
     /**
      * Launcher3 of Android 17, which builds its clock only from the clock app's own meta-data (loadClockDrawableUnsafe)
-     * and has no constructor left for it: the ClockDrawableWrapper made as that loader makes it, from the pack's
-     * drawable [id] with [k]'s layers and default time (an AdaptiveIconDrawable built as the wrapper, its
+     * and has no constructor left for it: the ClockDrawableWrapper made as that loader makes it, from clock drawable
+     * [d] with [k]'s layers and default time (an AdaptiveIconDrawable built as the wrapper, its
      * ClockAnimationInfo set; seconds left out, as the launcher leaves them out). Null where the parts aren't there.
      */
-    private static Drawable clockByParts(PackSource p, String name, PackSource.Clock k, int id, int density) {
+    private static Drawable clockByParts(String name, Drawable d, PackSource.Clock k) {
         Class<?> wrapper = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper", launcherCl);
         Constructor<?> make = clockInfo(wrapper);
         ModuleMain x = ModuleMain.self;
         if (make == null || x == null) return null;
         try {
-            Drawable d = adaptiveClock(p.drawable(id, density), k);
             if (!(d instanceof AdaptiveIconDrawable)) return null;
             AdaptiveIconDrawable a = (AdaptiveIconDrawable) d.mutate();
             if (!(a.getForeground() instanceof LayerDrawable)) return null;

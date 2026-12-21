@@ -28,6 +28,13 @@
   the pack's back plate, mask and scale; clocks show as the pack draws them. On vivo's launcher, which applies the pack
   chosen in its own settings, HomeTint adds today's calendars and role icons. Colour icons from libraries show on both.
   Not yet tested on a Samsung or vivo phone.
+- Clocks and calendars from icon libraries that keep them (§2.4, §2.8 of the library format) move with the time when
+  the LSPosed edition applies the libraries itself, without an icon pack: on Pixel Launcher and AOSP Launcher3 colour
+  and Monet clocks turn their hands and calendars show today's picture (a Monet clock at the app's icon size, its
+  hands turning with the colour face's); on ColorOS / OxygenOS colour clocks turn, and colour and Monet calendars show
+  today's picture; on One UI Home and vivo's launcher colour calendars show today's picture. They are used where the
+  app's icon is the library's, also for icons picked by hand and same-kind stand-ins, and take the place of an icon
+  pack's. Not yet tested on a ColorOS phone.
 - Fixed (LSPosed edition): on Pixel Launcher and AOSP Launcher3 the icon size set for every icon or for one app now
   applies to an app's own monochrome layer, and a rule or library Monet icon for a clock or calendar with a live icon
   applies while it keeps moving. A colour icon set to System icon keeps icon packs off the app. On ColorOS / OxygenOS the
