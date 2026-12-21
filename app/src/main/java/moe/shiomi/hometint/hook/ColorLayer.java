@@ -55,7 +55,7 @@ final class ColorLayer {
                 MonoLayer.dump(own, "colour_own.png");
             }
             if (out == null) return bitmapInfo;
-            Object result = Ref.set(bitmapInfo, "icon", out) ? bitmapInfo : copyWith(bitmapInfo, out);
+            Object result = withIcon(bitmapInfo, out);
             if (result == null) {
                 ModuleMain.log("colour icon not applied for " + cn.flattenToShortString() + ": BitmapInfo can't be rebuilt");
                 return bitmapInfo;
@@ -70,6 +70,11 @@ final class ColorLayer {
             ModuleMain.log("colour icon failed for " + lai.getComponentName() + ": " + t);
             return bitmapInfo;
         }
+    }
+
+    /** [info] with [icon] as its picture: itself, or a rebuilt copy where the field can't be written (null: neither). */
+    static Object withIcon(Object info, Bitmap icon) throws Exception {
+        return Ref.set(info, "icon", icon) ? info : copyWith(info, icon);
     }
 
     /**

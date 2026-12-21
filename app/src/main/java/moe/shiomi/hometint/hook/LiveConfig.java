@@ -65,10 +65,14 @@ final class LiveConfig {
     /** Config keys written together arrive one by one; this long after the last one, the config is read once. */
     private static final long RELOAD_DELAY_MS = 50;
 
+    /** The icon pack chosen in HomeTint (Keys.ICON_PACK) at the last reload. */
+    private static volatile String iconPack = "";
+
     private static final Runnable reloadSoon = () -> {
         long before = rules.stamp;
+        String packBefore = iconPack;
         reload();
-        if (rules.stamp != before) {
+        if (rules.stamp != before || !iconPack.equals(packBefore)) {
             ModuleMain.log("config changed (stamp " + rules.stamp + "), refreshing icons");
             refreshSoon();
         }
@@ -354,7 +358,7 @@ final class LiveConfig {
      * for an app whose colour icon has a picture for it.
      */
     static String appPart(String pkg) {
-        String part = stamps.appPart(pkg) + Resolver.dayPart(pkg);
+        String part = stamps.appPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg);
         return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
     }
 
@@ -371,6 +375,7 @@ final class LiveConfig {
      */
     static void watchDate(Context ctx) {
         if (ctx != null) Resolver.usePackageManager(ctx.getPackageManager());
+        PackLayer.attach(ctx, null);
         if (dateWatched || ctx == null) return;
         dateWatched = true;
         try {
@@ -381,7 +386,7 @@ final class LiveConfig {
             android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, android.content.Intent i) {
-                    if (Resolver.anyDayIcons()) refreshSoon();
+                    if (Resolver.anyDayIcons() || PackLayer.anyCalendars()) refreshSoon();
                 }
             };
             Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
@@ -400,7 +405,7 @@ final class LiveConfig {
                     boolean n = isNight(c);
                     if (n == night) return;
                     night = n;
-                    if (!darkPackages.isEmpty()) refreshSoon();
+                    if (!darkPackages.isEmpty() || PackLayer.inUse()) refreshSoon();
                 }
 
                 // (Required by the interface on every Android version this runs on; nothing to do.)
@@ -435,6 +440,7 @@ final class LiveConfig {
         try {
             SharedPreferences p = prefs;
             followSystem = p != null && "system".equals(p.getString(Keys.SCOPE, "home"));
+            iconPack = p == null ? "" : p.getString(Keys.ICON_PACK, "");
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
             colors = parseColors(colorText);
             darkPackages = darkPackages(colors);
@@ -453,6 +459,7 @@ final class LiveConfig {
         for (java.util.Map.Entry<String, Object> e : files.snapshot().entrySet()) if (e.getValue() == MISSING) files.remove(e.getKey());
         for (java.util.Map.Entry<String, Object> e : colorFiles.snapshot().entrySet()) if (e.getValue() == MISSING) colorFiles.remove(e.getKey());
         Resolver.clearCache();
+        PackSource.clearCache();
     }
 
     /** Same path the launcher takes when the icon theme changes: drop cached icons, reload the model. */

@@ -57,14 +57,14 @@ object IconPacks {
 
     /** The installed icon packs; with [own], also the ones HomeTint exported (to draw on a launcher, not to import). */
     @WorkerThread
-    fun list(ctx: Context): List<Pack> {
+    fun list(ctx: Context, own: Boolean = false): List<Pack> {
         val pm = ctx.packageManager
         val seen = LinkedHashMap<String, Pack>()
         for (intent in ACTIONS) {
             for (ri in pm.queryIntentActivities(intent, 0)) {
                 val pkg = ri.activityInfo.packageName
                 // (HomeTint's own exported packs hold its icons already, whatever their names.)
-                if (ri.activityInfo.name == IconPackExport.ACTIVITY || ri.activityInfo.name == IconPackExport.DIALOG_ACTIVITY) continue
+                if (!own && (ri.activityInfo.name == IconPackExport.ACTIVITY || ri.activityInfo.name == IconPackExport.DIALOG_ACTIVITY)) continue
                 if (pkg !in seen) seen[pkg] = Pack(pkg, ri.activityInfo.applicationInfo.loadLabel(pm).toString())
             }
         }

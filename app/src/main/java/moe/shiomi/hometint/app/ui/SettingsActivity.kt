@@ -68,6 +68,8 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.AppUpdates
 import moe.shiomi.hometint.app.ColorMode
 import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.app.data.IconPacks
+import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.app.LauncherControl
 import moe.shiomi.hometint.app.LogExport
 import moe.shiomi.hometint.app.NightMode
@@ -198,7 +200,7 @@ private fun startRestore(app: Context, held: String, uri: Uri, moved: Boolean): 
     }
 }
 
-private enum class SettingsDialog { STYLE, LANGUAGE }
+private enum class SettingsDialog { STYLE, LANGUAGE, PACK }
 
 /** Colour spec choices, newest first (the order NavTint uses). */
 private val SPEC_ORDER = listOf(ColorMode.SYSTEM, ColorMode.SPEC_2026, ColorMode.SPEC_2025, ColorMode.SPEC_2021)
@@ -312,6 +314,12 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
     val moduleActive = Edition.moduleActiveState()
     val otherInstalled = remember(resumed) { runCatching { ctx.packageManager.getPackageInfo(Edition.OTHER, 0) }.isSuccess }
     var moving by remember { mutableStateOf(false) }
+    // An icon pack drawn by HomeTint on a launcher that reads none (the module's PackLayer), with every feature of the
+    // format: the installed packs, HomeTint's own too.
+    val packRow = Edition.MODULE && remember { moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS }
+    val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow) {
+        if (packRow) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
+    }
     Page(title = stringResource(R.string.settings), onBack = nav.back, snackbar = snackbar) {
         // A restore takes a while with many libraries (every image is decoded again): its progress first, as the
         // libraries page shows an import.
@@ -336,6 +344,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
         // (Where Monet icons show is the module's choice; system icon files need root: neither in the no-root edition.)
         val iconRows = buildList {
             if (oplus && moduleActive) add("scope")
+            if (packRow) add("pack")
             if ((oplus || hyperOs) && Edition.MODULE) add("system")
             add("kind")
         }
@@ -352,6 +361,18 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     supportingContent = { Text(stringResource(R.string.same_kind_summary)) },
                     trailingContent = { SettingSwitch(c.sameKind) },
                 ) { Text(stringResource(R.string.same_kind)) }
+            } else if (iconRows[i] == "pack") {
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(),
+                    onClick = { dialog = SettingsDialog.PACK },
+                    shapes = shapes,
+                    colors = segmentedColors(),
+                    leadingContent = { IconRes(R.drawable.ic_grid_view) },
+                    supportingContent = {
+                        Text(if (c.launcherPack.isEmpty()) stringResource(R.string.launcher_pack_none)
+                            else packs.firstOrNull { it.pkg == c.launcherPack }?.label ?: c.launcherPack)
+                    },
+                ) { Text(stringResource(R.string.launcher_pack)) }
             } else if (iconRows[i] == "scope") {
                 ChoiceRow(
                     stringResource(R.string.themed_scope), shapes,
@@ -697,6 +718,16 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             dialog = null
             language = it
             UiPrefs.setLanguage(ctx, it)
+        }
+        SettingsDialog.PACK -> ChoiceDialog(
+            title = stringResource(R.string.launcher_pack),
+            options = listOf("" to stringResource(R.string.launcher_pack_none)) + packs.map { it.pkg to it.label },
+            selected = c.launcherPack,
+            confirm = stringResource(R.string.apply),
+            onDismiss = { dialog = null },
+        ) { v ->
+            dialog = null
+            Store.update { it.copy(launcherPack = v) }
         }
         null -> Unit
     }

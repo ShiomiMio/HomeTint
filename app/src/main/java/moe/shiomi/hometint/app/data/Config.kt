@@ -278,6 +278,8 @@ data class Config(
      * from then take it (IconPackExport); nothing sets it any more.
      */
     val packShape: PackShape = PackShape.SYSTEM,
+    /** The icon pack HomeTint draws on a launcher that reads none (Pixel, AOSP Launcher3): its package, "" none. */
+    val launcherPack: String = "",
 ) {
     fun chainText() = chain.filter { it.enabled }.joinToString(",") { it.stage.id }
 
@@ -294,6 +296,7 @@ data class Config(
         if (systemIcons) put("system_icons", true)
         if (!sameKind) put("same_kind", false)
         if (packShape != PackShape.SYSTEM) put("pack_shape", packShape.id)
+        if (launcherPack.isNotEmpty()) put("launcher_pack", launcherPack)
         put("color_rules", JSONObject().apply {
             colorRules.forEach { (k, v) ->
                 put(k, JSONObject().put("s", v.shape.id).put("from", v.from).put("n", v.label).apply { v.file?.let { put("f", it) } })
@@ -392,6 +395,7 @@ data class Config(
                 systemIcons = o.optBoolean("system_icons", false),
                 sameKind = o.optBoolean("same_kind", true),
                 packShape = PackShape.of(o.optString("pack_shape")),
+                launcherPack = o.optString("launcher_pack").takeIf { Safe.isPackage(it) }.orEmpty(),
                 colorRules = LinkedHashMap<String, ColorRule>().apply {
                     o.optJSONObject("color_rules")?.let { r ->
                         r.keys().forEach { k ->

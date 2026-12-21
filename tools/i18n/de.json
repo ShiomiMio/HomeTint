@@ -383,6 +383,8 @@
   "system_icons_summary": "Gilt für Einstellungen, das Teilen-Menü und andere Systemansichten. Symbole werden auf die Form der Systemsymbole zugeschnitten.",
   "same_kind": "Gleiche Symbole für gleichartige System-Apps",
   "same_kind_summary": "Hat eine Symbolbibliothek kein Symbol für Kontakte, Kamera, Uhr oder eine andere System-App dieses Geräts, wird ihr Symbol für die gleichartige App anderer Geräte verwendet.",
+  "launcher_pack": "Symbolpaket für den Launcher",
+  "launcher_pack_none": "Keins",
   "pack_shape": "Symbolform",
   "pack_shape_default": "Abgerundetes Rechteck",
   "pack_shape_circle": "Kreis",

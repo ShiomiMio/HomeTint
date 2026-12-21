@@ -365,6 +365,8 @@
     <string name="system_icons_summary">Действует в приложении «Настройки», меню «Поделиться» и других системных экранах. Значки обрезаются по форме системных значков.</string>
     <string name="same_kind">Одинаковые значки для системных приложений одного типа</string>
     <string name="same_kind_summary">Если в библиотеке значков нет значка для «Контактов», «Камеры», «Часов» или другого системного приложения этого телефона, используется её значок для такого же приложения других телефонов.</string>
+    <string name="launcher_pack">Набор значков для лаунчера</string>
+    <string name="launcher_pack_none">Не использовать</string>
     <string name="pack_shape">Форма значков</string>
     <string name="pack_shape_default">Скруглённый прямоугольник</string>
     <string name="pack_shape_circle">Круг</string>

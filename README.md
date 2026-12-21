@@ -30,6 +30,8 @@ else.
 - **Browse and apply**: download a library from the community and apply it as an icon pack in Lawnchair, Nova,
   Kvaesitso or any other launcher that uses icon packs. With root, the LSPosed edition applies it in Pixel Launcher and
   AOSP Launcher3 directly.
+- **Any icon pack in the system launcher** (LSPosed edition): Settings › Launcher icon pack applies an installed
+  icon pack in Pixel Launcher and AOSP Launcher3 with all of its format: calendars showing today's date, clocks whose
   hands turn, icons for the default browser, phone and other apps the pack names by role, and its back plate, mask
   and scale for apps it has no icon for. On ColorOS / OxygenOS, whose launcher applies the pack itself, HomeTint adds
   the calendars, turning clocks and role icons that launcher leaves out.

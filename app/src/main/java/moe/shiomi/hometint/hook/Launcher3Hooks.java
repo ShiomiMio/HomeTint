@@ -71,6 +71,7 @@ final class Launcher3Hooks {
         // shows these as an unsupported launcher version, as Hooks.require.)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw new IllegalStateException("launcher has no monochrome icons before Android 13");
         LiveConfig.attach(cl);
+        PackLayer.attach(null, cl);
         classLoader = cl;
         Class<?> provider = Ref.find("com.android.launcher3.icons.IconProvider", cl);
         if (provider == null) throw new IllegalStateException("launcher has no IconProvider");
@@ -100,7 +101,8 @@ final class Launcher3Hooks {
             if (!(r instanceof Drawable) || info == null || made.contains(r)) return r;
             try {
                 Context ctx = remember(chain.getThisObject());
-                Drawable d = decorate(ctx != null ? ctx : context, info, (Drawable) r);
+                Context use = ctx != null ? ctx : context;
+                Drawable d = decorate(use, info, withPack(use, info, (Drawable) r));
                 made.add(d);
                 return d;
             } catch (Throwable t) {
@@ -130,11 +132,97 @@ final class Launcher3Hooks {
                 return s == null ? null : withStamp(s, pkg instanceof String ? (String) pkg : null);
             }));
             else ModuleMain.log("icon state not found: changes apply after the launcher's icons are rebuilt");
+            hookNoWrap(x, cl, done);
         } catch (Throwable t) {
             for (XposedInterface.HookHandle h : done) h.unhook();
             throw t;
         }
         active = true;
+    }
+
+    /** IconOptions' switch for wrapping a non-adaptive icon on a plate, by Launcher3 version (Android 16 and later first). */
+    private static final String[] WRAP_FIELDS = {"wrapNonAdaptiveIcon", "mWrapNonAdaptiveIcon", "shrinkNonAdaptiveIcons", "mShrinkNonAdaptiveIcons"};
+
+    /**
+     * BaseIconFactory.createBadgedIconBitmap(Drawable, IconOptions): an icon-pack picture (PackLayer.drawnAsIs) is drawn
+     * as the pack made it, its own shape at the full icon size, instead of shrunk onto the plate Launcher3 puts a legacy
+     * icon on (IconOptions' wrap switch off for that call). Optional: without it pack pictures show on the plate.
+     */
+    private static void hookNoWrap(XposedInterface x, ClassLoader cl, java.util.List<XposedInterface.HookHandle> done) {
+        Class<?> factory = Ref.find("com.android.launcher3.icons.BaseIconFactory", cl);
+        Method badged = null;
+        if (factory != null) for (Method m : factory.getDeclaredMethods()) {
+            Class<?>[] p = m.getParameterTypes();
+            if (m.getName().equals("createBadgedIconBitmap") && p.length == 2 && p[0] == Drawable.class
+                    && p[1].getName().endsWith("$IconOptions")) badged = m;
+        }
+        String field = null;
+        if (badged != null) for (String f : WRAP_FIELDS) {
+            if (Ref.field(badged.getParameterTypes()[1], f) != null) {
+                field = f;
+                break;
+            }
+        }
+        if (badged == null || field == null) {
+            ModuleMain.log("icon pack pictures stay on the launcher's plate: no icon factory wrap switch");
+            return;
+        }
+        final String wrap = field;
+        done.add(x.hook(badged).intercept(chain -> {
+            Object options = chain.getArg(1);
+            Object d = chain.getArg(0);
+            if (options == null || !(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
+            Object was = Ref.get(options, wrap);
+            // Android 16 and later draw icons full bleed (on black, cut to the shape where shown): not a pack picture.
+            Object bleed = Ref.get(options, "drawFullBleed");
+            Ref.set(options, wrap, false);
+            Ref.set(options, "drawFullBleed", Boolean.FALSE);
+            try {
+                Object info = chain.proceed();
+                if (d instanceof AdaptiveIconDrawable && d.getClass() != AdaptiveIconDrawable.class)
+                    clearClockBack(info, (AdaptiveIconDrawable) d, Ref.getInt(chain.getThisObject(), "iconBitmapSize", 0));
+                return info;
+            } finally {
+                if (was != null) Ref.set(options, wrap, was);
+                Ref.set(options, "drawFullBleed", bleed);
+            }
+        }));
+    }
+
+    /**
+     * Android 17's live clock entry [info] for a pack clock [clock]: the launcher fills its icon shape with the clock's
+     * background drawn on black (its own clock's background is opaque), so a pack dial with a clear rim showed black
+     * around it. The fill is drawn again here from the background alone, on clear. Nothing where the entry has no
+     * such fill (earlier versions draw the background into the icon itself).
+     */
+    private static void clearClockBack(Object info, AdaptiveIconDrawable clock, int size) {
+        if (info == null || size <= 0) return;
+        try {
+            Object anim = null;
+            for (Class<?> c = info.getClass(); c != null && anim == null; c = c.getSuperclass()) {
+                // (Held as the delegate factory it is, by the field's type an interface.)
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (f.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    f.setAccessible(true);
+                    Object v = f.get(info);
+                    if (v != null && v.getClass().getName().endsWith("$ClockAnimationInfo")) {
+                        anim = v;
+                        break;
+                    }
+                }
+            }
+            if (anim == null || !(Ref.get(anim, "shader") instanceof android.graphics.Shader)) return;
+            Drawable.ConstantState back = clock.getBackground() == null ? null : clock.getBackground().getConstantState();
+            if (back == null) return;
+            AdaptiveIconDrawable shaped = new AdaptiveIconDrawable(back.newDrawable(), new ColorDrawable(0));
+            shaped.setBounds(0, 0, size, size);
+            Bitmap fill = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Drawable b = shaped.getBackground();
+            if (b != null) b.draw(new android.graphics.Canvas(fill));
+            Ref.set(anim, "shader", new android.graphics.BitmapShader(fill, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+        } catch (Throwable t) {
+            ModuleMain.log("pack clock background left as the launcher drew it: " + t);
+        }
     }
 
     /**
@@ -166,11 +254,23 @@ final class Launcher3Hooks {
     }
 
     /**
+     * The launcher's icon [d] for [ai], or the icon pack chosen in HomeTint's (this launcher reads none): every feature
+     * of the format, as PackLayer.full draws it. A colour icon from a library comes first (decorate).
+     */
+    private static Drawable withPack(Context ctx, ActivityInfo ai, Drawable d) {
+        if (ctx == null || LiveConfig.colorFor(ai.packageName, ai.name) != null) return d;
+        PackSource p = PackLayer.active(ctx);
+        if (p == null) return d;
+        Drawable packed = PackLayer.full(ctx, p, new ComponentName(ai.packageName, ai.name), d);
+        return packed != null ? packed : d;
+    }
+
+    /**
      * [d] (the launcher's icon for [ai]) with HomeTint's glyph as its monochrome layer, or HomeTint's colour icon in
      * its place; [d] itself when HomeTint has nothing for it or it is a live icon (clock, calendar).
      */
     static Drawable decorate(Context ctx, ActivityInfo ai, Drawable d) {
-        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return d;
+        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || PackLayer.drawnAsIs(d)) return d;
         // Live icons (clock hands, calendar date) are subclasses: kept, as a launcher draws them itself.
         boolean plain = d.getClass() == AdaptiveIconDrawable.class || d instanceof BitmapDrawable;
         LiveConfig.ColorIcon color = LiveConfig.colorFor(ai.packageName, ai.name);

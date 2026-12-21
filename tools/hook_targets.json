@@ -428,6 +428,90 @@
     },
 
     {
+      "id": "IconCacheExtImplV2.loadFancyIcon", "launchers": ["coloros"], "kind": "hook", "pick": "each", "source": "Hooks.install (icon pack live icons)",
+      "note": "ColorOS' own live calendar and clock, left out where the icon pack has the app's; without it both show",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIcon", "params": ["int", "int", "java.lang.String"]},
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForRecent", "params": ["int", "int", "java.lang.String"]},
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForTaskBar", "params": ["int", "int", "java.lang.String"]},
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForTaskBarFolderIcon", "params": ["int", "int", "java.lang.String"]}
+      ]
+    },
+    {
+      "id": "LauncherIcons.obtain", "launchers": ["coloros"], "kind": "call", "source": "PackLayer.launcherBitmap",
+      "note": "the launcher's icon factory for a pack clock's live entry; without it the clock shows still",
+      "candidates": [{"class": "com.android.launcher3.icons.LauncherIcons", "name": "obtain", "params": ["android.content.Context"]}]
+    },
+    {
+      "id": "BaseIconFactory.createBadgedIconBitmap(Drawable)", "launchers": ["coloros"], "kind": "call", "source": "PackLayer.launcherBitmap",
+      "candidates": [{"class": "com.android.launcher3.icons.LauncherIcons", "name": "createBadgedIconBitmap", "params": ["android.graphics.drawable.Drawable"]}]
+    },
+    {
+      "id": "LauncherIcons.recycle", "launchers": ["coloros"], "kind": "call", "source": "PackLayer.launcherBitmap",
+      "note": "the factory back to the pool (close() where recycle is gone)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.LauncherIcons", "name": "recycle", "params": []},
+        {"class": "com.android.launcher3.icons.LauncherIcons", "name": "close", "params": []}
+      ]
+    },
+    {
+      "id": "ClockDrawableWrapper", "launchers": ["coloros", "pixel"], "kind": "class", "source": "PackLayer.clock",
+      "note": "icon packs' dynamic clocks; without it they show still",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper"}]
+    },
+    {
+      "id": "ClockDrawableWrapper.forExtras", "launchers": ["coloros", "pixel"], "kind": "call", "source": "PackLayer.clockFactory",
+      "note": "Android 14 to 16 and ColorOS (forMeta before); Android 17 has neither: the clock is made from its parts (ClockAnimationInfo)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper", "name": "forExtras", "params": ["android.os.Bundle", "java.util.function.IntFunction"]},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper", "name": "forMeta", "params": ["int", "android.os.Bundle", "java.util.function.IntFunction"]}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "PackLayer.clockInfo",
+      "note": "Android 17's clock parts, where ClockDrawableWrapper has no factory",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "params": ["int", "int", "int", "int", "int", "int", "android.graphics.drawable.Drawable$ConstantState", "int", "android.graphics.Shader"]}]
+    },
+    {
+      "id": "ClockAnimationInfo.applyTime", "launchers": ["pixel"], "kind": "call", "source": "PackLayer.clockByParts",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "applyTime", "params": ["java.util.Calendar", "android.graphics.drawable.LayerDrawable"]}]
+    },
+    {
+      "id": "ClockDrawableWrapper.animationInfo", "launchers": ["pixel"], "kind": "field", "write": true, "source": "PackLayer.clockByParts",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper", "name": "animationInfo"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper", "name": "mAnimationInfo"}
+      ]
+    },
+    {
+      "id": "ClockAnimationInfo.shader", "launchers": ["pixel"], "kind": "field", "type": "android.graphics.Shader", "write": true, "source": "Launcher3Hooks.clearClockBack",
+      "note": "Android 17 fills a clock's shape with its background drawn on black; a pack clock's is redrawn on clear",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "name": "shader"}]
+    },
+    {
+      "id": "BaseIconFactory.createBadgedIconBitmap", "launchers": ["pixel"], "kind": "hook", "source": "Launcher3Hooks.hookNoWrap",
+      "note": "icon pack pictures drawn as the pack made them; without it they show on the launcher's plate",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "createBadgedIconBitmap", "params": ["android.graphics.drawable.Drawable", "com.android.launcher3.icons.BaseIconFactory$IconOptions"]}]
+    },
+    {
+      "id": "IconOptions.wrapNonAdaptiveIcon", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookNoWrap (WRAP_FIELDS)",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "wrapNonAdaptiveIcon"},
+        {"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "mWrapNonAdaptiveIcon"},
+        {"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "shrinkNonAdaptiveIcons"},
+        {"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "mShrinkNonAdaptiveIcons"}
+      ]
+    },
+    {
+      "id": "IconOptions.drawFullBleed", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookNoWrap",
+      "note": "Android 16 and later; earlier versions draw no icon full bleed",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "drawFullBleed"}]
+    },
+    {
+      "id": "BaseIconFactory.iconBitmapSize", "launchers": ["pixel"], "kind": "field", "type": "int", "source": "Launcher3Hooks.hookNoWrap",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "iconBitmapSize"}, {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "mIconBitmapSize"}]
+    },
+    {
       "id": "AdaptiveIconDrawable.getMonochrome", "launchers": ["pixel"], "framework": true, "kind": "hook",
       "what": "AdaptiveIconDrawable.getMonochrome() (Launcher3Hooks, API 33+)"
     },

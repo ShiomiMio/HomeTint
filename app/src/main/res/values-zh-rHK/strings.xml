@@ -365,6 +365,8 @@
     <string name="system_icons_summary">適用於設定、分享選單等系統介面。圖示將裁剪為系統圖示形狀。</string>
     <string name="same_kind">同類系統應用程式使用相同圖示</string>
     <string name="same_kind_summary">圖示庫沒有本機聯絡人、相機、時鐘等系統應用程式的圖示時，使用它為其他手機上同類應用程式提供的圖示。</string>
+    <string name="launcher_pack">桌面圖示包</string>
+    <string name="launcher_pack_none">不使用</string>
     <string name="pack_shape">圖示形狀</string>
     <string name="pack_shape_default">圓角矩形</string>
     <string name="pack_shape_circle">圓形</string>

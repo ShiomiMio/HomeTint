@@ -17,6 +17,8 @@ public final class Keys {
     /** Pixel Launcher and AOSP-based launchers (Launcher3): Monet and colour icons through the icon provider. */
     public static final String PIXEL_LAUNCHER = "com.google.android.apps.nexuslauncher";
     public static final String AOSP_LAUNCHER = "com.android.launcher3";
+    /** vivo OriginOS launcher: applies the icon pack chosen in its settings (Secure third_icon_pack_package) in part. */
+    public static final String VIVO_LAUNCHER = "com.bbk.launcher2";
 
     /** Every launcher the module hooks (also its static scope, META-INF/xposed/scope.list). */
     public static final java.util.List<String> LAUNCHERS = java.util.List.of(LAUNCHER, PIXEL_LAUNCHER, AOSP_LAUNCHER);
@@ -51,6 +53,8 @@ public final class Keys {
     public static final String SCOPE = "themed_scope";
     /** Colour icons: lines "target=file:shape" ("keep" or "system"); the files are remote files named "c" + hex. */
     public static final String COLORS = "colors";
+    /** The icon pack HomeTint draws on a launcher that reads none (package name, "" none). */
+    public static final String ICON_PACK = "icon_pack";
     public static final String DEBUG = "debug";
     /** long; a value newer than the launcher's crash-guard state re-arms a module the guard switched off. */
     public static final String GUARD_RESET = "guard_reset";

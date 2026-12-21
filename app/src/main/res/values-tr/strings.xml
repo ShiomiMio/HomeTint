@@ -365,6 +365,8 @@
     <string name="system_icons_summary">Ayarlar, paylaşım sayfası ve diğer sistem ekranları için geçerlidir. Simgeler sistem simge şekline kırpılır.</string>
     <string name="same_kind">Aynı türdeki sistem uygulamalarına aynı simge</string>
     <string name="same_kind_summary">Bir simge kitaplığında bu telefonun Kişiler, Kamera, Saat veya başka bir sistem uygulaması için simge yoksa, diğer telefonlardaki aynı türden uygulama için olan simgesi kullanılır.</string>
+    <string name="launcher_pack">Başlatıcı simge paketi</string>
+    <string name="launcher_pack_none">Yok</string>
     <string name="pack_shape">Simge şekli</string>
     <string name="pack_shape_default">Yuvarlatılmış dikdörtgen</string>
     <string name="pack_shape_circle">Daire</string>

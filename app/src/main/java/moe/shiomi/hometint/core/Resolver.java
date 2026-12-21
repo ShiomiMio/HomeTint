@@ -180,7 +180,8 @@ public final class Resolver {
     }
 
     /** Scales the glyph around its centre; &gt; 1 enlarges (negative inset). */
-    private static Drawable scaled(Drawable d, float scale) {
+    @NonNull
+    public static Drawable scaled(@NonNull Drawable d, float scale) {
         return scale == 1f ? d : new InsetDrawable(d, (1f - scale) / 2f);
     }
 

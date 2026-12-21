@@ -91,6 +91,7 @@ final class Hooks {
 
     static void install(XposedInterface x, ClassLoader cl) {
         LiveConfig.attach(cl);
+        PackLayer.attach(null, cl);
         // Required targets throw here, before anything is hooked: mono layers must never be attached without the
         // guard in front of the icon-cache write.
         Class<?> cBitmapInfo = require(Ref.find("com.android.launcher3.icons.BitmapInfo", cl), "BitmapInfo");
@@ -120,6 +121,12 @@ final class Hooks {
                 MonoLayer.attach((Context) chain.getArg(0), (LauncherActivityInfo) chain.getArg(1), info);
                 // (The colour layer may hand back a rebuilt entry: see ColorLayer.apply.)
                 info = ColorLayer.apply((Context) chain.getArg(0), (LauncherActivityInfo) chain.getArg(1), info);
+                // What ColorOS leaves out of the icon pack in use (calendars, clocks, keywords), unless a library
+                // gives the app a colour icon.
+                LauncherActivityInfo lai = (LauncherActivityInfo) chain.getArg(1);
+                if (LiveConfig.colorFor(lai.getComponentName().getPackageName(), lai.getComponentName().getClassName()) == null) {
+                    info = PackLayer.applyBitmap((Context) chain.getArg(0), lai, info);
+                }
             }
             return info;
         });
@@ -232,6 +239,17 @@ final class Hooks {
             return state;
         }, "newConstantState");
 
+        // ColorOS' own live calendar and clock ("fancy" icons, drawn over the cached one): left out for an app whose
+        // calendar or clock the icon pack in use has, so the pack's shows.
+        Class<?> cFancy = Ref.find("com.android.launcher3.icons.IconCacheExtImplV2", cl);
+        if (cFancy != null) {
+            for (Method m : cFancy.getDeclaredMethods()) {
+                if (!m.getName().startsWith("loadFancyIcon")) continue;
+                plan.add(m, chain -> PackLayer.ownsLiveIcon(fancyPackage(chain)) ? null : chain.proceed(),
+                        "IconCacheExtImplV2." + m.getName());
+            }
+        }
+
         // The workspace finished binding: the start succeeded. Launcher 17.5 moved finishBindingItems from
         // launcher3.Launcher into its subclasses; hook every declaration (startupFinished runs once).
         Class<?> cIntSet = Ref.find("com.android.launcher3.util.IntSet", cl);
@@ -247,6 +265,15 @@ final class Hooks {
         if (!signal) ModuleMain.log("startup signal not found, crash streak resets after the launcher stays up");
 
         plan.apply(x);
+    }
+
+    /** The package a fancy-icon lookup is for: its String argument, or its ComponentName's. */
+    private static String fancyPackage(XposedInterface.Chain chain) {
+        for (Object a : chain.getArgs()) {
+            if (a instanceof String) return (String) a;
+            if (a instanceof android.content.ComponentName) return ((android.content.ComponentName) a).getPackageName();
+        }
+        return null;
     }
 
     private static <T> T require(T target, String what) {
