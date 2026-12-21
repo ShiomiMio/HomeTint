@@ -24,7 +24,8 @@
   "pack_project_exporting": "Exporting Android project",
   "pack_project_exported": "Android project exported",
   "license_cc_by_sa": "With credit; changes shared under the same licence",
-  "license_cc_by_nc_sa": "With credit, no commercial use; changes under the same licence"
+  "license_cc_by_nc_sa": "With credit, no commercial use; changes under the same licence",
+  "fill_shape_summary": "Colour icons with their own background fill the shape; others show larger"
  },
  "plurals": {
   "custom_count": {

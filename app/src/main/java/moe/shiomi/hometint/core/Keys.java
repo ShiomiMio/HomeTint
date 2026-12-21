@@ -68,6 +68,8 @@ public final class Keys {
     public static final String LIVE = "live";
     /** The icon pack HomeTint draws on a launcher that reads none (package name, "" none). */
     public static final String ICON_PACK = "icon_pack";
+    /** Colour icons kept as made fill the launcher's icon shape when they are drawn on a plate of their own (Pixel). */
+    public static final String FILL_SHAPE = "fill_shape";
     public static final String DEBUG = "debug";
     /** long; a value newer than the launcher's crash-guard state re-arms a module the guard switched off. */
     public static final String GUARD_RESET = "guard_reset";

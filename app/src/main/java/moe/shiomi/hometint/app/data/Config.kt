@@ -280,6 +280,12 @@ data class Config(
     val packShape: PackShape = PackShape.SYSTEM,
     /** The icon pack HomeTint draws on a launcher that reads none (Pixel, AOSP Launcher3): its package, "" none. */
     val launcherPack: String = "",
+    /**
+     * Pixel / AOSP Launcher3: a colour icon kept in its original shape fills the launcher's icon shape when it is drawn
+     * on a plate of its own (square, rounded, round), other pictures larger by their outline (IconRender.isPlate).
+     * Off: the whole picture fits inside the circle every shape holds.
+     */
+    val fillShape: Boolean = false,
 ) {
     fun chainText() = chain.filter { it.enabled }.joinToString(",") { it.stage.id }
 
@@ -297,6 +303,7 @@ data class Config(
         if (!sameKind) put("same_kind", false)
         if (packShape != PackShape.SYSTEM) put("pack_shape", packShape.id)
         if (launcherPack.isNotEmpty()) put("launcher_pack", launcherPack)
+        if (fillShape) put("fill_shape", true)
         put("color_rules", JSONObject().apply {
             colorRules.forEach { (k, v) ->
                 put(k, JSONObject().put("s", v.shape.id).put("from", v.from).put("n", v.label).apply { v.file?.let { put("f", it) } })
@@ -396,6 +403,7 @@ data class Config(
                 sameKind = o.optBoolean("same_kind", true),
                 packShape = PackShape.of(o.optString("pack_shape")),
                 launcherPack = o.optString("launcher_pack").takeIf { Safe.isPackage(it) }.orEmpty(),
+                fillShape = o.optBoolean("fill_shape", false),
                 colorRules = LinkedHashMap<String, ColorRule>().apply {
                     o.optJSONObject("color_rules")?.let { r ->
                         r.keys().forEach { k ->

@@ -182,6 +182,65 @@ public final class IconRender {
         return out;
     }
 
+    /**
+     * Whether [b] is drawn on a plate of its own: a square, rounded square, squircle or circle whose inside is opaque. The
+     * circle inside the opaque part's box (92 % of it, centred) must be opaque all round, and the box roughly square.
+     */
+    public static boolean isPlate(@NonNull Bitmap b) {
+        android.graphics.Rect r = alphaBounds(b, 200);
+        if (r.width() < 8 || r.height() < 8 || Math.abs(r.width() - r.height()) > Math.max(r.width(), r.height()) / 12) return false;
+        float cx = r.exactCenterX(), cy = r.exactCenterY();
+        float radius = Math.min(r.width(), r.height()) * 0.46f;
+        for (float f : new float[]{1f, 0.66f, 0.33f}) {
+            for (int k = 0; k < 72; k++) {
+                double t = k * Math.PI / 36;
+                int x = Math.round(cx + (float) Math.cos(t) * radius * f), y = Math.round(cy + (float) Math.sin(t) * radius * f);
+                if (x < 0 || y < 0 || x >= b.getWidth() || y >= b.getHeight() || (b.getPixel(x, y) >>> 24) < 250) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * [src] on a white plate cut to [shape] (the system's icon shape at the icon's size), scaled by its outline: its
+     * farthest painted point from the centre at 72 % of the shape's radius (Launcher3Hooks.decorate, Fill setting).
+     */
+    @NonNull
+    public static Bitmap fitOnPlate(@NonNull Bitmap src, @NonNull Bitmap shape) {
+        int size = shape.getWidth();
+        android.graphics.Rect area = alphaBounds(shape, 128);
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
+                | android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColorFilter(new BlendModeColorFilter(0xFFFFFFFF, BlendMode.SRC_IN));
+        c.drawBitmap(shape, 0, 0, p);
+        float far = farRadius(src);
+        float side = far > 0 ? src.getWidth() * area.width() / 2f * 0.72f / far : area.width();
+        float cx = area.exactCenterX(), cy = area.exactCenterY();
+        float h = side * src.getHeight() / src.getWidth();
+        android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
+                | android.graphics.Paint.ANTI_ALIAS_FLAG);
+        q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+        c.drawBitmap(src, null, new android.graphics.RectF(cx - side / 2, cy - h / 2, cx + side / 2, cy + h / 2), q);
+        return out;
+    }
+
+    /** The farthest point of [b]'s painted part (alpha > 128) from the bitmap's centre, in pixels; 0 when it is clear. */
+    public static float farRadius(@NonNull Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int step = Math.max(1, Math.min(w, h) / 128);
+        float cx = w / 2f, cy = h / 2f, far = 0;
+        int[] row = new int[w];
+        for (int y = 0; y < h; y += step) {
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x += step) {
+                if ((row[x] >>> 24) > 128) far = Math.max(far, (float) Math.hypot(x + 0.5f - cx, y + 0.5f - cy));
+            }
+        }
+        return far == 0 ? 0 : far + step;
+    }
+
     /** The square around the opaque part (alpha > 200) of [b], centred on it; all of [b] when nothing is opaque. */
     @NonNull
     public static android.graphics.Rect opaqueSquare(@NonNull Bitmap b) {

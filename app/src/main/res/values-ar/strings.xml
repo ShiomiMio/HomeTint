@@ -365,6 +365,8 @@
     <string name="system_icons_summary">ينطبق على «الإعدادات» وقائمة المشاركة وشاشات النظام الأخرى. يتم قص الأيقونات حسب شكل أيقونات النظام.</string>
     <string name="same_kind">الأيقونة نفسها لتطبيقات النظام من النوع نفسه</string>
     <string name="same_kind_summary">إذا لم تتضمن مكتبة الأيقونات أيقونة لجهات الاتصال أو الكاميرا أو الساعة أو تطبيق نظام آخر على هذا الهاتف، فستُستخدم أيقونتها للتطبيق من النوع نفسه على الهواتف الأخرى.</string>
+    <string name="fill_shape">ملء شكل الأيقونة</string>
+    <string name="fill_shape_summary">تملأ الأيقونات الملونة ذات الخلفية الخاصة الشكلَ، وتظهر الأخرى أكبر</string>
     <string name="launcher_pack">حزمة أيقونات المشغّل</string>
     <string name="launcher_pack_none">بلا</string>
     <string name="pack_shape">شكل الأيقونات</string>

@@ -319,6 +319,8 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
     val packRow = Edition.MODULE && remember {
         moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS || moe.shiomi.hometint.app.Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER
     }
+    // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.decorate).
+    val fillRow = Edition.MODULE && remember { moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS }
     val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow) {
         if (packRow) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
     }
@@ -347,6 +349,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
         val iconRows = buildList {
             if (oplus && moduleActive) add("scope")
             if (packRow) add("pack")
+            if (fillRow) add("fill")
             if ((oplus || hyperOs) && Edition.MODULE) add("system")
             add("kind")
         }
@@ -363,6 +366,17 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     supportingContent = { Text(stringResource(R.string.same_kind_summary)) },
                     trailingContent = { SettingSwitch(c.sameKind) },
                 ) { Text(stringResource(R.string.same_kind)) }
+            } else if (iconRows[i] == "fill") {
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(),
+                    onClick = { Store.update { it.copy(fillShape = !c.fillShape) } },
+                    shapes = shapes,
+                    colors = segmentedColors(),
+                    modifier = Modifier.switchRow(c.fillShape),
+                    leadingContent = { IconRes(R.drawable.ic_zoom_in) },
+                    supportingContent = { Text(stringResource(R.string.fill_shape_summary)) },
+                    trailingContent = { SettingSwitch(c.fillShape) },
+                ) { Text(stringResource(R.string.fill_shape)) }
             } else if (iconRows[i] == "pack") {
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),

@@ -383,6 +383,8 @@
   "system_icons_summary": "S’applique aux Paramètres, au menu de partage et aux autres écrans système. Les icônes sont recadrées selon la forme des icônes système.",
   "same_kind": "Mêmes icônes pour les applis système du même type",
   "same_kind_summary": "Si une bibliothèque d’icônes n’a pas d’icône pour les Contacts, l’Appareil photo, l’Horloge ou une autre appli système de cet appareil, elle utilise son icône pour l’appli du même type d’autres appareils.",
+  "fill_shape": "Remplir la forme d’icône",
+  "fill_shape_summary": "Les icônes en couleur avec leur propre fond remplissent la forme ; les autres s’affichent plus grandes",
   "launcher_pack": "Pack d’icônes du lanceur",
   "launcher_pack_none": "Aucun",
   "pack_shape": "Forme des icônes",

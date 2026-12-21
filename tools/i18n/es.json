@@ -383,6 +383,8 @@
   "system_icons_summary": "Se aplica a Ajustes, al menú para compartir y a otras pantallas del sistema. Los iconos se recortan a la forma de icono del sistema.",
   "same_kind": "Mismos iconos para apps del sistema del mismo tipo",
   "same_kind_summary": "Si una biblioteca de iconos no tiene icono para Contactos, Cámara, Reloj u otra app del sistema de este teléfono, usa su icono para la app del mismo tipo de otros teléfonos.",
+  "fill_shape": "Rellenar la forma del icono",
+  "fill_shape_summary": "Los iconos a color con fondo propio rellenan la forma; los demás se muestran más grandes",
   "launcher_pack": "Paquete de iconos del launcher",
   "launcher_pack_none": "Ninguno",
   "pack_shape": "Forma de los iconos",

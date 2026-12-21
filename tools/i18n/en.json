@@ -383,6 +383,8 @@
   "system_icons_summary": "Applies to Settings, the share sheet and other system screens. Icons are cropped to the system icon shape.",
   "same_kind": "Icons of the same kind of system app",
   "same_kind_summary": "When an icon library has no icon for this device’s Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other devices.",
+  "fill_shape": "Fill the icon shape",
+  "fill_shape_summary": "Color icons with their own background fill the shape; others show larger",
   "launcher_pack": "Launcher icon pack",
   "launcher_pack_none": "None",
   "pack_shape": "Icon shape",

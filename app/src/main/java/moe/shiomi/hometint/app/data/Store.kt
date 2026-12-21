@@ -833,7 +833,7 @@ object Store {
             val libraryText = library.entries.joinToString("\n") { "${it.key}=${it.value}" }
             val chain = c.chainText()
             val digest = listOf(rulesText, libraryText, chain, c.scale, c.genMode.id, c.debug, c.scope.id, colorsText, files.sorted(), c.launcherPack,
-                live.text).toString()
+                live.text, c.fillShape).toString()
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val published = st.getString("digest", null) == digest && prefs.getLong(Keys.STAMP, 0) == st.getLong("stamp", -1)
@@ -856,6 +856,7 @@ object Store {
                 putString(Keys.COLORS, colorsText)
                 putString(Keys.ICON_PACK, c.launcherPack)
                 putString(Keys.LIVE, live.text)
+                putBoolean(Keys.FILL_SHAPE, c.fillShape)
                 putBoolean(Keys.DEBUG, c.debug)
                 putLong(Keys.STAMP, stamp)
                 putLong(Keys.REBUILD, rebuild)

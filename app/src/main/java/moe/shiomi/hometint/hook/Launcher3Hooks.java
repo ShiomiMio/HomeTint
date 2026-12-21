@@ -20,6 +20,7 @@ import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.os.Handler;
 import io.github.libxposed.api.XposedInterface;
+import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
 import java.lang.reflect.Method;
@@ -298,14 +299,27 @@ final class Launcher3Hooks {
         Drawable own = d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
         Drawable mono = glyph != null ? glyph : own;
         if (colorBitmap != null) {
-            Rect c = color.shaped ? ColorLayer.contentOf(colorBitmap) : new Rect(0, 0, colorBitmap.getWidth(), colorBitmap.getHeight());
+            // Fill setting (kept as made): a picture on a plate of its own is placed as a cut one, its plate taking the
+            // launcher's shape; any other is scaled by its outline, its farthest point at 72 % of the shape's circle.
+            boolean plate = color.shaped || LiveConfig.fillShape() && IconRender.isPlate(colorBitmap);
+            if (!plate && LiveConfig.fillShape()) {
+                float far = IconRender.farRadius(colorBitmap);
+                if (far > 0) {
+                    // (In the 108 dp layer: the circle's radius is 36 dp, the picture's side W * 36 * 0.72 / far dp.)
+                    float side = colorBitmap.getWidth() * 36f * 0.72f / far;
+                    float fit = (108f - side) / 2f / 108f;
+                    BitmapDrawable whole = new BitmapDrawable(ctx.getResources(), colorBitmap);
+                    return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(whole, fit), mono);
+                }
+            }
+            Rect c = plate ? ColorLayer.contentOf(colorBitmap) : new Rect(0, 0, colorBitmap.getWidth(), colorBitmap.getHeight());
             Bitmap art = Bitmap.createBitmap(colorBitmap, Math.max(0, c.left), Math.max(0, c.top),
                     Math.min(c.width(), colorBitmap.getWidth() - Math.max(0, c.left)), Math.min(c.height(), colorBitmap.getHeight() - Math.max(0, c.top)));
             BitmapDrawable fg = new BitmapDrawable(ctx.getResources(), art);
             // Cut to the shape: the painted part fills the 72 dp viewport. Kept as made: the whole picture fits in the
             // circle the shapes share. Either way on an opaque white plate, as launchers wrap legacy icons, so the
             // launcher renders it full bleed in its own shape.
-            float inset = color.shaped ? OUTSIDE : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
+            float inset = plate ? OUTSIDE : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
             return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(fg, inset), mono);
         }
         // (A live icon, a clock's or a calendar's, too: it keeps turning, with the glyph as its monochrome layer.)

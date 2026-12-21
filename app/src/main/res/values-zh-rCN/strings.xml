@@ -365,6 +365,8 @@
     <string name="system_icons_summary">适用于设置、分享菜单等系统界面。图标将裁剪为系统图标形状。</string>
     <string name="same_kind">同类系统应用使用相同图标</string>
     <string name="same_kind_summary">图标库没有本机联系人、相机、时钟等系统应用的图标时，使用它为其他手机上同类应用提供的图标。</string>
+    <string name="fill_shape">填满图标形状</string>
+    <string name="fill_shape_summary">自带底色的彩色图标填满形状，其他的显示得更大</string>
     <string name="launcher_pack">桌面图标包</string>
     <string name="launcher_pack_none">不使用</string>
     <string name="pack_shape">图标形状</string>

@@ -383,6 +383,8 @@
   "system_icons_summary": "Ayarlar, paylaşım sayfası ve diğer sistem ekranları için geçerlidir. Simgeler sistem simge şekline kırpılır.",
   "same_kind": "Aynı türdeki sistem uygulamalarına aynı simge",
   "same_kind_summary": "Bir simge kitaplığında bu telefonun Kişiler, Kamera, Saat veya başka bir sistem uygulaması için simge yoksa, diğer telefonlardaki aynı türden uygulama için olan simgesi kullanılır.",
+  "fill_shape": "Simge şeklini doldur",
+  "fill_shape_summary": "Kendi arka planı olan renkli simgeler şekli doldurur, diğerleri daha büyük gösterilir",
   "launcher_pack": "Başlatıcı simge paketi",
   "launcher_pack_none": "Yok",
   "pack_shape": "Simge şekli",

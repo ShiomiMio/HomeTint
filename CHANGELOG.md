@@ -28,6 +28,10 @@
   the pack's back plate, mask and scale; clocks show as the pack draws them. On vivo's launcher, which applies the pack
   chosen in its own settings, HomeTint adds today's calendars and role icons. Colour icons from libraries show on both.
   Not yet tested on a Samsung or vivo phone.
+- Settings › Fill the icon shape (LSPosed edition, Pixel Launcher and AOSP Launcher3; off by default): colour icons kept
+  in their original shape fill the launcher's icon shape when they have a background of their own (an opaque square,
+  rounded square or circle), instead of fitting whole inside the circle on a white plate; other pictures are scaled
+  by their outline, so they show larger. Previews in the app show the same.
 - Clocks and calendars from icon libraries that keep them (§2.4, §2.8 of the library format) move with the time when
   the LSPosed edition applies the libraries itself, without an icon pack: on Pixel Launcher and AOSP Launcher3 colour
   and Monet clocks turn their hands and calendars show today's picture (a Monet clock at the app's icon size, its

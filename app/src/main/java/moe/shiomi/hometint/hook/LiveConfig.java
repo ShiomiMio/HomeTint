@@ -520,6 +520,13 @@ final class LiveConfig {
         return followSystem;
     }
 
+    /** Colour icons kept as made fill the icon shape when on a plate of their own (Keys.FILL_SHAPE). */
+    private static volatile boolean fillShape;
+
+    static boolean fillShape() {
+        return fillShape;
+    }
+
     private static void reload() {
         try {
             rules = Rules.from(prefs);
@@ -531,6 +538,7 @@ final class LiveConfig {
             SharedPreferences p = prefs;
             followSystem = p != null && "system".equals(p.getString(Keys.SCOPE, "home"));
             iconPack = p == null ? "" : p.getString(Keys.ICON_PACK, "");
+            fillShape = p != null && p.getBoolean(Keys.FILL_SHAPE, false);
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
             colors = parseColors(colorText);
             LibraryLive.load(p == null ? null : p.getString(Keys.LIVE, ""));
@@ -538,10 +546,13 @@ final class LiveConfig {
             stamps = p == null ? moe.shiomi.hometint.core.IconStamps.EMPTY : moe.shiomi.hometint.core.IconStamps.of(
                     moe.shiomi.hometint.BuildConfig.VERSION_CODE, p.getString(Keys.RULES, ""), p.getString(Keys.LIBRARY, ""),
                     colorText, p.getString(Keys.CHAIN, Keys.DEFAULT_CHAIN), p.getFloat(Keys.SCALE, 1f),
-                    p.getString(Keys.GEN_MODE, ""), p.getString(Keys.SCOPE, "home"), p.getBoolean(Keys.DEBUG, false),
+                    p.getString(Keys.GEN_MODE, ""),
+                    // (The fill setting changes every colour icon: part of the global state, with the scope.)
+                    p.getString(Keys.SCOPE, "home") + (fillShape ? "|fill" : ""), p.getBoolean(Keys.DEBUG, false),
                     p.getLong(Keys.REBUILD, 0));
         } catch (Throwable t) {
             followSystem = false;
+            fillShape = false;
             colors = java.util.Collections.emptyMap();
             LibraryLive.load(null);
             darkPackages = java.util.Collections.emptySet();

@@ -10,6 +10,7 @@
     <string name="content_both">Monet and colour</string>
     <string name="color_shape">Colour icon shape</string>
     <string name="system_icons">Use colour icons in system screens</string>
+    <string name="fill_shape_summary">Colour icons with their own background fill the shape; others show larger</string>
     <string name="preview_no_color">No colour icon</string>
     <string name="license">Licence</string>
     <string name="open_source">Open source licences</string>
