@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0-beta.3 (2026-12-22)
 
 - HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons,
   else colour icons from libraries, for light and dark mode) into the applied theme, for the home screen, Settings

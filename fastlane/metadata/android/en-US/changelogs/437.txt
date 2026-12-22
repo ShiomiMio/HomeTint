@@ -1,0 +1,7 @@
+- Pixel and AOSP launchers: apply icon packs, with today's calendar, moving clocks and icons by role (LSPosed)
+- ColorOS, One UI and vivo: icon pack features the launcher leaves out (LSPosed)
+- Clocks and calendars from icon libraries move with the time (LSPosed)
+- HyperOS: HomeTint's icons across the system (LSPosed + root, experimental)
+- Conversions keep live icons and the whole library
+- Fixes: system icons not put back, icon size on live icons
+- A test version: feedback welcome ✨
