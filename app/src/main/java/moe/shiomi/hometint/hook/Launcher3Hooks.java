@@ -443,10 +443,11 @@ final class Launcher3Hooks {
                     Math.min(c.width(), colorBitmap.getWidth() - Math.max(0, c.left)), Math.min(c.height(), colorBitmap.getHeight() - Math.max(0, c.top)));
             BitmapDrawable fg = new BitmapDrawable(ctx.getResources(), art);
             // Cut to the shape: the painted part fills the 72 dp viewport. Kept as made: the whole picture fits in the
-            // circle the shapes share. Either way on an opaque white plate, as launchers wrap legacy icons, so the
-            // launcher renders it full bleed in its own shape.
+            // circle the shapes share. Either way on an opaque plate, so the launcher renders it full bleed in its own
+            // shape: white as launchers wrap legacy icons, or, cut, the colour along its edge (IconRender.cutToShape).
             float inset = plate ? OUTSIDE : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
-            return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(fg, inset), mono);
+            int back = plate ? IconRender.edgeColor(colorBitmap, c) : Color.WHITE;
+            return new AdaptiveIconDrawable(new ColorDrawable(back), new InsetDrawable(fg, inset), mono);
         }
         // (A live icon, a clock's or a calendar's, too: it keeps turning, with the glyph as its monochrome layer.)
         if (d instanceof AdaptiveIconDrawable) {

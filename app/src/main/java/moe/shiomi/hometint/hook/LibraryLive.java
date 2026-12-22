@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Keys;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
@@ -297,39 +298,126 @@ final class LibraryLive {
     }
 
     /**
-     * ColorOS: the launcher's cache entry [info] for [lai] as the library's colour clock, made by the launcher's own
-     * icon factory (a live clock entry); [info] itself when no library gives it one.
+     * ColorOS: the launcher's cache entry [info] for [lai] as the library's clock, made by the launcher's own icon factory
+     * (a live clock entry): its colour clock, its Monet clock (PackLayer.theme) or both; [info] itself when no library
+     * gives it one.
      */
     static Object applyBitmap(Context ctx, LauncherActivityInfo lai, Object info) {
         if (ctx == null || lai == null || info == null) return info;
         ComponentName cn = lai.getComponentName();
         String pkg = cn.getPackageName();
         Clock color = find(colorClocks, pkg, cn.getClassName());
-        if (color == null || LiveConfig.colorSet(pkg, cn.getClassName()) && LiveConfig.colorFor(pkg, cn.getClassName()) == null) return info;
+        // ("System icon": the app's own.)
+        if (color != null && LiveConfig.colorSet(pkg, cn.getClassName()) && LiveConfig.colorFor(pkg, cn.getClassName()) == null) color = null;
+        Clock mono = find(monoClocks, pkg, cn.getClassName());
+        if (color == null && mono == null) return info;
         try {
-            Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
-            if (face == null) return info;
-            Clock mono = find(monoClocks, pkg, cn.getClassName());
-            Drawable glyph = null;
-            if (mono != null) {
-                // (The app's Monet icon is the library's only when the library stage or a library icon picked by hand
-                // gives it; at the app's glyph size.)
-                LiveConfig.beginIcon();
-                Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES);
-                if (r.source == Resolver.Source.LIBRARY || r.source == Resolver.Source.RULE_FILE) {
-                    glyph = monoLayers(ctx, mono, face, r.scale);
-                }
-            }
-            Drawable live = make(pkg, face, glyph, true);
-            Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
+            Object entry = color == null ? null : colorEntry(ctx, pkg, color, lai, info);
+            if (mono == null) return entry != null ? entry : info;
+            // (The app's Monet icon is the library's only when the library stage or a library icon picked by hand gives it.)
+            LiveConfig.beginIcon();
+            Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES);
+            if (r.source != Resolver.Source.LIBRARY && r.source != Resolver.Source.RULE_FILE) return entry != null ? entry : info;
+            // (An icon pack's clock, already an entry of that kind, keeps its colours.)
+            if (entry == null) entry = PackLayer.isClockEntry(info) ? info : stillEntry(ctx, pkg, lai, info);
             if (entry == null) return info;
-            for (String f : new String[]{"flags", "badgeInfo", "mUserHandle"}) Ref.set(entry, f, Ref.get(info, f));
-            // Without a library Monet clock, the app's Monet icon as on its old entry (MonoLayer).
-            if (glyph == null) MonoLayer.attach(ctx, lai, entry);
+            Face f = blank(mono);
+            Drawable glyph = monoLayers(ctx, mono, f, r.scale * PackLayer.clockGlyphScale(ctx, entry));
+            Drawable live = glyph == null ? null : make(pkg, f, glyph, false);
+            if (live != null) PackLayer.theme(entry, live);
             return entry;
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);
             return info;
+        }
+    }
+
+    /** ColorOS: the entry of colour clock [color], as large as the app icons around it and of their shape; null when it can't be made. */
+    private static Object colorEntry(Context ctx, String pkg, Clock color, LauncherActivityInfo lai, Object info) {
+        Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
+        if (face == null) return null;
+        faceToBack(face);
+        Drawable live = make(pkg, face, null, true);
+        Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
+        if (entry == null) return null;
+        // (The plate the Monet icons are on has both their size and their shape.)
+        Object icon = Ref.get(entry, "icon");
+        Bitmap plate = icon instanceof Bitmap b ? MonoLayer.plate(b.getWidth()) : null;
+        if (plate != null && live instanceof AdaptiveIconDrawable a) PackLayer.fit(entry, a, IconRender.alphaBounds(plate, 128), plate);
+        PackLayer.carry(info, entry);
+        MonoLayer.attach(ctx, lai, entry);
+        return entry;
+    }
+
+    /** ColorOS: a clock entry that shows app icon [info] as it is, for a Monet clock to go with; null when it can't be made. */
+    private static Object stillEntry(Context ctx, String pkg, LauncherActivityInfo lai, Object info) {
+        Object icon = Ref.get(info, "icon");
+        Bitmap plate = icon instanceof Bitmap b ? MonoLayer.plate(b.getWidth()) : null;
+        if (plate == null) return null;
+        Face none = new Face();
+        none.layers.add(new ColorDrawable(0));
+        none.layers.add(new ColorDrawable(0));
+        none.hour = 0;
+        none.minute = 1;
+        Drawable live = make(pkg, none, null, false);
+        Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
+        if (entry == null || !Ref.set(entry, "icon", icon) || !Ref.set(entry, "mFlattenedBackground", icon)) return null;
+        Ref.set(entry, "color", Ref.get(info, "color"));
+        Ref.set(entry, "boundsOffset", IconRender.alphaBounds(plate, 128).left / (float) plate.getWidth());
+        PackLayer.carry(info, entry);
+        MonoLayer.attach(ctx, lai, entry);
+        return entry;
+    }
+
+    /** A face with only room for [mono]'s hands. */
+    private static Face blank(Clock mono) {
+        Face f = new Face();
+        f.defaultHour = mono.hour;
+        f.defaultMinute = mono.minute;
+        f.layers.add(new ColorDrawable(0));
+        for (String role : mono.roles) {
+            if (HOUR.equals(role) && f.hour < 0) {
+                f.hour = f.layers.size();
+                f.layers.add(new ColorDrawable(0));
+            } else if (MINUTE.equals(role) && f.minute < 0) {
+                f.minute = f.layers.size();
+                f.layers.add(new ColorDrawable(0));
+            }
+        }
+        return f;
+    }
+
+    /** [f] with the layers under its hands in its background: ColorOS's clock cuts only that to a shape of ours (PackLayer.fit). */
+    private static void faceToBack(Face f) {
+        int first = f.layers.size();
+        for (int hand : new int[]{f.hour, f.minute, f.second}) if (hand >= 0) first = Math.min(first, hand);
+        if (first == 0 || first == f.layers.size()) return;
+        List<Drawable> under = new ArrayList<>(f.layers.subList(0, first));
+        if (f.back != null) under.add(0, f.back);
+        LayerDrawable back = new LayerDrawable(under.toArray(new Drawable[0]));
+        back.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+        f.back = back;
+        f.layers.subList(0, first).clear();
+        if (f.hour >= 0) f.hour -= first;
+        if (f.minute >= 0) f.minute -= first;
+        if (f.second >= 0) f.second -= first;
+    }
+
+    static boolean hasColorClock(ComponentName cn) {
+        return find(colorClocks, cn.getPackageName(), cn.getClassName()) != null;
+    }
+
+    /** One UI Home, vivo's launcher: the library's colour clock for [cn] (PackLayer.liveClock); null when it gives none. */
+    static Drawable colorClock(Context ctx, ComponentName cn) {
+        String pkg = cn.getPackageName();
+        Clock color = find(colorClocks, pkg, cn.getClassName());
+        if (color == null) return null;
+        try {
+            Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
+            return face == null ? null : make(pkg, face, null, true);
+        } catch (Throwable t) {
+            ModuleMain.log("library clock for " + pkg + " left out: " + t);
+            return null;
         }
     }
 

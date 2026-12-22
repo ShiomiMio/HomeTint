@@ -92,9 +92,7 @@ final class MonoLayer {
             Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), rules, LiveConfig.FILES);
             android.graphics.drawable.Drawable g = r.glyph;
             boolean pack = false;
-            // (A rule that only sizes the icon, AUTO, takes the order as an app without one.)
-            boolean auto = r.rule == null || r.rule.kind == Rules.Kind.AUTO;
-            if (auto && (g == null || r.source == Resolver.Source.GENERATED)) {
+            if (packFirst(r)) {
                 android.graphics.drawable.Drawable packMono = PackLayer.mono(ctx, cn);
                 if (packMono != null) {
                     g = Resolver.scaled(packMono, r.scale);
@@ -120,6 +118,20 @@ final class MonoLayer {
             ModuleMain.log("mono layer failed for " + lai.getComponentName() + ": " + t);
             return false;
         }
+    }
+
+    /** Whether the icon pack's monochrome layer, where it has one, comes before [r]. */
+    private static boolean packFirst(Resolver.Result r) {
+        // (A rule that only sizes the icon, AUTO, takes the order as an app without one.)
+        boolean auto = r.rule == null || r.rule.kind == Rules.Kind.AUTO;
+        return auto && (r.glyph == null || r.source == Resolver.Source.GENERATED);
+    }
+
+    /** Whether [lai]'s Monet icon is the icon pack's own monochrome layer (attachInner). */
+    static boolean packGivesMono(Context ctx, LauncherActivityInfo lai) {
+        LiveConfig.beginIcon();
+        android.content.ComponentName cn = lai.getComponentName();
+        return packFirst(Resolver.resolve(ctx, cn, lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES)) && PackLayer.mono(ctx, cn) != null;
     }
 
     /**

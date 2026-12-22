@@ -482,6 +482,11 @@
       ]
     },
     {
+      "id": "ClockIconDrawable.drawInternal", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "where BubbleTextView has no onVisibilityAggregated: a clock that is drawn counts as visible, so its hands turn",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "drawInternal", "params": ["android.graphics.Canvas", "android.graphics.Rect"]}]
+    },
+    {
       "id": "ClockAnimationInfo.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "PackLayer.clockInfo",
       "note": "Android 17's clock parts, where ClockDrawableWrapper has no factory",
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "params": ["int", "int", "int", "int", "int", "int", "android.graphics.drawable.Drawable$ConstantState", "int", "android.graphics.Shader"]}]
@@ -582,6 +587,46 @@
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "boundsOffset"}]
     },
     {
+      "id": "ClockBitmapInfo.mFlattenedBackground (ColorOS)", "launchers": ["coloros"], "kind": "field", "write": true, "source": "PackLayer.fit",
+      "note": "without it and boundsOffset a clock stays 7 % smaller than the icons around it",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "mFlattenedBackground"}]
+    },
+    {
+      "id": "ClockBitmapInfo.boundsOffset (ColorOS)", "launchers": ["coloros"], "kind": "field", "type": "float", "write": true, "source": "PackLayer.fit",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "boundsOffset"}]
+    },
+    {
+      "id": "ClockBitmapInfo.themeData (ColorOS)", "launchers": ["coloros"], "kind": "field", "write": true, "source": "PackLayer.theme, monoEntry",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "themeData"}]
+    },
+    {
+      "id": "ClockBitmapInfo.animInfo (ColorOS)", "launchers": ["coloros"], "kind": "field", "source": "PackLayer.isClockEntry",
+      "note": "without it a clock keeps its colours among Monet icons",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "animInfo"}]
+    },
+    {
+      "id": "ClockDrawableWrapper.mThemeInfo (ColorOS)", "launchers": ["coloros"], "kind": "field", "source": "PackLayer.theme",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper", "name": "mThemeInfo"}]
+    },
+    {
+      "id": "ClockBitmapInfo.newIcon (ColorOS)", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "without it a clock keeps its colours among Monet icons",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "newIcon", "params": ["int", "android.content.Context"]},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "newIcon", "params": ["android.content.Context", "int"]}
+      ]
+    },
+    {
+      "id": "ClockBitmapInfo.clone (ColorOS)", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "without it a clock's hands are 7 % smaller than its face",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "clone", "params": []}]
+    },
+    {
+      "id": "ClockBitmapInfo.themeBackground (ColorOS)", "launchers": ["coloros"], "kind": "field", "write": true, "source": "PackLayer.theme",
+      "note": "a clock's Monet icon turns its hands; without these it is a still Monet icon",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "themeBackground"}]
+    },
+    {
       "id": "IconOptions.mGenerationMode", "launchers": ["pixel"], "kind": "field", "type": "int", "write": true, "source": "Launcher3Hooks.hookWrapped",
       "note": "Android 15 and 16, which have no wrapNonAdaptiveIcon: a pack picture without the icon shape's shadow behind it",
       "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "mGenerationMode"}]
@@ -622,9 +667,51 @@
       "candidates": [{"class": "com.honeyspace.sdk.source.IconSource", "name": "reload", "params": ["java.lang.String"]}]
     },
     {
+      "id": "IconSource.clearIconCacheAndDB", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "PackLaunchers.clearStored",
+      "candidates": [{"class": "com.honeyspace.sdk.source.IconSource", "name": "clearIconCacheAndDB", "params": ["java.lang.String", "boolean", "boolean", "kotlin.coroutines.Continuation"]}]
+    },
+    {
       "id": "Application.generatedComponent", "launchers": ["oneui"], "kind": "call", "source": "PackLaunchers.refresh",
       "note": "Hilt's application component (the launcher's Application subclass)",
       "candidates": [{"class": "com.sec.android.app.launcher.LauncherApplication", "name": "generatedComponent", "params": []}]
+    },
+    {
+      "id": "LiveIconSupplier.Companion", "launchers": ["oneui"], "kind": "field", "source": "PackClocks.installSamsung",
+      "note": "with those below, a pack's clock moves; without them it shows the time it was drawn at",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "Companion"}]
+    },
+    {
+      "id": "LiveIconSupplier.attach", "launchers": ["oneui"], "kind": "hook", "lookup": "firstParam", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier$Companion", "name": "attach", "params": ["com.honeyspace.sdk.source.entity.AppItem"]}]
+    },
+    {
+      "id": "LiveIconSupplier.getIconFromLauncherApps", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier$Companion", "name": "getIconFromLauncherApps", "params": ["android.content.Context", "com.honeyspace.sdk.source.entity.ComponentKey"]}]
+    },
+    {
+      "id": "AppItem.getComponent", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "getComponent", "params": []}]
+    },
+    {
+      "id": "AppItem.getIcon", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "getIcon", "params": []}]
+    },
+    {
+      "id": "LiveData.getValue", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks",
+      "note": "the icon an app item shows (AppItem.getIcon)",
+      "candidates": [{"class": "androidx.lifecycle.MutableLiveData", "name": "getValue", "params": []}]
+    },
+    {
+      "id": "LiveData.postValue", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks",
+      "candidates": [{"class": "androidx.lifecycle.MutableLiveData", "name": "postValue", "params": ["java.lang.Object"]}]
+    },
+    {
+      "id": "ComponentKey.getComponentName", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.ComponentKey", "name": "getComponentName", "params": []}]
+    },
+    {
+      "id": "ComponentKey.getUser", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.ComponentKey", "name": "getUser", "params": []}]
     },
     {
       "id": "IconManager.getInstance", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.redraw",
@@ -642,8 +729,23 @@
       ]
     },
     {
+      "id": "DynamicIconUpdateManager", "launchers": ["vivo"], "kind": "class", "source": "PackClocks.findVivo",
+      "note": "its static getter and its static (itself, List) method, both renamed in each version: without them a pack's clock shows the time it was drawn at",
+      "candidates": [{"class": "com.bbk.launcher2.changed.dynamicicon.DynamicIconUpdateManager"}]
+    },
+    {
+      "id": "OplusUXIconLoaderImpl", "launchers": ["coloros"], "framework": true, "kind": "call", "source": "IconRender.buildFramework, PackLayer.packBox",
+      "names": ["android.app.OplusUXIconLoaderImpl", "getLoader", "getIconConfig", "getIconSize", "getForegroundSize", "getShapePath", "buildAdaptiveIconDrawable", "mSupportMaterialThemeNoPadding", "com.oplus.util.UxScreenUtil", "getMaxIconSize"],
+      "what": "android.app.OplusUXIconLoaderImpl's icon builder and settings and com.oplus.util.UxScreenUtil.getMaxIconSize(Resources) (the icons' outline and size)"
+    },
+    {
       "id": "LauncherActivityInfo.getIcon", "launchers": ["vivo"], "framework": true, "kind": "hook",
       "what": "LauncherActivityInfo.getIcon(int) (PackLaunchers, vivo)"
+    },
+    {
+      "id": "OplusIconPackDelegate.parseIconPack", "launchers": ["coloros"], "framework": true, "kind": "hook", "source": "PackLayer.readUpdatedPacks",
+      "names": ["android.app.uxicons.OplusIconPackDelegate", "parseIconPack", "mXmlParseLock", "mIconPackUtil", "mNeedUpdateIconMap", "mIsParsingXml", "android.app.OplusIconPackUtil", "getIconResMapFromXml", "loadResourcesFromXmlParserIfNeeded", "isParsingCompleted", "mParser", "mIconPackResource"],
+      "what": "android.app.uxicons.OplusIconPackDelegate.parseIconPack(String, Resources) and OplusIconPackUtil's reading (PackLayer.readUpdatedPacks: an updated pack is read whole before its icons are looked up)"
     },
     {
       "id": "LauncherApps callbacks", "launchers": ["vivo"], "framework": true, "kind": "call", "source": "PackLaunchers.redraw",

@@ -5,6 +5,9 @@ package moe.shiomi.hometint.hook;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewParent;
 import io.github.libxposed.api.XposedInterface;
@@ -92,6 +95,7 @@ final class Hooks {
     static void install(XposedInterface x, ClassLoader cl) {
         LiveConfig.attach(cl);
         PackLayer.attach(null, cl);
+        IconRender.setFrameworkLoader(cl);
         // Required targets throw here, before anything is hooked: mono layers must never be attached without the
         // guard in front of the icon-cache write.
         Class<?> cBitmapInfo = require(Ref.find("com.android.launcher3.icons.BitmapInfo", cl), "BitmapInfo");
@@ -106,6 +110,7 @@ final class Hooks {
         if (newIcon == null) newIcon = Ref.declared(cBitmapInfo, "newIcon", int.class, Context.class);
         require(newIcon, "BitmapInfo.newIcon");
         final int flagsArg = newIcon.getParameterTypes()[0] == int.class ? 0 : 1;
+        final Method iconOf = newIcon;
         // newContentValues gained a parameter in launcher 17.5; any overload taking the BitmapInfo first will do.
         Method contentValues = require(Ref.firstParam(cCache, "newContentValues", cBitmapInfo),
                 "BaseIconCache.newContentValues");
@@ -144,21 +149,34 @@ final class Hooks {
                 });
 
         if (themed == null) ModuleMain.log("themed drawable class not found, animations will show the ART+ icon");
-        plan.add(newIcon, chain -> {
+        XposedInterface.Hooker themedOrNot = chain -> {
+            Object[] args = chain.getArgs().toArray();
+            int flags = (Integer) args[flagsArg];
             Boolean home = homeContext.get();
-            Object d;
             // (Following the system: the launcher decides where themed icons show, as without HomeTint.)
-            if (home == null || LiveConfig.followSystem()) {
-                d = chain.proceed();
-            } else {
-                Object[] args = chain.getArgs().toArray();
-                int flags = (Integer) args[flagsArg];
-                args[flagsArg] = home ? flags | FLAG_THEMED : flags & ~FLAG_THEMED;
-                d = chain.proceed(args);
+            if (home != null && !LiveConfig.followSystem()) flags = home ? flags | FLAG_THEMED : flags & ~FLAG_THEMED;
+            args[flagsArg] = flags;
+            Object self = chain.getThisObject();
+            // A live clock's entry makes its icon itself, in colours when it has no Monet layers that turn.
+            if ((flags & FLAG_THEMED) != 0 && PackLayer.isClockEntry(self)) {
+                Object mono = PackLayer.monoEntry(self);
+                if (mono != null && mono != self) return iconOf.invoke(mono, args);
             }
+            Object d = chain.proceed(args);
             if (themed != null && themed.isInstance(d)) applyComposite(d, false);
             return d;
-        });
+        };
+        plan.add(newIcon, themedOrNot);
+        Class<?> cClockInfo = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", cl);
+        optional(plan, Ref.declared(cClockInfo, "newIcon", newIcon.getParameterTypes()), themedOrNot, "ClockBitmapInfo.newIcon");
+        // A copy of a clock entry (the launcher makes one for each flag it sets) gets the factory's edge back, so its hands
+        // would be smaller than its face (PackLayer.fit).
+        optional(plan, Ref.declared(cClockInfo, "clone"), chain -> {
+            Object copy = chain.proceed();
+            Object offset = Ref.get(chain.getThisObject(), "boundsOffset");
+            if (copy != null && offset != null) Ref.set(copy, "boundsOffset", offset);
+            return copy;
+        }, "ClockBitmapInfo.clone");
 
         plan.add(contentValues, Hooks::guardCacheWrite);
         // HomeTint's config in the state the icon cache stores with each icon, which the launcher compares per package
@@ -215,6 +233,20 @@ final class Hooks {
         if (cOplusBtv != null) {
             optional(plan, Ref.declared(cOplusBtv, "applyIconAndLabel", cItem), iconView, "OplusBubbleTextView.applyIconAndLabel");
         }
+
+        // A clock turns its hands each minute while its icon is visible. ColorOS tells an icon so only when it is set, not
+        // when its view comes on screen (Launcher3's BubbleTextView.onVisibilityAggregated is missing): a clock set before
+        // the home screen shows stood still. One that is drawn is visible; drawing it plans the next minute.
+        if (Ref.declared(cBtv, "onVisibilityAggregated", boolean.class) == null) {
+            Class<?> cClock = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", cl);
+            optional(plan, Ref.declared(cClock, "drawInternal", Canvas.class, Rect.class), chain -> {
+                Drawable clock = (Drawable) chain.getThisObject();
+                if (!clock.isVisible()) clock.setVisible(true, false);
+                return chain.proceed();
+            }, "ClockIconDrawable.drawInternal");
+        }
+
+        PackLayer.readUpdatedPacks(plan, cl);
 
         // Folder preview icons; getNewIconInner was renamed getNewIcon in launcher 17.5.
         Class<?> cPreview = Ref.find("com.android.launcher3.folder.PreviewItemManager", cl);

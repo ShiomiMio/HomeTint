@@ -17,6 +17,17 @@
 - One UI Home and vivo's launcher: colour icons from libraries that are cut to the icon shape take the system's shape.
 - ColorOS / OxygenOS: the launcher no longer draws every icon again at each start, and an app whose colour icon is set
   to System icon keeps the launcher's own live clock or calendar. Not yet tested on a ColorOS phone.
+- One UI Home and vivo's launcher: clocks from the icon pack and colour clocks from icon libraries turn their hands. The
+  pack's dark pictures are used in dark mode, on ColorOS too. On vivo's launcher, packs that keep their list only in
+  `res/xml` work, a pack's further back plates and its top picture are used, and a work profile's clocks and role
+  icons are as large as the others.
+- ColorOS / OxygenOS: clocks added by HomeTint no longer stand still until the home screen is opened again; clocks,
+  calendars and role icons from the pack are as large as the icons around them; a library's clock takes the icon shape;
+  a pack that is updated, or removed and installed again, applies without restarting the launcher. Where Monet icons
+  show, a library's Monet clock turns its hands in the wallpaper's colours, and any other clock shows the app's Monet icon
+  instead of keeping its colours. With the system's Material icon style, icon corners are as round as the system's own.
+- Colour icons that are cut to the icon shape and don't fill it (round or cut-out pictures) no longer have white corners
+  on One UI Home, vivo's launcher, Pixel Launcher and AOSP Launcher3: the picture's own edge colour fills them.
 - LSPosed edition: on a launcher version that lacks something HomeTint uses, only the feature that needs it stays off.
 
 ## 1.1.0-beta.3 (2026-12-22)

@@ -335,17 +335,12 @@ public final class IconRender {
     public static float measureGlyphScale(@NonNull Context ctx, int size) {
         Bitmap b = render(ctx, new InsetDrawable(new ColorDrawable(0xFFFFFFFF), 0.375f), size);
         if (b == null) return 0f;
-        int min = size, max = -1;
+        // (Its edges fall between pixels: each counts by how much of it is covered.)
+        int covered = 0;
         int y = size / 2;
-        for (int x = 0; x < size; x++) {
-            if ((b.getPixel(x, y) >>> 24) > 128) {
-                if (x < min) min = x;
-                max = x;
-            }
-        }
-        if (max < min) return 0f;
+        for (int x = 0; x < size; x++) covered += b.getPixel(x, y) >>> 24;
         float expected = size * 0.25f * (1 + 2 * AdaptiveIconDrawable.getExtraInsetFraction());
-        return (max - min + 1) / expected;
+        return covered / 255f / expected;
     }
 
     /** ALPHA_8 copy with rowBytes == width, which the launcher's icon cache relies on. */
@@ -393,6 +388,13 @@ public final class IconRender {
         }
     }
 
+    /** Where ColorOS's framework classes are looked up: the launcher's own loader in its process (they are the system's there). */
+    private static volatile ClassLoader frameworkCl = IconRender.class.getClassLoader();
+
+    public static void setFrameworkLoader(@NonNull ClassLoader cl) {
+        frameworkCl = cl;
+    }
+
     // ColorOS' own icon builder: the same ART+ result the launcher gets has no public API.
     @SuppressLint("PrivateApi")
     private static Drawable buildFramework(Context ctx, Drawable fg, Drawable bg) {
@@ -408,7 +410,7 @@ public final class IconRender {
             try {
                 l = loader;
                 if (l == null) {
-                    Class<?> c = Class.forName("android.app.OplusUXIconLoaderImpl");
+                    Class<?> c = Class.forName("android.app.OplusUXIconLoaderImpl", true, frameworkCl);
                     l = c.getMethod("getLoader").invoke(null);
                     build = c.getMethod("buildAdaptiveIconDrawable", Resources.class, Drawable.class, Drawable.class,
                             Drawable.class, boolean.class, boolean.class);
@@ -448,7 +450,8 @@ public final class IconRender {
                 return null;
             }
             try {
-                return (Drawable) build.invoke(l, ctx.getResources(), fg, bg, null, true, true);
+                Drawable d = (Drawable) build.invoke(l, ctx.getResources(), fg, bg, null, true, true);
+                return d != null && enlarged(l) ? new InsetDrawable(d, (1 - PADDED) / 2) : d;
             } catch (Throwable t) {
                 // This drawable only: it falls back, the builder stays in use for the others.
                 return null;
@@ -492,6 +495,23 @@ public final class IconRender {
             }
         }
         return all == 0 ? 0f : on / (float) all;
+    }
+
+    /** The part of its canvas a picture of ColorOS's Material icon style covers. */
+    private static final float PADDED = 0.875f;
+
+    /**
+     * Whether the builder draws everything 1 / {@link #PADDED} as large: in the Material icon style ColorOS's own
+     * pictures come with a margin, which this fills. A plate would reach past the bitmap and lose its corners.
+     */
+    private static boolean enlarged(Object loader) {
+        try {
+            java.lang.reflect.Field f = loader.getClass().getDeclaredField("mSupportMaterialThemeNoPadding");
+            f.setAccessible(true);
+            return f.getBoolean(loader);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
     }
 
     /**

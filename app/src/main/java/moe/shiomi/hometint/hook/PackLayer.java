@@ -5,11 +5,15 @@ package moe.shiomi.hometint.hook;
 import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -23,9 +27,11 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Collections;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.IntFunction;
+import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Keys;
 import moe.shiomi.hometint.core.Resolver;
 
@@ -61,8 +67,17 @@ final class PackLayer {
         if (cl != null) launcherCl = cl;
     }
 
-    /** Whether this launcher turns a Launcher3 clock's hands (One UI's and vivo's don't: the pack's clock as drawn). */
-    static volatile boolean liveClocks = true;
+    /** How this launcher shows a clock. */
+    enum Clocks {
+        /** Turns the hands of a Launcher3 clock. */
+        LIVE,
+        /** As a picture, drawn again each minute (PackClocks). */
+        PICTURE,
+        /** As a picture kept as it is: the pack's own drawing. */
+        AS_DRAWN
+    }
+
+    static volatile Clocks clocks = Clocks.LIVE;
 
     /** Drawable [d] (a library's live clock) drawn as made, as pack pictures are. */
     static void drawAsIs(Drawable d) {
@@ -78,6 +93,49 @@ final class PackLayer {
     /** Whether this launcher applies an icon pack itself (the framework of ColorOS and OriginOS), in part. */
     static boolean systemReadsPacks() {
         return ModuleMain.oplus() || Keys.VIVO_LAUNCHER.equals(ModuleMain.launcher);
+    }
+
+    /**
+     * ColorOS reads a pack that was updated or installed again a part at a time, on another thread, while icons are already
+     * being looked up: those not reached yet came out as without a pack, and two threads asking at once could
+     * leave it at that for good (its "being read" mark stayed). Here such a pack is read whole before the first icon,
+     * and its pictures follow dark mode.
+     */
+    static void readUpdatedPacks(Hooks.Plan plan, ClassLoader cl) {
+        Class<?> delegate = Ref.find("android.app.uxicons.OplusIconPackDelegate", cl);
+        Class<?> reader = Ref.find("android.app.OplusIconPackUtil", cl);
+        Method open = Ref.declared(delegate, "parseIconPack", String.class, android.content.res.Resources.class);
+        Method read = Ref.method(reader, "getIconResMapFromXml");
+        Method more = Ref.method(reader, "loadResourcesFromXmlParserIfNeeded");
+        Method done = Ref.method(reader, "isParsingCompleted");
+        Constructor<?> make;
+        try {
+            make = reader == null ? null : reader.getDeclaredConstructor(String.class, android.content.res.Resources.class);
+        } catch (NoSuchMethodException e) {
+            make = null;
+        }
+        if (open == null || read == null || more == null || done == null || make == null) return;
+        make.setAccessible(true);
+        Constructor<?> maker = make;
+        plan.add(open, chain -> {
+            Object self = chain.getThisObject();
+            Object lock = Ref.get(self, "mXmlParseLock");
+            Object current = Ref.get(self, "mIconPackUtil");
+            if (lock == null) return chain.proceed();
+            // (Those it opened the pack with keep the mode of that time: no pictures for dark mode after a change.)
+            Object resources = chain.getArg(1);
+            if (current != null && resources != null && Ref.get(current, "mIconPackResource") != resources) Ref.set(current, "mIconPackResource", resources);
+            synchronized (lock) {
+                if (Ref.get(self, "mIconPackUtil") != null && !Boolean.TRUE.equals(Ref.get(self, "mNeedUpdateIconMap"))) return chain.proceed();
+                Object pack = maker.newInstance(chain.getArg(0), chain.getArg(1));
+                read.invoke(pack);
+                while (!Boolean.TRUE.equals(done.invoke(pack)) && Ref.get(pack, "mParser") != null) more.invoke(pack);
+                Ref.set(self, "mIconPackUtil", pack);
+                Ref.set(self, "mIsParsingXml", false);
+                Ref.set(self, "mNeedUpdateIconMap", false);
+            }
+            return null;
+        }, "OplusIconPackDelegate.parseIconPack");
     }
 
     /** The pack in use on this launcher, or null. */
@@ -140,8 +198,8 @@ final class PackLayer {
 
     /**
      * What app [pkg]'s icon state adds for the pack: the pack and its version (its monochrome layers may be the app's
-     * Monet glyph, MonoLayer), and for an app whose icon it gives here the day for a calendar, dark mode (packs may
-     * have pictures for it) and the role icon it has as a default app; "" without a pack.
+     * Monet glyph, MonoLayer), dark mode for an app the pack has an icon for (it may have a picture for it), and for an
+     * app whose icon it gives here the day for a calendar and the role icon it has as a default app; "" without a pack.
      */
     static String statePart(String pkg) {
         Context ctx = context;
@@ -152,11 +210,17 @@ final class PackLayer {
         boolean calendar = p.hasCalendar(pkg);
         String keyword = p.keywordFor(ctx, pkg);
         boolean ours = !systemReadsPacks() || calendar || p.hasClock(pkg) || keyword != null;
-        if (!ours) return s;
+        // (A plate is the same in dark mode.)
+        if (!ours && !p.covers(pkg)) return s;
         s += LiveConfig.night ? "N" : "L";
         // (The role icon moves with the default app: the old one's and the new one's icons are drawn again.)
         if (keyword != null) s += "k" + Integer.toHexString(keyword.hashCode());
         return calendar ? s + "d" + Resolver.day() : s;
+    }
+
+    /** vivo: whether package [pkg]'s icon comes from here for pack [p] (extras, rest). */
+    static boolean gives(Context ctx, PackSource p, String pkg) {
+        return p.covers(pkg) || p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null || composes(p);
     }
 
     /** The pack's keywords' default apps looked up again, when it has keywords (PackSource.checkKeywords). */
@@ -199,7 +263,7 @@ final class PackLayer {
     static Drawable extras(Context ctx, PackSource p, ComponentName cn) {
         int density = density(ctx);
         String item = p.itemFor(cn);
-        PackSource.Clock k = item == null || !liveClocks ? null : p.clocks.get(item);
+        PackSource.Clock k = item == null || clocks == Clocks.AS_DRAWN ? null : p.clocks.get(item);
         if (k != null) {
             Drawable clock = clock(p, item, k, density);
             if (clock != null) return clock;
@@ -224,6 +288,24 @@ final class PackLayer {
         // Pack pictures and pack clocks (live subclasses) are drawn as made: not on a plate, not full bleed on black.
         if (d != null && d.getClass() != AdaptiveIconDrawable.class) asIs.add(d);
         return d;
+    }
+
+    /**
+     * vivo: what its framework leaves out of the pack for [cn]. Beside extras: the pack's picture (vivo reads a pack's map
+     * from its assets only, and keeps the pictures through an update and dark mode), and an app without an icon of its own drawn as the pack says where vivo's
+     * way falls short of it (it knows one back plate and no picture on top).
+     */
+    static Drawable rest(Context ctx, PackSource p, ComponentName cn, Drawable appIcon) {
+        Drawable d = extras(ctx, p, cn);
+        if (d != null) return d;
+        String item = p.itemFor(cn);
+        d = item == null ? null : p.drawable(item, density(ctx));
+        return d != null || !composes(p) || appIcon == null ? d : composed(ctx, p, cn.getPackageName(), appIcon);
+    }
+
+    /** vivo: whether apps without an icon in [p] are drawn here (rest). */
+    private static boolean composes(PackSource p) {
+        return !p.inAssets || p.upon != null || p.backs.size() > 1;
     }
 
     /** The monochrome layer of the pack's icon for [cn] (its calendar's today), for Monet icons; null when none. */
@@ -295,7 +377,7 @@ final class PackLayer {
     /**
      * ColorOS / OriginOS: the launcher's cache entry [info] for [lai] with what its framework left out of the pack (see
      * extras): a clock becomes the launcher's own live clock entry, a calendar or keyword picture is drawn where the
-     * icon it replaces is painted. [info] itself when nothing applies.
+     * framework draws the pack's other pictures (packBox). [info] itself when nothing applies.
      */
     static Object applyBitmap(Context ctx, android.content.pm.LauncherActivityInfo lai, Object info) {
         try {
@@ -311,27 +393,140 @@ final class PackLayer {
                 // A live clock: the launcher's own icon factory makes its entry (ClockBitmapInfo, never stored).
                 Object live = launcherBitmap(ctx, d);
                 if (live != null) {
-                    for (String f : new String[]{"flags", "badgeInfo", "mUserHandle"}) Ref.set(live, f, Ref.get(info, f));
-                    // Without a monochrome layer of the pack's own, the app's Monet icon as on its old entry (MonoLayer).
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ((AdaptiveIconDrawable) d).getMonochrome() == null) {
-                        MonoLayer.attach(ctx, lai, live);
-                    }
+                    fit(live, (AdaptiveIconDrawable) d, packBox(ctx, icon.getWidth()), null);
+                    carry(info, live);
+                    // The app's Monet icon as on its old entry, turning where it is the pack's own.
+                    MonoLayer.attach(ctx, lai, live);
+                    if (MonoLayer.packGivesMono(ctx, lai)) theme(live, d);
                     return live;
                 }
             }
             int size = icon.getWidth();
-            Bitmap own = icon.getConfig() == Bitmap.Config.HARDWARE ? icon.copy(Bitmap.Config.ARGB_8888, false) : icon;
-            Bitmap pic = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            d.setBounds(0, 0, size, size);
-            d.draw(new Canvas(pic));
-            Bitmap out = moe.shiomi.hometint.core.IconRender.renderColor(ctx, pic, size, false, ColorLayer.contentOf(own), null);
-            if (out == null) return info;
+            Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            d.setBounds(packBox(ctx, size));
+            d.draw(new Canvas(out));
             Object r = ColorLayer.withIcon(info, out);
             return r != null ? r : info;
         } catch (Throwable t) {
             ModuleMain.log("pack extras failed for " + lai.getComponentName() + ": " + t);
             return info;
         }
+    }
+
+    /**
+     * ColorOS: where its framework paints an icon pack's picture in an icon of [size] px: the user's icon size within
+     * the largest one, and the foreground size within that (OplusUXIconLoaderImpl.buildAdaptiveIconDrawableForIconPack,
+     * AdaptiveIconDrawableExtImpl.updateBounds). The whole icon where that can't be read.
+     */
+    static Rect packBox(Context ctx, int size) {
+        float scale = 1f;
+        try {
+            Class<?> loader = Ref.find("android.app.OplusUXIconLoaderImpl", launcherCl);
+            Class<?> screen = Ref.find("com.oplus.util.UxScreenUtil", launcherCl);
+            Method most = screen == null ? null : Ref.method(screen, "getMaxIconSize", Resources.class);
+            Object config = loader == null ? null : Ref.call(Ref.callStatic(loader, "getLoader"), "getIconConfig");
+            if (config != null && most != null) {
+                // (The config's sizes are hundredths of a dp.)
+                float max = 100f * (Integer) most.invoke(null, ctx.getResources()) / ctx.getResources().getDisplayMetrics().density;
+                float s = (Integer) Ref.call(config, "getIconSize") / max * ((Integer) Ref.call(config, "getForegroundSize") / max);
+                if (s > 0.3f && s <= 1.01f) scale = Math.min(s, 1f);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("icon size not read: " + e);
+        }
+        int side = Math.min(size, (int) Math.ceil(size * scale));
+        int at = (size - side) / 2;
+        return new Rect(at, at, at + side, at + side);
+    }
+
+    /**
+     * ColorOS: live clock entry [live] of [d] (launcherBitmap) as large as the icons around it: the launcher's icon
+     * factory keeps an edge free around an adaptive icon, which ColorOS's own icons don't have. Its face goes to [box],
+     * cut to [shape] (an alpha picture of the icon's size) when given.
+     */
+    static void fit(Object live, AdaptiveIconDrawable d, Rect box, Bitmap shape) {
+        Bitmap icon = (Bitmap) Ref.get(live, "icon");
+        Bitmap old = (Bitmap) Ref.get(live, "mFlattenedBackground");
+        Drawable back = d.getBackground();
+        if (icon == null || old == null || back == null || back.getConstantState() == null) return;
+        int size = icon.getWidth();
+        Bitmap face = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(face);
+        // (At the origin: an adaptive icon's shape is measured from there. Its background alone: the whole icon is black
+        // where that is clear.)
+        Bitmap fill = Bitmap.createBitmap(box.width(), box.height(), Bitmap.Config.ARGB_8888);
+        AdaptiveIconDrawable b = new AdaptiveIconDrawable(back.getConstantState().newDrawable().mutate(), new ColorDrawable(0));
+        b.setBounds(0, 0, box.width(), box.height());
+        b.getBackground().draw(new Canvas(fill));
+        if (shape == null) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setShader(new BitmapShader(fill, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            c.translate(box.left, box.top);
+            c.drawPath(b.getIconMask(), p);
+        } else {
+            // (The shape first, as IconRender.cutToShape: an alpha picture drawn with DST_IN cuts nothing.)
+            c.drawBitmap(shape, 0f, 0f, null);
+            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+            p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+            c.drawBitmap(fill, box.left, box.top, p);
+        }
+        fill.recycle();
+        // Both or neither: the face and its hands are of one size.
+        float offset = box.left / (float) size;
+        Object before = Ref.get(live, "boundsOffset");
+        if (Ref.set(live, "boundsOffset", offset) && !Ref.set(live, "mFlattenedBackground", face)) Ref.set(live, "boundsOffset", before);
+    }
+
+    /** ColorOS: whether cache entry [info] is a live clock's (ClockBitmapInfo). */
+    static boolean isClockEntry(Object info) {
+        return Ref.get(info, "animInfo") != null;
+    }
+
+    /** ColorOS: cache entry [from]'s badge, user and flags on [to]. */
+    static void carry(Object from, Object to) {
+        for (String f : new String[]{"flags", "badgeInfo", "mUserHandle"}) Ref.set(to, f, Ref.get(from, f));
+    }
+
+    /**
+     * ColorOS: live clock entry [entry] shows [live]'s monochrome layers, turning, as its Monet icon, on the plate every
+     * Monet icon is on (the launcher's factory leaves them out: ColorOS never turns its own themed icons on).
+     */
+    static void theme(Object entry, Drawable live) {
+        Object theme = Ref.get(live, "mThemeInfo");
+        Object icon = Ref.get(entry, "icon");
+        Bitmap plate = theme != null && icon instanceof Bitmap b ? MonoLayer.plate(b.getWidth()) : null;
+        if (plate != null && Ref.set(entry, "themeBackground", plate)) Ref.set(entry, "themeData", theme);
+    }
+
+    /** ColorOS: the size a clock's Monet layers need to be as large as other Monet glyphs (the framework draws those smaller). */
+    static float clockGlyphScale(Context ctx, Object entry) {
+        Object icon = Ref.get(entry, "icon");
+        Object offset = Ref.get(entry, "boundsOffset");
+        if (!(icon instanceof Bitmap) || !(offset instanceof Float)) return 1f;
+        float glyph = IconRender.measureGlyphScale(ctx, ((Bitmap) icon).getWidth());
+        return glyph <= 0f ? 1f : glyph / (1f - 2f * (Float) offset);
+    }
+
+    /** Plain entries for clock entries whose Monet icon doesn't turn (monoEntry). */
+    private static final Map<Object, Object> stills = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
+     * ColorOS: the entry to draw where clock [entry] is to show as a Monet icon: itself when it has Monet layers, else a
+     * plain one with the app's Monet icon (a clock entry without them would show its colours); null when it has neither.
+     */
+    static Object monoEntry(Object entry) {
+        if (Ref.get(entry, "themeData") != null) return entry;
+        if (Ref.get(entry, "mMono") == null) return null;
+        Object still = stills.get(entry);
+        if (still == null) {
+            try {
+                still = ColorLayer.withIcon(entry, (Bitmap) Ref.get(entry, "icon"));
+            } catch (Exception e) {
+                ModuleMain.log("clock's Monet icon left out: " + e);
+            }
+            if (still != null) stills.put(entry, still);
+        }
+        return still;
     }
 
     /** The launcher's cache entry for drawable [d], made by its own icon factory (LauncherIcons); null when it can't. */
@@ -380,6 +575,7 @@ final class PackLayer {
      * none or the drawable doesn't fit. [name] is for the log.
      */
     static Drawable liveClock(String name, int id, IntFunction<Drawable> load, PackSource.Clock k) {
+        if (clocks != Clocks.LIVE) return clocks == Clocks.PICTURE ? atNow(load.apply(id), k) : null;
         Method make = clockFactory();
         if (make == null) return clockByParts(name, load.apply(id), k);
         try {
@@ -400,6 +596,38 @@ final class PackLayer {
             ModuleMain.log("pack clock " + name + " not live: " + t);
             return null;
         }
+    }
+
+    /**
+     * Clock [d] as a picture at the time: its hands turned as Launcher3 turns them, without the second hand (it would
+     * stand still); null when [d] isn't one Launcher3 would turn.
+     */
+    private static Drawable atNow(Drawable d, PackSource.Clock k) {
+        Context ctx = context;
+        if (ctx == null || !(d instanceof AdaptiveIconDrawable)) return null;
+        AdaptiveIconDrawable a = (AdaptiveIconDrawable) d.mutate();
+        if (!(a.getForeground() instanceof LayerDrawable)) return null;
+        LayerDrawable fg = (LayerDrawable) a.getForeground();
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int hour = now.get(java.util.Calendar.HOUR);
+        int minute = now.get(java.util.Calendar.MINUTE);
+        turn(fg, k.hourLayer, Math.floorMod(hour - k.hour, 12) * 60 + minute);
+        turn(fg, k.minuteLayer, hour * 60 + Math.floorMod(minute - k.minute, 60));
+        if (k.secondLayer >= 0 && k.secondLayer < fg.getNumberOfLayers()) fg.setDrawable(k.secondLayer, null);
+        int size = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
+        Bitmap picture = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(picture);
+        for (Drawable l : new Drawable[]{a.getBackground(), fg}) {
+            if (l == null) continue;
+            l.setBounds(0, 0, size, size);
+            l.draw(canvas);
+        }
+        return new AdaptiveIconDrawable(new ColorDrawable(0), new BitmapDrawable(ctx.getResources(), picture));
+    }
+
+    private static void turn(LayerDrawable fg, int layer, int level) {
+        Drawable hand = layer >= 0 && layer < fg.getNumberOfLayers() ? fg.getDrawable(layer) : null;
+        if (hand != null) hand.setLevel(level);
     }
 
     /**
