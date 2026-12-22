@@ -5,13 +5,10 @@ package moe.shiomi.hometint.hook;
 import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.SystemClock;
 import android.util.Xml;
 import java.io.InputStream;
@@ -21,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import moe.shiomi.hometint.core.PackKeywords;
 import org.xmlpull.v1.XmlPullParser;
 
 /**
@@ -355,48 +353,6 @@ final class PackSource {
 
     // ----------------------------------------------------------------------------------------------------- keywords
 
-    /**
-     * The apps launchers' keywords stand for, as the default handler of each: Nova's list (and the names other icon
-     * maps use for the same roles). A keyword's icon goes to that app when the pack has no icon of its own for it.
-     */
-    private static Intent keywordIntent(String keyword) {
-        switch (keyword) {
-            case ":BROWSER":
-                return new Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com")).addCategory(Intent.CATEGORY_BROWSABLE);
-            case ":PHONE":
-            case ":DIALER":
-                return new Intent(Intent.ACTION_DIAL);
-            case ":SMS":
-            case ":MESSAGING":
-                return new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"));
-            case ":EMAIL":
-                return new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
-            case ":CAMERA":
-                return new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
-            case ":CLOCK":
-                return new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS);
-            case ":CALENDAR":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR);
-            case ":CONTACTS":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS);
-            case ":GALLERY":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY);
-            case ":MUSIC":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC);
-            case ":CALCULATOR":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR);
-            case ":MAPS":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS);
-            case ":MARKET":
-            case ":STORE":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MARKET);
-            case ":FILES":
-                return Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_FILES);
-            default:
-                return null;
-        }
-    }
-
     /** A keyword's default app is looked up again after this long (the user may choose another one). */
     private static final long HANDLER_MS = 10_000;
 
@@ -431,17 +387,7 @@ final class PackSource {
         long now = SystemClock.uptimeMillis();
         Handler known = keywordApps.get(keyword);
         if (known != null && now - known.at < HANDLER_MS) return known.pkg;
-        String pkg = "";
-        Intent i = keywordIntent(keyword);
-        if (i != null) {
-            try {
-                ResolveInfo ri = ctx.getPackageManager().resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY);
-                // (No default chosen: the system's chooser answers, which stands for no app.)
-                if (ri != null && ri.activityInfo != null && !"android".equals(ri.activityInfo.packageName)) pkg = ri.activityInfo.packageName;
-            } catch (Throwable ignored) {
-                // none
-            }
-        }
+        String pkg = PackKeywords.defaultApp(ctx.getPackageManager(), keyword);
         keywordApps.put(keyword, new Handler(pkg, now));
         // Another default app chosen since: the icons of the old and the new one are drawn again.
         if (known != null && !known.pkg.equals(pkg)) LiveConfig.refreshSoon();

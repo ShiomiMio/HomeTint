@@ -6,6 +6,9 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import moe.shiomi.hometint.core.Rules
+import moe.shiomi.hometint.format.ForeignTheme
+import moe.shiomi.hometint.format.HwtTheme
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +18,16 @@ import org.junit.Test
 class HyperOsIconsTest {
     private val a = byteArrayOf(1)
     private val b = byteArrayOf(2)
+
+    @Test
+    fun handSetIconsAndColourIconsComeBeforeThePack() {
+        assertEquals(HyperOsIcons.From.PACK, HyperOsIcons.from(null, null))
+        assertEquals(HyperOsIcons.From.PACK, HyperOsIcons.from(Rules.Kind.AUTO, null))
+        assertEquals(HyperOsIcons.From.PACK, HyperOsIcons.from(Rules.Kind.NONE, null))
+        assertEquals(HyperOsIcons.From.COLOR, HyperOsIcons.from(null, "f:circle"))
+        assertEquals(HyperOsIcons.From.THEME, HyperOsIcons.from(null, "-"))
+        assertEquals(HyperOsIcons.From.MONET, HyperOsIcons.from(Rules.Kind.FILE, "f:circle"))
+    }
 
     @Test
     fun mainEntryTakesPackageNameOthersTheirClass() {
@@ -29,7 +42,7 @@ class HyperOsIconsTest {
         ) { pkg -> if (pkg == "com.x") "com.x.Main" else null }
         assertEquals(setOf("com.x", "com.x.Other", "com.x#org.y.Alias", "com.z"), files.keys)
         assertArrayEquals(a, files["com.x"])
-        assertEquals(setOf("com.x", "com.x.Main", "com.x.Other", "com.x#org.y.Alias", "com.x.NoPicture", "com.z", "com.z.Same"), replaced)
+        assertEquals(setOf("com.x", "com.x.Main", "com.x.Other", "com.x#org.y.Alias", "org.y.Alias", "com.x.NoPicture", "com.z", "com.z.Same"), replaced)
     }
 
     @Test
@@ -39,6 +52,17 @@ class HyperOsIconsTest {
             listOf("com.x" to "com.x.A", "com.x" to "com.x.B"),
         ) { null }
         assertEquals(setOf("com.x"), files.keys)
+    }
+
+    @Test
+    fun entriesWithAnIconOfTheirOwnAreNamedByClassToo() {
+        val (files, _, from) = HyperOsIcons.names(
+            mapOf(("com.x" to "com.x.A") to a, ("com.x" to "com.x.B") to a, ("com.x" to "com.x2.C") to a),
+            listOf("com.x" to "com.x.A", "com.x" to "com.x.B", "com.x" to "com.x2.C"),
+            setOf("com.x" to "com.x.A", "com.x" to "com.x2.C"),
+        ) { null }
+        assertEquals(setOf("com.x", "com.x.A", "com.x2.C"), files.keys)
+        assertEquals("com.x" to "com.x2.C", from["com.x2.C"])
     }
 
     @Test
@@ -158,16 +182,17 @@ class HyperOsIconsTest {
             )
             val out = File(dir, "icons")
             // (com.x has the old form in the theme's dynamicicons too.)
-            HyperOsIcons.merge(base, icons, out, mapOf("com.x" to setOf(HyperOsLive.Form.FANCY)))
+            HyperOsIcons.merge(base, icons, out, mapOf("com.x" to setOf(HyperOsLive.Form.FANCY)), ::fit)
             ZipFile(out).use { zip ->
                 val names = zip.entries().toList().map { it.name }.toSet()
                 fun text(n: String) = String(zip.getInputStream(zip.getEntry(n)).readBytes())
                 assertTrue(text("transform_config.xml").contains("name=\"UseDynamicIcon\" value=\"true\""))
                 // The theme's own live icon and dark picture of com.x are gone; HomeTint's picture stands in for both forms.
-                assertArrayEquals(a, zip.getInputStream(zip.getEntry("layer_animating_icons/com.x/0/quiet/quietImage.png")).readBytes())
+                assertArrayEquals(fit(a, true), zip.getInputStream(zip.getEntry("layer_animating_icons/com.x/0/quiet/quietImage.png")).readBytes())
                 assertTrue("fancy_icons/com.x/manifest.xml" in names)
+                assertArrayEquals(fit(a, false), zip.getInputStream(zip.getEntry("fancy_icons/com.x/bg.png")).readBytes())
                 assertArrayEquals(b, zip.getInputStream(zip.getEntry("nightmode/res/drawable-xxhdpi/com.x.png")).readBytes())
-                assertArrayEquals(b, zip.getInputStream(zip.getEntry("nightmode/layer_animating_icons/com.x/0/quiet/quietImage.png")).readBytes())
+                assertArrayEquals(fit(b, true), zip.getInputStream(zip.getEntry("nightmode/layer_animating_icons/com.x/0/quiet/quietImage.png")).readBytes())
                 // Others' live icons stay; the calendar is HomeTint's own.
                 assertTrue("fancy_icons/com.keep/manifest.xml" in names)
                 assertTrue(text("layer_animating_icons/com.cal/0/fancy/manifest.xml").contains("srcid=\"#date\""))
@@ -185,24 +210,91 @@ class HyperOsIconsTest {
     @Test
     fun liveEntriesAreValidXml() {
         val p = byteArrayOf(1)
-        val hands = listOf(HyperOsLive.Hand(p, false, 175.5f, 175.5f, 300f), HyperOsLive.Hand(p, true, 175.5f, 175.5f, 60f))
+        val hands = listOf(HyperOsLive.Hand(p, false, 175.5f, 100f, 300f), HyperOsLive.Hand(p, true, 175.5f, 175.5f, 60f))
         val clock = HyperOsLive.Live.Clock(p, hands, p, p)
         val parser = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
         for (form in HyperOsLive.Form.entries) {
-            val e = HyperOsLive.entries("com.c", clock, form)
+            val e = HyperOsLive.entries("com.c", clock, form, ::fit)
             for ((n, bytes) in e) if (n.endsWith(".xml")) parser.parse(bytes.inputStream())
         }
-        val layered = HyperOsLive.entries("com.c", clock, HyperOsLive.Form.LAYERED)
+        val layered = HyperOsLive.entries("com.c", clock, HyperOsLive.Form.LAYERED, ::fit)
         val hand = String(layered.getValue("layer_animating_icons/com.c/1/fancy/manifest.xml"))
         assertTrue(hand.contains("rotation=\"#hour12 * 30 + #minute / 2 - 300\""))
         assertTrue(hand.contains("rotation=\"#minute * 6 - 60\""))
+        // (The middle stays the middle; another point moves with the picture, made smaller inside its border.)
         assertTrue(hand.contains("pivotX=\"175.50\""))
+        assertTrue(hand.contains("pivotY=\"125.17\""))
+        assertArrayEquals(fit(p, true), layered.getValue("layer_animating_icons/com.c/1/fancy/hand0.png"))
+        val whole = HyperOsLive.entries("com.c", clock, HyperOsLive.Form.FANCY, ::fit)
+        assertTrue(String(whole.getValue("fancy_icons/com.c/manifest.xml")).contains("pivotY=\"100\""))
+        assertArrayEquals(fit(p, false), whole.getValue("fancy_icons/com.c/hand0.png"))
         assertTrue(String(layered.getValue("layer_animating_icons/com.c/config.xml")).contains("name=\"layer_only_fancy1\" value=\"true\""))
         assertEquals(
             mapOf("com.c" to setOf(HyperOsLive.Form.LAYERED)),
             HyperOsLive.named(layered.keys.asSequence() + sequenceOf("res/drawable-xxhdpi/com.c.png", "layer_animating_icons/../x")),
         )
     }
+
+    @Test
+    fun aCalendarsTextsKeepTheirPlaceInTheIcon() {
+        val text = HyperOsLive.Live.TextCalendar(byteArrayOf(1), 0xFF102030.toInt(), 0x80405060.toInt(), byteArrayOf(2))
+        // As the built-in theme's in a layer, whose middle two thirds show; half as large again in a picture shown whole.
+        val layered = HyperOsLive.entries("com.c", text, HyperOsLive.Form.LAYERED, ::fit)
+        val date = String(layered.getValue("layer_animating_icons/com.c/1/fancy/manifest.xml"))
+        assertTrue(date.contains("+ 18\"") && date.contains("size=\"150\"") && date.contains("#102030"))
+        val whole = String(HyperOsLive.entries("com.c", text, HyperOsLive.Form.FANCY, ::fit).getValue("fancy_icons/com.c/manifest.xml"))
+        assertTrue(whole.contains("+ 27\"") && whole.contains("size=\"225\""))
+        assertTrue(whole.contains("- 108\"") && whole.contains("size=\"66\"") && whole.contains("min(1,285/") && whole.contains("#80405060"))
+    }
+
+    @Test
+    fun itsOwnLiveIconsAreReadBack() {
+        fun png(side: Int) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+            0, 0, (side shr 8).toByte(), side.toByte(), 0, 0, (side shr 8).toByte(), side.toByte(), 8, 6, 0, 0, 0, 0, 0, 0)
+        val p = png(HyperOsLive.SIZE)
+        val clock = HyperOsLive.Live.Clock(p, listOf(HyperOsLive.Hand(p, false, 175.5f, 175.5f, 300f), HyperOsLive.Hand(p, true, 175.5f, 175.5f, 0f)), p, p)
+        val days = HyperOsLive.Live.Calendar(List(31) { p }, p)
+        val drawn = ArrayList<Pair<Int, Double>>()
+        val pictures = object : HwtTheme.Pictures {
+            override fun flat(foreground: ByteArray?, background: ByteArray?): ByteArray? = null
+            override fun square(hand: ByteArray): ByteArray = hand
+            override fun fallback(backs: List<ByteArray>, mask: ByteArray?, border: ByteArray?): HwtTheme.Fallback? = null
+            override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray? = null
+            override fun drawn(width: Int, height: Int, layers: List<HwtTheme.Layer>): ByteArray =
+                png(width).also { layers.forEach { l -> drawn += width to l.left } }
+        }
+        val dir = createTempDir()
+        try {
+            for ((form, at) in listOf(HyperOsLive.Form.LAYERED to (HyperOsLive.SHOWN to -58.5), HyperOsLive.Form.FANCY to (HyperOsLive.SIZE to 0.0))) {
+                val theme = File(dir, "theme.mtz")
+                val module = java.io.ByteArrayOutputStream()
+                ZipOutputStream(module).use { z ->
+                    val files = HyperOsLive.entries("com.clock", clock, form) { b, _ -> b } + HyperOsLive.entries("com.cal", days, form) { b, _ -> b }
+                    for ((n, b) in files + ("res/drawable-xxhdpi/com.x.png" to p)) {
+                        z.putNextEntry(ZipEntry(n))
+                        z.write(b)
+                        z.closeEntry()
+                    }
+                }
+                ZipOutputStream(theme.outputStream()).use { z ->
+                    z.putNextEntry(ZipEntry("icons"))
+                    z.write(module.toByteArray())
+                    z.closeEntry()
+                }
+                drawn.clear()
+                val out = java.io.ByteArrayOutputStream()
+                ZipFile(theme).use { ForeignTheme.toHwt(it, ForeignTheme.Kind.HYPEROS, out, 64L shl 20, dir, pictures) }
+                // The clock's face, hands and layers, and the calendar's background and 31 days: all as they show.
+                assertEquals(setOf(at), drawn.toSet())
+                assertTrue(drawn.size > 31)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Stands in for the picture fitted to the canvas: marked, so a test tells which are a layer's. */
+    private fun fit(png: ByteArray, layer: Boolean): ByteArray = png + if (layer) 99 else 98
 
     @Test
     fun markMatchesThemeGuard() {

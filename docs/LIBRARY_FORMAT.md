@@ -529,7 +529,8 @@ part of a library becomes:
 - Reading a HyperOS theme, its `nightmode/` icons become the icons' dark pictures (section 2.12); its icon shape
   (`ConfigIconMask` in the icons module's `transform_config.xml`, an SVG path) becomes the fallback's mask when it has
   no `icon_mask.png`. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
-  first, then the dynamicicons module's) are read as HyperOS draws them, every layer in order: a clock (hands turning
+  first, then the dynamicicons module's) are read as HyperOS draws them, every layer in order (of a layered one, the middle
+  two thirds, which are what shows): a clock (hands turning
   about the middle at any time they show, a second hand too) becomes a clock with its layers as they are and that time
   (section 2.8), and a theme its dial and hands pointing at 12; a calendar of 31 day pictures becomes 31 day icons
   (section 2.4), its other layers a calendar background (section 2.9), and the colours of its weekday and date text

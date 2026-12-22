@@ -65,6 +65,6 @@ launcher", "Export logs" on the status card includes the error details.
 3. Wait past the theme check (30 minutes after a start, then every 8 hours): the icons stay.
 4. Change the wallpaper: the icons follow within a minute. Switch dark mode: the icons change at once
    (`nightmode/res/drawable-xxhdpi/` in the icons).
-5. With a library that keeps a clock or a calendar: its icon moves with the time
+5. With a library or a chosen icon pack that has a clock or a calendar: its icon moves with the time
    (`layer_animating_icons/<package>/` in the icons); an app HomeTint draws no icon for keeps the theme's live icon.
 6. Turn the switch off: the icons from before come back and `/data/system/theme/.runtime/hometint` is gone.

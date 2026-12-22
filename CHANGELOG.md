@@ -7,6 +7,16 @@
   a start, where the system's check could not read HomeTint's record. Resetting the theme is taken as choosing another
   one, the icons keep their shape after a font or wallpaper is applied, and an icon's layers in the applied theme no
   longer cover HomeTint's picture. Not yet tested on a Xiaomi phone.
+- HyperOS: with "Use colour icons in system screens" on, Settings › Launcher icon pack applies an installed icon pack
+  there too, with everything the icon pack format holds: each app's icon, calendars with today's picture, clocks whose
+  hands turn, icons by role, and the pack's back plate, mask, top picture and scale for the other apps. Not yet tested
+  on a Xiaomi phone.
+- HyperOS: icons also show on a phone that has never had a theme applied, for app entries with an icon of their own, and
+  live clocks and calendars are no longer enlarged and cut at the edges. Settings and sources that only ColorOS has no
+  longer show.
+- HyperOS themes: clocks, calendars and weather icons read from a theme keep the size they have on HyperOS (they came
+  out smaller, in an empty border).
+- Icon packs: their dark pictures (`-night` resources) are kept again when a pack is made a library or converted.
 - Use colour icons in system screens (ColorOS / OxygenOS): icons the system downloads in the place of HomeTint's are
   noticed: HomeTint's are written again, and turning the switch off keeps the newer system icons. The Night shadow icon
   style shows HomeTint's icons too, and Settings says when the icon style in use can't show them.

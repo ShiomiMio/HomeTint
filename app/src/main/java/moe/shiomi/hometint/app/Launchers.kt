@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import moe.shiomi.hometint.app.data.HyperOsIcons
 import moe.shiomi.hometint.core.Keys
 
 /**
@@ -175,8 +176,8 @@ object Launchers {
         return out
     }
 
-    /** The ColorOS launcher, with the features only it has. */
-    fun isOplus(ctx: Context? = app): Boolean = current(ctx) == Keys.LAUNCHER
+    /** The ColorOS launcher, with the features only it has. (Not HyperOS, whose launcher [current] doesn't know: it says ColorOS' there.) */
+    fun isOplus(ctx: Context? = app): Boolean = current(ctx) == Keys.LAUNCHER && !HyperOsIcons.supported
 
     /**
      * The system's style picker (Pixel: Wallpaper & style), where themed icons are turned on; null when there is none.

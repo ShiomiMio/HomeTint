@@ -371,8 +371,11 @@ object ForeignTheme {
             val live = if (pictures == null) null
             else ordered.firstNotNullOfOrNull { HyperOsParts.live("", it, app, ::file, ::size) }
             if (app !in icons && !(live?.isCalendar ?: (app in CALENDARS))) {
-                still("")?.let { icons[app] = Source(dyn, it) }
-                still(NIGHT)?.let { darks[app] = Source(dyn, it) }
+                // (Of a layered one, what shows.)
+                fun source(path: String) =
+                    if (pictures == null || HyperOsParts.Form.LAYERED.folder !in path) Source(dyn, path) else Source(dyn, path) { middle(it, pictures) }
+                still("")?.let { icons[app] = source(it) }
+                still(NIGHT)?.let { darks[app] = source(it) }
             }
             if (live == null || pictures == null) continue
             if (live.isClock) hyperOsClock(app, live, ::file, made, pictures)?.let { if (ownClocks.size < LibraryZip.MAX_CLOCKS) ownClocks[app] = it }
@@ -382,6 +385,13 @@ object ForeignTheme {
         if (ownClocks.isNotEmpty()) {
             made[HwtTheme.OWN + LibraryZip.PACK_DATA] = LibraryZip.packDataJson(LibraryZip.PackData(clocks = ownClocks)).toByteArray()
         }
+    }
+
+    /** The middle of [png], a layer of a HyperOS live icon, that shows (HyperOsParts.shownSide). */
+    private fun middle(png: ByteArray, pictures: HwtTheme.Pictures): ByteArray? {
+        val (w, h) = ImageHeader.size(png) ?: return null
+        val (sw, sh) = HyperOsParts.shownSide(w) to HyperOsParts.shownSide(h)
+        return pictures.drawn(sw, sh, listOf(HwtTheme.Layer(png, (sw - w) / 2.0, (sh - h) / 2.0)))
     }
 
     /** Most apps whose live icons are read from a theme. */
@@ -691,7 +701,9 @@ object ForeignTheme {
     }
 
     /** A picture in a [Tree]. */
-    class Source internal constructor(internal val tree: Tree, internal val name: String)
+    class Source internal constructor(private val tree: Tree, private val name: String, private val edit: (ByteArray) -> ByteArray? = { it }) {
+        internal fun read(): ByteArray? = tree.read(name)?.let(edit)
+    }
 
     /** Counts what is read against the budget and holds nested zips' copies. */
     internal class Reader(private val budget: Long, private val temp: File) : AutoCloseable {
@@ -785,9 +797,9 @@ object ForeignTheme {
                       temp: File, darks: Map<String, Source> = emptyMap(), made: Map<String, ByteArray> = emptyMap(),
                       calendarText: LibraryZip.CalendarText? = null) {
         withModule(out, d, temp, calendarText) { z ->
-            for ((stem, src) in icons) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem.png", it) }
-            for ((name, src) in fallback) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$name.png", it) }
-            for ((stem, src) in darks) src.tree.read(src.name)?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem/${HwtTheme.DARK}.png", it) }
+            for ((stem, src) in icons) src.read()?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem.png", it) }
+            for ((name, src) in fallback) src.read()?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$name.png", it) }
+            for ((stem, src) in darks) src.read()?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem/${HwtTheme.DARK}.png", it) }
             for ((name, bytes) in made) put(z, name, bytes)
         }
     }

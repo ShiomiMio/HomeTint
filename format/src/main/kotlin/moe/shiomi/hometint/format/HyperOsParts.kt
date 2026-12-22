@@ -203,6 +203,9 @@ internal object HyperOsParts {
                           private val x: Double = 0.0, private val y: Double = 0.0, private val alignX: Double = 0.0, private val alignY: Double = 0.0) {
         /** Where day picture [width] × [height] has its top left corner. */
         fun dayLeft(width: Int, height: Int): Pair<Double, Double> = (x - alignX * width) to (y - alignY * height)
+
+        /** It on a canvas that starts at ([dx], [dy]) of this one. */
+        fun from(dx: Double, dy: Double) = Placed(src, left - dx, top - dy, role, days, x - dx, y - dy, alignX, alignY)
     }
 
     /**
@@ -215,7 +218,14 @@ internal object HyperOsParts {
                         val angles: Map<Role, Double>, val weekday: Int?, val date: Int?) {
         val isClock: Boolean get() = parts.any { it.role == Role.HOUR } && parts.any { it.role == Role.MINUTE }
         val isCalendar: Boolean get() = !isClock
+
+        /** It cut to its middle, [w] × [h]. */
+        fun middle(w: Int, h: Int) =
+            Live(w, h, parts.map { it.from((width - w) / 2.0, (height - h) / 2.0) }, hour, minute, second, angles, weekday, date)
     }
+
+    /** The side of what shows of a layered live icon [side] px a side: an adaptive icon's layers, whose middle two thirds show. */
+    internal fun shownSide(side: Int): Int = Math.round(side * 2 / 3.0).toInt()
 
     /** The three forms of live icons in a theme's tree and the folder each keeps an app's in. */
     internal enum class Form(val folder: String) {
@@ -224,8 +234,8 @@ internal object HyperOsParts {
 
     /**
      * The live icon of [name] in [form] under [prefix] ("" or "nightmode/") of a theme's dynamic icons, as HyperOS draws
-     * it: in the layered form, each layer of config.xml in order (one shown only as a still picture: its
-     * quiet/quietImage.png; else what its fancy/manifest.xml draws); in the others, what its one manifest draws.
+     * it: in the layered form, the middle ([shownSide]) of each layer of config.xml in order (one shown only as a still
+     * picture: its quiet/quietImage.png; else what its fancy/manifest.xml draws); in the others, what its one manifest draws.
      * [read] gives a file of the tree (null when missing), [size] a picture's width and height. A clock (an hour and a
      * minute hand, each at most once) or a calendar (the picture or the text of the day, once, and no hands); null for
      * anything else or anything drawn otherwise than [manifest] reads.
@@ -299,7 +309,8 @@ internal object HyperOsParts {
             h.takeIf { abs(h * 30 - a) < 1.0 }?.let { Math.floorMod(it, 12) }
         } ?: if (clock) return null else 0
         val shownAngles = angles.mapValues { (_, a) -> Math.floorMod(Math.round(-a.first * 1000), 360_000L) / 1000.0 }
-        return Live(width, height, parts, hour, minute, second, shownAngles, weekday, date)
+        val whole = Live(width, height, parts, hour, minute, second, shownAngles, weekday, date)
+        return if (form == Form.LAYERED) whole.middle(shownSide(width), shownSide(height)) else whole
     }
 
     /** What one manifest draws: its canvas, its pictures, its hands' turns at 12:00:00 (and an hour hand's per minute). */

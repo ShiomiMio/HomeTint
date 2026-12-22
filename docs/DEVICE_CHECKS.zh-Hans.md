@@ -52,5 +52,5 @@ adb shell su -c "grep -h 'moe.shiomi.hometint' /data/adb/lspd/log/modules_*.log 
 2. 设置 › 在系统界面使用彩色图标：说明行没有提示问题；`/data/system/theme/icons` 中有 `META-INF/hometint.properties` 和 `res/drawable-xxhdpi/<包名>.png`；桌面和设置显示这些图标。
 3. 等过主题校验（开机 30 分钟后，之后每 8 小时）：图标保持不变。
 4. 更换壁纸：图标在一分钟内跟着变化。切换深色模式：图标立即变化（图标文件中的 `nightmode/res/drawable-xxhdpi/`）。
-5. 使用带时钟或日历的图标库：图标随时间走动（图标文件中的 `layer_animating_icons/<包名>/`）；HomeTint 没有接管的应用保留主题的动态图标。
+5. 使用带时钟或日历的图标库或桌面图标包：图标随时间走动（图标文件中的 `layer_animating_icons/<包名>/`）；HomeTint 没有接管的应用保留主题的动态图标。
 6. 关闭开关：恢复原来的图标，`/data/system/theme/.runtime/hometint` 被删除。

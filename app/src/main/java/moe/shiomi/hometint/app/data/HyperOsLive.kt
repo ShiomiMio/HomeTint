@@ -10,6 +10,10 @@ package moe.shiomi.hometint.app.data
  * first is always written as well, HyperOsIcons.merge), "fancy_icons/<name>/manifest.xml" and "animating_icons/<name>/fancy/manifest.xml", get one MAML icon
  * of all the layers.
  *
+ * The layers are an adaptive icon's (Xiaomi's engine makes one of them, MamlAdaptiveIconDrawable): what shows is their
+ * middle two thirds, cut to the system's icon shape. So the layered form gets every picture made smaller, with an empty
+ * border ([entries]'s fit); the older forms show the pictures whole.
+ *
  * The launcher reads these from the theme's icons before the theme's dynamicicons, so one written for an app also stands
  * in for the theme's own live icon of that app ([Still]: HomeTint's picture as it is).
  */
@@ -17,6 +21,9 @@ internal object HyperOsLive {
     /** The pictures' side in px, as the built-in theme's (for a 1080 px wide screen; the launcher scales them). */
     const val SIZE = 351
     private const val SCREEN = 1080
+
+    /** The side of what shows of a layer. */
+    const val SHOWN = SIZE * 2 / 3
 
     /** The forms a theme's live icon of an app can take: the folder each is in. */
     enum class Form(val folder: String) {
@@ -56,27 +63,30 @@ internal object HyperOsLive {
         class Still(override val still: ByteArray) : Live()
     }
 
-    /** The theme entries of [live] for the app named [name] in [form] (paths from the top of the icons). */
-    fun entries(name: String, live: Live, form: Form): Map<String, ByteArray> {
+    /**
+     * The theme entries of [live] for the app named [name] in [form] (paths from the top of the icons). [fit] makes a
+     * picture of the whole icon one of the canvas, [SIZE] a side: with true a layer's, [SHOWN] a side in its middle.
+     */
+    fun entries(name: String, live: Live, form: Form, fit: (ByteArray, Boolean) -> ByteArray): Map<String, ByteArray> {
         val out = LinkedHashMap<String, ByteArray>()
         val dir = form.folder + name + "/"
         when (form) {
             Form.LAYERED -> {
-                val layers = layers(live)
+                val layers = layers(live, layered = true)
                 out[dir + "config.xml"] = config(layers.map { it.onlyFancy }).toByteArray()
                 layers.forEachIndexed { i, l ->
                     out["$dir$i/fancy/manifest.xml"] = l.manifest.toByteArray()
-                    for ((file, bytes) in l.files) out["$dir$i/fancy/$file"] = bytes
-                    out["$dir$i/quiet/quietImage.png"] = l.still
+                    for ((file, bytes) in l.files) out["$dir$i/fancy/$file"] = fit(bytes, true)
+                    out["$dir$i/quiet/quietImage.png"] = fit(l.still, true)
                 }
-                out[dir + "quiet/quietImage.png"] = live.still
+                out[dir + "quiet/quietImage.png"] = fit(live.still, true)
             }
             Form.FANCY, Form.ANIMATING -> {
                 val sub = if (form == Form.ANIMATING) "fancy/" else ""
-                val layers = layers(live)
+                val layers = layers(live, layered = false)
                 out["$dir${sub}manifest.xml"] = manifest(layers.flatMap { it.images }, layers.firstNotNullOfOrNull { it.updater }).toByteArray()
-                for (l in layers) for ((file, bytes) in l.files) out["$dir$sub$file"] = bytes
-                if (form == Form.ANIMATING) out[dir + "quiet/quietImage.png"] = live.still
+                for (l in layers) for ((file, bytes) in l.files) out["$dir$sub$file"] = fit(bytes, false)
+                if (form == Form.ANIMATING) out[dir + "quiet/quietImage.png"] = fit(live.still, false)
             }
         }
         return out
@@ -107,14 +117,19 @@ internal object HyperOsLive {
     private fun image(src: String, extra: String = "") =
         "<Image x=\"$CENTRE\" y=\"$CENTRE\" align=\"center\" alignV=\"center\" src=\"$src\"$extra />"
 
-    /** The date's text on a [Live.TextCalendar], centred 18 px below the middle (where the built-in theme's day pictures are). */
-    const val DATE_SIZE = 150
-    const val DATE_Y = SIZE / 2f + 18
-
-    /** The weekday's text, as the built-in theme's calendar writes it (narrowed to 190 px when wider). */
-    const val WEEKDAY_SIZE = 44
-    const val WEEKDAY_Y = SIZE / 2f - 72
-    const val WEEKDAY_WIDTH = 190
+    /**
+     * The texts of a [Live.TextCalendar] whose whole icon is [side] px: the date where the built-in theme's day pictures
+     * are, and the weekday as its calendar writes it (narrowed to [weekdayWidth] when wider). The built-in theme's are
+     * 150 px, 18 below the middle, and 44 px, 72 above it, at most 190 wide, of the [SHOWN] px that show.
+     */
+    class Texts(val side: Float) {
+        private val k = side / SHOWN
+        val dateSize = 150 * k
+        val dateDown = 18 * k
+        val weekdaySize = 44 * k
+        val weekdayUp = 72 * k
+        val weekdayWidth = 190 * k
+    }
 
     /** The colours of the built-in theme's weekday, and of a date a library gives no colour. */
     const val WEEKDAY_COLOR = 0xFF3482FF.toInt()
@@ -123,22 +138,22 @@ internal object HyperOsLive {
     private fun color(argb: Int): String =
         if (argb ushr 24 == 0xFF) "#%06X".format(java.util.Locale.ROOT, argb and 0xFFFFFF) else "#%08X".format(java.util.Locale.ROOT, argb)
 
-    private fun layers(live: Live): List<Layer> = when (live) {
+    private fun layers(live: Live, layered: Boolean): List<Layer> = when (live) {
         is Live.Still -> listOf(Layer(listOf(image("bg.png")), mapOf("bg.png" to live.still), live.still, onlyFancy = false, updater = null))
-        is Live.TextCalendar -> listOf(
+        is Live.TextCalendar -> Texts(if (layered) SHOWN.toFloat() else SIZE.toFloat()).run { listOf(
             Layer(listOf(image("bg.png")), mapOf("bg.png" to live.background), live.background, onlyFancy = false, updater = null),
             Layer(
-                listOf("<Text x=\"$CENTRE\" y=\"$CENTRE + 18\" align=\"center\" alignV=\"center\" size=\"$DATE_SIZE\" " +
+                listOf("<Text x=\"$CENTRE\" y=\"$CENTRE + ${num(dateDown)}\" align=\"center\" alignV=\"center\" size=\"${num(dateSize)}\" " +
                     "fontFamily=\"mipro-semibold\" color=\"${color(live.date)}\" textExp=\"formatDate('d',#time_sys)\" />"),
                 emptyMap(), live.still, onlyFancy = true, updater = "DateTime.Day",
             ),
             Layer(
                 listOf("<Text name=\"weekSize\" pivotX=\"#weekSize.text_width/2\" pivotY=\"#weekSize.text_height/2\" " +
-                    "scale=\"min(1,$WEEKDAY_WIDTH/#weekSize.text_width)\" x=\"$CENTRE\" y=\"$CENTRE - 72\" align=\"center\" alignV=\"center\" " +
-                    "size=\"$WEEKDAY_SIZE\" fontFamily=\"mipro-semibold\" color=\"${color(live.weekday)}\" textExp=\"formatDate('E',#time_sys)\" />"),
+                    "scale=\"min(1,${num(weekdayWidth)}/#weekSize.text_width)\" x=\"$CENTRE\" y=\"$CENTRE - ${num(weekdayUp)}\" align=\"center\" alignV=\"center\" " +
+                    "size=\"${num(weekdaySize)}\" fontFamily=\"mipro-semibold\" color=\"${color(live.weekday)}\" textExp=\"formatDate('E',#time_sys)\" />"),
                 emptyMap(), live.still, onlyFancy = true, updater = "DateTime.Day",
             ),
-        )
+        ) }
         is Live.Calendar -> listOf(
             Layer(
                 listOf(image("num.png", " srcid=\"#date\"")),
@@ -150,9 +165,10 @@ internal object HyperOsLive {
             Layer(listOf(image("bg.png")), mapOf("bg.png" to live.face), live.face, onlyFancy = false, updater = null),
             Layer(
                 live.hands.mapIndexed { i, h ->
+                    fun pivot(p: Float) = num(if (layered) (SIZE - SHOWN) / 2f + p * SHOWN / SIZE else p)
                     // (The picture shows the hand at [shown] degrees; it turns by the time's angle less that.)
                     val angle = if (h.minute) "#minute * 6" else "#hour12 * 30 + #minute / 2"
-                    "<Image x=\"0\" y=\"0\" pivotX=\"${num(h.pivotX)}\" pivotY=\"${num(h.pivotY)}\" " +
+                    "<Image x=\"0\" y=\"0\" pivotX=\"${pivot(h.pivotX)}\" pivotY=\"${pivot(h.pivotY)}\" " +
                         "rotation=\"$angle - ${num(h.shown)}\" src=\"hand$i.png\" />"
                 },
                 live.hands.withIndex().associate { (i, h) -> "hand$i.png" to h.picture },

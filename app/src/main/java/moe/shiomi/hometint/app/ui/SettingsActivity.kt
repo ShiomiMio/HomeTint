@@ -317,12 +317,15 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
     // An icon pack drawn by HomeTint on a launcher that reads none (the module's PackLayer), with every feature of the
     // format: the installed packs, HomeTint's own too. (One UI Home: hooked for icon packs alone, PackLaunchers.)
     val packRow = Edition.MODULE && remember {
-        moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS || moe.shiomi.hometint.app.Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER
+        moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS ||
+            moe.shiomi.hometint.app.Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER
     }
+    // (HyperOS' own launcher: the pack is drawn into the theme, HyperOsPack, so it is offered while those icons are on.)
+    val themePack = Edition.MODULE && hyperOs && !packRow && c.systemIcons
     // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.decorate).
     val fillRow = Edition.MODULE && remember { moe.shiomi.hometint.app.Launchers.current(ctx) in Keys.NO_ICON_PACKS }
-    val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow) {
-        if (packRow) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
+    val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow || themePack) {
+        if (packRow || themePack) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
     }
     Page(title = stringResource(R.string.settings), onBack = nav.back, snackbar = snackbar) {
         // A restore takes a while with many libraries (every image is decoded again): its progress first, as the
@@ -351,6 +354,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
             if (packRow) add("pack")
             if (fillRow) add("fill")
             if ((oplus || hyperOs) && Edition.MODULE) add("system")
+            if (themePack) add("pack")
             add("kind")
         }
         if (iconRows.isNotEmpty()) group(iconsHeader, iconRows.size, key = { iconRows[it] }, id = "scope") { i, shapes ->

@@ -173,7 +173,8 @@ object IconPacks {
      * An icon pack in APK file [file], read as it is without installing it: nothing of it runs, only its resources are
      * read ([res]); [meta] as for an installed pack, its name the package when it has no label.
      */
-    class Archive(val pkg: String, val meta: Meta, val res: Resources, val file: File, val icon: Int = 0) {
+    class Archive(val pkg: String, val meta: Meta, val res: Resources, val file: File, internal val app: ApplicationInfo) {
+        val icon get() = app.icon
         val name get() = meta.name.ifEmpty { pkg }
         val version get() = meta.version
         val author get() = meta.author
@@ -218,7 +219,7 @@ object IconPacks {
         ai.publicSourceDir = apk.path
         val res = pm.getResourcesForApplication(ai)
         if (!Safe.isPackage(pi.packageName)) return@runCatching null
-        Archive(pi.packageName, metaOf(pm, pi, ai, res), res, apk, ai.icon)
+        Archive(pi.packageName, metaOf(pm, pi, ai, res), res, apk, ai)
     }.getOrNull()
 
     // ---- packs opened from APK files -------------------------------------------------------------------------------
@@ -397,8 +398,12 @@ object IconPacks {
     /**
      * A pack's icon map: its [items], its [fallback] for apps it has no icon for (null when it has none), and its
      * [calendars] (each an item whose "drawable" is the prefix of its 31 day drawables, launchers adding the day).
+     * [scale] is the one it gives those apps, with or without a [fallback].
      */
-    class Contents(val items: List<Item>, val fallback: Fallback?, val calendars: List<Item> = emptyList(), val clocks: List<ClockTag> = emptyList())
+    class Contents(
+        val items: List<Item>, val fallback: Fallback?, val calendars: List<Item> = emptyList(), val clocks: List<ClockTag> = emptyList(),
+        val scale: Float = 1f,
+    )
 
     /**
      * The icons pack [pkg] offers to pick by hand (its drawable.xml, in res/xml or assets, as icon-pack dashboards write
@@ -523,7 +528,7 @@ object IconPacks {
             }
         } catch (_: Enough) {
         }
-        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result(), calendars, clocks)
+        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result(), calendars, clocks, fallback.scale)
     }
 
     /**
@@ -537,7 +542,8 @@ object IconPacks {
             private val backs = ArrayList<String>()
             private var mask: String? = null
             private var upon: String? = null
-            private var scale = 1f
+            var scale = 1f
+                private set
 
             fun tag(name: String, attrs: List<Pair<String, String>>) {
                 // (Several back plates: img1, img2…; one mask and one picture on top: the first named counts.)
@@ -701,36 +707,31 @@ object IconPacks {
     /** Drawable [name] of pack [pkg] whose resources are [res] (installed or an [Archive]). */
     @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
     fun drawable(res: Resources, pkg: String, name: String): Drawable? = runCatching {
-        val id = res.getIdentifier(name, "drawable", pkg)
+        val id = idOf(res, pkg, name)
         if (id == 0 || !fits(res, id)) null else res.getDrawable(id, null)
     }.getOrNull()
+
+    /** Drawable [name]'s resource id in pack [pkg] (a drawable, else a mipmap, as launchers look it up); 0 when missing. */
+    @SuppressLint("DiscouragedApi")
+    private fun idOf(res: Resources, pkg: String, name: String): Int =
+        res.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: res.getIdentifier(name, "mipmap", pkg)
 
     /** A library's colour pictures are at most this a side (Libraries.normalizeColor); pack drawables are taken up to it. */
     const val PICTURE_MAX = 512
 
     /**
-     * [res] as a phone of the highest density sees it, in light mode or with [night] in dark mode: each drawable from
-     * the densest file the pack has for it (whatever mode this phone is in).
+     * Pack [pkg]'s resources as a phone of the highest density sees them, in light mode or with [night] in dark mode: each
+     * drawable from the densest file the pack has for it (whatever mode this phone is in). Asked of the system for that
+     * configuration: a Resources made on another's assets changes the configuration of both, so that the light pictures
+     * became the dark ones once a dark one was asked for.
      */
-    private val dense = java.util.WeakHashMap<Resources, Resources>()
-    private val denseNight = java.util.WeakHashMap<Resources, Resources>()
-
-    @Suppress("DEPRECATION")
-    private fun denseOf(res: Resources, night: Boolean = false): Resources = synchronized(dense) {
-        (if (night) denseNight else dense).getOrPut(res) {
-            val metrics = android.util.DisplayMetrics().apply {
-                setTo(res.displayMetrics)
-                densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH
-                density = densityDpi / 160f
-                scaledDensity = density
-            }
-            val config = android.content.res.Configuration(res.configuration).apply {
-                densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH
-                val mode = if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
-                uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
-            }
-            Resources(res.assets, metrics, config)
+    private fun dense(ctx: Context, pkg: String, night: Boolean = false): Resources {
+        val config = android.content.res.Configuration().apply {
+            densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH
+            uiMode = if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
         }
+        val pm = ctx.packageManager
+        return pm.getResourcesForApplication(opened[pkg]?.app ?: pm.getApplicationInfo(pkg, 0), config)
     }
 
     /**
@@ -740,9 +741,9 @@ object IconPacks {
      * (a vector) at [PICTURE_MAX]. Null when it can't be read or is past the size limits.
      */
     @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
-    fun picture(res: Resources, pkg: String, name: String, night: Boolean = false): Bitmap? = runCatching {
-        val r = denseOf(res, night)
-        val id = r.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
+    fun picture(ctx: Context, pkg: String, name: String, night: Boolean = false): Bitmap? = runCatching {
+        val r = dense(ctx, pkg, night)
+        val id = idOf(r, pkg, name).takeIf { it != 0 } ?: return@runCatching null
         if (!fits(r, id)) return@runCatching null
         val v = TypedValue()
         r.getValue(id, v, true)
@@ -802,8 +803,6 @@ object IconPacks {
         }
     }
 
-    fun picture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching { picture(resources(ctx, pkg), pkg, name) }.getOrNull()
-
     /**
      * Drawable [name] of pack [pkg] as a picture in dark mode ([picture]'s way), where the pack may draw it otherwise
      * there: another file for it (a "-night" resource), or a drawable in XML (colours of its own for dark mode), which
@@ -812,14 +811,13 @@ object IconPacks {
      */
     @SuppressLint("DiscouragedApi")
     fun nightPicture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching {
-        val res = resources(ctx, pkg)
-        val day = denseOf(res)
-        val night = denseOf(res, night = true)
-        val id = day.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
+        val day = dense(ctx, pkg)
+        val night = dense(ctx, pkg, night = true)
+        val id = idOf(day, pkg, name).takeIf { it != 0 } ?: return@runCatching null
         fun path(r: Resources) = TypedValue().also { r.getValue(id, it, true) }.string?.toString()
         val dayPath = path(day)
         if (dayPath == path(night) && (dayPath == null || !dayPath.endsWith(".xml", ignoreCase = true))) return@runCatching null
-        picture(res, pkg, name, night = true)
+        picture(ctx, pkg, name, night = true)
     }.getOrNull()
 
     /**
@@ -828,8 +826,8 @@ object IconPacks {
      */
     @SuppressLint("DiscouragedApi")
     fun file(ctx: Context, pkg: String, name: String): ByteArray? = runCatching {
-        val r = denseOf(resources(ctx, pkg))
-        val id = r.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: return@runCatching null
+        val r = dense(ctx, pkg)
+        val id = idOf(r, pkg, name).takeIf { it != 0 } ?: return@runCatching null
         val v = TypedValue()
         r.getValue(id, v, true)
         val path = v.string?.toString() ?: return@runCatching null
@@ -840,7 +838,7 @@ object IconPacks {
     /** The pack's own icon (its app icon), installed or in a file. */
     @SuppressLint("UseCompatLoadingForDrawables")
     fun appIcon(ctx: Context, pkg: String): Drawable? = runCatching {
-        opened[pkg]?.let { a -> if (a.icon != 0) denseOf(a.res).getDrawable(a.icon, null) else null } ?: ctx.packageManager.getApplicationIcon(pkg)
+        opened[pkg]?.let { a -> if (a.icon != 0) dense(ctx, pkg).getDrawable(a.icon, null) else null } ?: ctx.packageManager.getApplicationIcon(pkg)
     }.getOrNull()
 
     /** What HomeTint writes into a pack it makes of one library (IconPackBuild): the library as it is, for an exact copy back. */
@@ -853,11 +851,11 @@ object IconPacks {
         resources(ctx, pkg).assets.open(HOMETINT_ASSET).use { Libraries.readLimited(it, MAX_ASSET_BYTES) }?.let { org.json.JSONObject(String(it, Charsets.UTF_8)) }
     }.getOrNull()
 
-    /** Drawable [name] of pack [pkg] as the densest file the pack has gives it (for layers to be read from it). */
-    @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
-    fun denseDrawable(ctx: Context, pkg: String, name: String): Drawable? = runCatching {
-        val r = denseOf(resources(ctx, pkg))
-        val id = r.getIdentifier(name, "drawable", pkg)
+    /** Drawable [name] of pack [pkg] as the densest file the pack has gives it (for layers to be read from it), in light mode or with [night] dark. */
+    @SuppressLint("UseCompatLoadingForDrawables")
+    fun denseDrawable(ctx: Context, pkg: String, name: String, night: Boolean = false): Drawable? = runCatching {
+        val r = dense(ctx, pkg, night)
+        val id = idOf(r, pkg, name)
         if (id == 0 || !fits(r, id)) null else r.getDrawable(id, null)
     }.getOrNull()
 
