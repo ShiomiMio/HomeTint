@@ -60,7 +60,8 @@ final class PackSource {
     final String pkg;
     /** Package and version, for the icon state the launcher stores with each icon (a pack update rebuilds them). */
     final String stamp;
-    final Resources res;
+    /** The pack's resources in the launcher's configuration (configurationChanged). */
+    private volatile Resources res;
     private final Map<String, String> items;
     private final Map<String, String> calendars;
     final Map<String, Clock> clocks;
@@ -118,6 +119,22 @@ final class PackSource {
     static void clearCache() {
         cache.clear();
         keywordApps.clear();
+    }
+
+    /**
+     * The launcher's configuration changed (dark mode): the packs' pictures come from resources read again in it. (From
+     * Android 16 QPR2 on, those a launcher already holds for another app keep the configuration they were made with.)
+     */
+    static void configurationChanged(Context ctx) {
+        for (Cached c : cache.values()) {
+            PackSource s = c.source;
+            if (s == NONE) continue;
+            try {
+                s.res = ctx.getPackageManager().getResourcesForApplication(s.pkg);
+            } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+                ModuleMain.log("icon pack " + s.pkg + ": resources not read again: " + e);
+            }
+        }
     }
 
     /** Pack [pkg] read in [order]; null when it isn't installed or has no icon map. */

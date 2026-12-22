@@ -48,7 +48,7 @@ final class Ref {
                     f.setAccessible(true);
                     v = f;
                     break;
-                } catch (NoSuchFieldException ignored) {
+                } catch (NoSuchFieldException | LinkageError ignored) {
                 }
             }
             byName.put(name, v);
@@ -119,12 +119,24 @@ final class Ref {
                     m.setAccessible(true);
                     v = m;
                     break;
-                } catch (NoSuchMethodException ignored) {
+                } catch (NoSuchMethodException | LinkageError ignored) {
                 }
             }
             byKey.put(key, v);
         }
         return v == NONE ? null : (Method) v;
+    }
+
+    /**
+     * The methods [cls] declares; none when it is null or can't be listed (one of them names a class this launcher
+     * doesn't have), so a search for an optional one finds nothing instead of throwing.
+     */
+    static Method[] methods(Class<?> cls) {
+        try {
+            return cls == null ? new Method[0] : cls.getDeclaredMethods();
+        } catch (LinkageError | RuntimeException e) {
+            return new Method[0];
+        }
     }
 
     /** Declared on exactly this class (no superclasses), for hook targets. */
@@ -141,7 +153,7 @@ final class Ref {
     /** The declared method called name whose first parameter is first (any further parameters), or null. */
     static Method firstParam(Class<?> cls, String name, Class<?> first) {
         if (cls == null || first == null) return null;
-        for (Method m : cls.getDeclaredMethods()) {
+        for (Method m : methods(cls)) {
             Class<?>[] p = m.getParameterTypes();
             if (m.getName().equals(name) && p.length > 0 && p[0] == first) return m;
         }

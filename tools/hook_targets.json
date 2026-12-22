@@ -441,6 +441,10 @@
       "id": "IconCacheExtImplV2.loadFancyIcon", "launchers": ["coloros"], "kind": "hook", "pick": "each", "source": "Hooks.install (icon pack live icons)",
       "note": "ColorOS' own live calendar and clock, left out where the icon pack has the app's; without it both show",
       "candidates": [
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIcon", "params": ["java.lang.String", "int", "int"]},
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForRecent", "params": ["java.lang.String", "int", "int"]},
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForTaskBar", "params": ["java.lang.String", "int", "int"]},
+        {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForTaskBarFolderIcon", "params": ["java.lang.String", "int", "int"]},
         {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIcon", "params": ["int", "int", "java.lang.String"]},
         {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForRecent", "params": ["int", "int", "java.lang.String"]},
         {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForTaskBar", "params": ["int", "int", "java.lang.String"]},
@@ -569,6 +573,28 @@
       ]
     },
     {
+      "id": "ClockBitmapInfo.mFlattenedBackground", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.clearFlatBack",
+      "note": "Android 13 to 16; without it a clock with a clear background shows black around its dial",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "mFlattenedBackground"}]
+    },
+    {
+      "id": "ClockBitmapInfo.boundsOffset", "launchers": ["pixel"], "kind": "field", "type": "float", "source": "Launcher3Hooks.clearFlatBack",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", "name": "boundsOffset"}]
+    },
+    {
+      "id": "IconOptions.mGenerationMode", "launchers": ["pixel"], "kind": "field", "type": "int", "write": true, "source": "Launcher3Hooks.hookWrapped",
+      "note": "Android 15 and 16, which have no wrapNonAdaptiveIcon: a pack picture without the icon shape's shadow behind it",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "mGenerationMode"}]
+    },
+    {
+      "id": "BaseIconFactory.wrapToAdaptiveIcon", "launchers": ["pixel"], "kind": "hook", "pick": "each", "source": "Launcher3Hooks.hookWrapped",
+      "note": "Android 15 and 16: the launcher's own wrapping (opening an app, dragging its icon); every one with a Drawable first is hooked",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "wrapToAdaptiveIcon", "params": ["android.graphics.drawable.Drawable"]},
+        {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "wrapToAdaptiveIcon", "params": ["android.graphics.drawable.Drawable", "android.graphics.RectF"]}
+      ]
+    },
+    {
       "id": "IconOptions.drawFullBleed", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookNoWrap",
       "note": "Android 16 and later; earlier versions draw no icon full bleed",
       "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "drawFullBleed"}]
@@ -601,17 +627,33 @@
       "candidates": [{"class": "com.sec.android.app.launcher.LauncherApplication", "name": "generatedComponent", "params": []}]
     },
     {
-      "id": "IconManager.getInstance", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.refresh",
-      "note": "with updateIconDrawable, how a change redraws the apps the pack adds icons for; without them after the launcher restarts",
-      "candidates": [{"class": "com.bbk.launcher2.data.iconcache.IconManager", "name": "getInstance", "params": []}]
+      "id": "IconManager.getInstance", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.redraw",
+      "note": "with updateIconDrawable, the fallback for LauncherApps' callbacks: a changed icon shows once the launcher draws it again",
+      "candidates": [
+        {"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getInstance", "params": []},
+        {"class": "com.bbk.launcher2.data.iconcache.IconManager", "name": "getInstance", "params": []}
+      ]
     },
     {
-      "id": "IconManager.updateIconDrawable", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.refresh",
-      "candidates": [{"class": "com.bbk.launcher2.data.iconcache.IconManager", "name": "updateIconDrawable", "params": ["android.content.pm.LauncherActivityInfo"]}]
+      "id": "IconManager.updateIconDrawable", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.redraw",
+      "candidates": [
+        {"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "updateIconDrawable", "params": ["android.content.pm.LauncherActivityInfo"]},
+        {"class": "com.bbk.launcher2.data.iconcache.IconManager", "name": "updateIconDrawable", "params": ["android.content.pm.LauncherActivityInfo"]}
+      ]
     },
     {
       "id": "LauncherActivityInfo.getIcon", "launchers": ["vivo"], "framework": true, "kind": "hook",
       "what": "LauncherActivityInfo.getIcon(int) (PackLaunchers, vivo)"
+    },
+    {
+      "id": "LauncherApps callbacks", "launchers": ["vivo"], "framework": true, "kind": "call", "source": "PackLaunchers.redraw",
+      "names": ["mCallbacks", "postOnPackageChanged"],
+      "what": "LauncherApps.mCallbacks and CallbackMessageHandler.postOnPackageChanged(String, UserHandle) (PackLaunchers.redraw: a changed icon drawn again)"
+    },
+    {
+      "id": "ThirdPartyIconPackHelper.isIconHit", "launchers": ["vivo"], "framework": true, "kind": "hook", "source": "PackLaunchers.hookHit",
+      "names": ["com.vivo.content.iconsplit.ThirdPartyIconPackHelper", "isIconHit"],
+      "what": "com.vivo.content.iconsplit.ThirdPartyIconPackHelper.isIconHit(String, String) (PackLaunchers.hookHit: icons added to the pack not on its back plate)"
     },
     {
       "id": "AdaptiveIconDrawable.getMonochrome", "launchers": ["pixel"], "framework": true, "kind": "hook",

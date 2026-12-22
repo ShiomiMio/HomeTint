@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- LSPosed edition, icon packs on Pixel Launcher and AOSP Launcher3: on Android 15 and 16 pack pictures are now shown as the
+  pack draws them too, not shrunk onto the launcher's white plate. From Android 16 QPR2 on, a pack's dark pictures
+  (`-night` resources) follow dark mode without restarting the launcher. On Android 13 to 16 the corners behind a
+  clock with a clear background are no longer black.
+- LSPosed edition: a pack that is updated or removed while the launcher runs applies at once, and an icon the pack
+  gives by role moves when another default app is chosen.
+- One UI Home: a chosen, changed or removed icon pack now shows at once; before, the icons One UI Home had stored
+  stayed, even after a restart. The icons are drawn again at the launcher's start only when something changed. A work
+  profile's or cloned app's icon on the pack's plate has one badge, not two. Not yet tested on a Samsung phone.
+- vivo's launcher: changed colour icons, today's calendars and role icons now show on the home screen, in the dock and
+  in the app list; before, nothing was drawn again. Icons HomeTint adds to a pack are no longer put on the pack's back
+  plate. Not yet tested on a vivo phone.
+- One UI Home and vivo's launcher: colour icons from libraries that are cut to the icon shape take the system's shape.
+- ColorOS / OxygenOS: the launcher no longer draws every icon again at each start, and an app whose colour icon is set
+  to System icon keeps the launcher's own live clock or calendar. Not yet tested on a ColorOS phone.
+- LSPosed edition: on a launcher version that lacks something HomeTint uses, only the feature that needs it stays off.
+
 ## 1.1.0-beta.3 (2026-12-22)
 
 - HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons,

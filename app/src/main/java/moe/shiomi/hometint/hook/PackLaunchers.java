@@ -6,17 +6,37 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.UserHandle;
 import io.github.libxposed.api.XposedInterface;
 import moe.shiomi.hometint.core.Keys;
+import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Icon packs on launchers HomeTint draws no Monet icons on (Keys.PACK_LAUNCHERS), through the icons they ask the
@@ -28,8 +48,8 @@ import java.util.WeakHashMap;
  *       asks for an app's icon (LauncherActivityInfoWrapper.semGetBadgedIconForIconTray); a change reloads its icons
  *       (IconSource.reload, as it does when dark mode changes).</li>
  *   <li>vivo's launcher (its framework applies the pack chosen in its settings, without calendars and role icons):
- *       those added where it asks for an app's icon (LauncherActivityInfo.getIcon); a change redraws the apps they
- *       are for (IconManager.updateIconDrawable).</li>
+ *       those added where it asks for an app's icon (LauncherActivityInfo.getIcon); a change draws the apps they
+ *       are for again, as after an update of the app (LauncherApps.Callback.onPackageChanged).</li>
  * </ul>
  */
 final class PackLaunchers {
@@ -41,6 +61,8 @@ final class PackLaunchers {
     private static final Set<Drawable> made = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     /** Time after the launcher starts before its icons are drawn again (its cached ones may be from another pack). */
     private static final long START_REFRESH_MS = 5000;
+    /** Time from that until vivo's launcher is told again: by then it has loaded its home screen and apps. */
+    private static final long SECOND_REFRESH_MS = 25000;
 
     static boolean active() {
         return active;
@@ -66,6 +88,7 @@ final class PackLaunchers {
             if (lookup == null) throw new IllegalStateException("framework has no LauncherActivityInfo.getIcon");
         }
         final boolean full = samsung();
+        if (!full) hookHit(x, cl);
         x.hook(lookup).intercept(chain -> {
             Object r = chain.proceed();
             Object arg = full ? chain.getArg(0) : chain.getThisObject();
@@ -73,7 +96,12 @@ final class PackLaunchers {
             LauncherActivityInfo lai = (LauncherActivityInfo) arg;
             try {
                 Drawable d = icon(lai, (Drawable) r, full);
-                if (d == null) return r;
+                String component = lai.getComponentName().flattenToString();
+                if (d == null) {
+                    supplied.remove(component);
+                    return r;
+                }
+                supplied.add(component);
                 made.add(d);
                 return d;
             } catch (Throwable t) {
@@ -85,21 +113,69 @@ final class PackLaunchers {
         new Handler(Looper.getMainLooper()).postDelayed(PackLaunchers::startRefresh, START_REFRESH_MS);
     }
 
+    /** The components whose icon came from here last (vivo: hookHit). */
+    private static final Set<String> supplied = ConcurrentHashMap.newKeySet();
+
+    /**
+     * vivo's framework puts an icon the pack's map doesn't list on the pack's back plate, smaller
+     * (IconRedrawManger.createIconBitmap asks ThirdPartyIconPackHelper.isIconHit, its only caller). One from here stands
+     * for the pack's own: a picture is drawn as it is, another drawable cut to the icon shape.
+     */
+    private static void hookHit(XposedInterface x, ClassLoader cl) {
+        try {
+            Method hit = Ref.declared(Ref.find("com.vivo.content.iconsplit.ThirdPartyIconPackHelper", cl), "isIconHit", String.class, String.class);
+            if (hit == null) {
+                ModuleMain.log("icons added to the pack show on its back plate: no pack helper");
+                return;
+            }
+            x.hook(hit).intercept(chain -> {
+                Object known = chain.proceed();
+                if (Boolean.TRUE.equals(known)) return known;
+                Object pkg = chain.getArg(0);
+                Object cls = chain.getArg(1);
+                return pkg instanceof String && cls instanceof String
+                        && supplied.contains(new ComponentName((String) pkg, (String) cls).flattenToString()) ? Boolean.TRUE : known;
+            });
+        } catch (Throwable t) {
+            ModuleMain.log("icons added to the pack show on its back plate: " + t);
+        }
+    }
+
     /** The pack's icon for [lai] in place of the launcher's [own] ([full]: everything, else what the framework leaves out). */
     private static Drawable icon(LauncherActivityInfo lai, Drawable own, boolean full) {
         Context ctx = context();
         if (ctx == null) return null;
+        // (Dark mode is known from the first icon on.)
+        LiveConfig.ensureWatched();
         PackSource p = PackLayer.active(ctx);
         if (p == null) return null;
         ComponentName cn = lai.getComponentName();
         // A colour icon set in HomeTint shows in the pack's place; the system's own icon ("-") leaves the app's alone.
         LiveConfig.ColorIcon color = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
-        android.graphics.Bitmap picture = color == null ? null
+        Bitmap picture = color == null ? null
                 : color.bitmap(Math.round(64 * ctx.getResources().getDisplayMetrics().density));
-        if (picture != null) return badged(ctx, new android.graphics.drawable.BitmapDrawable(ctx.getResources(), picture), lai.getUser());
+        if (picture != null) return badged(ctx, shown(ctx, picture, color.shaped, full), lai.getUser());
         if (LiveConfig.colorSet(cn.getPackageName(), cn.getClassName())) return null;
-        Drawable d = full ? PackLayer.full(ctx, p, cn, own) : PackLayer.extras(ctx, p, cn);
+        // (A work profile's icon comes with its badge: without it on the pack's plate, which gets one of its own.)
+        Drawable plain = full && !Process.myUserHandle().equals(lai.getUser()) ? lai.getIcon(0) : null;
+        Drawable d = full ? PackLayer.full(ctx, p, cn, plain != null ? plain : own) : PackLayer.extras(ctx, p, cn);
         return d == null ? null : badged(ctx, d, lai.getUser());
+    }
+
+    /** A colour icon's [picture]: as made, or, for one cut to the icon shape ([shaped]), its painted part filling the shape. */
+    private static Drawable shown(Context ctx, Bitmap picture, boolean shaped, boolean full) {
+        if (!shaped) {
+            // (vivo's framework may change the picture it is given, its colour space: a copy of the kept one.)
+            Bitmap own = full ? null : picture.copy(Bitmap.Config.ARGB_8888, false);
+            return new BitmapDrawable(ctx.getResources(), own != null ? own : picture);
+        }
+        Rect c = ColorLayer.contentOf(picture);
+        if (!c.intersect(0, 0, picture.getWidth(), picture.getHeight())) c.set(0, 0, picture.getWidth(), picture.getHeight());
+        Bitmap art = Bitmap.createBitmap(c.width(), c.height(), Bitmap.Config.ARGB_8888);
+        new Canvas(art).drawBitmap(picture, c, new Rect(0, 0, art.getWidth(), art.getHeight()), new Paint(Paint.FILTER_BITMAP_FLAG));
+        // On white, as the other launchers' (Launcher3Hooks.decorate): both cut an adaptive icon to their shape.
+        return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE),
+                new InsetDrawable(new BitmapDrawable(ctx.getResources(), art), Launcher3Hooks.OUTSIDE));
     }
 
     /** [d] for an app of [user]: a work profile's keeps its badge. */
@@ -111,19 +187,36 @@ final class PackLaunchers {
         return StatusReport.application();
     }
 
-    /** At start: the icons the launcher kept from before may be another pack's (it was changed while it was away). */
+    /**
+     * At start: the icons the launcher kept from before may be another pack's or another day's (they changed while it was
+     * away). vivo's drops what it is told while it is still loading, so it is told a second time.
+     */
     private static void startRefresh() {
         Context ctx = context();
         if (ctx != null) LiveConfig.watchDate(ctx);
-        refresh();
+        refresh(samsung());
+        if (!samsung()) new Handler(Looper.getMainLooper()).postDelayed(PackLaunchers::refresh, SECOND_REFRESH_MS);
     }
 
     /** After a config change (or a new day, for a calendar): the launcher draws the pack's icons again. */
     static void refresh() {
+        refresh(true);
+    }
+
+    /** [last]: the icons count as drawn afterwards; else the next refresh asks for the same ones again. */
+    private static synchronized void refresh(boolean last) {
         Context ctx = context();
         ClassLoader cl = classLoader;
         if (ctx == null || cl == null) return;
         try {
+            PackSource p = PackLayer.active(ctx);
+            LauncherApps apps = ctx.getSystemService(LauncherApps.class);
+            if (apps == null) return;
+            Map<UserHandle, List<LauncherActivityInfo>> all = new HashMap<>();
+            for (UserHandle user : apps.getProfiles()) all.put(user, apps.getActivityList(null, user));
+            Map<String, String> now = states(ctx, p, all);
+            Map<String, String> before = drawn();
+            if (now.equals(before)) return;
             if (samsung()) {
                 // Hilt's singleton entry point, as the launcher's own code reaches its sources.
                 Object component = Ref.call(ctx, "generatedComponent");
@@ -136,27 +229,119 @@ final class PackLaunchers {
                 }
                 Object sys = entry.getMethod("getHoneySystemSource").invoke(component);
                 Object source = sys == null ? null : system.getMethod("getIconSource").invoke(sys);
-                if (source != null) icons.getMethod("reload", String.class).invoke(source, "HomeTint icon pack");
-                return;
-            }
-            // vivo: only the apps the pack adds an icon for (their calendar, role icon) or with a colour icon are drawn
-            // again (one whose colour icon was removed shows the pack's after the launcher restarts).
-            Class<?> manager = Ref.find("com.bbk.launcher2.data.iconcache.IconManager", cl);
-            Object m = manager == null ? null : Ref.callStatic(manager, "getInstance");
-            Method update = manager == null ? null : Ref.method(manager, "updateIconDrawable", LauncherActivityInfo.class);
-            PackSource p = PackLayer.active(ctx);
-            if (m == null || update == null) return;
-            LauncherApps apps = ctx.getSystemService(LauncherApps.class);
-            if (apps == null) return;
-            for (LauncherActivityInfo lai : apps.getActivityList(null, Process.myUserHandle())) {
-                ComponentName cn = lai.getComponentName();
-                String pkg = cn.getPackageName();
-                if (LiveConfig.colorSet(pkg, cn.getClassName()) || p != null && (p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null)) {
-                    update.invoke(m, lai);
+                if (source == null) return;
+                // reload means "dark mode may have changed": it does nothing while this is the mode it last loaded in.
+                // Without it, it empties the launcher's icon caches, the stored one too, and loads every icon again.
+                ctx.getSharedPreferences("com.sec.android.app.launcher.prefs.IconCache", Context.MODE_PRIVATE).edit()
+                        .remove("dark_mode_icon_enabled").apply();
+                icons.getMethod("reload", String.class).invoke(source, "HomeTint icon pack");
+            } else {
+                for (Map.Entry<UserHandle, List<LauncherActivityInfo>> e : all.entrySet()) {
+                    List<LauncherActivityInfo> changed = new ArrayList<>();
+                    for (LauncherActivityInfo lai : e.getValue()) {
+                        String pkg = lai.getComponentName().getPackageName();
+                        if (!Objects.equals(now.get(pkg), before.get(pkg))) changed.add(lai);
+                    }
+                    if (!changed.isEmpty()) redraw(apps, cl, e.getKey(), changed);
                 }
             }
+            if (last) keepDrawn(now);
         } catch (Throwable t) {
             ModuleMain.log("icon pack applies after the launcher restarts: " + t);
         }
     }
+
+    /**
+     * The icon state (LiveConfig.forPackage) of each app with an icon of its own from here: a colour icon in the pack's
+     * place, the pack's calendar or role icon. One UI, where the whole pack comes from here: "" for all the others.
+     * Empty without a pack.
+     */
+    private static Map<String, String> states(Context ctx, PackSource p, Map<UserHandle, List<LauncherActivityInfo>> all) {
+        Map<String, String> now = new HashMap<>();
+        if (p == null) return now;
+        if (samsung()) now.put("", LiveConfig.forPackage(""));
+        for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) {
+            ComponentName cn = lai.getComponentName();
+            String pkg = cn.getPackageName();
+            if (!now.containsKey(pkg) && (LiveConfig.colorSet(pkg, cn.getClassName()) || p.hasCalendar(pkg)
+                    || p.keywordFor(ctx, pkg) != null)) now.put(pkg, LiveConfig.forPackage(pkg));
+        }
+        return now;
+    }
+
+    /**
+     * The states the launcher's icons were last drawn with. Both launchers keep their pictures over a restart, so these
+     * are kept too, beside the crash guard's file: one "package=state" a line.
+     */
+    private static Map<String, String> drawn;
+
+    private static File drawnFile() {
+        return new File(CrashGuard.dir(), "pack_icons");
+    }
+
+    private static Map<String, String> drawn() {
+        if (drawn != null) return drawn;
+        Map<String, String> m = new HashMap<>();
+        File f = drawnFile();
+        if (f.isFile()) try {
+            for (String l : Files.readAllLines(f.toPath())) {
+                int eq = l.indexOf('=');
+                if (eq >= 0) m.put(l.substring(0, eq), l.substring(eq + 1));
+            }
+        } catch (IOException | RuntimeException e) {
+            // (Drawn again once.)
+            m.clear();
+        }
+        return drawn = m;
+    }
+
+    private static void keepDrawn(Map<String, String> now) {
+        drawn = now;
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, String> e : now.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        try {
+            if (now.isEmpty()) Files.deleteIfExists(drawnFile().toPath());
+            else Files.write(drawnFile().toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException e) {
+            ModuleMain.log("drawn icons not noted, drawn again at the next start: " + e);
+        }
+    }
+
+    /**
+     * vivo: [activities] of [user] drawn again, as after an update of their apps: the launcher's own listener
+     * (LauncherApps.Callback.onPackageChanged) reloads their icons and shows them everywhere. Where it can't be reached,
+     * its icon cache takes the new ones (IconManager.updateIconDrawable), which show once it draws the icon again.
+     */
+    private static void redraw(LauncherApps apps, ClassLoader cl, UserHandle user, List<LauncherActivityInfo> activities)
+            throws ReflectiveOperationException {
+        List<Object> listeners = new ArrayList<>();
+        // (The framework guards the list with the LauncherApps itself.)
+        synchronized (apps) {
+            Object all = Ref.get(apps, "mCallbacks");
+            if (all instanceof List) listeners.addAll((List<?>) all);
+        }
+        Set<String> packages = new HashSet<>();
+        for (LauncherActivityInfo lai : activities) packages.add(lai.getComponentName().getPackageName());
+        boolean told = false;
+        for (Object l : listeners) {
+            Method changed = Ref.method(l.getClass(), "postOnPackageChanged", String.class, UserHandle.class);
+            if (changed == null) continue;
+            for (String pkg : packages) changed.invoke(l, pkg, user);
+            told = true;
+        }
+        if (told) return;
+        Class<?> manager = null;
+        for (String name : ICON_MANAGERS) if (manager == null) manager = Ref.find(name, cl);
+        Object m = manager == null ? null : Ref.callStatic(manager, "getInstance");
+        Method update = Ref.method(manager, "updateIconDrawable", LauncherActivityInfo.class);
+        if (m == null || update == null) {
+            ModuleMain.log("icon pack applies after the launcher restarts: no icon cache");
+            return;
+        }
+        for (LauncherActivityInfo lai : activities) update.invoke(m, lai);
+    }
+
+    /** vivo's icon cache by launcher version (OriginOS 6's 17.0 first). */
+    private static final String[] ICON_MANAGERS = {"com.bbk.launcher2.icon.data.iconcache.IconManager",
+            "com.bbk.launcher2.data.iconcache.IconManager"};
 }

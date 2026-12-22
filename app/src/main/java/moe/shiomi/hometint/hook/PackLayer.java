@@ -91,6 +91,16 @@ final class PackLayer {
         }
     }
 
+    /** Whether [pkg] is the icon pack chosen for this launcher, installed or not (it was just updated or removed). */
+    static boolean isPack(String pkg) {
+        Context ctx = context;
+        try {
+            return ctx != null && pkg != null && pkg.equals(activePackage(ctx));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private static String activePackage(Context ctx) {
         if (ModuleMain.oplus()) {
             if (oplusIconStyle() != OPLUS_STYLE_ICON_PACK) return null;
@@ -130,8 +140,8 @@ final class PackLayer {
 
     /**
      * What app [pkg]'s icon state adds for the pack: the pack and its version (its monochrome layers may be the app's
-     * Monet glyph, MonoLayer), and for an app whose icon it gives here the day for a calendar and dark mode (packs may
-     * have pictures for it); "" without a pack.
+     * Monet glyph, MonoLayer), and for an app whose icon it gives here the day for a calendar, dark mode (packs may
+     * have pictures for it) and the role icon it has as a default app; "" without a pack.
      */
     static String statePart(String pkg) {
         Context ctx = context;
@@ -140,9 +150,12 @@ final class PackLayer {
         if (p == null) return "";
         String s = "-p" + Integer.toHexString(p.stamp.hashCode());
         boolean calendar = p.hasCalendar(pkg);
-        boolean ours = !systemReadsPacks() || calendar || p.hasClock(pkg) || p.keywordFor(ctx, pkg) != null;
+        String keyword = p.keywordFor(ctx, pkg);
+        boolean ours = !systemReadsPacks() || calendar || p.hasClock(pkg) || keyword != null;
         if (!ours) return s;
         s += LiveConfig.night ? "N" : "L";
+        // (The role icon moves with the default app: the old one's and the new one's icons are drawn again.)
+        if (keyword != null) s += "k" + Integer.toHexString(keyword.hashCode());
         return calendar ? s + "d" + Resolver.day() : s;
     }
 
@@ -526,7 +539,7 @@ final class PackLayer {
         if (clockPartsLooked) return clockInfo;
         Constructor<?> found = null;
         Class<?> c = wrapper == null ? null : Ref.find(wrapper.getName() + "$ClockAnimationInfo", launcherCl);
-        if (c != null) for (Constructor<?> m : c.getDeclaredConstructors()) {
+        for (Constructor<?> m : constructors(c)) {
             Class<?>[] t = m.getParameterTypes();
             boolean fits = t.length >= 7 && t[6] == Drawable.ConstantState.class;
             for (int i = 0; fits && i < 6; i++) fits = t[i] == int.class;
@@ -542,22 +555,29 @@ final class PackLayer {
         return found;
     }
 
+    /** The constructors [c] declares; none when it is null or can't be listed (Ref.methods). */
+    private static Constructor<?>[] constructors(Class<?> c) {
+        try {
+            return c == null ? new Constructor<?>[0] : c.getDeclaredConstructors();
+        } catch (LinkageError | RuntimeException e) {
+            return new Constructor<?>[0];
+        }
+    }
+
     /** ClockDrawableWrapper's factory: forExtras(Bundle, IntFunction) (Android 14 on), forMeta(int, Bundle, IntFunction) before. */
     private static Method clockFactory() {
         if (clockFactoryLooked) return clockFactory;
         Class<?> c = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper", launcherCl);
         Method found = null;
-        if (c != null) {
-            for (Method m : c.getDeclaredMethods()) {
-                if (!Modifier.isStatic(m.getModifiers()) || !c.isAssignableFrom(m.getReturnType())) continue;
-                Class<?>[] t = m.getParameterTypes();
-                boolean two = t.length == 2 && t[0] == Bundle.class && t[1] == IntFunction.class;
-                boolean three = t.length == 3 && t[0] == int.class && t[1] == Bundle.class && t[2] == IntFunction.class;
-                if (two || three) {
-                    m.setAccessible(true);
-                    found = m;
-                    break;
-                }
+        for (Method m : Ref.methods(c)) {
+            if (!Modifier.isStatic(m.getModifiers()) || !c.isAssignableFrom(m.getReturnType())) continue;
+            Class<?>[] t = m.getParameterTypes();
+            boolean two = t.length == 2 && t[0] == Bundle.class && t[1] == IntFunction.class;
+            boolean three = t.length == 3 && t[0] == int.class && t[1] == Bundle.class && t[2] == IntFunction.class;
+            if (two || three) {
+                m.setAccessible(true);
+                found = m;
+                break;
             }
         }
         clockFactory = found;

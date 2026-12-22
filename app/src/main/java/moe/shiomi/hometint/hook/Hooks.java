@@ -245,16 +245,9 @@ final class Hooks {
         // calendar or clock the icon pack in use has, or that a library gives a colour icon, calendar or clock, so that
         // one shows.
         Class<?> cFancy = Ref.find("com.android.launcher3.icons.IconCacheExtImplV2", cl);
-        if (cFancy != null) {
-            for (Method m : cFancy.getDeclaredMethods()) {
-                if (!m.getName().startsWith("loadFancyIcon")) continue;
-                plan.add(m, chain -> {
-                    String pkg = fancyPackage(chain);
-                    return PackLayer.ownsLiveIcon(pkg) || LiveConfig.anyColorPicture(pkg) || LibraryLive.ownsLiveIcon(pkg)
-                            ? null : chain.proceed();
-                },
-                        "IconCacheExtImplV2." + m.getName());
-            }
+        for (Method m : Ref.methods(cFancy)) {
+            if (!m.getName().startsWith("loadFancyIcon")) continue;
+            plan.add(m, chain -> ownsLiveIcon(fancyPackage(chain)) ? null : chain.proceed(), "IconCacheExtImplV2." + m.getName());
         }
 
         // The workspace finished binding: the start succeeded. Launcher 17.5 moved finishBindingItems from
@@ -272,6 +265,15 @@ final class Hooks {
         if (!signal) ModuleMain.log("startup signal not found, crash streak resets after the launcher stays up");
 
         plan.apply(x);
+    }
+
+    /**
+     * Whether an icon pack or a library draws package [pkg]'s icon in place of the launcher's own live calendar or clock.
+     * (Not where the system's own icon was picked for it: that one is the live one.)
+     */
+    private static boolean ownsLiveIcon(String pkg) {
+        if (LiveConfig.anyColorPicture(pkg)) return true;
+        return !LiveConfig.systemIconSet(pkg) && (PackLayer.ownsLiveIcon(pkg) || LibraryLive.ownsLiveIcon(pkg));
     }
 
     /** The package a fancy-icon lookup is for: its String argument, or its ComponentName's. */

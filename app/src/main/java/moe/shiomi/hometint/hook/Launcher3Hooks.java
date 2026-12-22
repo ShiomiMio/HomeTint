@@ -60,7 +60,7 @@ final class Launcher3Hooks {
     private static final Map<Drawable, Drawable> glyphs = Collections.synchronizedMap(new WeakHashMap<>());
     private static final String STATE = "hometint:";
     /** Share of the 108 dp layers outside the 72 dp viewport, on each side. */
-    private static final float OUTSIDE = 1f / 6f;
+    static final float OUTSIDE = 1f / 6f;
 
     static boolean active() {
         return active;
@@ -102,7 +102,7 @@ final class Launcher3Hooks {
             if (!(r instanceof Drawable) || info == null || made.contains(r)) return r;
             try {
                 Context ctx = remember(chain.getThisObject());
-                Context use = ctx != null ? ctx : context;
+                Context use = ctx != null ? ctx : context != null ? context : StatusReport.application();
                 // (A library's live clock first: its icon is the library's, over an icon pack's.)
                 Drawable lib = LibraryLive.icon(use, info, (Drawable) r);
                 Drawable d = lib != null ? lib : decorate(use, info, withPack(use, info, (Drawable) r));
@@ -117,28 +117,38 @@ final class Launcher3Hooks {
                 ? Ref.declared(AdaptiveIconDrawable.class, "getMonochrome") : null;
         java.util.List<XposedInterface.HookHandle> done = new java.util.ArrayList<>();
         try {
+            // (Needed: without it no app without a layer of its own gets HomeTint's glyph.)
             if (monochrome != null) done.add(x.hook(monochrome).intercept(chain -> {
                 Drawable g = glyphs.isEmpty() ? null : glyphs.get(chain.getThisObject());
                 return g != null ? g : chain.proceed();
             }));
             for (Method m : icons) done.add(x.hook(m).intercept(icon));
-            if (state != null) done.add(x.hook(state).intercept(chain -> {
+        } catch (Throwable t) {
+            for (XposedInterface.HookHandle h : done) h.unhook();
+            throw t;
+        }
+        // Optional from here: one that can't be hooked is left out, the icons above stay.
+        try {
+            if (state != null) x.hook(state).intercept(chain -> {
                 Object s = chain.proceed();
                 Object app = chain.getArg(0);
                 remember(chain.getThisObject());
                 return s == null ? null : withStamp(s, app instanceof ApplicationInfo ? ((ApplicationInfo) app).packageName : null);
-            }));
-            else if (systemState != null) done.add(x.hook(systemState).intercept(chain -> {
+            });
+            else if (systemState != null) x.hook(systemState).intercept(chain -> {
                 Object s = chain.proceed();
                 Object pkg = chain.getArg(1);
                 remember(chain.getThisObject());
                 return s == null ? null : withStamp(s, pkg instanceof String ? (String) pkg : null);
-            }));
+            });
             else ModuleMain.log("icon state not found: changes apply after the launcher's icons are rebuilt");
-            hookNoWrap(x, cl, done);
         } catch (Throwable t) {
-            for (XposedInterface.HookHandle h : done) h.unhook();
-            throw t;
+            ModuleMain.log("icon state not hooked: changes apply after the launcher's icons are rebuilt: " + t);
+        }
+        try {
+            hookNoWrap(x, cl);
+        } catch (Throwable t) {
+            ModuleMain.log("icon pack pictures stay on the launcher's plate: " + t);
         }
         active = true;
     }
@@ -151,10 +161,10 @@ final class Launcher3Hooks {
      * as the pack made it, its own shape at the full icon size, instead of shrunk onto the plate Launcher3 puts a legacy
      * icon on (IconOptions' wrap switch off for that call). Optional: without it pack pictures show on the plate.
      */
-    private static void hookNoWrap(XposedInterface x, ClassLoader cl, java.util.List<XposedInterface.HookHandle> done) {
+    private static void hookNoWrap(XposedInterface x, ClassLoader cl) {
         Class<?> factory = Ref.find("com.android.launcher3.icons.BaseIconFactory", cl);
         Method badged = null;
-        if (factory != null) for (Method m : factory.getDeclaredMethods()) {
+        for (Method m : Ref.methods(factory)) {
             Class<?>[] p = m.getParameterTypes();
             if (m.getName().equals("createBadgedIconBitmap") && p.length == 2 && p[0] == Drawable.class
                     && p[1].getName().endsWith("$IconOptions")) badged = m;
@@ -166,12 +176,16 @@ final class Launcher3Hooks {
                 break;
             }
         }
-        if (badged == null || field == null) {
-            ModuleMain.log("icon pack pictures stay on the launcher's plate: no icon factory wrap switch");
+        if (badged == null) {
+            ModuleMain.log("icon pack pictures stay on the launcher's plate: no icon factory");
+            return;
+        }
+        if (field == null) {
+            hookWrapped(x, factory, badged);
             return;
         }
         final String wrap = field;
-        done.add(x.hook(badged).intercept(chain -> {
+        x.hook(badged).intercept(chain -> {
             Object options = chain.getArg(1);
             Object d = chain.getArg(0);
             if (options == null || !(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
@@ -189,18 +203,94 @@ final class Launcher3Hooks {
                 if (was != null) Ref.set(options, wrap, was);
                 Ref.set(options, "drawFullBleed", bleed);
             }
-        }));
+        });
+    }
+
+    /**
+     * Android 15 and 16's icon factory has no such switch: it puts every icon that isn't adaptive on the launcher's
+     * plate. It lets an adaptive one draw itself, though, so a pack picture goes in as one that draws it whole
+     * (WholePicture), without the shadow of the icon shape behind it.
+     */
+    private static void hookWrapped(XposedInterface x, Class<?> factory, Method badged) {
+        x.hook(badged).intercept(chain -> {
+            Object options = chain.getArg(1);
+            Object d = chain.getArg(0);
+            if (!(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
+            if (d instanceof AdaptiveIconDrawable) {
+                Object info = chain.proceed();
+                if (d.getClass() != AdaptiveIconDrawable.class) clearClockBack(info, (AdaptiveIconDrawable) d, 0);
+                return info;
+            }
+            Object[] args = {new WholePicture((Drawable) d), options};
+            int mode = options == null ? 0 : Ref.getInt(options, "mGenerationMode", 0);
+            // (2 and 4: a bitmap and a hardware one with a shadow; 0 and 3: without.)
+            int flat = mode == 2 ? 0 : mode == 4 ? 3 : mode;
+            if (flat == mode) return chain.proceed(args);
+            Ref.set(options, "mGenerationMode", flat);
+            try {
+                return chain.proceed(args);
+            } finally {
+                Ref.set(options, "mGenerationMode", mode);
+            }
+        });
+        // The same where the launcher wraps an icon on its own (opening an app, dragging its icon).
+        for (Method m : Ref.methods(factory)) {
+            Class<?>[] p = m.getParameterTypes();
+            if (!m.getName().equals("wrapToAdaptiveIcon") || p.length == 0 || p[0] != Drawable.class
+                    || m.getReturnType() != AdaptiveIconDrawable.class) continue;
+            x.hook(m).intercept(chain -> {
+                Object d = chain.getArg(0);
+                return d instanceof Drawable && !(d instanceof AdaptiveIconDrawable) && PackLayer.drawnAsIs((Drawable) d)
+                        ? new WholePicture((Drawable) d) : chain.proceed();
+            });
+        }
+    }
+
+    /**
+     * A pack's flat picture as an adaptive icon: drawn whole, past the icon shape. Its layers (for a launcher that takes
+     * those apart) are nothing behind and the picture at the size the shape has.
+     */
+    private static final class WholePicture extends AdaptiveIconDrawable {
+        private final Drawable picture;
+
+        WholePicture(Drawable picture) {
+            super(new ColorDrawable(Color.TRANSPARENT),
+                    new InsetDrawable(picture, getExtraInsetFraction() / (1 + 2 * getExtraInsetFraction())));
+            this.picture = picture;
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas) {
+            Rect at = getBounds();
+            Rect was = picture.copyBounds();
+            int w = picture.getIntrinsicWidth();
+            int h = picture.getIntrinsicHeight();
+            float k = w > 0 && h > 0 ? Math.min(at.width() / (float) w, at.height() / (float) h) : 0;
+            int pw = k > 0 ? Math.round(w * k) : at.width();
+            int ph = k > 0 ? Math.round(h * k) : at.height();
+            int left = at.left + (at.width() - pw) / 2;
+            int top = at.top + (at.height() - ph) / 2;
+            picture.setBounds(left, top, left + pw, top + ph);
+            picture.draw(canvas);
+            picture.setBounds(was);
+        }
     }
 
     /**
      * Android 17's live clock entry [info] for a pack clock [clock]: the launcher fills its icon shape with the clock's
      * background drawn on black (its own clock's background is opaque), so a pack dial with a clear rim showed black
-     * around it. The fill is drawn again here from the background alone, on clear. Nothing where the entry has no
-     * such fill (earlier versions draw the background into the icon itself).
+     * around it. The fill is drawn again here from the background alone, on clear. Android 13 to 16 hold the background
+     * as a picture instead (clearFlatBack), black in the same places.
      */
     private static void clearClockBack(Object info, AdaptiveIconDrawable clock, int size) {
-        if (info == null || size <= 0) return;
+        if (info == null) return;
         try {
+            Object flat = Ref.get(info, "mFlattenedBackground");
+            if (flat instanceof Bitmap) {
+                clearFlatBack(info, clock, ((Bitmap) flat).getWidth());
+                return;
+            }
+            if (size <= 0) return;
             Object anim = null;
             for (Class<?> c = info.getClass(); c != null && anim == null; c = c.getSuperclass()) {
                 // (Held as the delegate factory it is, by the field's type an interface.)
@@ -237,16 +327,52 @@ final class Launcher3Hooks {
     private static Object withStamp(Object state, String pkg) {
         try {
             if (state instanceof String) {
-                LiveConfig.watchDate(context);
+                watch();
                 return state + " " + STATE + LiveConfig.forPackage(pkg);
             }
             Method add = Ref.method(state.getClass(), "withAdditionalValues", String[].class);
             if (add == null) return state;
-            LiveConfig.watchDate(context);
+            watch();
             return add.invoke(state, (Object) new String[]{STATE + LiveConfig.forPackage(pkg)});
         } catch (Throwable t) {
             return state;
         }
+    }
+
+    private static void watch() {
+        Context ctx = context;
+        if (ctx != null) LiveConfig.watchDate(ctx);
+        else LiveConfig.ensureWatched();
+    }
+
+    /**
+     * Android 13 to 16's live clock entry [info]: its background picture, [size] px wide, drawn again from [clock]'s
+     * background alone where that isn't opaque (an adaptive icon draws itself on black).
+     */
+    private static void clearFlatBack(Object info, AdaptiveIconDrawable clock, int size) {
+        Drawable.ConstantState back = clock.getBackground() == null ? null : clock.getBackground().getConstantState();
+        float offset = Ref.get(info, "boundsOffset") instanceof Float o ? o : 0f;
+        int at = Math.round(offset * size);
+        int n = size - 2 * at;
+        if (back == null || n <= 0) return;
+        AdaptiveIconDrawable shaped = new AdaptiveIconDrawable(back.newDrawable(), new ColorDrawable(Color.TRANSPARENT));
+        shaped.setBounds(0, 0, n, n);
+        Drawable b = shaped.getBackground();
+        if (b == null) return;
+        Bitmap fill = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        b.draw(new android.graphics.Canvas(fill));
+        // (Opaque all over: the launcher's own picture is right, with the icon shape's shadow.)
+        boolean opaque = true;
+        for (int y = 0; y < 16 && opaque; y++) for (int x = 0; x < 16 && opaque; x++)
+            opaque = Color.alpha(fill.getPixel((2 * x + 1) * n / 32, (2 * y + 1) * n / 32)) == 255;
+        if (opaque) return;
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        c.translate(at, at);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setShader(new android.graphics.BitmapShader(fill, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+        c.drawPath(shaped.getIconMask(), paint);
+        Ref.set(info, "mFlattenedBackground", out);
     }
 
     /** The launcher's application context from its IconProvider (kept for refreshes), or null. */
@@ -338,7 +464,7 @@ final class Launcher3Hooks {
      */
     static void refresh() {
         try {
-            Context ctx = context;
+            Context ctx = context != null ? context : StatusReport.application();
             ClassLoader cl = classLoader;
             if (ctx == null || cl == null) return;
             Class<?> cApp = Ref.find("com.android.launcher3.LauncherAppState", cl);

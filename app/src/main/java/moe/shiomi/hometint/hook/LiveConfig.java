@@ -293,6 +293,17 @@ final class LiveConfig {
         return false;
     }
 
+    /** Whether the system's own icon ("-") is set for package [pkg] or one of its activities. */
+    static boolean systemIconSet(String pkg) {
+        java.util.Map<String, ColorIcon> m = colors;
+        if (m.isEmpty() || pkg == null) return false;
+        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
+            String k = e.getKey();
+            if (e.getValue().file == null && (k.equals(pkg) || k.startsWith(pkg + "/"))) return true;
+        }
+        return false;
+    }
+
     /**
      * Decoded colour icons by id (content hashes, valid across config changes), up to 8 MB; a missing file is
      * remembered until the next config change, so it isn't asked for (and logged) at every icon build.
@@ -382,6 +393,9 @@ final class LiveConfig {
      * for an app whose colour icon has a picture for it.
      */
     static String appPart(String pkg) {
+        // (The launcher asks for states before it loads its first icon: without its context, the icon pack, dark mode and
+        // the apps rules take glyphs from were missing from them, and every start drew those icons again.)
+        ensureWatched();
         String part = stamps.appPart(pkg) + sourcesPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg)
                 + LibraryLive.statePart(pkg);
         return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
@@ -431,6 +445,17 @@ final class LiveConfig {
 
     private static volatile boolean dateWatched;
 
+    /** [watchDate] with the launcher's application, for code that runs before the launcher hands over a context. */
+    static void ensureWatched() {
+        if (!dateWatched) watchDate(StatusReport.application());
+    }
+
+    private static synchronized boolean watchNow() {
+        if (dateWatched) return false;
+        dateWatched = true;
+        return true;
+    }
+
     /**
      * Once, with the launcher's context: a date, time or time zone change refreshes the icons when an app's icon changes
      * with the date (only those apps' icons are drawn again: their state has the day in it).
@@ -441,8 +466,7 @@ final class LiveConfig {
             packages = ctx.getPackageManager();
         }
         PackLayer.attach(ctx, null);
-        if (dateWatched || ctx == null) return;
-        dateWatched = true;
+        if (ctx == null || !watchNow()) return;
         try {
             android.content.IntentFilter f = new android.content.IntentFilter();
             f.addAction(android.content.Intent.ACTION_DATE_CHANGED);
@@ -466,7 +490,8 @@ final class LiveConfig {
         } catch (Throwable t) {
             ModuleMain.log("date changes not watched: " + t);
         }
-        // An app a rule takes a glyph from is updated or removed: the apps using it are drawn again.
+        // An app a rule takes a glyph from, or the icon pack in use, is updated or removed: the apps using it are drawn
+        // again.
         try {
             android.content.IntentFilter f = new android.content.IntentFilter();
             f.addAction(android.content.Intent.ACTION_PACKAGE_ADDED);
@@ -478,8 +503,13 @@ final class LiveConfig {
                 public void onReceive(Context c, android.content.Intent i) {
                     String changed = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
                     if (changed == null) return;
+                    // (An update removes the old version first: drawn again once the new one is there.)
+                    if (android.content.Intent.ACTION_PACKAGE_REMOVED.equals(i.getAction())
+                            && i.getBooleanExtra(android.content.Intent.EXTRA_REPLACING, false)) return;
                     sourceVersions.remove(changed);
-                    if (!isSource(changed)) return;
+                    boolean pack = PackLayer.isPack(changed);
+                    if (pack) PackSource.clearCache();
+                    if (!pack && !isSource(changed)) return;
                     // (Its glyph, kept by source, is read again.)
                     Resolver.clearCache();
                     refreshSoon();
@@ -501,6 +531,7 @@ final class LiveConfig {
                     boolean n = isNight(c);
                     if (n == night) return;
                     night = n;
+                    PackSource.configurationChanged(app);
                     if (!darkPackages.isEmpty() || PackLayer.inUse()) refreshSoon();
                 }
 
