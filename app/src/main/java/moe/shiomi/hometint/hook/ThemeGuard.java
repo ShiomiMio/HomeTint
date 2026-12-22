@@ -65,11 +65,27 @@ final class ThemeGuard {
                 module.hook(m).intercept(answer);
                 hooked++;
             }
+            keepCalls(module, cl);
             ModuleMain.log("theme guard: " + hooked + " check(s) in system_server");
             return hooked > 0;
         } catch (Throwable t) {
             ModuleMain.log(Log.ERROR, "theme guard failed: " + t, t);
             return false;
+        }
+    }
+
+    /**
+     * The receiver's compiled code may hold a copy of the short isLegal, which no hook reaches: it runs interpreted
+     * instead, and calls it. The hook alone stands where that isn't possible.
+     */
+    private static void keepCalls(@NonNull ModuleMain module, @NonNull ClassLoader cl) {
+        for (Method m : Ref.methods(Ref.find("miui.drm.ThemeReceiver", cl))) {
+            if (!m.getName().contains("validateTheme")) continue;
+            try {
+                if (!module.deoptimize(m)) ModuleMain.log("theme guard: " + m.getName() + " stays compiled");
+            } catch (Throwable t) {
+                ModuleMain.log("theme guard: " + m.getName() + " stays compiled: " + t);
+            }
         }
     }
 
