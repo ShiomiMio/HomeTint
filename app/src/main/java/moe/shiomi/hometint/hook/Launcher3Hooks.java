@@ -145,6 +145,7 @@ final class Launcher3Hooks {
         } catch (Throwable t) {
             ModuleMain.log("icon state not hooked: changes apply after the launcher's icons are rebuilt: " + t);
         }
+        ClockMinute.install(x, cl);
         try {
             hookNoWrap(x, cl);
         } catch (Throwable t) {

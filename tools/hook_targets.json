@@ -487,6 +487,33 @@
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "drawInternal", "params": ["android.graphics.Canvas", "android.graphics.Rect"]}]
     },
     {
+      "id": "live clock, drawn", "launchers": ["coloros", "pixel"], "kind": "hook", "source": "ClockMinute.install",
+      "note": "the hands turn at the clock's minute, not at the uptime's; ClockDrawableDelegate from Android 17 on",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "drawInternal", "params": ["android.graphics.Canvas", "android.graphics.Rect"]},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "drawContent", "params": ["com.android.launcher3.icons.BitmapInfo", "com.android.launcher3.icons.IconShape", "android.graphics.Canvas", "android.graphics.Rect", "android.graphics.Paint"]}
+      ]
+    },
+    {
+      "id": "live clock, turned", "launchers": ["coloros", "pixel"], "kind": "hook", "source": "ClockMinute.install",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "run", "params": []},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "run", "params": []}
+      ]
+    },
+    {
+      "id": "live clock, shown", "launchers": ["coloros", "pixel"], "kind": "hook", "source": "ClockMinute.install",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "setVisible", "params": ["boolean", "boolean"]},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "onVisibilityChanged", "params": ["boolean"]}
+      ]
+    },
+    {
+      "id": "ClockDrawableDelegate.host", "launchers": ["pixel"], "kind": "field", "source": "ClockMinute.plan",
+      "note": "from Android 17 on: the drawable the clock is part of",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "host"}]
+    },
+    {
       "id": "ClockAnimationInfo.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "PackLayer.clockInfo",
       "note": "Android 17's clock parts, where ClockDrawableWrapper has no factory",
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "params": ["int", "int", "int", "int", "int", "int", "android.graphics.drawable.Drawable$ConstantState", "int", "android.graphics.Shader"]}]

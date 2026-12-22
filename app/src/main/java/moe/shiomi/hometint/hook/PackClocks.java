@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
@@ -153,6 +154,8 @@ final class PackClocks {
     static final Set<Activity> started = Collections.newSetFromMap(new WeakHashMap<>());
     static volatile boolean shown = true;
 
+    private static final long[] START_DRAWS_MS = {300, 1000, 2500, 6000, 25_000};
+
     private static synchronized void start() {
         Context ctx = StatusReport.application();
         if (handler != null || !(ctx instanceof Application)) return;
@@ -172,7 +175,11 @@ final class PackClocks {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ctx.registerReceiver(r, f, null, handler, Context.RECEIVER_NOT_EXPORTED);
         else ctx.registerReceiver(r, f, null, handler);
         ((Application) ctx).registerActivityLifecycleCallbacks(new Screens());
-        handler.postDelayed(PackClocks::draw, 1000);
+        // (The launcher is still loading its home screen: what is not there yet keeps its stored picture.)
+        for (long after : START_DRAWS_MS) handler.postDelayed(() -> {
+            drawnMinute = -1;
+            draw();
+        }, after);
     }
 
     private static final class Screens implements Application.ActivityLifecycleCallbacks {
@@ -195,7 +202,13 @@ final class PackClocks {
         public void onActivityCreated(Activity a, Bundle b) {}
 
         @Override
-        public void onActivityResumed(Activity a) {}
+        public void onActivityResumed(Activity a) {
+            // (One that started before this, or stayed on screen under another one that stopped.)
+            if (started.add(a) && !shown) {
+                shown = true;
+                handler.post(PackClocks::draw);
+            }
+        }
 
         @Override
         public void onActivityPaused(Activity a) {}
@@ -224,9 +237,16 @@ final class PackClocks {
         Object cache = cacheInstance.invoke(null);
         Object updater = updaterInstance.invoke(null);
         if (cache == null || updater == null) return;
-        List<LauncherActivityInfo> all = new ArrayList<>(clocks.values());
+        List<LauncherActivityInfo> all = new ArrayList<>();
+        Context ctx = StatusReport.application();
+        LauncherApps apps = ctx == null ? null : ctx.getSystemService(LauncherApps.class);
+        for (Map.Entry<String, LauncherActivityInfo> e : clocks.entrySet()) {
+            // (The cache would take a removed app's again.)
+            if (apps != null && !apps.isActivityEnabled(e.getValue().getComponentName(), e.getValue().getUser())) clocks.remove(e.getKey());
+            else all.add(e.getValue());
+        }
         for (LauncherActivityInfo lai : all) cacheUpdate.invoke(cache, lai);
-        updaterShow.invoke(null, updater, all);
+        if (!all.isEmpty()) updaterShow.invoke(null, updater, all);
     }
 
     // ----------------------------------------------------------------------------------------------------- One UI

@@ -301,6 +301,7 @@ final class Hooks {
         if (!signal) ModuleMain.log("startup signal not found, crash streak resets after the launcher stays up");
 
         plan.apply(x);
+        ClockMinute.install(x, cl);
     }
 
     /**

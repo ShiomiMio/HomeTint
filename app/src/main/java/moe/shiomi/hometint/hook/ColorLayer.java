@@ -41,9 +41,12 @@ final class ColorLayer {
             Bitmap color = icon == null ? null : c.bitmap(icon.getWidth());
             if (color == null || icon == null || icon.getWidth() != icon.getHeight()) return bitmapInfo;
             Bitmap own = icon.getConfig() == Bitmap.Config.HARDWARE ? icon.copy(Bitmap.Config.ARGB_8888, false) : icon;
-            // (Cut to the plate the Monet icons use, so both have the system's shape at the same size.)
-            Bitmap shape = c.shaped ? MonoLayer.plate(icon.getWidth()) : null;
-            Bitmap out = IconRender.renderColor(ctx, color, icon.getWidth(), c.shaped, contentOf(own), shape);
+            // (Cut to the plate the Monet icons use, so both have the system's shape at the same size. One kept as made is
+            // as large as that plate: the icon it replaces may be an icon pack's picture of any size.)
+            Bitmap plate = MonoLayer.plate(icon.getWidth());
+            Bitmap shape = c.shaped ? plate : null;
+            Rect content = c.shaped ? null : plate != null ? IconRender.alphaBounds(plate, 128) : contentOf(own);
+            Bitmap out = IconRender.renderColor(ctx, color, icon.getWidth(), c.shaped, content, shape);
             if (c.shaped && LiveConfig.rules().debug && !dumped) {
                 dumped = true;
                 ModuleMain.log("colour shape: icon " + icon.getWidth() + "x" + icon.getHeight() + " " + icon.getConfig()
@@ -141,7 +144,7 @@ final class ColorLayer {
         if (maxX < minX) return new Rect(0, 0, w, h);
         // A square around the centre of what is painted (icons are square; shadows only add below).
         int side = Math.max(maxX - minX, maxY - minY) + step;
-        int cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+        int cx = (minX + maxX + step) / 2, cy = (minY + maxY + step) / 2;
         return new Rect(cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side);
     }
 }

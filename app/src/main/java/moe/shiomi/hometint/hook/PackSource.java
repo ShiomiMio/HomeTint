@@ -147,6 +147,16 @@ final class PackSource {
         long now = SystemClock.uptimeMillis();
         Cached c = cache.get(key);
         if (c != null && now - c.checked < CHECK_MS) return c.source == NONE ? null : c.source;
+        // (At the launcher's start several threads ask at once: one reads it, the others wait for that.)
+        synchronized (cache) {
+            return load(ctx, pkg, order, key);
+        }
+    }
+
+    private static PackSource load(Context ctx, String pkg, Order order, String key) {
+        long now = SystemClock.uptimeMillis();
+        Cached c = cache.get(key);
+        if (c != null && now - c.checked < CHECK_MS) return c.source == NONE ? null : c.source;
         PackageManager pm = ctx.getPackageManager();
         String stamp;
         try {

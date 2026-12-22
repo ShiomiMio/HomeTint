@@ -27,6 +27,12 @@
   show, a library's Monet clock turns its hands in the wallpaper's colours, and any other clock shows the app's Monet icon
   instead of keeping its colours. A work profile's icons no longer turn into Monet icons where the others keep their
   colours. With the system's Material icon style, icon corners are as round as the system's own.
+- Clocks that turn their hands (LSPosed edition) do so at the full minute on Pixel Launcher, AOSP Launcher3 and ColorOS /
+  OxygenOS, and show the time at once when the home screen comes back; the launchers' own timing is up to a minute late.
+  On One UI Home and vivo's launcher they show the time as soon as the launcher starts, not the time of the stored icon
+  for the first seconds.
+- ColorOS / OxygenOS: with an icon pack in use, a library's colour icons that are kept as made are as large as the icons
+  around them.
 - Colour icons that are cut to the icon shape and don't fill it (round or cut-out pictures) no longer have white corners
   on One UI Home, vivo's launcher, Pixel Launcher and AOSP Launcher3: the picture's own edge colour fills them.
 - LSPosed edition: on a launcher version that lacks something HomeTint uses, only the feature that needs it stays off.

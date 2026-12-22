@@ -112,7 +112,14 @@ final class PackLaunchers {
             }
         });
         active = true;
-        new Handler(Looper.getMainLooper()).postDelayed(PackLaunchers::startRefresh, START_REFRESH_MS);
+        Handler main = new Handler(Looper.getMainLooper());
+        // (Posted: the application is there by then.)
+        main.post(() -> {
+            Thread t = new Thread(PackLaunchers::findClocks, "HomeTint-pack");
+            t.setPriority(Thread.NORM_PRIORITY - 1);
+            t.start();
+        });
+        main.postDelayed(PackLaunchers::startRefresh, START_REFRESH_MS);
     }
 
     /** The components whose icon came from here last (vivo: hookHit). */
@@ -207,6 +214,26 @@ final class PackLaunchers {
     }
 
     /**
+     * At start, off the main thread: reads the pack, and finds the clocks. The launcher's icons may all be stored ones,
+     * drawn before this start: the clocks among them show an old time, and are not asked for again.
+     */
+    private static void findClocks() {
+        Context ctx = context();
+        try {
+            LauncherApps apps = ctx == null ? null : ctx.getSystemService(LauncherApps.class);
+            PackSource p = PackLayer.active(ctx);
+            if (apps == null || p == null) return;
+            for (UserHandle user : apps.getProfiles()) noteClocks(p, apps.getActivityList(null, user));
+        } catch (Throwable t) {
+            ModuleMain.log("pack clocks not looked up at start: " + t);
+        }
+    }
+
+    private static void noteClocks(PackSource p, List<LauncherActivityInfo> activities) {
+        for (LauncherActivityInfo lai : activities) PackClocks.note(lai, isClock(p, lai.getComponentName()));
+    }
+
+    /**
      * At start: the icons the launcher kept from before may be another pack's or another day's (they changed while it was
      * away). vivo's drops what it is told while it is still loading, so it is told a second time.
      */
@@ -233,8 +260,7 @@ final class PackLaunchers {
             if (apps == null) return;
             Map<UserHandle, List<LauncherActivityInfo>> all = new HashMap<>();
             for (UserHandle user : apps.getProfiles()) all.put(user, apps.getActivityList(null, user));
-            // (Its icons may all be stored ones, drawn before this start: the clocks among them are not asked for again.)
-            for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) PackClocks.note(lai, isClock(p, lai.getComponentName()));
+            for (List<LauncherActivityInfo> of : all.values()) noteClocks(p, of);
             Map<String, String> now = states(ctx, p, all);
             Map<String, String> before = drawn();
             if (now.equals(before)) return;

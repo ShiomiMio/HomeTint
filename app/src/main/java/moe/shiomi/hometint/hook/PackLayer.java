@@ -95,6 +95,9 @@ final class PackLayer {
         return ModuleMain.oplus() || Keys.VIVO_LAUNCHER.equals(ModuleMain.launcher);
     }
 
+    /** Most parts an icon map is read in (ColorOS takes some hundred entries at a time). */
+    private static final int MAX_PARTS = 10_000;
+
     /**
      * ColorOS reads a pack that was updated or installed again a part at a time, on another thread, while icons are already
      * being looked up: those not reached yet came out as without a pack, and two threads asking at once could
@@ -127,9 +130,19 @@ final class PackLayer {
             if (current != null && resources != null && Ref.get(current, "mIconPackResource") != resources) Ref.set(current, "mIconPackResource", resources);
             synchronized (lock) {
                 if (Ref.get(self, "mIconPackUtil") != null && !Boolean.TRUE.equals(Ref.get(self, "mNeedUpdateIconMap"))) return chain.proceed();
-                Object pack = maker.newInstance(chain.getArg(0), chain.getArg(1));
-                read.invoke(pack);
-                while (!Boolean.TRUE.equals(done.invoke(pack)) && Ref.get(pack, "mParser") != null) more.invoke(pack);
+                Object pack;
+                try {
+                    pack = maker.newInstance(chain.getArg(0), chain.getArg(1));
+                    read.invoke(pack);
+                    int parts = 0;
+                    while (!Boolean.TRUE.equals(done.invoke(pack)) && Ref.get(pack, "mParser") != null) {
+                        if (++parts > MAX_PARTS) throw new IllegalStateException("its icon map has no end");
+                        more.invoke(pack);
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    ModuleMain.log("icon pack left to the system to read: " + e);
+                    return chain.proceed();
+                }
                 Ref.set(self, "mIconPackUtil", pack);
                 Ref.set(self, "mIsParsingXml", false);
                 Ref.set(self, "mNeedUpdateIconMap", false);
@@ -453,11 +466,15 @@ final class PackLayer {
         Bitmap face = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(face);
         // (At the origin: an adaptive icon's shape is measured from there. Its background alone: the whole icon is black
-        // where that is clear.)
+        // where that is clear. A pixel larger all round: a picture inset to the visible part ends a pixel short of it on
+        // the right and at the bottom, where its place is rounded.)
         Bitmap fill = Bitmap.createBitmap(box.width(), box.height(), Bitmap.Config.ARGB_8888);
         AdaptiveIconDrawable b = new AdaptiveIconDrawable(back.getConstantState().newDrawable().mutate(), new ColorDrawable(0));
+        b.setBounds(0, 0, box.width() + 2, box.height() + 2);
+        Canvas larger = new Canvas(fill);
+        larger.translate(-1, -1);
+        b.getBackground().draw(larger);
         b.setBounds(0, 0, box.width(), box.height());
-        b.getBackground().draw(new Canvas(fill));
         if (shape == null) {
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setShader(new BitmapShader(fill, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
