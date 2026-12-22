@@ -4,32 +4,30 @@
 
 package moe.shiomi.hometint.app.ui
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.ListItemShapes
-import moe.shiomi.hometint.format.Search
-import android.text.format.Formatter
-import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -66,6 +64,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.BuildConfig
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
@@ -74,10 +76,8 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.format.RatingLevel
+import moe.shiomi.hometint.format.Search
 import moe.shiomi.hometint.format.Versions
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.format.bestEffort
 
 /**
@@ -513,7 +513,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                 // Its cover, else four of its icons (as installed libraries' pictures).
                 if (e.previews.isNotEmpty()) PreviewImage("community:${e.sha256}:$px:${e.previewKinds.joinToString()}:$own", Spacing.Space700) {
                     Community.picture(ctx, src, e, px, mine = own)
-                } else Box(Modifier.size(Spacing.Space700), contentAlignment = Alignment.Center) { IconRes(R.drawable.ic_collections) }
+                } else Box(Modifier.size(Spacing.Space700), contentAlignment = Alignment.Center) { ListIcon(R.drawable.ic_collections) }
             },
             supportingContent = {
                 // Who uploaded it, then the figure the list is ranked by (its likes; its downloads or its ratings when
@@ -584,7 +584,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                                             run()
                                         },
                                         text = { Text(stringResource(label)) },
-                                        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                                        leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                                         shape = MenuDefaults.itemShape(index, actions.size).shape,
                                     )
                                 }
@@ -718,7 +718,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     enabled = !signIn.waiting,
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_account_circle) },
+                    leadingContent = { ListIcon(R.drawable.ic_account_circle) },
                     supportingContent = {
                         Text(stringResource(if (signIn.waiting) R.string.community_signing_in else R.string.community_sign_in))
                     },
@@ -746,11 +746,11 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     verticalAlignment = listItemAlignment(),
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_shield_person) },
+                    leadingContent = { ListIcon(R.drawable.ic_shield_person) },
                     supportingContent = {
                         Column {
                             androidx.compose.foundation.layout.Spacer(Modifier.size(Spacing.Space100))
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space100)) {
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                                 FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { dialog = "admin_accept" }) { Text(stringResource(R.string.admin_invite_accept)) }
                                 TextButton(shapes = ButtonDefaults.shapes(), onClick = { answerInvite("decline") }) { Text(stringResource(R.string.admin_invite_decline)) }
                             }
@@ -783,7 +783,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                         verticalAlignment = listItemAlignment(),
                         shapes = shapes,
                         colors = segmentedColors(),
-                        leadingContent = { IconRes(R.drawable.ic_error) },
+                        leadingContent = { ListIcon(R.drawable.ic_error) },
                         trailingContent = {
                             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = ::restoreAccount) { Text(stringResource(R.string.undo)) }
                         },
@@ -835,7 +835,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     shapes = shapes,
                     colors = segmentedColors(),
                     leadingContent = {
-                        Icon(painterResource(R.drawable.ic_error), contentDescription = null,
+                        ListIcon(R.drawable.ic_error,
                             tint = if (d.standing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                     supportingContent = { Text(decisionStatus(d)) },
@@ -855,7 +855,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                         onClick = { dialog = if (sources.isEmpty()) "add" else "sources" },
                         shapes = shapes,
                         colors = segmentedColors(),
-                        leadingContent = { IconRes(R.drawable.ic_language) },
+                        leadingContent = { ListIcon(R.drawable.ic_language) },
                         supportingContent = { Text(lines(listOfNotNull(name, source.removePrefix("https://").removeSuffix("/")).distinct())) },
                     ) { Text(stringResource(R.string.community_source)) }
                 }
@@ -880,7 +880,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                         onClick = { dialog = "delete_account" },
                         shapes = shapes,
                         colors = segmentedColors(),
-                        leadingContent = { Icon(painterResource(R.drawable.ic_person_remove), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                        leadingContent = { ListIcon(R.drawable.ic_person_remove, tint = MaterialTheme.colorScheme.error) },
                     ) { Text(stringResource(R.string.community_delete_account), color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -958,14 +958,14 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                             if (self) {
                                 FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !banned,
                                     onClick = { ctx.startActivity(android.content.Intent(ctx, CommunityProfileActivity::class.java)) }) {
-                                    Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                                    Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)))
                                     androidx.compose.foundation.layout.Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                                     Text(stringResource(R.string.community_edit_profile))
                                 }
                             } else if (a.github && !banned) {
                                 val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                                     Icon(painterResource(if (following) R.drawable.ic_check else R.drawable.ic_person_add), contentDescription = null,
-                                        modifier = Modifier.size(ButtonDefaults.IconSize))
+                                        modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)))
                                     androidx.compose.foundation.layout.Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                                     Text(stringResource(if (following) R.string.community_following else R.string.community_follow))
                                 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
@@ -39,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import moe.shiomi.hometint.R
@@ -62,8 +65,13 @@ internal fun ReselectEffect(toTop: suspend () -> Unit) {
     LaunchedEffect(taps) { taps.collect { toTop() } }
 }
 
-/** m3 rail: from expanded windows on, in the list pane too (the bar's place below that). */
-private val RAIL_WIDTH = 840.dp
+/** Whether the tabs are on the rail here (m3 rail: from expanded windows on, in the list pane too; the bar below that). */
+@Composable
+internal fun showsRail(): Boolean = LocalPane.current == Embedding.Pane.LIST || windowWidthDp() >= EXPANDED_WIDTH
+
+/** Whether a dialog takes a bottom sheet's place (m3 Bottom sheets: modal ones are for phones): in an expanded window, its panes too. */
+@Composable
+internal fun dialogForSheet(): Boolean = LocalPane.current != Embedding.Pane.ALONE || windowWidthDp() >= EXPANDED_WIDTH
 
 /**
  * [content] of the selected [tab] over the navigation bar; beside the rail in the list pane and in wide windows. Each
@@ -72,7 +80,7 @@ private val RAIL_WIDTH = 840.dp
 @Composable
 fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composable (Tab) -> Unit) {
     val width = windowWidthDp()
-    val rail = LocalPane.current == Embedding.Pane.LIST || width >= RAIL_WIDTH
+    val rail = showsRail()
     val reselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val holder = rememberSaveableStateHolder()
     fun tap(t: Tab) {
@@ -99,7 +107,7 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
                         selected = t == tab,
                         onClick = { tap(t) },
                         icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
-                        label = { Text(stringResource(t.label)) },
+                        label = { TabLabel(t) },
                         railExpanded = false,
                     )
                 }
@@ -118,7 +126,7 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
                             selected = t == tab,
                             onClick = { tap(t) },
                             icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
-                            label = { Text(stringResource(t.label)) },
+                            label = { TabLabel(t) },
                             // m3 navigation bar: icon and label side by side from medium windows on.
                             iconPosition = if (width >= MEDIUM_WIDTH) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,
                         )
@@ -128,3 +136,7 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
         }
     }
 }
+
+/** A tab's name, whole (m3 navigation bar: never cut short): one too wide at a large font size breaks where the language allows, with a hyphen. */
+@Composable
+private fun TabLabel(t: Tab) = Text(stringResource(t.label), style = LocalTextStyle.current.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph), textAlign = TextAlign.Center)

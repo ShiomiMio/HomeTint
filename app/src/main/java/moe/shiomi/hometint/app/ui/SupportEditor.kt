@@ -155,7 +155,7 @@ internal fun LazyListScope.supportGroup(
                 shapes = shapes,
                 colors = segmentedColors(),
                 verticalAlignment = listItemAlignment(),
-                leadingContent = { IconRes(supportIcon(e.kind)) },
+                leadingContent = { ListIcon(supportIcon(e.kind)) },
                 supportingContent = {
                     // (A code kept as text: its text, as an address shows its address; plain text, not a link.)
                     Text(if (e.kind == PackSupport.Kind.CODE) supportKindName(e.kind) else e.value, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -315,7 +315,19 @@ internal fun SupportEntriesSheet(
 ) {
     val ctx = LocalContext.current
     var showing by rememberSaveable { mutableStateOf<Int?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val list = @Composable {
+        entries.forEachIndexed { i, e ->
+            Box(Modifier.padding(bottom = if (i < entries.size - 1) ListItemDefaults.SegmentedGap else 0.dp)) {
+                SupportEntryItem(e, ListItemDefaults.segmentedShapes(index = i, count = entries.size), message) { showing = i }
+            }
+        }
+    }
+    if (dialogForSheet()) AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { list() } },
+        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    ) else ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = Spacing.Space200).padding(bottom = Spacing.Space300).navigationBarsPadding()) {
             Text(
                 title,
@@ -323,11 +335,7 @@ internal fun SupportEntriesSheet(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = Spacing.Space200, bottom = Spacing.Space200),
             )
-            entries.forEachIndexed { i, e ->
-                Box(Modifier.padding(bottom = if (i < entries.size - 1) ListItemDefaults.SegmentedGap else 0.dp)) {
-                    SupportEntryItem(e, ListItemDefaults.segmentedShapes(index = i, count = entries.size), message) { showing = i }
-                }
-            }
+            list()
         }
     }
     val e = showing?.let(entries::getOrNull)
@@ -385,7 +393,7 @@ private fun SupportEntryItem(e: PackSupport.Entry, shapes: ListItemShapes, messa
             verticalAlignment = listItemAlignment(),
             shapes = shapes,
             colors = segmentedColors(),
-            leadingContent = { IconRes(R.drawable.ic_content_copy) },
+            leadingContent = { ListIcon(R.drawable.ic_content_copy) },
             // (An address is one long word: its middle gives way, both ends stay readable to compare.)
             supportingContent = { Text(e.value, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
         ) { Text(name) }

@@ -107,7 +107,7 @@ internal fun LazyListScope.contactGroup(
                 shapes = shapes,
                 colors = segmentedColors(),
                 verticalAlignment = listItemAlignment(),
-                leadingContent = { IconRes(contactIcon(c.kind)) },
+                leadingContent = { ListIcon(contactIcon(c.kind)) },
                 supportingContent = { Text(c.shown, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 trailingContent = {
                     IconButton(shapes = IconButtonDefaults.shapes(), enabled = enabled, onClick = { onRemove(i) }) {
@@ -221,7 +221,7 @@ internal fun ContactItem(c: Contacts.Entry, shapes: ListItemShapes, message: (St
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
-        leadingContent = { IconRes(contactIcon(c.kind)) },
+        leadingContent = { ListIcon(contactIcon(c.kind)) },
         supportingContent = { Text(c.shown, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     ) { Text(title) }
 }

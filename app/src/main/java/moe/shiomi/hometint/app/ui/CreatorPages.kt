@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -36,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -259,7 +257,7 @@ internal fun CommunityAdminsScreen(nav: Nav) {
                 onClick = { dialog = "resign" },
                 shapes = shapes,
                 colors = segmentedColors(),
-                leadingContent = { Icon(painterResource(R.drawable.ic_person_remove), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                leadingContent = { ListIcon(R.drawable.ic_person_remove, tint = MaterialTheme.colorScheme.error) },
             ) { Text(stringResource(R.string.admins_resign), color = MaterialTheme.colorScheme.error) }
         }
     }

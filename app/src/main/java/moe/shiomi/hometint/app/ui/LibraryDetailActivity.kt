@@ -125,8 +125,10 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
         },
         fab = { LibraryToolbar(lib, actions) },
     ) {
+        val about = lib.about(locale)
         val facts = buildList {
             add("about")
+            if (about.isNotEmpty()) add("text")
             add("use")
             if (community != null) add("auto")
             if (newer != null) add("newer")
@@ -138,15 +140,19 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
                 "about" -> SegmentedListItem(
                     verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                     leadingContent = { LibraryCover(lib) },
-                    supportingContent = lines(lib.author, lib.version, lib.about(locale)).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                    supportingContent = lines(lib.author, lib.version).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
                 ) { Text(pluralStringResource(R.plurals.covers_apps, lib.matched, lib.matched)) }
+                // (What its author says about it, as an item of its own: supporting text is one to three lines, m3 Lists.)
+                "text" -> SegmentedListItem(verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors()) {
+                    Text(about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 "use" -> SettingItem(R.drawable.ic_check_circle, stringResource(R.string.use_library), null, lib.enabled, shapes) { on ->
                     if (on) actions.apply(lib) else actions.disable(lib)
                 }
                 "auto" -> SettingItem(R.drawable.ic_sync, stringResource(R.string.pack_auto_update), null, lib.autoUpdate, shapes) { actions.setAutoUpdate(lib, it) }
                 "newer" -> SegmentedListItem(
                     verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_download) },
+                    leadingContent = { ListIcon(R.drawable.ic_download) },
                     trailingContent = {
                         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { actions.update(lib) }) { Text(stringResource(R.string.update)) }
                     },
@@ -154,7 +160,7 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
                 ) { Text(stringResource(R.string.update_available)) }
                 "license" -> SegmentedListItem(
                     verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_license) },
+                    leadingContent = { ListIcon(R.drawable.ic_license) },
                     supportingContent = { Text(lib.license) },
                 ) { Text(stringResource(R.string.library_license)) }
                 else -> NavItem(R.drawable.ic_link, stringResource(R.string.library_homepage), lib.homepage, shapes) {

@@ -118,7 +118,7 @@ internal fun UpdateScreen(nav: Nav, done: () -> Unit) {
                     verticalAlignment = listItemAlignment(),
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_tag) },
+                    leadingContent = { ListIcon(R.drawable.ic_tag) },
                     supportingContent = { Text(facts) },
                 ) { Text(stringResource(R.string.app_update_from_to, BuildConfig.VERSION_NAME, release.version)) }
             } else {
@@ -166,7 +166,7 @@ private fun LazyListScope.state(progress: Float?) {
                 shapes = shapes,
                 colors = segmentedColors(),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                leadingContent = { IconRes(R.drawable.ic_download) },
+                leadingContent = { ListIcon(R.drawable.ic_download) },
                 supportingContent = {
                     LinearWavyProgressIndicator(progress = { progress },
                         modifier = Modifier.fillMaxWidth().padding(top = Spacing.Space200).semantics { contentDescription = label })
@@ -183,7 +183,7 @@ private fun LazyListScope.state(progress: Float?) {
                 shapes = shapes,
                 colors = segmentedColors(),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                leadingContent = { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                leadingContent = { ListIcon(R.drawable.ic_error, tint = MaterialTheme.colorScheme.error) },
             ) { Text(text, color = MaterialTheme.colorScheme.error) }
         }
     }

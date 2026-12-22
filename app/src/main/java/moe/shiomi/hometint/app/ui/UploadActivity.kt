@@ -10,6 +10,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,13 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -339,7 +338,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                     onClick = { upload() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(painterResource(R.drawable.ic_backup), contentDescription = null, modifier = Modifier.padding(end = Spacing.Space100))
+                    Icon(painterResource(R.drawable.ic_backup), contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)))
+                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text(stringResource(if (replace != null) R.string.upload_update else R.string.upload))
                 }
             }

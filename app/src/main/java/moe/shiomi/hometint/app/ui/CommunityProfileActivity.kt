@@ -269,7 +269,7 @@ internal fun CommunityProfileScreen(nav: Nav) {
                             shapes = shapes,
                             colors = segmentedColors(),
                             // (Its icon in a slot as wide as the picture above, so the texts line up.)
-                            leadingContent = { Box(Modifier.size(LIST_AVATAR), contentAlignment = Alignment.Center) { IconRes(R.drawable.ic_edit) } },
+                            leadingContent = { Box(Modifier.size(LIST_AVATAR), contentAlignment = Alignment.Center) { ListIcon(R.drawable.ic_edit) } },
                             trailingContent = {
                                 if (avatarBusy) {
                                     val busy = stringResource(R.string.loading)

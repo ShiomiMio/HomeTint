@@ -9,13 +9,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -384,7 +388,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                         val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
                         if (inst != null) PreviewImage("pack-app:${row.pkg}:${inst.versionCode}", Spacing.Space700) {
                             runCatching { ctx.packageManager.getApplicationIcon(row.pkg).toBitmap(px, px) }.getOrNull()
-                        } else IconRes(R.drawable.ic_grid_view)
+                        } else ListIcon(R.drawable.ic_grid_view)
                     },
                     supportingContent = {
                         if (exporting == row.pkg) {
@@ -472,7 +476,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                                     run()
                                 },
                                 text = { Text(stringResource(label)) },
-                                leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                                leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                                 shape = MenuDefaults.itemShape(index, actions.size).shape,
                             )
                         }
@@ -492,7 +496,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                     colors = segmentedColors(),
                     verticalAlignment = listItemAlignment(),
                     modifier = Modifier.secondaryClick { keyMenu = true },
-                    leadingContent = { IconRes(R.drawable.ic_account_circle) },
+                    leadingContent = { ListIcon(R.drawable.ic_account_circle) },
                     supportingContent = {
                         Text(author?.let { stringResource(R.string.pack_key_author_hint) } ?: stringResource(R.string.pack_key_device))
                     },
@@ -519,7 +523,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                                     run()
                                 },
                                 text = { Text(stringResource(label)) },
-                                leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                                leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                                 shape = MenuDefaults.itemShape(index, keyActions.size).shape,
                             )
                         }
@@ -697,9 +701,12 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
                     if (p.inUse) stringResource(R.string.in_use) else null,
                     if (p.changed && !busy) stringResource(R.string.pack_changed) else null,
                 )
-                if (facts.isNotEmpty()) Text(facts)
+                if (facts.isNotEmpty()) {
+                    Text(facts)
+                    Spacer(Modifier.height(Spacing.Space100))
+                }
                 // (Buttons under the text, as on the status card.)
-                FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space100)) {
+                FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                     if (p.changed && !busy) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                         IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
                     }) { Text(stringResource(R.string.update)) }

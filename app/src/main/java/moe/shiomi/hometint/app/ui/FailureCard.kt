@@ -26,8 +26,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -41,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -112,11 +115,11 @@ fun FailureItem(text: String, detail: String?, action: Int?, shapes: ListItemSha
             supportingContentColor = scheme.onErrorContainer,
         ),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        leadingContent = { IconRes(R.drawable.ic_error) },
+        leadingContent = { ListIcon(R.drawable.ic_error) },
         trailingContent = { TooltipIconButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose) },
         // (Buttons under the text, as on the status card.)
         supportingContent = if (!hasDetail && (action == null || onAction == null)) null else ({
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100), modifier = Modifier.padding(top = Spacing.Space50)) {
+            FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement, modifier = Modifier.padding(top = Spacing.Space100)) {
                 if (action != null && onAction != null) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(stringResource(action)) }
                 }
@@ -145,24 +148,43 @@ private fun FailureSheet(title: String, detail: String, onDismiss: () -> Unit) {
             Toast.makeText(app, if (ok) R.string.log_exported else R.string.export_failed, Toast.LENGTH_SHORT).show()
         }
     }
+    val copy = {
+        ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(title, title + "\n" + detail))
+        // (From Android 13 on the system says it itself.)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(app, R.string.copied, Toast.LENGTH_SHORT).show()
+    }
+    val words: @Composable (Modifier) -> Unit = { modifier ->
+        SelectionContainer(modifier) {
+            Text(
+                detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        }
+    }
+    if (dialogForSheet()) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            text = { words(Modifier) },
+            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = copy) { Text(stringResource(R.string.copy)) } },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { export.launch(LogExport.fileName()) }) { Text(stringResource(R.string.export_log)) }
+            },
+        )
+        return
+    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(start = Spacing.Space300, end = Spacing.Space300, bottom = Spacing.Space300)) {
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(Spacing.Space200))
-            SelectionContainer(Modifier.weight(1f, fill = false)) {
-                Text(
-                    detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                )
-            }
+            words(Modifier.weight(1f, fill = false))
             Spacer(Modifier.height(Spacing.Space300))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100, androidx.compose.ui.Alignment.End), modifier = Modifier.fillMaxWidth()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.HorizontalArrangement.spacing, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = { export.launch(LogExport.fileName()) }) { Text(stringResource(R.string.export_log)) }
-                Button(shapes = ButtonDefaults.shapes(), onClick = {
-                    ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(title, title + "\n" + detail))
-                    // (From Android 13 on the system says it itself.)
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(app, R.string.copied, Toast.LENGTH_SHORT).show()
-                }) { Text(stringResource(R.string.copy)) }
+                Button(shapes = ButtonDefaults.shapes(), onClick = copy) { Text(stringResource(R.string.copy)) }
             }
         }
     }

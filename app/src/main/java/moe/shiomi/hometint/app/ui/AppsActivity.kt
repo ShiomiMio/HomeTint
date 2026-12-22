@@ -8,19 +8,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.remember
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -28,7 +22,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AppBarWithSearch
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LoadingIndicator
@@ -36,26 +36,22 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberContainedSearchBarState
-import androidx.compose.animation.togetherWith
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.semantics.stateDescription
-import moe.shiomi.hometint.app.data.AppRule
-import moe.shiomi.hometint.app.data.ColorRule
-import moe.shiomi.hometint.core.Keys
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,22 +60,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
+import moe.shiomi.hometint.app.data.AppRule
 import moe.shiomi.hometint.app.data.Apps
+import moe.shiomi.hometint.app.data.ColorRule
 import moe.shiomi.hometint.app.data.LauncherPackGlyph
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
 
@@ -348,7 +349,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
             }
             // Apps without a Monet icon: a library that may have them, or a generated one for each at once (Undo).
             if (!pick && !color && !choosing && filter == AppFilter.MISSING && shown.isNotEmpty()) item(contentType = "action", key = "generate") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                         change(shown.map { it.entry.activityTarget }, batchSource(Rules.Kind.GENERATED))
                     }) { Text(stringResource(R.string.preview_generate)) }

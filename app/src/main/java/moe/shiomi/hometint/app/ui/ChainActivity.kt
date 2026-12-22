@@ -4,14 +4,21 @@
 
 package moe.shiomi.hometint.app.ui
 
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,13 +27,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -39,29 +46,28 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.zIndex
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.Launchers
+import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HyperOsIcons
 import moe.shiomi.hometint.app.data.IconPacks
-import moe.shiomi.hometint.app.data.SystemIcons
-import moe.shiomi.hometint.app.data.ThemedScope
-import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.StageEntry
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.SystemIcons
+import moe.shiomi.hometint.app.data.ThemedScope
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Rules
@@ -149,6 +155,18 @@ internal fun ChainScreen(nav: Nav) {
                     val stage = s.stage
                     val isDragged = i == dragging
                     key(stage) {
+                    // (The list item's own dragged look: its colours, shape and elevation, m3 Lists › Reorder.)
+                    val source = remember { MutableInteractionSource() }
+                    LaunchedEffect(isDragged) {
+                        if (!isDragged) return@LaunchedEffect
+                        val start = DragInteraction.Start()
+                        try {
+                            source.emit(start)
+                            awaitCancellation()
+                        } finally {
+                            source.tryEmit(DragInteraction.Stop(start))
+                        }
+                    }
                     SegmentedListItem(
                         verticalAlignment = listItemAlignment(),
                         onClick = {
@@ -157,6 +175,7 @@ internal fun ChainScreen(nav: Nav) {
                         },
                         shapes = ListItemDefaults.segmentedShapes(index = i, count = stages.size),
                         colors = segmentedColors(),
+                        interactionSource = source,
                         modifier = Modifier
                             .switchRow(s.enabled)
                             .zIndex(if (isDragged) 1f else 0f)
@@ -182,9 +201,9 @@ internal fun ChainScreen(nav: Nav) {
                                 )
                             },
                         leadingContent = {
-                            IconRes(
-                                R.drawable.ic_drag_indicator,
-                                Modifier.pointerInput(stage) {
+                            // (Held anywhere in a 48 dp target, m3's smallest; it reaches into the space around the icon.)
+                            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { Box(
+                                Modifier.requiredSize(Spacing.Space600).pointerInput(stage) {
                                     detectDragGestures(
                                         onDragStart = { dragging = stages.indexOfFirst { it.stage == stage }; offset = 0f },
                                         onDragEnd = { dragging = -1; offset = 0f; save() },
@@ -202,7 +221,8 @@ internal fun ChainScreen(nav: Nav) {
                                         }
                                     }
                                 },
-                            )
+                                contentAlignment = Alignment.Center,
+                            ) { ListIcon(R.drawable.ic_drag_indicator) } }
                         },
                         trailingContent = { SettingSwitch(s.enabled) },
                     ) { Text(Labels.stage(ctx, s.stage)) }

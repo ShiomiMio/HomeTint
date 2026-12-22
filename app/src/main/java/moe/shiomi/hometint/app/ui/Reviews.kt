@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -218,7 +217,7 @@ internal fun ActionsMenu(actions: List<Triple<Int, Int, () -> Unit>>, enabled: B
                             run()
                         },
                         text = { Text(stringResource(label)) },
-                        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                         shape = MenuDefaults.itemShape(index, actions.size).shape,
                     )
                 }
@@ -275,7 +274,7 @@ private fun ReviewDialog(
                     Modifier.fillMaxWidth().heightIn(min = Spacing.Space700)
                         .toggleable(value = anonymous, role = Role.Switch, onValueChange = { anonymous = it }),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.Space200),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Space150),
                 ) {
                     Text(stringResource(R.string.review_anonymous_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = anonymous, onCheckedChange = null)

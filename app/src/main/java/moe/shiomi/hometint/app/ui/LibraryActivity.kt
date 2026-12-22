@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
@@ -244,7 +243,7 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                         shapes = shapes,
                         colors = segmentedColors(),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        leadingContent = { LoadingIndicator(Modifier.size(Spacing.Space300)) },
+                        leadingContent = { ListLoading() },
                     ) {
                         Text(when {
                             imported > 0 -> pluralStringResource(R.plurals.icon_count, imported, imported)
@@ -343,6 +342,6 @@ internal fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null)
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = Spacing.Space200))
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = Spacing.Space150))
     }
 }

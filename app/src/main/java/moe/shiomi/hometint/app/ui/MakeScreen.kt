@@ -5,11 +5,18 @@
 package moe.shiomi.hometint.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
@@ -54,58 +61,92 @@ internal fun MakeScreen(nav: Nav) {
     Page(
         title = stringResource(R.string.tab_make), onBack = nav.back, snackbar = snackbar, failures = MAKE, fabSpace = true,
         fab = {
-            // (m3 FAB menu: two to six things one button makes.)
-            var menu by rememberSaveable { mutableStateOf(false) }
-            BackHandler(menu) { menu = false }
-            FloatingActionButtonMenu(
-                expanded = menu,
-                // (It has a 16 dp margin of its own, besides the scaffold's: moved out by it, as in Compose's sample.)
-                modifier = Modifier.offset(x = Spacing.Space200, y = Spacing.Space200),
-                button = {
-                    ToggleFloatingActionButton(
-                        checked = menu, onCheckedChange = { menu = it }, modifier = Modifier.semantics { contentDescription = create },
-                    ) {
-                        Icon(
-                            painterResource(if (checkedProgress > 0.5f) R.drawable.ic_close else R.drawable.ic_add),
-                            contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }),
-                        )
-                    }
-                },
-            ) {
-                val theme = stringResource(R.string.new_theme)
-                val items = buildList<Triple<String, Int, () -> Unit>> {
-                    add(Triple(stringResource(R.string.new_icon_pack), R.drawable.ic_grid_view) { PackEditActivity.open(ctx) })
-                    themes?.fromLibrary?.let {
-                        add(Triple(stringResource(R.string.labelled_choice, theme, stringResource(R.string.new_theme_library)), R.drawable.ic_collections, it))
-                    }
-                    themes?.fromFile?.let {
-                        add(Triple(stringResource(R.string.labelled_choice, theme, stringResource(R.string.new_theme_pack)), R.drawable.ic_file_open, it))
-                    }
-                    add(Triple(stringResource(R.string.convert_files), R.drawable.ic_sync, convert))
+            val theme = stringResource(R.string.new_theme)
+            val items = buildList<Triple<String, Int, () -> Unit>> {
+                add(Triple(stringResource(R.string.new_icon_pack), R.drawable.ic_grid_view) { PackEditActivity.open(ctx) })
+                themes?.fromLibrary?.let {
+                    add(Triple(stringResource(R.string.labelled_choice, theme, stringResource(R.string.new_theme_library)), R.drawable.ic_collections, it))
                 }
-                items.forEach { (label, icon, run) ->
-                    FloatingActionButtonMenuItem(
-                        onClick = {
-                            menu = false
-                            run()
-                        },
-                        icon = { Icon(painterResource(icon), contentDescription = null) },
-                        text = { Text(label) },
-                    )
+                themes?.fromFile?.let {
+                    add(Triple(stringResource(R.string.labelled_choice, theme, stringResource(R.string.new_theme_pack)), R.drawable.ic_file_open, it))
                 }
+                add(Triple(stringResource(R.string.convert_files), R.drawable.ic_sync, convert))
             }
+            // (m3 FAB menu: "Don't use a FAB menu with a toolbar or navigation rail": beside the rail a menu instead.)
+            if (showsRail()) CreateButton(create, items) else CreateMenu(create, items)
         },
     ) {
         if (converting != null) group(null, 1, id = "converting") { _, shapes ->
             SegmentedListItem(
                 verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                leadingContent = { IconRes(R.drawable.ic_sync) },
+                leadingContent = { ListIcon(R.drawable.ic_sync) },
                 supportingContent = { MakingProgress(Convert.progress, 0, stringResource(R.string.converting)) },
             ) { Text(stringResource(R.string.convert_files)) }
         }
         packs.first()()
         themes?.let { it.content(this) }
         packs.drop(1).forEach { it() }
+    }
+}
+
+/** What can be made, from the round button (m3 FAB menu: two to six things one button makes). */
+@Composable
+private fun CreateMenu(label: String, items: List<Triple<String, Int, () -> Unit>>) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    BackHandler(open) { open = false }
+    FloatingActionButtonMenu(
+        expanded = open,
+        // (It has a 16 dp margin of its own, besides the scaffold's: moved out by it, as in Compose's sample.)
+        modifier = Modifier.offset(x = Spacing.Space200, y = Spacing.Space200),
+        button = {
+            ToggleFloatingActionButton(
+                checked = open, onCheckedChange = { open = it }, modifier = Modifier.semantics { contentDescription = label },
+            ) {
+                Icon(
+                    painterResource(if (checkedProgress > 0.5f) R.drawable.ic_close else R.drawable.ic_add),
+                    contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }),
+                )
+            }
+        },
+    ) {
+        items.forEach { (text, icon, run) ->
+            FloatingActionButtonMenuItem(
+                onClick = {
+                    open = false
+                    run()
+                },
+                icon = { Icon(painterResource(icon), contentDescription = null) },
+                text = { Text(text) },
+            )
+        }
+    }
+}
+
+/** The same beside the rail: an extended button with a menu. */
+@Composable
+private fun CreateButton(label: String, items: List<Triple<String, Int, () -> Unit>>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SmallExtendedFloatingActionButton(
+            text = { Text(label) },
+            icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = label) },
+            onClick = { open = true },
+        )
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                items.forEachIndexed { i, (text, icon, run) ->
+                    DropdownMenuItem(
+                        onClick = {
+                            open = false
+                            run()
+                        },
+                        text = { Text(text) },
+                        leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
+                        shape = MenuDefaults.itemShape(i, items.size).shape,
+                    )
+                }
+            }
+        }
     }
 }

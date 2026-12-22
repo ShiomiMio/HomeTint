@@ -62,7 +62,7 @@ internal fun LazyListScope.iconGrid(
         val ctx = LocalContext.current
         val scheme = remember(dark, UiPrefs.colorMode, UiPrefs.style) { Theming.scheme(ctx, dark, UiPrefs.colorMode, UiPrefs.style) }
         MaterialExpressiveTheme(colorScheme = scheme) {
-            val corners = MaterialTheme.shapes.extraLarge
+            val corners = MaterialTheme.shapes.large
             val zero = CornerSize(0.dp)
             val shape = when {
                 rows.size == 1 -> corners

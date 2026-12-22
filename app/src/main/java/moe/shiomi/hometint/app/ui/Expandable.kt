@@ -122,7 +122,7 @@ private fun ExpandIndicator(expanded: Boolean) {
     val turn by animateFloatAsState(if (expanded) 180f else 0f, motion.fastSpatialSpec(), label = "expand")
     val container by animateColorAsState(if (expanded) colors.surfaceContainer else colors.surface, motion.fastEffectsSpec(), label = "expandContainer")
     Box(Modifier.size(width = 32.dp, height = 40.dp).background(container, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = colors.onSurface, modifier = Modifier.rotate(turn))
+        Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(20.dp).rotate(turn))
     }
 }
 

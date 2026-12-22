@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -117,7 +117,7 @@ internal fun SystemThemesScreen(nav: Nav) {
         failures = SYSTEM_THEMES,
         fabSpace = true,
         fab = {
-            ExtendedFloatingActionButton(
+            SmallExtendedFloatingActionButton(
                 onClick = { addFolder() },
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.system_themes_add_folder)) },
                 text = { Text(stringResource(R.string.system_themes_add_folder)) },
@@ -174,8 +174,8 @@ internal fun SystemThemesScreen(nav: Nav) {
                         colors = segmentedColors(),
                         verticalAlignment = listItemAlignment(),
                         leadingContent = {
-                            if (g.lost) Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            else IconRes(R.drawable.ic_file_open)
+                            if (g.lost) ListIcon(R.drawable.ic_error, tint = MaterialTheme.colorScheme.error)
+                            else ListIcon(R.drawable.ic_file_open)
                         },
                         supportingContent = if (g.lost) ({ Text(stringResource(R.string.file_unreadable), color = MaterialTheme.colorScheme.error) }) else null,
                     ) { Text(g.label) }
@@ -208,7 +208,7 @@ internal fun SystemThemesScreen(nav: Nav) {
                                     // Its cover (the middle of its preview picture).
                                     val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
                                     PreviewImage("system-theme:${f.key}:${f.size}:${f.modified}:$px", Spacing.Space700) { SystemThemes.cover(app, f, px) }
-                                } else IconRes(if (f.place is SystemThemes.Place.System) R.drawable.ic_settings else R.drawable.ic_collections)
+                                } else ListIcon(if (f.place is SystemThemes.Place.System) R.drawable.ic_settings else R.drawable.ic_collections)
                             },
                             trailingContent = if (opening == f.key) ({ LoadingIndicator(Modifier.size(Spacing.Space300)) }) else null,
                             supportingContent = if (facts.any { !it.isNullOrEmpty() }) ({ Text(lines(facts)) }) else null,
@@ -223,7 +223,7 @@ internal fun SystemThemesScreen(nav: Nav) {
                                         run()
                                     },
                                     text = { Text(stringResource(label)) },
-                                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                                    leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                                     shape = MenuDefaults.itemShape(index, actions.size).shape,
                                 )
                             }

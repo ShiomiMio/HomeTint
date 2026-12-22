@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -49,16 +50,16 @@ import moe.shiomi.hometint.app.data.Backup
 import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Covers
 import moe.shiomi.hometint.app.data.Failures
-import moe.shiomi.hometint.app.data.said
-import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.HwtExport
 import moe.shiomi.hometint.app.data.HwtThemes
+import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryPacks
-import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.LibraryRef
+import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.bestEffort
 
 /** Open dialog, kept across rotation and window changes. */
@@ -294,7 +295,7 @@ internal fun ActionItems(actions: List<Triple<Int, Int, () -> Unit>>, close: () 
                     run()
                 },
                 text = { Text(stringResource(label)) },
-                leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                 shape = MenuDefaults.itemShape(index, actions.size).shape,
             )
         }
@@ -310,7 +311,7 @@ internal fun LibraryCover(lib: LibraryRef) {
     when {
         cover != null -> PreviewImage("color:$cover:$px", Spacing.Space700) { Store.color(cover)?.scale(px, px) }
         lib.count + lib.color > 0 -> PreviewImage("auto:${lib.id}:$px:${lib.count}:${lib.color}", Spacing.Space700) { Covers.forLibrary(ctx, lib, px) }
-        else -> IconRes(if (lib.saved) R.drawable.ic_library_add else R.drawable.ic_collections)
+        else -> ListIcon(if (lib.saved) R.drawable.ic_library_add else R.drawable.ic_collections)
     }
 }
 

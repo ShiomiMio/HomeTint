@@ -110,6 +110,9 @@ fun windowMargin(): Dp = if (windowWidthDp() >= MEDIUM_WIDTH) Spacing.Space300 e
 /** Where m3's medium window class starts. */
 val MEDIUM_WIDTH = 600.dp
 
+/** Where m3's expanded window class starts: a rail instead of the bar, dialogs instead of bottom sheets. */
+val EXPANDED_WIDTH = 840.dp
+
 /**
  * Page background: Surface container, with lighter list items (Surface bright) on it, and the app bar keeping this
  * colour on scroll (the app bar guideline's transparent configuration), rather than the stock filling bar on a Surface

@@ -215,15 +215,20 @@ fun Page(
         floatingActionButtonPosition = if (toolbar) FabPosition.Center else FabPosition.End,
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
     ) { padding ->
+        val dir = LocalLayoutDirection.current
         // (A small FAB is 56 dp with a 16 dp margin, a floating toolbar 64 dp.)
         val pad = listPadding(padding).let { p ->
             if (!fabSpace && !toolbar) p else {
-                val dir = LocalLayoutDirection.current
                 PaddingValues(p.calculateStartPadding(dir), p.calculateTopPadding(), p.calculateEndPadding(dir),
                     p.calculateBottomPadding() + Spacing.Space700 + if (toolbar) Spacing.Space300 else Spacing.Space200)
             }
         }
-        LazyColumn(state = listState, contentPadding = pad, modifier = Modifier.scrollbar(listState)) {
+        // (Below the app bar, not under it: a sticky header stays at the list's own top edge, whatever its content padding.)
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir), bottom = pad.calculateBottomPadding()),
+            modifier = Modifier.padding(top = pad.calculateTopPadding()).scrollbar(listState),
+        ) {
             failures(failures)
             content()
         }

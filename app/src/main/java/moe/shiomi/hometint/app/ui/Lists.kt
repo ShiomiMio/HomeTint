@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -21,6 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
@@ -35,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -51,11 +55,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.core.Keys
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Switch with the check / close handle icons the switch guidelines recommend to show on and off. */
 @Composable
@@ -141,7 +145,7 @@ fun GroupHeader(text: String) {
 /** A list item that opens another page; [selected] marks the page shown in the other pane (two-pane layout). */
 @Composable
 fun NavItem(icon: Int?, title: String, summary: String?, shapes: ListItemShapes, selected: Boolean? = null, enabled: Boolean = true, onClick: () -> Unit) {
-    val leading: (@Composable () -> Unit)? = icon?.let { { IconRes(it) } }
+    val leading: (@Composable () -> Unit)? = icon?.let { { ListIcon(it) } }
     val supporting: (@Composable () -> Unit)? = summary?.takeIf { it.isNotEmpty() }?.let { { Text(it) } }
     if (selected != null) {
         SegmentedListItem(
@@ -183,6 +187,19 @@ fun SwipeAction(icon: Int, label: String, onClick: () -> Unit) {
     }
 }
 
+/** A list item's leading or trailing icon: 20 dp, the expressive list's size (ListTokens; Compose leaves it to the caller). */
+@Composable
+fun ListIcon(id: Int, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) =
+    Icon(painterResource(id), contentDescription = null, tint = tint, modifier = modifier.size(LIST_ICON))
+
+/** The loading indicator in a [ListIcon]'s place: its smallest official size (24 dp), on the icon's 20 dp so the text stays put. */
+@Composable
+fun ListLoading(modifier: Modifier = Modifier) {
+    Box(modifier.size(LIST_ICON), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.requiredSize(Spacing.Space300)) }
+}
+
+private val LIST_ICON = 20.dp
+
 @Composable
 fun IconRes(id: Int, modifier: Modifier = Modifier) = Icon(painterResource(id), contentDescription = null, modifier = modifier)
 
@@ -211,7 +228,7 @@ fun SettingItem(
         shapes = shapes,
         colors = segmentedColors(),
         modifier = Modifier.switchRow(on),
-        leadingContent = icon?.let { { IconRes(it) } },
+        leadingContent = icon?.let { { ListIcon(it) } },
         overlineContent = overline?.let { { Text(it) } },
         supportingContent = summary?.let {
             { if (error) Text(it, color = MaterialTheme.colorScheme.error) else Text(it) }
@@ -233,7 +250,7 @@ fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, onChange: (Fl
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
-        leadingContent = { IconRes(R.drawable.ic_zoom_in) },
+        leadingContent = { ListIcon(R.drawable.ic_zoom_in) },
         trailingContent = if (scale != 1f) ({ TooltipIconButton(R.drawable.ic_reset_settings, stringResource(R.string.reset)) { onChange(1f) } }) else null,
         supportingContent = {
             Slider(

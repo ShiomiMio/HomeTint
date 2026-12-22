@@ -6,7 +6,6 @@
 // ignore, libraries made here whose icons changed in the library they came from, updates installed by themselves.
 package moe.shiomi.hometint.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
@@ -276,7 +276,7 @@ private fun NoticeItem(
             Column {
                 if (line != null) Text(line)
                 Spacer(Modifier.height(Spacing.Space100))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                     if (busy) {
                         val label = stringResource(R.string.loading)
                         LoadingIndicator(Modifier.size(Spacing.Space600).semantics { contentDescription = label })

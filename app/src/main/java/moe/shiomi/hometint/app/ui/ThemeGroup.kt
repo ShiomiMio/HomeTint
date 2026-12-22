@@ -224,8 +224,8 @@ internal fun rememberThemeGroup(page: String, held: String): ThemeGroup {
                 colors = segmentedColors(),
                 verticalAlignment = listItemAlignment(),
                 leadingContent = {
-                    if (lost) Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                    else IconRes(R.drawable.ic_file_open)
+                    if (lost) ListIcon(R.drawable.ic_error, tint = MaterialTheme.colorScheme.error)
+                    else ListIcon(R.drawable.ic_file_open)
                 },
                 supportingContent = {
                     when {
@@ -243,7 +243,7 @@ internal fun rememberThemeGroup(page: String, held: String): ThemeGroup {
                 shapes = shapes,
                 colors = segmentedColors(),
                 verticalAlignment = listItemAlignment(),
-                leadingContent = { IconRes(R.drawable.ic_arrow_forward) },
+                leadingContent = { ListIcon(R.drawable.ic_arrow_forward) },
                 supportingContent = { Text(stringResource(R.string.themes_apply_hint)) },
             ) { Text(stringResource(R.string.open_theme_app)) }
         }
@@ -254,7 +254,7 @@ internal fun rememberThemeGroup(page: String, held: String): ThemeGroup {
                     shapes = shapes,
                     colors = segmentedColors(),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    leadingContent = { LoadingIndicator(Modifier.size(Spacing.Space300)) },
+                    leadingContent = { ListLoading() },
                 ) { Text(stringResource(R.string.creating)) }
             }
         }
@@ -342,7 +342,7 @@ internal fun rememberThemeGroup(page: String, held: String): ThemeGroup {
                                         run()
                                     },
                                     text = { Text(stringResource(label)) },
-                                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                                    leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                                     shape = MenuDefaults.itemShape(index, actions.size).shape,
                                 )
                             }

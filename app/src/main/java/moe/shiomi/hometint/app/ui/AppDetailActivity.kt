@@ -576,7 +576,7 @@ private fun AppLook(entry: AppEntry, color: Boolean) {
 private fun OptionPicture(icon: Int, key: String?, draw: (size: Int) -> Bitmap?) {
     val px = LocalResources.current.getDimensionPixelSize(R.dimen.list_icon)
     Box(Modifier.size(Spacing.Space500), contentAlignment = Alignment.Center) {
-        if (key == null) IconRes(icon) else PreviewImage(key, Spacing.Space500) { draw(px) }
+        if (key == null) ListIcon(icon) else PreviewImage(key, Spacing.Space500) { draw(px) }
     }
 }
 

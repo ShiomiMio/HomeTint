@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -442,7 +443,7 @@ internal fun HomeScreen(nav: Nav) {
                     verticalAlignment = listItemAlignment(),
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_download) },
+                    leadingContent = { ListIcon(R.drawable.ic_download) },
                     supportingContent = if (r.test) ({ Text(stringResource(R.string.app_update_test_version)) }) else null,
                     trailingContent = {
                         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { UpdateActivity.open(ctx) }) { Text(stringResource(R.string.update)) }
@@ -496,12 +497,14 @@ internal fun HomeScreen(nav: Nav) {
                 val label = stringResource(R.string.apps)
                 val content = @Composable { Text(label) }
                 val under = @Composable {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                    // (Space100 above the icons too: under the title when there is no summary.)
+                    Column {
                         rulesSummary?.let { Text(it) }
+                        Spacer(Modifier.height(Spacing.Space100))
                         IconStrip(previews, familiar, dark, Spacing.Space500)
                     }
                 }
-                val leading = @Composable { IconRes(R.drawable.ic_apps) }
+                val leading = @Composable { ListIcon(R.drawable.ic_apps) }
                 val selected = sel(Dest.Apps)
                 val open = { nav.open(Dest.Apps) }
                 if (selected != null) SegmentedListItem(selected = selected, onClick = open, shapes = shapes, colors = segmentedColors(),
@@ -520,14 +523,14 @@ private fun FirstUseItem(shapes: ListItemShapes, onAdd: () -> Unit, onBrowse: ((
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
-        leadingContent = { IconRes(R.drawable.ic_library_add) },
+        leadingContent = { ListIcon(R.drawable.ic_library_add) },
         trailingContent = { TooltipIconButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose) },
         // (Buttons under the text, as on the status card.)
         supportingContent = {
             Column {
                 Text(stringResource(R.string.guide_library_summary))
                 Spacer(Modifier.height(Spacing.Space100))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAdd) { Text(stringResource(R.string.add)) }
                     if (onBrowse != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onBrowse) { Text(stringResource(R.string.browse_community)) }
                 }
@@ -570,14 +573,14 @@ private fun TroubleItem(t: Trouble, shapes: ListItemShapes) {
             supportingContentColor = fg,
         ),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        leadingContent = { IconRes(R.drawable.ic_error) },
+        leadingContent = { ListIcon(R.drawable.ic_error) },
         // (Buttons under the text, as on the status card.)
         supportingContent = {
             Column {
                 Text(t.body)
                 if (t.restore != null || t.dismiss != null) {
                     Spacer(Modifier.height(Spacing.Space100))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                    FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                         t.restore?.let { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = it) { Text(stringResource(R.string.import_backup)) } }
                         t.dismiss?.let { TextButton(shapes = ButtonDefaults.shapes(), onClick = it) { Text(stringResource(android.R.string.ok)) } }
                     }
@@ -598,13 +601,13 @@ private fun MovedItem(packs: Int, shapes: ListItemShapes, onUninstall: () -> Uni
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
-        leadingContent = { IconRes(R.drawable.ic_info) },
+        leadingContent = { ListIcon(R.drawable.ic_info) },
         // (Buttons under the text, as on the status card.)
         supportingContent = {
             Column {
                 Text(if (packs > 0) pluralStringResource(R.plurals.moved_other_packs, packs, packs) else stringResource(R.string.moved_other_summary))
                 Spacer(Modifier.height(Spacing.Space100))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onUninstall) { Text(stringResource(R.string.uninstall)) }
                     TextButton(shapes = ButtonDefaults.shapes(), onClick = onKeep) { Text(stringResource(R.string.keep)) }
                 }
@@ -641,7 +644,7 @@ private fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
                 PreviewImage("guide:$launcher", Spacing.Space700) {
                     runCatching { ctx.packageManager.getApplicationIcon(launcher).toBitmap(px, px) }.getOrNull()
                 }
-            } else IconRes(if (g == Guide.Make) R.drawable.ic_grid_view else R.drawable.ic_info)
+            } else ListIcon(if (g == Guide.Make) R.drawable.ic_grid_view else R.drawable.ic_info)
         },
         supportingContent = { Text(summary) },
         trailingContent = action?.let { label -> { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(label) } } },
@@ -672,8 +675,8 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         // (Waiting for the framework: M3E's loading indicator, as at every short wait; the title says what for.)
         leadingContent = {
-            if (s.tone == Tone.CHECKING) LoadingIndicator(Modifier.size(Spacing.Space300))
-            else IconRes(if (s.tone == Tone.GOOD) R.drawable.ic_check_circle else R.drawable.ic_error)
+            if (s.tone == Tone.CHECKING) ListLoading()
+            else ListIcon(if (s.tone == Tone.GOOD) R.drawable.ic_check_circle else R.drawable.ic_error)
         },
         // The button under the text, as ChoiceRow puts its choices (space100 above): as trailing content its label took
         // the row's width from the text, which broke into a word or two per line at larger font sizes.
@@ -683,7 +686,7 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
                 if (s.action != null || s.more != null) {
                     if (s.body != null) Spacer(Modifier.height(Spacing.Space100))
                     // (Side by side while they fit, else one under the other: labels stay whole at large font sizes.)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                    FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                         s.action?.let { a ->
                             if (a == busy) {
                                 val label = stringResource(if (a == StatusAction.MOVE) R.string.backing_up else R.string.restarting)

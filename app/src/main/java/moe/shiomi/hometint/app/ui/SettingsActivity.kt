@@ -451,7 +451,7 @@ private fun MakeSettingsScreen(nav: Nav) {
                     listOf(true to stringResource(R.string.conversion_full), false to stringResource(R.string.conversion_effective)),
                     UiPrefs.fullConversion,
                     supporting = stringResource(if (UiPrefs.fullConversion) R.string.conversion_full_summary else R.string.conversion_effective_summary),
-                    leading = { IconRes(R.drawable.ic_sync) },
+                    leading = { ListIcon(R.drawable.ic_sync) },
                 ) { UiPrefs.setFullConversion(ctx, it) }
             }
         }
@@ -511,7 +511,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                     shapes = shapes,
                     colors = segmentedColors(),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    leadingContent = { IconRes(R.drawable.ic_settings_backup_restore) },
+                    leadingContent = { ListIcon(R.drawable.ic_settings_backup_restore) },
                     supportingContent = {
                         val bar = Modifier.fillMaxWidth().padding(top = Spacing.Space200).semantics { contentDescription = label }
                         if (p < 0f) LinearWavyProgressIndicator(bar) else LinearWavyProgressIndicator(progress = { p }, modifier = bar)
@@ -565,7 +565,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                     },
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_backup) },
+                    leadingContent = { ListIcon(R.drawable.ic_backup) },
                     supportingContent = { Text(stringResource(R.string.move_summary)) },
                     // (Writing the backup takes a few seconds with many libraries.)
                     trailingContent = if (moving) ({ LoadingIndicator(Modifier.size(Spacing.Space600)) }) else null,
@@ -665,7 +665,7 @@ private fun UpdatesScreen(nav: Nav) {
                     listOf(false to stringResource(R.string.app_update_stable), true to stringResource(R.string.app_update_test)),
                     AppUpdates.test,
                     supporting = if (AppUpdates.test) stringResource(R.string.app_update_test_summary) else null,
-                    leading = { IconRes(R.drawable.ic_tag) },
+                    leading = { ListIcon(R.drawable.ic_tag) },
                 ) { AppUpdates.setTest(ctx, it) }
             }
         }

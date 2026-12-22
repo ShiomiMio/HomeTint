@@ -291,7 +291,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     val otherAuthor = lib.author.isNotEmpty() && s.meta.author.isNotEmpty() && !lib.author.equals(s.meta.author, ignoreCase = true)
                     SegmentedListItem(
                         shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
-                        leadingContent = { IconRes(if (sure && cmp == 0) R.drawable.ic_check_circle else R.drawable.ic_refresh) },
+                        leadingContent = { ListIcon(if (sure && cmp == 0) R.drawable.ic_check_circle else R.drawable.ic_refresh) },
                         supportingContent = if (otherAuthor) ({ Text(stringResource(R.string.update_author, lib.author, s.meta.author)) }) else null,
                     ) { Text(text, color = if (cmp != null && cmp < 0) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified) }
                 } else {
@@ -299,7 +299,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                         onClick = { if (!busy) start(if (sure) null else lib.id) },
                         enabled = !busy,
                         shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
-                        leadingContent = { IconRes(if (sure) R.drawable.ic_library_add else R.drawable.ic_refresh) },
+                        leadingContent = { ListIcon(if (sure) R.drawable.ic_library_add else R.drawable.ic_refresh) },
                     ) { Text(if (sure) stringResource(R.string.install_as_new) else stringResource(R.string.update_instead, title)) }
                 }
             }
@@ -351,7 +351,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     onClick = { CommunityLibraryActivity.open(ctx, community, listed?.first, s.title(locale)) },
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { IconRes(R.drawable.ic_reviews) },
+                    leadingContent = { ListIcon(R.drawable.ic_reviews) },
                     // (Its ratings in Steam's words as a label over the line with the figures, as in the community's list.)
                     supportingContent = if (e == null) null else ({
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
@@ -394,12 +394,12 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                 SegmentedListItem(
                     onClick = { bestEffort { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, value.toUri())) } },
                     shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
-                    leadingContent = { IconRes(icon) },
+                    leadingContent = { ListIcon(icon) },
                     supportingContent = { Text(value) },
                 ) { Text(stringResource(label)) }
             } else {
                 SegmentedListItem(shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
-                    leadingContent = { IconRes(icon) }, supportingContent = { Text(value) }) { Text(stringResource(label)) }
+                    leadingContent = { ListIcon(icon) }, supportingContent = { Text(value) }) { Text(stringResource(label)) }
             }
         }
         // Installed as an icon pack of its own (the library itself switched off), the other way to install it.
@@ -408,7 +408,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                 onClick = { if (!busy) start(null, asPack = true) },
                 enabled = !busy,
                 shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
-                leadingContent = { IconRes(R.drawable.ic_grid_view) },
+                leadingContent = { ListIcon(R.drawable.ic_grid_view) },
             ) { Text(stringResource(R.string.install_as_pack)) }
         }
         /** [generate]: Monet icons generated from [list]'s colour icons, as installing makes them. */

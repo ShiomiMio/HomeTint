@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,7 +108,7 @@ internal fun LazyListScope.changedIcons(header: String, pairs: List<Pair<DiffIco
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Space100),
                     modifier = Modifier.clearAndSetSemantics {}) {
                     DiffImage(before, Spacing.Space700, null)
-                    IconRes(R.drawable.ic_arrow_forward)
+                    ListIcon(R.drawable.ic_arrow_forward)
                     DiffImage(after, Spacing.Space700, null)
                 }
             },
@@ -128,7 +127,7 @@ internal fun LazyListScope.diffSections(diff: Diff?, columns: Int, cell: Dp, id:
         group(null, 1, id = "$id:loading") { _, shapes ->
             SegmentedListItem(
                 shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
-                leadingContent = { LoadingIndicator(Modifier.size(Spacing.Space300).semantics { contentDescription = label }) },
+                leadingContent = { ListLoading(Modifier.semantics { contentDescription = label }) },
             ) { Text(label) }
         }
         return
@@ -171,7 +170,7 @@ private fun CountsRow(diff: Diff, shapes: androidx.compose.material3.ListItemSha
     }
     SegmentedListItem(
         shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
-        leadingContent = { IconRes(R.drawable.ic_collections) },
+        leadingContent = { ListIcon(R.drawable.ic_collections) },
         supportingContent = if (diff.unchanged > 0) ({ Text(pluralStringResource(R.plurals.diff_unchanged, diff.unchanged, diff.unchanged)) }) else null,
     ) { Text(if (parts.isEmpty()) stringResource(R.string.diff_no_icon_changes) else listPhrase(parts)) }
 }

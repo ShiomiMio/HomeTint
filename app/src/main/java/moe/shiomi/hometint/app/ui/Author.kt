@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -151,7 +152,7 @@ fun AuthorCard(onSupport: (() -> Unit)?) {
         // (Side by side while they fit, else the second one goes under the first.)
         FlowRow(
             Modifier.padding(top = Spacing.Space200),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.Space100),
+            horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement,
             verticalArrangement = Arrangement.spacedBy(Spacing.Space100),
         ) {
             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = openProfile, contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)) {
