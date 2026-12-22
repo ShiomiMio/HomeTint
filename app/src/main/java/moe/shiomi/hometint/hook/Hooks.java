@@ -34,6 +34,8 @@ final class Hooks {
     private Hooks() {}
 
     private static final int FLAG_THEMED = 1;
+    /** BitmapInfo.flags: the app is a work profile's. */
+    private static final int FLAG_WORK = 1;
     private static final int DISPLAY_WORKSPACE = 0;
     private static final int DISPLAY_FOLDER = 2;
     private static final int DISPLAY_SHORTCUT_CONTAINER = 12;
@@ -154,9 +156,11 @@ final class Hooks {
             int flags = (Integer) args[flagsArg];
             Boolean home = homeContext.get();
             // (Following the system: the launcher decides where themed icons show, as without HomeTint.)
-            if (home != null && !LiveConfig.followSystem()) flags = home ? flags | FLAG_THEMED : flags & ~FLAG_THEMED;
-            args[flagsArg] = flags;
             Object self = chain.getThisObject();
+            if (home != null && !LiveConfig.followSystem()) flags = home ? flags | FLAG_THEMED : flags & ~FLAG_THEMED;
+            // ColorOS passes the entry's own flags here, where a work profile's has the same value: not a wish for Monet.
+            else if ((Ref.getInt(self, "flags", 0) & FLAG_WORK) != 0) flags &= ~FLAG_THEMED;
+            args[flagsArg] = flags;
             // A live clock's entry makes its icon itself, in colours when it has no Monet layers that turn.
             if ((flags & FLAG_THEMED) != 0 && PackLayer.isClockEntry(self)) {
                 Object mono = PackLayer.monoEntry(self);

@@ -25,7 +25,8 @@
   calendars and role icons from the pack are as large as the icons around them; a library's clock takes the icon shape;
   a pack that is updated, or removed and installed again, applies without restarting the launcher. Where Monet icons
   show, a library's Monet clock turns its hands in the wallpaper's colours, and any other clock shows the app's Monet icon
-  instead of keeping its colours. With the system's Material icon style, icon corners are as round as the system's own.
+  instead of keeping its colours. A work profile's icons no longer turn into Monet icons where the others keep their
+  colours. With the system's Material icon style, icon corners are as round as the system's own.
 - Colour icons that are cut to the icon shape and don't fill it (round or cut-out pictures) no longer have white corners
   on One UI Home, vivo's launcher, Pixel Launcher and AOSP Launcher3: the picture's own edge colour fills them.
 - LSPosed edition: on a launcher version that lacks something HomeTint uses, only the feature that needs it stays off.
