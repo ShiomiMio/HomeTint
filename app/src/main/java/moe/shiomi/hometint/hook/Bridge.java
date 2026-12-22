@@ -199,6 +199,7 @@ final class Bridge {
         b.putLong(Keys.B_VERSION, BuildConfig.VERSION_CODE);
         b.putBoolean(Keys.B_INSTALLED, m != null && m.isInstalled());
         b.putBoolean(Keys.B_GUARD_DISABLED, m != null && m.isGuardDisabled());
+        b.putBoolean(Keys.B_MENU, LauncherMenu.available());
         if (m != null && m.installError() != null) b.putString(Keys.B_ERROR, m.installError());
         Context ctx = StatusReport.application();
         if (ctx != null) {

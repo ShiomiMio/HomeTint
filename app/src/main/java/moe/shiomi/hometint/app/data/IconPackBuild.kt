@@ -114,10 +114,11 @@ internal object IconPackBuild {
     /**
      * Builds pack [r] as a signed APK in the cache; returns it and the record with what it holds. With [project], the
      * APK is left unsigned (only checked) and the pack's own files go into [project] as source too. [config]: what it is
-     * made from, when not IconPackExport.configFor (a library that was never added: Convert).
+     * made from, when not IconPackExport.configFor (a library that was never added: Convert). [progress] gets how many of
+     * the pack's icons were looked at, and of how many; what it throws ends the build.
      */
     @WorkerThread
-    fun build(ctx: Context, input: Record, progress: (Int) -> Unit, project: Project? = null, config: Config? = null): Pair<File, Record> {
+    fun build(ctx: Context, input: Record, progress: (Int, Int) -> Unit, project: Project? = null, config: Config? = null): Pair<File, Record> {
         // A folder of its own (another pack may be installing from its folder); folders left by a stopped build go.
         val root = File(ctx.cacheDir, "iconpack")
         val now = System.currentTimeMillis()
@@ -135,7 +136,7 @@ internal object IconPackBuild {
         }
     }
 
-    private fun build(ctx: Context, input: Record, progress: (Int) -> Unit, project: Project?, config: Config?, dir: File): Pair<File, Record> {
+    private fun build(ctx: Context, input: Record, progress: (Int, Int) -> Unit, project: Project?, config: Config?, dir: File): Pair<File, Record> {
         // (What it is made with; [input] is what is kept as its record.)
         var r = input
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -413,7 +414,11 @@ internal object IconPackBuild {
                 pool.shutdown()
             }
         }
+        // (Apps not on this phone, below; counted with the ones here for [progress].)
+        val outside = outsideIcons(c, installed, r.style, extras)
+        val total = apps.size + outside.size
         for ((n, e) in apps.withIndex()) {
+            if (n % 10 == 0) progress(n, total)
             var glyphOf: String? = null
             val drawable = when (r.style) {
                 Style.MONET -> {
@@ -474,7 +479,6 @@ internal object IconPackBuild {
                 (gx.monoCalendars[e.activityTarget] ?: gx.monoCalendars[e.pkg] ?: monoSource[e.component]?.let { gx.monoCalendars[it] })?.let { monoCalendar(g, it, scaleOf(e.activityTarget)) }
                     ?.let { calendars += e.component to it }
             }
-            if (n % 10 == 0) progress(map.size)
         }
         val mappedHere = map.size
         // Apps not on this phone: the libraries' icons for them, under every entry point known for them (named in the
@@ -487,7 +491,8 @@ internal object IconPackBuild {
         var outsideLeftOut = 0
         // (The entry points given a package's own icon, not one of its entry points': see the order below.)
         val packageWide = HashSet<ComponentName>()
-        for (o in outsideIcons(c, installed, r.style, extras)) {
+        for ((n, o) in outside.withIndex()) {
+            if (n % 50 == 0) progress(apps.size + n, total)
             if (table.count("drawable") > OUTSIDE_DRAWABLES) {
                 outsideLeftOut++
                 continue
@@ -517,7 +522,6 @@ internal object IconPackBuild {
             if (o.color) colorCalendar(o.target, "ht_$name")?.let { prefix -> components.forEach { calendars += it to prefix } }
             else (if (lib != null) ownExtras else monoOwners[o.target]?.let { extras[it] })?.monoCalendars?.get(o.target)
                 ?.let { monoCalendar(name, it, scale) }?.let { prefix -> components.forEach { calendars += it to prefix } }
-            if (map.size % 50 == 0) progress(map.size)
         }
         // Apps here: their entry points this phone hasn't (kept from the icon pack a library was converted from), with
         // the icon the app has here, as for apps not here (a pack converted back keeps them).

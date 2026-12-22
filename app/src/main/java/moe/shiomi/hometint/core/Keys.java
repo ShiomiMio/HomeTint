@@ -70,6 +70,11 @@ public final class Keys {
     public static final String ICON_PACK = "icon_pack";
     /** Colour icons kept as made fill the launcher's icon shape when they are drawn on a plate of their own (Pixel). */
     public static final String FILL_SHAPE = "fill_shape";
+    /** "Change icon" in the menu of an app touched and held on the home screen (hook/LauncherMenu). */
+    public static final String LAUNCHER_MENU = "launcher_menu";
+    /** What that entry opens: the settings app's activity, its action and the app in Intent.EXTRA_COMPONENT_NAME. */
+    public static final String ACTION_CHANGE_ICON = "moe.shiomi.hometint.action.CHANGE_ICON";
+    public static final String CHANGE_ICON_ACTIVITY = "moe.shiomi.hometint.app.ui.ChangeIconActivity";
     public static final String DEBUG = "debug";
     /** long; a value newer than the launcher's crash-guard state re-arms a module the guard switched off. */
     public static final String GUARD_RESET = "guard_reset";
@@ -107,6 +112,8 @@ public final class Keys {
      * icons), which the Monet icons need there. Left out where it can't be told.
      */
     public static final String B_THEMED = "themed";
+    /** Whether the launcher's touch-and-hold menu can take HomeTint's entry (LAUNCHER_MENU). */
+    public static final String B_MENU = "menu";
     /** The launcher's ART+ plate (white PNG) and glyph scale, so previews match (the app can't render ART+). */
     public static final String B_PLATE = "plate";
     public static final String B_GLYPH_SCALE = "glyph_scale";

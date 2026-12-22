@@ -533,6 +533,13 @@ final class LiveConfig {
         return fillShape;
     }
 
+    /** HomeTint's entry in the touch-and-hold menu (Keys.LAUNCHER_MENU). */
+    private static volatile boolean launcherMenu;
+
+    static boolean launcherMenu() {
+        return launcherMenu;
+    }
+
     private static void reload() {
         try {
             rules = Rules.from(prefs);
@@ -545,6 +552,7 @@ final class LiveConfig {
             followSystem = p != null && "system".equals(p.getString(Keys.SCOPE, "home"));
             iconPack = p == null ? "" : p.getString(Keys.ICON_PACK, "");
             fillShape = p != null && p.getBoolean(Keys.FILL_SHAPE, false);
+            launcherMenu = p != null && p.getBoolean(Keys.LAUNCHER_MENU, false);
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
             colors = parseColors(colorText);
             LibraryLive.load(p == null ? null : p.getString(Keys.LIVE, ""));
@@ -559,6 +567,7 @@ final class LiveConfig {
         } catch (Throwable t) {
             followSystem = false;
             fillShape = false;
+            launcherMenu = false;
             colors = java.util.Collections.emptyMap();
             LibraryLive.load(null);
             darkPackages = java.util.Collections.emptySet();

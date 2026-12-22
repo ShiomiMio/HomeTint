@@ -149,10 +149,19 @@ object HyperOsIcons {
     }
 
     /** Asks LSPosed for ThemeGuard's scope, the system framework, when the module hasn't got it (it then needs a restart). */
-    fun requestScope() {
-        val s = Xposed.service ?: return
-        if (runCatching { s.scope.any { it == "system" || it == "android" } }.getOrDefault(true)) return
-        Xposed.requestScope(listOf("system")) { failure -> if (failure != null) Log.w(TAG, "system scope: $failure") }
+    fun requestScope(done: (String?) -> Unit) {
+        if (Xposed.service == null || scoped()) return
+        Xposed.requestScope(listOf("system")) { failure ->
+            if (failure != null) Log.w(TAG, "system scope: $failure")
+            done(failure)
+        }
+    }
+
+    /** Whether the module has ThemeGuard's scope, the system framework (unknown: taken as in it). */
+    @WorkerThread
+    fun scoped(): Boolean {
+        val s = Xposed.service ?: return false
+        return runCatching { s.scope.any { it == "system" || it == "android" } }.getOrDefault(true)
     }
 
     /** Whether ThemeGuard runs: the module has scope "system" and is loaded in system_server (since the last start). */

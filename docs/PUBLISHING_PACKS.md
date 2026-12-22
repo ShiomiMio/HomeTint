@@ -17,7 +17,7 @@ Icon packs made with HomeTint may be shared, published and sold.
 
 - Stores and phones recognise "the same app" by its signature: with another signature, people who have the pack get
   no more updates.
-- Generate or import your own key in HomeTint (Icon packs › Signing key); new packs are signed with it. **Export it
+- Generate or import your own key in HomeTint (Make › Signing key); new packs are signed with it. **Export it
   (a password-locked .p12) before changing phones and keep a backup elsewhere**: without it, a published pack can't
   be updated again.
 - Without a key of your own, packs are signed with this device's key and can only be updated from it.
@@ -30,14 +30,14 @@ Icon packs made with HomeTint may be shared, published and sold.
 
 ## Sharing and stores
 
-- Icon packs › menu › Share installer exports the APK after PackGuard checks it again (HomeTint's template and data
+- Make › the pack's menu › Share installer exports the APK after PackGuard checks it again (HomeTint's template and data
   only, no permissions).
 - Whoever receives a pack can Verify it in HomeTint: unchanged, made by another HomeTint version, or containing
   content no HomeTint pack has.
 - A pack made of one library contains that library unchanged: converting the pack in HomeTint gives the same library,
   its details and licence included.
 - The APK can be uploaded as it is wherever APKs are accepted (your own site, GitHub Releases, some app stores).
-- Google Play accepts app bundles (AAB) only. Icon packs › menu › Export Android project saves the pack as a project
+- Google Play accepts app bundles (AAB) only. Make › the pack's menu › Export Android project saves the pack as a project
   to build one with Android Studio or on the command line; its README describes building and signing.
 - Packs with a package name HomeTint generated (`moe.shiomi.hometint.iconpack.…`) are for sharing; for a store, make
   a pack with your own package name.

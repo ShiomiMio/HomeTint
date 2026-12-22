@@ -26,6 +26,7 @@ import androidx.core.net.toUri
 import moe.shiomi.hometint.apk.ResConfig
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.Safe
+import java.util.concurrent.CancellationException
 import java.io.File
 import java.io.IOException
 import java.math.BigInteger
@@ -318,6 +319,39 @@ object IconPackExport {
         var progress by mutableIntStateOf(0)
             private set
 
+        /** How many icons there are to look at (0: not known yet). */
+        var total by mutableIntStateOf(0)
+            private set
+
+        /** The pack being made is given up (see [cancel]). */
+        @Volatile
+        private var cancelled = false
+
+        /** Packs being made by themselves: what goes wrong with them is said on the start page (Failures). */
+        val byItself: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** Gives up the pack being made: nothing of it is kept, the version installed stays. */
+        fun cancel() {
+            if (running != null) cancelled = true
+        }
+
+        private fun begin(pkg: String) {
+            running = pkg
+            progress = 0
+            total = 0
+            cancelled = false
+            states[pkg] = State.Building
+        }
+
+        /** [IconPackBuild]'s progress; ends the build once it is [cancelled]. */
+        private fun step(n: Int, all: Int) {
+            if (cancelled) throw CancellationException()
+            main.post {
+                progress = n
+                total = all
+            }
+        }
+
         /** Package -> how its last make-and-install went (shown on its row until the page is left). */
         val states = mutableStateMapOf<String, State>()
 
@@ -355,8 +389,8 @@ object IconPackExport {
 
         private val main = Handler(Looper.getMainLooper())
 
-        /** Makes pack [r] (a new one, or the next version of one) and installs it. */
-        fun export(ctx: Context, r: Record) {
+        /** Makes pack [r] (a new one, or the next version of one) and installs it. [auto]: by itself, see [byItself]. */
+        fun export(ctx: Context, r: Record, auto: Boolean = false) {
             val app = ctx.applicationContext
             // (Another pack is being made: this one waits for it, as [save] does, rather than being dropped.)
             if (running != null) {
@@ -365,13 +399,12 @@ object IconPackExport {
                 if (waiting.add(r.pkg)) {
                     if (running != r.pkg) states[r.pkg] = State.Building
                     drafts[r.pkg] = r
-                    main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it) } }, 500)
+                    main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it, auto) } }, 500)
                 }
                 return
             }
-            running = r.pkg
-            progress = 0
-            states[r.pkg] = State.Building
+            begin(r.pkg)
+            if (auto) byItself += r.pkg else byItself -= r.pkg
             drafts[r.pkg] = r
             Thread({
                 // (Whatever fails, the task ends and the row says so: nothing may leave it running.)
@@ -383,16 +416,26 @@ object IconPackExport {
                     val floor = maxOf(inst?.versionCode ?: 0, saved)
                     val next = (if (r.versionCode <= floor) r.copy(versionCode = floor + 1) else r)
                         .let { if (it.savedVersion < saved) it.copy(savedVersion = saved) else it }
-                    val (file, made) = build(app, next) { n -> main.post { progress = n } }
+                    val (file, made) = build(app, next) { n, all -> step(n, all) }
                     try {
+                        // (Given up after the last icon: before anything is installed.)
+                        if (cancelled) throw CancellationException()
                         savePending(app, made)
                     } catch (e: Throwable) {
                         file.parentFile?.deleteRecursively()
                         throw e
                     }
                     file
+                } catch (_: CancellationException) {
+                    main.post {
+                        running = null
+                        states.remove(r.pkg)
+                        drafts.remove(r.pkg)
+                    }
+                    return@Thread
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
+                    if (byItself.remove(r.pkg)) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
                     val message = e.message ?: e.toString()
                     val known = runCatching { (records(app) + pending(app)).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
@@ -412,6 +455,7 @@ object IconPackExport {
                     Installer.install(app, apk, r.pkg)
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: install failed", e)
+                    if (byItself.remove(r.pkg)) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
                     val message = e.message ?: e.toString()
                     dropPending(app, r.pkg)
                     val known = runCatching { records(app).any { it.pkg == r.pkg } }.getOrDefault(false)
@@ -437,14 +481,19 @@ object IconPackExport {
                 main.postDelayed({ save(app, r, uri) }, 500)
                 return
             }
-            running = r.pkg
-            progress = 0
-            states[r.pkg] = State.Building
+            begin(r.pkg)
             Thread({
                 val made = try {
                     val known = (records(app) + pending(app)).filter { it.pkg == r.pkg }.map { maxOf(it.versionCode, it.savedVersion) }
                     val floor = (known + r.versionCode + (installed(app, r.pkg)?.versionCode ?: 0)).max()
-                    build(app, r.copy(versionCode = floor + 1)) { n -> main.post { progress = n } }
+                    build(app, r.copy(versionCode = floor + 1)) { n, all -> step(n, all) }
+                } catch (_: CancellationException) {
+                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    main.post {
+                        running = null
+                        states.remove(r.pkg)
+                    }
+                    return@Thread
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
                     bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
@@ -547,7 +596,7 @@ object IconPackExport {
         Thread({
             val next = nextStale(ctx) ?: return@Thread
             // (The next stale pack, if any, follows when this one is installed: see PackInstallReceiver.)
-            main.post { Task.export(ctx, next) }
+            main.post { Task.export(ctx, next, auto = true) }
         }, "HomeTintPackAuto").start()
     }
 
@@ -614,7 +663,7 @@ object IconPackExport {
             silentWait().takeIf { lastCommit > 0 && it > 0 }?.let { Thread.sleep(it) }
             val started = java.util.concurrent.CountDownLatch(1)
             main.post {
-                Task.export(ctx, next)
+                Task.export(ctx, next, auto = true)
                 started.countDown()
             }
             started.await()
@@ -707,7 +756,9 @@ object IconPackExport {
         val lib = library?.let { id -> Store.config.libraries.firstOrNull { it.id == id } }
         // (A pack of a library that was removed matches nothing: it is made of nothing any more.)
         if (library != null && lib == null) return ""
-        val apps = Apps.load(ctx)
+        // (Not the packs made here: each has a launcher entry, so installing one would make it out of date at once.)
+        val packs = (records(ctx) + pending(ctx)).mapTo(HashSet()) { it.pkg }
+        val apps = Apps.load(ctx).filter { it.pkg !in packs }
         val s = stampOf(if (lib != null) libraryConfig(lib) else Store.config, apps.mapTo(HashSet()) { it.pkg }, apps.map { it.activityTarget },
             style, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib)
         // (A pack carries its OriginOS shape, a library's too; packs without one keep the stamps they had.)
@@ -759,7 +810,7 @@ object IconPackExport {
      * Makes pack [r]: the APK file and the record as made (IconPackBuild); it passes PackGuard (HomeTint's template and
      * data only) or nothing comes out. [config]: what it is made from, when not [configFor] (a library never added).
      */
-    fun build(ctx: Context, r: Record, config: Config? = null, progress: (Int) -> Unit): Pair<File, Record> =
+    fun build(ctx: Context, r: Record, config: Config? = null, progress: (Int, Int) -> Unit): Pair<File, Record> =
         IconPackBuild.build(ctx, r, progress, config = config).also { (apk, made) ->
             try {
                 PackGuard.check(ctx, apk, made.pkg)

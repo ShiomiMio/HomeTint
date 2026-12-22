@@ -56,6 +56,15 @@ internal object Embedding {
 
     const val MARGIN_DP = 24f
     const val SPACER_DP = 24f
+    /** m3 navigation rail, collapsed: its container's width. */
+    private const val RAIL_DP = 96f
+
+    /**
+     * The start page's splits (each rule's tag begins with it: two rules of one tag are refused, and all of them with
+     * it), and the one of the apps list with an app's page.
+     */
+    private const val TAG_START = "start"
+    private const val TAG_APPS = "apps"
 
     /** The space between the panes is the system's divider (no inner margins then, see [contentMargins]). */
     @Volatile var divider = false
@@ -71,8 +80,9 @@ internal object Embedding {
             // The start page under both its names: opened from the launcher icon it runs as the alias
             // (Activity.getComponentName is LauncherEntry then), and the rules match by that name.
             val starts = listOf(c(MainActivity::class.java), ComponentName(app, LAUNCHER_ENTRY))
-            fun pair(primaries: List<ComponentName>, secondary: Class<*>) =
+            fun pair(primaries: List<ComponentName>, secondary: Class<*>, tag: String) =
                 SplitPairRule.Builder(primaries.map { SplitPairFilter(it, c(secondary), null) }.toSet())
+                .setTag(tag)
                 .setMinWidthDp(MIN_WIDTH_DP)
                 .setMinSmallestWidthDp(MIN_SMALLEST_DP)
                 .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
@@ -82,6 +92,7 @@ internal object Embedding {
                 .setClearTop(true)
                 .build()
             val home = SplitPlaceholderRule.Builder(starts.map { ActivityFilter(it, null) }.toSet(), Intent(app, AppsActivity::class.java))
+                .setTag(TAG_START)
                 .setMinWidthDp(MIN_WIDTH_DP)
                 .setMinSmallestWidthDp(MIN_SMALLEST_DP)
                 .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
@@ -92,10 +103,17 @@ internal object Embedding {
                 // then shows it over the start page, and back returns there.
                 .setSticky(true)
                 .build()
-            val pages = listOf(AppsActivity::class.java, ChainActivity::class.java, LibraryActivity::class.java,
-                IconPacksActivity::class.java, ThemesActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java)
+            // (Everything a top-level page opens: beside it, not over the navigation.)
+            val pages = listOf(AppsActivity::class.java, ChainActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java,
+                AddLibraryActivity::class.java, LibraryDetailActivity::class.java, SystemThemesActivity::class.java,
+                CreateLibraryActivity::class.java, ImportPreviewActivity::class.java, LibraryChangesActivity::class.java,
+                PackEditActivity::class.java, UpdateActivity::class.java, AppDetailActivity::class.java,
+                CommunityActivity::class.java, CommunityLibraryActivity::class.java, CommunityProfileActivity::class.java,
+                CommunitySupportActivity::class.java, CreatorStatsActivity::class.java, CommunityAdminsActivity::class.java,
+                ReviewListActivity::class.java, UploadActivity::class.java)
             RuleController.getInstance(app).setRules(
-                pages.map { pair(starts, it) }.toSet() + pair(listOf(c(AppsActivity::class.java)), AppDetailActivity::class.java) + home,
+                pages.map { pair(starts, it, "$TAG_START:${it.simpleName}") }.toSet() +
+                    pair(listOf(c(AppsActivity::class.java)), AppDetailActivity::class.java, TAG_APPS) + home,
             )
             // The list pane at m3's fixed width (with its margin and half the space between panes); at a separating
             // fold (a foldable half open, as a book) the panes meet at the fold instead, so neither runs across it.
@@ -112,7 +130,8 @@ internal object Embedding {
                     }
                     val m = p.parentWindowMetrics
                     val widthDp = m.bounds.width() / m.density
-                    val list = (if (widthDp >= 1200f) 412f else 360f) + MARGIN_DP + SPACER_DP / 2f
+                    // (The start page has the navigation rail in its pane, beside the list.)
+                    val list = (if (widthDp >= 1200f) 412f else 360f) + MARGIN_DP + SPACER_DP / 2f + (if (p.splitRuleTag?.startsWith(TAG_START) == true) RAIL_DP else 0f)
                     val atFold = p.parentWindowLayoutInfo.displayFeatures.any {
                         it is FoldingFeature && it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL
                     }

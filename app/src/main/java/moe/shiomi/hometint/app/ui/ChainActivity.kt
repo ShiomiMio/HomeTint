@@ -6,11 +6,15 @@ package moe.shiomi.hometint.app.ui
 
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -40,14 +44,38 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.app.Launchers
+import moe.shiomi.hometint.app.data.Failures
+import moe.shiomi.hometint.app.data.HyperOsIcons
+import moe.shiomi.hometint.app.data.IconPacks
+import moe.shiomi.hometint.app.data.SystemIcons
+import moe.shiomi.hometint.app.data.ThemedScope
 import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.StageEntry
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.GenMode
+import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Rules
 
-/** Default source order for apps without a rule, global glyph size and generation method. */
+/** This page's failures (data/Failures.kt). */
+private const val EFFECTS = "effects"
+
+/** Below this window height (m3's compact class) the preview scrolls with the page instead of staying in sight. */
+private val PINNED_FROM = 480.dp
+
+/**
+ * How icons look: this phone's icons as they come out now, then what decides it: where an app's icon comes from, its
+ * size and generation method, where icons show, and what they are drawn with in the launcher.
+ */
 class ChainActivity : ComposeActivity() {
     override val dest get() = Dest.Chain
 
@@ -62,7 +90,10 @@ internal fun ChainScreen(nav: Nav) {
     val c = remember(tick) { Store.config }
     // System icon files are ColorOS' own: on other launchers that stage finds nothing, so it isn't listed there (it
     // stays in the saved order).
-    val oplus = remember { moe.shiomi.hometint.app.Launchers.isOplus(ctx) }
+    val oplus = remember { Launchers.isOplus(ctx) }
+    val resumed = LocalResumeCount.current
+    // Back on this page: root may have been granted in the meantime (nothing happens while there's nothing to do).
+    LaunchedEffect(resumed) { Store.syncSystemIcons() }
     val hidden = remember(tick) { if (oplus) emptyList() else c.chain.filter { it.stage == Rules.Stage.SYSTEM } }
     val stages = remember(tick) { mutableStateListOf<StageEntry>().apply { addAll(c.chain - hidden.toSet()) } }
     var dragging by remember { mutableIntStateOf(-1) }
@@ -84,7 +115,33 @@ internal fun ChainScreen(nav: Nav) {
 
     val globalScaleHeader = stringResource(R.string.section_global_scale)
     val scaleLabel = stringResource(R.string.scale)
-    Page(title = stringResource(R.string.chain), onBack = nav.back, snackbar = snackbar) {
+    val showHeader = stringResource(R.string.section_icons)
+    val hyperOs = HyperOsIcons.supported
+    val moduleActive = Edition.moduleActiveState()
+    // An icon pack drawn by HomeTint on a launcher that reads none (the module's PackLayer), with every feature of the
+    // format: the installed packs, HomeTint's own too. (One UI Home: hooked for icon packs alone, PackLaunchers.)
+    val packRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS || Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER }
+    // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.decorate).
+    val fillRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS }
+    val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow) {
+        if (packRow) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
+    }
+    var choosingPack by rememberSaveable { mutableStateOf(false) }
+    // Where Monet icons show: HomeTint's home screen only, or wherever the system's themed-icon switch says.
+    // (ColorOS launcher only: others follow the system switch. System icons: ColorOS' icon files, HyperOS' theme.)
+    // (Where Monet icons show is the module's choice; system icon files need root: neither in the no-root edition.)
+    val iconRows = buildList {
+        if (oplus && moduleActive) add("scope")
+        if (packRow) add("pack")
+        if (fillRow) add("fill")
+        if ((oplus || hyperOs) && Edition.MODULE) add("system")
+        add("kind")
+    }
+    val pinned = LocalWindowInfo.current.containerDpSize.height >= PINNED_FROM
+    Page(title = stringResource(R.string.icon_effects), onBack = nav.back, snackbar = snackbar, failures = EFFECTS) {
+        if (pinned) stickyHeader(key = "look", contentType = "look") {
+            Box(Modifier.background(pageColor()).padding(top = Spacing.Space200, bottom = Spacing.Space100)) { IconLook() }
+        } else item(key = "look", contentType = "look") { IconLook(Modifier.padding(top = Spacing.Space200)) }
         item(contentType = "header") { GroupHeader(stringResource(R.string.section_order)) }
         item(contentType = "order") {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -164,6 +221,45 @@ internal fun ChainScreen(nav: Nav) {
             }
         }
 
+        group(showHeader, iconRows.size, key = { iconRows[it] }, id = "scope") { i, shapes ->
+            when (iconRows[i]) {
+                "scope" -> ChoiceRow(
+                    stringResource(R.string.themed_scope), shapes,
+                    listOf(ThemedScope.HOME to stringResource(R.string.scope_home), ThemedScope.SYSTEM to stringResource(R.string.scope_system)),
+                    c.scope,
+                ) { v -> Store.update { it.copy(scope = v) } }
+                "pack" -> NavItem(
+                    R.drawable.ic_grid_view, stringResource(R.string.launcher_pack),
+                    if (c.launcherPack.isEmpty()) stringResource(R.string.launcher_pack_none)
+                    else packs.firstOrNull { it.pkg == c.launcherPack }?.label ?: c.launcherPack,
+                    shapes,
+                ) { choosingPack = true }
+                "fill" -> SettingItem(R.drawable.ic_zoom_in, stringResource(R.string.fill_shape), stringResource(R.string.fill_shape_summary), c.fillShape, shapes) { on ->
+                    Store.update { it.copy(fillShape = on) }
+                }
+                // Colour icons outside the launcher (ColorOS' icon files, HyperOS' theme; root): what it does, or why
+                // it doesn't. (HyperOS: turning it on asks LSPosed for the system framework, ThemeGuard's scope; not yet
+                // tried on a Xiaomi phone.)
+                "system" -> {
+                    val problem = if (!c.systemIcons) null else systemIconsProblem(hyperOs)
+                    SettingItem(
+                        R.drawable.ic_apps, stringResource(R.string.system_icons),
+                        stringResource(problem ?: if (hyperOs) R.string.system_icons_summary_hyperos else R.string.system_icons_summary),
+                        c.systemIcons, shapes, error = problem != null,
+                        overline = if (hyperOs) stringResource(R.string.experimental) else null,
+                    ) { on ->
+                        Failures.clear(EFFECTS, "scope")
+                        Store.update { it.copy(systemIcons = on) }
+                        if (on && hyperOs && moduleActive) askSystemScope()
+                    }
+                }
+                // A library's icon for one phone's Contacts, Camera, Clock… also for this phone's app of that kind.
+                else -> SettingItem(R.drawable.ic_apps, stringResource(R.string.same_kind), stringResource(R.string.same_kind_summary), c.sameKind, shapes) { on ->
+                    Store.update { it.copy(sameKind = on) }
+                }
+            }
+        }
+
         // (Only while something shown differs from the defaults: otherwise it would do nothing. A stage not listed here
         // is left out of the comparison: saving puts it last, where it changes nothing.)
         val atDefaults = c.chain.filter { it !in hidden } == Config.DEFAULT_CHAIN.filter { d -> hidden.none { it.stage == d.stage } } &&
@@ -183,4 +279,37 @@ internal fun ChainScreen(nav: Nav) {
             }
         }
     }
+
+    if (choosingPack) ChoiceDialog(
+        title = stringResource(R.string.launcher_pack),
+        options = listOf("" to stringResource(R.string.launcher_pack_none)) + packs.map { it.pkg to it.label },
+        selected = c.launcherPack,
+        confirm = stringResource(R.string.apply),
+        onDismiss = { choosingPack = false },
+    ) { v ->
+        choosingPack = false
+        Store.update { it.copy(launcherPack = v) }
+    }
+}
+
+/** Asks LSPosed for the system framework (ThemeGuard's scope); a refusal is said on the page, with a way to ask again. */
+private fun askSystemScope() {
+    HyperOsIcons.requestScope { failure ->
+        if (failure != null) Failures.show(Failures.Failure(EFFECTS, "scope", { it.getString(R.string.system_icons_no_scope) }, failure, R.string.retry) { askSystemScope() })
+    }
+}
+
+/** Why the system's icon files (ColorOS) or theme (HyperOS) don't carry HomeTint's icons; null: they do. */
+private fun systemIconsProblem(hyperOs: Boolean): Int? = if (hyperOs) when (HyperOsIcons.problem) {
+    null -> null
+    HyperOsIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
+    HyperOsIcons.Problem.NO_SCOPE -> R.string.system_icons_no_scope
+    HyperOsIcons.Problem.THEME -> R.string.system_icons_replaced
+    HyperOsIcons.Problem.FAILED -> R.string.system_icons_failed
+} else when (SystemIcons.problem) {
+    null -> null
+    SystemIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
+    SystemIcons.Problem.ART_PLUS_OFF -> R.string.system_icons_art_off
+    SystemIcons.Problem.THEME -> R.string.system_icons_theme
+    SystemIcons.Problem.FAILED -> R.string.system_icons_failed
 }

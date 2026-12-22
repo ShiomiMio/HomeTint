@@ -39,11 +39,14 @@ demo network -e wifi show -e level 4 -e fully true
 demo network -e mobile hide
 demo notifications -e visible false
 
-shot() { # <out> <package> <activity> [scroll]
+shot() { # <out> <package> <activity> [scroll | tab name]
   adb -s "$S" shell am force-stop "$2"
-  adb -s "$S" shell am start -W -n "$2/$3" >/dev/null
+  # (A top-level page is a tab of the start page: opened by its name.)
+  tab=""
+  [ -z "$4" ] || [ "$4" = scroll ] || tab="--es moe.shiomi.hometint.extra.OPEN $4"
+  adb -s "$S" shell am start -W -n "$2/$3" $tab >/dev/null
   sleep 3
-  if [ -n "$4" ]; then
+  if [ "$4" = scroll ]; then
     # (Past the pack's rows to its icons.)
     for _ in 1 2; do
       adb -s "$S" shell input swipe 540 1800 540 300 500
@@ -66,8 +69,8 @@ for pair in $LANGS; do
   shot "$out/2_pack_icons.png" "$PACK" moe.shiomi.hometint.iconpack.PackActivity scroll
   shot "$out/3_home.png" "$APP" moe.shiomi.hometint.app.ui.MainActivity
   shot "$out/4_apps.png" "$APP" moe.shiomi.hometint.app.ui.AppsActivity
-  shot "$out/5_libraries.png" "$APP" moe.shiomi.hometint.app.ui.LibraryActivity
-  shot "$out/6_packs.png" "$packs" moe.shiomi.hometint.app.ui.IconPacksActivity
+  shot "$out/5_libraries.png" "$APP" moe.shiomi.hometint.app.ui.MainActivity LIBRARIES
+  shot "$out/6_packs.png" "$packs" moe.shiomi.hometint.app.ui.MainActivity MAKE
   echo "store shots: $locale"
 done
 for p in "$APP" "$LSPOSED" "$PACK"; do adb -s "$S" shell cmd locale set-app-locales "$p" --user 0 --locales ""; done

@@ -41,7 +41,7 @@ launcher", "Export logs" on the status card includes the error details.
    changes, and the other icons do not flicker.
 2. Drawer and search: colour icons (if a library with colour icons is in use) show in the drawer, search and recents;
    with "Crop to system icon shape", their shape matches the system icons.
-3. Colour icons in system screens (Settings › Use colour icons in system screens, when on): the app list in Settings and
+3. Colour icons in system screens (Icon look › Use colour icons in system screens, when on): the app list in Settings and
    the share menu show colour icons.
 4. App icons › Grid view: switch to "Colour icons"; apps without a colour icon show their original launcher icon (ART+),
    with the same shape as in the launcher.
@@ -51,7 +51,7 @@ launcher", "Export logs" on the status card includes the error details.
 
 ## 3. When something goes wrong
 
-- Export the logs first (Settings › Export logs, or the button on the status card).
+- Export the logs first (Settings › Troubleshooting › Export logs, or the button on the status card).
 - The exception after `install failed` names the hook; run `tools/hook_precheck.py` against the launcher's APK to
   confirm whether the target is missing or an abstract method.
 - Do not delete `app_icons.db`; write to `/data/oplus/uxicons` only after confirming, and back it up first.
@@ -60,7 +60,7 @@ launcher", "Export logs" on the status card includes the error details.
 
 1. LSPosed: HomeTint's scope has System Framework (turning the switch on asks for it); after a restart, logcat has
    `theme guard: N check(s) in system_server` with N ≥ 1.
-2. Settings › Use colour icons in system screens: the summary line shows no problem; `/data/system/theme/icons` holds
+2. Icon look › Use colour icons in system screens: the summary line shows no problem; `/data/system/theme/icons` holds
    `META-INF/hometint.properties` and `res/drawable-xxhdpi/<package>.png`; the home screen and Settings show the icons.
 3. Wait past the theme check (30 minutes after a start, then every 8 hours): the icons stay.
 4. Change the wallpaper: the icons follow within a minute. Switch dark mode: the icons change at once

@@ -37,12 +37,13 @@ object PictureImport {
     /** The smallest picture taken, on either side. */
     const val MIN_SIDE = 16
 
-    /** [uri]'s picture, or null when it isn't one HomeTint can read (or is too large). */
+    /** [uri]'s picture, or why it can't be used: unreadable, too large, not one HomeTint can read. */
     @WorkerThread
-    fun read(ctx: Context, uri: Uri): Bitmap? = runCatching {
-        val bytes = ctx.contentResolver.openInputStream(uri)?.use { Libraries.readLimited(it, Libraries.MAX_IMAGE_BYTES) } ?: return null
-        decode(bytes)
-    }.getOrNull()
+    fun read(ctx: Context, uri: Uri): Result<Bitmap> = runCatching {
+        val bytes = ctx.contentResolver.openInputStream(uri)?.use { Libraries.readLimited(it, Libraries.MAX_IMAGE_BYTES) } ?: error("no stream")
+        decode(bytes) ?: error("not a picture HomeTint can read (" + bytes.size + " bytes, starts with " +
+            bytes.take(8).joinToString(" ") { "%02x".format(java.util.Locale.ROOT, it) } + ")")
+    }
 
     /** The file's name as the provider gives it (the icon's name where one is kept). */
     @WorkerThread

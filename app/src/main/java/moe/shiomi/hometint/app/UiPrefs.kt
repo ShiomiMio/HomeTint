@@ -64,6 +64,10 @@ object UiPrefs {
     var fullConversion by mutableStateOf(true)
         private set
 
+    /** The start page's way to a first library was used or closed. */
+    var guideLibraryDone by mutableStateOf(false)
+        private set
+
     private fun p(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     fun load(ctx: Context) {
@@ -75,6 +79,12 @@ object UiPrefs {
         themes = if (p.contains("themes")) p.getBoolean("themes", false) else null
         originShapes = if (p.contains("origin_shapes")) p.getBoolean("origin_shapes", false) else null
         fullConversion = p.getBoolean("full_conversion", true)
+        guideLibraryDone = p.getBoolean("guide_library_done", false)
+    }
+
+    fun setGuideLibraryDone(ctx: Context) {
+        guideLibraryDone = true
+        p(ctx).edit { putBoolean("guide_library_done", true) }
     }
 
     fun setFullConversion(ctx: Context, on: Boolean) {

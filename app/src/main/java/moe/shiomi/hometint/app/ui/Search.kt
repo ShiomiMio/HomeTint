@@ -8,7 +8,7 @@ package moe.shiomi.hometint.app.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -48,6 +48,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -210,9 +211,12 @@ fun SearchPage(
                 }
             },
         ) { padding ->
-            val states = remember { HashMap<Any?, LazyListState>() }
-            val listState = states.getOrPut(listKey) { LazyListState() }
-            LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState), content = content)
+            // (Kept with the page: also while another top-level page shows, and over a rotation.)
+            rememberSaveableStateHolder().SaveableStateProvider(listKey ?: "") {
+                val listState = rememberLazyListState()
+                ReselectEffect { listState.animateScrollToItem(0) }
+                LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState), content = content)
+            }
         }
         StatusBarProtection()
     }

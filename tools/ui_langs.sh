@@ -18,7 +18,7 @@ PKG=moe.shiomi.hometint
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 NIGHT=${UI_NIGHT:-no}
 if [ "$NIGHT" = yes ]; then OUT="$ROOT/build/ui-langs-night"; else OUT="$ROOT/build/ui-langs"; fi
-PAGES="MainActivity AppsActivity ChainActivity LibraryActivity IconPacksActivity PackEditActivity SettingsActivity AboutActivity"
+PAGES="MainActivity MainActivity:LIBRARIES MainActivity:MAKE AppsActivity ChainActivity AddLibraryActivity PackEditActivity SettingsActivity AboutActivity"
 export MSYS_NO_PATHCONV=1
 
 case "$(adb -s "$S" shell getprop ro.build.type | tr -d '\r')" in
@@ -45,7 +45,12 @@ for tag in $LANGS; do
   adb -s "$S" shell cmd locale set-app-locales "$PKG" --user 0 --locales "$tag"
   for p in $PAGES; do
     adb -s "$S" shell am force-stop "$PKG"
-    adb -s "$S" shell am start -W -n "$PKG/.app.ui.$p" >/dev/null
+    # (Page:TAB: a tab of the start page, opened by its name.)
+    page=${p%%:*}
+    tab=""
+    [ "$page" = "$p" ] || tab="--es moe.shiomi.hometint.extra.OPEN ${p#*:}"
+    adb -s "$S" shell am start -W -n "$PKG/.app.ui.$page" $tab >/dev/null
+    p=$(echo "$p" | tr ':' '-')
     sleep 3
     adb -s "$S" exec-out screencap -p > "$OUT/$tag/$p.png"
     adb -s "$S" shell input swipe $((w / 2)) $((h * 3 / 4)) $((w / 2)) $((h / 4)) 300

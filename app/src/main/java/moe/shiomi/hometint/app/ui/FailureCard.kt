@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+// What failed on a page (data/Failures.kt), as cards at its top, and the sheet with the system's own words.
+package moe.shiomi.hometint.app.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.LogExport
+import moe.shiomi.hometint.app.data.Failures
+import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.said
+
+/** The failures of [page], each its own card, the newest first. */
+fun LazyListScope.failures(page: String?) {
+    if (page == null) return
+    Failures.shown.filter { it.page == page }.forEach { f ->
+        group(null, 1, id = "failure:" + f.tag) { _, shapes -> FailureItem(f, shapes) }
+    }
+}
+
+/** The same above a grid. */
+fun LazyGridScope.failures(page: String) {
+    Failures.shown.filter { it.page == page }.forEach { f ->
+        item(key = "failure:" + f.tag, span = { GridItemSpan(maxLineSpan) }, contentType = "failure") {
+            FailureItem(f, ListItemDefaults.segmentedShapes(index = 0, count = 1))
+        }
+    }
+}
+
+@Composable
+private fun FailureItem(f: Failures.Failure, shapes: ListItemShapes) {
+    FailureItem(f.text(LocalResources.current), f.detail, f.action, shapes, onAction = f.act?.let { act ->
+        {
+            Failures.clear(f.page, f.tag)
+            act()
+        }
+    }) { Failures.clear(f.page, f.tag) }
+}
+
+/** Opens [intent]; when nothing can, says so on [page] (with the system's reason). */
+internal fun openOrSay(ctx: Context, page: String, intent: Intent) {
+    runCatching { ctx.startActivity(intent) }.onFailure { e ->
+        Failures.show(Failures.Failure(page, "open", { it.getString(R.string.page_open_failed) }, e.said()))
+    }
+}
+
+/**
+ * One failure in the error colours: what failed, the button that helps ([action]), "Details" with the system's own
+ * words, and a close button. It stays until one of them is used or it no longer holds.
+ */
+@Composable
+fun FailureItem(text: String, detail: String?, action: Int?, shapes: ListItemShapes, onAction: (() -> Unit)?, onClose: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var details by rememberSaveable { mutableStateOf(false) }
+    val hasDetail = !detail.isNullOrBlank()
+    SegmentedListItem(
+        verticalAlignment = listItemAlignment(),
+        shapes = shapes,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = scheme.errorContainer,
+            contentColor = scheme.onErrorContainer,
+            leadingContentColor = scheme.onErrorContainer,
+            trailingContentColor = scheme.onErrorContainer,
+            supportingContentColor = scheme.onErrorContainer,
+        ),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        leadingContent = { IconRes(R.drawable.ic_error) },
+        trailingContent = { TooltipIconButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose) },
+        // (Buttons under the text, as on the status card.)
+        supportingContent = if (!hasDetail && (action == null || onAction == null)) null else ({
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100), modifier = Modifier.padding(top = Spacing.Space50)) {
+                if (action != null && onAction != null) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(stringResource(action)) }
+                }
+                if (hasDetail) TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.onErrorContainer),
+                    onClick = { details = true },
+                ) { Text(stringResource(R.string.show_details)) }
+            }
+        }),
+    ) { Text(text) }
+    if (details) FailureSheet(text.lineSequence().first(), detail.orEmpty()) { details = false }
+}
+
+/** The system's own words about a failure, to copy or to send with the logs. */
+@Composable
+private fun FailureSheet(title: String, detail: String, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        UiTasks.scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { app.contentResolver.openOutputStream(uri)?.use { LogExport.write(app, it) } ?: error("no stream") }.isSuccess
+            }
+            Toast.makeText(app, if (ok) R.string.log_exported else R.string.export_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(start = Spacing.Space300, end = Spacing.Space300, bottom = Spacing.Space300)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(Spacing.Space200))
+            SelectionContainer(Modifier.weight(1f, fill = false)) {
+                Text(
+                    detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            }
+            Spacer(Modifier.height(Spacing.Space300))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100, androidx.compose.ui.Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { export.launch(LogExport.fileName()) }) { Text(stringResource(R.string.export_log)) }
+                Button(shapes = ButtonDefaults.shapes(), onClick = {
+                    ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(title, title + "\n" + detail))
+                    // (From Android 13 on the system says it itself.)
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(app, R.string.copied, Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.copy)) }
+            }
+        }
+    }
+}

@@ -21,6 +21,14 @@
             </intent-filter>
         </activity>
 
+        <!-- "Change icon" in the home screen's touch-and-hold menu (the launcher is another app; it only opens a page). -->
+        <activity
+            android:name=".app.ui.ChangeIconActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            tools:ignore="ExportedActivity" />
+
         <!-- The hooked launcher reports rare problems here (caller is checked). -->
         <provider
             android:name=".app.StatusProvider"

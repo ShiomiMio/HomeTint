@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package moe.shiomi.hometint.app.ui
+
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.CommunityFeature
+import moe.shiomi.hometint.app.data.DiffIcon
+import moe.shiomi.hometint.app.data.LibIcon
+import moe.shiomi.hometint.app.data.LibraryDiff
+import moe.shiomi.hometint.app.data.LibraryMaker
+import moe.shiomi.hometint.app.data.LibraryRef
+import moe.shiomi.hometint.app.data.Store
+
+/** One library: whether it is used, its icons (each can be replaced by a picture), and what can be done with it. */
+class LibraryDetailActivity : ComposeActivity() {
+    override val dest get() = intent.getStringExtra(EXTRA_ID)?.let { Dest.Library(it) }
+
+    @Composable
+    override fun Content() {
+        val id = intent.getStringExtra(EXTRA_ID)
+        if (id == null) LaunchedEffect(Unit) { finish() } else LibraryDetailScreen(id, ActivityNav(this))
+    }
+
+    companion object {
+        const val EXTRA_ID = "id"
+    }
+}
+
+@Composable
+internal fun LibraryDetailScreen(id: String, nav: Nav) {
+    val ctx = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val tick = Store.tick.intValue
+    val libs = remember(tick) { Store.config.libraries }
+    val at = libs.indexOfFirst { it.id == id }
+    val lib = libs.getOrNull(at)
+    val page = "library:$id"
+    val held = heldKey(page)
+    val snackbar = remember { SnackbarHostState() }
+    HeldMessages(held, snackbar)
+    // (Removed: the page closes, and the libraries page says so, with its Undo.)
+    val actions = rememberLibraryActions(nav, page, held, deletedHeld = heldKey("libraries"))
+    val replace = rememberIconReplacer(page, held)
+    if (lib == null) {
+        LaunchedEffect(Unit) { nav.back?.invoke() }
+        return
+    }
+    val title = lib.title(locale)
+    val icons by produceState<List<LibIcon>?>(null, id, tick) {
+        value = withContext(Dispatchers.IO) { runCatching { Store.libraryIcons(id) }.getOrNull() } ?: value
+    }
+    // (Made here, or converted from an icon pack that has a newer version since.)
+    val newer by produceState<String?>(null, id, tick, LocalResumeCount.current) {
+        value = withContext(Dispatchers.IO) { runCatching { LibraryMaker.packUpdates(ctx, listOf(lib))[id] }.getOrNull() }
+    }
+    val community = lib.community?.takeIf { CommunityFeature.enabled }
+    val mono = stringResource(R.string.section_mono)
+    val color = stringResource(R.string.section_color)
+    val (columns, cell) = iconGridCells()
+    Page(
+        title = title, onBack = nav.back, snackbar = snackbar, failures = page, toolbar = true,
+        actions = {
+            TooltipIconButton(R.drawable.ic_search, stringResource(R.string.search_icons), TooltipAnchorPosition.Below) {
+                ctx.startActivity(Intent(ctx, IconPickerActivity::class.java).putExtra(IconPickerActivity.EXTRA_MODE, IconPickerActivity.MODE_BROWSE)
+                    .putExtra(IconPickerActivity.EXTRA_LIBRARY, id))
+            }
+            val more = buildList<Triple<Int, Int, () -> Unit>> {
+                // Made here: a new version can be made (from the same apps or the same pack).
+                if (lib.source != null) add(Triple(R.string.update, R.drawable.ic_refresh) { actions.update(lib) })
+                if (at > 0) add(Triple(R.string.move_up, R.drawable.ic_arrow_upward) { actions.reorder(lib, -1) })
+                if (at < libs.lastIndex) add(Triple(R.string.move_down, R.drawable.ic_arrow_downward) { actions.reorder(lib, 1) })
+                // Installed from a community: its page there (ratings, reviews, its uploader).
+                community?.let { c -> add(Triple(R.string.library_view_community, R.drawable.ic_reviews) { CommunityLibraryActivity.open(ctx, c, name = title) }) }
+            }
+            if (more.isNotEmpty()) ActionsMenu(more)
+        },
+        fab = { LibraryToolbar(lib, actions) },
+    ) {
+        val facts = buildList {
+            add("about")
+            add("use")
+            if (community != null) add("auto")
+            if (newer != null) add("newer")
+            if (lib.license.isNotEmpty()) add("license")
+            if (lib.homepage != null) add("homepage")
+        }
+        group(null, facts.size, key = { facts[it] }, id = "facts") { i, shapes ->
+            when (facts[i]) {
+                "about" -> SegmentedListItem(
+                    verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+                    leadingContent = { LibraryCover(lib) },
+                    supportingContent = lines(lib.author, lib.version, lib.about(locale)).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                ) { Text(pluralStringResource(R.plurals.covers_apps, lib.matched, lib.matched)) }
+                "use" -> SettingItem(R.drawable.ic_check_circle, stringResource(R.string.use_library), null, lib.enabled, shapes) { on ->
+                    if (on) actions.apply(lib) else actions.disable(lib)
+                }
+                "auto" -> SettingItem(R.drawable.ic_sync, stringResource(R.string.pack_auto_update), null, lib.autoUpdate, shapes) { actions.setAutoUpdate(lib, it) }
+                "newer" -> SegmentedListItem(
+                    verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+                    leadingContent = { IconRes(R.drawable.ic_download) },
+                    trailingContent = {
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { actions.update(lib) }) { Text(stringResource(R.string.update)) }
+                    },
+                    supportingContent = newer?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                ) { Text(stringResource(R.string.update_available)) }
+                "license" -> SegmentedListItem(
+                    verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+                    leadingContent = { IconRes(R.drawable.ic_license) },
+                    supportingContent = { Text(lib.license) },
+                ) { Text(stringResource(R.string.library_license)) }
+                else -> NavItem(R.drawable.ic_link, stringResource(R.string.library_homepage), lib.homepage, shapes) {
+                    lib.homepage?.let { openOrSay(ctx, page, Intent(Intent.ACTION_VIEW, it.toUri())) }
+                }
+            }
+        }
+        val all = icons.orEmpty()
+        editableIcons(mono, all.filter { !it.color }, columns, cell, "mono") { icon, how -> replace(id, icon, how) }
+        editableIcons(color, all.filter { it.color }, columns, cell, "color") { icon, how -> replace(id, icon, how) }
+    }
+}
+
+/** A library's icons under [header], in rows of [columns] cells of [cell]: each opens what can be done to it. */
+private fun LazyListScope.editableIcons(
+    header: String, icons: List<LibIcon>, columns: Int, cell: Dp, id: String, onReplace: (LibIcon, ReplaceHow) -> Unit,
+) {
+    if (icons.isEmpty()) return
+    item(contentType = "header", key = "h:$id") { GroupHeader(header) }
+    items(icons.zip(LibraryDiff.stored(icons)).chunked(columns).withIndex().toList(), contentType = { "row" }, key = { "r:$id:${it.index}" }) { (_, row) ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+            row.forEach { (icon, shown) -> EditableIcon(icon, shown, Modifier.weight(1f)) { onReplace(icon, it) } }
+            // (A short last row keeps the cells' width.)
+            repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun EditableIcon(icon: LibIcon, shown: DiffIcon, modifier: Modifier, onReplace: (ReplaceHow) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Column(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { menu = true }.padding(vertical = Spacing.Space100),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DiffImage(shown, Spacing.Space700, null)
+            Text(
+                iconLabel(shown),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = Spacing.Space50),
+            )
+        }
+        ReplaceMenu(icon, menu, { menu = false }, onReplace)
+    }
+}
+
+/** What can be done with [lib] (m3 floating toolbar): the everyday ones, and what it can be made into on its button. */
+@Composable
+private fun LibraryToolbar(lib: LibraryRef, actions: LibraryActions) {
+    val ctx = LocalContext.current
+    var making by remember { mutableStateOf(false) }
+    val make = stringResource(R.string.tab_make)
+    HorizontalFloatingToolbar(
+        expanded = true,
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+        floatingActionButton = {
+            Box {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text(make) } },
+                    state = rememberTooltipState(),
+                ) {
+                    FloatingToolbarDefaults.StandardFloatingActionButton(onClick = { making = true }) {
+                        Icon(painterResource(R.drawable.ic_design_services), contentDescription = make)
+                    }
+                }
+                DropdownMenuPopup(expanded = making, onDismissRequest = { making = false }) { ActionItems(actions.makes(lib)) { making = false } }
+            }
+        },
+    ) {
+        TooltipIconButton(R.drawable.ic_share, stringResource(R.string.share)) { actions.share(lib) }
+        // (One installed from the community is there already.)
+        if (CommunityFeature.enabled && lib.community == null) {
+            TooltipIconButton(R.drawable.ic_backup, stringResource(R.string.upload_title)) { CommunityFeature.upload(ctx, lib.id) }
+        }
+        TooltipIconButton(R.drawable.ic_edit, stringResource(R.string.rename)) { actions.rename(lib) }
+        TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.delete)) { actions.delete(lib) }
+    }
+}

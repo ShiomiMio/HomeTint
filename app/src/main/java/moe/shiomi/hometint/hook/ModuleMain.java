@@ -98,6 +98,7 @@ public final class ModuleMain extends XposedModule {
             }
             else if (Keys.PACK_LAUNCHERS.contains(launcher)) PackLaunchers.install(this, launcherCl);
             else Launcher3Hooks.install(this, launcherCl);
+            if (!Keys.PACK_LAUNCHERS.contains(launcher)) LauncherMenu.install(this, launcherCl);
             installed = true;
             installError = null;
             log("hooks installed" + (live ? " (re-armed)" : "") + " for " + launcher + ", v" + BuildConfig.VERSION_NAME

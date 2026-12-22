@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -47,8 +49,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -73,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.data.Failures
 
 /**
  * Back: a filled icon button in neutral colours (Surface container highest under On surface variant, not the wallpaper's
@@ -155,6 +160,12 @@ fun Page(
     fab: @Composable () -> Unit = {},
     /** Space under the list for a floating button, so the last row can scroll clear of it. */
     fabSpace: Boolean = false,
+    /** [fab] is a floating toolbar (m3: centred, 64 dp tall): a page with actions of its own, never one with tabs. */
+    toolbar: Boolean = false,
+    /** The app bar's own actions, at its end (m3 app bars: one or two). */
+    actions: @Composable RowScope.() -> Unit = {},
+    /** The page's failures (Failures) shown above everything else: the name they are kept under. */
+    failures: String? = null,
     content: LazyListScope.() -> Unit,
 ) {
     ActivityTitle(title)
@@ -163,6 +174,14 @@ fun Page(
     val barColors = TopAppBarDefaults.topAppBarColors(containerColor = page, scrolledContainerColor = page)
     val barInsets = TopAppBarDefaults.windowInsets
     snackbar?.let { UndoShortcutEffect(it) }
+    ReselectEffect { listState.animateScrollToItem(0) }
+    // (A new failure is seen: the list goes to its top, where the card is.)
+    val failed = failures?.let { p -> Failures.shown.firstOrNull { it.page == p } }
+    var seen by remember { mutableStateOf(failed) }
+    LaunchedEffect(failed) {
+        if (failed != null && failed !== seen) listState.animateScrollToItem(0)
+        seen = failed
+    }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = page,
@@ -187,23 +206,27 @@ fun Page(
             }
             val nav = @Composable { if (onBack != null && back) BackButton(onBack) }
             if (large) {
-                LargeFlexibleTopAppBar(title = titleText, navigationIcon = nav, windowInsets = barInsets, colors = barColors, scrollBehavior = scroll)
+                LargeFlexibleTopAppBar(title = titleText, navigationIcon = nav, actions = actions, windowInsets = barInsets, colors = barColors, scrollBehavior = scroll)
             } else {
-                MediumFlexibleTopAppBar(title = titleText, navigationIcon = nav, windowInsets = barInsets, colors = barColors, scrollBehavior = scroll)
+                MediumFlexibleTopAppBar(title = titleText, navigationIcon = nav, actions = actions, windowInsets = barInsets, colors = barColors, scrollBehavior = scroll)
             }
         },
         floatingActionButton = fab,
+        floatingActionButtonPosition = if (toolbar) FabPosition.Center else FabPosition.End,
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
     ) { padding ->
-        // (A small FAB is 56 dp with a 16 dp margin.)
+        // (A small FAB is 56 dp with a 16 dp margin, a floating toolbar 64 dp.)
         val pad = listPadding(padding).let { p ->
-            if (!fabSpace) p else {
+            if (!fabSpace && !toolbar) p else {
                 val dir = LocalLayoutDirection.current
                 PaddingValues(p.calculateStartPadding(dir), p.calculateTopPadding(), p.calculateEndPadding(dir),
-                    p.calculateBottomPadding() + Spacing.Space700 + Spacing.Space200)
+                    p.calculateBottomPadding() + Spacing.Space700 + if (toolbar) Spacing.Space300 else Spacing.Space200)
             }
         }
-        LazyColumn(state = listState, contentPadding = pad, modifier = Modifier.scrollbar(listState), content = content)
+        LazyColumn(state = listState, contentPadding = pad, modifier = Modifier.scrollbar(listState)) {
+            failures(failures)
+            content()
+        }
     }
 }
 

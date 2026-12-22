@@ -231,25 +231,32 @@ object LibraryUpdates {
         if (libs.none { it.community != null }) return 0
         if (fetch) CommunityFeature.refreshCatalogs(ctx, libs.mapNotNullTo(HashSet()) { it.community })
         var n = 0
+        val failed = HashSet<String>()
         for ((id, found) in CommunityFeature.newerVersions(ctx, Store.config.libraries)) {
             val lib = Store.config.libraries.firstOrNull { it.id == id } ?: continue
             val (source, entry) = found
             if (decide(lib, entry.version) != Offer.INSTALL) continue
-            runCatching { if (install(ctx, lib, source, entry)) n++ }.onFailure { Log.w(TAG, "library updates: ${lib.id} not updated", it) }
+            runCatching { if (install(ctx, lib, source, entry)) n++ }.onFailure {
+                Log.w(TAG, "library updates: ${lib.id} not updated", it)
+                failed += lib.id
+                Failures.background(ctx, Failures.Job.LIBRARY, lib.id, lib.name, it.said())
+            }
         }
+        // (Said on the start page until it works, or there is nothing to install any more.)
+        Failures.kept(ctx).filter { it.job == Failures.Job.LIBRARY && it.id !in failed }.forEach { Failures.solved(ctx, it.job, it.id) }
         return n
     }
 
     /** Downloads [e] (size and SHA-256 checked), reads it and installs it over [lib] when it is that library's next version. */
     @WorkerThread
     private fun install(ctx: Context, lib: LibraryRef, source: String, e: Community.Entry): Boolean {
-        val zip = CommunityFeature.download(ctx, source, e) ?: return false
+        val zip = CommunityFeature.download(ctx, source, e) ?: error("download failed")
         val s = Libraries.inspectFile(ctx, zip, e.name)
         // (The same catalog entry, which only its uploader can replace: as sure as an update gets.)
         val same = Libraries.existing(s.meta, s.name, e.id)
         if (same == null || !same.second || same.first.id != lib.id) {
             Libraries.discard(s)
-            return false
+            error("the file isn't this library's next version")
         }
         val (ref, undo) = Libraries.updateNow(ctx, s, e.id, lib.id) ?: return false
         add(ctx, Record(lib.id, lib.version, ref.version, System.currentTimeMillis(), undo))

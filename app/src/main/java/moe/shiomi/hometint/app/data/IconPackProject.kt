@@ -36,8 +36,9 @@ internal object IconPackProject {
     /** The pack whose project is being exported (one at a time, on a thread of its own: pages may come and go). */
     val running = mutableStateOf<String?>(null)
 
-    /** How many icons the export has made so far. */
+    /** How many icons the export has looked at so far, and how many there are (0: not known yet). */
     val progress = mutableIntStateOf(0)
+    val total = mutableIntStateOf(0)
 
     /** The last export's outcome, until a page has said it. */
     val finished = mutableStateOf<Boolean?>(null)
@@ -56,9 +57,13 @@ internal object IconPackProject {
             running.value = r.pkg
         }
         progress.intValue = 0
+        total.intValue = 0
         Thread({
             val ok = runCatching {
-                app.contentResolver.openOutputStream(uri)?.use { out -> export(app, r, out) { progress.intValue = it } } ?: error("no stream")
+                app.contentResolver.openOutputStream(uri)?.use { out -> export(app, r, out) { n, all ->
+                    progress.intValue = n
+                    total.intValue = all
+                } } ?: error("no stream")
             }.onFailure {
                 Log.w(IconPackExport.TAG, "project export failed", it)
                 // (Not a half-written zip left behind.)
@@ -76,7 +81,7 @@ internal object IconPackProject {
 
     /** The project of pack [r] as a zip (a folder named after its package) into [out]. */
     @WorkerThread
-    fun export(ctx: Context, r: Record, out: OutputStream, progress: (Int) -> Unit) {
+    fun export(ctx: Context, r: Record, out: OutputStream, progress: (Int, Int) -> Unit) {
         require(PackNames.valid(r.pkg)) { "package name: ${r.pkg}" }
         val project = IconPackBuild.Project()
         val (apk, _) = IconPackBuild.build(ctx, r, progress, project)

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- New interface. Home, Libraries, Community and Make are at the bottom of the screen (at the side in wide windows). Home
+  shows whether the module works, your icons and their look; restarting the launcher is a button at its top right, and
+  moves to the status card when a restart is needed. Icon packs, Huawei / Honor themes and conversions are made on one
+  page, Make. Settings has a page each for appearance and language, making, backup, troubleshooting and updates.
+- Icon look (was Source order) holds what changes all icons, with a preview in light and dark mode: order, size, tone,
+  and the launcher icon pack, the filled icon shape and colour icons in system screens, which were in Settings.
+- Something that went wrong stays on its page as a card that says what happened, with the details to copy and a button
+  to try again, instead of a message that disappears.
+- App icons: a grid view, more filters, and touch and hold to select several apps and change them together. An app's page
+  shows its icon in light and dark mode; changes can be undone.
+- A picture shared to HomeTint from another app becomes the icon of an app you pick.
+- HyperOS: when System Framework was added to the module's scope, HomeTint says that the phone needs a restart and can
+  restart it.
+- Settings › Change icon from the home screen (LSPosed edition; experimental, off by default): touching and holding an
+  app on the home screen shows Change icon, which opens the app's page in HomeTint. For Pixel Launcher and ColorOS /
+  OxygenOS; not yet tested on a ColorOS phone.
+
 ## 1.1.0-beta.3 (2026-12-22)
 
 - HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons,

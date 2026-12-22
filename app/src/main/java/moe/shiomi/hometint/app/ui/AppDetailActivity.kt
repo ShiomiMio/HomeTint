@@ -4,9 +4,6 @@
 
 package moe.shiomi.hometint.app.ui
 
-import androidx.core.graphics.scale
-import moe.shiomi.hometint.app.data.ColorShape
-import moe.shiomi.hometint.app.data.ColorRule
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
@@ -17,12 +14,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,30 +32,41 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.core.graphics.scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.Theming
+import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.AppRule
 import moe.shiomi.hometint.app.data.Apps
+import moe.shiomi.hometint.app.data.ColorRule
+import moe.shiomi.hometint.app.data.ColorShape
+import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.Glyphs
 import moe.shiomi.hometint.app.data.IconPacks
+import moe.shiomi.hometint.app.data.LauncherPackGlyph
 import moe.shiomi.hometint.app.data.Libraries
-import moe.shiomi.hometint.app.data.PictureIcon
 import moe.shiomi.hometint.app.data.Origin
+import moe.shiomi.hometint.app.data.PictureIcon
 import moe.shiomi.hometint.app.data.PictureImport
 import moe.shiomi.hometint.app.data.Previews
-import moe.shiomi.hometint.app.data.LauncherPackGlyph
 import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Resolver
@@ -70,15 +83,23 @@ class AppDetailActivity : ComposeActivity() {
             LaunchedEffect(Unit) { finish() }
             return
         }
-        AppDetailScreen(component, ActivityNav(this))
+        AppDetailScreen(component, ActivityNav(this), androidx.core.content.IntentCompat.getParcelableExtra(intent, EXTRA_PICTURE, Uri::class.java))
+    }
+
+    companion object {
+        /** A picture shared with HomeTint for this app (SharePictureActivity), to be made its icon. */
+        const val EXTRA_PICTURE = "picture"
     }
 }
 
-private enum class Option(val label: Int) {
-    AUTO(R.string.opt_auto), NATIVE(R.string.stage_native), SYSTEM(R.string.stage_system),
-    GENERATED(R.string.stage_generated), LIBRARY(R.string.stage_library), PACK(R.string.opt_pack),
-    IMAGE(R.string.opt_image), MONO(R.string.opt_mono), BORROW_APP(R.string.source_borrow_app),
-    BORROW_REDRAW(R.string.source_borrow_redraw), NONE(R.string.source_art),
+/** [kind]: what it gives is known before it is chosen (drawn in its row); the others are picked first ([icon]). */
+private enum class Option(val label: Int, val icon: Int, val kind: Rules.Kind? = null) {
+    AUTO(R.string.opt_auto, R.drawable.ic_sync, Rules.Kind.AUTO), NATIVE(R.string.stage_native, R.drawable.ic_apps, Rules.Kind.NATIVE),
+    SYSTEM(R.string.stage_system, R.drawable.ic_apps, Rules.Kind.SYSTEM), GENERATED(R.string.stage_generated, R.drawable.ic_apps, Rules.Kind.GENERATED),
+    LIBRARY(R.string.stage_library, R.drawable.ic_collections), PACK(R.string.opt_pack, R.drawable.ic_grid_view),
+    IMAGE(R.string.opt_image, R.drawable.ic_file_open), MONO(R.string.opt_mono, R.drawable.ic_file_open),
+    BORROW_APP(R.string.source_borrow_app, R.drawable.ic_apps), BORROW_REDRAW(R.string.source_borrow_redraw, R.drawable.ic_apps),
+    NONE(R.string.source_art, R.drawable.ic_apps, Rules.Kind.NONE),
 }
 
 /** What a picked picture is imported as (AppDetailContent's crop step). */
@@ -87,8 +108,10 @@ private const val IMPORT_MONO = "mono"
 private const val IMPORT_COLOR = "color"
 
 /** Where an app's colour icon comes from (drawer, search, recents; home where it has no Monet icon). */
-private enum class ColorOption(val label: Int) {
-    AUTO(R.string.opt_auto), SYSTEM(R.string.color_icon_system), LIBRARY(R.string.stage_library), PACK(R.string.opt_pack), IMAGE(R.string.color_image),
+private enum class ColorOption(val label: Int, val icon: Int) {
+    AUTO(R.string.opt_auto, R.drawable.ic_sync), SYSTEM(R.string.color_icon_system, R.drawable.ic_apps),
+    LIBRARY(R.string.stage_library, R.drawable.ic_collections), PACK(R.string.opt_pack, R.drawable.ic_grid_view),
+    IMAGE(R.string.color_image, R.drawable.ic_file_open),
 }
 
 private fun colorOptionOf(r: ColorRule?): ColorOption = when {
@@ -119,7 +142,7 @@ private enum class SaveKind(val label: Int) {
 }
 
 @Composable
-internal fun AppDetailScreen(component: String, nav: Nav) {
+internal fun AppDetailScreen(component: String, nav: Nav, shared: Uri? = null) {
     val ctx = LocalContext.current
     val cn = remember(component) { ComponentName.unflattenFromString(component) }
     // The app list is usually cached by the list page; when it isn't (restored process), load it off the main thread.
@@ -134,12 +157,12 @@ internal fun AppDetailScreen(component: String, nav: Nav) {
     when {
         !done -> Box(Modifier.fillMaxSize().background(pageColor()))
         entry == null -> LaunchedEffect(component) { nav.back?.invoke() }
-        else -> AppDetailContent(entry, nav)
+        else -> AppDetailContent(entry, nav, shared)
     }
 }
 
 @Composable
-private fun AppDetailContent(entry: AppEntry, nav: Nav) {
+private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val editor = remember(entry) { AppEditor(ctx.applicationContext, entry) }
@@ -150,27 +173,56 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var saving by rememberSaveable { mutableStateOf(false) }
-    val unusable = stringResource(R.string.image_unusable)
-    val undoText = stringResource(R.string.undo)
     val savedName = stringResource(R.string.saved_library)
-    fun fail() = scope.launch { snackbar.showSnackbar(unusable) }
+    // (Its messages and failures are its own: another app's page may be open beside it.)
+    val page = "app:" + entry.activityTarget
+    val held = heldKey(page)
+    HeldMessages(held, snackbar)
+    fun fail(name: String? = null, e: Throwable? = null) = pictureFailed(page, name, e)
+    // The Monet icon's settings, or the colour icon's.
+    var color by rememberSaveable { mutableStateOf(false) }
+    // The settings before [change], for the Undo of the message that follows.
+    fun changed(before: AppEditor.Before) {
+        Failures.clear(page, "picture")
+        if (editor.current().same(before)) return
+        UiTasks.say(held, UiTasks.Message({ it.getQuantityString(R.plurals.changed_apps, 1, 1) }, action = R.string.undo, act = { editor.restore(before) }))
+    }
+    fun change(change: () -> Unit) {
+        val before = editor.current()
+        change()
+        changed(before)
+    }
+    fun changeLater(change: suspend () -> Boolean) = scope.launch {
+        val before = editor.current()
+        if (change()) changed(before) else fail()
+    }
 
     val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val d = res.data
         if (res.resultCode != Activity.RESULT_OK || d == null) return@rememberLauncherForActivityResult
         d.getStringExtra(IconPickerActivity.EXTRA_FILE)?.let { file ->
-            editor.setRule(AppRule(Rules.Kind.FILE, file, null, rule?.scale ?: 1f, Origin(Origin.KIND_LIBRARY,
-                library = d.getStringExtra(IconPickerActivity.EXTRA_LIBRARY), name = d.getStringExtra(IconPickerActivity.EXTRA_NAME))))
+            change {
+                editor.setRule(AppRule(Rules.Kind.FILE, file, null, rule?.scale ?: 1f, Origin(Origin.KIND_LIBRARY,
+                    library = d.getStringExtra(IconPickerActivity.EXTRA_LIBRARY), name = d.getStringExtra(IconPickerActivity.EXTRA_NAME))))
+            }
         }
         val pack = d.getStringExtra(IconPickerActivity.EXTRA_PACK)
         val drawable = d.getStringExtra(IconPickerActivity.EXTRA_DRAWABLE)
-        if (pack != null && drawable != null) scope.launch { if (!editor.fromPack(pack, drawable)) fail() }
-        d.getStringExtra(IconPickerActivity.EXTRA_PKG)?.let { scope.launch { editor.borrow(AppRule(Rules.Kind.REDRAW, it, scale = rule?.scale ?: 1f), savedName) } }
+        if (pack != null && drawable != null) changeLater { editor.fromPack(pack, drawable) }
+        d.getStringExtra(IconPickerActivity.EXTRA_PKG)?.let {
+            changeLater {
+                editor.borrow(AppRule(Rules.Kind.REDRAW, it, scale = rule?.scale ?: 1f), savedName)
+                true
+            }
+        }
     }
     val pickApp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val cn = res.data?.getStringExtra(AppsActivity.EXTRA_COMPONENT)?.let(ComponentName::unflattenFromString)
         if (res.resultCode == Activity.RESULT_OK && cn != null) {
-            scope.launch { editor.borrow(AppRule(Rules.Kind.PKG, cn.packageName + "/" + cn.className, scale = rule?.scale ?: 1f), savedName) }
+            changeLater {
+                editor.borrow(AppRule(Rules.Kind.PKG, cn.packageName + "/" + cn.className, scale = rule?.scale ?: 1f), savedName)
+                true
+            }
         }
     }
     // Colour icon: from a library or an icon pack (picker), or an image.
@@ -186,17 +238,18 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
         importName = null
         if (b == null || kind == null) return@rememberLauncherForActivityResult
         scope.launch {
+            val before = editor.current()
             // (Filling the icon, a colour icon is cut to the system's shape: the picture's square edge is never seen.)
             val ok = if (kind == IMPORT_COLOR) {
                 editor.colorFromPicture(b.picture, if (b.fit == PictureIcon.Fit.FILL) ColorShape.SYSTEM else colorRule?.shape ?: ColorShape.KEEP)
             } else editor.fromPicture(b.picture, mono = kind == IMPORT_MONO, name, b.fit, b.place)
-            if (!ok) fail()
+            if (ok) changed(before) else fail(name)
         }
     }
     fun import(uri: Uri, kind: String) = scope.launch {
-        val (picture, name) = withContext(Dispatchers.IO) { PictureImport.read(ctx, uri) to PictureImport.name(ctx, uri) }
-        if (picture == null) {
-            fail()
+        val (read, name) = withContext(Dispatchers.IO) { PictureImport.read(ctx, uri) to PictureImport.name(ctx, uri) }
+        val picture = read.getOrElse {
+            fail(name, it)
             return@launch
         }
         importing = kind
@@ -216,17 +269,21 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
         if (res.resultCode != Activity.RESULT_OK || d == null) return@rememberLauncherForActivityResult
         val shape = colorRule?.shape ?: ColorShape.KEEP
         d.getStringExtra(IconPickerActivity.EXTRA_COLOR_FILE)?.let { file ->
-            editor.setColor(ColorRule(file, shape, "library", d.getStringExtra(IconPickerActivity.EXTRA_NAME).orEmpty()))
+            change { editor.setColor(ColorRule(file, shape, "library", d.getStringExtra(IconPickerActivity.EXTRA_NAME).orEmpty())) }
         }
         val pack = d.getStringExtra(IconPickerActivity.EXTRA_PACK)
         val drawable = d.getStringExtra(IconPickerActivity.EXTRA_DRAWABLE)
-        if (pack != null && drawable != null) scope.launch { if (!editor.colorFromPack(pack, drawable, shape)) fail() }
+        if (pack != null && drawable != null) changeLater { editor.colorFromPack(pack, drawable, shape) }
     }
     val pickColorImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) import(uri, IMPORT_COLOR) }
-    fun chooseColor(o: ColorOption) {
+    // (A page or the system's file picker that can't be opened says so.)
+    fun opening(open: () -> Unit) {
+        runCatching(open).onFailure { e -> Failures.show(Failures.Failure(page, "open", { it.getString(R.string.page_open_failed) }, e.said())) }
+    }
+    fun chooseColor(o: ColorOption) = opening {
         when (o) {
-            ColorOption.AUTO -> editor.setColor(null)
-            ColorOption.SYSTEM -> editor.setColor(ColorRule(null))
+            ColorOption.AUTO -> change { editor.setColor(null) }
+            ColorOption.SYSTEM -> change { editor.setColor(ColorRule(null)) }
             ColorOption.LIBRARY -> pickColor.launch(Intent(ctx, IconPickerActivity::class.java)
                 .putExtra(IconPickerActivity.EXTRA_MODE, IconPickerActivity.MODE_COLOR)
                 .putExtra(IconPickerActivity.EXTRA_TARGET, entry.component.flattenToString()))
@@ -252,14 +309,16 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
         .putExtra(IconPickerActivity.EXTRA_MODE, mode)
         .putExtra(IconPickerActivity.EXTRA_TARGET, entry.component.flattenToString())
 
-    fun choose(o: Option) {
+    fun choose(o: Option) = opening {
         val s = rule?.scale ?: 1f
         when (o) {
-            Option.AUTO -> editor.setRule(AppRule(Rules.Kind.AUTO, scale = s))
-            Option.NATIVE -> editor.setRule(AppRule(Rules.Kind.NATIVE, scale = s))
-            Option.SYSTEM -> editor.setRule(AppRule(Rules.Kind.SYSTEM, scale = s))
-            Option.NONE -> editor.setRule(AppRule(Rules.Kind.NONE, scale = s))
-            Option.GENERATED -> editor.setRule(AppRule(Rules.Kind.GENERATED, mode = if (rule?.kind == Rules.Kind.GENERATED) rule.mode else null, scale = s))
+            Option.AUTO -> change { editor.setRule(AppRule(Rules.Kind.AUTO, scale = s)) }
+            Option.NATIVE -> change { editor.setRule(AppRule(Rules.Kind.NATIVE, scale = s)) }
+            Option.SYSTEM -> change { editor.setRule(AppRule(Rules.Kind.SYSTEM, scale = s)) }
+            Option.NONE -> change { editor.setRule(AppRule(Rules.Kind.NONE, scale = s)) }
+            Option.GENERATED -> change {
+                editor.setRule(AppRule(Rules.Kind.GENERATED, mode = if (rule?.kind == Rules.Kind.GENERATED) rule.mode else null, scale = s))
+            }
             Option.LIBRARY -> pickIcon.launch(picker(IconPickerActivity.MODE_LIBRARY))
             Option.PACK -> pickIcon.launch(picker(IconPickerActivity.MODE_PACK))
             Option.BORROW_REDRAW -> pickIcon.launch(picker(IconPickerActivity.MODE_REDRAW))
@@ -291,43 +350,28 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
     /** Saves this app's glyph of [kind] into the saved library; the snackbar says where (or that it couldn't). */
     fun save(kind: SaveKind) = scope.launch {
         val lib = editor.save(kind, rule, resources.getString(kind.label), savedName)
-        snackbar.showSnackbar(if (lib != null) resources.getString(R.string.added_to_library, lib) else unusable)
+        if (lib != null) UiTasks.say(held, UiTasks.Message({ it.getString(R.string.added_to_library, lib) }, long = false)) else fail()
     }
-    val sourceHeader = stringResource(R.string.section_mono)
     val scaleHeader = stringResource(R.string.scale)
-    val colorHeader = stringResource(R.string.section_color)
     val scaleLabel = stringResource(R.string.scale)
+    val pageDark = isDark()
 
-    // Drag and drop: a picture dropped on the page becomes this app's icon, like "From an image".
-    DropTarget(accept = PictureImport::accepts, onDrop = { uri -> import(uri, IMPORT_IMAGE) }) {
+    // A picture shared for this app: asked once what icon it is to be.
+    var asking by rememberSaveable { mutableStateOf(shared != null) }
+    // Drag and drop: a picture dropped on the page becomes this app's icon, like "From an image" (its colour icon while
+    // that is what the page shows).
+    DropTarget(accept = PictureImport::accepts, onDrop = { uri -> import(uri, if (color) IMPORT_COLOR else IMPORT_IMAGE) }) {
     val appInfoHeader = stringResource(R.string.section_app_info)
-    Page(title = entry.label, onBack = nav.back, snackbar = snackbar) {
-        group(null, 2, id = "preview") { i, shapes ->
-            val size = resources.getDimensionPixelSize(R.dimen.list_icon)
-            if (i == 0) {
-                SegmentedListItem(
-                    verticalAlignment = listItemAlignment(),
-                    shapes = shapes,
-                    colors = segmentedColors(),
-                    leadingContent = {
-                        PreviewImage("detail:${entry.activityTarget}:${Store.revision}", Spacing.Space700, { Previews.drawerIcon(ctx, entry, size) }) {
-                            Previews.forApp(ctx, entry, Store.previewRules(), size).bitmap
-                        }
-                    },
-                    supportingContent = { Text(info?.let { if (it.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, it.source) } ?: "") },
-                ) { Text(stringResource(R.string.preview_home)) }
-            } else {
-                SegmentedListItem(
-                    verticalAlignment = listItemAlignment(),
-                    shapes = shapes,
-                    colors = segmentedColors(),
-                    leadingContent = { PreviewImage("drawer:${entry.activityTarget}", Spacing.Space700) { Previews.drawerIcon(ctx, entry, size) } },
-                    supportingContent = { Text(stringResource(R.string.source_art)) },
-                ) { Text(stringResource(R.string.preview_drawer)) }
-            }
+    Page(title = entry.label, onBack = nav.back, snackbar = snackbar, failures = page) {
+        item(contentType = "look", key = "look") { AppLook(entry, color) }
+        group(null, 1, id = "style") { _, shapes ->
+            ChoiceRow(
+                stringResource(R.string.pack_style), shapes,
+                listOf(false to stringResource(R.string.section_mono), true to stringResource(R.string.section_color)), color,
+            ) { color = it }
         }
 
-        group(sourceHeader, options.size, key = { options[it] }) { i, shapes ->
+        if (!color) group(null, options.size, key = { options[it] }, id = "mono") { i, shapes ->
             val o = options[i]
             val isSel = o == selected
             val summary = when {
@@ -343,12 +387,23 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
                 onClick = { choose(o) },
                 shapes = shapes,
                 colors = segmentedColors(),
-                leadingContent = { RadioButton(selected = isSel, onClick = null) },
+                // What it gives, before it is chosen; the one chosen as it is.
+                leadingContent = {
+                    OptionPicture(o.icon, when {
+                        isSel -> "detail:${entry.activityTarget}:${Store.revision}:$pageDark"
+                        o.kind != null -> "option:${o.name}:${entry.activityTarget}:${Store.revision}:$pageDark"
+                        else -> null
+                    }) { size ->
+                        if (o == Option.NONE) Previews.drawerIcon(ctx, entry, size)
+                        else Previews.forApp(ctx, entry, editor.rulesWith(if (isSel || o.kind == null) rule else AppRule(o.kind, scale = rule?.scale ?: 1f)), size, pageDark).bitmap
+                    }
+                },
+                trailingContent = { RadioButton(selected = isSel, onClick = null) },
                 supportingContent = summary?.let { { Text(it) } },
             ) { Text(stringResource(o.label)) }
         }
 
-        val modeEditable = selected == Option.GENERATED || selected == Option.IMAGE || selected == Option.PACK
+        val modeEditable = !color && (selected == Option.GENERATED || selected == Option.IMAGE || selected == Option.PACK)
         if (modeEditable) {
             group(null, 1, id = "mode") { _, shapes ->
                 val global = selected == Option.GENERATED
@@ -363,12 +418,12 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
             }
         }
 
-        group(scaleHeader, 1) { _, shapes ->
+        if (!color) group(scaleHeader, 1) { _, shapes ->
             ScaleItem(rule?.scale ?: 1f, scaleLabel, shapes) { editor.setScale(it) }
         }
 
         // Colour icon: elsewhere than the home screen's Monet icon (drawer, search, recents).
-        group(colorHeader, colorOptions.size, key = { "c_" + colorOptions[it] }, id = "color") { i, shapes ->
+        if (color) group(null, colorOptions.size, key = { "c_" + colorOptions[it] }, id = "color") { i, shapes ->
             val o = colorOptions[i]
             val isSel = o == colorSelected
             val summary = when {
@@ -383,11 +438,21 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
                 onClick = { chooseColor(o) },
                 shapes = shapes,
                 colors = segmentedColors(),
-                leadingContent = { RadioButton(selected = isSel, onClick = null) },
+                leadingContent = {
+                    OptionPicture(o.icon, when {
+                        isSel -> "color:${entry.activityTarget}:${Store.revision}:$pageDark"
+                        o == ColorOption.AUTO || o == ColorOption.SYSTEM -> "coloroption:${o.name}:${entry.activityTarget}:${Store.revision}:$pageDark"
+                        else -> null
+                    }) { size ->
+                        if (o == ColorOption.SYSTEM) Previews.colorIcon(ctx, entry, emptyMap(), size, pageDark)
+                        else Previews.colorIcon(ctx, entry, editor.colorsWith(if (isSel) colorRule else null), size, pageDark)
+                    }
+                },
+                trailingContent = { RadioButton(selected = isSel, onClick = null) },
                 supportingContent = summary?.let { { Text(it) } },
             ) { Text(stringResource(o.label)) }
         }
-        if (colorRule?.file != null) {
+        if (color && colorRule?.file != null) {
             group(null, 1, id = "color_shape") { _, shapes ->
                 ChoiceRow(
                     stringResource(R.string.color_shape), shapes,
@@ -398,7 +463,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
         }
 
         val actions = buildList {
-            add("save")
+            if (!color) add("save")
             if (rule != null || colorRule != null) add("reset")
         }
         group(null, actions.size, id = "actions") { i, shapes ->
@@ -413,12 +478,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
                 // At once, with Undo (m3 snackbar), instead of asking first.
                 NavItem(R.drawable.ic_reset_settings, stringResource(R.string.reset_app), null, shapes) {
                     val before = editor.reset()
-                    scope.launch {
-                        snackbar.currentSnackbarData?.dismiss()
-                        val r = snackbar.showSnackbar(resources.getString(R.string.app_reset_done, entry.label), actionLabel = undoText,
-                            duration = SnackbarDuration.Long)
-                        if (r == SnackbarResult.ActionPerformed) editor.restore(before)
-                    }
+                    UiTasks.say(held, UiTasks.Message({ it.getString(R.string.app_reset_done, entry.label) }, action = R.string.undo, act = { editor.restore(before) }))
                 }
             }
         }
@@ -448,6 +508,20 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
 
     }
 
+    if (asking && shared != null) {
+        ChoiceDialog(
+            title = stringResource(R.string.set_app_icon),
+            options = listOf(IMPORT_IMAGE to stringResource(R.string.opt_image), IMPORT_MONO to stringResource(R.string.opt_mono),
+                IMPORT_COLOR to stringResource(R.string.section_color)),
+            selected = null,
+            confirm = stringResource(R.string.apply),
+            onDismiss = { asking = false },
+        ) { kind ->
+            asking = false
+            color = kind == IMPORT_COLOR
+            import(shared, kind)
+        }
+    }
     if (saving) {
         ChoiceDialog(
             title = stringResource(R.string.add_to_library),
@@ -459,6 +533,50 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav) {
             saving = false
             save(kind)
         }
+    }
+}
+
+/**
+ * The app's icon in light and in dark mode at once ([color]: its colour icon), each as large as the launcher draws one
+ * and on its own mode's list colour: one card.
+ */
+@Composable
+private fun AppLook(entry: AppEntry, color: Boolean) {
+    val ctx = LocalContext.current
+    val tick = Store.tick.intValue
+    val px = LocalResources.current.getDimensionPixelSize(R.dimen.list_icon)
+    val revision = remember(tick) { Store.revision }
+    Row(Modifier.padding(top = Spacing.Space200).fillMaxWidth().clip(MaterialTheme.shapes.large)) {
+        listOf(false, true).forEach { dark ->
+            val scheme = remember(dark, UiPrefs.colorMode, UiPrefs.style) { Theming.scheme(ctx, dark, UiPrefs.colorMode, UiPrefs.style) }
+            MaterialExpressiveTheme(colorScheme = scheme) {
+                Column(
+                    Modifier.weight(1f).background(MaterialTheme.colorScheme.surfaceBright).padding(Spacing.Space200).semantics(mergeDescendants = true) {},
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // (The same pictures as the lists': the "app:" and "color:" keys.)
+                    if (color) PreviewImage("color:${entry.activityTarget}:$revision:$dark", Spacing.Space800) {
+                        Previews.colorIcon(ctx, entry, Store.colorMap(Store.config, null), px, dark)
+                    } else PreviewImage("app:${entry.activityTarget}:$revision:$dark", Spacing.Space800, { Previews.drawerIcon(ctx, entry, px) }) {
+                        Previews.forApp(ctx, entry, Store.previewRules(), px, dark).bitmap
+                    }
+                    Text(
+                        stringResource(if (dark) R.string.theme_dark else R.string.theme_light),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Spacing.Space100),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** What a choice gives, drawn as [key] by [draw]; or its [icon], when that is only known once something is picked. */
+@Composable
+private fun OptionPicture(icon: Int, key: String?, draw: (size: Int) -> Bitmap?) {
+    val px = LocalResources.current.getDimensionPixelSize(R.dimen.list_icon)
+    Box(Modifier.size(Spacing.Space500), contentAlignment = Alignment.Center) {
+        if (key == null) IconRes(icon) else PreviewImage(key, Spacing.Space500) { draw(px) }
     }
 }
 
@@ -543,15 +661,36 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     }
 
     /** This app's settings before a reset (Monet icon and colour icon), for Undo. */
-    class Before(val rules: Map<String, AppRule?>, val colors: Map<String, ColorRule?>)
+    class Before(val rules: Map<String, AppRule?>, val colors: Map<String, ColorRule?>) {
+        fun same(o: Before) = rules == o.rules && colors == o.colors
+    }
 
-    /** Drops this app's rules and colour icons (package and activity); returns what they were, for [restore]. */
-    fun reset(): Before {
-        val c = Store.config
-        val before = Before(
+    fun current(): Before = Store.config.let { c ->
+        Before(
             mapOf(entry.pkg to c.rules[entry.pkg], target to c.rules[target]),
             mapOf(entry.pkg to c.colorRules[entry.pkg], target to c.colorRules[target]),
         )
+    }
+
+    /** What the launcher would draw by with [r] as this app's rule. */
+    fun rulesWith(r: AppRule?): Rules = Store.config.let { c ->
+        Store.previewRules(c.copy(rules = LinkedHashMap(c.rules).apply {
+            keys -= setOf(entry.pkg, target)
+            if (r != null) put(target, r)
+        }))
+    }
+
+    /** The same for its colour icon. */
+    fun colorsWith(r: ColorRule?): Map<String, String> = Store.config.let { c ->
+        Store.colorMap(c.copy(colorRules = LinkedHashMap(c.colorRules).apply {
+            keys -= setOf(entry.pkg, target)
+            if (r != null) put(target, r)
+        }), null)
+    }
+
+    /** Drops this app's rules and colour icons (package and activity); returns what they were, for [restore]. */
+    fun reset(): Before {
+        val before = current()
         Store.keepFilesForUndo()
         setRule(null)
         Store.update { cfg -> cfg.copy(colorRules = cfg.colorRules - entry.pkg - target) }

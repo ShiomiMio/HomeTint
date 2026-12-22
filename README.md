@@ -30,7 +30,7 @@ else.
 - **Browse and apply**: download a library from the community and apply it as an icon pack in Lawnchair, Nova,
   Kvaesitso or any other launcher that uses icon packs. With root, the LSPosed edition applies it in Pixel Launcher and
   AOSP Launcher3 directly.
-- **Any icon pack in the system launcher** (LSPosed edition): Settings › Launcher icon pack applies an installed
+- **Any icon pack in the system launcher** (LSPosed edition): Icon look › Launcher icon pack applies an installed
   icon pack in Pixel Launcher and AOSP Launcher3 with all of its format: calendars showing today's date, clocks whose
   hands turn, icons for the default browser, phone and other apps the pack names by role, and its back plate, mask
   and scale for apps it has no icon for. One UI Home shows the pack chosen there too, its clocks as drawn. On
@@ -55,7 +55,7 @@ Huawei / Honor theme, anywhere or in the folder the Themes app reads. In that fo
 behind their library and updates them, and can replace the icons of any other theme with a library's icons, leaving
 the rest of the theme unchanged. An icon pack's APK file converts to a theme, and a theme to an icon pack APK, without
 installing either. Icon packs and themes made of a library carry the library too, so converting them back gives
-the same library (unless Settings › Conversion says only what takes effect). The themes page shows on EMUI, HarmonyOS and MagicOS, and elsewhere once switched on in Settings
+the same library (unless Settings › Make › Conversion says only what takes effect). The themes page shows on EMUI, HarmonyOS and MagicOS, and elsewhere once switched on in Settings
 (not yet tested on a Huawei or Honor phone).
 
 Other systems' themes are read the same way, on every phone: HyperOS / MIUI (.mtz), OriginOS (.itz), ColorOS /
@@ -135,7 +135,7 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 | Needs | Android 12 or newer | Root and LSPosed or Vector (API 102 or newer) |
 | Icons appear in | Launchers that use icon packs | The system launcher, and launchers that use icon packs |
 
-Settings › Backup › Move settings to … moves settings and icon libraries to the other edition. Icon packs stay with
+Settings › Backup and restore › Move settings to … moves settings and icon libraries to the other edition. Icon packs stay with
 the edition that made them.
 
 The LSPosed edition is also in the LSPosed module repository (`moe.shiomi.hometint`). Setup:

@@ -162,6 +162,14 @@
                 <data android:mimeType="application/x-zip-compressed" />
             </intent-filter>
         </activity>
+        <!-- A picture shared from a gallery becomes the icon of an app chosen next. -->
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.SharePictureActivity" android:exported="true">
+            <intent-filter android:label="@string/set_app_icon">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.IconPickerActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.SettingsActivity" android:exported="false" />
         <!-- The other edition's settings come in here (a backup restored with Undo); see MoveSettings. -->
@@ -170,8 +178,8 @@
             android:exported="true"
             android:permission="moe.shiomi.hometint.permission.MOVE_SETTINGS"
             android:targetActivity=".app.ui.SettingsActivity" />
-        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.IconPacksActivity" android:exported="false" />
-        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.ThemesActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.AddLibraryActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.LibraryDetailActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.SystemThemesActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.PackEditActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.AboutActivity" android:exported="false" />

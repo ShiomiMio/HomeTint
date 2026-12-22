@@ -20,20 +20,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Convert
+import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HwtThemes
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.HwtTheme
 
 /**
  * What starts a conversion: the file picker for an icon pack's APK or a theme, then the picker for where what it
  * becomes is saved (a theme, or an icon pack's APK); the file is read and the conversion runs outside the page. How it
- * went is said through the held messages [held].
+ * went is said through the held messages [held], what failed on [page].
  */
 @Composable
-fun rememberConverter(held: String): () -> Unit {
+fun rememberConverter(page: String, held: String): () -> Unit {
     val app = LocalContext.current.applicationContext
+    fun failed(text: Int, e: Throwable? = null) = Failures.show(Failures.Failure(page, "convert", { it.getString(text) }, e?.said()))
     fun say(text: Int) = UiTasks.say(held, UiTasks.Message({ it.getString(text) }, dismissible = true))
     // The picked file waiting for where its conversion goes: kept with the page (across rotation, and the app being
     // stopped while the file picker is open).
@@ -53,7 +56,7 @@ fun rememberConverter(held: String): () -> Unit {
             // (Its copy is gone: nothing to write, and a document just made is removed again.)
             else -> {
                 UiTasks.scope.launch { withContext(Dispatchers.IO) { Convert.deleteIfEmpty(app, uri) } }
-                say(R.string.export_failed)
+                failed(R.string.export_failed)
             }
         }
     }
@@ -72,11 +75,11 @@ fun rememberConverter(held: String): () -> Unit {
                 Convert.Target.PACK -> savePack.launch(IconPackExport.apkName(s.name, s.version.ifEmpty { "1.0" }))
             }
         }
-        if (opened.isFailure) {
+        opened.onFailure {
             waiting = null
             target = null
             Convert.discard(s)
-            say(R.string.export_failed)
+            failed(R.string.page_open_failed, it)
         }
     }
     if (choosing) {
@@ -106,12 +109,12 @@ fun rememberConverter(held: String): () -> Unit {
         val r = picked ?: return@LaunchedEffect
         Convert.picked.remove(held)
         val s = r.getOrElse { e ->
-            say(when (e) {
+            failed(when (e) {
                 is Libraries.TooLargeException -> R.string.convert_too_large
                 is Libraries.LockedThemeException -> R.string.theme_locked
                 is Convert.UnknownException -> R.string.convert_unknown
                 else -> R.string.file_unreadable
-            })
+            }, e)
             return@LaunchedEffect
         }
         Convert.discard(Convert.Source.restore(app, waiting))
@@ -130,14 +133,17 @@ fun rememberConverter(held: String): () -> Unit {
             UiTasks.say(held, UiTasks.Message({ it.getQuantityString(R.plurals.theme_icons_left_out, left, left) }, dismissible = true))
             return@LaunchedEffect
         }
-        say(when {
-            e == null -> if (f.target == Convert.Target.THEME) R.string.theme_exported else R.string.pack_apk_saved
+        if (e == null) {
+            say(if (f.target == Convert.Target.THEME) R.string.theme_exported else R.string.pack_apk_saved)
+            return@LaunchedEffect
+        }
+        failed(when {
             e is Libraries.NoIconsException -> R.string.convert_no_icons
             e is Libraries.LockedThemeException -> R.string.theme_locked
             e is Libraries.TooLargeException || e is HwtTheme.TooLargeException -> R.string.convert_too_large
             e is Convert.UnknownException -> R.string.convert_unknown
             else -> R.string.export_failed
-        })
+        }, e)
     }
-    return { if (runCatching { pick.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream", "application/zip", "application/x-zip-compressed")) }.isFailure) say(R.string.export_failed) }
+    return { runCatching { pick.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream", "application/zip", "application/x-zip-compressed")) }.onFailure { failed(R.string.page_open_failed, it) } }
 }

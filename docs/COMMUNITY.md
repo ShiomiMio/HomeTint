@@ -4,7 +4,7 @@
 
 ## 1. Network access and switch
 
-Community libraries are on by default and can be switched off under Settings › General › Community libraries.
+Community libraries are on by default and can be switched off under Settings › Community libraries.
 
 - When they are off, the community entry is not shown and the app does not connect to community servers to check for
   updates; libraries installed from the community keep working.

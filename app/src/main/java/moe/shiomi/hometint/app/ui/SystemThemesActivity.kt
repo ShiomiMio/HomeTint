@@ -38,10 +38,12 @@ import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.data.Convert
+import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.ForeignThemes
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.SystemThemes
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.ForeignTheme
 
 /**
@@ -57,6 +59,9 @@ class SystemThemesActivity : ComposeActivity() {
     override fun Content() = SystemThemesScreen(ActivityNav(this))
 }
 
+/** The page's failures (data/Failures.kt) and held messages (UiTasks). */
+private const val SYSTEM_THEMES = "system_themes"
+
 @Composable
 internal fun SystemThemesScreen(nav: Nav) {
     val ctx = LocalContext.current
@@ -64,11 +69,11 @@ internal fun SystemThemesScreen(nav: Nav) {
     val tick = SystemThemes.tick.intValue
     val resumed = LocalResumeCount.current
     val snackbar = remember { SnackbarHostState() }
-    val held = heldKey("system_themes")
+    val held = heldKey(SYSTEM_THEMES)
     HeldMessages(held, snackbar)
-    fun say(text: Int) = UiTasks.say(held, UiTasks.Message({ it.getString(text) }, dismissible = true))
+    fun failed(text: Int, e: Throwable?) = Failures.show(Failures.Failure(SYSTEM_THEMES, "open", { it.getString(text) }, e?.said()))
     // (Its picker unused: a theme here is handed to it by [Convert.pick]; it asks where the result goes and says how it went.)
-    rememberConverter(held)
+    rememberConverter(SYSTEM_THEMES, held)
 
     val groups by produceState<List<SystemThemes.Group>?>(null, tick, resumed) {
         value = withContext(Dispatchers.IO) { runCatching { SystemThemes.list(app) }.getOrDefault(emptyList()) }
@@ -77,7 +82,7 @@ internal fun SystemThemesScreen(nav: Nav) {
         if (tree != null) SystemThemes.addFolder(app, tree)
     }
     fun addFolder() {
-        if (runCatching { pickFolder.launch(SystemThemes.initialUri()) }.isFailure) say(R.string.file_unreadable)
+        runCatching { pickFolder.launch(SystemThemes.initialUri()) }.onFailure { failed(R.string.page_open_failed, it) }
     }
     val opening = Opening.key
     // A theme read: imported or converted by the page as it is now (a rotation while it was read made another).
@@ -86,7 +91,7 @@ internal fun SystemThemesScreen(nav: Nav) {
         val o = opened ?: return@LaunchedEffect
         Opening.done = null
         if (o.import) {
-            if (runCatching { ImportPreviewActivity.open(ctx, o.uri, o.name) }.isFailure) say(R.string.file_unreadable)
+            runCatching { ImportPreviewActivity.open(ctx, o.uri, o.name) }.onFailure { failed(R.string.file_unreadable, it) }
         } else Convert.pick(app, held, o.uri)
     }
     fun open(f: SystemThemes.Found, import: Boolean, name: String = "") {
@@ -98,8 +103,8 @@ internal fun SystemThemesScreen(nav: Nav) {
             val uri = r.getOrNull()
             when {
                 uri != null -> Opening.done = Opening.Done(uri, import, name)
-                r.exceptionOrNull() is Libraries.TooLargeException -> say(R.string.import_too_large)
-                else -> say(R.string.file_unreadable)
+                r.exceptionOrNull() is Libraries.TooLargeException -> failed(R.string.import_too_large, r.exceptionOrNull())
+                else -> failed(R.string.file_unreadable, r.exceptionOrNull())
             }
         }
     }
@@ -109,11 +114,12 @@ internal fun SystemThemesScreen(nav: Nav) {
         title = stringResource(R.string.system_themes),
         onBack = nav.back,
         snackbar = snackbar,
+        failures = SYSTEM_THEMES,
         fabSpace = true,
         fab = {
             ExtendedFloatingActionButton(
                 onClick = { addFolder() },
-                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.system_themes_add_folder)) },
                 text = { Text(stringResource(R.string.system_themes_add_folder)) },
             )
         },

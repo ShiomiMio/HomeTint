@@ -6,35 +6,27 @@ package moe.shiomi.hometint.app.ui
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,23 +40,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.edit
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,7 +69,6 @@ import moe.shiomi.hometint.app.data.PackSupport
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.Safe
-import java.util.Locale
 
 /**
  * A new icon pack, or another version of one: its name; who made it and what it is (shown on the pack's page); which
@@ -118,6 +106,21 @@ internal fun PackEditScreen(nav: Nav, pkg: String?, done: () -> Unit) {
         return
     }
     PackForm(nav, data.first, data.second, done)
+}
+
+/** Brings the item [key] on screen, wherever it is in the list. */
+private suspend fun LazyListState.reveal(key: Any) {
+    // (What was just unfolded is there from the next frame on.)
+    repeat(2) { withFrameNanos {} }
+    scrollToItem(0)
+    while (true) {
+        val seen = layoutInfo.visibleItemsInfo
+        val at = seen.firstOrNull { it.key == key }
+        if (at != null) return animateScrollToItem(at.index)
+        val last = seen.lastOrNull()?.index ?: return
+        if (last >= layoutInfo.totalItemsCount - 1 || last == firstVisibleItemIndex) return
+        scrollToItem(last)
+    }
 }
 
 @Composable
@@ -202,9 +205,22 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     var making by remember { mutableStateOf(false) }
     val versionText = versionName.text.toString().trim()
     val versionOk = versionText.isEmpty() || PackNames.version(versionText) != null
-    val ready = nameText.isNotEmpty() && homepageOk && requestOk && pkgFree == true && versionOk && !busy && (r != null || newSigner != null)
+    // What only matters to others who get the pack, folded away while it is new.
+    var forOthers by rememberSaveable { mutableStateOf(r != null) }
+    val listState = rememberLazyListState()
+    // What still has to be put right before it can be made (the button says it and goes there), if anything.
+    fun missing(): Pair<Int, String>? = when {
+        nameText.isEmpty() -> R.string.name_required to "name"
+        pkgFree != true -> R.string.pack_package_invalid to "advanced:group"
+        !versionOk -> R.string.pack_version_invalid to "advanced:group"
+        !homepageOk -> R.string.homepage_invalid to "advanced:group"
+        !requestOk -> R.string.email_invalid to "g:requests:0"
+        else -> null
+    }
     val action = stringResource(if (r == null) R.string.create else R.string.update)
     val pageHeader = stringResource(R.string.pack_page)
+    val previewData = rememberPreviewData().value
+    val familiar = rememberFamiliar(previewData)
     val supportHeader = stringResource(R.string.support_author)
     val contactsHeader = stringResource(R.string.community_contacts)
     val requestsHeader = stringResource(R.string.pack_requests)
@@ -215,12 +231,27 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         onBack = nav.back,
         snackbar = snackbar,
         fabSpace = true,
+        listState = listState,
         fab = {
-            if (ready) SmallExtendedFloatingActionButton(
+            SmallExtendedFloatingActionButton(
                 text = { Text(action) },
                 icon = { Icon(painterResource(if (r == null) R.drawable.ic_add else R.drawable.ic_refresh), contentDescription = action) },
                 onClick = click@{
                     if (making) return@click
+                    val wrong = missing()
+                    // (Another pack is being made, or the key is still read: a moment.)
+                    val wait = busy || (r == null && newSigner == null)
+                    if (wrong != null || wait) {
+                        val (text, key) = wrong ?: (R.string.creating to null)
+                        if (key != null && key != "name") forOthers = true
+                        if (key == "advanced:group") advanced = true
+                        scope.launch { key?.let { listState.reveal(it) } }
+                        scope.launch {
+                            snackbar.currentSnackbarData?.dismiss()
+                            snackbar.showSnackbar(resources.getString(text), withDismissAction = true)
+                        }
+                        return@click
+                    }
                     making = true
                     scope.launch {
                         // (Installed meanwhile under that name: said, nothing made.)
@@ -275,6 +306,47 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.Space100),
             )
         }
+        // What it holds and how it behaves.
+        val behaviour = buildList {
+            add("style")
+            if (shapeOffered) add("shape")
+            add("auto")
+            if (r == null) add("hidden")
+        }
+        group(null, behaviour.size, id = "pack") { i, shapes ->
+            when (behaviour[i]) {
+                "style" -> ChoiceRow(
+                    stringResource(R.string.pack_style), shapes,
+                    listOf(Style.MONET to stringResource(R.string.section_mono), Style.COLOR to stringResource(R.string.section_color)),
+                    style,
+                ) { style = it }
+                "shape" -> ChoiceRow(
+                    stringResource(R.string.pack_shape), shapes,
+                    listOf(
+                        PackShape.SYSTEM to stringResource(R.string.pack_shape_default),
+                        PackShape.CIRCLE to stringResource(R.string.pack_shape_circle),
+                        PackShape.SQUARE to stringResource(R.string.pack_shape_square),
+                        PackShape.COOKIE to stringResource(R.string.pack_shape_cookie),
+                        PackShape.ARCH to stringResource(R.string.pack_shape_arch),
+                    ),
+                    shape,
+                    supporting = stringResource(R.string.pack_shape_summary),
+                ) { shape = it }
+                "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }
+                // (When it is made: afterwards the pack switches its launcher entry itself.)
+                else -> SwitchItem(stringResource(R.string.hide_icon), hidden, shapes) { hidden = it }
+            }
+        }
+
+        // Its icons as they are now.
+        item(contentType = "look", key = "look") {
+            Box(Modifier.padding(top = Spacing.Space200).fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceBright)) {
+                IconStrip(previewData, familiar, isDark(), Spacing.Space600, Modifier.padding(horizontal = Spacing.Space200, vertical = Spacing.Space150), color = style == Style.COLOR)
+            }
+        }
+        // For whoever else gets the pack: who made it, what it is, its page.
+        if (r == null) expandableGroup("others", R.string.pack_for_others, forOthers, { forOthers = !forOthers }, 0) { _, _ -> }
+        if (!forOthers) return@Page
         item(contentType = "field", key = "author") {
             OutlinedTextField(
                 state = author,
@@ -325,38 +397,6 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                     stringResource(R.string.library_homepage), homepage, shapes, KeyboardType.Uri,
                     error = stringResource(R.string.homepage_invalid),
                 ) { it.isEmpty() || Safe.https(it) != null }
-            }
-        }
-
-        // What it holds and how it behaves.
-        val behaviour = buildList {
-            add("style")
-            if (shapeOffered) add("shape")
-            add("auto")
-            if (r == null) add("hidden")
-        }
-        group(null, behaviour.size, id = "pack") { i, shapes ->
-            when (behaviour[i]) {
-                "style" -> ChoiceRow(
-                    stringResource(R.string.pack_style), shapes,
-                    listOf(Style.MONET to stringResource(R.string.section_mono), Style.COLOR to stringResource(R.string.section_color)),
-                    style,
-                ) { style = it }
-                "shape" -> ChoiceRow(
-                    stringResource(R.string.pack_shape), shapes,
-                    listOf(
-                        PackShape.SYSTEM to stringResource(R.string.pack_shape_default),
-                        PackShape.CIRCLE to stringResource(R.string.pack_shape_circle),
-                        PackShape.SQUARE to stringResource(R.string.pack_shape_square),
-                        PackShape.COOKIE to stringResource(R.string.pack_shape_cookie),
-                        PackShape.ARCH to stringResource(R.string.pack_shape_arch),
-                    ),
-                    shape,
-                    supporting = stringResource(R.string.pack_shape_summary),
-                ) { shape = it }
-                "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }
-                // (When it is made: afterwards the pack switches its launcher entry itself.)
-                else -> SwitchItem(stringResource(R.string.hide_icon), hidden, shapes) { hidden = it }
             }
         }
 

@@ -22,19 +22,35 @@ sealed interface Dest {
     data object SystemThemes : Dest { override val key = "system_themes" }
     data object Community : Dest { override val key = "community" }
     data object Settings : Dest { override val key = "settings" }
+    /** App icons, only the apps without a Monet icon. */
+    data object Missing : Dest { override val key = "apps" }
     data object About : Dest { override val key = "about" }
+    data object AddLibrary : Dest { override val key = "add_library" }
+    data class Library(val id: String) : Dest { override val key = "library:$id" }
+
+    /** One of the settings' own pages. */
+    data class SettingsPage(val section: SettingsSection) : Dest { override val key = "settings:" + section.name }
     data class AppDetail(val component: String) : Dest { override val key = "app:$component" }
     data class License(val id: String) : Dest { override val key = "license:$id" }
 
+    /** The top-level page this is (or is part of): a tab of the start page, not a page of its own. */
+    val tab: Tab? get() = when (this) {
+        Libraries -> Tab.LIBRARIES
+        Community -> Tab.COMMUNITY
+        IconPacks, Themes -> Tab.MAKE
+        else -> null
+    }
+
     fun intent(ctx: Context): Intent = when (this) {
+        Libraries, Community, IconPacks, Themes -> MainActivity.tab(ctx, tab ?: Tab.HOME)
         Apps -> Intent(ctx, AppsActivity::class.java)
+        Missing -> Intent(ctx, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_MISSING, true)
         Chain -> Intent(ctx, ChainActivity::class.java)
-        Libraries -> Intent(ctx, LibraryActivity::class.java)
-        IconPacks -> Intent(ctx, IconPacksActivity::class.java)
-        Themes -> Intent(ctx, ThemesActivity::class.java)
         SystemThemes -> Intent(ctx, SystemThemesActivity::class.java)
-        Community -> Intent(ctx, CommunityActivity::class.java)
+        AddLibrary -> Intent(ctx, AddLibraryActivity::class.java)
+        is Library -> Intent(ctx, LibraryDetailActivity::class.java).putExtra(LibraryDetailActivity.EXTRA_ID, id)
         Settings -> Intent(ctx, SettingsActivity::class.java)
+        is SettingsPage -> Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, section.name)
         About -> Intent(ctx, AboutActivity::class.java)
         is AppDetail -> Intent(ctx, AppDetailActivity::class.java).putExtra(AppsActivity.EXTRA_COMPONENT, component)
         is License -> Intent(ctx, LicenseActivity::class.java).putExtra(LicenseActivity.EXTRA_ID, id)
@@ -50,7 +66,12 @@ interface Nav {
 /** A page that is its own activity. */
 class ActivityNav(private val activity: Activity) : Nav {
     override val back: () -> Unit = { activity.finish() }
-    override fun open(d: Dest) = activity.startActivity(d.intent(activity))
+    override fun open(d: Dest) {
+        // (The start page is beside this one: only its tab changes, this page stays.)
+        val tab = d.tab
+        if (tab != null && Embedding.initialPane(activity, null) == Embedding.Pane.DETAIL) MainActivity.requests[activity.taskId] = tab
+        else activity.startActivity(d.intent(activity))
+    }
 }
 
 /** The pane the page's activity is in. */

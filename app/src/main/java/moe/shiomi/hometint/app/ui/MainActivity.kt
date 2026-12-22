@@ -6,6 +6,7 @@ package moe.shiomi.hometint.app.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -26,14 +27,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,42 +61,89 @@ import moe.shiomi.hometint.app.AppUpdates
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
-import moe.shiomi.hometint.app.LauncherControl
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.LogExport
 import moe.shiomi.hometint.app.MoveSettings
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.Xposed
-import moe.shiomi.hometint.app.data.Covers
+import moe.shiomi.hometint.app.data.Failures
+import moe.shiomi.hometint.app.data.HyperOsIcons
+import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.Libraries
-import moe.shiomi.hometint.app.data.LibraryMaker
-import moe.shiomi.hometint.app.data.LibraryRef
+import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.format.bestEffort
 
-/** Start page. On large screens it is the list pane, with the page opened from it beside it (see [Embedding]). */
+/**
+ * The app's top-level pages ([Tab]): the start page, the libraries here, the community's, and what is made of them. On
+ * large screens it is the list pane, with the page opened from it beside it (see [Embedding]).
+ */
 class MainActivity : ComposeActivity() {
-    @Composable
-    override fun Content() = MainScreen(ActivityNav(this))
+    /** The tab another page or app asked for, taken once. */
+    private val asked = mutableStateOf<Tab?>(null)
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        if (savedInstanceState == null) asked.value = tabOf(intent)
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) openFrom(intent)
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openFrom(intent)
+        setIntent(intent)
+        tabOf(intent)?.let { asked.value = it }
     }
 
-    /** An exported icon pack's "Manage in HomeTint" opens the icon pack page (the extra only picks that page). */
-    private fun openFrom(i: android.content.Intent?) {
-        if (i?.getStringExtra(EXTRA_OPEN) == "icon_packs") ActivityNav(this).open(Dest.IconPacks)
+    /** (An exported icon pack's "Manage in HomeTint" asks for "icon_packs"; the extra only picks a page.) */
+    private fun tabOf(i: Intent?): Tab? = when (val name = i?.getStringExtra(EXTRA_OPEN)) {
+        null -> null
+        "icon_packs" -> Tab.MAKE
+        else -> Tab.entries.firstOrNull { it.name == name }
+    }
+
+    @Composable
+    override fun Content() {
+        var tab by rememberSaveable { mutableStateOf(asked.value ?: Tab.HOME) }
+        val task = LocalTaskId.current
+        val wanted = asked.value ?: requests[task]
+        LaunchedEffect(wanted) {
+            if (wanted != null) tab = wanted
+            asked.value = null
+            requests.remove(task)
+        }
+        // (The community libraries can be switched off, also while they show.)
+        val tabs = Tab.entries.filter { it != Tab.COMMUNITY || CommunityFeature.enabled }
+        val shown = tab.takeIf { it in tabs } ?: Tab.HOME
+        val nav = remember {
+            object : Nav {
+                override val back = null
+                override fun open(d: Dest) {
+                    d.tab?.let { tab = it } ?: startActivity(d.intent(this@MainActivity))
+                }
+            }
+        }
+        // Back from another top-level page goes to the start page first (m3 navigation bar). Before the pages' own
+        // handlers, which come first (an open menu or search).
+        BackHandler(shown != Tab.HOME) { tab = Tab.HOME }
+        TabFrame(shown, tabs, { tab = it }) { t ->
+            when (t) {
+                Tab.HOME -> HomeScreen(nav)
+                Tab.LIBRARIES -> LibraryScreen(nav)
+                Tab.COMMUNITY -> CommunityScreen(nav)
+                Tab.MAKE -> MakeScreen(nav)
+            }
+        }
     }
 
     companion object {
         const val EXTRA_OPEN = "moe.shiomi.hometint.extra.OPEN"
+
+        /** The start page at [tab]: the one open in this task, else a new one. */
+        fun tab(ctx: Context, tab: Tab): Intent = Intent(ctx, MainActivity::class.java).putExtra(EXTRA_OPEN, tab.name)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Tabs asked for by the page beside the start page, by task: that page stays open. */
+        internal val requests = mutableStateMapOf<Int, Tab>()
     }
 }
 
@@ -101,6 +152,7 @@ private enum class Tone { CHECKING, GOOD, WARN, BAD, HIDDEN }
 private enum class StatusAction(val label: Int) {
     REARM(R.string.rearm), SCOPE(R.string.status_scope_action), RESTART(R.string.restart_launcher), ICON_STYLE(R.string.open),
     THEMED_ON(R.string.turn_on), EXPORT_LOG(R.string.export_log),
+    SYSTEM_SCOPE(R.string.status_scope_action), RESTART_PHONE(R.string.restart_phone),
     MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
 }
 /**
@@ -147,9 +199,12 @@ private sealed interface Guide {
 /** [more]: a second, lesser action beside [action] (a text button). */
 private class Status(val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null)
 
-/** Module status and the menu; beside a page (large screens), that page's row shows as selected. */
+/**
+ * How HomeTint is doing and what needs doing, then this phone's icons and how they look; beside a page (large screens),
+ * that page's row shows as selected.
+ */
 @Composable
-internal fun MainScreen(nav: Nav) {
+internal fun HomeScreen(nav: Nav) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val tick = Store.tick.intValue
@@ -159,6 +214,7 @@ internal fun MainScreen(nav: Nav) {
     val cached = remember { UiPrefs.lastActive(ctx)?.let { Status(Tone.GOOD, R.string.status_active, it, null) } }
     var hintTick by remember { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf(false) }
+    var askRestart by rememberSaveable { mutableStateOf(false) }
     val status by produceState(cached, tick, xTick, resumed, localeKey(), hintTick) {
         value = withContext(Dispatchers.IO) { status(ctx) } ?: value
     }
@@ -173,8 +229,6 @@ internal fun MainScreen(nav: Nav) {
     }
     val scope = rememberCoroutineScope()
     val c = Store.config
-    val restartingText = stringResource(R.string.restarting)
-    val restartFailedText = stringResource(R.string.restart_failed)
     val requestedText = stringResource(R.string.scope_requested)
     val loggedText = stringResource(R.string.log_exported)
     val exportFailedText = stringResource(R.string.export_failed)
@@ -191,37 +245,41 @@ internal fun MainScreen(nav: Nav) {
 
     fun act(a: StatusAction) {
         when (a) {
-            StatusAction.REARM -> scope.launch {
-                Store.rearmGuard()
-                // The launcher re-arms and installs the hooks live; ask again once it has.
-                kotlinx.coroutines.delay(1500)
-                Xposed.changed()
+            StatusAction.REARM -> {
+                Failures.clear(Failures.START, "rearm")
+                Store.rearmGuard { problem ->
+                    if (problem != null) Failures.show(Failures.Failure(Failures.START, "rearm", { it.getString(R.string.rearm_failed) }, problem, R.string.retry) { act(a) })
+                }
+                scope.launch {
+                    // The launcher re-arms and installs the hooks live; ask again once it has.
+                    kotlinx.coroutines.delay(1500)
+                    Xposed.changed()
+                }
             }
-            StatusAction.SCOPE -> {
+            StatusAction.SCOPE, StatusAction.SYSTEM_SCOPE -> {
                 // Requested: LSPosed asks the user (a notification); a failure says why and where to tick it.
+                Failures.clear(Failures.START, "scope")
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     snackbar.showSnackbar(requestedText)
                 }
-                Xposed.requestScope { failure ->
+                val done = { failure: String? ->
                     Xposed.changed()
-                    scope.launch {
-                        snackbar.currentSnackbarData?.dismiss()
-                        if (failure != null) {
-                            snackbar.showSnackbar(
-                                resources.getString(R.string.scope_failed, failure.ifBlank { "—" }),
-                                withDismissAction = true, duration = SnackbarDuration.Long,
-                            )
-                        }
-                    }
+                    scope.launch { snackbar.currentSnackbarData?.dismiss() }
+                    if (failure != null) Failures.show(Failures.Failure(Failures.START, "scope", {
+                        if (a == StatusAction.SYSTEM_SCOPE) it.getString(R.string.system_icons_no_scope)
+                        else it.getString(R.string.scope_failed, failure.ifBlank { "—" })
+                    }, failure, R.string.retry) { act(a) })
                 }
+                if (a == StatusAction.SCOPE) Xposed.requestScope(done = done) else HyperOsIcons.requestScope(done)
             }
-            StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { bestEffort { ctx.startActivity(it) } }
+            StatusAction.RESTART_PHONE -> askRestart = true
+            StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { openOrSay(ctx, Failures.START, it) }
             StatusAction.EXPORT_LOG -> exportLog.launch(LogExport.fileName())
             StatusAction.THEMED_ON -> scope.launch {
                 val done = withContext(Dispatchers.IO) { LauncherBridge.themedOn(ctx) }
                 if (!done) {
-                    snackbar.showSnackbar(restartFailedText, withDismissAction = true, duration = SnackbarDuration.Long)
+                    Failures.show(Failures.Failure(Failures.START, "themed", { it.getString(R.string.restart_failed) }, null, R.string.retry) { act(a) })
                     return@launch
                 }
                 // The launcher restarts with them on; the card follows once it is back.
@@ -237,62 +295,24 @@ internal fun MainScreen(nav: Nav) {
                 val intent = withContext(Dispatchers.IO) { runCatching { MoveSettings.intent(ctx) }.getOrNull() }
                 moving = false
                 if (intent == null || runCatching { ctx.startActivity(intent) }.isFailure) {
-                    snackbar.currentSnackbarData?.dismiss()
-                    snackbar.showSnackbar(resources.getString(R.string.backup_failed), withDismissAction = true, duration = SnackbarDuration.Long)
+                    Failures.show(Failures.Failure(Failures.START, "move", { it.getString(R.string.backup_failed) }, null, R.string.retry) { act(a) })
                 }
             }
-            StatusAction.GET -> bestEffort { ctx.startActivity(Intent(Intent.ACTION_VIEW, (BuildConfig.REPO_URL + "/releases").toUri())) }
+            StatusAction.GET -> openOrSay(ctx, Failures.START, Intent(Intent.ACTION_VIEW, (BuildConfig.REPO_URL + "/releases").toUri()))
             StatusAction.NOT_AGAIN -> {
                 UiPrefs.setMoveHint(ctx, false)
                 hintTick++
                 UiTasks.say(held, UiTasks.Message({ it.getString(R.string.hint_hidden) }, action = R.string.undo, tag = TAG_HINT, long = false))
             }
-            StatusAction.RESTART -> scope.launch {
-                val r = withContext(Dispatchers.IO) { LauncherControl.restart(ctx) }
-                if (r == LauncherControl.Result.FAILED) {
-                    snackbar.showSnackbar(restartFailedText, withDismissAction = true, duration = SnackbarDuration.Long)
-                    return@launch
-                }
-                // The card follows the new launcher process once it has loaded the module.
-                launch { snackbar.showSnackbar(restartingText) }
-                repeat(3) {
-                    kotlinx.coroutines.delay(1500)
-                    Xposed.changed()
-                }
-            }
+            StatusAction.RESTART -> restartLauncher(ctx, Failures.START, held)
         }
     }
 
     val oplus = remember { moe.shiomi.hometint.app.Launchers.isOplus(ctx) }
     val stageNames = c.chain.filter { it.enabled && (oplus || it.stage != moe.shiomi.hometint.core.Rules.Stage.SYSTEM) }.map { Labels.stage(ctx, it.stage) }
     val iconsHeader = stringResource(R.string.section_icons)
-    val moreHeader = stringResource(R.string.section_more)
     val rulesSummary = if (c.rules.isEmpty()) null else pluralStringResource(R.plurals.custom_count, c.rules.size, c.rules.size)
-    // An installed themed-icon source (Lawnicons…) no library was made from yet, or a launcher with icons set app by app,
-    // is said on the row: it can be moved over.
-    val migrateFrom by produceState<String?>(null, c.libraries.size, resumed) {
-        value = withContext(Dispatchers.IO) {
-            val converted = c.libraries.mapNotNullTo(HashSet()) { l ->
-                l.source?.takeIf { it.kind == moe.shiomi.hometint.app.data.LibSource.PACK }?.pack
-            }
-            runCatching { moe.shiomi.hometint.app.data.IconPacks.migratable(ctx, converted) }.getOrNull()
-                ?.firstOrNull()?.let { (p, meta) -> meta.name.ifEmpty { p.label } }
-                // (Then a launcher whose icons set app by app were not read yet: Lawnchair, Kvaesitso.)
-                ?: (if (Edition.MODULE) runCatching { moe.shiomi.hometint.app.data.LauncherOverrides.unread(ctx) }.getOrNull()?.firstOrNull()?.label else null)
-        }
-    }
-    val libSummary = listOfNotNull(
-        if (c.libraries.isEmpty()) null else pluralStringResource(R.plurals.library_count, c.libraries.size, c.libraries.size),
-        migrateFrom?.let { stringResource(R.string.migrate_hint, it) },
-    ).joinToString("\n").ifEmpty { null }
     val packTick = moe.shiomi.hometint.app.data.IconPackExport.recordsTick.intValue
-    val packCount by produceState(0, packTick) {
-        value = withContext(Dispatchers.IO) { moe.shiomi.hometint.app.data.IconPackExport.records(ctx).size }
-    }
-    val packSummary = if (packCount == 0) null else pluralStringResource(R.plurals.pack_count, packCount, packCount)
-    val themesTick = moe.shiomi.hometint.app.data.HwtThemes.tick.intValue
-    val themesOffered = moe.shiomi.hometint.app.data.HwtThemes.shown(ctx)
-    val themesSummary = remember(resumed, themesTick) { moe.shiomi.hometint.app.data.HwtThemes.folderLabel(ctx) }
     // Settings moved here from the other edition, still installed: offered to uninstall, with what that means for the
     // packs it made (they stay its own: signed with its key, only it can update them).
     var movedTick by remember { mutableIntStateOf(0) }
@@ -346,7 +366,7 @@ internal fun MainScreen(nav: Nav) {
         Store.unreadableLibraries.mapNotNull { id -> Store.config.libraries.firstOrNull { it.id == id }?.title(resources.configuration.locales[0]) }
     }
     val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) bestEffort { ctx.startActivity(SettingsActivity.restore(ctx, uri)) }
+        if (uri != null) openOrSay(ctx, Failures.START, SettingsActivity.restore(ctx, uri))
     }
     val trouble = when {
         problem == Store.Problem.UNREADABLE -> Trouble(R.string.settings_unreadable_title, stringResource(R.string.settings_unreadable_body), true) {
@@ -363,19 +383,52 @@ internal fun MainScreen(nav: Nav) {
     // Asks GitHub for a newer version once a day, when the start page shows (switched off in Settings).
     LaunchedEffect(resumed) { if (AppUpdates.due()) AppUpdates.checkNow(ctx) }
     val guideHeader = stringResource(if (guide is Guide.Repick) R.string.icon_packs else R.string.guide_header)
-    Page(title = stringResource(R.string.app_name), onBack = null, large = true, snackbar = snackbar) {
+    // What failed in the background since HomeTint was last open: said until it is closed, or works.
+    val failTick = Failures.tick.intValue
+    val kept by produceState(emptyList<Failures.Kept>(), failTick, resumed) { value = withContext(Dispatchers.IO) { Failures.kept(ctx) } }
+    // The no-root edition's icons are in its packs: the newest one, whether it is behind, and where it is applied.
+    PackInstalls(Failures.START)
+    val pack = if (Edition.MODULE) null else rememberCurrentPack(resumed)
+    // (The module alone, with nothing to use yet: the way to icons made by people. Shown until used or closed.)
+    val firstUse = Edition.MODULE && c.libraries.isEmpty() && status?.tone == Tone.GOOD && !UiPrefs.guideLibraryDone
+    LaunchedEffect(c.libraries.isEmpty()) { if (c.libraries.isNotEmpty() && !UiPrefs.guideLibraryDone) UiPrefs.setGuideLibraryDone(ctx) }
+    val guideTitle = stringResource(R.string.guide_header)
+    val packHeader = stringResource(R.string.icon_packs)
+    val previews by rememberPreviewData()
+    val familiar = rememberFamiliar(previews)
+    val dark = isDark()
+    if (askRestart) RestartPhoneDialog(Failures.START) { askRestart = false }
+    Page(
+        title = stringResource(R.string.app_name), onBack = null, large = true, snackbar = snackbar, failures = Failures.START,
+        actions = {
+            // (Restarting the launcher: here while nothing asks for it, else on the card, with why. HyperOS' launcher
+            // isn't the module's.)
+            val asked = status?.let { StatusAction.RESTART == it.action || StatusAction.RESTART == it.more } == true
+            if (Edition.MODULE && !asked && (status?.tone == Tone.GOOD && !hyperOnly(ctx) || c.systemIcons)) RestartButton(Failures.START, held)
+            TooltipIconButton(R.drawable.ic_settings, stringResource(R.string.settings), TooltipAnchorPosition.Below) { nav.open(Dest.Settings) }
+        },
+    ) {
+        kept.forEach { k ->
+            group(null, 1, id = "kept:" + k.tag) { _, shapes ->
+                FailureItem(stringResource(k.job.text, k.name), k.detail, R.string.retry, shapes, onAction = {
+                    Failures.solved(ctx, k.job, k.id)
+                    retry(ctx.applicationContext, k)
+                }) { Failures.solved(ctx, k.job, k.id) }
+            }
+        }
         trouble?.let { t -> group(null, 1, id = "trouble") { _, shapes -> TroubleItem(t, shapes) } }
         // Until the first answer: a checking row in the list colours (as NavTint), so the menu doesn't jump. (The no-root
         // edition has no module to report on.)
         if (Edition.MODULE && status?.tone != Tone.HIDDEN) {
             group(null, 1) { _, shapes ->
-                StatusItem(status ?: Status(Tone.CHECKING, R.string.status_checking, null, null), shapes, busy = if (moving) StatusAction.MOVE else null) { act(it) }
+                StatusItem(status ?: Status(Tone.CHECKING, R.string.status_checking, null, null), shapes,
+                    busy = if (moving) StatusAction.MOVE else if (launcherRestarting) StatusAction.RESTART else null) { act(it) }
             }
         }
         movedFrom?.let { packs ->
             group(null, 1, id = "moved") { _, shapes ->
                 MovedItem(packs, shapes, onUninstall = {
-                    bestEffort { ctx.startActivity(Intent(Intent.ACTION_DELETE, "package:${Edition.OTHER}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    openOrSay(ctx, Failures.START, Intent(Intent.ACTION_DELETE, "package:${Edition.OTHER}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) {
                     UiPrefs.setMovedFrom(ctx, null)
                     movedTick++
@@ -427,34 +480,74 @@ internal fun MainScreen(nav: Nav) {
                 }
             }
         }
-        libraryNotices(notices, resources)
-        // (The community libraries, unless switched off: beside the libraries they add to.)
-        val community = CommunityFeature.enabled
-        // (Huawei / Honor themes: on those phones, and wherever a theme folder was chosen. Themes on this phone, of every
-        // system HomeTint reads: on every phone.)
-        val iconRows = listOfNotNull(0, 1, 2, if (community) 3 else null, 4, if (themesOffered) 5 else null, 6)
-        group(iconsHeader, iconRows.size) { i, shapes ->
-            when (iconRows[i]) {
-                0 -> NavItem(R.drawable.ic_apps, stringResource(R.string.apps), rulesSummary, shapes, sel(Dest.Apps)) { nav.open(Dest.Apps) }
-                1 -> NavItem(R.drawable.ic_reorder, stringResource(R.string.chain), stageNames.joinToString(" › "), shapes, sel(Dest.Chain)) { nav.open(Dest.Chain) }
-                2 -> NavItem(R.drawable.ic_collections, stringResource(R.string.libraries), libSummary, shapes, sel(Dest.Libraries)) { nav.open(Dest.Libraries) }
-                3 -> NavItem(R.drawable.ic_cloud_download, stringResource(R.string.community), CommunityFeature.summary(ctx), shapes,
-                    sel(Dest.Community)) { nav.open(Dest.Community) }
-                // HomeTint's icons as an icon pack app, for launchers that use icon packs (no root needed there).
-                4 -> NavItem(R.drawable.ic_grid_view, stringResource(R.string.icon_packs), packSummary, shapes, sel(Dest.IconPacks)) { nav.open(Dest.IconPacks) }
-                5 -> NavItem(R.drawable.ic_file_open, stringResource(R.string.themes), themesSummary, shapes, sel(Dest.Themes)) { nav.open(Dest.Themes) }
-                else -> NavItem(R.drawable.ic_sync, stringResource(R.string.system_themes), null, shapes, sel(Dest.SystemThemes)) { nav.open(Dest.SystemThemes) }
+        if (firstUse) group(guideTitle, 1, id = "first") { _, shapes ->
+            FirstUseItem(shapes, onAdd = { nav.open(Dest.AddLibrary) }, onBrowse = if (CommunityFeature.enabled) ({ nav.open(Dest.Community) }) else null) {
+                UiPrefs.setGuideLibraryDone(ctx)
             }
         }
-        group(moreHeader, 2) { i, shapes ->
-            if (i == 0) {
-                NavItem(R.drawable.ic_settings, stringResource(R.string.settings), Labels.colorMode(ctx, UiPrefs.colorMode), shapes, sel(Dest.Settings)) { nav.open(Dest.Settings) }
-            } else {
-                NavItem(R.drawable.ic_info, stringResource(R.string.about), BuildConfig.VERSION_NAME, shapes, sel(Dest.About)) { nav.open(Dest.About) }
+        pack?.let { p ->
+            group(packHeader, 1, id = "pack") { _, shapes ->
+                CurrentPackItem(p, shapes, applies = guide == null, onMissing = { nav.open(Dest.Missing) }, onOpen = { nav.open(Dest.IconPacks) })
             }
+        }
+        libraryNotices(notices, resources)
+        group(iconsHeader, 2) { i, shapes ->
+            if (i == 0) {
+                val label = stringResource(R.string.apps)
+                val content = @Composable { Text(label) }
+                val under = @Composable {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                        rulesSummary?.let { Text(it) }
+                        IconStrip(previews, familiar, dark, Spacing.Space500)
+                    }
+                }
+                val leading = @Composable { IconRes(R.drawable.ic_apps) }
+                val selected = sel(Dest.Apps)
+                val open = { nav.open(Dest.Apps) }
+                if (selected != null) SegmentedListItem(selected = selected, onClick = open, shapes = shapes, colors = segmentedColors(),
+                    verticalAlignment = listItemAlignment(), leadingContent = leading, supportingContent = under, content = content)
+                else SegmentedListItem(onClick = open, shapes = shapes, colors = segmentedColors(),
+                    verticalAlignment = listItemAlignment(), leadingContent = leading, supportingContent = under, content = content)
+            } else NavItem(R.drawable.ic_palette, stringResource(R.string.icon_effects), stageNames.joinToString(" › "), shapes, sel(Dest.Chain)) { nav.open(Dest.Chain) }
         }
     }
 }
+
+/** Once, before any library is here: what one is for, and the ways to one. */
+@Composable
+private fun FirstUseItem(shapes: ListItemShapes, onAdd: () -> Unit, onBrowse: (() -> Unit)?, onClose: () -> Unit) {
+    SegmentedListItem(
+        verticalAlignment = listItemAlignment(),
+        shapes = shapes,
+        colors = segmentedColors(),
+        leadingContent = { IconRes(R.drawable.ic_library_add) },
+        trailingContent = { TooltipIconButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose) },
+        // (Buttons under the text, as on the status card.)
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.guide_library_summary))
+                Spacer(Modifier.height(Spacing.Space100))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAdd) { Text(stringResource(R.string.add)) }
+                    if (onBrowse != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onBrowse) { Text(stringResource(R.string.browse_community)) }
+                }
+            }
+        },
+    ) { Text(stringResource(R.string.guide_library)) }
+}
+
+/** Tries once more what failed in the background. */
+private fun retry(app: Context, k: Failures.Kept) {
+    Thread({
+        when (k.job) {
+            Failures.Job.LIBRARY -> bestEffort { LibraryUpdates.check(app, fetch = true) }
+            Failures.Job.PACK, Failures.Job.PACKS -> bestEffort { IconPackExport.updateStale(app) }
+        }
+    }, "HomeTintRetry").start()
+}
+
+/** A phone where the module does its work in the system framework alone (HyperOS' own launcher isn't hooked). */
+private fun hyperOnly(ctx: Context): Boolean = HyperOsIcons.supported && Launchers.home(ctx) !in moe.shiomi.hometint.core.Keys.LAUNCHERS
 
 /**
  * Something wrong with the saved settings: [title] and [body], in the error colours when [bad] (else the warning ones,
@@ -593,7 +686,7 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
                         s.action?.let { a ->
                             if (a == busy) {
-                                val label = stringResource(R.string.backing_up)
+                                val label = stringResource(if (a == StatusAction.MOVE) R.string.backing_up else R.string.restarting)
                                 LoadingIndicator(Modifier.size(Spacing.Space600).semantics { contentDescription = label })
                             } else FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onAction(a) }) { Text(stringResource(a.label)) }
                         }
@@ -629,7 +722,26 @@ private fun status(ctx: Context): Status? {
             StatusAction.NOT_AGAIN,
         )
     }
+    if (hyperOnly(ctx)) return hyperStatus(ctx, s)
     return liveStatus(ctx, s).also { UiPrefs.setLastActive(ctx, if (it.tone == Tone.GOOD) it.body else null) }
+}
+
+/** HyperOS: what the module does there, icons in the system's theme, needs the system framework and a phone restart. */
+private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
+    val problem = when (HyperOsIcons.problem) {
+        HyperOsIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
+        HyperOsIcons.Problem.THEME -> R.string.system_icons_replaced
+        HyperOsIcons.Problem.FAILED -> R.string.system_icons_failed
+        HyperOsIcons.Problem.NO_SCOPE, null -> null
+    }
+    return when {
+        Store.config.systemIcons && !HyperOsIcons.scoped() ->
+            Status(Tone.WARN, R.string.system_icons, ctx.getString(R.string.system_icons_no_scope), StatusAction.SYSTEM_SCOPE)
+        Store.config.systemIcons && !HyperOsIcons.guardRunning() -> Status(Tone.WARN, R.string.status_restart_phone, null, StatusAction.RESTART_PHONE)
+        Store.config.systemIcons && problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem), null)
+        else -> Status(Tone.GOOD, R.string.status_active,
+            ctx.getString(R.string.value_detail, ctx.getString(R.string.status_framework, s.framework), "API ${s.api}"), null)
+    }
 }
 
 private fun liveStatus(ctx: Context, s: Xposed.Status): Status {

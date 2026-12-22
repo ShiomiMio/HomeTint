@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+// The app's top-level pages under a navigation bar, or beside a rail on wide windows.
+package moe.shiomi.hometint.app.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationItemIconPosition
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import moe.shiomi.hometint.R
+
+/** A top-level page. */
+enum class Tab(val label: Int, val icon: Int, val selectedIcon: Int) {
+    HOME(R.string.tab_home, R.drawable.ic_home, R.drawable.ic_home_fill),
+    LIBRARIES(R.string.tab_libraries, R.drawable.ic_collections, R.drawable.ic_collections_fill),
+    COMMUNITY(R.string.tab_community, R.drawable.ic_groups, R.drawable.ic_groups_fill),
+    MAKE(R.string.tab_make, R.drawable.ic_design_services, R.drawable.ic_design_services_fill),
+}
+
+/** The active destination tapped again: its page goes back to the top (m3 navigation bar › Behavior). */
+internal val LocalTabReselected = staticCompositionLocalOf<SharedFlow<Unit>?> { null }
+
+/** Runs [toTop] when the page's own tab is tapped again. */
+@Composable
+internal fun ReselectEffect(toTop: suspend () -> Unit) {
+    val taps = LocalTabReselected.current ?: return
+    LaunchedEffect(taps) { taps.collect { toTop() } }
+}
+
+/** m3 rail: from expanded windows on, in the list pane too (the bar's place below that). */
+private val RAIL_WIDTH = 840.dp
+
+/**
+ * [content] of the selected [tab] over the navigation bar; beside the rail in the list pane and in wide windows. Each
+ * tab keeps its state (scroll position, open menus) while another one shows.
+ */
+@Composable
+fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composable (Tab) -> Unit) {
+    val width = windowWidthDp()
+    val rail = LocalPane.current == Embedding.Pane.LIST || width >= RAIL_WIDTH
+    val reselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    val holder = rememberSaveableStateHolder()
+    fun tap(t: Tab) {
+        if (t == tab) reselected.tryEmit(Unit) else onTab(t)
+    }
+
+    @Composable
+    fun Pages(modifier: Modifier) {
+        // (Top-level pages have no place in relation to each other: they fade, in the scheme's own effects springs.)
+        val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val leave = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        AnimatedContent(tab, modifier, transitionSpec = { fadeIn(enter) togetherWith fadeOut(leave) }, label = "tab") { t ->
+            holder.SaveableStateProvider(t) {
+                CompositionLocalProvider(LocalTabReselected provides if (t == tab) reselected else null) { content(t) }
+            }
+        }
+    }
+
+    if (rail) {
+        Row(Modifier.fillMaxSize()) {
+            WideNavigationRail {
+                tabs.forEach { t ->
+                    WideNavigationRailItem(
+                        selected = t == tab,
+                        onClick = { tap(t) },
+                        icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
+                        label = { Text(stringResource(t.label)) },
+                        railExpanded = false,
+                    )
+                }
+            }
+            Pages(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)))
+        }
+    } else {
+        // (The page ends above the bar, which has taken the bottom inset: also the part of the keyboard behind it.)
+        var bar by remember { mutableIntStateOf(0) }
+        Column(Modifier.fillMaxSize()) {
+            Pages(Modifier.weight(1f).consumeWindowInsets(WindowInsets(bottom = bar)))
+            Box(Modifier.onSizeChanged { bar = it.height }) {
+                ShortNavigationBar {
+                    tabs.forEach { t ->
+                        ShortNavigationBarItem(
+                            selected = t == tab,
+                            onClick = { tap(t) },
+                            icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
+                            label = { Text(stringResource(t.label)) },
+                            // m3 navigation bar: icon and label side by side from medium windows on.
+                            iconPosition = if (width >= MEDIUM_WIDTH) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

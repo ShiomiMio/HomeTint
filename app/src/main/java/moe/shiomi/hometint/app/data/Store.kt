@@ -784,20 +784,23 @@ object Store {
         if (Xposed.service == null) pendingRefresh = true else publish(force = true)
     }
 
-    /** Re-arms a crash guard that switched the module off in the launcher. */
-    fun rearmGuard() = io.execute { rearmNow() }
+    /** Turns HomeTint back on after it paused itself; [done] (main thread) gets null, or why the framework refused. */
+    fun rearmGuard(done: (String?) -> Unit) = io.execute {
+        val problem = rearmNow()
+        android.os.Handler(android.os.Looper.getMainLooper()).post { done(problem) }
+    }
 
     @WorkerThread
-    private fun rearmNow() {
-        if (!Edition.MODULE) return
+    private fun rearmNow(): String? {
+        if (!Edition.MODULE) return null
         val s = Xposed.service
         pendingRearm = s == null
-        if (s == null) return
-        runCatching {
+        if (s == null) return null
+        return runCatching {
             val prefs = s.getRemotePreferences(Keys.GROUP)
             // (Always above the last one, also when the clock was set back: the launcher re-arms when it grows.)
             prefs.edit(commit = true) { putLong(Keys.GUARD_RESET, maxOf(prefs.getLong(Keys.GUARD_RESET, 0) + 1, System.currentTimeMillis())) }
-        }.onFailure { Log.w(TAG, "re-arm failed", it) }
+        }.onFailure { Log.w(TAG, "re-arm failed", it) }.exceptionOrNull()?.said()
     }
 
     private fun installedPackages(): Set<String> =
@@ -833,7 +836,7 @@ object Store {
             val libraryText = library.entries.joinToString("\n") { "${it.key}=${it.value}" }
             val chain = c.chainText()
             val digest = listOf(rulesText, libraryText, chain, c.scale, c.genMode.id, c.debug, c.scope.id, colorsText, files.sorted(), c.launcherPack,
-                live.text, c.fillShape).toString()
+                live.text, c.fillShape, c.launcherMenu).toString()
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val published = st.getString("digest", null) == digest && prefs.getLong(Keys.STAMP, 0) == st.getLong("stamp", -1)
@@ -857,6 +860,7 @@ object Store {
                 putString(Keys.ICON_PACK, c.launcherPack)
                 putString(Keys.LIVE, live.text)
                 putBoolean(Keys.FILL_SHAPE, c.fillShape)
+                putBoolean(Keys.LAUNCHER_MENU, c.launcherMenu)
                 putBoolean(Keys.DEBUG, c.debug)
                 putLong(Keys.STAMP, stamp)
                 putLong(Keys.REBUILD, rebuild)

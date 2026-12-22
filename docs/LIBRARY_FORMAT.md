@@ -509,7 +509,7 @@ part of a library becomes:
   (`hometint/library.zip`, stored, with `hometint/library.json`: the SHA-256 of the module's other files' names and
   CRC-32s), which the launchers don't read: converting the theme back gives the same library. A theme written over
   another one gives the library with that theme's icons for apps the library has none for. A module changed since
-  (by another tool) is read as a theme. With Settings › Conversion › Only what takes effect, neither icon packs nor
+  (by another tool) is read as a theme. With Settings › Make › Conversion › Only what takes effect, neither icon packs nor
   themes carry the library.
 - An icon pack names an app's icon by each of its entry points: those this phone has, and for other apps and other
   entry points the ones the entry points file (section 2.5) keeps. Entry points stay with packs only: a theme names

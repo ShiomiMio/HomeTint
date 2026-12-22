@@ -111,6 +111,11 @@ fun LazyListScope.group(
 ) {
     if (count == 0) return
     if (header != null) item(contentType = "header") { GroupHeader(header) } else item(contentType = "gap") { Spacer(Modifier.size(GROUP_GAP)) }
+    rows(count, key, id, row)
+}
+
+/** A [group]'s items without anything above them (under a header of their own). */
+fun LazyListScope.rows(count: Int, key: (Int) -> Any = { it }, id: String, row: @Composable (index: Int, shapes: ListItemShapes) -> Unit) {
     items(count, key = { "g:$id:${key(it)}" }) { i ->
         Box(Modifier.padding(bottom = if (i < count - 1) ListItemDefaults.SegmentedGap else 0.dp)) {
             row(i, ListItemDefaults.segmentedShapes(index = i, count = count))
@@ -188,6 +193,31 @@ fun IconRes(id: Int, modifier: Modifier = Modifier) = Icon(painterResource(id), 
 fun Modifier.switchRow(on: Boolean): Modifier = semantics(mergeDescendants = true) {
     role = Role.Switch
     toggleableState = androidx.compose.ui.state.ToggleableState(on)
+}
+
+/**
+ * A setting that is on or off: the whole row switches it. [summary]: what it does, in the error colour when it says what
+ * keeps it from working ([error]); [overline]: a word above the title ("Experimental").
+ */
+@Composable
+fun SettingItem(
+    icon: Int?, title: String, summary: String?, on: Boolean, shapes: ListItemShapes, error: Boolean = false, overline: String? = null,
+    enabled: Boolean = true, onChange: (Boolean) -> Unit,
+) {
+    SegmentedListItem(
+        verticalAlignment = listItemAlignment(),
+        onClick = { onChange(!on) },
+        enabled = enabled,
+        shapes = shapes,
+        colors = segmentedColors(),
+        modifier = Modifier.switchRow(on),
+        leadingContent = icon?.let { { IconRes(it) } },
+        overlineContent = overline?.let { { Text(it) } },
+        supportingContent = summary?.let {
+            { if (error) Text(it, color = MaterialTheme.colorScheme.error) else Text(it) }
+        },
+        trailingContent = { SettingSwitch(on) },
+    ) { Text(title) }
 }
 
 /**

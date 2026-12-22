@@ -77,7 +77,7 @@ object UiTasks {
 }
 
 /**
- * The password for the author's key while the system's file picker is open to save it (IconPacksActivity): outside
+ * The password for the author's key while the system's file picker is open to save it (ui/PackGroups.kt): outside
  * the page, so turning the phone meanwhile doesn't lose it. Taken once; the array is the caller's to wipe.
  */
 object PendingKeyExport {

@@ -57,10 +57,19 @@ object LauncherBridge {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }
 
+    /**
+     * Whether the launcher's touch-and-hold menu can take HomeTint's entry (Keys.LAUNCHER_MENU), as [query] last heard;
+     * null when it had no answer (Launcher3 from Android 16 lets no app ask).
+     */
+    @Volatile
+    var menu: Boolean? = null
+        private set
+
     @WorkerThread
     fun query(ctx: Context, plateSize: Int = 192): State? {
         val b = call(ctx, Keys.BRIDGE_STATUS, plateSize.toString()) ?: return null
         if (!b.containsKey(Keys.B_VERSION)) return null
+        menu = b.getBoolean(Keys.B_MENU)
         b.getByteArray(Keys.B_PLATE)?.let { LauncherShape.store(ctx, it, b.getFloat(Keys.B_GLYPH_SCALE, 1f)) }
         return State(
             version = b.getLong(Keys.B_VERSION),

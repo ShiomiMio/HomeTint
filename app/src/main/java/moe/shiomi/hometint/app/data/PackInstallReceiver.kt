@@ -27,6 +27,8 @@ class PackInstallReceiver : BroadcastReceiver() {
             return
         }
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        // An update made by itself that the system refused is said on the start page; one that went through ends that.
+        val byItself = IconPackExport.Task.byItself.remove(pkg)
         val done = goAsync()
         Thread({
             try {
@@ -38,6 +40,9 @@ class PackInstallReceiver : BroadcastReceiver() {
                 }
                 // (vivo's and ColorOS' launchers keep showing the version they read until the pack is chosen again, One UI's
                 // until its Theme Park theme is made again: the start page says so.)
+                if (status == PackageInstaller.STATUS_SUCCESS) Failures.solved(app, Failures.Job.PACK, pkg)
+                else if (byItself && status != PackageInstaller.STATUS_FAILURE_ABORTED) Failures.background(app, Failures.Job.PACK, pkg,
+                    IconPackExport.records(app).firstOrNull { it.pkg == pkg }?.name ?: pkg, message.ifEmpty { "status $status" })
                 if (update && moe.shiomi.hometint.app.Launchers.keepsOldPack(app, pkg)) moe.shiomi.hometint.app.UiPrefs.setRepick(app, pkg)
                 if (!saved && status == PackageInstaller.STATUS_SUCCESS) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {

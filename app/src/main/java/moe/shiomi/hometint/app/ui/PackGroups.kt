@@ -4,35 +4,30 @@
 
 package moe.shiomi.hometint.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,36 +47,24 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Launchers
+import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.IconPackExport
-import moe.shiomi.hometint.app.data.IconPackProject
-import moe.shiomi.hometint.app.data.PackKeys
-import moe.shiomi.hometint.app.data.PendingKeyExport
-import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.State
 import moe.shiomi.hometint.app.data.IconPackExport.Style
-import moe.shiomi.hometint.app.data.LibraryRef
+import moe.shiomi.hometint.app.data.IconPackProject
+import moe.shiomi.hometint.app.data.PackKeys
+import moe.shiomi.hometint.app.data.PendingKeyExport
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.bestEffort
-
-/**
- * Icon packs made from HomeTint's icons (app/data/IconPackExport.kt, IconPackBuild.kt): each one an app of its own that launchers using
- * icon packs apply, without root. Made and installed from here, updated when the icons have changed since, opened
- * (its own screen hides its launcher entry), removed.
- */
-class IconPacksActivity : ComposeActivity() {
-    override val dest get() = Dest.IconPacks
-
-    @Composable
-    override fun Content() = IconPacksScreen(ActivityNav(this))
-}
 
 /**
  * One row: a pack this phone made (with its record), or one installed without a record here. [libraryGone]: a pack of
@@ -91,8 +73,13 @@ class IconPacksActivity : ComposeActivity() {
 private class PackRow(val pkg: String, val record: Record?, val installed: IconPackExport.Installed?, val changed: Boolean,
                       val libraryGone: Boolean = false)
 
+/**
+ * The icon packs made here (app/data/IconPackExport.kt, IconPackBuild.kt), as groups of the Make page: each an app of its
+ * own that launchers using icon packs apply, without root. Made and installed from here, updated when the icons have
+ * changed since, opened, removed; and the key they are signed with. [held]: the page's messages, [page] its failures.
+ */
 @Composable
-internal fun IconPacksScreen(nav: Nav) {
+internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.() -> Unit> {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     val resumed = LocalResumeCount.current
@@ -122,72 +109,37 @@ internal fun IconPacksScreen(nav: Nav) {
                 IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it), false) }
         }
     }
-    // The system's confirmation of a first install, started here when the page is in front: an app in the background
-    // may not start it (the system drops it without a word), so it waits for the page's next resume.
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(resumed, states.values.toList()) {
-        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
-        states.entries.filter { it.value is State.Confirm }.map { it.key to it.value as State.Confirm }.forEach { (pkg, s) ->
-            states[pkg] = State.Installing
-            runCatching { ctx.startActivity(s.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { states[pkg] = State.Failed(it.message ?: it.toString(), false) }
-        }
-    }
-    // A new pack whose install an earlier run of HomeTint left unfinished (killed in the background before the system's
-    // confirmation was shown): made and installed again, now that the page is in front.
-    LaunchedEffect(resumed) {
-        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
-        val orphans = withContext(Dispatchers.IO) { runCatching { IconPackExport.Task.orphans(ctx) }.getOrDefault(emptyList()) }
-        orphans.filter { states[it.pkg] == null && it.pkg !in IconPackExport.Task.drafts && IconPackExport.Task.running != it.pkg }
-            .forEach { IconPackExport.Task.export(ctx, it) }
-    }
-    val newText = stringResource(R.string.new_icon_pack)
+    val packsHeader = stringResource(R.string.icon_packs)
     val keyHeader = stringResource(R.string.pack_key)
-    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
-    // A new pack that couldn't be made or installed: it has no row to say so, so the page says it.
-    val failed = IconPackExport.Task.failed
-    LaunchedEffect(failed) {
-        val f = failed ?: return@LaunchedEffect
-        // (Shown in the page's scope: clearing [failed] ends this effect.)
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            // (Samsung's Auto Blocker stops it without a word of its own: the page says where to turn it off.)
-            val text = if (f.installer && moe.shiomi.hometint.app.Launchers.samsungAutoBlocker(ctx)) resources.getString(R.string.pack_auto_blocker)
-                else resources.getString(R.string.pack_failed, f.why)
-            snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Indefinite)
-        }
-        IconPackExport.Task.failed = null
-    }
     // Sharing or saving a pack's APK: first a word about applied libraries whose licence may not allow passing it on (the
     // author decides). Third: true when it is to be saved.
     var licenceWarning by remember { mutableStateOf<Triple<String, List<String>, Boolean>?>(null) }
     // Uninstalling the pack ColorOS' icon style is set to (its package and name): change the style first?
     var uninstallChosen by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun failed(tag: String, text: Int, e: Throwable?) = Failures.show(Failures.Failure(page, tag, { it.getString(text) }, e?.said()))
     fun shareNow(pkg: String) = scope.launch {
-        val uri = withContext(Dispatchers.IO) { runCatching { IconPackExport.shareFile(ctx, pkg) }.getOrNull() }
-        if (uri == null) {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(resources.getString(R.string.export_failed), withDismissAction = true, duration = SnackbarDuration.Long)
+        val uri = withContext(Dispatchers.IO) { runCatching { IconPackExport.shareFile(ctx, pkg) } }.getOrElse {
+            failed("share", R.string.export_failed, it)
             return@launch
         }
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
             .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        bestEffort { ctx.startActivity(android.content.Intent.createChooser(send, null)) }
+        openOrSay(ctx, page, android.content.Intent.createChooser(send, null))
     }
     fun verify(pkg: String) = scope.launch {
         val v = withContext(Dispatchers.IO) {
             runCatching { moe.shiomi.hometint.app.data.PackGuard.verifyInstalled(ctx, pkg) }
                 .getOrElse { moe.shiomi.hometint.app.data.PackGuard.Verdict.Bad(it.message ?: it.toString()) }
         }
-        val text = when (v) {
-            moe.shiomi.hometint.app.data.PackGuard.Verdict.Clean -> resources.getString(R.string.pack_verified)
-            moe.shiomi.hometint.app.data.PackGuard.Verdict.OtherTemplate -> resources.getString(R.string.pack_verify_template)
-            is moe.shiomi.hometint.app.data.PackGuard.Verdict.Bad -> resources.getString(R.string.pack_verify_bad, v.why)
+        when (v) {
+            moe.shiomi.hometint.app.data.PackGuard.Verdict.Clean -> UiTasks.say(held, UiTasks.Message({ it.getString(R.string.pack_verified) }, dismissible = true))
+            moe.shiomi.hometint.app.data.PackGuard.Verdict.OtherTemplate ->
+                UiTasks.say(held, UiTasks.Message({ it.getString(R.string.pack_verify_template) }, dismissible = true))
+            is moe.shiomi.hometint.app.data.PackGuard.Verdict.Bad ->
+                Failures.show(Failures.Failure(page, "verify", { it.getString(R.string.pack_verify_bad, v.why) }))
         }
-        snackbar.currentSnackbarData?.dismiss()
-        snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
     }
     fun share(pkg: String) = scope.launch {
         val record = rows?.firstOrNull { it.pkg == pkg }?.record
@@ -241,9 +193,6 @@ internal fun IconPacksScreen(nav: Nav) {
     var keyDialog by rememberSaveable { mutableStateOf<String?>(null) }
     // (The file picked to import, kept while its password is asked: also across a rotation.)
     var importUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
-    // Messages about the key: held outside the page (UiTasks), so a rotation keeps them and their Undo.
-    val held = heldKey("icon_packs")
-    HeldMessages(held, snackbar)
     val app = ctx.applicationContext
     fun say(text: Int, before: ByteArray?, undo: Boolean) = UiTasks.say(held, UiTasks.Message(
         text = { it.getString(text) },
@@ -256,13 +205,13 @@ internal fun IconPacksScreen(nav: Nav) {
     LaunchedEffect(savedApk) {
         val ok = savedApk ?: return@LaunchedEffect
         IconPackExport.Task.saved = null
-        say(if (ok) R.string.pack_apk_saved else R.string.export_failed, null, false)
+        if (ok) say(R.string.pack_apk_saved, null, false) else failed("save", R.string.export_failed, null)
     }
     val finished = IconPackProject.finished.value
     LaunchedEffect(finished) {
         val ok = finished ?: return@LaunchedEffect
         IconPackProject.finished.value = null
-        say(if (ok) R.string.pack_project_exported else R.string.export_failed, null, false)
+        if (ok) say(R.string.pack_project_exported, null, false) else failed("project", R.string.export_failed, null)
     }
     val pickKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -290,7 +239,7 @@ internal fun IconPacksScreen(nav: Nav) {
                 if (!written) bestEffort { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
                 written
             }
-            say(if (ok) R.string.pack_key_exported else R.string.export_failed, null, false)
+            if (ok) say(R.string.pack_key_exported, null, false) else failed("key", R.string.export_failed, null)
         }
     }
     when (keyDialog) {
@@ -298,8 +247,9 @@ internal fun IconPacksScreen(nav: Nav) {
             keyDialog = null
             UiTasks.scope.launch {
                 val before = withContext(Dispatchers.IO) { PackKeys.stored(app) }
-                val ok = withContext(Dispatchers.IO) { runCatching { PackKeys.generate(app, name) }.isSuccess }
-                say(if (ok) R.string.pack_key_generated else R.string.export_failed, before, ok && before != null)
+                withContext(Dispatchers.IO) { runCatching { PackKeys.generate(app, name) } }
+                    .onSuccess { say(R.string.pack_key_generated, before, before != null) }
+                    .onFailure { failed("key", R.string.export_failed, it) }
             }
         }
         "import" -> PasswordDialog(stringResource(R.string.pack_key_import), twice = false, onDismiss = { keyDialog = null; importUri = null }) { password ->
@@ -308,29 +258,28 @@ internal fun IconPacksScreen(nav: Nav) {
             importUri = null
             if (uri == null) {
                 password.fill('\u0000')
-                say(R.string.pack_key_import_failed, null, false)
+                failed("key", R.string.pack_key_import_failed, null)
                 return@PasswordDialog
             }
             UiTasks.scope.launch {
                 val before = withContext(Dispatchers.IO) { PackKeys.stored(app) }
                 val got = withContext(Dispatchers.IO) {
                     try {
-                        runCatching { app.contentResolver.openInputStream(uri)?.use { PackKeys.import(app, it, password) } }.getOrNull()
+                        runCatching { app.contentResolver.openInputStream(uri)?.use { PackKeys.import(app, it, password) } ?: error("no key") }
                     } finally {
                         password.fill('\u0000')
                     }
                 }
-                if (got == null) say(R.string.pack_key_import_failed, null, false)
-                else say(R.string.pack_key_imported, before, true)
+                got.onSuccess { say(R.string.pack_key_imported, before, true) }.onFailure { failed("key", R.string.pack_key_import_failed, it) }
             }
         }
         "export" -> PasswordDialog(stringResource(R.string.pack_key_export), twice = true, onDismiss = { keyDialog = null }) { password ->
             keyDialog = null
             PendingKeyExport.put(password)
             // (No picker to open: nothing would ask for the password again.)
-            if (runCatching { saveKey.launch("hometint-key.p12") }.isFailure) {
+            runCatching { saveKey.launch("hometint-key.p12") }.onFailure {
                 PendingKeyExport.take()?.fill('\u0000')
-                say(R.string.export_failed, null, false)
+                failed("key", R.string.page_open_failed, it)
             }
         }
     }
@@ -342,7 +291,7 @@ internal fun IconPacksScreen(nav: Nav) {
             confirmButton = {
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                     uninstallChosen = null
-                    moe.shiomi.hometint.app.Launchers.packChooser(ctx, moe.shiomi.hometint.core.Keys.LAUNCHER)?.let { val _ = runCatching { ctx.startActivity(it) } }
+                    moe.shiomi.hometint.app.Launchers.packChooser(ctx, moe.shiomi.hometint.core.Keys.LAUNCHER)?.let { openOrSay(ctx, page, it) }
                 }) { Text(stringResource(R.string.pack_change_style)) }
             },
             dismissButton = {
@@ -376,57 +325,44 @@ internal fun IconPacksScreen(nav: Nav) {
     // (Asked again on each return: Theme Park may have been installed, vivo's launcher updated.)
     val unsupported = remember(resumed, home) { home?.let { !Launchers.readsPacks(ctx, it) } ?: false }
 
-    Page(
-        title = stringResource(R.string.icon_packs),
-        onBack = nav.back,
-        snackbar = snackbar,
-        fabSpace = true,
-        fab = {
-            if (running == null) SmallExtendedFloatingActionButton(
-                text = { Text(newText) },
-                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = newText) },
-                onClick = { PackEditActivity.open(ctx) },
-            )
-        },
-    ) {
+    val packs: LazyListScope.() -> Unit = {
         val list = rows.orEmpty()
         // The records of the packs made here can't be read (IconPackExport): none is listed, and making, updating or
         // removing one fails until they can; said instead of "no packs yet", or above the packs installed.
         val unreadable = IconPackExport.recordsUnreadable
+        item(contentType = "header", key = "h:packs") { GroupHeader(packsHeader) }
         if (rows != null && list.isEmpty()) {
-            item(contentType = "empty") {
-                if (unreadable) EmptyState(stringResource(R.string.packs_records_unreadable), R.drawable.ic_error, error = true,
-                    modifier = Modifier.fillParentMaxHeight())
+            item(contentType = "empty", key = "packs:empty") {
+                if (unreadable) EmptyState(stringResource(R.string.packs_records_unreadable), R.drawable.ic_error, error = true)
                 else EmptyState(
                     stringResource(R.string.packs_empty), R.drawable.ic_grid_view,
                     supporting = if (!unsupported) null else stringResource(
                         if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported,
                     ),
-                    modifier = Modifier.fillParentMaxHeight(),
                 )
             }
         }
         if (unreadable && list.isNotEmpty()) {
-            item(contentType = "notice", key = "records") {
+            item(contentType = "notice", key = "packs:records") {
                 Text(
                     stringResource(R.string.packs_records_unreadable),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(bottom = Spacing.Space200),
+                    modifier = Modifier.padding(start = Spacing.Space200, end = Spacing.Space200, bottom = Spacing.Space200),
                 )
             }
         }
         if (unsupported && list.isNotEmpty()) {
-            item(contentType = "notice", key = "unsupported") {
+            item(contentType = "notice", key = "packs:unsupported") {
                 Text(
                     stringResource(if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = Spacing.Space200),
+                    modifier = Modifier.padding(start = Spacing.Space200, end = Spacing.Space200, bottom = Spacing.Space200),
                 )
             }
         }
-        group(null, list.size, key = { list[it].pkg }, id = "packs") { i, shapes ->
+        rows(list.size, key = { list[it].pkg }, id = "packs") { i, shapes ->
             val row = list[i]
             val r = row.record
             val inst = row.installed
@@ -440,6 +376,10 @@ internal fun IconPacksScreen(nav: Nav) {
                     shapes = shapes,
                     colors = segmentedColors(),
                     verticalAlignment = listItemAlignment(),
+                    // (Being made: given up here, the version installed stays.)
+                    trailingContent = if (state == State.Building && running == row.pkg) ({
+                        TooltipIconButton(R.drawable.ic_close, stringResource(android.R.string.cancel)) { IconPackExport.Task.cancel() }
+                    }) else null,
                     leadingContent = {
                         val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
                         if (inst != null) PreviewImage("pack-app:${row.pkg}:${inst.versionCode}", Spacing.Space700) {
@@ -447,10 +387,17 @@ internal fun IconPacksScreen(nav: Nav) {
                         } else IconRes(R.drawable.ic_grid_view)
                     },
                     supportingContent = {
+                        if (exporting == row.pkg) {
+                            MakingProgress(exported, IconPackProject.total.intValue, stringResource(R.string.pack_project_exporting))
+                            return@SegmentedListItem
+                        }
+                        if (state == State.Building && running == row.pkg) {
+                            MakingProgress(IconPackExport.Task.progress, IconPackExport.Task.total, stringResource(R.string.creating))
+                            return@SegmentedListItem
+                        }
                         val parts = buildList {
-                            if (exporting == row.pkg) add(if (exported > 0) pluralStringResource(R.plurals.icon_count, exported, exported) else stringResource(R.string.pack_project_exporting))
-                            else when (state) {
-                                State.Building -> add(if (running == row.pkg && IconPackExport.Task.progress > 0) pluralStringResource(R.plurals.icon_count, IconPackExport.Task.progress, IconPackExport.Task.progress) else stringResource(R.string.creating))
+                            when (state) {
+                                State.Building -> add(stringResource(R.string.creating))
                                 State.Installing, is State.Confirm -> add(stringResource(R.string.pack_installing))
                                 is State.Failed -> add(when {
                                     state.conflict -> stringResource(R.string.pack_conflict)
@@ -534,7 +481,9 @@ internal fun IconPacksScreen(nav: Nav) {
             }
         }
 
-        // What new packs are signed with, and the author's key's menu.
+    }
+    // What new packs are signed with, and the author's key's menu.
+    val key: LazyListScope.() -> Unit = {
         group(keyHeader, 1, id = "key") { _, shapes ->
             Box {
                 SegmentedListItem(
@@ -579,6 +528,7 @@ internal fun IconPacksScreen(nav: Nav) {
             }
         }
     }
+    return listOf(packs, key)
 }
 
 /** The name written into a new key's certificate (the author's name, as packs show it). */
@@ -635,4 +585,132 @@ private fun PasswordDialog(title: String, twice: Boolean, onDismiss: () -> Unit,
         },
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
+}
+
+/** How far making something is (m3 progress indicators: wavy, with a share once the total is known). */
+@Composable
+internal fun MakingProgress(done: Int, total: Int, text: String) {
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space100)) {
+        Text(if (total > 0) stringResource(R.string.progress_count, done, total) else text)
+        val whole = Modifier.fillMaxWidth()
+        if (total > 0) LinearWavyProgressIndicator(progress = { (done.toFloat() / total).coerceIn(0f, 1f) }, modifier = whole)
+        else LinearWavyProgressIndicator(modifier = whole)
+    }
+}
+
+/**
+ * What the installs of packs need from the page in front, whichever shows (the start page, the Make page): the system's
+ * confirmations started, installs left unfinished taken up again, and what became of a pack without a row said on [page].
+ */
+@Composable
+internal fun PackInstalls(page: String) {
+    val ctx = LocalContext.current
+    val resumed = LocalResumeCount.current
+    val states = IconPackExport.Task.states
+    // The system's confirmation of a first install, started here when the page is in front: an app in the background
+    // may not start it (the system drops it without a word), so it waits for the page's next resume.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(resumed, states.values.toList()) {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
+        states.entries.filter { it.value is State.Confirm }.map { it.key to it.value as State.Confirm }.forEach { (pkg, s) ->
+            states[pkg] = State.Installing
+            runCatching { ctx.startActivity(s.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { states[pkg] = State.Failed(it.message ?: it.toString(), false) }
+        }
+    }
+    // A new pack whose install an earlier run of HomeTint left unfinished (killed in the background before the system's
+    // confirmation was shown): made and installed again, now that the page is in front.
+    LaunchedEffect(resumed) {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
+        val orphans = withContext(Dispatchers.IO) { runCatching { IconPackExport.Task.orphans(ctx) }.getOrDefault(emptyList()) }
+        orphans.filter { states[it.pkg] == null && it.pkg !in IconPackExport.Task.drafts && IconPackExport.Task.running != it.pkg }
+            .forEach { IconPackExport.Task.export(ctx, it) }
+    }
+    // A new pack that couldn't be made or installed: it has no row to say so, so the page says it.
+    val failed = IconPackExport.Task.failed
+    LaunchedEffect(failed) {
+        val f = failed ?: return@LaunchedEffect
+        IconPackExport.Task.failed = null
+        // (Samsung's Auto Blocker stops it without a word of its own: the page says where to turn it off.)
+        val blocked = f.installer && Launchers.samsungAutoBlocker(ctx)
+        Failures.show(Failures.Failure(page, "pack", {
+            if (blocked) it.getString(R.string.pack_auto_blocker) else it.getString(R.string.pack_failed, f.why.lineSequence().first())
+        }, f.why))
+    }
+}
+
+/** The icon pack the home screen's icons are in (the no-root edition): the newest one made here that is installed. */
+internal class CurrentPack(val record: Record, val icon: Long, val changed: Boolean, val inUse: Boolean, val launcher: Launchers.PackLauncher?)
+
+/** See [CurrentPack]; read again when a pack or the icons change, and on each return ([resumed]). */
+@Composable
+internal fun rememberCurrentPack(resumed: Int): CurrentPack? {
+    val ctx = LocalContext.current
+    val tick = Store.tick.intValue
+    val made = IconPackExport.recordsTick.intValue
+    val running = IconPackExport.Task.running
+    val pack by produceState<CurrentPack?>(null, tick, made, running, resumed) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val (r, inst) = IconPackExport.records(ctx).sortedByDescending { it.at }
+                    .firstNotNullOfOrNull { r -> IconPackExport.installed(ctx, r.pkg)?.let { r to it } } ?: return@runCatching null
+                val gone = r.library != null && Store.config.libraries.none { it.id == r.library }
+                CurrentPack(r, inst.versionCode, inst.ours && !gone && IconPackExport.stamp(ctx, r.style, r.library, r.shape) != r.stamp,
+                    Launchers.chosenOnColorOs(ctx, r.pkg), Launchers.forPacks(ctx).firstOrNull())
+            }.getOrNull()
+        }
+    }
+    return pack
+}
+
+/** [applies]: the way to choosing it in the launcher is offered (no guide on the page does). */
+@Composable
+internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Boolean, onMissing: () -> Unit, onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    val r = p.record
+    val state = IconPackExport.Task.states[r.pkg]
+    val making = state == State.Building && IconPackExport.Task.running == r.pkg
+    val busy = making || state == State.Building || state == State.Installing || state is State.Confirm
+    val launcher = p.launcher?.takeIf { applies && !p.inUse }
+    SegmentedListItem(
+        onClick = onOpen,
+        shapes = shapes,
+        colors = segmentedColors(),
+        verticalAlignment = listItemAlignment(),
+        leadingContent = {
+            val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
+            PreviewImage("pack-app:${r.pkg}:${p.icon}", Spacing.Space700) {
+                runCatching { ctx.packageManager.getApplicationIcon(r.pkg).toBitmap(px, px) }.getOrNull()
+            }
+        },
+        trailingContent = if (making) ({
+            TooltipIconButton(R.drawable.ic_close, stringResource(android.R.string.cancel)) { IconPackExport.Task.cancel() }
+        }) else null,
+        supportingContent = {
+            if (making) {
+                MakingProgress(IconPackExport.Task.progress, IconPackExport.Task.total, stringResource(R.string.creating))
+                return@SegmentedListItem
+            }
+            Column {
+                val facts = lines(
+                    if (busy) stringResource(R.string.pack_installing) else null,
+                    if (p.inUse) stringResource(R.string.in_use) else null,
+                    if (p.changed && !busy) stringResource(R.string.pack_changed) else null,
+                )
+                if (facts.isNotEmpty()) Text(facts)
+                // (Buttons under the text, as on the status card.)
+                FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space100)) {
+                    if (p.changed && !busy) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
+                        IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
+                    }) { Text(stringResource(R.string.update)) }
+                    if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open) }) {
+                        Text(stringResource(R.string.guide_apply, launcher.label))
+                    }
+                    if (r.missing > 0 && r.style == Style.MONET && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
+                        Text(pluralStringResource(R.plurals.pack_missing_apps, r.missing, r.missing))
+                    }
+                }
+            }
+        },
+    ) { Text(r.name) }
 }

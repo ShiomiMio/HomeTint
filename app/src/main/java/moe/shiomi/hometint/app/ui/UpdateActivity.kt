@@ -95,7 +95,7 @@ internal fun UpdateScreen(nav: Nav, done: () -> Unit) {
         fab = {
             if (progress == null) SmallExtendedFloatingActionButton(
                 text = { Text(updateText) },
-                icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
+                icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = updateText) },
                 onClick = { AppUpdates.start(ctx, release) },
             )
         },

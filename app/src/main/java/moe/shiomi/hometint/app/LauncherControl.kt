@@ -16,6 +16,11 @@ object LauncherControl {
 
     private const val MODULE_WAIT_MS = 3000L
 
+    /** Why the last [restart] failed, in the system's words; null after one that went. */
+    @Volatile
+    var problem: String? = null
+        private set
+
     /**
      * Through the module in the launcher, no root needed (it exits, the system relaunches the launcher): asked
      * directly over the status bridge, which also reaches a launcher still running an older HomeTint (LSPosed holds
@@ -25,6 +30,14 @@ object LauncherControl {
      */
     @WorkerThread
     fun restart(ctx: Context): Result {
+        problem = null
+        return attempt(ctx).also { if (it != Result.FAILED) problem = null else if (problem == null) problem = KEPT_RUNNING }
+    }
+
+    private const val KEPT_RUNNING = "the launcher kept running"
+
+    @WorkerThread
+    private fun attempt(ctx: Context): Result {
         // (The launcher is restarted through the module or root: neither is in the no-root edition.)
         if (!Edition.MODULE) return Result.FAILED
         val s = Xposed.service
@@ -62,7 +75,8 @@ object LauncherControl {
             15_000,
         )
         if (r.output?.lineSequence()?.any { it.trim() == "restarted" } == true) return Result.VIA_ROOT
-        Log.w("HomeTint", "root restart failed: ${r.problem ?: "the launcher kept running"}")
+        problem = "su: " + (r.problem ?: KEPT_RUNNING)
+        Log.w("HomeTint", "root restart failed: $problem")
         return Result.FAILED
     }
 

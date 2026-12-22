@@ -53,7 +53,7 @@ internal fun iconGridCells(): Pair<Int, Dp> {
  * often named after its package), else its own name.
  */
 @Composable
-private fun iconLabel(icon: DiffIcon): String {
+internal fun iconLabel(icon: DiffIcon): String {
     val ctx = LocalContext.current
     val pkg = icon.target?.substringBefore('/')
     return androidx.compose.runtime.remember(pkg, icon.name) {
@@ -65,7 +65,7 @@ private fun iconLabel(icon: DiffIcon): String {
 
 /** One icon of a comparison at [size]: a Monet icon drawn in the theme's colours, a colour icon as it is. */
 @Composable
-private fun DiffImage(icon: DiffIcon, size: Dp, description: String? = iconLabel(icon)) {
+internal fun DiffImage(icon: DiffIcon, size: Dp, description: String? = iconLabel(icon)) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val px = with(LocalDensity.current) { size.roundToPx() }

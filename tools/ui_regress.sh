@@ -14,7 +14,7 @@ S=${2:-emulator-5558}
 PKG=moe.shiomi.hometint
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/build/ui-regress/$RUN"
-PAGES="MainActivity AppsActivity ChainActivity LibraryActivity IconPacksActivity SettingsActivity AboutActivity"
+PAGES="MainActivity MainActivity:LIBRARIES MainActivity:MAKE AppsActivity ChainActivity AddLibraryActivity SettingsActivity AboutActivity"
 export MSYS_NO_PATHCONV=1
 
 case "$(adb -s "$S" shell getprop ro.build.type | tr -d '\r')" in
@@ -30,7 +30,12 @@ for mode in no yes; do
   adb -s "$S" shell cmd uimode night "$mode" >/dev/null
   for p in $PAGES; do
     adb -s "$S" shell am force-stop "$PKG"
-    adb -s "$S" shell am start -W -n "$PKG/.app.ui.$p" >/dev/null
+    # (Page:TAB: a tab of the start page, opened by its name.)
+    page=${p%%:*}
+    tab=""
+    [ "$page" = "$p" ] || tab="--es moe.shiomi.hometint.extra.OPEN ${p#*:}"
+    adb -s "$S" shell am start -W -n "$PKG/.app.ui.$page" $tab >/dev/null
+    p=$(echo "$p" | tr ':' '-')
     # (Lists, previews and the status card settle in a few seconds.)
     sleep 4
     adb -s "$S" exec-out screencap > "$OUT/$p-$mode.raw"

@@ -32,7 +32,7 @@ object CommunityFeature {
         if (enabled) content() else LaunchedEffect(Unit) { activity.finish() }
     }
 
-    fun browse(ctx: Context) = ctx.startActivity(Intent(ctx, CommunityActivity::class.java))
+    fun browse(ctx: Context) = ctx.startActivity(moe.shiomi.hometint.app.ui.MainActivity.tab(ctx, moe.shiomi.hometint.app.ui.Tab.COMMUNITY))
 
     /** The community page, signing in at once (asked first the first time: its privacy policy). */
     fun signIn(ctx: Context) = ctx.startActivity(Intent(ctx, CommunityActivity::class.java).putExtra(CommunityActivity.EXTRA_SIGN_IN, true))

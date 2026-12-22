@@ -25,8 +25,10 @@ class PackRefreshJob : JobService() {
                 IconPackExport.refreshInBackground(applicationContext)
                 // (HyperOS: the theme's icons, for apps installed since and the day's calendar icons.)
                 HyperOsIcons.syncNow(applicationContext)
+                Failures.solved(applicationContext, Failures.Job.PACKS, "")
             } catch (t: Throwable) {
                 Log.w("HomeTint", "icon pack refresh failed", t)
+                Failures.background(applicationContext, Failures.Job.PACKS, "", "", t.said())
             } finally {
                 jobFinished(params, false)
             }

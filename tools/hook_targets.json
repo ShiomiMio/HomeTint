@@ -618,6 +618,99 @@
       "what": "AdaptiveIconDrawable.getMonochrome() (Launcher3Hooks, API 33+)"
     },
     {
+      "id": "SystemShortcut.Factory.getShortcut", "launchers": ["coloros", "pixel"], "kind": "call", "note": "without any of the LauncherMenu targets the touch-and-hold menu has no HomeTint entry, and the app does not offer it", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut$Factory", "name": "getShortcut", "params": ["android.content.Context", "com.android.launcher3.model.data.ItemInfo", "android.view.View"]},
+        {"class": "com.android.launcher3.popup.SystemShortcut$Factory", "name": "getShortcut", "params": ["com.android.launcher3.views.ActivityContext", "com.android.launcher3.model.data.ItemInfo", "android.view.View"]}
+      ]
+    },
+    {
+      "id": "SystemShortcut.AppInfo()", "launchers": ["coloros", "pixel"], "kind": "constructor", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut$AppInfo", "params": ["android.content.Context", "com.android.launcher3.model.data.ItemInfo", "android.view.View"]},
+        {"class": "com.android.launcher3.popup.SystemShortcut$AppInfo", "params": ["com.android.launcher3.views.ActivityContext", "com.android.launcher3.model.data.ItemInfo", "android.view.View"]}
+      ]
+    },
+    {
+      "id": "SystemShortcut.AppInfo.onClick", "launchers": ["coloros", "pixel"], "kind": "hook", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut$AppInfo", "name": "onClick", "params": ["android.view.View"]}
+      ]
+    },
+    {
+      "id": "SystemShortcut.setIconAndLabelFor", "launchers": ["coloros", "pixel"], "kind": "hook", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "setIconAndLabelFor", "params": ["android.view.View", "android.widget.TextView"]},
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "setIconAndLabelFor", "params": ["android.widget.TextView", "android.view.View"]}
+      ]
+    },
+    {
+      "id": "SystemShortcut.setIconAndContentDescriptionFor", "launchers": ["pixel"], "kind": "hook", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "setIconAndContentDescriptionFor", "params": ["android.widget.ImageView"]}
+      ]
+    },
+    {
+      "id": "SystemShortcut.dismissTaskMenuView", "launchers": ["coloros", "pixel"], "kind": "call", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "dismissTaskMenuView", "params": []},
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "dismissTaskMenuView", "params": ["android.content.Context"]}
+      ]
+    },
+    {
+      "id": "getSupportedShortcuts", "launchers": ["coloros", "pixel"], "kind": "hook", "note": "the most derived one of the launcher activity; getIconAndLabelForPopupListWindow (ColorOS) is looked up by name, as its builder is obfuscated", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher.Launcher", "name": "getSupportedShortcuts", "params": []},
+        {"class": "com.android.launcher.Launcher", "name": "getSupportedShortcuts", "params": ["com.android.launcher3.model.data.ItemInfo"]},
+        {"class": "com.android.launcher3.uioverrides.QuickstepLauncher", "name": "getSupportedShortcuts", "params": []},
+        {"class": "com.android.launcher3.uioverrides.QuickstepLauncher", "name": "getSupportedShortcuts", "params": ["com.android.launcher3.model.data.ItemInfo"]},
+        {"class": "com.android.launcher3.Launcher", "name": "getSupportedShortcuts", "params": []},
+        {"class": "com.android.launcher3.Launcher", "name": "getSupportedShortcuts", "params": ["com.android.launcher3.model.data.ItemInfo"]}
+      ]
+    },
+    {
+      "id": "ItemInfo.getTargetComponent", "launchers": ["coloros", "pixel"], "kind": "call", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.model.data.ItemInfo", "name": "getTargetComponent", "params": []}
+      ]
+    },
+    {
+      "id": "ItemInfo.itemType", "launchers": ["coloros", "pixel"], "kind": "field", "type": "int", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.model.data.ItemInfo", "name": "itemType"}
+      ]
+    },
+    {
+      "id": "ItemInfo.user", "launchers": ["coloros", "pixel"], "kind": "field", "type": "android.os.UserHandle", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.model.data.ItemInfo", "name": "user"}
+      ]
+    },
+    {
+      "id": "SystemShortcut.mTarget", "launchers": ["coloros", "pixel"], "kind": "field", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "mTarget"}
+      ]
+    },
+    {
+      "id": "SystemShortcut.mItemInfo", "launchers": ["coloros", "pixel"], "kind": "field", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "mItemInfo"}
+      ]
+    },
+    {
+      "id": "SystemShortcut.mLabelResId", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "mLabelResId"}
+      ]
+    },
+    {
+      "id": "SystemShortcut.mIconResId", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "LauncherMenu",
+      "candidates": [
+        {"class": "com.android.launcher3.popup.SystemShortcut", "name": "mIconResId"}
+      ]
+    },
+    {
       "id": "ContentProvider$Transport.call", "launchers": ["coloros", "pixel"], "framework": true, "kind": "hook",
       "what": "ContentProvider$Transport.call (Bridge)"
     },
