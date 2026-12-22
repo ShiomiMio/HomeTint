@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- HyperOS (LSPosed edition, root; experimental): Settings, the share sheet and every other app now show HomeTint's icons
+  for apps that have an adaptive icon of their own (they kept their own). The icons no longer go away half an hour after
+  a start, where the system's check could not read HomeTint's record. Resetting the theme is taken as choosing another
+  one, the icons keep their shape after a font or wallpaper is applied, and an icon's layers in the applied theme no
+  longer cover HomeTint's picture. Not yet tested on a Xiaomi phone.
+- Use colour icons in system screens (ColorOS / OxygenOS): icons the system downloads in the place of HomeTint's are
+  noticed: HomeTint's are written again, and turning the switch off keeps the newer system icons. The Night shadow icon
+  style shows HomeTint's icons too, and Settings says when the icon style in use can't show them.
+- One UI Home and vivo's launcher (LSPosed edition): the start page's module state, restarting the launcher and the
+  exported log work with them; before, they looked for the ColorOS launcher.
+- Samsung's Auto Blocker: when it stops an icon pack or an update of HomeTint, the page says so and where to turn it off.
+- OriginOS tablets, whose launcher can't use icon packs, are no longer offered it.
+- Huawei / Honor themes: at most 100,000,000 bytes (was 100 MiB), the most a Huawei system installs unless it raises the
+  limit.
+
+## 1.1.0-beta.3 (2026-12-22)
+
 - HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons,
   else colour icons from libraries, for light and dark mode) into the applied theme, for the home screen, Settings
   and every other app. The rest of the theme is kept, and turning the switch off puts the previous icons back. The
@@ -71,20 +88,6 @@
   data was cleared or restored from a backup, and the home screen shows them at once; it could keep HomeTint's old
   pictures until its icons were rebuilt.
 - Icons an icon pack gives by role follow a default app changed in the system within a minute.
-- HyperOS (LSPosed edition, root; experimental): Settings, the share sheet and every other app now show HomeTint's icons
-  for apps that have an adaptive icon of their own (they kept their own). The icons no longer go away half an hour after
-  a start, where the system's check could not read HomeTint's record. Resetting the theme is taken as choosing another
-  one, the icons keep their shape after a font or wallpaper is applied, and an icon's layers in the applied theme no
-  longer cover HomeTint's picture. Not yet tested on a Xiaomi phone.
-- Use colour icons in system screens (ColorOS / OxygenOS): icons the system downloads in the place of HomeTint's are
-  noticed: HomeTint's are written again, and turning the switch off keeps the newer system icons. The Night shadow icon
-  style shows HomeTint's icons too, and Settings says when the icon style in use can't show them.
-- One UI Home and vivo's launcher (LSPosed edition): the start page's module state, restarting the launcher and the
-  exported log work with them; before, they looked for the ColorOS launcher.
-- Samsung's Auto Blocker: when it stops an icon pack or an update of HomeTint, the page says so and where to turn it off.
-- OriginOS tablets, whose launcher can't use icon packs, are no longer offered it.
-- Huawei / Honor themes: at most 100,000,000 bytes (was 100 MiB), the most a Huawei system installs unless it raises the
-  limit.
 
 ## 1.1.0-beta.2 (2026-12-21)
 
