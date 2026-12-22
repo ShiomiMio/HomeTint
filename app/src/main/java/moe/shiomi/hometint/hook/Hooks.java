@@ -40,9 +40,14 @@ final class Hooks {
     private static final int DISPLAY_WORKSPACE = 0;
     private static final int DISPLAY_FOLDER = 2;
     private static final int DISPLAY_SHORTCUT_CONTAINER = 12;
+    /** ItemInfo.container: not set yet (a folder's items have its id, above it). */
+    private static final int NO_CONTAINER = -1;
     private static final int CONTAINER_DESKTOP = -100;
     private static final int CONTAINER_HOTSEAT = -101;
     private static final int CONTAINER_HOTSEAT_PREDICTION = -103;
+    /** BubbleTextView's methods that make the icon for a changed size. */
+    private static final Set<String> RESIZES = Set.of("updateWhenSwitch", "flipToMorphIcon", "flipToMorphIconWhenLoadFinish",
+            "doPreviewPositionChangeAnim");
     /** All apps, search results (tall/small), prediction row, drawer categories and drawer clusters. */
     private static final Set<Integer> NON_HOME_DISPLAYS = Set.of(1, 6, 7, 8, 9, 11, 13);
     private static final Set<String> seenDisplays = ConcurrentHashMap.newKeySet();
@@ -50,6 +55,10 @@ final class Hooks {
 
     /** TRUE while a home-screen icon is being created, FALSE for other launcher surfaces, null otherwise. */
     private static final ThreadLocal<Boolean> homeContext = new ThreadLocal<>();
+    /** TRUE while the icon of an app that shows its Monet icon on the home screen is loaded or made (see monetItem). */
+    private static final ThreadLocal<Boolean> monetContext = new ThreadLocal<>();
+    private static Class<?> cItemInfo;
+    private static Class<?> cWorkspaceItem;
     private static Class<?> cFolder;
     /** FolderPagedView.createNewView is hooked, so detached folder icons get their folder from homeContext. */
     private static boolean folderContextHooked;
@@ -103,6 +112,7 @@ final class Hooks {
         // guard in front of the icon-cache write.
         Class<?> cBitmapInfo = require(Ref.find("com.android.launcher3.icons.BitmapInfo", cl), "BitmapInfo");
         Class<?> cItem = require(Ref.find("com.android.launcher3.model.data.ItemInfoWithIcon", cl), "ItemInfoWithIcon");
+        cItemInfo = cItem;
         Class<?> cCache = require(Ref.find("com.android.launcher3.icons.cache.BaseIconCache", cl), "BaseIconCache");
         // Launcher 17.5 folded ThemedIconDrawable into OplusThemedIconDrawable (same fields).
         Class<?> cThemed = Ref.find("com.android.launcher3.icons.ThemedIconDrawable", cl);
@@ -255,6 +265,28 @@ final class Hooks {
         if (cOplusBtv != null) {
             optional(plan, Ref.declared(cOplusBtv, "applyIconAndLabel", cItem), iconView, "OplusBubbleTextView.applyIconAndLabel");
         }
+        // An icon made larger or back to its usual size: the view makes the one for its new size itself.
+        for (Method m : Ref.methods(cBtv)) {
+            if (RESIZES.contains(m.getName())) {
+                Class<?>[] p = m.getParameterTypes();
+                boolean sized = p.length > 1 && p[0] == int.class && p[1] == int.class;
+                plan.add(m, chain -> {
+                    View view = (View) chain.getThisObject();
+                    Object item = view.getTag();
+                    boolean usual = sized ? (Integer) chain.getArg(0) == 1 && (Integer) chain.getArg(1) == 1 : usualSize(item);
+                    boolean home = isHomeIcon(view, item);
+                    return withHome(home, home && usual && monetItem(item, Ref.get(item, "bitmap")), item, chain);
+                }, "BubbleTextView." + m.getName());
+            } else if (m.getName().equals("loadMorphIcon") && m.getParameterCount() == 1) {
+                plan.add(m, chain -> {
+                    Object request = chain.getArg(0);
+                    for (java.lang.reflect.Field f : request.getClass().getDeclaredFields()) {
+                        if (cItem.isAssignableFrom(f.getType())) addLiveIcon(Ref.get(request, f.getName()));
+                    }
+                    return chain.proceed();
+                }, "BubbleTextView.loadMorphIcon");
+            }
+        }
 
         // A clock turns its hands each minute while its icon is visible. ColorOS tells an icon so only when it is set, not
         // when its view comes on screen (Launcher3's BubbleTextView.onVisibilityAggregated is missing): a clock set before
@@ -271,7 +303,7 @@ final class Hooks {
 
         // Folder preview icons; getNewIconInner was renamed getNewIcon in launcher 17.5.
         Class<?> cPreview = Ref.find("com.android.launcher3.folder.PreviewItemManager", cl);
-        Class<?> cWorkspaceItem = Ref.find("com.android.launcher3.model.data.WorkspaceItemInfo", cl);
+        cWorkspaceItem = Ref.find("com.android.launcher3.model.data.WorkspaceItemInfo", cl);
         Method preview = Ref.declared(cPreview, "getNewIconInner", cWorkspaceItem, int.class);
         if (preview == null) preview = Ref.declared(cPreview, "getNewIcon", cWorkspaceItem, int.class);
         optional(plan, preview, contextHook(chain -> containerIsHome(Ref.get(chain.getThisObject(), "mIcon"))),
@@ -296,12 +328,30 @@ final class Hooks {
 
         // ColorOS' own live calendar and clock ("fancy" icons, drawn over the cached one): left out for an app whose
         // calendar or clock the icon pack in use has, or that a library gives a colour icon, calendar or clock, so that
-        // one shows.
+        // one shows, and where the app shows its Monet icon.
         Class<?> cFancy = Ref.find("com.android.launcher3.icons.IconCacheExtImplV2", cl);
         for (Method m : Ref.methods(cFancy)) {
             if (!m.getName().startsWith("loadFancyIcon")) continue;
-            plan.add(m, chain -> ownsLiveIcon(fancyPackage(chain)) ? null : chain.proceed(), "IconCacheExtImplV2." + m.getName());
+            plan.add(m, chain -> Boolean.TRUE.equals(monetContext.get()) || ownsLiveIcon(fancyPackage(chain)) ? null : chain.proceed(),
+                    "IconCacheExtImplV2." + m.getName());
         }
+        // It is made when an item gets its icon from the cache, and stays with the item: its picture replaces the cache's,
+        // without the Monet layer.
+        optional(plan, Ref.declared(Ref.find("com.android.launcher3.icons.IconCache", cl), "applyCacheEntry",
+                Ref.find("com.android.launcher3.icons.cache.BaseIconCache$CacheEntry", cl), cItem), chain -> {
+            if (iconCache.get() != chain.getThisObject()) iconCache = new java.lang.ref.WeakReference<>(chain.getThisObject());
+            Object item = chain.getArg(1);
+            Object cached = Ref.get(chain.getArg(0), "bitmap");
+            Object r = withMonet(usualSize(item) && placedOnHome(item) && monetItem(item, cached), item, chain);
+            // (An app list's item becomes a home screen's when it is dragged there.)
+            Object shown = Ref.get(item, "bitmap");
+            if (shown != null && cached != null && shown != cached && Ref.get(cached, "mMono") instanceof Bitmap mono
+                    && Ref.get(shown, "mMono") == null && hasLiveIcon(item)) {
+                Ref.set(shown, "mMono", mono);
+                Ref.set(shown, "mWhiteShadowLayer", Ref.get(cached, "mWhiteShadowLayer"));
+            }
+            return r;
+        }, "IconCache.applyCacheEntry");
 
         // The workspace finished binding: the start succeeded. Launcher 17.5 moved finishBindingItems from
         // launcher3.Launcher into its subclasses; hook every declaration (startupFinished runs once).
@@ -326,10 +376,76 @@ final class Hooks {
      * (Not where the system's own icon was picked for it: that one is the live one.)
      */
     private static boolean ownsLiveIcon(String pkg) {
-        if (LiveConfig.anyColorPicture(pkg)) return true;
-        // (On the home screen the app shows its Monet icon: a theme's live one is in its own colours.)
-        boolean monet = Boolean.TRUE.equals(homeContext.get()) && !LiveConfig.followSystem();
-        return !LiveConfig.systemIconSet(pkg) && (monet || PackLayer.ownsLiveIcon(pkg) || LibraryLive.ownsLiveIcon(pkg));
+        return LiveConfig.anyColorPicture(pkg)
+                || !LiveConfig.systemIconSet(pkg) && (PackLayer.ownsLiveIcon(pkg) || LibraryLive.ownsLiveIcon(pkg));
+    }
+
+    /**
+     * Whether app item [item] has a Monet icon for the home screen: [info], its icon, has a Monet layer. (The app list's
+     * items have a class of their own.)
+     */
+    private static boolean monetItem(Object item, Object info) {
+        if (LiveConfig.followSystem() || cWorkspaceItem == null || !cWorkspaceItem.isInstance(item)) return false;
+        // (The second: a clock whose Monet layers turn, PackLayer.theme.)
+        return Ref.get(info, "mMono") instanceof Bitmap || Ref.get(info, "themeData") != null;
+    }
+
+    /** Whether [item], whose icon is being loaded, belongs on the home screen (it has no place yet when the launcher starts). */
+    private static boolean placedOnHome(Object item) {
+        Boolean home = homeContext.get();
+        if (home != null) return home;
+        int container = Ref.getInt(item, "container", NO_CONTAINER);
+        return container >= NO_CONTAINER || container == CONTAINER_DESKTOP || container == CONTAINER_HOTSEAT
+                || container == CONTAINER_HOTSEAT_PREDICTION;
+    }
+
+    /** Whether [item] isn't enlarged: the launcher draws larger icons itself, in colours. */
+    private static boolean usualSize(Object item) {
+        return Ref.getInt(item, "spanX", 1) <= 1 && Ref.getInt(item, "spanY", 1) <= 1;
+    }
+
+    /** The launcher's IconCache; set where items get their icons, read where a larger one is loaded (threads of their own). */
+    private static volatile java.lang.ref.WeakReference<Object> iconCache = new java.lang.ref.WeakReference<>(null);
+
+    /**
+     * ColorOS, before the picture for app item [item], which was made larger, is loaded: its app's live icon, which it went
+     * without while it showed its Monet icon (the launcher makes the larger live one only for an item that has it). On the
+     * launcher's icon thread, as here: its cache allows no other.
+     */
+    private static void addLiveIcon(Object item) {
+        Object cache = iconCache.get();
+        // (Not for an app shown larger with its shortcuts: an item of another type, which holds the app's.)
+        if (cache == null || cWorkspaceItem == null || !cWorkspaceItem.isInstance(item) || usualSize(item) || hasLiveIcon(item)
+                || Ref.getInt(item, "itemType", 0) != 0) return;
+        Method load = Ref.method(cache.getClass(), "getTitleAndIcon", cItemInfo, boolean.class);
+        if (load == null) return;
+        try {
+            load.invoke(cache, item, false);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.debug("live icon left out: " + e);
+        }
+    }
+
+    /** ColorOS: the live icons an item keeps, by size (missing in other versions). */
+    private static java.util.Map<?, ?> liveIcons(Object item) {
+        return Ref.get(item, "mFancyMorphIconCache") instanceof java.util.Map<?, ?> m ? m : java.util.Map.of();
+    }
+
+    private static boolean hasLiveIcon(Object item) {
+        return !liveIcons(item).isEmpty();
+    }
+
+    /** The hooked call with monetContext set to [monet] for its duration; a Monet item loses the live icon it kept. */
+    private static Object withMonet(boolean monet, Object item, XposedInterface.Chain chain) throws Throwable {
+        if (monet && hasLiveIcon(item)) liveIcons(item).clear();
+        Boolean prev = monetContext.get();
+        monetContext.set(monet);
+        try {
+            return chain.proceed();
+        } finally {
+            if (prev == null) monetContext.remove();
+            else monetContext.set(prev);
+        }
     }
 
     /** ColorOS: live clock drawable state [copy]'s picture becomes the clock as it draws itself now. */
@@ -414,21 +530,26 @@ final class Hooks {
     /** Sets homeContext for the duration of the call (restoring any outer value afterwards). */
     private static XposedInterface.Hooker contextHook(HomeTest test) {
         return chain -> {
-            Boolean prev = homeContext.get();
             boolean home;
             try {
                 home = test.isHome(chain);
             } catch (Throwable t) {
                 home = false;
             }
-            homeContext.set(home);
-            try {
-                return chain.proceed();
-            } finally {
-                if (prev == null) homeContext.remove();
-                else homeContext.set(prev);
-            }
+            Object item = chain.getArg(0);
+            return withHome(home, home && usualSize(item) && monetItem(item, Ref.get(item, "bitmap")), item, chain);
         };
+    }
+
+    private static Object withHome(boolean home, boolean monet, Object item, XposedInterface.Chain chain) throws Throwable {
+        Boolean prev = homeContext.get();
+        homeContext.set(home);
+        try {
+            return withMonet(monet, item, chain);
+        } finally {
+            if (prev == null) homeContext.remove();
+            else homeContext.set(prev);
+        }
     }
 
     private static boolean isHomeIcon(Object view, Object info) {

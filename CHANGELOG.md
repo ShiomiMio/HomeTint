@@ -57,6 +57,9 @@
   What changed is drawn again about two seconds after the launcher starts, not five.
 - LSPosed edition: the launcher's screen no longer waits while a changed icon pack is read.
 - LSPosed edition: HomeTint also turns itself off after repeated launcher crashes when the phone's storage is full.
+- ColorOS / OxygenOS: where Monet icons show on the home screen, the system's calendar and clock are Monet icons as well,
+  in folders and the dock too; before, they stayed in the system's colours. Original icon (ART+), set for the app, brings the
+  live icon back. Made larger, they are the system's live calendar and clock as before.
 
 ## 1.1.0-beta.3 (2026-12-22)
 

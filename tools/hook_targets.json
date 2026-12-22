@@ -124,6 +124,27 @@
       ]
     },
     {
+      "id": "BubbleTextView resize", "launchers": ["coloros"], "kind": "hook", "pick": "each", "source": "Hooks.install (RESIZES)",
+      "note": "an icon made larger or small again; found by name, the request's class has another name in each launcher",
+      "candidates": [
+        {"class": "com.android.launcher3.BubbleTextView", "name": "updateWhenSwitch", "params": []},
+        {"class": "com.android.launcher3.BubbleTextView", "name": "flipToMorphIcon", "params": ["as4"]},
+        {"class": "com.android.launcher3.BubbleTextView", "name": "flipToMorphIcon", "params": ["com.android.common.util.i6$a"]},
+        {"class": "com.android.launcher3.BubbleTextView", "name": "flipToMorphIcon", "params": ["android.graphics.drawable.Drawable", "android.graphics.drawable.Drawable", "long", "float"]},
+        {"class": "com.android.launcher3.BubbleTextView", "name": "flipToMorphIconWhenLoadFinish", "params": ["as4"]},
+        {"class": "com.android.launcher3.BubbleTextView", "name": "flipToMorphIconWhenLoadFinish", "params": ["com.android.common.util.i6$a"]},
+        {"class": "com.android.launcher3.BubbleTextView", "name": "doPreviewPositionChangeAnim", "params": ["int", "int", "float", "float", "boolean", "com.android.launcher3.folder.resizeanimaton.ResizeSpringAnimationSet"]}
+      ]
+    },
+    {
+      "id": "BubbleTextView.loadMorphIcon", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "gives an icon that was made larger its app's live one back; found by name",
+      "candidates": [
+        {"class": "com.android.launcher3.BubbleTextView", "name": "loadMorphIcon", "params": ["as4"]},
+        {"class": "com.android.launcher3.BubbleTextView", "name": "loadMorphIcon", "params": ["com.android.common.util.i6$a"]}
+      ]
+    },
+    {
       "id": "OplusBubbleTextView.applyIconAndLabel", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
       "note": "only looked up when the class exists",
       "candidates": [
@@ -182,6 +203,27 @@
     {
       "id": "ItemInfoWithIcon.container", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "Hooks.isHomeIcon",
       "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "container"}]
+    },
+    {
+      "id": "ItemInfoWithIcon.bitmap", "launchers": ["coloros"], "kind": "field", "type": "com.android.launcher3.icons.BitmapInfo", "source": "Hooks.contextHook, IconCache.applyCacheEntry",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "bitmap"}]
+    },
+    {
+      "id": "ItemInfoWithIcon.mFancyMorphIconCache", "launchers": ["coloros"], "kind": "field", "source": "Hooks.liveIcons",
+      "note": "an item's own live calendar or clock; without it the launcher has none",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "mFancyMorphIconCache"}]
+    },
+    {
+      "id": "ItemInfoWithIcon.itemType", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "Hooks.addLiveIcon",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "itemType"}]
+    },
+    {
+      "id": "ItemInfoWithIcon.spanX", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "Hooks.usualSize",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "spanX"}]
+    },
+    {
+      "id": "ItemInfoWithIcon.spanY", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "Hooks.usualSize",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "spanY"}]
     },
     {
       "id": "PreviewItemManager.mIcon", "launchers": ["coloros"], "kind": "field", "source": "Hooks.install (folder preview hook)",
@@ -450,6 +492,21 @@
         {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForTaskBar", "params": ["int", "int", "java.lang.String"]},
         {"class": "com.android.launcher3.icons.IconCacheExtImplV2", "name": "loadFancyIconForTaskBarFolderIcon", "params": ["int", "int", "java.lang.String"]}
       ]
+    },
+    {
+      "id": "IconCache.applyCacheEntry", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "where an item gets its icon and its live one; without it the live calendar and clock stay among Monet icons",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.IconCache", "name": "applyCacheEntry", "params": ["com.android.launcher3.icons.cache.BaseIconCache$CacheEntry", "com.android.launcher3.model.data.ItemInfoWithIcon"]}
+      ]
+    },
+    {
+      "id": "CacheEntry.bitmap", "launchers": ["coloros"], "kind": "field", "source": "Hooks.install (IconCache.applyCacheEntry)",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache$CacheEntry", "name": "bitmap"}]
+    },
+    {
+      "id": "IconCache.getTitleAndIcon", "launchers": ["coloros"], "kind": "call", "source": "Hooks.addLiveIcon",
+      "candidates": [{"class": "com.android.launcher3.icons.IconCache", "name": "getTitleAndIcon", "params": ["com.android.launcher3.model.data.ItemInfoWithIcon", "boolean"]}]
     },
     {
       "id": "LauncherIcons.obtain", "launchers": ["coloros"], "kind": "call", "source": "PackLayer.launcherBitmap",
