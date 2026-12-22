@@ -47,7 +47,7 @@ final class MonoLayer {
     private static final java.util.Set<Object> degradedInfos =
             java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
-    private static void markDegraded(Object bitmapInfo) {
+    static void markDegraded(Object bitmapInfo) {
         degradedInfos.add(bitmapInfo);
     }
 
@@ -84,8 +84,6 @@ final class MonoLayer {
             Rules rules = LiveConfig.rules();
             if (rules.debug) dumpShapes(ctx, lai, icon, size);
             long tr = System.nanoTime();
-            LiveConfig.beginIcon();
-            IconRender.clearDegraded();
             // The app's rule, then its library icon, own layer or system redraw; then the monochrome layer of the icon
             // pack in use (at the icon size set for every icon and for the app), before a generated glyph.
             android.content.ComponentName cn = lai.getComponentName();
@@ -105,10 +103,7 @@ final class MonoLayer {
             long tg = System.nanoTime();
             Bitmap glyph = IconRender.renderAlpha(ctx, g, size);
             renderNanos.addAndGet(System.nanoTime() - tg);
-            boolean bad = LiveConfig.iconFileFailed() || IconRender.degraded();
             Bitmap plate = plate(size);
-            // Rendered with a fallback that may pass: the launcher's cache entry for it is marked stale when written.
-            if (bad || IconRender.degraded()) markDegraded(bitmapInfo);
             if (glyph != null && plate != null && IconRender.persistable(glyph)) {
                 Method set = Ref.method(bitmapInfo.getClass(), "setMonoIcon", Bitmap.class, Bitmap.class);
                 if (set != null) set.invoke(bitmapInfo, glyph, plate);
@@ -127,11 +122,11 @@ final class MonoLayer {
         return auto && (r.glyph == null || r.source == Resolver.Source.GENERATED);
     }
 
-    /** Whether [lai]'s Monet icon is the icon pack's own monochrome layer (attachInner). */
-    static boolean packGivesMono(Context ctx, LauncherActivityInfo lai) {
-        LiveConfig.beginIcon();
+    /** The size [lai]'s Monet icon has where it is the icon pack's own monochrome layer (attachInner); 0 where it isn't. */
+    static float packMonoScale(Context ctx, LauncherActivityInfo lai) {
         android.content.ComponentName cn = lai.getComponentName();
-        return packFirst(Resolver.resolve(ctx, cn, lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES)) && PackLayer.mono(ctx, cn) != null;
+        Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES);
+        return packFirst(r) && PackLayer.mono(ctx, cn) != null ? r.scale : 0f;
     }
 
     /**
@@ -153,10 +148,12 @@ final class MonoLayer {
                 }
                 Bitmap b = plates.get(size);
                 if (b == null) {
+                    boolean before = IconRender.degraded();
                     IconRender.clearDegraded();
                     b = IconRender.renderAlpha(ctx, null, size);
                     // A plate drawn before the framework was ready is the plain shape: used now, not kept.
                     if (b != null && !IconRender.degraded()) plates.put(size, b);
+                    if (before) IconRender.setDegraded();
                 }
                 if (b != null && plates.get(size) == b) {
                     slot = new Slot(size, config, b);

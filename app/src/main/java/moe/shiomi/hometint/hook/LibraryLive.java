@@ -262,9 +262,7 @@ final class LibraryLive {
                     && d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
             if (ownMono != null) mono = null;
             if (color == null && mono == null) return null;
-            LiveConfig.beginIcon();
-            Drawable.ConstantState state = d.getConstantState();
-            Drawable raw = state != null ? state.newDrawable(ctx.getResources()) : null;
+            Drawable raw = copy(ctx, d);
             Resolver.Result r = Resolver.resolve(ctx, new ComponentName(pkg, act), ai, rules, raw, LiveConfig.FILES);
             // (The app's Monet icon is the library's only when the library stage or a library icon picked by hand gives it.)
             if (mono != null && r.source != Resolver.Source.LIBRARY && r.source != Resolver.Source.RULE_FILE) mono = null;
@@ -284,6 +282,8 @@ final class LibraryLive {
             }
             if (face == null) return null;
             Drawable glyph = mono != null ? monoLayers(ctx, mono, face, r.scale) : null;
+            // (The app's own turning layers, each at the layer the library's face has that hand on.)
+            if (glyph == null && (ownMono != null || r.glyph == null || r.source == Resolver.Source.NATIVE)) glyph = ownMonet(d, face, r.scale);
             if (glyph == null) glyph = ownMono;
             if (glyph == null) {
                 glyph = r.glyph != null ? r.glyph : d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
@@ -315,7 +315,6 @@ final class LibraryLive {
             Object entry = color == null ? null : colorEntry(ctx, pkg, color, lai, info);
             if (mono == null) return entry != null ? entry : info;
             // (The app's Monet icon is the library's only when the library stage or a library icon picked by hand gives it.)
-            LiveConfig.beginIcon();
             Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES);
             if (r.source != Resolver.Source.LIBRARY && r.source != Resolver.Source.RULE_FILE) return entry != null ? entry : info;
             // (An icon pack's clock, already an entry of that kind, keeps its colours.)
@@ -394,9 +393,7 @@ final class LibraryLive {
         if (first == 0 || first == f.layers.size()) return;
         List<Drawable> under = new ArrayList<>(f.layers.subList(0, first));
         if (f.back != null) under.add(0, f.back);
-        LayerDrawable back = new LayerDrawable(under.toArray(new Drawable[0]));
-        back.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
-        f.back = back;
+        f.back = PackLayer.stacked(under.toArray(new Drawable[0]));
         f.layers.subList(0, first).clear();
         if (f.hour >= 0) f.hour -= first;
         if (f.minute >= 0) f.minute -= first;
@@ -422,9 +419,8 @@ final class LibraryLive {
     }
 
     /** Launcher3's live clock of [face] with [glyph] as its monochrome layer ([fill]: the face drawn to fill the icon). */
-    private static Drawable make(String pkg, Face face, Drawable glyph, boolean fill) {
-        LayerDrawable fg = new LayerDrawable(face.layers.toArray(new Drawable[0]));
-        fg.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+    static Drawable make(String pkg, Face face, Drawable glyph, boolean fill) {
+        LayerDrawable fg = PackLayer.stacked(face.layers.toArray(new Drawable[0]));
         Drawable back = face.back != null ? face.back : new ColorDrawable(0);
         AdaptiveIconDrawable base = glyph != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ? new AdaptiveIconDrawable(back, fg, glyph) : new AdaptiveIconDrawable(back, fg);
@@ -447,7 +443,7 @@ final class LibraryLive {
             if (b == null) return null;
             Drawable picture = new BitmapDrawable(ctx.getResources(), b);
             if (BACKGROUND.equals(role) && f.back == null) {
-                f.back = new InsetDrawable(picture, OUTSIDE);
+                f.back = new InsetDrawable(picture, Launcher3Hooks.BLEED);
                 continue;
             }
             if (HOUR.equals(role) && f.hour < 0) f.hour = f.layers.size();
@@ -463,25 +459,9 @@ final class LibraryLive {
      * hands (Launcher3's ClockDrawableWrapper), else the icon as a picture with room for [mono]'s hands.
      */
     private static Face faceOf(Drawable shown, Clock mono) {
-        Face f = new Face();
-        Object info = shown instanceof AdaptiveIconDrawable && shown.getClass() != AdaptiveIconDrawable.class ? animationInfo(shown) : null;
-        Object base = info == null ? null : Ref.get(info, "baseDrawableState");
-        Drawable made = base instanceof Drawable.ConstantState ? ((Drawable.ConstantState) base).newDrawable() : null;
-        if (made instanceof AdaptiveIconDrawable && ((AdaptiveIconDrawable) made).getForeground() instanceof LayerDrawable) {
-            AdaptiveIconDrawable a = (AdaptiveIconDrawable) made;
-            LayerDrawable fg = (LayerDrawable) a.getForeground();
-            f.back = a.getBackground();
-            for (int i = 0; i < fg.getNumberOfLayers(); i++) {
-                Drawable l = fg.getDrawable(i);
-                f.layers.add(l != null ? l : new ColorDrawable(0));
-            }
-            f.hour = Ref.getInt(info, "hourLayerIndex", -1);
-            f.minute = Ref.getInt(info, "minuteLayerIndex", -1);
-            f.second = Ref.getInt(info, "secondLayerIndex", -1);
-            f.defaultHour = Ref.getInt(info, "defaultHour", 0);
-            f.defaultMinute = Ref.getInt(info, "defaultMinute", 0);
-            f.defaultSecond = Ref.getInt(info, "defaultSecond", 0);
-        } else {
+        Face f = ownFace(shown);
+        if (f == null) {
+            f = new Face();
             f.defaultHour = mono.hour;
             f.defaultMinute = mono.minute;
             if (shown instanceof AdaptiveIconDrawable) {
@@ -505,6 +485,108 @@ final class LibraryLive {
             }
         }
         return f;
+    }
+
+    /** Launcher3's clock animation info of [d] where it is a live clock, else null. */
+    private static Object liveInfo(Drawable d) {
+        return d instanceof AdaptiveIconDrawable && d.getClass() != AdaptiveIconDrawable.class ? animationInfo(d) : null;
+    }
+
+    /**
+     * A copy of [d], an icon the launcher just loaded, to take apart; of a live clock the icon it was made from: on Android
+     * 13 to 16 the clock itself has no monochrome layer to copy. Null when [d] can't be copied.
+     */
+    static Drawable copy(Context ctx, Drawable d) {
+        Object info = liveInfo(d);
+        Drawable.ConstantState state = info != null && Ref.get(info, "baseDrawableState") instanceof Drawable.ConstantState base ? base : d.getConstantState();
+        return state == null ? null : state.newDrawable(ctx.getResources());
+    }
+
+    /** The face of [shown] where it is Launcher3's live clock (ClockDrawableWrapper): its layers, hands and default time; else null. */
+    static Face ownFace(Drawable shown) {
+        Object info = liveInfo(shown);
+        Object base = info == null ? null : Ref.get(info, "baseDrawableState");
+        Drawable made = base instanceof Drawable.ConstantState ? ((Drawable.ConstantState) base).newDrawable() : null;
+        if (!(made instanceof AdaptiveIconDrawable) || !(((AdaptiveIconDrawable) made).getForeground() instanceof LayerDrawable)) return null;
+        AdaptiveIconDrawable a = (AdaptiveIconDrawable) made;
+        LayerDrawable fg = (LayerDrawable) a.getForeground();
+        Face f = new Face();
+        f.back = a.getBackground();
+        for (int i = 0; i < fg.getNumberOfLayers(); i++) {
+            Drawable l = fg.getDrawable(i);
+            f.layers.add(l != null ? l : new ColorDrawable(0));
+        }
+        f.hour = Ref.getInt(info, "hourLayerIndex", -1);
+        f.minute = Ref.getInt(info, "minuteLayerIndex", -1);
+        f.second = Ref.getInt(info, "secondLayerIndex", -1);
+        f.defaultHour = Ref.getInt(info, "defaultHour", 0);
+        f.defaultMinute = Ref.getInt(info, "defaultMinute", 0);
+        f.defaultSecond = Ref.getInt(info, "defaultSecond", 0);
+        return f;
+    }
+
+    /**
+     * Live clock [live]'s own monochrome layers for [face], at glyph size [scale]: each hand at [face]'s layer of that
+     * hand, turned from its default time, the rest together at a layer no hand is at; null when it has none that turn.
+     */
+    private static Drawable ownMonet(Drawable live, Face face, float scale) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null;
+        Object info = liveInfo(live);
+        if (info == null || !(((AdaptiveIconDrawable) live).getMonochrome() instanceof LayerDrawable own)) return null;
+        int hour = Ref.getInt(info, "hourLayerIndex", -1), minute = Ref.getInt(info, "minuteLayerIndex", -1);
+        float hourTurn = 30f * (face.defaultHour - Ref.getInt(info, "defaultHour", 0));
+        float minuteTurn = 6f * (face.defaultMinute - Ref.getInt(info, "defaultMinute", 0));
+        int n = Math.max(face.layers.size(), Math.max(face.hour, face.minute) + 1);
+        Drawable[] slots = new Drawable[n + 1];
+        List<Drawable> rest = new ArrayList<>();
+        for (int i = 0; i < own.getNumberOfLayers(); i++) {
+            Drawable l = own.getDrawable(i);
+            if (l == null) continue;
+            int at = i == hour ? face.hour : i == minute ? face.minute : -1;
+            if (at >= 0) slots[at] = Resolver.scaled(turnedBy(l, i == hour ? hourTurn : minuteTurn), scale);
+            else rest.add(l);
+        }
+        for (int i = 0; i < n; i++) if (slots[i] == null) slots[i] = new ColorDrawable(0);
+        slots[n] = Resolver.scaled(PackLayer.stacked(rest.toArray(new Drawable[0])), scale);
+        return PackLayer.stacked(slots);
+    }
+
+    /**
+     * A hand of a live clock's own, which Launcher3 turns by level from its default time, in a clock with another one:
+     * turned by the [turn] degrees between the two.
+     */
+    private static Drawable turnedBy(Drawable hand, float turn) {
+        if (turn == 0f) return hand;
+        RotateDrawable r = new RotateDrawable();
+        r.setDrawable(hand);
+        r.setFromDegrees(turn);
+        r.setToDegrees(turn);
+        return started(r);
+    }
+
+    /** ColorOS: live clock [live] with nothing but its own monochrome layers, at glyph size [scale] (PackLayer.theme); null when it has none. */
+    static Drawable monet(Drawable live, float scale) {
+        Face own = ownFace(live);
+        if (own == null) return null;
+        for (int i = 0; i < own.layers.size(); i++) own.layers.set(i, new ColorDrawable(0));
+        own.back = null;
+        Drawable glyph = ownMonet(live, own, scale);
+        if (glyph == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Drawable still = ((AdaptiveIconDrawable) live).getMonochrome();
+            glyph = still == null ? null : Resolver.scaled(still, scale);
+        }
+        return glyph == null ? null : make("the icon pack", own, glyph, false);
+    }
+
+    /**
+     * Launcher3's live clock [d] with another monochrome layer: its own layers at glyph size [scale] ([own]), or still
+     * [glyph]; null when [d] is no live clock.
+     */
+    static Drawable withGlyph(Drawable d, String pkg, boolean own, float scale, Drawable glyph) {
+        Face face = ownFace(d);
+        if (face == null) return null;
+        Drawable layers = own ? ownMonet(d, face, scale) : null;
+        return make(pkg, face, layers != null ? layers : glyph, false);
     }
 
     /** Launcher3's clock animation info held by live clock [d] (its field's name by version); null when none. */
@@ -532,15 +614,7 @@ final class LibraryLive {
             else statics.add(mask);
         }
         if (!statics.isEmpty()) {
-            Drawable s;
-            if (statics.size() == 1) {
-                s = statics.get(0);
-            } else {
-                LayerDrawable l = new LayerDrawable(statics.toArray(new Drawable[0]));
-                l.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
-                s = l;
-            }
-            s = Resolver.scaled(s, scale);
+            Drawable s = Resolver.scaled(statics.size() == 1 ? statics.get(0) : PackLayer.stacked(statics.toArray(new Drawable[0])), scale);
             int free = -1;
             for (int i = 0; i < slots.length && free < 0; i++) {
                 if (i != face.hour && i != face.minute && i != face.second && slots[i] == null) free = i;
@@ -555,9 +629,7 @@ final class LibraryLive {
             }
         }
         for (int i = 0; i < slots.length; i++) if (slots[i] == null) slots[i] = new ColorDrawable(0);
-        LayerDrawable mono = new LayerDrawable(slots);
-        mono.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
-        return mono;
+        return PackLayer.stacked(slots);
     }
 
     /**
@@ -581,6 +653,13 @@ final class LibraryLive {
         r.setDrawable(d);
         r.setFromDegrees(from);
         r.setToDegrees(from + span);
+        return started(r);
+    }
+
+    /** [r] turned as its level 0 says (it takes its angle from a change of level alone: a clock at level 0 showed none). */
+    private static Drawable started(RotateDrawable r) {
+        r.setLevel(1);
+        r.setLevel(0);
         return r;
     }
 }

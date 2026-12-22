@@ -71,6 +71,10 @@ public final class IconRender {
         return degraded.get()[0];
     }
 
+    public static void setDegraded() {
+        degraded.get()[0] = true;
+    }
+
     /**
      * Alpha-only render, what the launcher stores (mono == null gives the plate, otherwise the glyph). The same as
      * {@code toAlpha8(render(...))}, but the recording is replayed on the CPU instead of a GPU render and read-back:
@@ -254,23 +258,26 @@ public final class IconRender {
     @NonNull
     public static android.graphics.Rect alphaBounds(@NonNull Bitmap b, int min) {
         int w = b.getWidth(), h = b.getHeight();
-        int minX = w, minY = h, maxX = -1, maxY = -1;
-        int step = Math.max(1, Math.min(w, h) / 128);
-        // One read per sampled row (a pixel at a time was a native call per pixel, some 16 000 per icon).
-        int[] row = new int[w];
-        for (int y = 0; y < h; y += step) {
-            b.getPixels(row, 0, w, 0, y, w, 1);
-            for (int x = 0; x < w; x += step) {
-                if ((row[x] >>> 24) > min) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-        }
-        if (maxX < minX) return new android.graphics.Rect(0, 0, w, h);
-        return new android.graphics.Rect(minX, minY, Math.min(w, maxX + step), Math.min(h, maxY + step));
+        // (Each side to the pixel, from the edge inwards: an icon has little room around it, so that is few pixels.)
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int top = 0;
+        while (top < h && !anyAbove(px, top * w, 1, w, min)) top++;
+        if (top == h) return new android.graphics.Rect(0, 0, w, h);
+        int bottom = h - 1;
+        while (!anyAbove(px, bottom * w, 1, w, min)) bottom--;
+        int rows = bottom - top + 1;
+        int left = 0;
+        while (!anyAbove(px, top * w + left, w, rows, min)) left++;
+        int right = w - 1;
+        while (!anyAbove(px, top * w + right, w, rows, min)) right--;
+        return new android.graphics.Rect(left, top, right + 1, bottom + 1);
+    }
+
+    /** Whether one of [n] pixels of [px], from [at] on, [step] apart, has alpha above [min]. */
+    private static boolean anyAbove(int[] px, int at, int step, int n, int min) {
+        for (int i = 0; i < n; i++, at += step) if ((px[at] >>> 24) > min) return true;
+        return false;
     }
 
     /** Average colour of the opaque pixels along the image's edge (white when there are none). */

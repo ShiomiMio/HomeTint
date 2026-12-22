@@ -3,12 +3,11 @@
 package moe.shiomi.hometint.hook;
 
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
@@ -19,6 +18,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.UserHandle;
+import android.os.UserManager;
+import android.provider.Settings;
 import io.github.libxposed.api.XposedInterface;
 import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Keys;
@@ -38,7 +39,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * Icon packs on launchers HomeTint draws no Monet icons on (Keys.PACK_LAUNCHERS), through the icons they ask the
@@ -63,8 +68,11 @@ final class PackLaunchers {
     private static final Set<Drawable> made = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     /** Time after the launcher starts before its icons are drawn again (its cached ones may be from another pack). */
     private static final long START_REFRESH_MS = 5000;
-    /** Time from that until vivo's launcher is told again: by then it has loaded its home screen and apps. */
-    private static final long SECOND_REFRESH_MS = 25000;
+    /** vivo's: its home screen is there by then on a fast phone. */
+    private static final long VIVO_START_REFRESH_MS = 2000;
+    /** Times from that until it is told again: on a slow one, and when it has loaded everything for sure. */
+    private static final long SECOND_REFRESH_MS = 3000;
+    private static final long LAST_REFRESH_MS = 28_000;
 
     static boolean active() {
         return active;
@@ -77,6 +85,7 @@ final class PackLaunchers {
     static void install(XposedInterface x, ClassLoader cl) {
         LiveConfig.attach(cl);
         PackLayer.attach(null, cl);
+        if (!samsung()) VivoFolders.install(x, cl);
         PackLayer.clocks = PackClocks.install(x, cl, samsung()) ? PackLayer.Clocks.PICTURE : PackLayer.Clocks.AS_DRAWN;
         classLoader = cl;
         Method lookup;
@@ -95,6 +104,7 @@ final class PackLaunchers {
             Object arg = full ? chain.getArg(0) : chain.getThisObject();
             if (!(r instanceof Drawable) || !(arg instanceof LauncherActivityInfo) || made.contains(r)) return r;
             LauncherActivityInfo lai = (LauncherActivityInfo) arg;
+            LiveConfig.beginIcon();
             try {
                 Drawable d = icon(lai, (Drawable) r, full);
                 String component = lai.getComponentName().flattenToString();
@@ -109,17 +119,15 @@ final class PackLaunchers {
             } catch (Throwable t) {
                 ModuleMain.log("icon for " + lai.getComponentName().getPackageName() + " left as it is: " + t);
                 return r;
+            } finally {
+                LiveConfig.endIcon(lai.getComponentName().getPackageName());
             }
         });
         active = true;
         Handler main = new Handler(Looper.getMainLooper());
         // (Posted: the application is there by then.)
-        main.post(() -> {
-            Thread t = new Thread(PackLaunchers::findClocks, "HomeTint-pack");
-            t.setPriority(Thread.NORM_PRIORITY - 1);
-            t.start();
-        });
-        main.postDelayed(PackLaunchers::startRefresh, START_REFRESH_MS);
+        main.post(() -> worker.execute(PackLaunchers::findClocks));
+        main.postDelayed(PackLaunchers::startRefresh, full ? START_REFRESH_MS : VIVO_START_REFRESH_MS);
     }
 
     /** The components whose icon came from here last (vivo: hookHit). */
@@ -161,12 +169,12 @@ final class PackLaunchers {
         ComponentName cn = lai.getComponentName();
         // A colour icon set in HomeTint shows in the pack's place; the system's own icon ("-") leaves the app's alone.
         LiveConfig.ColorIcon color = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
-        Bitmap picture = color == null ? null
-                : color.bitmap(Math.round(64 * ctx.getResources().getDisplayMetrics().density));
+        Bitmap picture = color == null ? null : color.bitmap(Launcher3Hooks.colorSize(ctx));
         Drawable clock = picture == null ? null : LibraryLive.colorClock(ctx, cn);
         if (clock != null) return badged(ctx, clock, lai.getUser(), full);
         if (picture != null) return badged(ctx, shown(ctx, picture, color.shaped, full), lai.getUser(), full);
-        if (LiveConfig.colorSet(cn.getPackageName(), cn.getClassName())) return null;
+        // (One whose file can't be read: the pack's.)
+        if (color == null && LiveConfig.colorSet(cn.getPackageName(), cn.getClassName())) return null;
         // (A work profile's icon comes with its badge: without it on the pack's plate, which gets one of its own.)
         Drawable plain = full && !Process.myUserHandle().equals(lai.getUser()) ? lai.getIcon(0) : null;
         Drawable d = full ? PackLayer.full(ctx, p, cn, plain != null ? plain : own) : PackLayer.rest(ctx, p, cn, own);
@@ -177,11 +185,11 @@ final class PackLaunchers {
     private static boolean isClock(PackSource p, ComponentName cn) {
         if (p == null || PackLayer.clocks != PackLayer.Clocks.PICTURE) return false;
         String pkg = cn.getPackageName();
-        if (LiveConfig.colorSet(pkg, cn.getClassName())) {
-            return LibraryLive.hasColorClock(cn) && LiveConfig.colorFor(pkg, cn.getClassName()) != null;
-        }
+        if (LibraryLive.hasColorClock(cn) && LiveConfig.colorFor(pkg, cn.getClassName()) != null) return true;
         String item = p.itemFor(cn);
-        return item != null && p.clocks.containsKey(item);
+        Context ctx = context();
+        return item != null && p.clocks.containsKey(item)
+                && (ctx == null || !LiveConfig.overPack(pkg, cn.getClassName(), Launcher3Hooks.colorSize(ctx)));
     }
 
     /** A colour icon's [picture]: as made, or, for one cut to the icon shape ([shaped]), its painted part filling the shape. */
@@ -192,13 +200,11 @@ final class PackLaunchers {
             return new BitmapDrawable(ctx.getResources(), own != null ? own : picture);
         }
         Rect c = ColorLayer.contentOf(picture);
-        if (!c.intersect(0, 0, picture.getWidth(), picture.getHeight())) c.set(0, 0, picture.getWidth(), picture.getHeight());
-        Bitmap art = Bitmap.createBitmap(c.width(), c.height(), Bitmap.Config.ARGB_8888);
-        new Canvas(art).drawBitmap(picture, c, new Rect(0, 0, art.getWidth(), art.getHeight()), new Paint(Paint.FILTER_BITMAP_FLAG));
+        Bitmap art = ColorLayer.painted(picture, c);
         // Over the colour along its edge, as the app shows it (IconRender.cutToShape): both launchers cut an adaptive
         // icon to their shape.
         return new AdaptiveIconDrawable(new ColorDrawable(IconRender.edgeColor(picture, c)),
-                new InsetDrawable(new BitmapDrawable(ctx.getResources(), art), Launcher3Hooks.OUTSIDE));
+                new InsetDrawable(new BitmapDrawable(ctx.getResources(), art), Launcher3Hooks.BLEED));
     }
 
     /**
@@ -214,7 +220,7 @@ final class PackLaunchers {
     }
 
     /**
-     * At start, off the main thread: reads the pack, and finds the clocks. The launcher's icons may all be stored ones,
+     * At start, on the worker: reads the pack, and finds the clocks. The launcher's icons may all be stored ones,
      * drawn before this start: the clocks among them show an old time, and are not asked for again.
      */
     private static void findClocks() {
@@ -235,34 +241,66 @@ final class PackLaunchers {
 
     /**
      * At start: the icons the launcher kept from before may be another pack's or another day's (they changed while it was
-     * away). vivo's drops what it is told while it is still loading, so it is told a second time.
+     * away, or vivo's kept the old ones: unstored). vivo's drops what it is told while it is still loading, so it is told
+     * again later.
      */
     private static void startRefresh() {
         Context ctx = context();
         if (ctx != null) LiveConfig.watchDate(ctx);
-        refresh(samsung());
-        if (!samsung()) new Handler(Looper.getMainLooper()).postDelayed(PackLaunchers::refresh, SECOND_REFRESH_MS);
+        settled = samsung();
+        refresh();
+        if (samsung()) return;
+        Handler main = new Handler(Looper.getMainLooper());
+        main.postDelayed(PackLaunchers::refresh, SECOND_REFRESH_MS);
+        main.postDelayed(() -> {
+            settled = true;
+            refresh();
+        }, LAST_REFRESH_MS);
     }
 
-    /** After a config change (or a new day, for a calendar): the launcher draws the pack's icons again. */
+    /** What the launcher is told now reaches its icons (startRefresh). */
+    private static volatile boolean settled;
+
+    /** What takes a while of a refresh, one after the other, off the main thread. */
+    private static final ThreadPoolExecutor worker = new ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
+        Thread t = new Thread(r, "HomeTint-pack");
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
+
+    /**
+     * After a config change (or a new day, for a calendar): the launcher draws the pack's icons again. The pack (a large
+     * one has some 30 000 entries), the apps and their icons' states are read first.
+     */
     static void refresh() {
-        refresh(true);
+        worker.execute(() -> {
+            try {
+                Context ctx = context();
+                if (ctx == null) return;
+                // (One UI keeps its icons where they can't be reached before the first unlock: LiveConfig.watchDate asks again then.)
+                UserManager users = samsung() ? ctx.getSystemService(UserManager.class) : null;
+                LauncherApps apps = ctx.getSystemService(LauncherApps.class);
+                if (apps == null || users != null && !users.isUserUnlocked()) return;
+                PackSource p = PackLayer.active(ctx);
+                Map<UserHandle, List<LauncherActivityInfo>> all = new HashMap<>();
+                for (UserHandle user : apps.getProfiles()) all.put(user, apps.getActivityList(null, user));
+                for (List<LauncherActivityInfo> of : all.values()) noteClocks(p, of);
+                Map<String, String> now = states(ctx, p, all);
+                new Handler(Looper.getMainLooper()).post(() -> refresh(ctx, apps, all, now, settled));
+            } catch (Throwable t) {
+                ModuleMain.log("icon pack applies after the launcher restarts: " + t);
+            }
+        });
     }
 
-    /** [last]: the icons count as drawn afterwards; else the next refresh asks for the same ones again. */
-    private static synchronized void refresh(boolean last) {
-        Context ctx = context();
+    /** The apps whose state is another one [now]; [last]: they count as drawn afterwards, else the next refresh asks for them again. */
+    private static synchronized void refresh(Context ctx, LauncherApps apps, Map<UserHandle, List<LauncherActivityInfo>> all,
+            Map<String, String> now, boolean last) {
         ClassLoader cl = classLoader;
-        if (ctx == null || cl == null) return;
+        if (cl == null) return;
         try {
-            PackSource p = PackLayer.active(ctx);
-            LauncherApps apps = ctx.getSystemService(LauncherApps.class);
-            if (apps == null) return;
-            Map<UserHandle, List<LauncherActivityInfo>> all = new HashMap<>();
-            for (UserHandle user : apps.getProfiles()) all.put(user, apps.getActivityList(null, user));
-            for (List<LauncherActivityInfo> of : all.values()) noteClocks(p, of);
-            Map<String, String> now = states(ctx, p, all);
             Map<String, String> before = drawn();
+            if (!samsung() && !(now.isEmpty() && before.isEmpty())) now.put(LAYOUT, layout(ctx));
             if (now.equals(before)) return;
             if (samsung()) {
                 // Hilt's singleton entry point, as the launcher's own code reaches its sources.
@@ -281,26 +319,34 @@ final class PackLaunchers {
                 // Without it, it drops the pictures in memory and has every icon loaded again, from the launcher's own
                 // database: the stored ones have to go first.
                 Method reload = icons.getMethod("reload", String.class);
-                clearStored(cl, icons, source, () -> {
+                // (Counted as drawn once that is through: until then the stored ones may come back.)
+                clearStored(cl, icons, source, cleared -> {
                     try {
                         ctx.getSharedPreferences("com.sec.android.app.launcher.prefs.IconCache", Context.MODE_PRIVATE).edit()
                                 .remove("dark_mode_icon_enabled").apply();
                         reload.invoke(source, REASON);
+                        if (cleared) keepDrawn(now);
                     } catch (Throwable t) {
                         ModuleMain.log("icon pack applies after the launcher restarts: " + t);
                     }
                 });
             } else {
+                // (Each layout has pictures of its own: in another one, those of every app may be from before.)
+                boolean moved = !before.isEmpty() && !Objects.equals(now.get(LAYOUT), before.get(LAYOUT));
+                Set<String> folders = last ? VivoFolders.packages() : null;
                 for (Map.Entry<UserHandle, List<LauncherActivityInfo>> e : all.entrySet()) {
                     List<LauncherActivityInfo> changed = new ArrayList<>();
                     for (LauncherActivityInfo lai : e.getValue()) {
                         String pkg = lai.getComponentName().getPackageName();
-                        if (!Objects.equals(now.get(pkg), before.get(pkg))) changed.add(lai);
+                        if (!moved && Objects.equals(now.get(pkg), before.get(pkg))) continue;
+                        changed.add(lai);
+                        if (last && (folders == null || folders.contains(pkg))) unstored.add(pkg);
+                        else if (last) unstored.remove(pkg);
                     }
                     if (!changed.isEmpty()) redraw(apps, cl, e.getKey(), changed);
                 }
+                if (last) keepDrawn(now);
             }
-            if (last) keepDrawn(now);
         } catch (Throwable t) {
             ModuleMain.log("icon pack applies after the launcher restarts: " + t);
         }
@@ -309,20 +355,30 @@ final class PackLaunchers {
     /** What One UI Home's log names as the cause. */
     private static final String REASON = "HomeTint icon pack";
 
-    /** One UI: empties the database the launcher keeps its icons in (a Kotlin suspend function), then runs [then]. */
-    private static void clearStored(ClassLoader cl, Class<?> icons, Object source, Runnable then) throws ReflectiveOperationException {
+    /** One UI: empties the database the launcher keeps its icons in (a Kotlin suspend function), then tells [then] whether it could. */
+    private static void clearStored(ClassLoader cl, Class<?> icons, Object source, Consumer<Boolean> then) throws ReflectiveOperationException {
         Class<?> continuation = Class.forName("kotlin.coroutines.Continuation", false, cl);
-        Object context = Class.forName("kotlin.coroutines.EmptyCoroutineContext", true, cl).getField("INSTANCE").get(null);
         AtomicBoolean ran = new AtomicBoolean();
-        Runnable once = () -> {
-            if (ran.compareAndSet(false, true)) then.run();
+        Consumer<Boolean> once = done -> {
+            if (ran.compareAndSet(false, true)) then.accept(done);
         };
-        Object done = Proxy.newProxyInstance(cl, new Class<?>[]{continuation}, (proxy, m, args) -> {
+        Object done = continuation(cl, once);
+        Object r = icons.getMethod("clearIconCacheAndDB", String.class, boolean.class, boolean.class, continuation)
+                .invoke(source, REASON, false, false, done);
+        // (Not suspended: it is done already, and doesn't call back.)
+        if (!"COROUTINE_SUSPENDED".equals(String.valueOf(r))) once.accept(true);
+    }
+
+    /** What a suspending method of the launcher takes last: tells [then] once it is through, and whether it worked. */
+    static Object continuation(ClassLoader cl, Consumer<Boolean> then) throws ReflectiveOperationException {
+        Object context = Class.forName("kotlin.coroutines.EmptyCoroutineContext", true, cl).getField("INSTANCE").get(null);
+        return Proxy.newProxyInstance(cl, new Class<?>[]{Class.forName("kotlin.coroutines.Continuation", false, cl)}, (proxy, m, args) -> {
             switch (m.getName()) {
                 case "getContext":
                     return context;
                 case "resumeWith":
-                    once.run();
+                    // (A Kotlin Result: what it gives, or a Failure around what was thrown.)
+                    then.accept(args[0] == null || !args[0].getClass().getName().endsWith("Result$Failure"));
                     return null;
                 case "equals":
                     return proxy == args[0];
@@ -332,10 +388,6 @@ final class PackLaunchers {
                     return m.getReturnType() == String.class ? REASON : null;
             }
         });
-        Object r = icons.getMethod("clearIconCacheAndDB", String.class, boolean.class, boolean.class, continuation)
-                .invoke(source, REASON, false, false, done);
-        // (Not suspended: it is done already, and doesn't call back.)
-        if (!"COROUTINE_SUSPENDED".equals(String.valueOf(r))) once.run();
     }
 
     /**
@@ -362,8 +414,33 @@ final class PackLaunchers {
      */
     private static Map<String, String> drawn;
 
+    static final String DRAWN_FILE = "pack_icons";
+
+    /** vivo: the layout they were drawn in, among them (no app's name is without a dot). */
+    private static final String LAYOUT = "layout";
+
+    /**
+     * vivo: apps whose icon changed in a folder. Its database has the one from before, which the launcher shows after a
+     * restart: in the file they count as not drawn.
+     */
+    private static final Set<String> unstored = new HashSet<>();
+    private static final String NOT_STORED = "-";
+
+    /**
+     * vivo: which of its layouts is on screen. The home screen with and without an app drawer, a second home screen and
+     * the simple mode each have their own icons in its database, and only those of the one on screen are kept current.
+     */
+    private static String layout(Context ctx) {
+        ContentResolver r = ctx.getContentResolver();
+        try {
+            return Settings.System.getString(r, "currentDesktop") + "," + Settings.Secure.getString(r, "system_simple_style");
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
     private static File drawnFile() {
-        return new File(CrashGuard.dir(), "pack_icons");
+        return new File(CrashGuard.dir(), DRAWN_FILE);
     }
 
     private static Map<String, String> drawn() {
@@ -382,16 +459,27 @@ final class PackLaunchers {
         return drawn = m;
     }
 
-    private static void keepDrawn(Map<String, String> now) {
+    /** An icon was made without a file that couldn't be read (LiveConfig.incomplete): the next refresh asks for it again. */
+    static synchronized void notDrawn() {
+        if (active) keepDrawn(drawn());
+    }
+
+    private static synchronized void keepDrawn(Map<String, String> states) {
+        Map<String, String> now = new HashMap<>(states);
+        for (String pkg : LiveConfig.incomplete) now.put(pkg, LiveConfig.UNREAD);
         drawn = now;
+        Map<String, String> stored = new HashMap<>(now);
+        for (String pkg : unstored) stored.put(pkg, NOT_STORED);
         StringBuilder b = new StringBuilder();
-        for (Map.Entry<String, String> e : now.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append('\n');
-        try {
-            if (now.isEmpty()) Files.deleteIfExists(drawnFile().toPath());
-            else Files.write(drawnFile().toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
-        } catch (IOException | RuntimeException e) {
-            ModuleMain.log("drawn icons not noted, drawn again at the next start: " + e);
-        }
+        for (Map.Entry<String, String> e : stored.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        worker.execute(() -> {
+            try {
+                if (b.length() == 0) Files.deleteIfExists(drawnFile().toPath());
+                else CrashGuard.replace(drawnFile(), b.toString());
+            } catch (IOException | RuntimeException e) {
+                ModuleMain.log("drawn icons not noted, drawn again at the next start: " + e);
+            }
+        });
     }
 
     /**

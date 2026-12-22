@@ -26,11 +26,12 @@ final class ClockMinute {
             int hooked = 0;
             for (Method m : Ref.methods(clock)) {
                 boolean shown = "setVisible".equals(m.getName()) || "onVisibilityChanged".equals(m.getName());
-                boolean turned = "run".equals(m.getName()) || "drawInternal".equals(m.getName()) || "drawContent".equals(m.getName());
+                boolean content = "drawContent".equals(m.getName());
+                boolean turned = "run".equals(m.getName()) || "drawInternal".equals(m.getName()) || content;
                 if (m.isBridge() || !shown && !turned) continue;
                 // (Each of these plans the next turn, and drops what was planned before.)
                 x.hook(m).intercept(chain -> {
-                    Object r = chain.proceed();
+                    Object r = content && Launcher3Hooks.drawOutlined(chain.getThisObject(), chain.getArgs()) ? null : chain.proceed();
                     plan(chain.getThisObject(), shown);
                     return r;
                 });

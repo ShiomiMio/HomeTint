@@ -61,6 +61,11 @@ final class Launcher3Hooks {
     private static final String STATE = "hometint:";
     /** Share of the 108 dp layers outside the 72 dp viewport, on each side. */
     static final float OUTSIDE = 1f / 6f;
+    /**
+     * The same for a picture that fills the icon, half a dp of it less: at sizes that don't divide evenly the layers' own
+     * rounding left the last row and column of the icon to what is behind the picture.
+     */
+    static final float BLEED = OUTSIDE - 1f / 216f;
 
     static boolean active() {
         return active;
@@ -100,6 +105,7 @@ final class Launcher3Hooks {
             ActivityInfo info = arg instanceof ActivityInfo ? (ActivityInfo) arg
                     : arg instanceof LauncherActivityInfo ? ((LauncherActivityInfo) arg).getActivityInfo() : null;
             if (!(r instanceof Drawable) || info == null || made.contains(r)) return r;
+            LiveConfig.beginIcon();
             try {
                 Context ctx = remember(chain.getThisObject());
                 Context use = ctx != null ? ctx : context != null ? context : StatusReport.application();
@@ -111,6 +117,8 @@ final class Launcher3Hooks {
             } catch (Throwable t) {
                 ModuleMain.log("icon for " + info.packageName + " left as it is: " + t);
                 return r;
+            } finally {
+                LiveConfig.endIcon(info.packageName);
             }
         };
         Method monochrome = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -313,10 +321,82 @@ final class Launcher3Hooks {
             Bitmap fill = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Drawable b = shaped.getBackground();
             if (b != null) b.draw(new android.graphics.Canvas(fill));
-            Ref.set(anim, "shader", new android.graphics.BitmapShader(fill, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+            android.graphics.Shader shader = new android.graphics.BitmapShader(fill, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+            float visible = visibleArea(info);
+            if (PackLayer.ownOutline(clock) && visible > 0) outlines.put(shader, shadowed(fill, visible));
+            Ref.set(anim, "shader", shader);
         } catch (Throwable t) {
             ModuleMain.log("pack clock background left as the launcher drew it: " + t);
         }
+    }
+
+    /** Android 17: the share of an icon's bitmap the icon takes (IconNormalizer.ICON_VISIBLE_AREA_FACTOR), or 0; [part]: anything of the launcher's. */
+    private static float visibleArea(Object part) throws ReflectiveOperationException {
+        java.lang.reflect.Field area = Ref.field(Ref.find("com.android.launcher3.icons.IconNormalizer", part.getClass().getClassLoader()), "ICON_VISIBLE_AREA_FACTOR");
+        return area == null ? 0f : area.getFloat(null);
+    }
+
+    /**
+     * [picture] in the middle of an icon bitmap it takes the share [visible] of, over the faint shadow the launcher gives
+     * every icon there (Launcher3's ShadowGenerator: blur, distance and strengths).
+     */
+    private static Bitmap shadowed(Bitmap picture, float visible) {
+        int size = Math.round(picture.getWidth() / visible);
+        float at = (size - picture.getWidth()) / 2f;
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        paint.setMaskFilter(new android.graphics.BlurMaskFilter(size * 0.035f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        int[] offset = new int[2];
+        Bitmap soft = picture.extractAlpha(paint, offset);
+        paint.setMaskFilter(null);
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(out);
+        paint.setAlpha(25);
+        canvas.drawBitmap(soft, at + offset[0], at + offset[1], paint);
+        paint.setAlpha(7);
+        canvas.drawBitmap(soft, at + offset[0], at + offset[1] + size / 48f, paint);
+        paint.setAlpha(255);
+        canvas.drawBitmap(picture, at, at, paint);
+        return out;
+    }
+
+    /** Android 17: the clocks with an outline of their own (PackLayer.ownOutline) without their hands, as an icon's bitmap, by their fill. */
+    private static final Map<android.graphics.Shader, Bitmap> outlines = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
+     * Android 17's live clock [clock] (ClockDrawableDelegate) drawn as its drawContent([args]) does, without the icon
+     * shape cut out of it and that shape's shadow: for one with an outline of its own. False for any other, and where
+     * that can't be done: the launcher draws it then.
+     */
+    static boolean drawOutlined(Object clock, java.util.List<Object> args) {
+        if (outlines.isEmpty() || args.size() != 5) return false;
+        try {
+            return drawWhole(clock, args);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            outlines.clear();
+            ModuleMain.log("clocks drawn in the icon shape: " + e);
+            return false;
+        }
+    }
+
+    private static boolean drawWhole(Object clock, java.util.List<Object> args) throws ReflectiveOperationException {
+        Object anim = Ref.get(clock, "animInfo");
+        Bitmap picture = anim != null && Ref.get(anim, "shader") instanceof android.graphics.Shader s ? outlines.get(s) : null;
+        if (picture == null) return false;
+        Method turn = Ref.method(anim.getClass(), "applyTime", java.util.Calendar.class, android.graphics.drawable.LayerDrawable.class);
+        float visible = visibleArea(clock);
+        int side = Ref.getInt(args.get(1), "pathSize", 0);
+        if (turn == null || visible <= 0 || side <= 0 || !(Ref.get(clock, "foreground") instanceof android.graphics.drawable.LayerDrawable hands)) return false;
+        android.graphics.Canvas canvas = (android.graphics.Canvas) args.get(2);
+        Rect at = (Rect) args.get(3);
+        turn.invoke(anim, Ref.get(clock, "time"), hands);
+        int saved = canvas.save();
+        canvas.translate(at.left, at.top);
+        canvas.scale(at.width() / (float) side, at.height() / (float) side);
+        canvas.drawBitmap(picture, null, new Rect(0, 0, side, side), (android.graphics.Paint) args.get(4));
+        canvas.scale(visible, visible, side / 2f, side / 2f);
+        hands.draw(canvas);
+        canvas.restoreToCount(saved);
+        return true;
     }
 
     /**
@@ -362,6 +442,12 @@ final class Launcher3Hooks {
         if (b == null) return;
         Bitmap fill = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
         b.draw(new android.graphics.Canvas(fill));
+        if (PackLayer.ownOutline(clock)) {
+            Bitmap whole = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            new android.graphics.Canvas(whole).drawBitmap(fill, at, at, null);
+            Ref.set(info, "mFlattenedBackground", whole);
+            return;
+        }
         // (Opaque all over: the launcher's own picture is right, with the icon shape's shadow.)
         boolean opaque = true;
         for (int y = 0; y < 16 && opaque; y++) for (int x = 0; x < 16 && opaque; x++)
@@ -388,11 +474,16 @@ final class Launcher3Hooks {
      * of the format, as PackLayer.full draws it. A colour icon from a library comes first (decorate).
      */
     static Drawable withPack(Context ctx, ActivityInfo ai, Drawable d) {
-        if (ctx == null || LiveConfig.colorSet(ai.packageName, ai.name)) return d;
+        if (ctx == null || LiveConfig.overPack(ai.packageName, ai.name, colorSize(ctx))) return d;
         PackSource p = PackLayer.active(ctx);
         if (p == null) return d;
         Drawable packed = PackLayer.full(ctx, p, new ComponentName(ai.packageName, ai.name), d);
         return packed != null ? packed : d;
+    }
+
+    /** Colour icons are read for 64 dp, above any launcher icon's size: they are drawn at the launcher's icon size later. */
+    static int colorSize(Context ctx) {
+        return Math.round(64 * ctx.getResources().getDisplayMetrics().density);
     }
 
     /**
@@ -404,9 +495,7 @@ final class Launcher3Hooks {
         // Live icons (clock hands, calendar date) are subclasses: kept, as a launcher draws them itself.
         boolean plain = d.getClass() == AdaptiveIconDrawable.class || d instanceof BitmapDrawable;
         LiveConfig.ColorIcon color = LiveConfig.colorFor(ai.packageName, ai.name);
-        // (Decoded for 64 dp, above any launcher icon's size: the drawable is drawn at the launcher's icon size later.)
-        Bitmap colorBitmap = color == null ? null
-                : color.bitmap(Math.round(64 * ctx.getResources().getDisplayMetrics().density));
+        Bitmap colorBitmap = color == null ? null : color.bitmap(colorSize(ctx));
         // (A live icon other than an adaptive one has no monochrome layer to give a glyph to.)
         if (!plain && colorBitmap == null && !(d instanceof AdaptiveIconDrawable)) return d;
         Rules rules = LiveConfig.rules();
@@ -415,10 +504,8 @@ final class Launcher3Hooks {
         if (colorBitmap == null && d instanceof AdaptiveIconDrawable && !rules.chain.isEmpty()
                 && rules.chain.get(0) == Rules.Stage.NATIVE && rules.find(ai.packageName, ai.name) == null
                 && rules.scale == 1f && ((AdaptiveIconDrawable) d).getMonochrome() != null) return d;
-        LiveConfig.beginIcon();
         // The icon the launcher just loaded serves as the app's icon (a copy: stages set bounds on it).
-        Drawable.ConstantState state = d.getConstantState();
-        Drawable raw = state != null ? state.newDrawable(ctx.getResources()) : null;
+        Drawable raw = LibraryLive.copy(ctx, d);
         Resolver.Result r = Resolver.resolve(ctx, new ComponentName(ai.packageName, ai.name), ai, rules, raw, LiveConfig.FILES);
         // The app's own layer is what the launcher uses anyway, unless the icon size changes it.
         Drawable glyph = r.glyph != null && (r.source != Resolver.Source.NATIVE || r.scale != 1f) ? r.glyph : null;
@@ -439,18 +526,19 @@ final class Launcher3Hooks {
                     return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(whole, fit), mono);
                 }
             }
-            Rect c = plate ? ColorLayer.contentOf(colorBitmap) : new Rect(0, 0, colorBitmap.getWidth(), colorBitmap.getHeight());
-            Bitmap art = Bitmap.createBitmap(colorBitmap, Math.max(0, c.left), Math.max(0, c.top),
-                    Math.min(c.width(), colorBitmap.getWidth() - Math.max(0, c.left)), Math.min(c.height(), colorBitmap.getHeight() - Math.max(0, c.top)));
+            Rect c = plate ? ColorLayer.contentOf(colorBitmap) : null;
+            Bitmap art = c == null ? colorBitmap : ColorLayer.painted(colorBitmap, c);
             BitmapDrawable fg = new BitmapDrawable(ctx.getResources(), art);
             // Cut to the shape: the painted part fills the 72 dp viewport. Kept as made: the whole picture fits in the
             // circle the shapes share. Either way on an opaque plate, so the launcher renders it full bleed in its own
             // shape: white as launchers wrap legacy icons, or, cut, the colour along its edge (IconRender.cutToShape).
-            float inset = plate ? OUTSIDE : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
-            int back = plate ? IconRender.edgeColor(colorBitmap, c) : Color.WHITE;
+            float inset = c != null ? BLEED : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
+            int back = c != null ? IconRender.edgeColor(colorBitmap, c) : Color.WHITE;
             return new AdaptiveIconDrawable(new ColorDrawable(back), new InsetDrawable(fg, inset), mono);
         }
-        // (A live icon, a clock's or a calendar's, too: it keeps turning, with the glyph as its monochrome layer.)
+        // (A live clock hands out monochrome layers of its own: made again with this glyph, turning where it is its own.)
+        Drawable clock = LibraryLive.withGlyph(d, ai.packageName, r.source == Resolver.Source.NATIVE, r.scale, mono);
+        if (clock != null) return clock;
         if (d instanceof AdaptiveIconDrawable) {
             glyphs.put(d, mono);
             return d;

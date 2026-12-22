@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Picture;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.view.View;
@@ -124,6 +125,8 @@ final class Hooks {
         plan.add(loadIcon, chain -> {
             Object info = chain.proceed();
             if (info != null) {
+                LiveConfig.beginIcon();
+                IconRender.clearDegraded();
                 LiveConfig.watchDate((Context) chain.getArg(0));
                 MonoLayer.attach((Context) chain.getArg(0), (LauncherActivityInfo) chain.getArg(1), info);
                 // (The colour layer may hand back a rebuilt entry: see ColorLayer.apply.)
@@ -131,11 +134,14 @@ final class Hooks {
                 // What ColorOS leaves out of the icon pack in use (calendars, clocks, keywords), unless a library
                 // gives the app a colour icon or the system's own icon.
                 LauncherActivityInfo lai = (LauncherActivityInfo) chain.getArg(1);
-                if (!LiveConfig.colorSet(lai.getComponentName().getPackageName(), lai.getComponentName().getClassName())) {
+                if (!ColorLayer.overPack(lai, info)) {
                     info = PackLayer.applyBitmap((Context) chain.getArg(0), lai, info);
                 }
                 // A library's colour clock turns (its live clock entry).
                 info = LibraryLive.applyBitmap((Context) chain.getArg(0), lai, info);
+                // Made without a file that couldn't be read, or with a fallback that may pass: the launcher's cache entry
+                // for it is marked stale when written.
+                if (LiveConfig.iconFileFailed() || IconRender.degraded()) MonoLayer.markDegraded(info);
             }
             return info;
         });
@@ -151,6 +157,7 @@ final class Hooks {
                 });
 
         if (themed == null) ModuleMain.log("themed drawable class not found, animations will show the ART+ icon");
+        Class<?> clockIcon = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", cl);
         XposedInterface.Hooker themedOrNot = chain -> {
             Object[] args = chain.getArgs().toArray();
             int flags = (Integer) args[flagsArg];
@@ -168,11 +175,22 @@ final class Hooks {
             }
             Object d = chain.proceed(args);
             if (themed != null && themed.isInstance(d)) applyComposite(d, false);
+            // (Read straight from the drawable in places: its copy's picture is the clock as it shows, below.)
+            if (clockIcon != null && clockIcon.isInstance(d) && Ref.get(((Drawable) d).getConstantState(), "mBitmap") instanceof Bitmap now) {
+                Ref.set(d, "mBitmap", now);
+            }
             return d;
         };
         plan.add(newIcon, themedOrNot);
         Class<?> cClockInfo = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", cl);
         optional(plan, Ref.declared(cClockInfo, "newIcon", newIcon.getParameterTypes()), themedOrNot, "ClockBitmapInfo.newIcon");
+        // Opening and closing an app, a drag and the like show an icon's picture (a copy of the drawable, its mBitmap): a
+        // clock's is the app's icon as it was loaded, in colours and at that time. It becomes the clock as it shows now.
+        optional(plan, Ref.declared(clockIcon, "newConstantState"), chain -> {
+            Object state = chain.proceed();
+            if (state instanceof Drawable.ConstantState copy) drawInto(copy);
+            return state;
+        }, "ClockIconDrawable.newConstantState");
         // A copy of a clock entry (the launcher makes one for each flag it sets) gets the factory's edge back, so its hands
         // would be smaller than its face (PackLayer.fit).
         optional(plan, Ref.declared(cClockInfo, "clone"), chain -> {
@@ -242,8 +260,7 @@ final class Hooks {
         // when its view comes on screen (Launcher3's BubbleTextView.onVisibilityAggregated is missing): a clock set before
         // the home screen shows stood still. One that is drawn is visible; drawing it plans the next minute.
         if (Ref.declared(cBtv, "onVisibilityAggregated", boolean.class) == null) {
-            Class<?> cClock = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", cl);
-            optional(plan, Ref.declared(cClock, "drawInternal", Canvas.class, Rect.class), chain -> {
+            optional(plan, Ref.declared(clockIcon, "drawInternal", Canvas.class, Rect.class), chain -> {
                 Drawable clock = (Drawable) chain.getThisObject();
                 if (!clock.isVisible()) clock.setVisible(true, false);
                 return chain.proceed();
@@ -310,7 +327,25 @@ final class Hooks {
      */
     private static boolean ownsLiveIcon(String pkg) {
         if (LiveConfig.anyColorPicture(pkg)) return true;
-        return !LiveConfig.systemIconSet(pkg) && (PackLayer.ownsLiveIcon(pkg) || LibraryLive.ownsLiveIcon(pkg));
+        // (On the home screen the app shows its Monet icon: a theme's live one is in its own colours.)
+        boolean monet = Boolean.TRUE.equals(homeContext.get()) && !LiveConfig.followSystem();
+        return !LiveConfig.systemIconSet(pkg) && (monet || PackLayer.ownsLiveIcon(pkg) || LibraryLive.ownsLiveIcon(pkg));
+    }
+
+    /** ColorOS: live clock drawable state [copy]'s picture becomes the clock as it draws itself now. */
+    private static void drawInto(Drawable.ConstantState copy) {
+        try {
+            if (!(Ref.get(copy, "mBitmap") instanceof Bitmap old) || old.getWidth() <= 1) return;
+            Drawable d = copy.newDrawable();
+            d.setBounds(0, 0, old.getWidth(), old.getHeight());
+            // (Recorded: the clock's own pictures are hardware bitmaps, which a canvas on a bitmap doesn't take.)
+            Picture p = new Picture();
+            d.draw(p.beginRecording(old.getWidth(), old.getHeight()));
+            p.endRecording();
+            Ref.set(copy, "mBitmap", Bitmap.createBitmap(p, old.getWidth(), old.getHeight(), Bitmap.Config.ARGB_8888));
+        } catch (RuntimeException e) {
+            ModuleMain.log("clock's picture left as it was: " + e);
+        }
     }
 
     /** The package a fancy-icon lookup is for: its String argument, or its ComponentName's. */

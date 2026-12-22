@@ -57,6 +57,21 @@ final class LiveConfig {
     static boolean iconFileFailed() {
         return fileFailed.get()[0];
     }
+
+    /**
+     * The apps whose icon was made without a file that couldn't be read (a framework not answering yet): their icon state
+     * says so until the launcher starts again, so an icon it stored is then made anew.
+     */
+    static final java.util.Set<String> incomplete = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** In the icon state of the apps in [incomplete]. */
+    static final String UNREAD = "-u";
+
+    /** The icon being built on this thread (beginIcon) is done: app [pkg]'s. */
+    static void endIcon(String pkg) {
+        if (!iconFileFailed()) incomplete.remove(pkg);
+        else if (incomplete.add(pkg)) PackLaunchers.notDrawn();
+    }
     private static final Object MISSING = new Object();
 
     private static volatile long guardReset;
@@ -282,6 +297,16 @@ final class LiveConfig {
         return !m.isEmpty() && (m.containsKey(pkg + "/" + act) || m.containsKey(pkg));
     }
 
+    /**
+     * Whether the app shows a library's colour icon ([size] pixels) or its own ("system icon") instead of the icon
+     * pack's. Not with a colour icon whose file can't be read: the pack's shows then.
+     */
+    static boolean overPack(String pkg, String act, int size) {
+        if (!colorSet(pkg, act)) return false;
+        ColorIcon c = colorFor(pkg, act);
+        return c == null || c.bitmap(size) != null;
+    }
+
     /** Whether package [pkg] or one of its activities has a colour icon with a picture (not the system's own icon). */
     static boolean anyColorPicture(String pkg) {
         java.util.Map<String, ColorIcon> m = colors;
@@ -345,6 +370,8 @@ final class LiveConfig {
             ModuleMain.log("colour file " + id + " missing");
             return null;
         } catch (Throwable t) {
+            // (As in FILES: the icon is made again on the next start.)
+            fileFailed.get()[0] = true;
             ModuleMain.log("colour file " + id + " unavailable: " + t);
             return null;
         }
@@ -398,6 +425,7 @@ final class LiveConfig {
         ensureWatched();
         String part = stamps.appPart(pkg) + sourcesPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg)
                 + LibraryLive.statePart(pkg);
+        if (pkg != null && incomplete.contains(pkg)) part += UNREAD;
         return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
     }
 
@@ -466,6 +494,8 @@ final class LiveConfig {
             packages = ctx.getPackageManager();
         }
         PackLayer.attach(ctx, null);
+        // (Before it counts as watched: another thread may ask at once.)
+        if (ctx != null && !dateWatched) night = isNight(ctx.getResources().getConfiguration());
         if (ctx == null || !watchNow()) return;
         try {
             android.content.IntentFilter f = new android.content.IntentFilter();
@@ -474,11 +504,16 @@ final class LiveConfig {
             f.addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED);
             // (Each minute: a default app chosen since moves an icon pack's keyword icon; no broadcast tells of it.)
             f.addAction(android.content.Intent.ACTION_TIME_TICK);
+            // (Before the first unlock most default apps can't be asked for.)
+            f.addAction(android.content.Intent.ACTION_USER_UNLOCKED);
             android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, android.content.Intent i) {
-                    if (android.content.Intent.ACTION_TIME_TICK.equals(i.getAction())) {
-                        PackLayer.checkKeywords();
+                    boolean unlocked = android.content.Intent.ACTION_USER_UNLOCKED.equals(i.getAction());
+                    if (unlocked || android.content.Intent.ACTION_TIME_TICK.equals(i.getAction())) {
+                        // (A lookup for each keyword: not on the thread the launcher draws on.)
+                        if (PackLayer.packChosen()) new Thread(PackLayer::checkKeywords, "HomeTint-keywords").start();
+                        if (unlocked && PackLaunchers.active()) PackLaunchers.refresh();
                         return;
                     }
                     if (Resolver.anyDayIcons() || PackLayer.anyCalendars() || LibraryLive.anyCalendars()) refreshSoon();

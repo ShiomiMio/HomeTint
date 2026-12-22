@@ -6,6 +6,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import java.util.concurrent.atomic.AtomicLong;
 import moe.shiomi.hometint.core.IconRender;
@@ -22,6 +23,13 @@ final class ColorLayer {
 
     static long applied() {
         return applied.get();
+    }
+
+    /** LiveConfig.overPack at the size of this launcher's icon of [lai] ([bitmapInfo]). */
+    static boolean overPack(LauncherActivityInfo lai, Object bitmapInfo) {
+        ComponentName cn = lai.getComponentName();
+        Bitmap icon = (Bitmap) Ref.get(bitmapInfo, "icon");
+        return LiveConfig.overPack(cn.getPackageName(), cn.getClassName(), icon == null ? 0 : icon.getWidth());
     }
 
     private static volatile boolean announced;
@@ -123,28 +131,19 @@ final class ColorLayer {
         }
     }
 
-    /** Where the app's own icon is painted in its bitmap (the launcher leaves room for faint shadows around it). */
+    /**
+     * Where the app's own icon is painted in its bitmap (the launcher leaves room for faint shadows around it): a square
+     * around the middle of what is painted (icons are square), which may reach past the bitmap's edges.
+     */
     static Rect contentOf(Bitmap b) {
-        int w = b.getWidth(), h = b.getHeight();
-        int minX = w, minY = h, maxX = -1, maxY = -1;
-        int step = Math.max(1, w / 96);
-        // One read per sampled row instead of a native call per pixel.
-        int[] row = new int[w];
-        for (int y = 0; y < h; y += step) {
-            b.getPixels(row, 0, w, 0, y, w, 1);
-            for (int x = 0; x < w; x += step) {
-                if ((row[x] >>> 24) > 200) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-        }
-        if (maxX < minX) return new Rect(0, 0, w, h);
-        // A square around the centre of what is painted (icons are square; shadows only add below).
-        int side = Math.max(maxX - minX, maxY - minY) + step;
-        int cx = (minX + maxX + step) / 2, cy = (minY + maxY + step) / 2;
-        return new Rect(cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side);
+        return IconRender.opaqueSquare(b);
+    }
+
+    /** What is painted in [b] on its own, see-through where its square ([contentOf]: [c]) reaches past the edges. */
+    static Bitmap painted(Bitmap b, Rect c) {
+        Bitmap own = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
+        Bitmap out = Bitmap.createBitmap(c.width(), c.height(), Bitmap.Config.ARGB_8888);
+        new Canvas(out).drawBitmap(own, -c.left, -c.top, null);
+        return out;
     }
 }

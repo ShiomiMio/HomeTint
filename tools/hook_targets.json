@@ -487,6 +487,18 @@
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "drawInternal", "params": ["android.graphics.Canvas", "android.graphics.Rect"]}]
     },
     {
+      "id": "ClockIconDrawable.newConstantState", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "the picture opening and closing an app shows for a clock: the clock as it is now, in Monet where it is",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "newConstantState", "params": []}]
+    },
+    {
+      "id": "clockState.mBitmap", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.Bitmap", "write": true,
+      "source": "Hooks.drawInto", "note": "on what ClockIconDrawable.newConstantState returns",
+      "candidates": [
+        {"class": {"return_of": {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "newConstantState", "params": []}}, "name": "mBitmap"}
+      ]
+    },
+    {
       "id": "live clock, drawn", "launchers": ["coloros", "pixel"], "kind": "hook", "source": "ClockMinute.install",
       "note": "the hands turn at the clock's minute, not at the uptime's; ClockDrawableDelegate from Android 17 on",
       "candidates": [
@@ -517,6 +529,31 @@
       "id": "ClockAnimationInfo.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "PackLayer.clockInfo",
       "note": "Android 17's clock parts, where ClockDrawableWrapper has no factory",
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockAnimationInfo", "params": ["int", "int", "int", "int", "int", "int", "android.graphics.drawable.Drawable$ConstantState", "int", "android.graphics.Shader"]}]
+    },
+    {
+      "id": "ClockDrawableDelegate.animInfo", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.drawOutlined",
+      "note": "Android 17: an app's own clock on an icon pack's plate, with the plate's outline; without it in the icon shape",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "animInfo"}]
+    },
+    {
+      "id": "ClockDrawableDelegate.foreground", "launchers": ["pixel"], "kind": "field", "type": "android.graphics.drawable.LayerDrawable", "source": "Launcher3Hooks.drawOutlined",
+      "note": "Android 17: an app's own clock on an icon pack's plate, with the plate's outline; without it in the icon shape",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "foreground"}]
+    },
+    {
+      "id": "ClockDrawableDelegate.time", "launchers": ["pixel"], "kind": "field", "type": "java.util.Calendar", "source": "Launcher3Hooks.drawOutlined",
+      "note": "Android 17: an app's own clock on an icon pack's plate, with the plate's outline; without it in the icon shape",
+      "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "time"}]
+    },
+    {
+      "id": "IconShape.pathSize", "launchers": ["pixel"], "kind": "field", "type": "int", "source": "Launcher3Hooks.drawOutlined",
+      "note": "Android 17: an app's own clock on an icon pack's plate, with the plate's outline; without it in the icon shape",
+      "candidates": [{"class": "com.android.launcher3.icons.IconShape", "name": "pathSize"}]
+    },
+    {
+      "id": "IconNormalizer.ICON_VISIBLE_AREA_FACTOR", "launchers": ["pixel"], "kind": "field", "type": "float", "source": "Launcher3Hooks.drawOutlined",
+      "note": "Android 17: an app's own clock on an icon pack's plate, with the plate's outline; without it in the icon shape",
+      "candidates": [{"class": "com.android.launcher3.icons.IconNormalizer", "name": "ICON_VISIBLE_AREA_FACTOR"}]
     },
     {
       "id": "ClockAnimationInfo.applyTime", "launchers": ["pixel"], "kind": "call", "source": "PackLayer.clockByParts",
@@ -741,6 +778,32 @@
       "candidates": [{"class": "com.honeyspace.sdk.source.entity.ComponentKey", "name": "getUser", "params": []}]
     },
     {
+      "id": "FolderItem.<init>", "launchers": ["oneui"], "kind": "constructor", "source": "PackClocks.followFolders",
+      "note": "with those below, a clock in a closed folder's small picture moves; the code takes the constructor with the most parameters",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.FolderItem", "params": ["int", "androidx.lifecycle.MutableLiveData", "int", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "androidx.lifecycle.MutableLiveData", "android.graphics.Bitmap", "int", "java.util.Map", "androidx.lifecycle.MutableLiveData", "com.honeyspace.sdk.source.entity.FolderItem$FolderEvent", "int", "int", "com.honeyspace.sdk.source.entity.SpannableStyle", "kotlinx.coroutines.flow.MutableStateFlow", "com.honeyspace.sdk.source.entity.LabelEditableItem", "boolean"]}]
+    },
+    {
+      "id": "FolderItem.getChildren", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followFolders",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.FolderItem", "name": "getChildren", "params": []}]
+    },
+    {
+      "id": "FolderItem.getFolderEvent", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followFolders",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.FolderItem", "name": "getFolderEvent", "params": []}]
+    },
+    {
+      "id": "FolderEvent.getNotifyItemChanged", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followFolders",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.FolderItem$FolderEvent", "name": "getNotifyItemChanged", "params": []}]
+    },
+    {
+      "id": "MutableSharedFlow.emit", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followFolders",
+      "note": "on what getNotifyItemChanged returns",
+      "candidates": [{"class": "kotlinx.coroutines.flow.MutableSharedFlow", "name": "emit", "params": ["java.lang.Object", "kotlin.coroutines.Continuation"]}]
+    },
+    {
+      "id": "Unit.INSTANCE", "launchers": ["oneui"], "kind": "field", "source": "PackClocks.followFolders",
+      "candidates": [{"class": "kotlin.Unit", "name": "INSTANCE"}]
+    },
+    {
       "id": "IconManager.getInstance", "launchers": ["vivo"], "kind": "call", "source": "PackLaunchers.redraw",
       "note": "with updateIconDrawable, the fallback for LauncherApps' callbacks: a changed icon shows once the launcher draws it again",
       "candidates": [
@@ -756,9 +819,23 @@
       ]
     },
     {
-      "id": "DynamicIconUpdateManager", "launchers": ["vivo"], "kind": "class", "source": "PackClocks.findVivo",
-      "note": "its static getter and its static (itself, List) method, both renamed in each version: without them a pack's clock shows the time it was drawn at",
+      "id": "DynamicIconUpdateManager", "launchers": ["vivo"], "kind": "class", "source": "PackClocks.installVivo, PackClocks.followFolderViews",
+      "note": "its static getter and its static (itself, List) method, both renamed in each version: without them a pack's clock shows the time it was drawn at; its only instance method given one launcher object: when folders look at their icons again",
       "candidates": [{"class": "com.bbk.launcher2.changed.dynamicicon.DynamicIconUpdateManager"}]
+    },
+    {
+      "id": "FolderIcon.onAttachedToWindow", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "VivoFolders.install",
+      "note": "with its (boolean, boolean, boolean, String) method, renamed in each version, and the updater's method for one item: a clock in a closed folder's small picture moves",
+      "candidates": [{"class": "com.bbk.launcher2.folder.FolderIcon", "name": "onAttachedToWindow", "params": []}]
+    },
+    {
+      "id": "FolderIcon.getFolder", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoFolders.install",
+      "note": "with ItemIcon.getPackageName: which apps' icons the launcher doesn't store when they change; without them, all of them count as such",
+      "candidates": [{"class": "com.bbk.launcher2.folder.FolderIcon", "name": "getFolder", "params": []}]
+    },
+    {
+      "id": "ItemIcon.getPackageName", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoFolders.install",
+      "candidates": [{"class": "com.bbk.launcher2.icon.ItemIcon", "name": "getPackageName", "params": []}]
     },
     {
       "id": "OplusUXIconLoaderImpl", "launchers": ["coloros"], "framework": true, "kind": "call", "source": "IconRender.buildFramework, PackLayer.packBox",

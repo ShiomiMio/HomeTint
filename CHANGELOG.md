@@ -36,6 +36,27 @@
 - Colour icons that are cut to the icon shape and don't fill it (round or cut-out pictures) no longer have white corners
   on One UI Home, vivo's launcher, Pixel Launcher and AOSP Launcher3: the picture's own edge colour fills them.
 - LSPosed edition: on a launcher version that lacks something HomeTint uses, only the feature that needs it stays off.
+- Clocks that turn their hands (LSPosed edition): Monet clocks, the app's own and an icon pack's, take the icon size set in
+  HomeTint and keep turning. An app's own live clock keeps turning on a pack's back plate too, with the plate's outline.
+  The corners around a round clock face are filled with the colour along its edge; a face with an outline of its own
+  keeps it whole. On Android 13 to 16, Pixel Launcher and AOSP Launcher3 no longer crash on a pack clock whose Monet
+  layer doesn't turn.
+- ColorOS / OxygenOS: opening or closing the clock app, or dragging its icon, shows the clock as it is on the home
+  screen, at the time it is; before, the coloured icon at 12:00 could flash up.
+- One UI Home: after a restart, icons that changed while the phone was off are drawn again once the phone is unlocked. A
+  clock put on the home screen shows as soon as its icon is loaded, and clocks in the taskbar of tablets and foldables
+  keep the time while another app is open.
+- LSPosed edition: an icon whose file can't be read for a moment while the launcher starts shows the icon pack's icon and
+  is made again at the next start; before, it could stay wrong. After HomeTint turned itself off because the launcher
+  kept crashing, all icons are drawn again once it is turned back on.
+- LSPosed edition: at some display sizes, colour icons cut to the icon shape no longer have a thin line of another
+  colour at the edge.
+- One UI Home and vivo's launcher: a clock in a closed folder moves in the folder's small picture too.
+- vivo's launcher: after a restart, icons in folders no longer go back to the pictures from before the last change (another
+  pack or library, yesterday's date), nor do those of the other home screen style or of simple mode after switching.
+  What changed is drawn again about two seconds after the launcher starts, not five.
+- LSPosed edition: the launcher's screen no longer waits while a changed icon pack is read.
+- LSPosed edition: HomeTint also turns itself off after repeated launcher crashes when the phone's storage is full.
 
 ## 1.1.0-beta.3 (2026-12-22)
 

@@ -11,6 +11,7 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -98,17 +99,34 @@ final class CrashGuard {
             b.append("\npid=").append(pid).append("\nstart=").append(start)
                     .append("\nstarted=").append(started ? 1 : 0)
                     .append("\nversion=").append(version).append("\nreset=").append(reset).append('\n');
-            File tmp = new File(f.getPath() + ".tmp");
             try {
-                File d = f.getParentFile();
-                if (d != null && !d.isDirectory()) d.mkdirs();
-                try (FileOutputStream out = new FileOutputStream(tmp)) {
-                    out.write(b.toString().getBytes(StandardCharsets.UTF_8));
-                    out.getFD().sync();
-                }
-                if (!tmp.renameTo(f)) throw new IOException("rename failed");
+                replace(f, b.toString());
             } catch (Throwable t) {
                 ModuleMain.log("crash guard write failed: " + t);
+            }
+        }
+    }
+
+    /**
+     * Gives a file in {@link #dir} a new text, all of it or none: the launcher may be stopped at any moment. With the
+     * storage full there is no room for a second file, but what the old one takes up can still be written over.
+     */
+    static void replace(File f, String text) throws IOException {
+        byte[] b = text.getBytes(StandardCharsets.UTF_8);
+        File tmp = new File(f.getPath() + ".tmp");
+        try {
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(b);
+                out.getFD().sync();
+            }
+            if (!tmp.renameTo(f)) throw new IOException("rename failed");
+        } catch (IOException e) {
+            tmp.delete();
+            if (!f.isFile()) throw e;
+            try (RandomAccessFile out = new RandomAccessFile(f, "rw")) {
+                out.write(b);
+                out.setLength(b.length);
+                out.getFD().sync();
             }
         }
     }
@@ -154,6 +172,7 @@ final class CrashGuard {
         }
         if (s.disabled) {
             s.write(f);
+            forgetDrawn();
             return false;
         }
         if (s.pid > 0 && s.pid != me) {
@@ -171,6 +190,7 @@ final class CrashGuard {
             s.disabled = true;
             s.pid = 0;
             s.write(f);
+            forgetDrawn();
             notice();
             return false;
         }
@@ -192,6 +212,11 @@ final class CrashGuard {
             alive.start();
         }
         return true;
+    }
+
+    /** What the launcher draws while the module stays out is not the pack's: all of it is drawn again once it is back. */
+    private static void forgetDrawn() {
+        file(PackLaunchers.DRAWN_FILE).delete();
     }
 
     /** The launcher finished binding its workspace: this start succeeded, so earlier crashes no longer chain. */

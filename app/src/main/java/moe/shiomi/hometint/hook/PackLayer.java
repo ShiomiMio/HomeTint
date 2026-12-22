@@ -9,6 +9,7 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
@@ -236,6 +237,16 @@ final class PackLayer {
         return p.covers(pkg) || p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null || composes(p);
     }
 
+    /** Whether an icon pack is chosen for this launcher, installed or not. */
+    static boolean packChosen() {
+        Context ctx = context;
+        try {
+            return ctx != null && activePackage(ctx) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** The pack's keywords' default apps looked up again, when it has keywords (PackSource.checkKeywords). */
     static void checkKeywords() {
         Context ctx = context;
@@ -297,7 +308,10 @@ final class PackLayer {
             String item = p.itemFor(cn);
             d = item == null ? null : p.drawable(item, density(ctx));
         }
-        if (d == null && appIcon != null) d = composed(ctx, p, cn.getPackageName(), appIcon);
+        if (d == null && appIcon != null) {
+            d = composedClock(ctx, p, cn.getPackageName(), appIcon);
+            if (d == null) d = composed(ctx, p, cn.getPackageName(), appIcon);
+        }
         // Pack pictures and pack clocks (live subclasses) are drawn as made: not on a plate, not full bleed on black.
         if (d != null && d.getClass() != AdaptiveIconDrawable.class) asIs.add(d);
         return d;
@@ -337,9 +351,45 @@ final class PackLayer {
         return m == null ? null : m.mutate();
     }
 
+    /** Whether the pack says how to draw an app it has no icon for. */
+    private static boolean hasPlate(PackSource p) {
+        return !p.backs.isEmpty() || p.mask != null || p.upon != null || p.scale != 1f;
+    }
+
+    /** Live clocks with an outline of their own, not the launcher's icon shape (composedClock). */
+    private static final Set<Drawable> outlined = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    static boolean ownOutline(Drawable clock) {
+        return outlined.contains(clock);
+    }
+
+    /**
+     * Launcher3's live clock [icon] (an app's own) as composed draws an app's icon, still turning: that picture of its
+     * face as the background, drawn with its own outline (ownOutline), under the hands at the pack's scale. Null for any
+     * other icon.
+     */
+    private static Drawable composedClock(Context ctx, PackSource p, String pkg, Drawable icon) {
+        LibraryLive.Face face = hasPlate(p) ? LibraryLive.ownFace(icon) : null;
+        if (face == null) return null;
+        int under = face.layers.size();
+        for (int hand : new int[]{face.hour, face.minute, face.second}) if (hand >= 0) under = Math.min(under, hand);
+        if (under == face.layers.size()) return null;
+        Drawable plate = composed(ctx, p, pkg, new AdaptiveIconDrawable(face.back, stacked(face.layers.subList(0, under).toArray(new Drawable[0]))));
+        if (plate == null) return null;
+        face.back = new InsetDrawable(plate, Launcher3Hooks.OUTSIDE);
+        face.layers.subList(0, under).clear();
+        face.layers.replaceAll(l -> new InsetDrawable(l, (1 - p.scale) / 2));
+        if (face.hour >= 0) face.hour -= under;
+        if (face.minute >= 0) face.minute -= under;
+        if (face.second >= 0) face.second -= under;
+        Drawable clock = LibraryLive.make(pkg, face, null, false);
+        if (clock != null) outlined.add(clock);
+        return clock;
+    }
+
     /** An app the pack has no icon for, drawn as the pack says (ADW's iconback, iconmask, iconupon and scale). */
     private static Drawable composed(Context ctx, PackSource p, String pkg, Drawable icon) {
-        if (p.backs.isEmpty() && p.mask == null && p.upon == null && p.scale == 1f) return null;
+        if (!hasPlate(p)) return null;
         try {
             int size = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
             int density = density(ctx);
@@ -410,7 +460,8 @@ final class PackLayer {
                     carry(info, live);
                     // The app's Monet icon as on its old entry, turning where it is the pack's own.
                     MonoLayer.attach(ctx, lai, live);
-                    if (MonoLayer.packGivesMono(ctx, lai)) theme(live, d);
+                    float glyph = MonoLayer.packMonoScale(ctx, lai);
+                    if (glyph > 0) theme(live, LibraryLive.monet(d, glyph * clockGlyphScale(ctx, live)));
                     return live;
                 }
             }
@@ -509,7 +560,7 @@ final class PackLayer {
      * Monet icon is on (the launcher's factory leaves them out: ColorOS never turns its own themed icons on).
      */
     static void theme(Object entry, Drawable live) {
-        Object theme = Ref.get(live, "mThemeInfo");
+        Object theme = live == null ? null : Ref.get(live, "mThemeInfo");
         Object icon = Ref.get(entry, "icon");
         Bitmap plate = theme != null && icon instanceof Bitmap b ? MonoLayer.plate(b.getWidth()) : null;
         if (plate != null && Ref.set(entry, "themeBackground", plate)) Ref.set(entry, "themeData", theme);
@@ -593,8 +644,12 @@ final class PackLayer {
      */
     static Drawable liveClock(String name, int id, IntFunction<Drawable> load, PackSource.Clock k) {
         if (clocks != Clocks.LIVE) return clocks == Clocks.PICTURE ? atNow(load.apply(id), k) : null;
+        IntFunction<Drawable> ready = i -> {
+            Drawable face = load.apply(i);
+            return face instanceof AdaptiveIconDrawable a ? turnable(a, k) : face;
+        };
         Method make = clockFactory();
-        if (make == null) return clockByParts(name, load.apply(id), k);
+        if (make == null) return clockByParts(name, ready.apply(id), k);
         try {
             // The clock app meta-data keys (the launcher's, not classes in it).
             String key = "com.android.launcher3.";
@@ -607,7 +662,7 @@ final class PackLayer {
             b.putInt(key + "DEFAULT_MINUTE", k.minute);
             b.putInt(key + "DEFAULT_SECOND", k.second);
             Class<?>[] params = make.getParameterTypes();
-            Object d = params.length == 3 ? make.invoke(null, Build.VERSION.SDK_INT, b, load) : make.invoke(null, b, load);
+            Object d = params.length == 3 ? make.invoke(null, Build.VERSION.SDK_INT, b, ready) : make.invoke(null, b, ready);
             return d instanceof Drawable ? (Drawable) d : null;
         } catch (Throwable t) {
             ModuleMain.log("pack clock " + name + " not live: " + t);
@@ -639,6 +694,15 @@ final class PackLayer {
             l.setBounds(0, 0, size, size);
             l.draw(canvas);
         }
+        // One with see-through room in it (a clock's own outline) stays the picture it is, as the pack's others: an
+        // adaptive icon draws itself on black.
+        int edge = Math.round(size * Launcher3Hooks.OUTSIDE);
+        int side = size - 2 * edge;
+        for (int i = 0; i < 256; i++) {
+            if (Color.alpha(picture.getPixel(edge + (i % 16 * 2 + 1) * side / 32, edge + (i / 16 * 2 + 1) * side / 32)) < 255) {
+                return new BitmapDrawable(ctx.getResources(), Bitmap.createBitmap(picture, edge, edge, side, side));
+            }
+        }
         return new AdaptiveIconDrawable(new ColorDrawable(0), new BitmapDrawable(ctx.getResources(), picture));
     }
 
@@ -659,7 +723,39 @@ final class PackLayer {
         Drawable[] layers = new Drawable[src.getNumberOfLayers()];
         float inset = AdaptiveIconDrawable.getExtraInsetFraction() / (1 + 2 * AdaptiveIconDrawable.getExtraInsetFraction());
         for (int i = 0; i < layers.length; i++) layers[i] = new InsetDrawable(src.getDrawable(i), inset);
-        return filled(new AdaptiveIconDrawable(new ColorDrawable(0), new LayerDrawable(layers)), k);
+        return filled(new AdaptiveIconDrawable(new ColorDrawable(0), stacked(layers)), k);
+    }
+
+    /**
+     * [layers] as a layer list, each over the whole of it. (A list's default nests them: an inset one, whose insets count
+     * as its padding, makes the ones after it smaller.)
+     */
+    static LayerDrawable stacked(Drawable... layers) {
+        LayerDrawable l = new LayerDrawable(layers);
+        l.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+        return l;
+    }
+
+    /**
+     * Clock [a] with a monochrome layer the launcher can turn: a layer list with the layers of [k]'s hands (Launcher3 of
+     * Android 13 to 16 takes any other one for such a list, and stops). A still one goes on a layer no hand is at.
+     * The second hand, which the launcher takes out of the face, goes from here too.
+     */
+    static AdaptiveIconDrawable turnable(AdaptiveIconDrawable a, PackSource.Clock k) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return a;
+        Drawable mono = a.getMonochrome();
+        if (mono == null) return a;
+        int hands = Math.max(k.hourLayer, k.minuteLayer) + 1;
+        if (mono instanceof LayerDrawable l && l.getNumberOfLayers() >= hands) {
+            if (k.secondLayer >= 0 && k.secondLayer < l.getNumberOfLayers()) {
+                ((LayerDrawable) l.mutate()).setDrawable(k.secondLayer, new ColorDrawable(0));
+            }
+            return a;
+        }
+        Drawable[] slots = new Drawable[hands + 1];
+        for (int i = 0; i < hands; i++) slots[i] = new ColorDrawable(0);
+        slots[hands] = mono;
+        return new AdaptiveIconDrawable(a.getBackground(), a.getForeground(), stacked(slots));
     }
 
     /** Largest enlargement of a clock face (a face a third of the icon is left as it is: drawn so on purpose). */
@@ -675,7 +771,9 @@ final class PackLayer {
      * its shape: a face drawn as a whole picture (its own outline, clear around it, as a pack made from a theme's
      * picture has it) is otherwise cut nowhere and shows its own outline, unlike the icons around it. The face is what
      * the background and the layers other than [k]'s hands draw; every layer is enlarged alike, so the hands keep
-     * their place on it. [a] itself where its face already fills the icon or can't be measured.
+     * their place on it. Room a round face leaves in the corners takes the colour along its edge, as behind any other
+     * picture cut to the shape (IconRender.cutToShape). [a] itself where its face already fills the icon or can't be
+     * measured.
      */
     static AdaptiveIconDrawable filled(AdaptiveIconDrawable a, PackSource.Clock k) {
         if (!(a.getForeground() instanceof LayerDrawable)) return a;
@@ -714,19 +812,27 @@ final class PackLayer {
             if (right < left || bottom < top) return a;
             float mid = size / 2f;
             float reach = Math.max(Math.max(mid - left, right + 1 - mid), Math.max(mid - top, bottom + 1 - mid));
-            // (A face already filling the icon is a full-bleed one: left as it is.)
             float fill = (shown / 2) / reach;
-            float scale = fill * FILL_OVERSHOOT;
-            if (fill < 1.005f || scale > MAX_FILL) return a;
+            if (fill * FILL_OVERSHOOT > MAX_FILL) return a;
+            boolean open = false;
+            for (int y = top; y <= bottom && !open; y++) for (int x = left; x <= right && !open; x++) open = (px[y * size + x] >>> 24) < 250;
+            boolean corners = open && IconRender.isPlate(face);
+            // (A face already filling the icon is a full-bleed one: left as it is. One with an outline of its own is taken
+            // to the edge, not past it.)
+            float scale = fill < 1.005f ? 1f : open && !corners ? fill : fill * FILL_OVERSHOOT;
+            if (scale == 1f && !corners) return a;
             float grow = (1 - scale) / 2;
             Drawable[] layers = new Drawable[fg.getNumberOfLayers()];
             for (int i = 0; i < layers.length; i++) {
                 Drawable l = fg.getDrawable(i);
                 layers[i] = l == null ? null : new InsetDrawable(l, grow);
             }
-            LayerDrawable big = new LayerDrawable(layers);
-            big.setPaddingMode(fg.getPaddingMode());
+            LayerDrawable big = stacked(layers);
             Drawable b = back == null ? null : new InsetDrawable(back, grow);
+            if (corners) {
+                Drawable edge = new ColorDrawable(IconRender.edgeColor(face, new android.graphics.Rect(left, top, right + 1, bottom + 1)));
+                b = b == null ? edge : stacked(edge, b);
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && a.getMonochrome() != null) {
                 return new AdaptiveIconDrawable(b, big, a.getMonochrome());
             }
