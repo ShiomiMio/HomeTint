@@ -281,6 +281,13 @@ final class PackLaunchers {
                 UserManager users = samsung() ? ctx.getSystemService(UserManager.class) : null;
                 LauncherApps apps = ctx.getSystemService(LauncherApps.class);
                 if (apps == null || users != null && !users.isUserUnlocked()) return;
+                if (!lookedBack) {
+                    lookedBack = true;
+                    if (CrashGuard.ranWithout(ctx)) {
+                        ModuleMain.log("the launcher ran without the module meanwhile: icons drawn again");
+                        forgetDrawn();
+                    }
+                }
                 PackSource p = PackLayer.active(ctx);
                 Map<UserHandle, List<LauncherActivityInfo>> all = new HashMap<>();
                 for (UserHandle user : apps.getProfiles()) all.put(user, apps.getActivityList(null, user));
@@ -457,6 +464,20 @@ final class PackLaunchers {
             m.clear();
         }
         return drawn = m;
+    }
+
+    /** Whether this start has asked for launcher runs without the module (on the worker alone). */
+    private static boolean lookedBack;
+
+    /**
+     * What the launcher draws while the module stays out is not from here: every icon noted as drawn is drawn again once
+     * it is back. (Still noted, so those of a pack taken away meanwhile go, too.)
+     */
+    static synchronized void forgetDrawn() {
+        Map<String, String> before = drawn();
+        Map<String, String> none = new HashMap<>(before);
+        none.replaceAll((app, state) -> LAYOUT.equals(app) ? state : NOT_STORED);
+        if (!none.equals(before)) keepDrawn(none);
     }
 
     /** An icon was made without a file that couldn't be read (LiveConfig.incomplete): the next refresh asks for it again. */

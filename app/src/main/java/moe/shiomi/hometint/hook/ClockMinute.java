@@ -31,8 +31,12 @@ final class ClockMinute {
                 if (m.isBridge() || !shown && !turned) continue;
                 // (Each of these plans the next turn, and drops what was planned before.)
                 x.hook(m).intercept(chain -> {
-                    Object r = content && Launcher3Hooks.drawOutlined(chain.getThisObject(), chain.getArgs()) ? null : chain.proceed();
-                    plan(chain.getThisObject(), shown);
+                    Object clockPart = chain.getThisObject();
+                    boolean drawn = content && Launcher3Hooks.drawOutlined(clockPart, chain.getArgs());
+                    Object r = drawn ? null : chain.proceed();
+                    // (Drawn here, the launcher did not drop it.)
+                    if (drawn) drop(clockPart);
+                    plan(clockPart, shown);
                     return r;
                 });
                 hooked++;
@@ -43,8 +47,17 @@ final class ClockMinute {
         }
     }
 
+    /** The drawable that wakes [clock]: itself, or the one it is part of. */
+    private static Object host(Object clock) {
+        return clock instanceof Drawable ? clock : Ref.get(clock, "host");
+    }
+
+    private static void drop(Object clock) {
+        if (host(clock) instanceof Drawable d && clock instanceof Runnable turn) d.unscheduleSelf(turn);
+    }
+
     private static void plan(Object clock, boolean now) {
-        Object d = clock instanceof Drawable ? clock : Ref.get(clock, "host");
+        Object d = host(clock);
         if (!(d instanceof Drawable) || !(clock instanceof Runnable) || !((Drawable) d).isVisible()) return;
         ((Drawable) d).scheduleSelf((Runnable) clock, SystemClock.uptimeMillis() + (now ? 0 : untilNext(System.currentTimeMillis())));
     }

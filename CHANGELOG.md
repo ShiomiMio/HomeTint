@@ -60,6 +60,8 @@
 - ColorOS / OxygenOS: where Monet icons show on the home screen, the system's calendar and clock are Monet icons as well,
   in folders and the dock too; before, they stayed in the system's colours. Original icon (ART+), set for the app, brings the
   live icon back. Made larger, they are the system's live calendar and clock as before.
+- One UI Home and vivo's launcher: a pack is complete again after the module was off in LSPosed for a while; before, icons
+  the launcher had drawn again meanwhile stayed without the pack.
 
 ## 1.1.0-beta.3 (2026-12-22)
 

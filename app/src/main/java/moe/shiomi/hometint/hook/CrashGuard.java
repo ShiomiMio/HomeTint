@@ -58,9 +58,13 @@ final class CrashGuard {
         int pid;
         long start;
         boolean started;
+        /** How often the phone had been started by then (Settings.Global.BOOT_COUNT); 0: not known. */
+        int boot;
         /** Module version and settings-app reset stamp this state belongs to; either changing re-arms the guard. */
         long version;
         long reset;
+
+        State() {}
 
         static State read(File f) {
             State s = new State();
@@ -78,6 +82,7 @@ final class CrashGuard {
                         case "pid": s.pid = Integer.parseInt(v); break;
                         case "start": s.start = Long.parseLong(v); break;
                         case "started": s.started = v.equals("1"); break;
+                        case "boot": s.boot = Integer.parseInt(v); break;
                         case "version": s.version = Long.parseLong(v); break;
                         case "reset": s.reset = Long.parseLong(v); break;
                         default: break;
@@ -98,6 +103,7 @@ final class CrashGuard {
             for (int i = 0; i < crashes.size(); i++) b.append(i > 0 ? "," : "").append(crashes.get(i));
             b.append("\npid=").append(pid).append("\nstart=").append(start)
                     .append("\nstarted=").append(started ? 1 : 0)
+                    .append("\nboot=").append(boot)
                     .append("\nversion=").append(version).append("\nreset=").append(reset).append('\n');
             try {
                 replace(f, b.toString());
@@ -158,6 +164,8 @@ final class CrashGuard {
         State s = State.read(f);
         int me = android.os.Process.myPid();
         long now = System.currentTimeMillis();
+        // (Read again: this start writes over the other one.)
+        if (s.pid != me) last = State.read(f);
         if (s.version != BuildConfig.VERSION_CODE || resetStamp > s.reset) {
             if (s.disabled || s.streak > 0) {
                 ModuleMain.log(s.version != BuildConfig.VERSION_CODE ? "new module version, crash guard re-armed"
@@ -172,7 +180,7 @@ final class CrashGuard {
         }
         if (s.disabled) {
             s.write(f);
-            forgetDrawn();
+            PackLaunchers.forgetDrawn();
             return false;
         }
         if (s.pid > 0 && s.pid != me) {
@@ -190,7 +198,7 @@ final class CrashGuard {
             s.disabled = true;
             s.pid = 0;
             s.write(f);
-            forgetDrawn();
+            PackLaunchers.forgetDrawn();
             notice();
             return false;
         }
@@ -214,9 +222,45 @@ final class CrashGuard {
         return true;
     }
 
-    /** What the launcher draws while the module stays out is not the pack's: all of it is drawn again once it is back. */
-    private static void forgetDrawn() {
-        file(PackLaunchers.DRAWN_FILE).delete();
+    /** The state the last run left, before this one changed it. */
+    private static State last = new State();
+
+    /**
+     * Whether the launcher ran without the module after its last run with it (switched off in LSPosed for a while): what
+     * it drew then is its own.
+     */
+    static boolean ranWithout(Context ctx) {
+        int pid;
+        long start;
+        int boot;
+        synchronized (CrashGuard.class) {
+            pid = last.pid;
+            start = last.start;
+            boot = last.boot;
+        }
+        android.app.ActivityManager am = ctx.getSystemService(android.app.ActivityManager.class);
+        if (pid <= 0 || am == null) return false;
+        long now = System.currentTimeMillis();
+        List<Integer> ended = new ArrayList<>();
+        for (android.app.ApplicationExitInfo e : am.getHistoricalProcessExitReasons(null, 0, 0)) {
+            // (Not one from a time the clock was ahead: it would count at every start until then.)
+            if (ModuleMain.launcher.equals(e.getProcessName()) && e.getTimestamp() >= start && e.getTimestamp() <= now) ended.add(e.getPid());
+        }
+        return ranWithout(pid, ended, boot > 0 ? bootCount(ctx) - boot : 0);
+    }
+
+    /**
+     * The same from the run with the module, [pid], the runs that [ended] since it began and how often the phone was
+     * started since. (A run that ends as the phone shuts down leaves no record: one that has a record was followed by
+     * another before the phone was started again.)
+     */
+    static boolean ranWithout(int pid, List<Integer> ended, int boots) {
+        for (int e : ended) if (e != pid) return true;
+        return boots > 1 || boots == 1 && !ended.isEmpty();
+    }
+
+    private static int bootCount(Context ctx) {
+        return android.provider.Settings.Global.getInt(ctx.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0);
     }
 
     /** The launcher finished binding its workspace: this start succeeded, so earlier crashes no longer chain. */
@@ -235,6 +279,8 @@ final class CrashGuard {
         startupDone = true;
         s.streak = 0;
         s.started = true;
+        Context ctx = StatusReport.application();
+        if (ctx != null) s.boot = bootCount(ctx);
         s.write(f);
         ModuleMain.log(why + ", crash streak cleared");
     }
