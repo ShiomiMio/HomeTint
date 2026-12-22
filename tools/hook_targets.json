@@ -622,6 +622,11 @@
       "what": "ContentProvider$Transport.call (Bridge)"
     },
     {
+      "id": "ApplicationPackageManager.configurationChanged", "launchers": ["coloros"], "framework": true, "kind": "call",
+      "name": "configurationChanged",
+      "what": "ApplicationPackageManager.configurationChanged() (LiveConfig.refreshLauncher: clears the process's icon cache)"
+    },
+    {
       "id": "Thread.dispatchUncaughtException", "launchers": ["coloros", "pixel"], "framework": true, "kind": "hook",
       "what": "Thread.dispatchUncaughtException (CrashGuard)"
     }

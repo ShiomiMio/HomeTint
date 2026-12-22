@@ -70,6 +70,8 @@ final class PackSource {
     final String mask;
     final String upon;
     final float scale;
+    /** Packages with a clock among their entries (any activity's: ColorOS' own live clock then stays out). */
+    private final java.util.Set<String> clockPackages;
 
     private PackSource(String pkg, String stamp, Resources res, Map<String, String> items, Map<String, String> calendars,
             Map<String, Clock> clocks, Map<String, String> keywords, List<String> backs, String mask, String upon, float scale) {
@@ -84,6 +86,14 @@ final class PackSource {
         this.mask = mask;
         this.upon = upon;
         this.scale = scale;
+        java.util.Set<String> withClock = new java.util.HashSet<>();
+        if (!clocks.isEmpty()) for (Map.Entry<String, String> e : items.entrySet()) {
+            if (clocks.containsKey(e.getValue())) {
+                int slash = e.getKey().indexOf('/');
+                withClock.add(slash < 0 ? e.getKey() : e.getKey().substring(0, slash));
+            }
+        }
+        this.clockPackages = withClock;
     }
 
     /** Most entries read from one icon map (large packs have about 30 000). */
@@ -310,10 +320,9 @@ final class PackSource {
         return !calendars.isEmpty();
     }
 
-    /** Whether package [pkg]'s icon in this pack is a clock. */
+    /** Whether one of package [pkg]'s icons in this pack (its own or an activity's) is a clock. */
     boolean hasClock(String pkg) {
-        String d = items.get(pkg);
-        return d != null && clocks.containsKey(d);
+        return pkg != null && clockPackages.contains(pkg);
     }
 
     /** Drawable [name]'s resource id (drawable, else mipmap); 0 when missing. */
@@ -388,8 +397,21 @@ final class PackSource {
         }
     }
 
-    /** Keyword -> the package handling it by default ("" none), looked up again after a config change. */
-    private static final ConcurrentHashMap<String, String> keywordApps = new ConcurrentHashMap<>();
+    /** A keyword's default app is looked up again after this long (the user may choose another one). */
+    private static final long HANDLER_MS = 10_000;
+
+    /** Keyword -> the package handling it by default ("" none) and when it was looked up. */
+    private static final ConcurrentHashMap<String, Handler> keywordApps = new ConcurrentHashMap<>();
+
+    private static final class Handler {
+        final String pkg;
+        final long at;
+
+        Handler(String pkg, long at) {
+            this.pkg = pkg;
+            this.at = at;
+        }
+    }
 
     /** The keyword icon for package [app] when the pack has no icon of its own for it; null otherwise. */
     String keywordFor(Context ctx, String app) {
@@ -400,9 +422,15 @@ final class PackSource {
         return null;
     }
 
+    /** Each keyword's default app looked up again (a new one draws the icons of both apps again). */
+    void checkKeywords(Context ctx) {
+        for (String k : keywords.keySet()) handler(ctx, k);
+    }
+
     private static String handler(Context ctx, String keyword) {
-        String known = keywordApps.get(keyword);
-        if (known != null) return known;
+        long now = SystemClock.uptimeMillis();
+        Handler known = keywordApps.get(keyword);
+        if (known != null && now - known.at < HANDLER_MS) return known.pkg;
         String pkg = "";
         Intent i = keywordIntent(keyword);
         if (i != null) {
@@ -414,7 +442,9 @@ final class PackSource {
                 // none
             }
         }
-        keywordApps.put(keyword, pkg);
+        keywordApps.put(keyword, new Handler(pkg, now));
+        // Another default app chosen since: the icons of the old and the new one are drawn again.
+        if (known != null && !known.pkg.equals(pkg)) LiveConfig.refreshSoon();
         return pkg;
     }
 }

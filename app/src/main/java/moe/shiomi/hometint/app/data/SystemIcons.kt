@@ -85,7 +85,9 @@ object SystemIcons {
             return
         }
         if (slots == lastDone) return
-        if (slots.isEmpty() && !prefs.getBoolean("written", false)) {
+        // (With the feature on, root's own record decides what is undone: "written" is the app's, and its data may have
+        // been cleared or restored from a backup while HomeTint's files stayed in place.)
+        if (slots.isEmpty() && !c.systemIcons && !prefs.getBoolean("written", false)) {
             problem = null
             lastDone = slots
             return
@@ -194,6 +196,9 @@ object SystemIcons {
         }
         prefs.edit { putBoolean("written", ready.isNotEmpty() || r.output.contains("warn")) }
         problem = if (ready.isEmpty()) null else settingsProblem
+        // An app given back the system's files: the launcher drew it from ours just before (the publish this run follows
+        // came first), and keeps that picture until its icons are rebuilt.
+        if (script.lineSequence().any { it.startsWith("undo_") }) Store.refreshLauncher()
         return true
     }
 

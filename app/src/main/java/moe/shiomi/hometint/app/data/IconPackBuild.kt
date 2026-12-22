@@ -684,7 +684,7 @@ internal object IconPackBuild {
             lib != null -> ownExtras?.clocks?.get(t)
             monet -> monoExtras(cn)?.let { x -> x.clocks[t] ?: monoSource[cn]?.let { x.clocks[it] } }
             else -> colorOwners[t]?.let { extras[it] }?.clocks?.get(t)
-                ?: colorSources[t]?.let { s -> extrasOf(s.lib)?.clocks?.get(s.target) }
+                ?: (colorSources[t] ?: colorSources[t.substringBefore('/')])?.let { s -> extrasOf(s.lib)?.clocks?.get(s.target) }
         }
         val clockNames = HashMap<String, String?>()
         for (i in map.indices) {

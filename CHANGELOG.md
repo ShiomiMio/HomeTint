@@ -67,6 +67,10 @@
   glyph), the app list and the app's page show that icon and say "Launcher icon pack".
 - An icon pack of one library follows the "same kind" setting; a Huawei/Honor theme takes a clock's Monet layers
   when its colour pictures are missing.
+- Fixed: Use colour icons in system screens (ColorOS / OxygenOS) puts the system's own icons back also after HomeTint's
+  data was cleared or restored from a backup, and the home screen shows them at once; it could keep HomeTint's old
+  pictures until its icons were rebuilt.
+- Icons an icon pack gives by role follow a default app changed in the system within a minute.
 
 ## 1.1.0-beta.2 (2026-12-21)
 

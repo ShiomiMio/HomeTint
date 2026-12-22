@@ -448,9 +448,15 @@ final class LiveConfig {
             f.addAction(android.content.Intent.ACTION_DATE_CHANGED);
             f.addAction(android.content.Intent.ACTION_TIME_CHANGED);
             f.addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED);
+            // (Each minute: a default app chosen since moves an icon pack's keyword icon; no broadcast tells of it.)
+            f.addAction(android.content.Intent.ACTION_TIME_TICK);
             android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, android.content.Intent i) {
+                    if (android.content.Intent.ACTION_TIME_TICK.equals(i.getAction())) {
+                        PackLayer.checkKeywords();
+                        return;
+                    }
                     if (Resolver.anyDayIcons() || PackLayer.anyCalendars() || LibraryLive.anyCalendars()) refreshSoon();
                 }
             };
@@ -582,6 +588,10 @@ final class LiveConfig {
             Method noCreate = Ref.method(cApp, "getInstanceNoCreate");
             Object app = noCreate == null ? null : noCreate.invoke(null);
             if (app == null) return;
+            // The framework's own cache of loaded app icons, by process (ColorOS clears it so when its icon style changes):
+            // widgets' and apps' entries would be drawn again from a system icon file HomeTint has since put back.
+            Method forget = Ref.method(Ref.find("android.app.ApplicationPackageManager", cl), "configurationChanged");
+            if (forget != null) forget.invoke(null);
             Object cache = Ref.call(app, "getIconCache");
             Method state = Ref.method(cache.getClass(), "updateSystemState");
             if (state != null) state.invoke(cache);

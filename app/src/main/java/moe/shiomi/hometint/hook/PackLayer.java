@@ -146,6 +146,13 @@ final class PackLayer {
         return calendar ? s + "d" + Resolver.day() : s;
     }
 
+    /** The pack's keywords' default apps looked up again, when it has keywords (PackSource.checkKeywords). */
+    static void checkKeywords() {
+        Context ctx = context;
+        PackSource p = ctx == null ? null : active(ctx);
+        if (p != null && !p.keywords.isEmpty()) p.checkKeywords(ctx);
+    }
+
     /** Whether a pack with calendars is in use (a new day draws them again). */
     static boolean anyCalendars() {
         PackSource p = active(context);
@@ -292,6 +299,10 @@ final class PackLayer {
                 Object live = launcherBitmap(ctx, d);
                 if (live != null) {
                     for (String f : new String[]{"flags", "badgeInfo", "mUserHandle"}) Ref.set(live, f, Ref.get(info, f));
+                    // Without a monochrome layer of the pack's own, the app's Monet icon as on its old entry (MonoLayer).
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ((AdaptiveIconDrawable) d).getMonochrome() == null) {
+                        MonoLayer.attach(ctx, lai, live);
+                    }
                     return live;
                 }
             }
