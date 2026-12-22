@@ -83,7 +83,11 @@ internal object IconPackProject {
     @WorkerThread
     fun export(ctx: Context, r: Record, out: OutputStream, progress: (Int, Int) -> Unit) {
         require(PackNames.valid(r.pkg)) { "package name: ${r.pkg}" }
-        val project = IconPackBuild.Project()
+        val spool = java.io.File.createTempFile("project", null, ctx.cacheDir)
+        SpooledFiles(spool).use { export(ctx, r, out, progress, IconPackBuild.Project(it)) }
+    }
+
+    private fun export(ctx: Context, r: Record, out: OutputStream, progress: (Int, Int) -> Unit, project: IconPackBuild.Project) {
         val (apk, _) = IconPackBuild.build(ctx, r, progress, project)
         try {
             // Checked as every pack is: the project holds what this APK holds.

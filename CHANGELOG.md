@@ -18,6 +18,7 @@
 - Settings › Change icon from the home screen (LSPosed edition; experimental, off by default): touching and holding an
   app on the home screen shows Change icon, which opens the app's page in HomeTint. For Pixel Launcher and ColorOS /
   OxygenOS; not yet tested on a ColorOS phone.
+- Icon packs and Android projects can be made from libraries with thousands of icons: they ran out of memory.
 
 ## 1.1.0-beta.3 (2026-12-22)
 

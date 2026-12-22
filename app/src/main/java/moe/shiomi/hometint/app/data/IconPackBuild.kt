@@ -38,6 +38,7 @@ import moe.shiomi.hometint.app.data.IconPackExport.stamp
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Making an icon pack (IconPackExport.build): the template's code and resources, every icon as the pack's own drawable,
@@ -105,11 +106,9 @@ internal object IconPackBuild {
 
     /**
      * What a pack's Android project (IconPackProject) takes from its build: the pack's own files as source, by their
-     * paths in the project.
+     * paths in the project, in [files].
      */
-    internal class Project {
-        val files = LinkedHashMap<String, ByteArray>()
-    }
+    internal class Project(val files: MutableMap<String, ByteArray>)
 
     /**
      * Builds pack [r] as a signed APK in the cache; returns it and the record with what it holds. With [project], the
@@ -129,14 +128,17 @@ internal object IconPackBuild {
         }
         // (A build that fails leaves nothing in it.)
         return try {
-            build(ctx, input, progress, project, config, dir)
+            SpooledFiles(File(dir, "files")).use { build(ctx, input, progress, project, config, dir, it) }
         } catch (t: Throwable) {
             dir.deleteRecursively()
             throw t
         }
     }
 
-    private fun build(ctx: Context, input: Record, progress: (Int, Int) -> Unit, project: Project?, config: Config?, dir: File): Pair<File, Record> {
+    /** [files]: the pack's files, kept until the zip is started (its manifest, written first, needs their resource ids). */
+    private fun build(
+        ctx: Context, input: Record, progress: (Int, Int) -> Unit, project: Project?, config: Config?, dir: File, files: SpooledFiles,
+    ): Pair<File, Record> {
         // (What it is made with; [input] is what is kept as its record.)
         var r = input
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -200,8 +202,6 @@ internal object IconPackBuild {
             ResTable.load(z.bytes(z.entry(ApkWriter.RESOURCES) ?: error("template without a resource table")), r.pkg)
         }
         val nodpi = ResConfig(density = ResConfig.DENSITY_NONE)
-        // Files of the pack, kept until the zip is started (its manifest, written first, needs their resource ids).
-        val files = LinkedHashMap<String, ByteArray>()
         // Its XML files as documents too, for a project's sources.
         val docs = HashMap<String, Axml.Document>()
         // The same bytes are one file: a resource whose file another one in the same folder already has gets that path
@@ -338,8 +338,10 @@ internal object IconPackBuild {
          */
         fun scaleOf(t: String?): Float = Previews.glyphScale(c, t)
         // Library masks at a glyph size, by file and size (Monet icons drawn from library files: calendars' days, clocks'
-        // layers, the themed-icon map's glyphs).
-        val sizedMasks = HashMap<Pair<String, Float>, ByteArray?>()
+        // layers, the themed-icon map's glyphs): the last ones used, since a library may have thousands.
+        val sizedMasks = object : LinkedHashMap<Pair<String, Float>, ByteArray?>(16, .75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Float>, ByteArray?>): Boolean = size > SIZED_MASKS
+        }
         /** Mask file [id] at glyph size [scale] about the middle; null when the file isn't here. */
         fun sizedMask(id: String, scale: Float): ByteArray? = sizedMasks.getOrPut(id to scale) {
             File(Store.iconsDir, "$id.png").takeIf { it.isFile }?.readBytes()?.let { if (scale == 1f) it else scaledMask(ctx, it, scale) }
@@ -1047,6 +1049,9 @@ internal object IconPackBuild {
 
     private val DEX = Regex("classes\\d*\\.dex")
 
+    /** How many masks at a glyph size are kept while a pack is built. */
+    private const val SIZED_MASKS = 128
+
     /**
      * Class [act] of package [pkg] in full (".Main" is "<pkg>.Main", as Android reads it): vivo matches an item's
      * component only as written in full.
@@ -1318,13 +1323,16 @@ internal object IconPackBuild {
     }.getOrNull()
 
     /** [files]' pictures ([kinds]: path -> kind) through Store.smallest on every core (cached); one that fails as it was. */
-    private fun shrink(files: MutableMap<String, ByteArray>, kinds: Map<String, Char>) {
+    private fun shrink(files: SpooledFiles, kinds: Map<String, Char>) {
         val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
         try {
-            val jobs = kinds.mapNotNull { (path, kind) ->
-                files[path]?.let { bytes -> path to pool.submit<ByteArray> { Store.smallest(bytes, kind) } }
+            // (Each reads its picture and puts it back itself, so only the ones being worked on are in memory.)
+            val jobs = kinds.map { (path, kind) ->
+                pool.submit {
+                    files[path]?.let { bytes -> Store.smallest(bytes, kind).let { if (it !== bytes) files[path] = it } }
+                }
             }
-            for ((path, job) in jobs) runCatching { job.get() }.getOrNull()?.let { files[path] = it }
+            for (job in jobs) bestEffort { job.get() }
         } finally {
             pool.shutdownNow()
         }
