@@ -53,7 +53,8 @@ object SystemThemes {
         ONEUI(null),
     }
 
-    private fun prop(key: String): String? = runCatching {
+    /** The system property [key]; null when it isn't set or can't be read. */
+    internal fun prop(key: String): String? = runCatching {
         @android.annotation.SuppressLint("PrivateApi") // (SystemProperties: how a system's version is told, read only.)
         val c = Class.forName("android.os.SystemProperties")
         c.getMethod("get", String::class.java).invoke(null, key) as String

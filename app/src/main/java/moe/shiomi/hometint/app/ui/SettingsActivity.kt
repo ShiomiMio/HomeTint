@@ -409,6 +409,7 @@ internal fun SettingsScreen(nav: Nav, handed: Handed? = null) {
                     SystemIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
                     SystemIcons.Problem.ART_PLUS_OFF -> R.string.system_icons_art_off
                     SystemIcons.Problem.THEME -> R.string.system_icons_theme
+                    SystemIcons.Problem.STYLE -> R.string.system_icons_style
                     SystemIcons.Problem.FAILED -> R.string.system_icons_failed
                 }
                 SegmentedListItem(

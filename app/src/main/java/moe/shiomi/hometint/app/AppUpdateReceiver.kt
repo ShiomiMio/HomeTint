@@ -11,7 +11,11 @@ import androidx.core.content.IntentCompat
 /** The system installer's answers about an update of HomeTint itself (see [AppUpdates.install]). */
 class AppUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        // (Samsung's Auto Blocker stops an app's update of itself without a dialog, and answers as if it were cancelled.)
+        AppUpdates.autoBlocked = status != PackageInstaller.STATUS_SUCCESS && Launchers.autoBlocked(message)
+        when (if (AppUpdates.autoBlocked) PackageInstaller.STATUS_FAILURE_BLOCKED else status) {
             // The system's confirmation (the first time also its "install unknown apps" setting): started by the update
             // page while it is in front.
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
@@ -20,7 +24,7 @@ class AppUpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> AppUpdates.confirm = null
             else -> {
                 AppUpdates.confirm = null
-                AppUpdates.installFailed = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().ifEmpty { "status $status" }
+                AppUpdates.installFailed = message.ifEmpty { "status $status" }
             }
         }
     }

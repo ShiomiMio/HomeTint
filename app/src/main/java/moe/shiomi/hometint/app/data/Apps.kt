@@ -91,7 +91,7 @@ object Previews {
 
     @WorkerThread
     fun plate(ctx: Context, size: Int): Bitmap? {
-        // (Where the launcher cuts a pack's icons to the pack's shape, the chosen pack's: OriginOS, which no module runs on.)
+        // (Where the launcher cuts a pack's icons to the pack's shape, the chosen pack's: OriginOS.)
         val packShape = PackShape.preview(ctx)
         // (Another pack chosen in vivo's launcher: icons drawn in the former one's shape are dropped.)
         val shapeId = packShape?.id ?: ""

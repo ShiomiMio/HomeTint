@@ -341,10 +341,10 @@ object IconPackExport {
         }
 
         /**
-         * A new pack that couldn't be made or installed, until a page has said it: it has no row to say it. [installer]:
-         * the system's installer refused it (Samsung's Auto Blocker may be why).
+         * A new pack that couldn't be made or installed, until a page has said it: it has no row to say it.
+         * [autoBlocker]: Samsung's Auto Blocker stopped the install (Launchers.autoBlocked).
          */
-        class Failure(val pkg: String, val why: String, val installer: Boolean = false)
+        class Failure(val pkg: String, val why: String, val autoBlocker: Boolean = false)
 
         /** See [Failure]. */
         var failed by mutableStateOf<Failure?>(null)

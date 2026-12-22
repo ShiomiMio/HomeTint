@@ -397,6 +397,7 @@
   "system_icons_no_root": "L’accès root est requis. Accordez-le à HomeTint dans votre gestionnaire root.",
   "system_icons_art_off": "Activez d’abord ART+ dans les paramètres d’icônes du système.",
   "system_icons_theme": "Indisponible tant qu’un thème ou un pack d’icônes tiers est appliqué.",
+  "system_icons_style": "Indisponible avec le style d’icônes actuel. Choisissez un autre style dans les paramètres d’icônes du système.",
   "system_icons_failed": "Impossible d’écrire les fichiers d’icônes système.",
   "system_icons_summary_hyperos": "S’applique à l’écran d’accueil, aux Paramètres et aux autres écrans, en tant qu’icônes du thème.",
   "system_icons_no_scope": "Sélectionnez « System Framework » dans la portée LSPosed, puis redémarrez le téléphone.",

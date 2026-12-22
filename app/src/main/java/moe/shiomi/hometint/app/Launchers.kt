@@ -8,9 +8,9 @@ import android.content.pm.PackageManager
 import moe.shiomi.hometint.core.Keys
 
 /**
- * Which launcher HomeTint works with here: the default home app when it is one the module supports (Keys.LAUNCHERS),
- * else the first of those installed (the ColorOS launcher first), else the ColorOS launcher's name (none installed:
- * nothing answers to it). Only the ColorOS launcher has every feature (home-screen-only Monet icons, system icon
+ * Which launcher HomeTint works with here: the default home app when it is one the module hooks (Keys.LAUNCHERS, and
+ * Keys.PACK_LAUNCHERS for icon packs alone), else the first of those installed (the ColorOS launcher first), else the
+ * ColorOS launcher's name (none installed: nothing answers to it). Only the ColorOS launcher has every feature (home-screen-only Monet icons, system icon
  * files); Launcher3-based ones (Pixel, AOSP) take Monet and colour icons through their own themed icons.
  */
 // (Holds the application context only, which lives as long as the process.)
@@ -33,11 +33,13 @@ object Launchers {
     }
 
     /**
-     * The launcher to work with: [home] when the module supports it, else the first supported one [installed] says is
-     * there, else Keys.LAUNCHER.
+     * The launcher to work with: [home] when the module hooks it, else the first hooked one [installed] says is there,
+     * else Keys.LAUNCHER.
      */
-    internal fun pick(home: String?, installed: (String) -> Boolean): String =
-        home?.takeIf { it in Keys.LAUNCHERS } ?: Keys.LAUNCHERS.firstOrNull(installed) ?: Keys.LAUNCHER
+    internal fun pick(home: String?, installed: (String) -> Boolean): String {
+        val hooked = Keys.LAUNCHERS + Keys.PACK_LAUNCHERS
+        return home?.takeIf { it in hooked } ?: hooked.firstOrNull(installed) ?: Keys.LAUNCHER
+    }
 
     private fun installed(ctx: Context, pkg: String): Boolean = try {
         ctx.packageManager.getApplicationInfo(pkg, 0)
@@ -140,11 +142,13 @@ object Launchers {
     }?.takeIf { it.isNotEmpty() }
 
     /**
-     * Whether Samsung's Auto Blocker is on: it stops apps that didn't come from a store from installing packs (One UI
-     * 6.1.1 and later; Settings › Security and privacy › Auto Blocker).
+     * Whether the installer's [message] says Samsung's Auto Blocker stopped an install: it stops apps that didn't come
+     * from a store from installing anything (Settings › Security and privacy › Auto Blocker). The system then answers
+     * as if the user had cancelled (STATUS_FAILURE_ABORTED), with "User rejected installing unknown source package" or,
+     * for an app updating itself, "Self update is blocked by unknown source package" (One UI 8.5 and 9:
+     * PackageInstallerSession). Its setting, rampart_blocked_unknown_apps, can't be read by apps.
      */
-    fun samsungAutoBlocker(ctx: Context): Boolean = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
-        runCatching { android.provider.Settings.Secure.getInt(ctx.contentResolver, "rampart_blocked_unknown_apps", 0) == 1 }.getOrDefault(false)
+    fun autoBlocked(message: String): Boolean = message.contains("unknown source package")
 
     /** Whether home app [pkg] can show an icon pack (see packScreen). */
     fun readsPacks(ctx: Context, pkg: String): Boolean = packScreen(ctx, pkg) != null

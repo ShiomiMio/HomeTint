@@ -51,6 +51,12 @@ class HyperOsIconsTest {
         assertFalse(HyperOsIcons.replaces("res/drawable-xxhdpi/fancy_icons/com.x.png", names))
         assertFalse(HyperOsIcons.replaces("fancy_icons/com.x.png", names))
         assertFalse(HyperOsIcons.replaces("transform_config.xml", names))
+        // (The layers of theirs, and nothing else a folder deeper.)
+        assertTrue(HyperOsIcons.replaces("res/drawable-xxhdpi/com.x/0.png", names))
+        assertTrue(HyperOsIcons.replaces("nightmode/res/drawable-xxhdpi/com.x/1.png", names))
+        assertFalse(HyperOsIcons.replaces("res/drawable-xxhdpi/com.other/0.png", names))
+        assertFalse(HyperOsIcons.replaces("res/drawable-xxhdpi/com.x/com.x.png", names))
+        assertFalse(HyperOsIcons.replaces("res/drawable-xxhdpi/com.x/a/0.png", names))
         // (Their pictures for dark mode and their live icons in any form go too, others' stay.)
         assertTrue(HyperOsIcons.replaces("nightmode/res/drawable-xxhdpi/com.x.png", names))
         assertTrue(HyperOsIcons.replaces("layer_animating_icons/com.x/0/fancy/manifest.xml", names))
@@ -67,7 +73,7 @@ class HyperOsIconsTest {
             val base = File(dir, "base")
             ZipOutputStream(base.outputStream()).use { z ->
                 for ((name, bytes) in listOf(
-                    "transform_config.xml" to "<IconTransform/>".toByteArray(),
+                    "transform_config.xml" to "<IconTransform><Config name=\"SupportLayerIcon\" value=\"true\" /></IconTransform>".toByteArray(),
                     "res/drawable-xxhdpi/com.x.png" to byteArrayOf(9),
                     "res/drawable-xxhdpi/com.keep.png" to byteArrayOf(8),
                     "../evil.png" to byteArrayOf(7),
@@ -83,44 +89,46 @@ class HyperOsIconsTest {
             ZipFile(out).use { zip ->
                 val names = zip.entries().toList().map { it.name }
                 assertEquals(listOf("transform_config.xml", "res/drawable-xxhdpi/com.keep.png", "res/drawable-xxhdpi/com.x.png", HyperOsIcons.MARK), names)
-                // (No live icons of HomeTint's: the theme's settings as they were.)
-                assertEquals("<IconTransform/>", String(zip.getInputStream(zip.getEntry("transform_config.xml")).readBytes()))
+                // (Layered icons off: HomeTint's pictures are flat. No live icons of HomeTint's: that setting as it was.)
+                assertEquals("<IconTransform><Config name=\"SupportLayerIcon\" value=\"false\" /></IconTransform>", String(zip.getInputStream(zip.getEntry("transform_config.xml")).readBytes()))
                 assertArrayEquals(a, zip.getInputStream(zip.getEntry("res/drawable-xxhdpi/com.x.png")).readBytes())
                 assertTrue(zip.getEntry(HyperOsIcons.MARK).size > 0)
             }
-            // (No theme before: the pictures and the mark only.)
+            // (No theme before: the settings, the pictures and the mark only.)
             val alone = File(dir, "alone")
             HyperOsIcons.merge(null, HyperOsIcons.Icons(mapOf("com.x" to a), setOf("com.x"), setOf("com.x")), alone)
-            ZipFile(alone).use { zip -> assertEquals(2, zip.size()) }
+            ZipFile(alone).use { zip -> assertEquals(3, zip.size()) }
         } finally {
             dir.deleteRecursively()
         }
     }
 
     @Test
-    fun liveOnTurnsOnLayeredAndLiveIcons() {
+    fun settingsTurnLayeredIconsOffAndLiveOnesOn() {
         val config = """
             <IconTransform>
-              <Config name="SupportLayerIcon" value="false"/>
+              <Config name="SupportLayerIcon" value="true"/>
               <Config name="ConfigIconMask" value="M 0 0 Z"/>
             </IconTransform>
         """.trimIndent()
-        val out = HyperOsIcons.liveOn(config)
-        assertTrue(out.contains("<Config name=\"SupportLayerIcon\" value=\"true\" />"))
+        val out = HyperOsIcons.settings(config, live = true)
+        assertTrue(out.contains("<Config name=\"SupportLayerIcon\" value=\"false\" />"))
         assertTrue(out.contains("<Config name=\"UseDynamicIcon\" value=\"true\" />"))
         assertTrue(out.contains("<Config name=\"ConfigIconMask\" value=\"M 0 0 Z\"/>"))
-        assertFalse(out.contains("value=\"false\""))
-        assertEquals(out, HyperOsIcons.liveOn(out))
-        assertTrue(HyperOsIcons.liveOn("<IconTransform/>").contains("UseDynamicIcon"))
+        assertEquals(1, Regex("SupportLayerIcon").findAll(out).count())
+        assertEquals(out, HyperOsIcons.settings(out, live = true))
+        assertTrue(HyperOsIcons.settings("<IconTransform/>", live = true).contains("UseDynamicIcon"))
+        assertFalse(HyperOsIcons.settings("<IconTransform/>", live = false).contains("UseDynamicIcon"))
     }
 
     @Test
-    fun liveOnReplacesPairedAndOtherCaseConfigs() {
+    fun settingsReplacePairedAndOtherCaseConfigs() {
         val config = "<IconTransform>\n<config NAME='usedynamicicon' value='false'></config>\n" +
-            "<Config name=\"SupportLayerIcon\" value=\"false\"></Config>\n</IconTransform>\n"
-        val out = HyperOsIcons.liveOn(config)
+            "<Config name=\"SupportLayerIcon\" value=\"true\"></Config>\n</IconTransform>\n"
+        val out = HyperOsIcons.settings(config, live = true)
         assertFalse(out.contains("</config>", ignoreCase = true))
-        assertFalse(out.contains("false"))
+        assertTrue(out.contains("<Config name=\"UseDynamicIcon\" value=\"true\" />"))
+        assertTrue(out.contains("<Config name=\"SupportLayerIcon\" value=\"false\" />"))
         assertEquals(2, Regex("<Config ").findAll(out).count())
         javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(out.byteInputStream())
     }
@@ -164,7 +172,10 @@ class HyperOsIconsTest {
                 assertTrue("fancy_icons/com.keep/manifest.xml" in names)
                 assertTrue(text("layer_animating_icons/com.cal/0/fancy/manifest.xml").contains("srcid=\"#date\""))
                 assertTrue("layer_animating_icons/com.cal/0/fancy/num_31.png" in names)
-                assertFalse("fancy_icons/com.cal/manifest.xml" in names)
+                // (Also as the older form, which a launcher that has layered icons off may ask for.)
+                assertTrue("fancy_icons/com.cal/manifest.xml" in names)
+                assertTrue("fancy_icons/com.cal/num_31.png" in names)
+                assertFalse("animating_icons/com.cal/fancy/manifest.xml" in names)
             }
         } finally {
             dir.deleteRecursively()

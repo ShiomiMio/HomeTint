@@ -992,10 +992,16 @@ object HwtTheme {
     const val MODULE_ENTRIES = 20_000
 
     /**
-     * Most bytes of a theme file HomeTint writes: Honor's theme app lists and applies no larger one where it has no
-     * size capability (MagicOS 11 has, for 300 MiB), and takes no larger entry; Huawei's (HarmonyOS 4.2) takes 200 MiB.
+     * Most bytes of a theme file HomeTint writes: Huawei's system installs no larger one unless the build raises the
+     * limit (hw_mc.theme.theme_file_size_limit; HarmonyOS 4.2's sets 200 MiB). Within Honor's too ([HONOR_THEME_BYTES]).
      */
-    const val THEME_BYTES = 100L shl 20
+    const val THEME_BYTES = 100_000_000L
+
+    /**
+     * Most bytes Honor's theme app lists and applies where it has no size capability (MagicOS 11 has, for 300 MiB), and
+     * the most of an entry: a theme written over that was within it stays within it.
+     */
+    const val HONOR_THEME_BYTES = 100L shl 20
 
     /** Most bytes of a theme file Huawei's theme app takes (HarmonyOS 4.2): what a larger theme written over stays within. */
     const val HUAWEI_THEME_BYTES = 200L shl 20
@@ -1255,9 +1261,9 @@ object HwtTheme {
         val present = HashSet<String>()
         // Entries of the icons folder written (folders counted).
         var inFolderCount = 0
-        // (Honor's theme app takes a theme within THEME_BYTES, Huawei's one within HUAWEI_THEME_BYTES: a theme within the
-        // first stays within it, a larger one within the second.)
-        val cap = if (File(source.name).length() <= THEME_BYTES) THEME_BYTES else HUAWEI_THEME_BYTES
+        // (A theme stays within the lowest limit it was within: every system's, Honor's, or Huawei's higher one.)
+        val size = File(source.name).length()
+        val cap = longArrayOf(THEME_BYTES, HONOR_THEME_BYTES).firstOrNull { size <= it } ?: HUAWEI_THEME_BYTES
         /**
          * The icons module in a temporary file: the entries of module [from] (when there is one), then the icons added;
          * null when it has none. Written last into [outer], it takes what is left of [cap] there.

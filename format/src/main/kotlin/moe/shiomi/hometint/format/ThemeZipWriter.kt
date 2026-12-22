@@ -37,7 +37,7 @@ class ThemeZipWriter(out: OutputStream, time: Long = System.currentTimeMillis())
 
     /**
      * Most bytes of the zip (its directory counted): an entry that would take it past that is not written ([put] says
-     * false). Honor's theme app takes no theme file over 100 MiB where it has no size capability.
+     * false). Huawei's and Honor's theme apps take no larger theme file than HwtTheme's limits.
      */
     var byteLimit = Long.MAX_VALUE
 

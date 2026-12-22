@@ -379,6 +379,7 @@
     <string name="system_icons_no_root">HomeTint’in root erişimine ihtiyacı var. Bu erişimi root yöneticinizden verin.</string>
     <string name="system_icons_art_off">Önce sistemin simge ayarlarında ART+ seçeneğini açın.</string>
     <string name="system_icons_theme">Üçüncü taraf bir tema veya simge paketi uygulanmışken kullanılamaz.</string>
+    <string name="system_icons_style">Geçerli simge stiliyle kullanılamaz. Sistemin simge ayarlarından başka bir stil seçin.</string>
     <string name="system_icons_failed">Sistem simge dosyaları yazılamadı.</string>
     <string name="system_icons_summary_hyperos">Tema simgeleri olarak ana ekran, Ayarlar ve diğer ekranlar için geçerlidir.</string>
     <string name="system_icons_no_scope">LSPosed kapsamında “System Framework” öğesini seçin, ardından telefonu yeniden başlatın.</string>

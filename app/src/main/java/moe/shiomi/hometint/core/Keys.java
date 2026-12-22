@@ -88,11 +88,16 @@ public final class Keys {
      * The launcher provider the bridge answers on. ColorOS: its settings provider ("<launcher package>.settings").
      * Launcher3 guards that one with ACCESS_LAUNCHER_DATA, which apps can't hold, so there the grid provider
      * ("<launcher package>.grid_control", exported without a permission; it checks callers in its own code, which the
-     * bridge answers before) is used.
+     * bridge answers before) is used. One UI Home and vivo's launcher guard theirs too: One UI Home has a grid provider
+     * as well, vivo's one for a settings tile.
      */
     @NonNull
     public static String bridgeAuthority(@NonNull String launcher) {
-        return launcher + (PIXEL_LAUNCHER.equals(launcher) || AOSP_LAUNCHER.equals(launcher) ? ".grid_control" : ".settings");
+        return launcher + switch (launcher) {
+            case PIXEL_LAUNCHER, AOSP_LAUNCHER, SAMSUNG_LAUNCHER -> ".grid_control";
+            case VIVO_LAUNCHER -> ".settings.LauncherTaskBarPreference.tile";
+            default -> ".settings";
+        };
     }
     public static final String BRIDGE_PREFIX = "hometint:";
     /** arg: icon size in px for the plate. Answer: the B_* fields. */

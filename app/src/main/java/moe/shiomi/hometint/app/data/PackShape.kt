@@ -128,10 +128,11 @@ enum class PackShape(val id: String, val pathData: String?) {
 
         /**
          * Whether this phone draws icon packs as above: the framework has vivo's icon-pack code, and the launcher lists
-         * packs (17.0.0.454, December 2026; 17.0.0.422 had the code but no list, so no pack could be chosen).
+         * packs (17.0.0.454, December 2026; 17.0.0.422 had the code but no list, so no pack could be chosen). Not on
+         * tablets: the same launcher neither opens its icon settings there nor keeps a pack.
          */
         fun supported(ctx: Context): Boolean = supported ?: (
-            framework &&
+            framework && !tablet &&
                 runCatching {
                     androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(VIVO_LAUNCHER, 0)) >= VIVO_LISTS_PACKS
                 }.getOrDefault(false)
@@ -139,6 +140,9 @@ enum class PackShape(val id: String, val pathData: String?) {
 
         // (The framework only changes with the system: asked once.)
         private val framework by lazy { runCatching { Class.forName("com.vivo.content.iconsplit.ThirdPartyIconPackHelper", false, null) }.isSuccess }
+
+        /** The launcher's own test for a tablet. */
+        private val tablet by lazy { SystemThemes.prop("ro.vivo.device.type") == "tablet" }
 
         // (Only a yes is kept: the launcher may be updated to one that lists packs while HomeTint runs.)
         @Volatile

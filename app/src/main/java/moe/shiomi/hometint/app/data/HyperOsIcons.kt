@@ -72,7 +72,15 @@ object HyperOsIcons {
     /** The theme's icon settings (IconCustomizer.loadIconConfig), and the most of it read. */
     private const val CONFIG = "transform_config.xml"
     private const val MAX_CONFIG = 1 shl 20
-    private val LIVE = listOf("SupportLayerIcon", "UseDynamicIcon")
+
+    /** Layered icons: with these on, IconCustomizer draws an app's own adaptive icon before a theme's flat picture. */
+    private const val LAYERED = "SupportLayerIcon"
+
+    /** Live icons, from the theme or the built-in dynamicicons. */
+    private const val DYNAMIC = "UseDynamicIcon"
+
+    /** A picture that is one layer of an icon ("res/drawable-xxhdpi/<name>/0.png"). */
+    private val LAYER = Regex("[0-9]+\\.png")
 
     /** Where a theme's pictures for dark mode are (ThemeResources' filter for night mode). */
     private const val NIGHT = "nightmode/"
@@ -167,7 +175,8 @@ object HyperOsIcons {
 
     // ---- the run ------------------------------------------------------------------------------------------------------
 
-    private class State(val dir: Boolean, val current: String?, val mine: String?)
+    /** [asDrawn]: the launcher's "default icon" setting is 1, as HomeTint set it (see [INSTALL]). */
+    private class State(val dir: Boolean, val current: String?, val mine: String?, val asDrawn: Boolean)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -199,9 +208,11 @@ object HyperOsIcons {
             problem = Problem.FAILED
             return
         }
-        // Another theme's icons in place of HomeTint's: theirs stay, HomeTint stops (and forgets what it kept).
-        if (state.mine != null && state.current != state.mine) {
-            Root.run("rm -rf '$STATE'")
+        // Another theme's icons in place of HomeTint's, or the theme reset (which empties the folder, HomeTint's record
+        // too): HomeTint stops (and forgets what it kept). The launcher's setting is the theme app's again; where the
+        // icons were only taken away it is put back.
+        if (state.current != state.mine && state.mine != null || state.mine == null && prefs.getBoolean("written", false)) {
+            Root.run(if (state.current == null) script(FORGET, ctx) else "rm -rf '$STATE'")
             prefs.edit { putBoolean("yielded", true); remove("written"); remove("inputs") }
             problem = Problem.THEME
             return
@@ -212,6 +223,8 @@ object HyperOsIcons {
         }
         val inputs = inputs(ctx, c)
         if (state.mine != null && inputs == prefs.getString("inputs", null)) {
+            // (The theme app sets it to 0 with every other part it applies, such as a font: its own record has no icons.)
+            if (!state.asDrawn) Root.run("settings put global is_default_icon 1")
             problem = null
             return
         }
@@ -264,6 +277,7 @@ object HyperOsIcons {
             [ -f $$ICONS ] && cur=$(sha256sum $$ICONS | cut -d' ' -f1) && echo "cur=$cur"
             $$FINISH_RECORD
             [ -f $$STATE/icons.sha256 ] && echo "mine=$(cat $$STATE/icons.sha256)"
+            echo "drawn=$(settings get global is_default_icon 2>/dev/null)"
             true
             """.trimIndent(),
         )
@@ -272,7 +286,8 @@ object HyperOsIcons {
             return null
         }
         fun value(key: String) = text.lineSequence().firstOrNull { it.startsWith("$key=") }?.substringAfter('=')?.trim()
-        return State(value("dir") == "1", value("cur")?.takeIf(SHA::matches), value("mine")?.takeIf(SHA::matches))
+        return State(value("dir") == "1", value("cur")?.takeIf(SHA::matches), value("mine")?.takeIf(SHA::matches),
+            value("drawn") == "1")
     }
 
     /**
@@ -634,8 +649,11 @@ object HyperOsIcons {
      * Live icons: HomeTint's own clocks and calendars, and, for every app HomeTint draws that has a live icon in the
      * theme ([dynamic]: the theme's dynamicicons, names and forms, HyperOsLive.named; [base]'s own are added), its
      * picture as one (HyperOsLive.Live.Still): the launcher takes the theme's icons before its dynamicicons, so these
-     * stand in for the theme's. With HomeTint's own live icons the theme's icon settings turn live and layered icons on
-     * ([liveOn]); otherwise they stay as the theme has them.
+     * stand in for the theme's. Each is written in both the layered form and the older "fancy_icons" one, besides those
+     * the theme has: which of them the launcher takes is up to its version and settings, and all show HomeTint's icon.
+     *
+     * The theme's icon settings are written with layered icons off, and with live ones on where HomeTint has its own
+     * ([settings]); its other settings stay.
      */
     internal fun merge(base: File?, icons: Icons, out: File, dynamic: Map<String, Set<HyperOsLive.Form>> = emptyMap()) {
         val forms = HashMap<String, MutableSet<HyperOsLive.Form>>()
@@ -671,10 +689,10 @@ object HyperOsIcons {
                     total += e.size.coerceAtLeast(0)
                     if (total > MAX_BYTES) throw java.io.IOException("theme too large")
                     z.putNextEntry(ZipEntry(name))
-                    if (name == CONFIG && live) {
+                    if (name == CONFIG) {
                         val text = zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) }
                             ?: throw java.io.IOException("transform_config.xml too large")
-                        z.write(liveOn(String(text, Charsets.UTF_8)).toByteArray(Charsets.UTF_8))
+                        z.write(settings(String(text, Charsets.UTF_8), live).toByteArray(Charsets.UTF_8))
                     } else {
                         zip.getInputStream(e).use { it.copyTo(z) }
                     }
@@ -682,7 +700,7 @@ object HyperOsIcons {
                     written += name
                 }
             }
-            if (live && CONFIG !in written) put(CONFIG, liveOn("<IconTransform>\n</IconTransform>\n").toByteArray(Charsets.UTF_8))
+            put(CONFIG, settings("<IconTransform>\n</IconTransform>\n", live).toByteArray(Charsets.UTF_8))
             for ((name, png) in icons.files) put("$FOLDER$name.png", png)
             for ((name, png) in icons.darks) put("$NIGHT$FOLDER$name.png", png)
             // Live icons: HomeTint's own, and its pictures in place of the theme's.
@@ -690,7 +708,7 @@ object HyperOsIcons {
                 val all = LinkedHashMap(own)
                 for (n in icons.replaced) if (n in forms && n !in all) pictures(n)?.let { all[n] = HyperOsLive.Live.Still(it) }
                 for ((n, l) in all) {
-                    for (form in listOf(HyperOsLive.Form.LAYERED) + forms[n].orEmpty()) {
+                    for (form in setOf(HyperOsLive.Form.LAYERED, HyperOsLive.Form.FANCY) + forms[n].orEmpty()) {
                         for ((path, bytes) in HyperOsLive.entries(n, l, form)) put(prefix + path, bytes)
                     }
                 }
@@ -706,17 +724,20 @@ object HyperOsIcons {
         files[n] ?: files.keys.filter { n.startsWith("$it#") || n.startsWith("$it.") }.maxByOrNull { it.length }?.let { files[it] }
 
     /**
-     * [config] (the theme's transform_config.xml) with layered and live icons on, which HomeTint's own clocks and
-     * calendars are (IconCustomizer reads both as off unless a theme says otherwise). Its other settings stay.
+     * [config] (the theme's transform_config.xml) with layered icons off, and with [live], live icons on. Its other
+     * settings stay. HomeTint's pictures are flat, and with layered icons on (the built-in theme has them on)
+     * IconCustomizer.getMiuiCustomizedIcon asks getAdaptiveIcon first: an app's own adaptive icon, or Xiaomi's for it
+     * (miui_mod_icons), and only for an app with neither the theme's picture. So Settings, the share sheet and every
+     * other screen but the launcher kept the apps' own icons.
      */
-    internal fun liveOn(config: String): String {
+    internal fun settings(config: String, live: Boolean): String {
         // (An empty root written as one tag: opened, so settings can go in.)
         var out = config.replace(Regex("<IconTransform(\\s[^>]*)?/>")) { "<IconTransform${it.groupValues[1]}>\n</IconTransform>" }
-        for (name in LIVE) {
+        for ((name, on) in listOfNotNull(LAYERED to false, (DYNAMIC to true).takeIf { live })) {
             // (IconCustomizer.loadIconConfig reads each Config's name, any case, in either quotes; written as one tag
             // or as a pair. A later one of the same name wins, so one added at the end does too.)
             val tag = Regex("<Config\\s+name\\s*=\\s*([\"'])$name\\1[^>]*?(/>|>\\s*</Config\\s*>)", RegexOption.IGNORE_CASE)
-            val line = "<Config name=\"$name\" value=\"true\" />"
+            val line = "<Config name=\"$name\" value=\"$on\" />"
             out = if (tag.containsMatchIn(out)) tag.replace(out, Regex.escapeReplacement(line))
             else out.replaceFirst("</IconTransform>", "    $line\n</IconTransform>")
         }
@@ -724,8 +745,8 @@ object HyperOsIcons {
     }
 
     /**
-     * Whether theme entry [name] is one of [replaced]'s: its picture in any density or screen-width folder, or its live
-     * icon in any form, in either mode ("nightmode/" too).
+     * Whether theme entry [name] is one of [replaced]'s: its picture in any density or screen-width folder, a layer of
+     * it there ("<name>/0.png"), or its live icon in any form, in either mode ("nightmode/" too).
      */
     internal fun replaces(name: String, replaced: Set<String>): Boolean {
         val path = name.removePrefix(NIGHT)
@@ -733,9 +754,12 @@ object HyperOsIcons {
             return path.substring(form.folder.length).substringBefore('/') in replaced
         }
         if (!path.startsWith("res/drawable") || !path.endsWith(".png")) return false
-        val folder = path.substringBeforeLast('/')
-        if (folder.contains('/') && folder.substringAfter("res/").contains('/')) return false
-        return path.substringAfterLast('/').removeSuffix(".png") in replaced
+        val parts = path.split('/')
+        return when (parts.size) {
+            3 -> parts[2].removeSuffix(".png") in replaced
+            4 -> LAYER.matches(parts[3]) && parts[2] in replaced
+            else -> false
+        }
     }
 
     // ---- root scripts -----------------------------------------------------------------------------------------------
@@ -754,6 +778,7 @@ object HyperOsIcons {
 
     private val PRELUDE = $$"""
         set -e
+        umask 022
         T=$$THEME
         I=$$ICONS
         S=$$STATE
@@ -768,6 +793,14 @@ object HyperOsIcons {
           chown "$(stat -c %u:%g "$T")" "$1"
           chmod "$2" "$1"
           chcon "$(label "$T")" "$1" 2>/dev/null || true
+        }
+        default_icon() { # the launcher's setting as it was before HomeTint's icons
+          v=$(cat "$S/default_icon" 2>/dev/null || echo null)
+          if [ "$v" = null ] || [ -z "$v" ]; then
+            settings delete global is_default_icon >/dev/null 2>&1 || true
+          else
+            settings put global is_default_icon "$v" >/dev/null 2>&1 || true
+          fi
         }
         refresh() {
           apk='@APK@'
@@ -808,12 +841,13 @@ object HyperOsIcons {
      */
     private val INSTALL = $$"""
         [ "$cur" = '@EXPECT@' ] || { echo changed; exit 0; }
-        if [ ! -d "$S" ]; then
-          mkdir -p "$S"
-          chown "$(stat -c %u:%g "$T")" "$T/.runtime" "$S" 2>/dev/null || true
-          chcon "$(label "$T")" "$S" 2>/dev/null || true
-        fi
-        chmod 700 "$S"
+        # (.runtime is the theme app's own folder: its owner stays when it is there. The system's check runs as another
+        # user than the theme folder's and reads the record there, see ThemeGuard: both folders let it through.)
+        R="$T/.runtime"
+        if [ ! -d "$R" ]; then mkdir "$R"; attrs "$R" 755; fi
+        chmod o+x "$R"
+        [ -d "$S" ] || mkdir "$S"
+        attrs "$S" 755
         if [ "$mine" = - ]; then
           rm -f "$S/icons.orig" "$S/icons.none" "$S/default_icon"
           if [ -f "$I" ]; then cp -p "$I" "$S/icons.orig"; else : > "$S/icons.none"; fi
@@ -836,6 +870,12 @@ object HyperOsIcons {
         refresh
     """.trimIndent() + "\n"
 
+    /** The icons are gone and no theme's took their place: the launcher's setting as before, and nothing of HomeTint's left. */
+    private val FORGET = $$"""
+        if [ -f "$S/default_icon" ]; then default_icon; fi
+        rm -rf "$S"
+    """.trimIndent() + "\n"
+
     /** Puts back what was there before HomeTint's icons, unless another theme's are in place by now. */
     private val RESTORE = $$"""
         if [ "$mine" = - ]; then echo nothing; exit 0; fi
@@ -845,12 +885,7 @@ object HyperOsIcons {
           elif [ -f "$S/icons.none" ]; then
             rm -f "$I"
           fi
-          v=$(cat "$S/default_icon" 2>/dev/null || echo null)
-          if [ "$v" = null ] || [ -z "$v" ]; then
-            settings delete global is_default_icon >/dev/null 2>&1 || true
-          else
-            settings put global is_default_icon "$v" >/dev/null 2>&1 || true
-          fi
+          default_icon
         fi
         rm -rf "$S"
         echo restored

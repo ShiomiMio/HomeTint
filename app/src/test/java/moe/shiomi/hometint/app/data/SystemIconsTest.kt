@@ -71,6 +71,87 @@ class SystemIconsTest {
         assertTrue("put 'com.x.z' 'rec_night.png' '/src/$b/fg.png' ''" in s)
     }
 
+    private val s1 = "1".repeat(16)
+    private val s2 = "2".repeat(16)
+    private val s3 = "3".repeat(16)
+
+    @Test
+    fun foldKeepsChecksumsOfBothRuns() {
+        val t = SystemIcons.fold(
+            "--manifest--\nnew|com.x.y|recfg.png|$s1\nbak|com.x.y|recbg.png|../x\n--journal--\n+sum|com.x.y|recfg.png|$s2\n" +
+                "+sum|com.x.y|recbg.png|bad\n-|com.x.y|recbg.png\n",
+        )
+        assertEquals(setOf(s1, s2), t.sums["com.x.y|recfg.png"])
+        assertEquals(setOf("com.x.y|recfg.png"), t.files.keys)
+        assertEquals(setOf("com.x.y|recfg.png"), t.sums.keys)
+    }
+
+    /** The read step's last part, with full checksums and a line for a link. */
+    private fun present(vararg lines: String) = SystemIcons.present("--journal--\nnew|a.b|c.png\n--files--\n" + lines.joinToString("\n") + "\n--end--\n")
+
+    @Test
+    fun aFolderTheSystemReplacedIsTheSystems() {
+        val t = SystemIcons.fold("--manifest--\nbak|com.x.y|recfg.png|$s1\nnew|com.x.y|nsd.png|$s1\nhid|com.x.y|mat.png\ndir|com.x.y\n")
+        val present = present("${s3.repeat(4)}|com.x.y|recfg.png")
+        assertEquals(mapOf("com.x.y|recfg.png" to s3), present)
+        val (kept, stale) = SystemIcons.reconcile(t, present)
+        // (The hidden file too: the system's new folder has none, so the old copy isn't put back into it.)
+        assertTrue(kept.files.isEmpty())
+        assertEquals(setOf("com.x.y|recfg.png", "com.x.y|nsd.png", "com.x.y|mat.png"), stale.files.keys)
+        // Wanted still: the older copies are dropped, and the system's new file backed up anew.
+        val s = SystemIcons.script(kept, listOf(SystemIcons.Slot("com.x.y", "", a)), stale, present) { "/src/$it" }
+        assertTrue(s.indexOf("forget 'com.x.y' 'recfg.png'") in 0..<s.indexOf("put 'com.x.y' 'recfg.png' '/src/$a/fg.png' '' ''"))
+        // No longer wanted: the system's file stays.
+        val off = SystemIcons.script(kept, emptyList(), stale, present) { "/src/$it" }
+        assertTrue("forget 'com.x.y' 'recfg.png'" in off)
+        assertFalse(off.lineSequence().any { it.startsWith("undo_new '") || it.startsWith("undo_bak '") })
+    }
+
+    @Test
+    fun aFileTheSystemReplacedIsTheSystemsTheRestStays() {
+        val t = SystemIcons.fold(
+            "--manifest--\nbak|com.x.y|recfg.png|$s1|$s2\nnew|com.x.y|recbg.png|$s1\nhid|com.x.y|mat.png\nhid|com.x.y|day.png\nnew|com.x.z|recfg.png\n" +
+                "new|com.x.z|recbg.png\n",
+        )
+        val (kept, stale) = SystemIcons.reconcile(
+            t,
+            present("$s2|com.x.y|recfg.png", "$s3|com.x.y|recbg.png", "$s3|com.x.y|day.png", "$s3|com.x.z|recfg.png", "link|com.x.z|recbg.png"),
+        )
+        assertEquals(setOf("com.x.y|recbg.png", "com.x.y|day.png"), stale.files.keys)
+        // (com.x.z was written before checksums were kept.)
+        assertEquals(setOf("com.x.y|recfg.png", "com.x.y|mat.png", "com.x.z|recfg.png", "com.x.z|recbg.png"), kept.files.keys)
+        assertEquals(mapOf("com.x.y|recfg.png" to setOf(s2)), kept.sums)
+    }
+
+    @Test
+    fun aPlaceThatHoldsItsFileIsLeftAlone() {
+        val slots = listOf(SystemIcons.Slot("com.x.y", "", a))
+        val names = mapOf("recbg.png" to "bg.png", "recfg.png" to "fg.png", "rec_night.png" to "fg.png", "nsd.png" to "flat.png")
+        val sums = mapOf("/src/$a/bg.png" to s1, "/src/$a/fg.png" to s2, "/src/$a/flat.png" to s3)
+        val present = names.entries.associate { (n, src) -> "com.x.y|$n" to sums.getValue("/src/$a/$src") }
+        val t = SystemIcons.fold("--manifest--\n" + names.keys.joinToString("") { "new|com.x.y|$it|${present.getValue("com.x.y|$it")}\n" })
+        val same = SystemIcons.script(t, slots, present = present, sums = sums) { "/src/$it" }
+        assertFalse("put '" in same)
+        assertFalse("force-stop" in same)
+        assertTrue("new|com.x.y|nsd.png|$s3" in same)
+        // (Another picture, or a file there that HomeTint hasn't on record: written.)
+        val changed = SystemIcons.script(t, slots, present = present, sums = sums + ("/src/$a/flat.png" to s1)) { "/src/$it" }
+        assertEquals(1, Regex("(?m)^put '").findAll(changed).count())
+        assertTrue("put 'com.x.y' 'nsd.png' '/src/$a/flat.png' 'new' '$s1'" in changed)
+        assertTrue("force-stop" in changed)
+        assertEquals(4, Regex("(?m)^put '").findAll(SystemIcons.script(SystemIcons.fold(""), slots, present = present, sums = sums) { "/src/$it" }).count())
+    }
+
+    @Test
+    fun settingsThatIgnoreTheFilesAreNamed() {
+        fun problem(theme: Int, art: Int = 1, flag: Int = 0) = SystemIcons.settingsProblem("cfg=${(art shl 8) or (theme shl 4)}\nflag=$flag\n")
+        for (theme in listOf(1, 2, 4, 6, 7)) assertEquals(null, problem(theme))
+        assertEquals(SystemIcons.Problem.STYLE, problem(3))
+        assertEquals(SystemIcons.Problem.THEME, problem(5))
+        assertEquals(SystemIcons.Problem.THEME, problem(2, flag = 0x10))
+        assertEquals(SystemIcons.Problem.ART_PLUS_OFF, problem(2, art = 0))
+    }
+
     /**
      * Writes the script for a device test: build/sysicons/in.txt holds a scenario name on its first line and the
      * output of the read step after it; the script goes to build/sysicons/out.sh. Skipped without the input.
@@ -95,6 +176,14 @@ class SystemIconsTest {
             // Feature off.
             else -> emptyList()
         }
-        File(dir, "out.sh").writeText(SystemIcons.script(SystemIcons.fold(state), slots) { "/data/local/tmp/ht_src/$it" })
+        File(dir, "out.sh").writeText(run {
+            val present = SystemIcons.present(state)
+            val (tracked, stale) = SystemIcons.reconcile(SystemIcons.fold(state), present)
+            SystemIcons.script(tracked, slots, stale, present, deviceSums(state)) { "/data/local/tmp/ht_src/$it" }
+        })
     }
+
+    /** Checksums of the device test's pictures ("src=<sha>|<path>" lines of the state). */
+    private fun deviceSums(state: String) = state.lineSequence().filter { it.startsWith("src=") }
+        .associate { it.removePrefix("src=").split('|').let { (sum, path) -> path to sum.take(16) } }
 }

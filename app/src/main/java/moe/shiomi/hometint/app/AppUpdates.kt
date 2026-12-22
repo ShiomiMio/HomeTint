@@ -94,6 +94,9 @@ object AppUpdates {
     /** Why the last install failed (the installer's message), or null. */
     var installFailed by mutableStateOf<String?>(null)
 
+    /** Whether [installFailed] is Samsung's Auto Blocker having stopped the update (Launchers.autoBlocked). */
+    var autoBlocked by mutableStateOf(false)
+
     enum class Failure { DOWNLOAD, NOT_AN_UPDATE }
 
     private const val API = "https://api.github.com"

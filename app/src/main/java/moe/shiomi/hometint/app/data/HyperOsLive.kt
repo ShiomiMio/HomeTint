@@ -6,8 +6,8 @@ package moe.shiomi.hometint.app.data
  * HomeTint's live icons in a HyperOS theme's icons (HyperOsIcons), as the built-in theme's own clock and calendar are
  * made (its dynamicicons, HyperOS 4): "layer_animating_icons/<name>/" with a config.xml naming the layers, each layer
  * "<n>/fancy/manifest.xml" (a MAML icon: pictures the launcher turns or swaps with the time) and "<n>/quiet/quietImage.png"
- * (the layer as a still picture), and "quiet/quietImage.png", the whole icon as a still picture. The older forms a theme
- * may use instead, "fancy_icons/<name>/manifest.xml" and "animating_icons/<name>/fancy/manifest.xml", get one MAML icon
+ * (the layer as a still picture), and "quiet/quietImage.png", the whole icon as a still picture. The older forms (the
+ * first is always written as well, HyperOsIcons.merge), "fancy_icons/<name>/manifest.xml" and "animating_icons/<name>/fancy/manifest.xml", get one MAML icon
  * of all the layers.
  *
  * The launcher reads these from the theme's icons before the theme's dynamicicons, so one written for an app also stands

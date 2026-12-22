@@ -379,6 +379,7 @@
     <string name="system_icons_no_root">Root-Zugriff erforderlich. Gewähre ihn HomeTint in deinem Root-Manager.</string>
     <string name="system_icons_art_off">Aktiviere zuerst ART+ in den Symboleinstellungen des Systems.</string>
     <string name="system_icons_theme">Nicht verfügbar, solange ein Design oder Symbolpaket eines Drittanbieters angewendet ist.</string>
+    <string name="system_icons_style">Mit dem aktuellen Symbolstil nicht verfügbar. Wähle in den Symboleinstellungen des Systems einen anderen Stil.</string>
     <string name="system_icons_failed">Systemsymboldateien konnten nicht geschrieben werden.</string>
     <string name="system_icons_summary_hyperos">Gilt für den Startbildschirm, die Einstellungen und andere Ansichten, als Symbole des Designs.</string>
     <string name="system_icons_no_scope">Wähle im LSPosed-Geltungsbereich „System Framework“ aus und starte das Telefon neu.</string>

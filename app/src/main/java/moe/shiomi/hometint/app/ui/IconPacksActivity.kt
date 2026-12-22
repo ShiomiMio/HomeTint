@@ -153,8 +153,8 @@ internal fun IconPacksScreen(nav: Nav) {
         // (Shown in the page's scope: clearing [failed] ends this effect.)
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            // (Samsung's Auto Blocker stops it without a word of its own: the page says where to turn it off.)
-            val text = if (f.installer && moe.shiomi.hometint.app.Launchers.samsungAutoBlocker(ctx)) resources.getString(R.string.pack_auto_blocker)
+            // (Samsung's Auto Blocker: the page says where to turn it off.)
+            val text = if (f.autoBlocker) resources.getString(R.string.pack_auto_blocker)
                 else resources.getString(R.string.pack_failed, f.why)
             snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Indefinite)
         }
