@@ -9,6 +9,7 @@ import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Process
@@ -79,7 +80,8 @@ object Previews {
     /** [pack]: the glyph is the monochrome layer of the launcher's icon pack (LauncherPackGlyph), [source] what it stands in for. */
     class Result(val bitmap: Bitmap?, val source: Resolver.Source, val pack: Boolean = false)
 
-    private fun dark(ctx: Context) =
+    /** Whether the phone is in dark mode. */
+    fun dark(ctx: Context) =
         ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     /** Background / foreground of themed icons in light or [dark] mode, as the launcher picks them from the system palette. */
@@ -134,6 +136,10 @@ object Previews {
         // (On this launcher ([launcher]): its icon pack's monochrome layer, where the module puts it before a generated
         // glyph. Not for what is made of the glyph: libraries, other systems' themes.)
         if (launcher) LauncherPackGlyph.glyph(ctx, entry, rules, r.source, r.scale)?.let { return Result(themed(ctx, it, size, dark), r.source, pack = true) }
+        // (The day's date, as HyperOsIcons has the launcher write it.)
+        if (launcher) HyperOsIcons.monetCalendar(ctx, entry, r.source, size, dark, r.scale)?.let {
+            return Result(BitmapFactory.decodeByteArray(it.still, 0, it.still.size), r.source)
+        }
         return Result(themed(ctx, r.glyph, size, dark), r.source)
     }
 

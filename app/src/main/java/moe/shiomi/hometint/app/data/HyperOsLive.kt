@@ -48,9 +48,9 @@ internal object HyperOsLive {
 
         /**
          * A calendar of a background on which the launcher writes the date and the weekday as text, in [date]'s and
-         * [weekday]'s colours (ARGB), as the built-in theme's writes the weekday.
+         * [weekday]'s colours (ARGB), as the built-in theme's writes the weekday, at [scale] times its size.
          */
-        class TextCalendar(val background: ByteArray, val date: Int, val weekday: Int, override val still: ByteArray) : Live()
+        class TextCalendar(val background: ByteArray, val date: Int, val weekday: Int, override val still: ByteArray, val scale: Float = 1f) : Live()
 
         /**
          * A clock: the [face] (all but the hands and what is above them), its [hands], the hands as they are now
@@ -120,10 +120,11 @@ internal object HyperOsLive {
     /**
      * The texts of a [Live.TextCalendar] whose whole icon is [side] px: the date where the built-in theme's day pictures
      * are, and the weekday as its calendar writes it (narrowed to [weekdayWidth] when wider). The built-in theme's are
-     * 150 px, 18 below the middle, and 44 px, 72 above it, at most 190 wide, of the [SHOWN] px that show.
+     * 150 px, 18 below the middle, and 44 px, 72 above it, at most 190 wide, of the [SHOWN] px that show; at [scale]
+     * times that about the middle.
      */
-    class Texts(val side: Float) {
-        private val k = side / SHOWN
+    class Texts(val side: Float, scale: Float = 1f) {
+        private val k = side * scale / SHOWN
         val dateSize = 150 * k
         val dateDown = 18 * k
         val weekdaySize = 44 * k
@@ -140,7 +141,7 @@ internal object HyperOsLive {
 
     private fun layers(live: Live, layered: Boolean): List<Layer> = when (live) {
         is Live.Still -> listOf(Layer(listOf(image("bg.png")), mapOf("bg.png" to live.still), live.still, onlyFancy = false, updater = null))
-        is Live.TextCalendar -> Texts(if (layered) SHOWN.toFloat() else SIZE.toFloat()).run { listOf(
+        is Live.TextCalendar -> Texts(if (layered) SHOWN.toFloat() else SIZE.toFloat(), live.scale).run { listOf(
             Layer(listOf(image("bg.png")), mapOf("bg.png" to live.background), live.background, onlyFancy = false, updater = null),
             Layer(
                 listOf("<Text x=\"$CENTRE\" y=\"$CENTRE + ${num(dateDown)}\" align=\"center\" alignV=\"center\" size=\"${num(dateSize)}\" " +

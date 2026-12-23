@@ -14,6 +14,12 @@
 - HyperOS: icons also show on a phone that has never had a theme applied, for app entries with an icon of their own, and
   live clocks and calendars are no longer enlarged and cut at the edges. Settings and sources that only ColorOS has no
   longer show.
+- HyperOS: the home screen shows the icons for dark mode while it is on (it kept the light ones), and the icons are no
+  longer written a second time after they were first applied.
+- HyperOS 4: live clocks and calendars keep the shape and size of their icon on the home screen (one of another shape
+  than the system's came out smaller, on a white plate).
+- HyperOS: the Monet icon of Xiaomi's Calendar shows today's date and weekday (it kept the fixed day of the app's own
+  picture).
 - HyperOS themes: clocks, calendars and weather icons read from a theme keep the size they have on HyperOS (they came
   out smaller, in an empty border).
 - Icon packs: their dark pictures (`-night` resources) are kept again when a pack is made a library or converted.

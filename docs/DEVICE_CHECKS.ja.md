@@ -51,6 +51,6 @@ adb shell su -c "grep -h 'moe.shiomi.hometint' /data/adb/lspd/log/modules_*.log 
 1. LSPosed：HomeTint の適用範囲に「システムフレームワーク」がある（スイッチをオンにすると要求します）。再起動後の logcat に `theme guard: N check(s) in system_server`（N ≥ 1）が出る。
 2. 設定 › システム画面でもカラーアイコンを使用：説明行に問題が表示されない。`/data/system/theme/icons` に `META-INF/hometint.properties` と `res/drawable-xxhdpi/<パッケージ名>.png` がある。ホーム画面と設定にアイコンが表示される。
 3. テーマの検証を過ぎるまで待つ（起動 30 分後、その後 8 時間ごと）：アイコンが変わらない。
-4. 壁紙を変える：1 分以内にアイコンが追従する。ダークモードを切り替える：すぐにアイコンが変わる（アイコン内の `nightmode/res/drawable-xxhdpi/`）。
+4. 壁紙を変える：1 分以内にアイコンが追従する。ダークモードを切り替える：アイコンが書き直され、数秒で変わる（HyperOS 4 のホーム画面自体にはダークモード用のアイコンがない）。
 5. 時計やカレンダーを持つアイコンライブラリかランチャーのアイコンパックを使う：アイコンが時刻に合わせて動く（アイコン内の `layer_animating_icons/<パッケージ名>/`）。HomeTint がアイコンを描かないアプリはテーマの動くアイコンのまま。
 6. スイッチをオフにする：元のアイコンに戻り、`/data/system/theme/.runtime/hometint` が削除される。

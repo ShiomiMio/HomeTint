@@ -63,8 +63,8 @@ launcher", "Export logs" on the status card includes the error details.
 2. Settings › Use colour icons in system screens: the summary line shows no problem; `/data/system/theme/icons` holds
    `META-INF/hometint.properties` and `res/drawable-xxhdpi/<package>.png`; the home screen and Settings show the icons.
 3. Wait past the theme check (30 minutes after a start, then every 8 hours): the icons stay.
-4. Change the wallpaper: the icons follow within a minute. Switch dark mode: the icons change at once
-   (`nightmode/res/drawable-xxhdpi/` in the icons).
+4. Change the wallpaper: the icons follow within a minute. Switch dark mode: the icons change within
+   seconds, once they are written again (HyperOS 4's home screen has no dark icons of its own).
 5. With a library or a chosen icon pack that has a clock or a calendar: its icon moves with the time
    (`layer_animating_icons/<package>/` in the icons); an app HomeTint draws no icon for keeps the theme's live icon.
 6. Turn the switch off: the icons from before come back and `/data/system/theme/.runtime/hometint` is gone.

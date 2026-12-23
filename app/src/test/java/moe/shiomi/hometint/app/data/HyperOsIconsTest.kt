@@ -182,7 +182,7 @@ class HyperOsIconsTest {
             )
             val out = File(dir, "icons")
             // (com.x has the old form in the theme's dynamicicons too.)
-            HyperOsIcons.merge(base, icons, out, mapOf("com.x" to setOf(HyperOsLive.Form.FANCY)), ::fit)
+            HyperOsIcons.merge(base, icons, out, mapOf("com.x" to setOf(HyperOsLive.Form.FANCY)), fit = ::fit)
             ZipFile(out).use { zip ->
                 val names = zip.entries().toList().map { it.name }.toSet()
                 fun text(n: String) = String(zip.getInputStream(zip.getEntry(n)).readBytes())
@@ -202,9 +202,41 @@ class HyperOsIconsTest {
                 assertTrue("fancy_icons/com.cal/num_31.png" in names)
                 assertFalse("animating_icons/com.cal/fancy/manifest.xml" in names)
             }
+            // HyperOS 4's launcher: no layered live icon of an app HomeTint draws, the built-in theme's neither.
+            HyperOsIcons.merge(base, icons, out, mapOf("com.x" to setOf(HyperOsLive.Form.LAYERED)), layered = false, fit = ::fit)
+            ZipFile(out).use { zip ->
+                val names = zip.entries().toList().map { it.name }
+                assertTrue(names.none { it.contains("layer_animating_icons/") })
+                assertTrue("fancy_icons/com.x/manifest.xml" in names && "fancy_icons/com.cal/manifest.xml" in names)
+            }
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun darkModesIconsTakeThePlaceOfTheOthers() {
+        val day = HyperOsLive.Live.Still(byteArrayOf(1))
+        val night = HyperOsLive.Live.Still(byteArrayOf(2))
+        val icons = HyperOsIcons.Icons(
+            mapOf("com.a" to byteArrayOf(1), "com.b" to byteArrayOf(3)), setOf("com.a", "com.b"), setOf("com.a", "com.b"),
+            darks = mapOf("com.a" to byteArrayOf(2)), lives = mapOf("com.a" to day, "com.b" to day), darkLives = mapOf("com.a" to night),
+        )
+        val dark = icons.inDark()
+        assertArrayEquals(byteArrayOf(2), dark.files.getValue("com.a"))
+        assertArrayEquals(byteArrayOf(3), dark.files.getValue("com.b"))
+        assertTrue(dark.lives.getValue("com.a") === night && dark.lives.getValue("com.b") === day)
+        assertTrue(dark.darks.isEmpty() && dark.darkLives.isEmpty())
+        assertEquals(icons.replaced, dark.replaced)
+        assertEquals(icons.packages, dark.packages)
+    }
+
+    @Test
+    fun iconsAreWrittenAgainOnlyForWhatChangesThem() {
+        fun hash(day: Int, dark: Boolean, dayIcons: Boolean, modeIcons: Boolean) = HyperOsIcons.Inputs("x", day, dark).hash(dayIcons, modeIcons)
+        assertEquals(hash(1, dark = false, dayIcons = false, modeIcons = false), hash(2, dark = true, dayIcons = false, modeIcons = false))
+        assertTrue(hash(1, dark = false, dayIcons = true, modeIcons = true) != hash(2, dark = false, dayIcons = true, modeIcons = true))
+        assertTrue(hash(1, dark = false, dayIcons = true, modeIcons = true) != hash(1, dark = true, dayIcons = true, modeIcons = true))
     }
 
     @Test
@@ -245,6 +277,10 @@ class HyperOsIconsTest {
         val whole = String(HyperOsLive.entries("com.c", text, HyperOsLive.Form.FANCY, ::fit).getValue("fancy_icons/com.c/manifest.xml"))
         assertTrue(whole.contains("+ 27\"") && whole.contains("size=\"225\""))
         assertTrue(whole.contains("- 108\"") && whole.contains("size=\"66\"") && whole.contains("min(1,285/") && whole.contains("#80405060"))
+        // At the app's glyph size, about the middle.
+        val small = HyperOsLive.Live.TextCalendar(byteArrayOf(1), 0, 0, byteArrayOf(2), 0.5f)
+        val half = String(HyperOsLive.entries("com.c", small, HyperOsLive.Form.LAYERED, ::fit).getValue("layer_animating_icons/com.c/1/fancy/manifest.xml"))
+        assertTrue(half.contains("+ 9\"") && half.contains("size=\"75\""))
     }
 
     @Test
