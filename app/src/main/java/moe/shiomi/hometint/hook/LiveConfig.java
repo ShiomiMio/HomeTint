@@ -57,6 +57,21 @@ final class LiveConfig {
     static boolean iconFileFailed() {
         return fileFailed.get()[0];
     }
+
+    /**
+     * The apps whose icon was made without a file that couldn't be read (a framework not answering yet): their icon state
+     * says so until the launcher starts again, so an icon it stored is then made anew.
+     */
+    static final java.util.Set<String> incomplete = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** In the icon state of the apps in [incomplete]. */
+    static final String UNREAD = "-u";
+
+    /** The icon being built on this thread (beginIcon) is done: app [pkg]'s. */
+    static void endIcon(String pkg) {
+        if (!iconFileFailed()) incomplete.remove(pkg);
+        else if (incomplete.add(pkg)) PackLaunchers.notDrawn();
+    }
     private static final Object MISSING = new Object();
 
     private static volatile long guardReset;
@@ -227,19 +242,38 @@ final class LiveConfig {
     }
 
     /**
-     * A colour icon for one target: its remote file, its picture for dark mode (null: none) and whether it is cut to the
-     * system's shape.
+     * A colour icon for one target: its remote file, its picture for dark mode (null: none), whether it is cut to the
+     * system's shape, and its adaptive icon's two layers (null: none).
      */
     static final class ColorIcon {
         // (Package-private, not private: no synthetic accessors. Draw with bitmap(), which picks by mode.)
         final String file;
         final String dark;
         final boolean shaped;
+        final String foreground;
+        final String background;
 
-        ColorIcon(String file, String dark, boolean shaped) {
+        ColorIcon(String file, String dark, boolean shaped, String foreground, String background) {
             this.file = file;
             this.dark = dark;
             this.shaped = shaped;
+            this.foreground = foreground;
+            this.background = background;
+        }
+
+        ColorIcon(String file, String dark, boolean shaped) {
+            this(file, dark, shaped, null, null);
+        }
+
+        /**
+         * The foreground and background (108 dp layers) to draw instead of the picture, for an icon [size] px a side; null
+         * when it has none, they can't be read, or it shows its picture for dark mode, which has no layers.
+         */
+        Bitmap[] layers(int size) {
+            if (foreground == null || background == null || dark != null && night && colorFile(dark, size) != null) return null;
+            int side = size * 3 / 2;
+            Bitmap front = colorFile(foreground, side), back = colorFile(background, side);
+            return front == null || back == null ? null : new Bitmap[]{front, back};
         }
 
         /**
@@ -268,9 +302,9 @@ final class LiveConfig {
         if (c == null) c = m.get(pkg);
         // (No file: the system's own icon, set for this entry point or package.)
         if (c == null || c.file == null) return null;
-        // (A library calendar: today's picture; the icon's own picture for dark mode stays, as days have none.)
+        // (A library calendar: today's picture, in dark mode too: the icon's own picture for it shows one fixed date.)
         String day = LibraryLive.colorDay(pkg, act);
-        return day == null ? c : new ColorIcon(day, c.dark, c.shaped);
+        return day == null ? c : new ColorIcon(day, null, c.shaped);
     }
 
     /**
@@ -282,6 +316,16 @@ final class LiveConfig {
         return !m.isEmpty() && (m.containsKey(pkg + "/" + act) || m.containsKey(pkg));
     }
 
+    /**
+     * Whether the app shows a library's colour icon ([size] pixels) or its own ("system icon") instead of the icon
+     * pack's. Not with a colour icon whose file can't be read: the pack's shows then.
+     */
+    static boolean overPack(String pkg, String act, int size) {
+        if (!colorSet(pkg, act)) return false;
+        ColorIcon c = colorFor(pkg, act);
+        return c == null || c.bitmap(size) != null;
+    }
+
     /** Whether package [pkg] or one of its activities has a colour icon with a picture (not the system's own icon). */
     static boolean anyColorPicture(String pkg) {
         java.util.Map<String, ColorIcon> m = colors;
@@ -289,6 +333,17 @@ final class LiveConfig {
         for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
             String k = e.getKey();
             if (e.getValue().file != null && (k.equals(pkg) || k.startsWith(pkg + "/"))) return true;
+        }
+        return false;
+    }
+
+    /** Whether the system's own icon ("-") is set for package [pkg] or one of its activities. */
+    static boolean systemIconSet(String pkg) {
+        java.util.Map<String, ColorIcon> m = colors;
+        if (m.isEmpty() || pkg == null) return false;
+        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
+            String k = e.getKey();
+            if (e.getValue().file == null && (k.equals(pkg) || k.startsWith(pkg + "/"))) return true;
         }
         return false;
     }
@@ -334,6 +389,8 @@ final class LiveConfig {
             ModuleMain.log("colour file " + id + " missing");
             return null;
         } catch (Throwable t) {
+            // (As in FILES: the icon is made again on the next start.)
+            fileFailed.get()[0] = true;
             ModuleMain.log("colour file " + id + " unavailable: " + t);
             return null;
         }
@@ -353,7 +410,9 @@ final class LiveConfig {
             String[] v = value.split(":");
             if (v.length == 0 || v[0].isEmpty()) continue;
             String dark = v.length > 2 && !v[2].trim().isEmpty() ? v[2].trim() : null;
-            m.put(line.substring(0, eq).trim(), new ColorIcon(v[0].trim(), dark, v.length > 1 && "system".equals(v[1].trim())));
+            boolean layered = v.length > 4 && !v[3].trim().isEmpty() && !v[4].trim().isEmpty();
+            m.put(line.substring(0, eq).trim(), new ColorIcon(v[0].trim(), dark, v.length > 1 && "system".equals(v[1].trim()),
+                    layered ? v[3].trim() : null, layered ? v[4].trim() : null));
         }
         return m;
     }
@@ -382,8 +441,12 @@ final class LiveConfig {
      * for an app whose colour icon has a picture for it.
      */
     static String appPart(String pkg) {
+        // (The launcher asks for states before it loads its first icon: without its context, the icon pack, dark mode and
+        // the apps rules take glyphs from were missing from them, and every start drew those icons again.)
+        ensureWatched();
         String part = stamps.appPart(pkg) + sourcesPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg)
                 + LibraryLive.statePart(pkg);
+        if (pkg != null && incomplete.contains(pkg)) part += UNREAD;
         return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
     }
 
@@ -431,6 +494,17 @@ final class LiveConfig {
 
     private static volatile boolean dateWatched;
 
+    /** [watchDate] with the launcher's application, for code that runs before the launcher hands over a context. */
+    static void ensureWatched() {
+        if (!dateWatched) watchDate(StatusReport.application());
+    }
+
+    private static synchronized boolean watchNow() {
+        if (dateWatched) return false;
+        dateWatched = true;
+        return true;
+    }
+
     /**
      * Once, with the launcher's context: a date, time or time zone change refreshes the icons when an app's icon changes
      * with the date (only those apps' icons are drawn again: their state has the day in it).
@@ -441,8 +515,9 @@ final class LiveConfig {
             packages = ctx.getPackageManager();
         }
         PackLayer.attach(ctx, null);
-        if (dateWatched || ctx == null) return;
-        dateWatched = true;
+        // (Before it counts as watched: another thread may ask at once.)
+        if (ctx != null && !dateWatched) night = isNight(ctx.getResources().getConfiguration());
+        if (ctx == null || !watchNow()) return;
         try {
             android.content.IntentFilter f = new android.content.IntentFilter();
             f.addAction(android.content.Intent.ACTION_DATE_CHANGED);
@@ -450,11 +525,16 @@ final class LiveConfig {
             f.addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED);
             // (Each minute: a default app chosen since moves an icon pack's keyword icon; no broadcast tells of it.)
             f.addAction(android.content.Intent.ACTION_TIME_TICK);
+            // (Before the first unlock most default apps can't be asked for.)
+            f.addAction(android.content.Intent.ACTION_USER_UNLOCKED);
             android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, android.content.Intent i) {
-                    if (android.content.Intent.ACTION_TIME_TICK.equals(i.getAction())) {
-                        PackLayer.checkKeywords();
+                    boolean unlocked = android.content.Intent.ACTION_USER_UNLOCKED.equals(i.getAction());
+                    if (unlocked || android.content.Intent.ACTION_TIME_TICK.equals(i.getAction())) {
+                        // (A lookup for each keyword: not on the thread the launcher draws on.)
+                        if (PackLayer.packChosen()) new Thread(PackLayer::checkKeywords, "HomeTint-keywords").start();
+                        if (unlocked && PackLaunchers.active()) PackLaunchers.refresh();
                         return;
                     }
                     if (Resolver.anyDayIcons() || PackLayer.anyCalendars() || LibraryLive.anyCalendars()) refreshSoon();
@@ -466,7 +546,8 @@ final class LiveConfig {
         } catch (Throwable t) {
             ModuleMain.log("date changes not watched: " + t);
         }
-        // An app a rule takes a glyph from is updated or removed: the apps using it are drawn again.
+        // An app a rule takes a glyph from, or the icon pack in use, is updated or removed: the apps using it are drawn
+        // again.
         try {
             android.content.IntentFilter f = new android.content.IntentFilter();
             f.addAction(android.content.Intent.ACTION_PACKAGE_ADDED);
@@ -478,8 +559,13 @@ final class LiveConfig {
                 public void onReceive(Context c, android.content.Intent i) {
                     String changed = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
                     if (changed == null) return;
+                    // (An update removes the old version first: drawn again once the new one is there.)
+                    if (android.content.Intent.ACTION_PACKAGE_REMOVED.equals(i.getAction())
+                            && i.getBooleanExtra(android.content.Intent.EXTRA_REPLACING, false)) return;
                     sourceVersions.remove(changed);
-                    if (!isSource(changed)) return;
+                    boolean pack = PackLayer.isPack(changed);
+                    if (pack) PackSource.clearCache();
+                    if (!pack && !isSource(changed)) return;
                     // (Its glyph, kept by source, is read again.)
                     Resolver.clearCache();
                     refreshSoon();
@@ -501,6 +587,7 @@ final class LiveConfig {
                     boolean n = isNight(c);
                     if (n == night) return;
                     night = n;
+                    PackSource.configurationChanged(app);
                     if (!darkPackages.isEmpty() || PackLayer.inUse()) refreshSoon();
                 }
 

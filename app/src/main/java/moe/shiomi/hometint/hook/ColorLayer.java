@@ -24,6 +24,13 @@ final class ColorLayer {
         return applied.get();
     }
 
+    /** LiveConfig.overPack at the size of this launcher's icon of [lai] ([bitmapInfo]). */
+    static boolean overPack(LauncherActivityInfo lai, Object bitmapInfo) {
+        ComponentName cn = lai.getComponentName();
+        Bitmap icon = (Bitmap) Ref.get(bitmapInfo, "icon");
+        return LiveConfig.overPack(cn.getPackageName(), cn.getClassName(), icon == null ? 0 : icon.getWidth());
+    }
+
     private static volatile boolean announced;
     private static volatile boolean dumped;
 
@@ -41,9 +48,12 @@ final class ColorLayer {
             Bitmap color = icon == null ? null : c.bitmap(icon.getWidth());
             if (color == null || icon == null || icon.getWidth() != icon.getHeight()) return bitmapInfo;
             Bitmap own = icon.getConfig() == Bitmap.Config.HARDWARE ? icon.copy(Bitmap.Config.ARGB_8888, false) : icon;
-            // (Cut to the plate the Monet icons use, so both have the system's shape at the same size.)
-            Bitmap shape = c.shaped ? MonoLayer.plate(icon.getWidth()) : null;
-            Bitmap out = IconRender.renderColor(ctx, color, icon.getWidth(), c.shaped, contentOf(own), shape);
+            // (Cut to the plate the Monet icons use, so both have the system's shape at the same size. One kept as made is
+            // as large as that plate: the icon it replaces may be an icon pack's picture of any size.)
+            Bitmap plate = MonoLayer.plate(icon.getWidth());
+            Bitmap shape = c.shaped ? plate : null;
+            Rect content = c.shaped ? null : plate != null ? IconRender.alphaBounds(plate, 128) : contentOf(own);
+            Bitmap out = IconRender.renderColor(ctx, color, icon.getWidth(), c.shaped, content, shape);
             if (c.shaped && LiveConfig.rules().debug && !dumped) {
                 dumped = true;
                 ModuleMain.log("colour shape: icon " + icon.getWidth() + "x" + icon.getHeight() + " " + icon.getConfig()
@@ -120,28 +130,11 @@ final class ColorLayer {
         }
     }
 
-    /** Where the app's own icon is painted in its bitmap (the launcher leaves room for faint shadows around it). */
+    /**
+     * Where the app's own icon is painted in its bitmap (the launcher leaves room for faint shadows around it): a square
+     * around the middle of what is painted (icons are square), which may reach past the bitmap's edges.
+     */
     static Rect contentOf(Bitmap b) {
-        int w = b.getWidth(), h = b.getHeight();
-        int minX = w, minY = h, maxX = -1, maxY = -1;
-        int step = Math.max(1, w / 96);
-        // One read per sampled row instead of a native call per pixel.
-        int[] row = new int[w];
-        for (int y = 0; y < h; y += step) {
-            b.getPixels(row, 0, w, 0, y, w, 1);
-            for (int x = 0; x < w; x += step) {
-                if ((row[x] >>> 24) > 200) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-        }
-        if (maxX < minX) return new Rect(0, 0, w, h);
-        // A square around the centre of what is painted (icons are square; shadows only add below).
-        int side = Math.max(maxX - minX, maxY - minY) + step;
-        int cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-        return new Rect(cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side);
+        return IconRender.opaqueSquare(b);
     }
 }

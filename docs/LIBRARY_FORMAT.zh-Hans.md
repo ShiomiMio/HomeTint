@@ -113,7 +113,7 @@
 
 ### 2.7 自适应彩色图标
 
-`<文件夹>/.<主名>_foreground.png` 和 `<文件夹>/.<主名>_background.png` 是彩色图标 `<文件夹>/<主名>.png`（应用的图标：`<主名>` 为 `icon` 或 `<完整 Activity 类名>_icon`）或 `<文件夹>/.<主名>.png`（见第 2.6 节）的图层。每个图层都是完整的 108 dp 自适应图标图层，图标显示其中央 72 dp；可以只有其中一个。彩色图标本身仍是平面图片，所有读取方都使用它。由图标库生成的图标包会把图标画成由这两个图层组成的 `<adaptive-icon>`，由桌面套上图标形状；华为/荣耀主题中则是 `<名称>/foreground.png` 和 `<名称>/background.png`。
+`<文件夹>/.<主名>_foreground.png` 和 `<文件夹>/.<主名>_background.png` 是彩色图标 `<文件夹>/<主名>.png`（应用的图标：`<主名>` 为 `icon` 或 `<完整 Activity 类名>_icon`）或 `<文件夹>/.<主名>.png`（见第 2.6 节）的图层。每个图层都是完整的 108 dp 自适应图标图层，图标显示其中央 72 dp；可以只有其中一个。彩色图标本身仍是平面图片，所有读取方都使用它。由图标库生成的图标包会把图标画成由这两个图层组成的 `<adaptive-icon>`，由桌面套上图标形状；模块在 Pixel Launcher 和 AOSP Launcher3 上绘制按形状裁切的图标时也是如此。华为/荣耀主题中则是 `<名称>/foreground.png` 和 `<名称>/background.png`。
 
 例如，`com.example/.icon_foreground.png` 和 `com.example/.icon_background.png` 是 `com.example/icon.png` 的图层，`icons/.star_icon_foreground.png` 是 `icons/.star_icon.png` 的图层（开头只有一个点，不会有两个）。图层跟随图标：使用这个图标的别名（见第 4.3 节）也会使用它们。
 
@@ -160,7 +160,7 @@
 
 `<文件夹>/.<主名>_dark.png` 是彩色图标 `<文件夹>/<主名>.png`（应用的图标：`<主名>` 为 `icon` 或 `<完整 Activity 类名>_icon`）或 `<文件夹>/.<主名>.png`（见第 2.6 节）在深色模式下的图片，命名方式与图层相同（见第 2.7 节）。例如，`com.example/.icon_dark.png` 对应 `com.example/icon.png`，`icons/.star_icon_dark.png` 对应 `icons/.star_icon.png`。图片要求与彩色图标相同；旁边没有对应彩色图标的不会使用。彩色图标本身仍是所有读取方都使用的图片。
 
-使用模块时，HomeTint 在桌面处于深色模式时用它代替该图标。由图标库生成的图标包把它写成该图标 drawable 的 `-night` 资源，桌面在深色模式下会使用它。使用这个图标的别名（见第 4.3 节）也会使用它。华为/荣耀主题没有深色图标。HomeTint 会保留图标包的深色图片（其 `-night` drawable，以及在深色模式下颜色会变化的 XML drawable）和HyperOS 主题的深色图片（其 `nightmode/` 中的图标）。莫奈图标不需要深色版本：它们在两种模式下都取壁纸的颜色。
+使用模块时，HomeTint 在桌面处于深色模式时用它代替该图标；带每日图片的日历（见第 2.4 节）仍显示当天的图片。由图标库生成的图标包把它写成该图标 drawable 的 `-night` 资源，桌面在深色模式下会使用它。使用这个图标的别名（见第 4.3 节）也会使用它。华为/荣耀主题没有深色图标。HomeTint 会保留图标包的深色图片（其 `-night` drawable，以及在深色模式下颜色会变化的 XML drawable）和HyperOS 主题的深色图片（其 `nightmode/` 中的图标）。莫奈图标不需要深色版本：它们在两种模式下都取壁纸的颜色。
 
 ## 3. 图片要求
 

@@ -147,8 +147,9 @@ Icon packs keep such icons for no app in their list of icons to pick (drawable.x
 `<folder>/<stem>.png` (an app's: `<stem>` is `icon` or `<full activity class name>_icon`) or `<folder>/.<stem>.png`
 (section 2.6). Each layer is a full adaptive icon layer, 108 dp, of which the icon shows the middle 72 dp; either may be
 missing. The colour icon itself stays the flat picture every reader uses. Icon packs made from the library draw the icon
-as an `<adaptive-icon>` of the layers, so launchers give it their icon shape; Huawei/Honor themes get them as
-`<name>/foreground.png` and `<name>/background.png`.
+as an `<adaptive-icon>` of the layers, so launchers give it their icon shape; so does the module on Pixel Launcher and
+AOSP Launcher3 for icons cut to that shape. Huawei/Honor themes get them as `<name>/foreground.png` and
+`<name>/background.png`.
 
 For example, `com.example/.icon_foreground.png` and `com.example/.icon_background.png` are the layers of
 `com.example/icon.png`, and `icons/.star_icon_foreground.png` those of `icons/.star_icon.png` (one leading dot, never
@@ -235,7 +236,8 @@ is `icon` or `<full activity class name>_icon`) or `<folder>/.<stem>.png` (secti
 `icons/.star_icon_dark.png` that of `icons/.star_icon.png`. It follows the image requirements of colour icons; one
 beside no colour icon is not used. The colour icon itself stays the picture every reader uses.
 
-With the module, HomeTint draws it in place of the icon while the launcher is in dark mode. Icon packs made from the
+With the module, HomeTint draws it in place of the icon while the launcher is in dark mode; a calendar with a picture
+for each day (section 2.4) keeps the day's. Icon packs made from the
 library carry it as the `-night` resource of the icon's drawable, which launchers take in dark mode. An alias
 (section 4.3) that uses the icon uses it too. Huawei/Honor themes have no dark icons. HomeTint keeps the dark pictures
 of an icon pack (its `-night` drawables, and drawables in XML whose colours change in dark mode) and of a HyperOS theme

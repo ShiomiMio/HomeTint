@@ -360,7 +360,7 @@
     <string name="same_kind">Gleiche Symbole für gleichartige System-Apps</string>
     <string name="same_kind_summary">Hat eine Symbolbibliothek kein Symbol für Kontakte, Kamera, Uhr oder eine andere System-App dieses Geräts, wird ihr Symbol für die gleichartige App anderer Geräte verwendet.</string>
     <string name="fill_shape">Symbolform ausfüllen</string>
-    <string name="fill_shape_summary">Farbsymbole mit eigenem Hintergrund füllen die Form aus, andere werden größer angezeigt</string>
+    <string name="fill_shape_summary">Farbsymbole mit eigenem Hintergrund füllen die Form aus, andere liegen auf weißem Grund</string>
     <string name="launcher_pack">Symbolpaket für den Launcher</string>
     <string name="launcher_pack_none">Keins</string>
     <string name="pack_shape">Symbolform</string>

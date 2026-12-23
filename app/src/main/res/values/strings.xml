@@ -364,7 +364,7 @@
     <string name="same_kind">Icons of the same kind of system app</string>
     <string name="same_kind_summary">When an icon library has no icon for this device’s Contacts, Camera, Clock or another system app, it uses its icon for the same kind of app on other devices.</string>
     <string name="fill_shape">Fill the icon shape</string>
-    <string name="fill_shape_summary">Color icons with their own background fill the shape; others show larger</string>
+    <string name="fill_shape_summary">Color icons with their own background fill the shape; others go on a white plate</string>
     <string name="launcher_pack">Launcher icon pack</string>
     <string name="launcher_pack_none">None</string>
     <string name="pack_shape">Icon shape</string>

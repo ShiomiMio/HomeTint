@@ -360,7 +360,7 @@
     <string name="same_kind">Dùng cùng biểu tượng cho ứng dụng hệ thống cùng loại</string>
     <string name="same_kind_summary">Khi thư viện biểu tượng không có biểu tượng cho Danh bạ, Máy ảnh, Đồng hồ hoặc ứng dụng hệ thống khác của điện thoại này, thư viện sẽ dùng biểu tượng của ứng dụng cùng loại trên điện thoại khác.</string>
     <string name="fill_shape">Lấp đầy hình dạng biểu tượng</string>
-    <string name="fill_shape_summary">Biểu tượng màu có nền riêng lấp đầy hình dạng, các biểu tượng khác hiển thị lớn hơn</string>
+    <string name="fill_shape_summary">Biểu tượng màu có nền riêng lấp đầy hình dạng, các biểu tượng khác nằm trên nền trắng</string>
     <string name="launcher_pack">Gói biểu tượng cho trình khởi chạy</string>
     <string name="launcher_pack_none">Không dùng</string>
     <string name="pack_shape">Hình dạng biểu tượng</string>

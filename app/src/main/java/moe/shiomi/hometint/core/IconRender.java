@@ -71,6 +71,10 @@ public final class IconRender {
         return degraded.get()[0];
     }
 
+    public static void setDegraded() {
+        degraded.get()[0] = true;
+    }
+
     /**
      * Alpha-only render, what the launcher stores (mono == null gives the plate, otherwise the glyph). The same as
      * {@code toAlpha8(render(...))}, but the recording is replayed on the CPU instead of a GPU render and read-back:
@@ -160,7 +164,7 @@ public final class IconRender {
 
     /**
      * [src] cut to [shape] (the system's icon shape at the icon's size, as the Monet plates use): the image's opaque
-     * part fills the shape's box and is cut to it; see-through parts inside take the colour along its edge.
+     * part fills the shape's box and is cut to it; see-through parts take the colours along its edge (whole).
      */
     @NonNull
     public static Bitmap cutToShape(@NonNull Bitmap src, @NonNull Bitmap shape) {
@@ -178,8 +182,31 @@ public final class IconRender {
         android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
-        c.drawBitmap(src, content, area, q);
+        c.drawBitmap(whole(src, content), null, area, q);
         return out;
+    }
+
+    /** The part [r] of [b] (it may reach past its edges) on what goes behind it where it is clear ({@link EdgeFill}). */
+    @NonNull
+    public static Bitmap whole(@NonNull Bitmap b, @NonNull android.graphics.Rect r) {
+        Bitmap own = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
+        Bitmap out = Bitmap.createBitmap(r.width(), r.height(), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        c.drawBitmap(own, -r.left, -r.top, null);
+        Bitmap behind = behind(out, edgeColor(own, r));
+        c.drawBitmap(behind, 0, 0, null);
+        behind.recycle();
+        c.drawBitmap(own, -r.left, -r.top, null);
+        return out;
+    }
+
+    /** What goes behind [b] where it is clear, [average] where nothing else fits ({@link EdgeFill}): opaque, its size. */
+    @NonNull
+    public static Bitmap behind(@NonNull Bitmap b, int average) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        return Bitmap.createBitmap(EdgeFill.behind(px, w, h, average), w, h, Bitmap.Config.ARGB_8888);
     }
 
     /**
@@ -254,23 +281,26 @@ public final class IconRender {
     @NonNull
     public static android.graphics.Rect alphaBounds(@NonNull Bitmap b, int min) {
         int w = b.getWidth(), h = b.getHeight();
-        int minX = w, minY = h, maxX = -1, maxY = -1;
-        int step = Math.max(1, Math.min(w, h) / 128);
-        // One read per sampled row (a pixel at a time was a native call per pixel, some 16 000 per icon).
-        int[] row = new int[w];
-        for (int y = 0; y < h; y += step) {
-            b.getPixels(row, 0, w, 0, y, w, 1);
-            for (int x = 0; x < w; x += step) {
-                if ((row[x] >>> 24) > min) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-        }
-        if (maxX < minX) return new android.graphics.Rect(0, 0, w, h);
-        return new android.graphics.Rect(minX, minY, Math.min(w, maxX + step), Math.min(h, maxY + step));
+        // (Each side to the pixel, from the edge inwards: an icon has little room around it, so that is few pixels.)
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int top = 0;
+        while (top < h && !anyAbove(px, top * w, 1, w, min)) top++;
+        if (top == h) return new android.graphics.Rect(0, 0, w, h);
+        int bottom = h - 1;
+        while (!anyAbove(px, bottom * w, 1, w, min)) bottom--;
+        int rows = bottom - top + 1;
+        int left = 0;
+        while (!anyAbove(px, top * w + left, w, rows, min)) left++;
+        int right = w - 1;
+        while (!anyAbove(px, top * w + right, w, rows, min)) right--;
+        return new android.graphics.Rect(left, top, right + 1, bottom + 1);
+    }
+
+    /** Whether one of [n] pixels of [px], from [at] on, [step] apart, has alpha above [min]. */
+    private static boolean anyAbove(int[] px, int at, int step, int n, int min) {
+        for (int i = 0; i < n; i++, at += step) if ((px[at] >>> 24) > min) return true;
+        return false;
     }
 
     /** Average colour of the opaque pixels along the image's edge (white when there are none). */
@@ -335,17 +365,12 @@ public final class IconRender {
     public static float measureGlyphScale(@NonNull Context ctx, int size) {
         Bitmap b = render(ctx, new InsetDrawable(new ColorDrawable(0xFFFFFFFF), 0.375f), size);
         if (b == null) return 0f;
-        int min = size, max = -1;
+        // (Its edges fall between pixels: each counts by how much of it is covered.)
+        int covered = 0;
         int y = size / 2;
-        for (int x = 0; x < size; x++) {
-            if ((b.getPixel(x, y) >>> 24) > 128) {
-                if (x < min) min = x;
-                max = x;
-            }
-        }
-        if (max < min) return 0f;
+        for (int x = 0; x < size; x++) covered += b.getPixel(x, y) >>> 24;
         float expected = size * 0.25f * (1 + 2 * AdaptiveIconDrawable.getExtraInsetFraction());
-        return (max - min + 1) / expected;
+        return covered / 255f / expected;
     }
 
     /** ALPHA_8 copy with rowBytes == width, which the launcher's icon cache relies on. */
@@ -393,6 +418,13 @@ public final class IconRender {
         }
     }
 
+    /** Where ColorOS's framework classes are looked up: the launcher's own loader in its process (they are the system's there). */
+    private static volatile ClassLoader frameworkCl = IconRender.class.getClassLoader();
+
+    public static void setFrameworkLoader(@NonNull ClassLoader cl) {
+        frameworkCl = cl;
+    }
+
     // ColorOS' own icon builder: the same ART+ result the launcher gets has no public API.
     @SuppressLint("PrivateApi")
     private static Drawable buildFramework(Context ctx, Drawable fg, Drawable bg) {
@@ -408,7 +440,7 @@ public final class IconRender {
             try {
                 l = loader;
                 if (l == null) {
-                    Class<?> c = Class.forName("android.app.OplusUXIconLoaderImpl");
+                    Class<?> c = Class.forName("android.app.OplusUXIconLoaderImpl", true, frameworkCl);
                     l = c.getMethod("getLoader").invoke(null);
                     build = c.getMethod("buildAdaptiveIconDrawable", Resources.class, Drawable.class, Drawable.class,
                             Drawable.class, boolean.class, boolean.class);
@@ -448,7 +480,8 @@ public final class IconRender {
                 return null;
             }
             try {
-                return (Drawable) build.invoke(l, ctx.getResources(), fg, bg, null, true, true);
+                Drawable d = (Drawable) build.invoke(l, ctx.getResources(), fg, bg, null, true, true);
+                return d != null && enlarged(l) ? new InsetDrawable(d, (1 - PADDED) / 2) : d;
             } catch (Throwable t) {
                 // This drawable only: it falls back, the builder stays in use for the others.
                 return null;
@@ -492,6 +525,23 @@ public final class IconRender {
             }
         }
         return all == 0 ? 0f : on / (float) all;
+    }
+
+    /** The part of its canvas a picture of ColorOS's Material icon style covers. */
+    private static final float PADDED = 0.875f;
+
+    /**
+     * Whether the builder draws everything 1 / {@link #PADDED} as large: in the Material icon style ColorOS's own
+     * pictures come with a margin, which this fills. A plate would reach past the bitmap and lose its corners.
+     */
+    private static boolean enlarged(Object loader) {
+        try {
+            java.lang.reflect.Field f = loader.getClass().getDeclaredField("mSupportMaterialThemeNoPadding");
+            f.setAccessible(true);
+            return f.getBoolean(loader);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
     }
 
     /**

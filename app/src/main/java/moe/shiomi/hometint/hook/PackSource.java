@@ -58,7 +58,8 @@ final class PackSource {
     final String pkg;
     /** Package and version, for the icon state the launcher stores with each icon (a pack update rebuilds them). */
     final String stamp;
-    final Resources res;
+    /** The pack's resources in the launcher's configuration (configurationChanged). */
+    private volatile Resources res;
     private final Map<String, String> items;
     private final Map<String, String> calendars;
     final Map<String, Clock> clocks;
@@ -68,11 +69,13 @@ final class PackSource {
     final String mask;
     final String upon;
     final float scale;
+    /** Whether the icon map comes from the pack's assets (the only place vivo's framework reads it from). */
+    final boolean inAssets;
     /** Packages with a clock among their entries (any activity's: ColorOS' own live clock then stays out). */
     private final java.util.Set<String> clockPackages;
 
     private PackSource(String pkg, String stamp, Resources res, Map<String, String> items, Map<String, String> calendars,
-            Map<String, Clock> clocks, Map<String, String> keywords, List<String> backs, String mask, String upon, float scale) {
+            Map<String, Clock> clocks, Map<String, String> keywords, List<String> backs, String mask, String upon, float scale, boolean inAssets) {
         this.pkg = pkg;
         this.stamp = stamp;
         this.res = res;
@@ -84,6 +87,7 @@ final class PackSource {
         this.mask = mask;
         this.upon = upon;
         this.scale = scale;
+        this.inAssets = inAssets;
         java.util.Set<String> withClock = new java.util.HashSet<>();
         if (!clocks.isEmpty()) for (Map.Entry<String, String> e : items.entrySet()) {
             if (clocks.containsKey(e.getValue())) {
@@ -111,17 +115,43 @@ final class PackSource {
 
     private static final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
     private static final PackSource NONE = new PackSource("", "", null, Collections.emptyMap(), Collections.emptyMap(),
-            Collections.emptyMap(), Collections.emptyMap(), Collections.emptyList(), null, null, 1f);
+            Collections.emptyMap(), Collections.emptyMap(), Collections.emptyList(), null, null, 1f, false);
 
     static void clearCache() {
         cache.clear();
         keywordApps.clear();
     }
 
+    /**
+     * The launcher's configuration changed (dark mode): the packs' pictures come from resources read again in it. (From
+     * Android 16 QPR2 on, those a launcher already holds for another app keep the configuration they were made with.)
+     */
+    static void configurationChanged(Context ctx) {
+        for (Cached c : cache.values()) {
+            PackSource s = c.source;
+            if (s == NONE) continue;
+            try {
+                s.res = ctx.getPackageManager().getResourcesForApplication(s.pkg);
+            } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+                ModuleMain.log("icon pack " + s.pkg + ": resources not read again: " + e);
+            }
+        }
+    }
+
     /** Pack [pkg] read in [order]; null when it isn't installed or has no icon map. */
     static PackSource get(Context ctx, String pkg, Order order) {
         if (ctx == null || pkg == null || pkg.isEmpty()) return null;
         String key = order.name() + ":" + pkg;
+        long now = SystemClock.uptimeMillis();
+        Cached c = cache.get(key);
+        if (c != null && now - c.checked < CHECK_MS) return c.source == NONE ? null : c.source;
+        // (At the launcher's start several threads ask at once: one reads it, the others wait for that.)
+        synchronized (cache) {
+            return load(ctx, pkg, order, key);
+        }
+    }
+
+    private static PackSource load(Context ctx, String pkg, Order order, String key) {
         long now = SystemClock.uptimeMillis();
         Cached c = cache.get(key);
         if (c != null && now - c.checked < CHECK_MS) return c.source == NONE ? null : c.source;
@@ -159,7 +189,8 @@ final class PackSource {
         int rawId = res.getIdentifier("appfilter", "raw", pkg);
         Reader r = new Reader(pkg);
         boolean done = false;
-        if (order == Order.ASSETS_FIRST) done = readAsset(res, r);
+        boolean inAssets = false;
+        if (order == Order.ASSETS_FIRST) done = inAssets = readAsset(res, r);
         if (!done && xmlId != 0) {
             try (android.content.res.XmlResourceParser p = res.getXml(xmlId)) {
                 r.read(p);
@@ -174,10 +205,10 @@ final class PackSource {
                 done = true;
             }
         }
-        if (!done && order == Order.XML_FIRST) done = readAsset(res, r);
+        if (!done && order == Order.XML_FIRST) done = inAssets = readAsset(res, r);
         if (!done) return null;
         if (order == Order.ASSETS_FIRST) drawn(res, r);
-        return new PackSource(pkg, stamp, res, r.items, r.calendars, r.clocks, r.keywords, r.backs, r.mask, r.upon, r.scale);
+        return new PackSource(pkg, stamp, res, r.items, r.calendars, r.clocks, r.keywords, r.backs, r.mask, r.upon, r.scale, inAssets);
     }
 
     /**
@@ -391,13 +422,18 @@ final class PackSource {
 
     /** Each keyword's default app looked up again (a new one draws the icons of both apps again). */
     void checkKeywords(Context ctx) {
-        for (String k : keywords.keySet()) handler(ctx, k);
+        for (String k : keywords.keySet()) handler(ctx, k, 0);
     }
 
     private static String handler(Context ctx, String keyword) {
+        return handler(ctx, keyword, HANDLER_MS);
+    }
+
+    /** The default app for [keyword], as looked up at most [age] ms ago. */
+    private static String handler(Context ctx, String keyword, long age) {
         long now = SystemClock.uptimeMillis();
         Handler known = keywordApps.get(keyword);
-        if (known != null && now - known.at < HANDLER_MS) return known.pkg;
+        if (known != null && now - known.at < age) return known.pkg;
         String pkg = PackKeywords.defaultApp(ctx.getPackageManager(), keyword);
         keywordApps.put(keyword, new Handler(pkg, now));
         // Another default app chosen since: the icons of the old and the new one are drawn again.

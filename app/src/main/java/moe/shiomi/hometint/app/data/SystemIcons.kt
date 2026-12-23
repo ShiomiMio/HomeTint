@@ -227,10 +227,10 @@ object SystemIcons {
             val b = Store.color(s.file) ?: continue
             val d = File(dir, s.file).apply { mkdirs() }
             val fg = square(b)
-            val edge = IconRender.edgeColor(fg)
+            val bg = IconRender.behind(fg, IconRender.edgeColor(fg))
             write(File(d, "fg.png"), Store.png(fg))
-            write(File(d, "bg.png"), Store.png(plate(edge)))
-            write(File(d, FLAT), Store.png(flat(fg, edge)))
+            write(File(d, "bg.png"), Store.png(bg))
+            write(File(d, FLAT), Store.png(flat(fg, bg)))
             Store.color(s.dark)?.let { write(File(d, NIGHT), Store.png(square(it))); nights += s.file }
             sources[s.file] = d
         }
@@ -555,9 +555,7 @@ object SystemIcons {
         return out
     }
 
-    /** [b] on its plate of [color]: the picture a style without layers shows. */
-    private fun flat(b: Bitmap, color: Int): Bitmap =
-        createBitmap(b.width, b.height).apply { eraseColor(color) }.also { Canvas(it).drawBitmap(b, 0f, 0f, null) }
-
-    private fun plate(color: Int): Bitmap = createBitmap(64, 64).apply { eraseColor(color) }
+    /** [b] on its plate [behind]: the picture a style without layers shows. */
+    private fun flat(b: Bitmap, behind: Bitmap): Bitmap =
+        createBitmap(b.width, b.height).also { Canvas(it).apply { drawBitmap(behind, 0f, 0f, null); drawBitmap(b, 0f, 0f, null) } }
 }

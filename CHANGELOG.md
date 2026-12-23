@@ -60,6 +60,80 @@
 - OriginOS tablets, whose launcher can't use icon packs, are no longer offered it.
 - Huawei / Honor themes: at most 100,000,000 bytes (was 100 MiB), the most a Huawei system installs unless it raises the
   limit.
+- LSPosed edition, icon packs on Pixel Launcher and AOSP Launcher3: on Android 15 and 16 pack pictures are now shown as the
+  pack draws them too, not shrunk onto the launcher's white plate. From Android 16 QPR2 on, a pack's dark pictures
+  (`-night` resources) follow dark mode without restarting the launcher. On Android 13 to 16 the corners behind a
+  clock with a clear background are no longer black.
+- LSPosed edition: a pack that is updated or removed while the launcher runs applies at once, and an icon the pack
+  gives by role moves when another default app is chosen.
+- One UI Home: a chosen, changed or removed icon pack now shows at once; before, the icons One UI Home had stored
+  stayed, even after a restart. The icons are drawn again at the launcher's start only when something changed. A work
+  profile's or cloned app's icon on the pack's plate has one badge, not two. Not yet tested on a Samsung phone.
+- vivo's launcher: changed colour icons, today's calendars and role icons now show on the home screen, in the dock and
+  in the app list; before, nothing was drawn again. Icons HomeTint adds to a pack are no longer put on the pack's back
+  plate. Not yet tested on a vivo phone.
+- One UI Home and vivo's launcher (LSPosed edition): colour icons from icon libraries show without an icon pack chosen too,
+  with their clocks, calendars and dark pictures; before, they needed one. On vivo's launcher, an icon you chose for an
+  app in the system's own settings stays.
+- One UI Home and vivo's launcher: colour icons from libraries that are cut to the icon shape take the system's shape.
+- ColorOS / OxygenOS: the launcher no longer draws every icon again at each start, and an app whose colour icon is set
+  to System icon keeps the launcher's own live clock or calendar. Not yet tested on a ColorOS phone.
+- One UI Home and vivo's launcher: clocks from the icon pack and colour clocks from icon libraries turn their hands. The
+  pack's dark pictures are used in dark mode, on ColorOS too. On vivo's launcher, packs that keep their list only in
+  `res/xml` work, a pack's further back plates and its top picture are used, and a work profile's clocks and role
+  icons are as large as the others.
+- ColorOS / OxygenOS: clocks added by HomeTint no longer stand still until the home screen is opened again; clocks,
+  calendars and role icons from the pack are as large as the icons around them; a library's clock takes the icon shape;
+  a pack that is updated, or removed and installed again, applies without restarting the launcher. Where Monet icons
+  show, a library's Monet clock turns its hands in the wallpaper's colours, and any other clock shows the app's Monet icon
+  instead of keeping its colours. A work profile's icons no longer turn into Monet icons where the others keep their
+  colours. With the system's Material icon style, icon corners are as round as the system's own.
+- Clocks that turn their hands (LSPosed edition) do so at the full minute on Pixel Launcher, AOSP Launcher3 and ColorOS /
+  OxygenOS, and show the time at once when the home screen comes back; the launchers' own timing is up to a minute late.
+  On One UI Home and vivo's launcher they show the time as soon as the launcher starts, not the time of the stored icon
+  for the first seconds.
+- ColorOS / OxygenOS: with an icon pack in use, a library's colour icons that are kept as made are as large as the icons
+  around them.
+- Colour icons that are cut to the icon shape and don't fill it (round or cut-out pictures) no longer have white corners
+  on One UI Home, vivo's launcher, Pixel Launcher and AOSP Launcher3: the picture's own edge colour fills them.
+- LSPosed edition: on a launcher version that lacks something HomeTint uses, only the feature that needs it stays off.
+- Clocks that turn their hands (LSPosed edition): Monet clocks, the app's own and an icon pack's, take the icon size set in
+  HomeTint and keep turning. An app's own live clock keeps turning on a pack's back plate too, with the plate's outline.
+  The corners around a round clock face are filled with the colour along its edge; a face with an outline of its own
+  keeps it whole. On Android 13 to 16, Pixel Launcher and AOSP Launcher3 no longer crash on a pack clock whose Monet
+  layer doesn't turn.
+- ColorOS / OxygenOS: opening or closing the clock app, or dragging its icon, shows the clock as it is on the home
+  screen, at the time it is; before, the coloured icon at 12:00 could flash up.
+- One UI Home: after a restart, icons that changed while the phone was off are drawn again once the phone is unlocked. A
+  clock put on the home screen shows as soon as its icon is loaded, and clocks in the taskbar of tablets and foldables
+  keep the time while another app is open.
+- LSPosed edition: an icon whose file can't be read for a moment while the launcher starts shows the icon pack's icon and
+  is made again at the next start; before, it could stay wrong. After HomeTint turned itself off because the launcher
+  kept crashing, all icons are drawn again once it is turned back on.
+- LSPosed edition: at some display sizes, colour icons cut to the icon shape no longer have a thin line of another
+  colour at the edge.
+- One UI Home and vivo's launcher: a clock in a closed folder moves in the folder's small picture too.
+- vivo's launcher: after a restart, icons in folders no longer go back to the pictures from before the last change (another
+  pack or library, yesterday's date), nor do those of the other home screen style or of simple mode after switching.
+  What changed is drawn again about two seconds after the launcher starts, not five.
+- LSPosed edition: the launcher's screen no longer waits while a changed icon pack is read.
+- LSPosed edition: HomeTint also turns itself off after repeated launcher crashes when the phone's storage is full.
+- ColorOS / OxygenOS: where Monet icons show on the home screen, the system's calendar and clock are Monet icons as well,
+  in folders and the dock too; before, they stayed in the system's colours. Original icon (ART+), set for the app, brings the
+  live icon back. Made larger, they are the system's live calendar and clock as before.
+- One UI Home and vivo's launcher: a pack is complete again after the module was off in LSPosed for a while; before, icons
+  the launcher had drawn again meanwhile stayed without the pack.
+
+- Pixel Launcher and AOSP Launcher3 (LSPosed edition): colour icons kept in their original shape show whole, in their own
+  outline, on the home screen, while dragged and while an app opens or closes; before, they sat small on a white plate.
+  So does a library's clock. Colour icons cut to the icon shape use their own foreground and background where the
+  library has them, so the launcher can move the two apart.
+- LSPosed edition: a library's calendar shows today's date in dark mode too; before, its picture for dark mode showed
+  one fixed date.
+- Colour icons cut to a shape squarer than their own: a background with a colour gradient goes on into the corners; before,
+  the corners had one colour and could be told apart.
+- HyperOS, ColorOS / OxygenOS, HarmonyOS and MagicOS: Phone, an entry point of the Contacts app there, shows a library's
+  Phone icon (it showed the Contacts one, unless the library named that very entry point).
 
 ## 1.1.0-beta.3 (2026-12-22)
 

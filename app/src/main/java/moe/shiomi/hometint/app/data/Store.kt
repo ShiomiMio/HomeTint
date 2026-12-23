@@ -28,6 +28,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import io.github.libxposed.service.XposedService
 import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Keys
@@ -678,6 +679,23 @@ object Store {
         return out
     }
 
+    /**
+     * [colors] (colorMap) as the launcher reads it ([Keys.COLORS]): with both layers of each icon cut to the system's
+     * shape that has them, for launchers that move them apart (Launcher3, dragging an icon and opening an app).
+     */
+    internal fun layeredColors(c: Config, colors: Map<String, String>): Map<String, String> {
+        val layers = HashMap<String, PackExtras.Layers>()
+        for (lib in c.libraries) packExtras(lib.id)?.layers?.forEach { (icon, l) -> layers.putIfAbsent(icon, l) }
+        if (layers.isEmpty()) return colors
+        return colors.mapValues { (_, v) ->
+            val parts = v.split(':')
+            val l = layers[parts[0]]
+            val shaped = c.fillShape || parts.getOrNull(1) == ColorShape.SYSTEM.id
+            if (!shaped || l?.foreground == null || l.background == null) v
+            else listOf(parts[0], parts[1], parts.getOrElse(2) { "" }, l.foreground, l.background).joinToString(":")
+        }
+    }
+
     /** The live icons the launcher draws for apps whose icon is a library's ([Keys.LIVE]) and the files they need. */
     internal class LiveIcons(val text: String, val masks: Set<String>, val colors: Set<String>)
 
@@ -852,10 +870,11 @@ object Store {
         return try {
             val installedNow = installedPackages()
             val library = libraryMap(c, installedNow)
-            val colors = colorMap(c, installedNow)
+            val colors = colorMap(c, installedNow).let { if (Launchers.current(app) in Keys.NO_ICON_PACKS) layeredColors(c, it) else it }
             val colorsText = colors.entries.joinToString("\n") { "${it.key}=${it.value}" }
-            // (Each icon's file and its picture for dark mode, "file:shape[:dark]".)
-            val colorFiles = colors.values.filter { it != "-" }.flatMapTo(LinkedHashSet()) { v -> v.split(':').let { listOfNotNull(it[0], it.getOrNull(2)) } }
+            // (Each icon's file, its picture for dark mode and its layers: Keys.COLORS.)
+            val colorFiles = colors.values.filter { it != "-" }
+                .flatMapTo(LinkedHashSet()) { v -> v.split(':').filterIndexed { i, f -> i != 1 && f.isNotEmpty() } }
             val files = LinkedHashSet<String>()
             c.rules.values.forEach { if (it.kind == Rules.Kind.FILE) it.arg?.let(files::add) }
             files += library.values

@@ -360,7 +360,7 @@
     <string name="same_kind">同じ種類のシステムアプリに同じアイコンを使用</string>
     <string name="same_kind_summary">アイコンライブラリにこの端末の連絡先・カメラ・時計などのシステムアプリのアイコンがない場合、ほかの端末の同じ種類のアプリ用のアイコンを使用します。</string>
     <string name="fill_shape">アイコンの形いっぱいに表示</string>
-    <string name="fill_shape_summary">背景のあるカラーアイコンは形いっぱいに、それ以外は大きめに表示します</string>
+    <string name="fill_shape_summary">背景のあるカラーアイコンは形いっぱいに、それ以外は白い背景の上に表示します</string>
     <string name="launcher_pack">ランチャーのアイコンパック</string>
     <string name="launcher_pack_none">使用しない</string>
     <string name="pack_shape">アイコンの形</string>
