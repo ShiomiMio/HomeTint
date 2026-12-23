@@ -940,11 +940,12 @@ object HyperOsIcons {
      */
     private val INSTALL = $$"""
         [ "$cur" = '@EXPECT@' ] || { echo changed; exit 0; }
-        # (.runtime is the theme app's own folder: its owner stays when it is there. The system's check runs as another
-        # user than the theme folder's and reads the record there, see ThemeGuard: both folders let it through.)
+        # (.runtime is the theme app's own folder, made for its owner alone: that stays. The system's check runs as
+        # another user, one of the folder's group, and reads the record there, see ThemeGuard: both folders let the group
+        # and the others through. With o+x alone the group stays out, and the system takes the icons away.)
         R="$T/.runtime"
         if [ ! -d "$R" ]; then mkdir "$R"; attrs "$R" 755; fi
-        chmod o+x "$R"
+        chmod go+x "$R"
         # (HyperOS reads no part of a theme without this folder, ThemeCompatibility: its theme app makes it with the first
         # theme applied, so a phone that never had one has none. It stays after HomeTint, as after a theme.)
         V="$T/compatibility-v12"
