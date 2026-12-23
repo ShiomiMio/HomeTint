@@ -184,12 +184,12 @@ final class PackSource {
 
     /**
      * A HomeTint pack made for vivo's launcher to show uncut (PackShape.OPEN) names pictures in this copy of its map for
-     * the icons it draws from layers, "ht_w_…" for "ht_…" (IconPackBuild.WHOLE): here the drawn ones, whose clocks move.
+     * its clocks, "ht_w_k_…" for "ht_k_…" (IconPackBuild.WHOLE): here the clocks, which move.
      */
     @SuppressLint("DiscouragedApi")
     private static void drawn(Resources res, Reader r) {
         if (res.getIdentifier("hometint_vivo_open", "bool", r.pkg) == 0) return;
-        r.items.replaceAll((target, name) -> name.startsWith("ht_w_") ? "ht_" + name.substring("ht_w_".length()) : name);
+        r.items.replaceAll((target, name) -> name.startsWith("ht_w_k_") ? "ht_" + name.substring("ht_w_".length()) : name);
     }
 
     private static boolean readAsset(Resources res, Reader r) {

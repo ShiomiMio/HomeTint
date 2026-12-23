@@ -370,6 +370,7 @@
     <string name="pack_shape_cookie">Kue</string>
     <string name="pack_shape_arch">Lengkung</string>
     <string name="pack_shape_open">Terbuka</string>
+    <string name="pack_shape_open_summary">Berlaku di OriginOS dan ColorOS</string>
     <string name="pack_shape_summary">Hanya berlaku di OriginOS</string>
     <string name="system_icons_no_root">Akses root diperlukan. Berikan akses ini ke HomeTint di pengelola root.</string>
     <string name="system_icons_art_off">Aktifkan ART+ di setelan ikon sistem terlebih dahulu.</string>

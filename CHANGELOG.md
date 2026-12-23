@@ -21,6 +21,10 @@
 - Icon packs: the OriginOS icon shape has a new choice for colour packs, Open: every icon in the pack is shown in its
   own outline, uncut, also those made of layers and clocks. Apps the pack has no icon for keep the launcher's shape.
   ColorOS reads the same icon map and shows those icons in their own outlines too.
+- Icon packs: icons made of layers with nothing behind them (a star, a round dial) no longer show black there, on any
+  launcher and with any shape: the pack gives launchers the whole picture, and moving clocks get the dial's colour
+  behind them. Libraries made from such icon packs keep the icons' own outlines too; one made earlier has to be
+  converted again to lose the black in the library itself, while icon packs made from it are right.
 - Icon packs and Android projects can be made from libraries with thousands of icons: they ran out of memory.
 
 ## 1.1.0-beta.3 (2026-12-22)

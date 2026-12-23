@@ -333,7 +333,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                         PackShape.OPEN to stringResource(R.string.pack_shape_open),
                     ).filter { it.first in PackShape.choices(style == Style.COLOR) },
                     packShape,
-                    supporting = stringResource(R.string.pack_shape_summary),
+                    // (ColorOS reads the same icon map as OriginOS, and shows the whole pictures in it too.)
+                    supporting = stringResource(if (packShape == PackShape.OPEN) R.string.pack_shape_open_summary else R.string.pack_shape_summary),
                 ) { shape = it }
                 "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }
                 // (When it is made: afterwards the pack switches its launcher entry itself.)

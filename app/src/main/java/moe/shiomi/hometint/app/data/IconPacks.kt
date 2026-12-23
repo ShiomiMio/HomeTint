@@ -26,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Rules
+import moe.shiomi.hometint.core.WholeIcon
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import moe.shiomi.hometint.format.LibraryZip
@@ -757,7 +758,8 @@ object IconPacks {
         }
         val d = r.getDrawable(id, null)
         val side = drawSide(d, PICTURE_MAX, PICTURE_MAX)
-        createBitmap(side, side).also { out ->
+        // (Layers with nothing behind them in places: the whole picture, without the black Android draws there.)
+        WholeIcon.of(d, side) ?: createBitmap(side, side).also { out ->
             d.setBounds(0, 0, side, side)
             d.draw(Canvas(out))
         }

@@ -384,7 +384,7 @@ final class PackLayer {
             Object d = params.length == 3 ? make.invoke(null, Build.VERSION.SDK_INT, b, load) : make.invoke(null, b, load);
             return d instanceof Drawable ? (Drawable) d : null;
         } catch (Throwable t) {
-            ModuleMain.log("pack clock " + name + " not live: " + t);
+            ModuleMain.log("pack clock " + name + " not live: " + (t.getCause() != null ? t.getCause() : t));
             return null;
         }
     }
@@ -516,7 +516,7 @@ final class PackLayer {
             if (!Ref.set(w, "animationInfo", info) && !Ref.set(w, "mAnimationInfo", info)) return null;
             return (Drawable) w;
         } catch (Throwable t) {
-            ModuleMain.log("pack clock " + name + " not live: " + t);
+            ModuleMain.log("pack clock " + name + " not live: " + (t.getCause() != null ? t.getCause() : t));
             return null;
         }
     }

@@ -370,6 +370,7 @@
     <string name="pack_shape_cookie">クッキー</string>
     <string name="pack_shape_arch">アーチ</string>
     <string name="pack_shape_open">オープン</string>
+    <string name="pack_shape_open_summary">OriginOS と ColorOS で有効です</string>
     <string name="pack_shape_summary">OriginOS でのみ有効です</string>
     <string name="system_icons_no_root">root 権限が必要です。root 管理アプリで HomeTint を許可してください。</string>
     <string name="system_icons_art_off">先にシステムのアイコン設定で ART+ をオンにしてください。</string>

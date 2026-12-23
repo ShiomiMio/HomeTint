@@ -388,6 +388,7 @@
   "pack_shape_cookie": "Печенье",
   "pack_shape_arch": "Арка",
   "pack_shape_open": "Открытая",
+  "pack_shape_open_summary": "Действует в OriginOS и ColorOS",
   "pack_shape_summary": "Действует только в OriginOS",
   "system_icons_no_root": "Требуется root-доступ. Предоставьте его HomeTint в root-менеджере.",
   "system_icons_art_off": "Сначала включите ART+ в системных настройках значков.",

@@ -388,6 +388,7 @@
   "pack_shape_cookie": "Kue",
   "pack_shape_arch": "Lengkung",
   "pack_shape_open": "Terbuka",
+  "pack_shape_open_summary": "Berlaku di OriginOS dan ColorOS",
   "pack_shape_summary": "Hanya berlaku di OriginOS",
   "system_icons_no_root": "Akses root diperlukan. Berikan akses ini ke HomeTint di pengelola root.",
   "system_icons_art_off": "Aktifkan ART+ di setelan ikon sistem terlebih dahulu.",

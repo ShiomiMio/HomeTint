@@ -24,6 +24,7 @@ import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
+import moe.shiomi.hometint.core.WholeIcon
 import moe.shiomi.hometint.format.LibraryInfo
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
@@ -217,13 +218,15 @@ object LibraryMaker {
         val colorFiles = HashMap<String, String?>()
         /** Drawable [name]'s picture as a colour file (a clock's as it stands at the time it shows). */
         fun colorFile(name: String): String? = colorFiles.once(name) {
-            val pic = clockTags[name]?.let { clockPicture(ctx, pack, it) } ?: IconPacks.picture(ctx, pack, name)
+            val pic = clockTags[name]?.let { clockPicture(ctx, pack, it, hometint) } ?: IconPacks.picture(ctx, pack, name)
             pic?.let(::saveColorPicture)
         }
         /** Drawable [name]'s adaptive layers beside its colour file [file] (PackExtras.layers). */
         fun keepLayers(name: String, file: String) {
             if (file in layers || layers.size >= PackExtras.MAX_LAYERED || name in clockTags) return
-            val d = IconPacks.denseDrawable(ctx, pack, name) as? AdaptiveIconDrawable ?: return
+            // (A HomeTint pack names the whole picture of an icon with see-through layers, and has the layers beside it.)
+            val drawn = if (hometint && name.startsWith("ht_" + IconPackBuild.WHOLE)) "ht_" + name.removePrefix("ht_" + IconPackBuild.WHOLE) else name
+            val d = IconPacks.denseDrawable(ctx, pack, drawn) as? AdaptiveIconDrawable ?: return
             fun layer(l: Drawable?) = l?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
             PackExtras.Layers(layer(d.foreground), layer(d.background)).takeIf { it.files.isNotEmpty() }?.let { layers[file] = it }
         }
@@ -272,7 +275,7 @@ object LibraryMaker {
             val tag = item?.let { clockTags[it.drawable] }
             // (A Monet clock drawn in colour has no colour layers of its own: today's theme colours on its Monet ones.)
             val read = if (content == Content.BOTH && item != null && onlyMonet(item.drawable)) Content.MONO else content
-            val (colour, mono) = tag?.let { clockLayers(ctx, pack, it, read) } ?: (emptyList<PackExtras.ClockLayer>() to emptyList())
+            val (colour, mono) = tag?.let { clockLayers(ctx, pack, it, read, hometint) } ?: (emptyList<PackExtras.ClockLayer>() to emptyList())
             val themedMono = if (mono.isEmpty() && content.mono) t?.clock?.let { themedClockLayers(ctx, pack, it) }.orEmpty() else mono
             val time = tag ?: t?.clock ?: return
             PackExtras.Clock(colour, themedMono, time.hour, time.minute, time.second)
@@ -562,9 +565,27 @@ object LibraryMaker {
         return list
     }
 
+    /**
+     * Clock [tag]'s drawable; of a pack HomeTint made ([hometint]) without the colour it puts behind a see-through face
+     * (IconPackBuild.clockIcon), which isn't the clock's.
+     */
+    private fun clockDrawable(ctx: Context, pack: String, tag: IconPacks.ClockTag, hometint: Boolean): Drawable? {
+        val d = IconPacks.denseDrawable(ctx, pack, tag.drawable)
+        // (Its Monet clocks, "ht_km_…", have a theme colour of their own there.)
+        if (!hometint || d !is AdaptiveIconDrawable || !tag.drawable.startsWith("ht_k_")) return d
+        val back = d.background
+        val own = when {
+            back is android.graphics.drawable.ColorDrawable -> android.graphics.Color.TRANSPARENT.toDrawable()
+            back is android.graphics.drawable.LayerDrawable && back.numberOfLayers == 2 && back.getDrawable(0) is android.graphics.drawable.ColorDrawable -> back.getDrawable(1)
+            else -> return d
+        }
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) AdaptiveIconDrawable(own, d.foreground, d.monochrome)
+        else AdaptiveIconDrawable(own, d.foreground)
+    }
+
     /** Clock [tag]'s whole icon as it stands at the time it shows, at the size colour icons are drawn. */
-    private fun clockPicture(ctx: Context, pack: String, tag: IconPacks.ClockTag): Bitmap? {
-        val d = IconPacks.denseDrawable(ctx, pack, tag.drawable) ?: return null
+    private fun clockPicture(ctx: Context, pack: String, tag: IconPacks.ClockTag, hometint: Boolean): Bitmap? {
+        val d = clockDrawable(ctx, pack, tag, hometint) ?: return null
         clockList(d, tag) ?: return null
         return draw(d, IconPacks.drawSide(d, IconPacks.PICTURE_MAX, IconPacks.PICTURE_MAX))
     }
@@ -575,9 +596,9 @@ object LibraryMaker {
      * as they are), and Monet layers ([Content.mono]) of an adaptive icon's monochrome layer list, at the size Monet
      * icons have their canvas. Null when it isn't a clock of layers.
      */
-    private fun clockLayers(ctx: Context, pack: String, tag: IconPacks.ClockTag, content: Content):
+    private fun clockLayers(ctx: Context, pack: String, tag: IconPacks.ClockTag, content: Content, hometint: Boolean):
         Pair<List<PackExtras.ClockLayer>, List<PackExtras.ClockLayer>>? {
-        val d = IconPacks.denseDrawable(ctx, pack, tag.drawable) ?: return null
+        val d = clockDrawable(ctx, pack, tag, hometint) ?: return null
         val list = clockList(d, tag) ?: return null
         val adaptive = d as? AdaptiveIconDrawable
         // (Its pictures at their own size: an adaptive icon's visible part is its layers' pictures' colour-icon space.)
@@ -604,7 +625,8 @@ object LibraryMaker {
         }.getOrNull()
         val colour = ArrayList<PackExtras.ClockLayer>()
         if (content.color) {
-            adaptive?.background?.let { bg -> colour += PackExtras.ClockLayer(LibraryZip.ClockRole.BACKGROUND, flat(bg) ?: return null) }
+            // (A clear background is none.)
+            adaptive?.background?.takeUnless { (it as? android.graphics.drawable.ColorDrawable)?.alpha == 0 }?.let { bg -> colour += PackExtras.ClockLayer(LibraryZip.ClockRole.BACKGROUND, flat(bg) ?: return null) }
             for (i in 0 until list.numberOfLayers) {
                 val l = list.getDrawable(i) ?: return null
                 colour += PackExtras.ClockLayer(clockRole(tag, i), flat(l) ?: return null)
@@ -715,6 +737,7 @@ object LibraryMaker {
         } else d
 
     private fun draw(d: Drawable, size: Int): Bitmap? = runCatching {
+        WholeIcon.of(d, size)?.let { return@runCatching it }
         val b = createBitmap(size, size)
         AdaptiveDraw.draw(d, Canvas(b), size, null)
         b

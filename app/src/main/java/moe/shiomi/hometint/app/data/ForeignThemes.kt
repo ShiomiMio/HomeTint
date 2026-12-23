@@ -11,6 +11,7 @@ import androidx.core.graphics.createBitmap
 import java.io.File
 import java.util.zip.ZipFile
 import moe.shiomi.hometint.core.AdaptiveDraw
+import moe.shiomi.hometint.core.WholeIcon
 import moe.shiomi.hometint.format.ForeignTheme
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
@@ -204,8 +205,7 @@ object ForeignThemes {
                 val id = res.getIdentifier(name, "drawable", pkg)
                 if (id == 0) return null
                 val d = res.getDrawable(id, null)
-                val b = createBitmap(SIDE, SIDE)
-                AdaptiveDraw.draw(d, Canvas(b), SIDE, null)
+                val b = WholeIcon.of(d, SIDE) ?: createBitmap(SIDE, SIDE).also { AdaptiveDraw.draw(d, Canvas(it), SIDE, null) }
                 Store.png(b).also { b.recycle() }
             }.getOrNull()
             for ((icon, targets) in table) {

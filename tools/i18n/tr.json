@@ -388,6 +388,7 @@
   "pack_shape_cookie": "Kurabiye",
   "pack_shape_arch": "Kemer",
   "pack_shape_open": "Açık",
+  "pack_shape_open_summary": "OriginOS ve ColorOS’ta geçerlidir",
   "pack_shape_summary": "Yalnızca OriginOS’ta geçerlidir",
   "system_icons_no_root": "HomeTint’in root erişimine ihtiyacı var. Bu erişimi root yöneticinizden verin.",
   "system_icons_art_off": "Önce sistemin simge ayarlarında ART+ seçeneğini açın.",

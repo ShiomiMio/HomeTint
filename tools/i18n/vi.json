@@ -388,6 +388,7 @@
   "pack_shape_cookie": "Bánh quy",
   "pack_shape_arch": "Vòm",
   "pack_shape_open": "Mở",
+  "pack_shape_open_summary": "Có hiệu lực trên OriginOS và ColorOS",
   "pack_shape_summary": "Chỉ có hiệu lực trên OriginOS",
   "system_icons_no_root": "Cần có quyền root. Hãy cấp quyền này cho HomeTint trong trình quản lý root.",
   "system_icons_art_off": "Hãy bật ART+ trong phần cài đặt biểu tượng của hệ thống trước.",

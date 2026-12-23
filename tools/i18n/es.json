@@ -388,6 +388,7 @@
   "pack_shape_cookie": "Galleta",
   "pack_shape_arch": "Arco",
   "pack_shape_open": "Abierto",
+  "pack_shape_open_summary": "Tiene efecto en OriginOS y ColorOS",
   "pack_shape_summary": "Solo tiene efecto en OriginOS",
   "system_icons_no_root": "Se necesita acceso root. Concédelo a HomeTint en tu gestor de root.",
   "system_icons_art_off": "Primero activa ART+ en los ajustes de iconos del sistema.",
