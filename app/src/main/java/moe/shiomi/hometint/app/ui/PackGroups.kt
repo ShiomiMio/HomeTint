@@ -635,10 +635,9 @@ internal fun PackInstalls(page: String) {
     LaunchedEffect(failed) {
         val f = failed ?: return@LaunchedEffect
         IconPackExport.Task.failed = null
-        // (Samsung's Auto Blocker stops it without a word of its own: the page says where to turn it off.)
-        val blocked = f.installer && Launchers.samsungAutoBlocker(ctx)
+        // (Samsung's Auto Blocker: the page says where to turn it off.)
         Failures.show(Failures.Failure(page, "pack", {
-            if (blocked) it.getString(R.string.pack_auto_blocker) else it.getString(R.string.pack_failed, f.why.lineSequence().first())
+            if (f.autoBlocker) it.getString(R.string.pack_auto_blocker) else it.getString(R.string.pack_failed, f.why.lineSequence().first())
         }, f.why))
     }
 }

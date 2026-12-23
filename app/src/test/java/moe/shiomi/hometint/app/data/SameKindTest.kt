@@ -28,6 +28,7 @@ class SameKindTest {
 
     @After
     fun tearDown() {
+        Store.phoneEntries = null
         ctx.delete()
     }
 
@@ -70,6 +71,40 @@ class SameKindTest {
         assertFalse("com.samsung.android.app.contacts" in Store.libraryOwners(c, installed))
         assertFalse("com.samsung.android.app.contacts" in Store.colorMap(c, installed))
         assertTrue(Store.standIns(c, installed, false, emptySet()).isEmpty())
+    }
+
+    @Test
+    fun phoneInTheContactsPackageShowsPhoneNotContacts() {
+        val contacts = "com.android.contacts"
+        val phone = "$contacts/$contacts.activities.TwelveKeyDialer"
+        val cb = "c" + "b".repeat(40)
+        val cd = "c" + "d".repeat(40)
+        Store.phoneEntries = listOf(phone)
+        val c = config()
+        val shape = c.libraries[0].shape.id
+        fun library(vararg icons: LibIcon) = Store.writeLibrary("L1", listOf(LibIcon("contacts", a, contacts), LibIcon("contacts", ca, contacts, color = true)) + icons)
+        // No Phone in the library: the package's icon is left to both.
+        library()
+        assertFalse(phone in Store.colorMap(c, null))
+        // Another phone's Phone, an entry point there too.
+        val other = LibIcon("dialer", cb, "$contacts/$contacts.activities.DialtactsActivity", color = true)
+        library(other)
+        assertEquals("$cb:$shape", Store.colorMap(c, setOf(contacts))[phone])
+        assertEquals("$ca:$shape", Store.colorMap(c, setOf(contacts))[contacts])
+        assertFalse(phone in Store.colorMap(c, setOf("com.example")))
+        assertFalse(phone in Store.colorMap(c.copy(sameKind = false), null))
+        // A Phone app's comes before it, for Monet icons too.
+        library(other, LibIcon("phone", cd, "com.android.dialer", color = true), LibIcon("phone", b, "com.android.dialer"))
+        assertEquals("$cd:$shape", Store.colorMap(c, null)[phone])
+        assertEquals("L1" to b, Store.libraryOwners(c, null)[phone])
+        assertEquals("L1", IconPackBuild.colorOwners(c)[phone])
+        // The library's own icon for this phone's Phone, and one chosen for the whole package, stay.
+        library(other, LibIcon("phone", cd, phone, color = true))
+        assertEquals("$cd:$shape", Store.colorMap(c, null)[phone])
+        val chosen = c.copy(colorRules = mapOf(contacts to ColorRule(cb, ColorShape.SYSTEM)))
+        library(LibIcon("phone", cd, "com.android.dialer", color = true))
+        assertFalse(phone in Store.colorMap(chosen, null))
+        assertFalse(phone in IconPackBuild.colorOwners(chosen))
     }
 
     @Test

@@ -3,12 +3,15 @@
 package moe.shiomi.hometint.app.data
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
@@ -43,11 +46,16 @@ import moe.shiomi.hometint.format.LibraryZip
  *
  * Each app gets the icon HomeTint's own previews show for the home screen, drawn the same way (Previews): its Monet
  * icon, else its colour icon from a library or one chosen for it, for light mode and, under "nightmode/", for dark
- * mode; an app with neither keeps what the theme had. A clock or calendar whose icon comes from a library that keeps
+ * mode; an app with neither keeps what the theme had. The launcher (HyperOS 4) has no dark icons, it never reads
+ * "nightmode/": in dark mode the dark pictures are the icons themselves, written again when the mode changes
+ * (HyperOsIconsJob). A clock or calendar whose icon comes from a library that keeps
  * its layers or days (PackExtras) gets a live icon as the theme's own are made (HyperOsLive), and an app HomeTint draws
  * that has a live icon in the theme gets HomeTint's picture in its place. The rest of the theme that was applied (other
  * apps' icons and live icons, its mask and look) is kept: HomeTint's pictures go into a copy of it, or of the built-in
  * default theme.
+ *
+ * With an icon pack chosen in HomeTint (Config.launcherPack) the pack gives the icons, as it does on the launchers the
+ * module draws packs on: all but those of apps with a colour icon of their own or a Monet icon set by hand (HyperOsPack).
  *
  * HyperOS puts the default theme back for a part without a rights file signed by Xiaomi; ThemeGuard (the module, in
  * system_server: LSPosed scope "system") answers that check for these icons only, so nothing is written until it runs.
@@ -66,13 +74,21 @@ object HyperOsIcons {
     const val MARK = "META-INF/hometint.properties"
 
     /** Pictures' side in px, in the density folder HyperOS themes use. */
-    private const val SIZE = 256
+    internal const val SIZE = 256
     private const val FOLDER = "res/drawable-xxhdpi/"
 
     /** The theme's icon settings (IconCustomizer.loadIconConfig), and the most of it read. */
     private const val CONFIG = "transform_config.xml"
     private const val MAX_CONFIG = 1 shl 20
-    private val LIVE = listOf("SupportLayerIcon", "UseDynamicIcon")
+
+    /** Layered icons: with these on, IconCustomizer draws an app's own adaptive icon before a theme's flat picture. */
+    private const val LAYERED = "SupportLayerIcon"
+
+    /** Live icons, from the theme or the built-in dynamicicons. */
+    private const val DYNAMIC = "UseDynamicIcon"
+
+    /** A picture that is one layer of an icon ("res/drawable-xxhdpi/<name>/0.png"). */
+    private val LAYER = Regex("[0-9]+\\.png")
 
     /** Where a theme's pictures for dark mode are (ThemeResources' filter for night mode). */
     private const val NIGHT = "nightmode/"
@@ -176,7 +192,8 @@ object HyperOsIcons {
 
     // ---- the run ------------------------------------------------------------------------------------------------------
 
-    private class State(val dir: Boolean, val current: String?, val mine: String?)
+    /** [asDrawn]: the launcher's "default icon" setting is 1, as HomeTint set it (see [INSTALL]). */
+    private class State(val dir: Boolean, val current: String?, val mine: String?, val asDrawn: Boolean)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -208,9 +225,11 @@ object HyperOsIcons {
             problem = Problem.FAILED
             return
         }
-        // Another theme's icons in place of HomeTint's: theirs stay, HomeTint stops (and forgets what it kept).
-        if (state.mine != null && state.current != state.mine) {
-            Root.run("rm -rf '$STATE'")
+        // Another theme's icons in place of HomeTint's, or the theme reset (which empties the folder, HomeTint's record
+        // too): HomeTint stops (and forgets what it kept). The launcher's setting is the theme app's again; where the
+        // icons were only taken away it is put back.
+        if (state.current != state.mine && state.mine != null || state.mine == null && prefs.getBoolean("written", false)) {
+            Root.run(if (state.current == null) script(FORGET, ctx) else "rm -rf '$STATE'")
             prefs.edit { putBoolean("yielded", true); remove("written"); remove("inputs") }
             problem = Problem.THEME
             return
@@ -220,13 +239,17 @@ object HyperOsIcons {
             return
         }
         val inputs = inputs(ctx, c)
-        if (state.mine != null && inputs == prefs.getString("inputs", null)) {
+        val last = inputs.hash(prefs.getBoolean("day_icons", false), prefs.getBoolean("mode_icons", false))
+        if (state.mine != null && last == prefs.getString("inputs", null)) {
+            // (The theme app sets it to 0 with every other part it applies, such as a font: its own record has no icons.)
+            if (!state.asDrawn) Root.run("settings put global is_default_icon 1")
             problem = null
             return
         }
         val icons = render(ctx, c)
         val calendars = (icons.lives.values + icons.darkLives.values).any { it is HyperOsLive.Live.Calendar || it is HyperOsLive.Live.TextCalendar }
-        prefs.edit { putBoolean("day_icons", calendars || Resolver.anyDayIcons()) }
+        val dayIcons = calendars || Resolver.anyDayIcons() || HyperOsPack.of(ctx, c)?.anyCalendar == true
+        val modeIcons = icons.darks.isNotEmpty() || icons.darkLives.isNotEmpty()
         val dir = File(ctx.cacheDir, "hyperos").apply { deleteRecursively(); mkdirs() }
         try {
             val base = File(dir, "base")
@@ -241,7 +264,7 @@ object HyperOsIcons {
                 return
             }
             val made = File(dir, "icons")
-            merge(base.takeIf { it.length() > 0 }, icons, made, dynamicNames(dyn))
+            merge(base.takeIf { it.length() > 0 }, if (inputs.dark) icons.inDark() else icons, made, dynamicNames(dyn), layered(ctx))
             val r = Root.run(
                 script(INSTALL, ctx).replace("@NEW@", made.path).replace("@EXPECT@", state.current ?: "-"),
                 timeoutMs = 120_000,
@@ -251,7 +274,12 @@ object HyperOsIcons {
                 out == null -> problem = if (r.denied) Problem.NO_ROOT else Problem.FAILED
                 out.lineSequence().any { it == "changed" } -> problem = Problem.FAILED // (changed meanwhile: the next run)
                 out.lineSequence().any { it == "installed" } -> {
-                    prefs.edit { putBoolean("written", true); putString("inputs", inputs) }
+                    prefs.edit {
+                        putBoolean("written", true)
+                        putBoolean("day_icons", dayIcons)
+                        putBoolean("mode_icons", modeIcons)
+                        putString("inputs", inputs.hash(dayIcons, modeIcons))
+                    }
                     if (out.lineSequence().none { it == ThemeRefresh.DONE }) Log.w(TAG, "hyperos icons: refresh: $out")
                     problem = null
                 }
@@ -273,6 +301,7 @@ object HyperOsIcons {
             [ -f $$ICONS ] && cur=$(sha256sum $$ICONS | cut -d' ' -f1) && echo "cur=$cur"
             $$FINISH_RECORD
             [ -f $$STATE/icons.sha256 ] && echo "mine=$(cat $$STATE/icons.sha256)"
+            echo "drawn=$(settings get global is_default_icon 2>/dev/null)"
             true
             """.trimIndent(),
         )
@@ -281,22 +310,30 @@ object HyperOsIcons {
             return null
         }
         fun value(key: String) = text.lineSequence().firstOrNull { it.startsWith("$key=") }?.substringAfter('=')?.trim()
-        return State(value("dir") == "1", value("cur")?.takeIf(SHA::matches), value("mine")?.takeIf(SHA::matches))
+        return State(value("dir") == "1", value("cur")?.takeIf(SHA::matches), value("mine")?.takeIf(SHA::matches),
+            value("drawn") == "1")
     }
 
     /**
      * What the icons are made of, short of drawing them: the settings and what the libraries give, the apps (the
-     * system's change counter), the system colours of both modes and, when the last icons had icons of the day, the day.
+     * system's change counter) and the system colours of both modes ([text]), the day, and the mode the phone is in.
      */
+    internal class Inputs(private val text: String, private val day: Int, val dark: Boolean) {
+        /** Their checksum: with the day for icons of the day, with the mode for icons that aren't the same in both. */
+        fun hash(dayIcons: Boolean, modeIcons: Boolean): String {
+            val all = "$text|${if (dayIcons) day else 0}|${modeIcons && dark}"
+            return MessageDigest.getInstance("SHA-256").digest(all.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+    }
+
     @WorkerThread
-    private fun inputs(ctx: Context, c: Config): String {
+    private fun inputs(ctx: Context, c: Config): Inputs {
         val changes = runCatching { ctx.packageManager.getChangedPackages(0)?.sequenceNumber }.getOrNull() ?: 0
-        val day = if (prefs(ctx).getBoolean("day_icons", false)) Resolver.day() else 0
         val text = listOf(
-            BuildConfig.VERSION_CODE, c.toJson(), Store.libraryMap(c, null), Store.colorMap(c, null), changes,
-            Previews.colors(ctx, false), Previews.colors(ctx, true), day,
+            HyperOsPack.of(ctx, c)?.state(), BuildConfig.VERSION_CODE, c.toJson(), Store.libraryMap(c, null), Store.colorMap(c, null), changes,
+            Previews.colors(ctx, false), Previews.colors(ctx, true),
         ).joinToString("|")
-        return MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        return Inputs(text, Resolver.day(), Previews.dark(ctx))
     }
 
     /** The names of apps with a live icon in the theme's dynamicicons [file] (empty when there is none), and their forms. */
@@ -324,7 +361,10 @@ object HyperOsIcons {
         val darks: Map<String, ByteArray> = emptyMap(),
         val lives: Map<String, HyperOsLive.Live> = emptyMap(),
         val darkLives: Map<String, HyperOsLive.Live> = emptyMap(),
-    )
+    ) {
+        /** The icons as they are in dark mode, for both: what a launcher that knows no "nightmode/" is to show. */
+        fun inDark() = Icons(files + darks, replaced, packages, lives = lives + darkLives)
+    }
 
     /** An app's picture in one mode, and its live icon there (a clock's or calendar's), if it has one. */
     private class Drawn(val picture: ByteArray, val live: HyperOsLive.Live?)
@@ -344,7 +384,9 @@ object HyperOsIcons {
             light[key] = runCatching { lives.drawn(e, rules, false) }.getOrNull() ?: continue
             runCatching { lives.drawn(e, rules, true) }.getOrNull()?.let { dark[key] = it }
         }
-        val (files, replaced, from) = names(light.mapValues { it.value.picture }, apps.map { it.pkg to it.component.className }) { pkg ->
+        val own = apps.filter { it.info.icon != 0 && it.info.icon != it.info.applicationInfo.icon }
+            .mapTo(HashSet()) { it.component.packageName to it.component.className }
+        val (files, replaced, from) = names(light.mapValues { it.value.picture }, apps.map { it.pkg to it.component.className }, own) { pkg ->
             runCatching { pm.getLaunchIntentForPackage(pkg)?.component?.className }.getOrNull()
         }
         val darks = LinkedHashMap<String, ByteArray>()
@@ -362,6 +404,73 @@ object HyperOsIcons {
         ).withAliases(pm)
     }
 
+    /** A clock's hand: its picture (the whole icon's size), whether it is the minute hand, and the angle it shows there. */
+    internal class HandPicture(val picture: Bitmap, val minute: Boolean, val shown: Float)
+
+    /** A clock as a live icon, and as a picture at the time its pictures show. */
+    internal class ClockIcon(val live: HyperOsLive.Live.Clock, val whole: Bitmap)
+
+    /** A clock of [face], its [hands] turning about ([px], [py]) and [top] over them, all [HyperOsLive.SIZE] a side. */
+    internal fun clock(face: Bitmap, hands: List<HandPicture>, px: Float, py: Float, top: Bitmap?): ClockIcon {
+        val handsStill = createBitmap(face.width, face.height)
+        val still = face.copy(Bitmap.Config.ARGB_8888, true)
+        for (h in hands) {
+            Canvas(handsStill).drawBitmap(h.picture, 0f, 0f, null)
+            Canvas(still).drawBitmap(h.picture, 0f, 0f, null)
+        }
+        top?.let { Canvas(still).drawBitmap(it, 0f, 0f, null) }
+        val live = HyperOsLive.Live.Clock(
+            Store.png(face), hands.map { HyperOsLive.Hand(Store.png(it.picture), it.minute, px, py, it.shown) },
+            Store.png(handsStill), Store.png(still), top?.let { Store.png(it) },
+        )
+        return ClockIcon(live, still)
+    }
+
+    /**
+     * Xiaomi's calendars: their own icon is a picture of one fixed day, and the built-in theme's live icons, which
+     * HomeTint's icon takes the place of, write today's date (its dynamicicons, HyperOS 4).
+     */
+    private val CALENDARS = setOf("com.android.calendar", "com.xiaomi.calendar")
+
+    /**
+     * The Monet icon of one of [CALENDARS] when it would be made of that picture ([source]): the date and weekday the
+     * launcher writes on a Monet plate, at the app's glyph size [scale]. Null for every other icon.
+     */
+    @WorkerThread
+    internal fun monetCalendar(ctx: Context, e: AppEntry, source: Resolver.Source, size: Int, dark: Boolean, scale: Float): HyperOsLive.Live.TextCalendar? {
+        if (source != Resolver.Source.GENERATED || !Edition.MODULE || !supported || e.pkg !in CALENDARS) return null
+        val plate = Previews.plate(ctx, size) ?: return null
+        val (bg, fg) = Previews.colors(ctx, dark)
+        return textCalendar(IconRender.compose(plate, null, bg, fg), fg, fg, scale)
+    }
+
+    /**
+     * A calendar of [background] on which the launcher writes the date and weekday in these colours, at [scale] times
+     * the built-in theme's size; its still picture today's, drawn the same way.
+     */
+    internal fun textCalendar(background: Bitmap, date: Int, weekday: Int, scale: Float = 1f): HyperOsLive.Live.TextCalendar {
+        val size = background.width
+        val still = background.copy(Bitmap.Config.ARGB_8888, true)
+        val c = Canvas(still)
+        val texts = HyperOsLive.Texts(size.toFloat(), scale)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        fun draw(s: String, y: Float, textSize: Float, color: Int, width: Float) {
+            p.textSize = textSize
+            p.color = color
+            val w = p.measureText(s)
+            if (w > width) p.textSize *= width / w
+            val m = p.fontMetrics
+            c.drawText(s, size / 2f, y - (m.ascent + m.descent) / 2, p)
+        }
+        draw(Resolver.day().toString(), size / 2f + texts.dateDown, texts.dateSize, date, size.toFloat())
+        draw(java.text.SimpleDateFormat("E", java.util.Locale.getDefault()).format(java.util.Date()),
+            size / 2f - texts.weekdayUp, texts.weekdaySize, weekday, texts.weekdayWidth)
+        return HyperOsLive.Live.TextCalendar(Store.png(background), date, weekday, Store.png(still), scale)
+    }
+
     /**
      * Draws apps' pictures as HomeTint's previews show them for the home screen ([drawn]), and, for a clock or calendar
      * whose icon comes from a library that keeps one (PackExtras: a Monet or colour calendar's days, a clock's layers)
@@ -374,19 +483,24 @@ object HyperOsIcons {
         private val monoSources = IconPackBuild.liveSources(c, color = false)
         private val colorSources = IconPackBuild.liveSources(c, color = true)
         private val extras = HashMap<String, PackExtras?>()
+        private val pack = HyperOsPack.of(ctx, c)
         private val size = HyperOsLive.SIZE
 
         private fun extrasOf(lib: String) = extras.getOrPut(lib) { Store.packExtras(lib) }
 
         fun drawn(e: AppEntry, rules: Rules, dark: Boolean): Drawn? {
-            val r = Previews.forApp(ctx, e, rules, SIZE, dark, launcher = false)
-            val monet = r.bitmap != null
-            val picture = r.bitmap ?: if (hasColor(colors, e)) Previews.colorIcon(ctx, e, colors, SIZE, dark) else null
+            val from = if (pack == null) From.MONET else from(rules.find(e.pkg, e.component.className)?.kind, colors[e.activityTarget] ?: colors[e.pkg])
+            // (Null in dark mode for the same as in light.)
+            if (from == From.PACK) return pack?.icon(e, dark)?.let { Drawn(Store.png(it.picture), it.live) }
+            if (from == From.THEME) return null
+            val r = if (from == From.COLOR) null else Previews.forApp(ctx, e, rules, SIZE, dark, launcher = false)
+            val monet = r?.bitmap != null
+            val picture = r?.bitmap ?: if (hasColor(colors, e)) Previews.colorIcon(ctx, e, colors, SIZE, dark) else null
             picture ?: return null
             // (A colour live icon is the same in both modes: only light mode's is kept, dark mode reads it too.)
             // (Monet live icons at the app's glyph size, as its Monet icon: the global size times the app's own.)
             val glyphScale = rules.scale * (rules.find(e.pkg, e.component.className)?.scale ?: 1f)
-            val live = runCatching { if (monet) monetLive(e, r.source, dark, glyphScale) else if (!dark) colorLive(e) else null }
+            val live = runCatching { if (r != null && monet) monetLive(e, r.source, dark, glyphScale) else if (!dark) colorLive(e) else null }
                 .onFailure { Log.w(TAG, "hyperos live icon of ${e.pkg}", it) }.getOrNull()
             // (A calendar's picture is the day's, as its live icon shows it.)
             val still = (live as? HyperOsLive.Live.Calendar ?: live as? HyperOsLive.Live.TextCalendar)?.still?.let { scaled(it) } ?: Store.png(picture)
@@ -408,6 +522,7 @@ object HyperOsIcons {
                 x.clocks[t]?.let { return monetClock(it, dark, s) }
                 return null
             }
+            monetCalendar(ctx, e, source, size, dark, s)?.let { return it }
             // An app's own Monet icons for each day (as Google Calendar has them).
             if (source != Resolver.Source.NATIVE && source != Resolver.Source.SYSTEM) return null
             val pm = ctx.packageManager
@@ -425,36 +540,9 @@ object HyperOsIcons {
             val shaped = (colors[e.activityTarget] ?: colors[e.pkg])?.split(':')?.getOrNull(1) == "system"
             x.calendars[t]?.let { days -> return calendar(days.map { Store.color(it) ?: return null }.map { colorPicture(it, shaped) ?: return null }) }
             x.clocks[t]?.let { return colorClock(it, shaped) }
-            x.dateBackgrounds[t]?.let { bg -> return textCalendar(colorPicture(Store.color(bg) ?: return null, shaped) ?: return null, x.calendarText) }
+            x.dateBackgrounds[t]?.let { bg -> return textCalendar(colorPicture(Store.color(bg) ?: return null, shaped) ?: return null,
+                x.calendarText?.date ?: HyperOsLive.DATE_COLOR, x.calendarText?.weekday ?: HyperOsLive.WEEKDAY_COLOR) }
             return null
-        }
-
-        /**
-         * A calendar of [background] on which the launcher writes the date and weekday in [text]'s colours (the built-in
-         * theme's weekday colour, and black, for one it lacks); its still picture today's, drawn the same way.
-         */
-        private fun textCalendar(background: Bitmap, text: LibraryZip.CalendarText?): HyperOsLive.Live.TextCalendar {
-            val date = text?.date ?: HyperOsLive.DATE_COLOR
-            val weekday = text?.weekday ?: HyperOsLive.WEEKDAY_COLOR
-            val still = background.copy(Bitmap.Config.ARGB_8888, true)
-            val c = Canvas(still)
-            val k = size / HyperOsLive.SIZE.toFloat()
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                textAlign = Paint.Align.CENTER
-            }
-            fun draw(s: String, y: Float, textSize: Float, color: Int, width: Float) {
-                p.textSize = textSize * k
-                p.color = color
-                val w = p.measureText(s)
-                if (w > width * k) p.textSize *= width * k / w
-                val m = p.fontMetrics
-                c.drawText(s, size / 2f, y * k - (m.ascent + m.descent) / 2, p)
-            }
-            draw(Resolver.day().toString(), HyperOsLive.DATE_Y, HyperOsLive.DATE_SIZE.toFloat(), date, size.toFloat())
-            draw(java.text.SimpleDateFormat("E", java.util.Locale.getDefault()).format(java.util.Date()), HyperOsLive.WEEKDAY_Y,
-                HyperOsLive.WEEKDAY_SIZE.toFloat(), weekday, HyperOsLive.WEEKDAY_WIDTH.toFloat())
-            return HyperOsLive.Live.TextCalendar(Store.png(background), date, weekday, Store.png(still))
         }
 
         private fun calendar(days: List<Bitmap>): HyperOsLive.Live.Calendar? {
@@ -501,9 +589,9 @@ object HyperOsIcons {
                 val glyph = IconRender.toAlpha8(IconRender.render(ctx, sized(b.toDrawable(ctx.resources), s), size)) ?: return null
                 val out = createBitmap(size, size)
                 Canvas(out).drawBitmap(glyph, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { color = fg })
-                Triple(role, out, angle)
+                HandPicture(out, role == LibraryZip.ClockRole.MINUTE, angle)
             }
-            return clock(face, hands, size / 2f, size / 2f, top)
+            return clock(face, hands, size / 2f, size / 2f, top).live
         }
 
         /**
@@ -545,34 +633,25 @@ object HyperOsIcons {
                 val angle = shown(role, k) ?: return@mapNotNull null
                 val out = createBitmap(size, size)
                 Canvas(out).drawBitmap(b, src, dst, paint)
-                Triple(role, out, angle)
+                HandPicture(out, role == LibraryZip.ClockRole.MINUTE, angle)
             }
             val top = above?.let { a -> createBitmap(size, size).also { Canvas(it).drawBitmap(a, src, dst, paint) } }
-            return clock(face, hands, dst.left + (w / 2f - src.left) * sx, dst.top + (h / 2f - src.top) * sy, top)
+            return clock(face, hands, dst.left + (w / 2f - src.left) * sx, dst.top + (h / 2f - src.top) * sy, top).live
         }
+    }
 
-        private fun clock(
-            face: Bitmap,
-            hands: List<Triple<LibraryZip.ClockRole, Bitmap, Float>>,
-            px: Float,
-            py: Float,
-            top: Bitmap? = null,
-        ): HyperOsLive.Live.Clock {
-            val handsStill = createBitmap(size, size)
-            val still = face.copy(Bitmap.Config.ARGB_8888, true)
-            for ((_, b, _) in hands) {
-                Canvas(handsStill).drawBitmap(b, 0f, 0f, null)
-                Canvas(still).drawBitmap(b, 0f, 0f, null)
-            }
-            top?.let { Canvas(still).drawBitmap(it, 0f, 0f, null) }
-            return HyperOsLive.Live.Clock(
-                Store.png(face),
-                hands.map { (role, b, angle) -> HyperOsLive.Hand(Store.png(b), role == LibraryZip.ClockRole.MINUTE, px, py, angle) },
-                Store.png(handsStill),
-                Store.png(still),
-                top?.let { Store.png(it) },
-            )
-        }
+    /** Where an app's icon comes from: its Monet icon (else its colour icon), its colour icon, the icon pack or the theme that was there. */
+    internal enum class From { MONET, COLOR, PACK, THEME }
+
+    /**
+     * Where an app's icon comes from with an icon pack chosen, as on launchers the module draws packs on: a Monet icon
+     * set by hand ([rule]) first, then a colour icon ([color]; "-" is the system's own icon), then the pack's.
+     */
+    internal fun from(rule: Rules.Kind?, color: String?): From = when {
+        rule != null && rule != Rules.Kind.AUTO && rule != Rules.Kind.NONE -> From.MONET
+        color == "-" -> From.THEME
+        color != null -> From.COLOR
+        else -> From.PACK
     }
 
     /** Whether [e] has a colour icon of its own in [colors] that can be read (else the theme's icon stays). */
@@ -584,12 +663,15 @@ object HyperOsIcons {
     /**
      * File names for [pictures] ((package, class) → PNG): an app's main entry ([main]'s class, else its first) under
      * "<package>", its other entries with a picture of their own under their class name ("<package>#<class>" when the
-     * class isn't in the package). The second set: every name of those apps' entries ([all]), to take out of the theme;
+     * class isn't in the package). An entry with an icon of its own ([own]: declared for it, not its app's) has its
+     * picture under its class name in any case: Xiaomi's framework looks an entry's icon up as its app's only where
+     * they are the same one (IconCustomizer.getMiuiCustomizedIcon), else draws the entry's own. The second set: every name of those apps' entries ([all]), to take out of the theme;
      * the third, the entry each file name's picture is.
      */
     internal fun names(
         pictures: Map<Pair<String, String>, ByteArray>,
         all: List<Pair<String, String>>,
+        own: Set<Pair<String, String>> = emptySet(),
         main: (String) -> String?,
     ): Triple<Map<String, ByteArray>, Set<String>, Map<String, Pair<String, String>>> {
         val files = LinkedHashMap<String, ByteArray>()
@@ -602,16 +684,21 @@ object HyperOsIcons {
             from[pkg] = first.key
             replaced += pkg
             for (e in list) {
-                if (e === first || e.value.contentEquals(first.value)) continue
+                if (e.key !in own && (e === first || e.value.contentEquals(first.value))) continue
                 files[classFile(pkg, e.key.second)] = e.value
                 from[classFile(pkg, e.key.second)] = e.key
             }
-            for ((p, cls) in all) if (p == pkg) replaced += classFile(pkg, cls)
+            // (A class outside the package is looked up by its name alone as well.)
+            for ((p, cls) in all) if (p == pkg) {
+                replaced += classFile(pkg, cls)
+                replaced += cls
+            }
         }
         return Triple(files, replaced, from)
     }
 
-    internal fun classFile(pkg: String, cls: String) = if (cls.startsWith("$pkg.")) cls else "$pkg#$cls"
+    /** An entry's file name, as IconCustomizer.getFileName makes it. */
+    internal fun classFile(pkg: String, cls: String) = if (cls.startsWith(pkg)) cls else "$pkg#$cls"
 
     /** Alias names of [names] that are no app's own package: those the theme's own pictures are taken out of too. */
     private fun aliasesReplaced(names: Set<String>, pm: PackageManager): Set<String> =
@@ -643,10 +730,17 @@ object HyperOsIcons {
      * Live icons: HomeTint's own clocks and calendars, and, for every app HomeTint draws that has a live icon in the
      * theme ([dynamic]: the theme's dynamicicons, names and forms, HyperOsLive.named; [base]'s own are added), its
      * picture as one (HyperOsLive.Live.Still): the launcher takes the theme's icons before its dynamicicons, so these
-     * stand in for the theme's. With HomeTint's own live icons the theme's icon settings turn live and layered icons on
-     * ([liveOn]); otherwise they stay as the theme has them.
+     * stand in for the theme's. Each is written in both the layered form and the older "fancy_icons" one, besides those
+     * the theme has: which of them the launcher takes is up to its version and settings, and all show HomeTint's icon.
+     * Not in the layered form without [layered] (see there).
+     *
+     * The theme's icon settings are written with layered icons off, and with live ones on where HomeTint has its own
+     * ([settings]); its other settings stay.
      */
-    internal fun merge(base: File?, icons: Icons, out: File, dynamic: Map<String, Set<HyperOsLive.Form>> = emptyMap()) {
+    internal fun merge(
+        base: File?, icons: Icons, out: File, dynamic: Map<String, Set<HyperOsLive.Form>> = emptyMap(), layered: Boolean = true,
+        fit: (ByteArray, Boolean) -> ByteArray = ::fitted,
+    ) {
         val forms = HashMap<String, MutableSet<HyperOsLive.Form>>()
         for ((n, f) in dynamic) forms.getOrPut(n) { LinkedHashSet() } += f
         if (base != null) ZipFile(base).use { zip ->
@@ -680,10 +774,10 @@ object HyperOsIcons {
                     total += e.size.coerceAtLeast(0)
                     if (total > MAX_BYTES) throw java.io.IOException("theme too large")
                     z.putNextEntry(ZipEntry(name))
-                    if (name == CONFIG && live) {
+                    if (name == CONFIG) {
                         val text = zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) }
                             ?: throw java.io.IOException("transform_config.xml too large")
-                        z.write(liveOn(String(text, Charsets.UTF_8)).toByteArray(Charsets.UTF_8))
+                        z.write(settings(String(text, Charsets.UTF_8), live).toByteArray(Charsets.UTF_8))
                     } else {
                         zip.getInputStream(e).use { it.copyTo(z) }
                     }
@@ -691,7 +785,7 @@ object HyperOsIcons {
                     written += name
                 }
             }
-            if (live && CONFIG !in written) put(CONFIG, liveOn("<IconTransform>\n</IconTransform>\n").toByteArray(Charsets.UTF_8))
+            put(CONFIG, settings("<IconTransform>\n</IconTransform>\n", live).toByteArray(Charsets.UTF_8))
             for ((name, png) in icons.files) put("$FOLDER$name.png", png)
             for ((name, png) in icons.darks) put("$NIGHT$FOLDER$name.png", png)
             // Live icons: HomeTint's own, and its pictures in place of the theme's.
@@ -699,8 +793,9 @@ object HyperOsIcons {
                 val all = LinkedHashMap(own)
                 for (n in icons.replaced) if (n in forms && n !in all) pictures(n)?.let { all[n] = HyperOsLive.Live.Still(it) }
                 for ((n, l) in all) {
-                    for (form in listOf(HyperOsLive.Form.LAYERED) + forms[n].orEmpty()) {
-                        for ((path, bytes) in HyperOsLive.entries(n, l, form)) put(prefix + path, bytes)
+                    for (form in setOf(HyperOsLive.Form.LAYERED, HyperOsLive.Form.FANCY) + forms[n].orEmpty()) {
+                        if (form == HyperOsLive.Form.LAYERED && !layered) continue
+                        for ((path, bytes) in HyperOsLive.entries(n, l, form, fit)) put(prefix + path, bytes)
                     }
                 }
             }
@@ -710,22 +805,47 @@ object HyperOsIcons {
         }
     }
 
+    /**
+     * Whether live icons are written in the layered form too. Not for HyperOS 4's launcher (the one without Java code):
+     * it makes an adaptive icon of the layers, so an icon of another shape than the system's came out smaller, on a white
+     * plate. It draws the older form as it is, and takes a theme's before the built-in layered one.
+     */
+    private fun layered(ctx: Context): Boolean = runCatching {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val app = ctx.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.applicationInfo
+        app == null || app.flags and ApplicationInfo.FLAG_HAS_CODE != 0
+    }.getOrDefault(true)
+
+    /** Picture [png] of a whole icon on a live icon's canvas, with [layer] as a layer's ([HyperOsLive.entries]). */
+    private fun fitted(png: ByteArray, layer: Boolean): ByteArray {
+        val side = HyperOsLive.SIZE
+        if (!layer && moe.shiomi.hometint.format.ImageHeader.size(png) == side to side) return png
+        val b = BitmapFactory.decodeByteArray(png, 0, png.size) ?: return png
+        val edge = if (layer) (side - HyperOsLive.SHOWN) / 2f else 0f
+        val out = createBitmap(side, side)
+        Canvas(out).drawBitmap(b, null, RectF(edge, edge, side - edge, side - edge), Paint(Paint.FILTER_BITMAP_FLAG))
+        return Store.png(out)
+    }
+
     /** The picture [files] has for name [n]: its own, else that of the app it is an entry of ("<package>#<class>", "<package>.<class>"). */
     private fun picture(files: Map<String, ByteArray>, n: String): ByteArray? =
         files[n] ?: files.keys.filter { n.startsWith("$it#") || n.startsWith("$it.") }.maxByOrNull { it.length }?.let { files[it] }
 
     /**
-     * [config] (the theme's transform_config.xml) with layered and live icons on, which HomeTint's own clocks and
-     * calendars are (IconCustomizer reads both as off unless a theme says otherwise). Its other settings stay.
+     * [config] (the theme's transform_config.xml) with layered icons off, and with [live], live icons on. Its other
+     * settings stay. HomeTint's pictures are flat, and with layered icons on (the built-in theme has them on)
+     * IconCustomizer.getMiuiCustomizedIcon asks getAdaptiveIcon first: an app's own adaptive icon, or Xiaomi's for it
+     * (miui_mod_icons), and only for an app with neither the theme's picture. So Settings, the share sheet and every
+     * other screen but the launcher kept the apps' own icons.
      */
-    internal fun liveOn(config: String): String {
+    internal fun settings(config: String, live: Boolean): String {
         // (An empty root written as one tag: opened, so settings can go in.)
         var out = config.replace(Regex("<IconTransform(\\s[^>]*)?/>")) { "<IconTransform${it.groupValues[1]}>\n</IconTransform>" }
-        for (name in LIVE) {
+        for ((name, on) in listOfNotNull(LAYERED to false, (DYNAMIC to true).takeIf { live })) {
             // (IconCustomizer.loadIconConfig reads each Config's name, any case, in either quotes; written as one tag
             // or as a pair. A later one of the same name wins, so one added at the end does too.)
             val tag = Regex("<Config\\s+name\\s*=\\s*([\"'])$name\\1[^>]*?(/>|>\\s*</Config\\s*>)", RegexOption.IGNORE_CASE)
-            val line = "<Config name=\"$name\" value=\"true\" />"
+            val line = "<Config name=\"$name\" value=\"$on\" />"
             out = if (tag.containsMatchIn(out)) tag.replace(out, Regex.escapeReplacement(line))
             else out.replaceFirst("</IconTransform>", "    $line\n</IconTransform>")
         }
@@ -733,8 +853,8 @@ object HyperOsIcons {
     }
 
     /**
-     * Whether theme entry [name] is one of [replaced]'s: its picture in any density or screen-width folder, or its live
-     * icon in any form, in either mode ("nightmode/" too).
+     * Whether theme entry [name] is one of [replaced]'s: its picture in any density or screen-width folder, a layer of
+     * it there ("<name>/0.png"), or its live icon in any form, in either mode ("nightmode/" too).
      */
     internal fun replaces(name: String, replaced: Set<String>): Boolean {
         val path = name.removePrefix(NIGHT)
@@ -742,9 +862,12 @@ object HyperOsIcons {
             return path.substring(form.folder.length).substringBefore('/') in replaced
         }
         if (!path.startsWith("res/drawable") || !path.endsWith(".png")) return false
-        val folder = path.substringBeforeLast('/')
-        if (folder.contains('/') && folder.substringAfter("res/").contains('/')) return false
-        return path.substringAfterLast('/').removeSuffix(".png") in replaced
+        val parts = path.split('/')
+        return when (parts.size) {
+            3 -> parts[2].removeSuffix(".png") in replaced
+            4 -> LAYER.matches(parts[3]) && parts[2] in replaced
+            else -> false
+        }
     }
 
     // ---- root scripts -----------------------------------------------------------------------------------------------
@@ -763,6 +886,7 @@ object HyperOsIcons {
 
     private val PRELUDE = $$"""
         set -e
+        umask 022
         T=$$THEME
         I=$$ICONS
         S=$$STATE
@@ -777,6 +901,14 @@ object HyperOsIcons {
           chown "$(stat -c %u:%g "$T")" "$1"
           chmod "$2" "$1"
           chcon "$(label "$T")" "$1" 2>/dev/null || true
+        }
+        default_icon() { # the launcher's setting as it was before HomeTint's icons
+          v=$(cat "$S/default_icon" 2>/dev/null || echo null)
+          if [ "$v" = null ] || [ -z "$v" ]; then
+            settings delete global is_default_icon >/dev/null 2>&1 || true
+          else
+            settings put global is_default_icon "$v" >/dev/null 2>&1 || true
+          fi
         }
         refresh() {
           apk='@APK@'
@@ -817,12 +949,18 @@ object HyperOsIcons {
      */
     private val INSTALL = $$"""
         [ "$cur" = '@EXPECT@' ] || { echo changed; exit 0; }
-        if [ ! -d "$S" ]; then
-          mkdir -p "$S"
-          chown "$(stat -c %u:%g "$T")" "$T/.runtime" "$S" 2>/dev/null || true
-          chcon "$(label "$T")" "$S" 2>/dev/null || true
-        fi
-        chmod 700 "$S"
+        # (.runtime is the theme app's own folder, made for its owner alone: that stays. The system's check runs as
+        # another user, one of the folder's group, and reads the record there, see ThemeGuard: both folders let the group
+        # and the others through. With o+x alone the group stays out, and the system takes the icons away.)
+        R="$T/.runtime"
+        if [ ! -d "$R" ]; then mkdir "$R"; attrs "$R" 755; fi
+        chmod go+x "$R"
+        # (HyperOS reads no part of a theme without this folder, ThemeCompatibility: its theme app makes it with the first
+        # theme applied, so a phone that never had one has none. It stays after HomeTint, as after a theme.)
+        V="$T/compatibility-v12"
+        if [ ! -d "$V" ]; then mkdir "$V"; attrs "$V" 755; fi
+        [ -d "$S" ] || mkdir "$S"
+        attrs "$S" 755
         if [ "$mine" = - ]; then
           rm -f "$S/icons.orig" "$S/icons.none" "$S/default_icon"
           if [ -f "$I" ]; then cp -p "$I" "$S/icons.orig"; else : > "$S/icons.none"; fi
@@ -845,6 +983,12 @@ object HyperOsIcons {
         refresh
     """.trimIndent() + "\n"
 
+    /** The icons are gone and no theme's took their place: the launcher's setting as before, and nothing of HomeTint's left. */
+    private val FORGET = $$"""
+        if [ -f "$S/default_icon" ]; then default_icon; fi
+        rm -rf "$S"
+    """.trimIndent() + "\n"
+
     /** Puts back what was there before HomeTint's icons, unless another theme's are in place by now. */
     private val RESTORE = $$"""
         if [ "$mine" = - ]; then echo nothing; exit 0; fi
@@ -854,12 +998,7 @@ object HyperOsIcons {
           elif [ -f "$S/icons.none" ]; then
             rm -f "$I"
           fi
-          v=$(cat "$S/default_icon" 2>/dev/null || echo null)
-          if [ "$v" = null ] || [ -z "$v" ]; then
-            settings delete global is_default_icon >/dev/null 2>&1 || true
-          else
-            settings put global is_default_icon "$v" >/dev/null 2>&1 || true
-          fi
+          default_icon
         fi
         rm -rf "$S"
         echo restored

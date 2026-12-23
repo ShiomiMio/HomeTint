@@ -127,10 +127,12 @@ internal fun ChainScreen(nav: Nav) {
     // An icon pack drawn by HomeTint on a launcher that reads none (the module's PackLayer), with every feature of the
     // format: the installed packs, HomeTint's own too. (One UI Home: hooked for icon packs alone, PackLaunchers.)
     val packRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS || Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER }
+    // (HyperOS' own launcher: the pack is drawn into the theme, HyperOsPack, so it is offered while those icons are on.)
+    val themePack = Edition.MODULE && hyperOs && !packRow && c.systemIcons
     // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.decorate).
     val fillRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS }
-    val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow) {
-        if (packRow) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
+    val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow || themePack) {
+        if (packRow || themePack) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
     }
     var choosingPack by rememberSaveable { mutableStateOf(false) }
     // Where Monet icons show: HomeTint's home screen only, or wherever the system's themed-icon switch says.
@@ -141,6 +143,7 @@ internal fun ChainScreen(nav: Nav) {
         if (packRow) add("pack")
         if (fillRow) add("fill")
         if ((oplus || hyperOs) && Edition.MODULE) add("system")
+        if (themePack) add("pack")
         add("kind")
     }
     val pinned = LocalWindowInfo.current.containerDpSize.height >= PINNED_FROM
@@ -331,5 +334,6 @@ private fun systemIconsProblem(hyperOs: Boolean): Int? = if (hyperOs) when (Hype
     SystemIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
     SystemIcons.Problem.ART_PLUS_OFF -> R.string.system_icons_art_off
     SystemIcons.Problem.THEME -> R.string.system_icons_theme
+    SystemIcons.Problem.STYLE -> R.string.system_icons_style
     SystemIcons.Problem.FAILED -> R.string.system_icons_failed
 }

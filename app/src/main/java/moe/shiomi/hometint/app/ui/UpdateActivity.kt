@@ -78,7 +78,7 @@ internal fun UpdateScreen(nav: Nav, done: () -> Unit) {
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
         AppUpdates.confirm = null
         runCatching { ctx.startActivity(c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { AppUpdates.installFailed = it.message ?: it.toString() }
+            .onFailure { AppUpdates.autoBlocked = false; AppUpdates.installFailed = it.message ?: it.toString() }
     }
     // Null while it is read; a failure when no changelog could be read.
     val changes by produceState<Result<List<AppUpdates.Changes>>?>(null, release.tag, locale) {
@@ -174,6 +174,7 @@ private fun LazyListScope.state(progress: Float?) {
             ) { Text(label) }
         } else {
             val text = when {
+                installFailed != null && AppUpdates.autoBlocked -> stringResource(R.string.pack_auto_blocker)
                 installFailed != null -> stringResource(R.string.app_update_install_failed, installFailed)
                 failed == AppUpdates.Failure.NOT_AN_UPDATE -> stringResource(R.string.app_update_not_update)
                 else -> stringResource(R.string.app_update_download_failed)

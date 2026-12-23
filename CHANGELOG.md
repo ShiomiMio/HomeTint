@@ -28,6 +28,38 @@
   behind them. Libraries made from such icon packs keep the icons' own outlines too; one made earlier has to be
   converted again to lose the black in the library itself, while icon packs made from it are right.
 - Icon packs and Android projects can be made from libraries with thousands of icons: they ran out of memory.
+- HyperOS (LSPosed edition, root; experimental): Settings, the share sheet and every other app now show HomeTint's icons
+  for apps that have an adaptive icon of their own (they kept their own). The icons no longer go away half an hour after
+  a start, where the system's check could not read HomeTint's record. Resetting the theme is taken as choosing another
+  one, the icons keep their shape after a font or wallpaper is applied, and an icon's layers in the applied theme no
+  longer cover HomeTint's picture. Not yet tested on a Xiaomi phone.
+- HyperOS: with "Use colour icons in system screens" on, Settings › Launcher icon pack applies an installed icon pack
+  there too, with everything the icon pack format holds: each app's icon, calendars with today's picture, clocks whose
+  hands turn, icons by role, and the pack's back plate, mask, top picture and scale for the other apps. Not yet tested
+  on a Xiaomi phone.
+- HyperOS: icons also show on a phone that has never had a theme applied, for app entries with an icon of their own, and
+  live clocks and calendars are no longer enlarged and cut at the edges. Settings and sources that only ColorOS has no
+  longer show.
+- HyperOS: the home screen shows the icons for dark mode while it is on (it kept the light ones), and the icons are no
+  longer written a second time after they were first applied.
+- HyperOS 4: live clocks and calendars keep the shape and size of their icon on the home screen (one of another shape
+  than the system's came out smaller, on a white plate).
+- HyperOS: the Monet icon of Xiaomi's Calendar shows today's date and weekday (it kept the fixed day of the app's own
+  picture).
+- HyperOS, ColorOS / OxygenOS, HarmonyOS and MagicOS: Phone, an entry point of the Contacts app there, shows a library's
+  Phone icon (it showed the Contacts one, unless the library named that very entry point).
+- HyperOS themes: clocks, calendars and weather icons read from a theme keep the size they have on HyperOS (they came
+  out smaller, in an empty border).
+- Icon packs: their dark pictures (`-night` resources) are kept again when a pack is made a library or converted.
+- Use colour icons in system screens (ColorOS / OxygenOS): icons the system downloads in the place of HomeTint's are
+  noticed: HomeTint's are written again, and turning the switch off keeps the newer system icons. The Night shadow icon
+  style shows HomeTint's icons too, and Settings says when the icon style in use can't show them.
+- One UI Home and vivo's launcher (LSPosed edition): the start page's module state, restarting the launcher and the
+  exported log work with them; before, they looked for the ColorOS launcher.
+- Samsung's Auto Blocker: when it stops an icon pack or an update of HomeTint, the page says so and where to turn it off.
+- OriginOS tablets, whose launcher can't use icon packs, are no longer offered it.
+- Huawei / Honor themes: at most 100,000,000 bytes (was 100 MiB), the most a Huawei system installs unless it raises the
+  limit.
 
 ## 1.1.0-beta.3 (2026-12-22)
 

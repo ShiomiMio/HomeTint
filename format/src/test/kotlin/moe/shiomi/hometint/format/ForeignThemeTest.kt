@@ -136,9 +136,9 @@ class ForeignThemeTest {
         assertTrue("com.a/dark.png" in module)
         assertTrue("com.gone/dark.png" !in module)
         assertTrue("icon_mask.png" in module)
-        // The dial: the still layer and the clock's face; each hand pointing at 12 as it is drawn.
-        assertTrue("(351, 351) at 0.0,0.0 turned 0.0 + (351, 351) at 0.0,0.0 turned 0.0 on 351x351" in placing.asked)
-        assertTrue("(17, 197) at 167.0,77.0 turned -0.0 on 351x351" in placing.asked)
+        // (A layer's middle two thirds show.) The dial: the still layer and the clock's face; each hand pointing at 12 as it is drawn.
+        assertTrue("(351, 351) at -58.5,-58.5 turned 0.0 + (351, 351) at -58.5,-58.5 turned 0.0 on 234x234" in placing.asked)
+        assertTrue("(17, 197) at 108.5,18.5 turned -0.0 on 234x234" in placing.asked)
         assertTrue("dynamic_icons/com.android.deskclock/ic_deskclock_dial.png" in module)
         assertTrue("hometint/com.android.deskclock/clock_4.png" in module)
         val paths = lib.items.map { it.path }
@@ -224,8 +224,8 @@ class ForeignThemeTest {
         assertTrue("dynamic_icons/com.android.calendar/calendar_background.png" in module)
         assertEquals(31, module.count { it.startsWith("hometint/com.android.calendar/icon_") })
         // Each day centred where the manifest centres it, by its own width.
-        assertTrue("(351, 351) at 0.0,0.0 turned 0.0 + (57, 172) at 147.0,107.5 turned 0.0 on 351x351" in placing.asked)
-        assertTrue("(351, 351) at 0.0,0.0 turned 0.0 + (114, 172) at 118.5,107.5 turned 0.0 on 351x351" in placing.asked)
+        assertTrue("(351, 351) at -58.5,-58.5 turned 0.0 + (57, 172) at 88.5,49.0 turned 0.0 on 234x234" in placing.asked)
+        assertTrue("(351, 351) at -58.5,-58.5 turned 0.0 + (114, 172) at 60.0,49.0 turned 0.0 on 234x234" in placing.asked)
         val paths = lib.items.map { it.path }.toSet()
         assertTrue((1..31).all { "com.android.calendar/.icon_$it.png" in paths })
         assertTrue("com.android.calendar/.calendar_background.png" in paths)
@@ -265,8 +265,8 @@ class ForeignThemeTest {
         assertEquals(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR, LibraryZip.ClockRole.MINUTE), clock.layers.map { it.first })
         assertEquals(listOf(10, 10, 0), with(lib.packData.clocks.getValue("com.android.deskclock")) { listOf(hour, minute, second) })
         // Huawei's hands turned back to 12.
-        assertTrue("(351, 351) at 0.0,0.0 turned -305.0 on 351x351" in placing.asked)
-        assertTrue("(351, 351) at 0.0,0.0 turned -60.0 on 351x351" in placing.asked)
+        assertTrue("(351, 351) at -58.5,-58.5 turned -305.0 on 234x234" in placing.asked)
+        assertTrue("(351, 351) at -58.5,-58.5 turned -60.0 on 234x234" in placing.asked)
     }
 
     @Test

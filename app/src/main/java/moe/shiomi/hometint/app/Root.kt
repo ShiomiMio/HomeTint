@@ -18,7 +18,7 @@ import moe.shiomi.hometint.format.bestEffort
  */
 object Root {
     private const val TAG = "HomeTint"
-    private const val MAX_OUTPUT = 256 * 1024
+    private const val MAX_OUTPUT = 1024 * 1024
 
     /** stdout when the script exited with 0, otherwise null and [problem] says why ([denied]: `su` refused or is missing). */
     class Result(val output: String?, val problem: String? = null, val denied: Boolean = false)

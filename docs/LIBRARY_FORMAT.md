@@ -39,7 +39,7 @@ MyLibrary.zip
 | `<package>/icon.png` | The app's colour icon |
 | `<package>/<full activity class name>_monochrome.png` | The Monet icon of one entry point of the app |
 | `<package>/<full activity class name>_icon.png` | The colour icon of one entry point of the app |
-| `com.android.contacts/dialer_monochrome.png` | The Monet icon of the phone's dialer, the entry point of `com.android.contacts` whose activity class name contains `Dialtacts` (its name differs between phones); on a phone without one, a Monet icon not tied to any app. Monet only: there is no colour form |
+| `com.android.contacts/dialer_monochrome.png` | The Monet icon of the phone's dialer, the entry point of `com.android.contacts` whose activity class name contains `Dialtacts` or `Dialer` (its name differs between phones); on a phone without one, a Monet icon not tied to any app. Monet only: there is no colour form |
 | `<package>/.icon_<day>.png` | The app's colour icon for one day of the month, 1 to 31 (calendars, section 2.4) |
 | `<package>/.<full activity class name>_icon_<day>.png` | The same for one entry point of the app |
 | `<package>/.monochrome_<day>.png`, `<package>/.<full activity class name>_monochrome_<day>.png` | The same as Monet icons (section 2.4) |
@@ -529,7 +529,8 @@ part of a library becomes:
 - Reading a HyperOS theme, its `nightmode/` icons become the icons' dark pictures (section 2.12); its icon shape
   (`ConfigIconMask` in the icons module's `transform_config.xml`, an SVG path) becomes the fallback's mask when it has
   no `icon_mask.png`. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
-  first, then the dynamicicons module's) are read as HyperOS draws them, every layer in order: a clock (hands turning
+  first, then the dynamicicons module's) are read as HyperOS draws them, every layer in order (of a layered one, the middle
+  two thirds, which are what shows): a clock (hands turning
   about the middle at any time they show, a second hand too) becomes a clock with its layers as they are and that time
   (section 2.8), and a theme its dial and hands pointing at 12; a calendar of 31 day pictures becomes 31 day icons
   (section 2.4), its other layers a calendar background (section 2.9), and the colours of its weekday and date text
@@ -578,10 +579,12 @@ part of a library becomes:
   ones (`preview_land_*.jpg`, the only ones Huawei's shows on a tablet held sideways), the lock screen as every
   official theme has it (magazine style, the theme's lock-screen wallpaper), and its description as both `briefinfo`
   (Huawei's) and `briefInfo` (Honor's). Its icons module has at most 20000 entries, folders counted: the theme apps
-  unzip no more (Honor's then can't apply the theme). The theme file has at most 100 MiB: Honor's theme app takes no
-  larger one where the system has no size capability (MagicOS 11 has, for 300 MiB), Huawei's (HarmonyOS 4.2) 200 MiB.
+  unzip no more (Honor's then can't apply the theme). The theme file has at most 100,000,000 bytes: Huawei's
+  system installs no larger one unless the build raises the limit (HarmonyOS 4.2's sets 200 MiB), and Honor's theme app
+  takes at most 100 MiB where the system has no size capability (MagicOS 11 has, for 300 MiB).
   Icons past either are left out, also of those added to a theme written over; those of apps on the phone and of kinds
-  of system app go first. A theme written over stays within 100 MiB when it was, else within 200 MiB, and gets a
+  of system app go first. A theme written over stays within the lowest of 100,000,000 bytes, 100 MiB and 200 MiB it was
+  within, and gets a
   `preview/` folder entry when it has none.
 - Writing a library over a theme (the one it was imported from, or one on the phone) changes only what is icons: every
   other entry stays byte for byte, and so do the icons module's own files (masks, borders, backgrounds, shortcut

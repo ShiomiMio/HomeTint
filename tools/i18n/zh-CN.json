@@ -393,6 +393,7 @@
   "system_icons_no_root": "需要 root 权限。请在 root 管理器中授权 HomeTint。",
   "system_icons_art_off": "请先在系统的图标设置中开启 ART+。",
   "system_icons_theme": "使用第三方主题或图标包时，此功能不生效。",
+  "system_icons_style": "当前图标风格不支持此功能。请在系统的图标设置中选择其他风格。",
   "system_icons_failed": "无法写入系统图标文件。",
   "system_icons_summary_hyperos": "以主题图标的形式应用于桌面、设置等界面。",
   "system_icons_no_scope": "请在 LSPosed 作用域中勾选“系统框架”，然后重启手机。",

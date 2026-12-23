@@ -393,6 +393,7 @@
   "system_icons_no_root": "Akses root diperlukan. Berikan akses ini ke HomeTint di pengelola root.",
   "system_icons_art_off": "Aktifkan ART+ di setelan ikon sistem terlebih dahulu.",
   "system_icons_theme": "Tidak tersedia selama tema atau paket ikon pihak ketiga diterapkan.",
+  "system_icons_style": "Tidak tersedia dengan gaya ikon saat ini. Pilih gaya lain di setelan ikon sistem.",
   "system_icons_failed": "Tidak dapat menulis file ikon sistem.",
   "system_icons_summary_hyperos": "Berlaku untuk layar utama, Setelan, dan layar lain sebagai ikon tema.",
   "system_icons_no_scope": "Pilih “System Framework” di cakupan LSPosed, lalu mulai ulang ponsel.",

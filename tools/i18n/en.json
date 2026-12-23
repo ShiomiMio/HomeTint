@@ -393,6 +393,7 @@
   "system_icons_no_root": "Root access is required. Grant it to HomeTint in your root manager.",
   "system_icons_art_off": "Turn on ART+ in the system’s icon settings first.",
   "system_icons_theme": "Not available while a third-party theme or icon pack is applied.",
+  "system_icons_style": "Not available with the current icon style. Choose another style in the system’s icon settings.",
   "system_icons_failed": "Couldn’t write the system icon files.",
   "system_icons_summary_hyperos": "Applies to the home screen, Settings and other screens, as the theme’s icons.",
   "system_icons_no_scope": "Select “System Framework” in the LSPosed scope, then restart your phone.",

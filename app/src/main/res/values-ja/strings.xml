@@ -375,6 +375,7 @@
     <string name="system_icons_no_root">root 権限が必要です。root 管理アプリで HomeTint を許可してください。</string>
     <string name="system_icons_art_off">先にシステムのアイコン設定で ART+ をオンにしてください。</string>
     <string name="system_icons_theme">サードパーティのテーマやアイコンパックを適用している間は使用できません。</string>
+    <string name="system_icons_style">現在のアイコンスタイルでは使用できません。システムのアイコン設定で別のスタイルを選択してください。</string>
     <string name="system_icons_failed">システムのアイコンファイルを書き込めませんでした。</string>
     <string name="system_icons_summary_hyperos">テーマのアイコンとして、ホーム画面や設定などの画面に適用されます。</string>
     <string name="system_icons_no_scope">LSPosed の適用範囲で「システムフレームワーク」を選択し、スマートフォンを再起動してください。</string>

@@ -29,6 +29,7 @@ class PackInstallReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         // An update made by itself that the system refused is said on the start page; one that went through ends that.
         val byItself = IconPackExport.Task.byItself.remove(pkg)
+        val blocked = moe.shiomi.hometint.app.Launchers.autoBlocked(message)
         val done = goAsync()
         Thread({
             try {
@@ -41,7 +42,7 @@ class PackInstallReceiver : BroadcastReceiver() {
                 // (vivo's and ColorOS' launchers keep showing the version they read until the pack is chosen again, One UI's
                 // until its Theme Park theme is made again: the start page says so.)
                 if (status == PackageInstaller.STATUS_SUCCESS) Failures.solved(app, Failures.Job.PACK, pkg)
-                else if (byItself && status != PackageInstaller.STATUS_FAILURE_ABORTED) Failures.background(app, Failures.Job.PACK, pkg,
+                else if (byItself && (status != PackageInstaller.STATUS_FAILURE_ABORTED || blocked)) Failures.background(app, Failures.Job.PACK, pkg,
                     IconPackExport.records(app).firstOrNull { it.pkg == pkg }?.name ?: pkg, message.ifEmpty { "status $status" })
                 if (update && moe.shiomi.hometint.app.Launchers.keepsOldPack(app, pkg)) moe.shiomi.hometint.app.UiPrefs.setRepick(app, pkg)
                 if (!saved && status == PackageInstaller.STATUS_SUCCESS) {
@@ -51,10 +52,10 @@ class PackInstallReceiver : BroadcastReceiver() {
                 }
                 // A new pack the system didn't install has no row any more (its pending record is gone): the page says
                 // why in its place.
-                if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED &&
+                if (status != PackageInstaller.STATUS_SUCCESS && (status != PackageInstaller.STATUS_FAILURE_ABORTED || blocked) &&
                     IconPackExport.records(app).none { it.pkg == pkg }) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        IconPackExport.Task.failed = IconPackExport.Task.Failure(pkg, message.ifEmpty { "status $status" }, installer = true)
+                        IconPackExport.Task.failed = IconPackExport.Task.Failure(pkg, message.ifEmpty { "status $status" }, autoBlocker = blocked)
                     }
                 }
             } catch (t: Throwable) {
@@ -70,12 +71,13 @@ class PackInstallReceiver : BroadcastReceiver() {
                 IconPackExport.scheduleAuto()
             }
             // Cancelled by the user: nothing to report. (Refused by the system, as Xiaomi's refuses an install no one
-            // confirmed: said.)
+            // confirmed, or stopped by Samsung's Auto Blocker: said.)
             PackageInstaller.STATUS_FAILURE_ABORTED ->
-                if (message.contains("Permission denied")) states[pkg] = IconPackExport.State.Failed(message, false) else states.remove(pkg)
+                if (blocked || message.contains("Permission denied")) states[pkg] = IconPackExport.State.Failed(message, false, blocked)
+                else states.remove(pkg)
             else -> {
                 val conflict = status == PackageInstaller.STATUS_FAILURE_CONFLICT || message.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
-                states[pkg] = IconPackExport.State.Failed(message, conflict, !conflict && moe.shiomi.hometint.app.Launchers.samsungAutoBlocker(app))
+                states[pkg] = IconPackExport.State.Failed(message, conflict, !conflict && blocked)
             }
         }
     }
