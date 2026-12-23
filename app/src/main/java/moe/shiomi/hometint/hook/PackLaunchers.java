@@ -25,6 +25,7 @@ import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Keys;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -47,8 +48,8 @@ import java.util.function.Consumer;
 
 /**
  * Icon packs on launchers HomeTint draws no Monet icons on (Keys.PACK_LAUNCHERS), through the icons they ask the
- * framework for, and colour icons set in HomeTint in the pack's place. Both show icons as pictures: clocks are
- * drawn again each minute (PackClocks).
+ * framework for, and colour icons set in HomeTint, in the pack's place or without one. Both show icons as pictures:
+ * clocks are drawn again each minute (PackClocks).
  *
  * <ul>
  *   <li>One UI Home (reads no icon packs): the pack chosen in HomeTint's settings, with all of its format, where it
@@ -98,7 +99,10 @@ final class PackLaunchers {
             if (lookup == null) throw new IllegalStateException("framework has no LauncherActivityInfo.getIcon");
         }
         final boolean full = samsung();
-        if (!full) hookHit(x, cl);
+        if (!full) {
+            hookHit(x, cl);
+            hookDrawn(x, cl);
+        }
         x.hook(lookup).intercept(chain -> {
             Object r = chain.proceed();
             Object arg = full ? chain.getArg(0) : chain.getThisObject();
@@ -158,14 +162,62 @@ final class PackLaunchers {
         }
     }
 
+    /** What an app or activity name gets added that no theme of vivo's has a picture for. */
+    private static final String NOT_IN_THEME = ".hometint";
+    /** Flag of IconRedrawManger.createIconBitmap: not darkened in dark mode (IconRedrawUtil.isSkipDarkPreProcessEnabled). */
+    private static final int AS_BRIGHT = 0x10;
+
+    /**
+     * vivo's framework, without a pack: an app its theme has a picture for is drawn as that picture comes, whole; any
+     * other is cut to the icon shape and darkened in dark mode. One from here (a colour icon set in HomeTint) is cut to the shape
+     * as an app's outside the theme, but not darkened, or, when it keeps its own outline, drawn as a pack's would be.
+     */
+    private static void hookDrawn(XposedInterface x, ClassLoader cl) {
+        Class<?> manager = Ref.find("com.vivo.content.IconRedrawManger", cl);
+        Class<?> tools = Ref.find("com.vivo.content.IconRedrawUtil", cl);
+        Method draw = Ref.declared(manager, "createIconBitmap", Context.class, Drawable.class, String.class, String.class, boolean.class, int.class);
+        Method chosen = Ref.method(manager, "loadCustomIcon", Context.class, String.class, String.class);
+        Method toBitmap = Ref.method(tools, "drawableToBitmap", Drawable.class, boolean.class, int.class);
+        Method margin = Ref.method(tools, "scaleForegroundWithMargin", Bitmap.class, int.class);
+        Field util = manager == null ? null : Ref.field(manager, "mIconRedrawUtil");
+        Field size = manager == null ? null : Ref.field(manager, "mIconSize");
+        if (draw == null || chosen == null || toBitmap == null || margin == null || util == null || size == null) {
+            ModuleMain.log("colour icons take vivo's icon shape without a pack: no " + (draw == null ? "icon drawing" : "picture drawing"));
+            return;
+        }
+        x.hook(draw).intercept(chain -> {
+            Object d = chain.getArg(1);
+            Object pkg = chain.getArg(2);
+            Object cls = chain.getArg(3);
+            if (!(d instanceof Drawable) || !(pkg instanceof String) || !(cls instanceof String)
+                    || !supplied.contains(new ComponentName((String) pkg, (String) cls).flattenToString())) return chain.proceed();
+            Object self = chain.getThisObject();
+            try {
+                // (An icon picked for this app in the phone's own settings stays in front.)
+                Context ctx = context();
+                if (ctx == null || PackLayer.active(ctx) != null || chosen.invoke(self, chain.getArg(0), pkg, cls) != null) return chain.proceed();
+                if (!(d instanceof AdaptiveIconDrawable)) {
+                    Object u = util.get(self);
+                    int side = size.getInt(self);
+                    Object picture = side <= 0 ? null : toBitmap.invoke(u, d, true, side);
+                    Object drawn = picture == null ? null : margin.invoke(u, picture, side);
+                    if (drawn != null) return drawn;
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                ModuleMain.log("icon of " + pkg + " drawn as vivo draws an app's: " + e);
+                return chain.proceed();
+            }
+            return chain.proceed(new Object[]{chain.getArg(0), d, pkg + NOT_IN_THEME, cls + NOT_IN_THEME, chain.getArg(4),
+                    (Integer) chain.getArg(5) | AS_BRIGHT});
+        });
+    }
+
     /** The pack's icon for [lai] in place of the launcher's [own] ([full]: everything, else what the framework leaves out). */
     private static Drawable icon(LauncherActivityInfo lai, Drawable own, boolean full) {
         Context ctx = context();
         if (ctx == null) return null;
         // (Dark mode is known from the first icon on.)
         LiveConfig.ensureWatched();
-        PackSource p = PackLayer.active(ctx);
-        if (p == null) return null;
         ComponentName cn = lai.getComponentName();
         // A colour icon set in HomeTint shows in the pack's place; the system's own icon ("-") leaves the app's alone.
         LiveConfig.ColorIcon color = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
@@ -175,6 +227,8 @@ final class PackLaunchers {
         if (picture != null) return badged(ctx, shown(ctx, picture, color.shaped, full), lai.getUser(), full);
         // (One whose file can't be read: the pack's.)
         if (color == null && LiveConfig.colorSet(cn.getPackageName(), cn.getClassName())) return null;
+        PackSource p = PackLayer.active(ctx);
+        if (p == null) return null;
         // (A work profile's icon comes with its badge: without it on the pack's plate, which gets one of its own.)
         Drawable plain = full && !Process.myUserHandle().equals(lai.getUser()) ? lai.getIcon(0) : null;
         Drawable d = full ? PackLayer.full(ctx, p, cn, plain != null ? plain : own) : PackLayer.rest(ctx, p, cn, own);
@@ -183,9 +237,10 @@ final class PackLaunchers {
 
     /** Whether [cn] shows a clock from here, drawn again each minute: a library's colour clock, else the pack's. */
     private static boolean isClock(PackSource p, ComponentName cn) {
-        if (p == null || PackLayer.clocks != PackLayer.Clocks.PICTURE) return false;
+        if (PackLayer.clocks != PackLayer.Clocks.PICTURE) return false;
         String pkg = cn.getPackageName();
         if (LibraryLive.hasColorClock(cn) && LiveConfig.colorFor(pkg, cn.getClassName()) != null) return true;
+        if (p == null) return false;
         String item = p.itemFor(cn);
         Context ctx = context();
         return item != null && p.clocks.containsKey(item)
@@ -228,7 +283,7 @@ final class PackLaunchers {
         try {
             LauncherApps apps = ctx == null ? null : ctx.getSystemService(LauncherApps.class);
             PackSource p = PackLayer.active(ctx);
-            if (apps == null || p == null) return;
+            if (apps == null) return;
             for (UserHandle user : apps.getProfiles()) noteClocks(p, apps.getActivityList(null, user));
         } catch (Throwable t) {
             ModuleMain.log("pack clocks not looked up at start: " + t);
@@ -399,18 +454,19 @@ final class PackLaunchers {
 
     /**
      * The icon state (LiveConfig.forPackage) of each app with an icon of its own from here: a colour icon in the pack's
-     * place, what the launcher leaves out of the pack (PackLayer.gives). One UI, where the whole pack comes from here: "" for all the others.
-     * Empty without a pack.
+     * place, what the launcher leaves out of the pack (PackLayer.gives). One UI, where the whole pack comes from here: ""
+     * for all the others.
      */
     private static Map<String, String> states(Context ctx, PackSource p, Map<UserHandle, List<LauncherActivityInfo>> all) {
         Map<String, String> now = new HashMap<>();
-        if (p == null) return now;
-        if (samsung()) now.put("", LiveConfig.forPackage(""));
+        if (p != null && samsung()) now.put("", LiveConfig.forPackage(""));
         for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) {
             ComponentName cn = lai.getComponentName();
             String pkg = cn.getPackageName();
             if (!now.containsKey(pkg) && (LiveConfig.colorSet(pkg, cn.getClassName())
-                    || (samsung() ? p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null : PackLayer.gives(ctx, p, pkg)))) now.put(pkg, LiveConfig.forPackage(pkg));
+                    || p != null && (samsung() ? p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null : PackLayer.gives(ctx, p, pkg)))) {
+                now.put(pkg, LiveConfig.forPackage(pkg));
+            }
         }
         return now;
     }

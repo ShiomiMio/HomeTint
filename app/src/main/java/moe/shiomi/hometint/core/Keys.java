@@ -22,8 +22,8 @@ public final class Keys {
     /** Samsung One UI Home: reads no icon packs. */
     public static final String SAMSUNG_LAUNCHER = "com.sec.android.app.launcher";
     /**
-     * Launchers the module hooks for icon packs alone (PackLaunchers; also in its static scope): One UI's gets the pack
-     * chosen in HomeTint's settings, vivo's what its framework leaves out of the pack it applies.
+     * Launchers the module hooks for icon packs and colour icons alone (PackLaunchers; also in its static scope): One UI's
+     * gets the pack chosen in HomeTint's settings, vivo's what its framework leaves out of the pack it applies.
      */
     public static final java.util.List<String> PACK_LAUNCHERS = java.util.List.of(SAMSUNG_LAUNCHER, VIVO_LAUNCHER);
 

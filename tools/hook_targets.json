@@ -947,6 +947,11 @@
       "what": "com.vivo.content.iconsplit.ThirdPartyIconPackHelper.isIconHit(String, String) (PackLaunchers.hookHit: icons added to the pack not on its back plate)"
     },
     {
+      "id": "IconRedrawManger.createIconBitmap", "launchers": ["vivo"], "framework": true, "kind": "hook", "source": "PackLaunchers.hookDrawn",
+      "names": ["com.vivo.content.IconRedrawManger", "createIconBitmap", "loadCustomIcon", "mIconRedrawUtil", "mIconSize", "com.vivo.content.IconRedrawUtil", "drawableToBitmap", "scaleForegroundWithMargin"],
+      "what": "com.vivo.content.IconRedrawManger.createIconBitmap(Context, Drawable, String, String, boolean, int), loadCustomIcon(Context, String, String), mIconRedrawUtil, mIconSize, IconRedrawUtil.drawableToBitmap(Drawable, boolean, int) and scaleForegroundWithMargin(Bitmap, int) (PackLaunchers.hookDrawn: colour icons without a pack)"
+    },
+    {
       "id": "AdaptiveIconDrawable.getMonochrome", "launchers": ["pixel"], "framework": true, "kind": "hook",
       "what": "AdaptiveIconDrawable.getMonochrome() (Launcher3Hooks, API 33+)"
     },

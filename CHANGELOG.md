@@ -14,6 +14,9 @@
 - vivo's launcher: changed colour icons, today's calendars and role icons now show on the home screen, in the dock and
   in the app list; before, nothing was drawn again. Icons HomeTint adds to a pack are no longer put on the pack's back
   plate. Not yet tested on a vivo phone.
+- One UI Home and vivo's launcher (LSPosed edition): colour icons from icon libraries show without an icon pack chosen too,
+  with their clocks, calendars and dark pictures; before, they needed one. On vivo's launcher, an icon you chose for an
+  app in the system's own settings stays.
 - One UI Home and vivo's launcher: colour icons from libraries that are cut to the icon shape take the system's shape.
 - ColorOS / OxygenOS: the launcher no longer draws every icon again at each start, and an app whose colour icon is set
   to System icon keeps the launcher's own live clock or calendar. Not yet tested on a ColorOS phone.
