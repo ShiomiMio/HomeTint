@@ -38,7 +38,7 @@
 | `<套件名稱>/icon.png` | 該應用程式的彩色圖示 |
 | `<套件名稱>/<完整 Activity 類別名稱>_monochrome.png` | 該應用程式某一個入口的 Monet 圖示 |
 | `<套件名稱>/<完整 Activity 類別名稱>_icon.png` | 該應用程式某一個入口的彩色圖示 |
-| `com.android.contacts/dialer_monochrome.png` | 手機撥號畫面的 Monet 圖示，即 `com.android.contacts` 中 Activity 類別名稱含 `Dialtacts` 的入口（各手機的類別名稱不同）；手機上沒有這個入口時，是不對應任何應用程式的 Monet 圖示。只有 Monet 圖示這一種，沒有彩色的寫法 |
+| `com.android.contacts/dialer_monochrome.png` | 手機撥號畫面的 Monet 圖示，即 `com.android.contacts` 中 Activity 類別名稱含 `Dialtacts` 或 `Dialer` 的入口（各手機的類別名稱不同）；手機上沒有這個入口時，是不對應任何應用程式的 Monet 圖示。只有 Monet 圖示這一種，沒有彩色的寫法 |
 | `<套件名稱>/.icon_<日>.png` | 該應用程式在每月某一天的彩色圖示，1 到 31 日（日曆，見第 2.4 節） |
 | `<套件名稱>/.<完整 Activity 類別名稱>_icon_<日>.png` | 同上，用於該應用程式的某一個入口 |
 | `<套件名稱>/.monochrome_<日>.png`、`<套件名稱>/.<完整 Activity 類別名稱>_monochrome_<日>.png` | 同上，Monet 圖示（見第 2.4 節） |

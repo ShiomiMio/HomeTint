@@ -39,7 +39,7 @@ MyLibrary.zip
 | `<package>/icon.png` | The app's colour icon |
 | `<package>/<full activity class name>_monochrome.png` | The Monet icon of one entry point of the app |
 | `<package>/<full activity class name>_icon.png` | The colour icon of one entry point of the app |
-| `com.android.contacts/dialer_monochrome.png` | The Monet icon of the phone's dialer, the entry point of `com.android.contacts` whose activity class name contains `Dialtacts` (its name differs between phones); on a phone without one, a Monet icon not tied to any app. Monet only: there is no colour form |
+| `com.android.contacts/dialer_monochrome.png` | The Monet icon of the phone's dialer, the entry point of `com.android.contacts` whose activity class name contains `Dialtacts` or `Dialer` (its name differs between phones); on a phone without one, a Monet icon not tied to any app. Monet only: there is no colour form |
 | `<package>/.icon_<day>.png` | The app's colour icon for one day of the month, 1 to 31 (calendars, section 2.4) |
 | `<package>/.<full activity class name>_icon_<day>.png` | The same for one entry point of the app |
 | `<package>/.monochrome_<day>.png`, `<package>/.<full activity class name>_monochrome_<day>.png` | The same as Monet icons (section 2.4) |

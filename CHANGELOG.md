@@ -20,6 +20,8 @@
   than the system's came out smaller, on a white plate).
 - HyperOS: the Monet icon of Xiaomi's Calendar shows today's date and weekday (it kept the fixed day of the app's own
   picture).
+- HyperOS, ColorOS / OxygenOS, HarmonyOS and MagicOS: Phone, an entry point of the Contacts app there, shows a library's
+  Phone icon (it showed the Contacts one, unless the library named that very entry point).
 - HyperOS themes: clocks, calendars and weather icons read from a theme keep the size they have on HyperOS (they came
   out smaller, in an empty border).
 - Icon packs: their dark pictures (`-night` resources) are kept again when a pack is made a library or converted.

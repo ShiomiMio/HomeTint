@@ -38,7 +38,7 @@
 | `<包名>/icon.png` | 该应用的彩色图标 |
 | `<包名>/<完整 Activity 类名>_monochrome.png` | 该应用某一个入口的莫奈图标 |
 | `<包名>/<完整 Activity 类名>_icon.png` | 该应用某一个入口的彩色图标 |
-| `com.android.contacts/dialer_monochrome.png` | 手机拨号界面的莫奈图标，即 `com.android.contacts` 中 Activity 类名含 `Dialtacts` 的入口（各手机的类名不同）；手机上没有这个入口时，是不对应任何应用的莫奈图标。只有莫奈图标这一种，没有彩色的写法 |
+| `com.android.contacts/dialer_monochrome.png` | 手机拨号界面的莫奈图标，即 `com.android.contacts` 中 Activity 类名含 `Dialtacts` 或 `Dialer` 的入口（各手机的类名不同）；手机上没有这个入口时，是不对应任何应用的莫奈图标。只有莫奈图标这一种，没有彩色的写法 |
 | `<包名>/.icon_<日>.png` | 该应用在每月某一天的彩色图标，1 到 31 日（日历，见第 2.4 节） |
 | `<包名>/.<完整 Activity 类名>_icon_<日>.png` | 同上，用于该应用的某一个入口 |
 | `<包名>/.monochrome_<日>.png`、`<包名>/.<完整 Activity 类名>_monochrome_<日>.png` | 同上，莫奈图标（见第 2.4 节） |
