@@ -366,7 +366,7 @@
     <string name="same_kind">Mismos iconos para apps del sistema del mismo tipo</string>
     <string name="same_kind_summary">Si una biblioteca de iconos no tiene icono para Contactos, Cámara, Reloj u otra app del sistema de este teléfono, usa su icono para la app del mismo tipo de otros teléfonos.</string>
     <string name="fill_shape">Rellenar la forma del icono</string>
-    <string name="fill_shape_summary">Los iconos a color con fondo propio rellenan la forma; los demás se muestran más grandes</string>
+    <string name="fill_shape_summary">Los iconos a color con fondo propio rellenan la forma; los demás van sobre un fondo blanco</string>
     <string name="launcher_pack">Paquete de iconos del launcher</string>
     <string name="launcher_pack_none">Ninguno</string>
     <string name="pack_shape">Forma de los iconos</string>

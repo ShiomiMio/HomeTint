@@ -58,7 +58,11 @@ public final class Keys {
     public static final String GEN_MODE = "gen_mode";
     /** "home": Monet icons on the home screen only; "system": where the system's themed-icon switch puts them. */
     public static final String SCOPE = "themed_scope";
-    /** Colour icons: lines "target=file:shape" ("keep" or "system"); the files are remote files named "c" + hex. */
+    /**
+     * Colour icons: lines "target=file:shape" ("keep" or "system"), then ":dark", the picture for dark mode (none:
+     * empty), and for launchers that move an icon's layers ":foreground:background"; the files are remote files named
+     * "c" + hex.
+     */
     public static final String COLORS = "colors";
     /**
      * Libraries' live icons for the apps whose icon is a library's, one per line: "target=K|hour,minute,second|role:file;…"

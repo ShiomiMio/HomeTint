@@ -270,15 +270,20 @@ final class LibraryLive {
             int px = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
             Face face = null;
             boolean asIs = false;
+            // (In its own outline, as the library's other icons kept as made.)
+            boolean whole = false;
             if (color != null) {
                 face = colorFace(ctx, color, px);
                 asIs = face != null;
+                whole = asIs && keptAsMade(pkg, act) && !LiveConfig.fillShape();
+                if (whole) faceToBack(face);
             }
             if (face == null) {
                 if (mono == null) return null;
                 Drawable shown = Launcher3Hooks.decorate(ctx, ai, Launcher3Hooks.withPack(ctx, ai, d));
                 asIs = PackLayer.drawnAsIs(shown);
                 face = faceOf(shown, mono);
+                whole = asIs && Launcher3Hooks.flat(shown) != null || PackLayer.ownOutline(shown);
             }
             if (face == null) return null;
             Drawable glyph = mono != null ? monoLayers(ctx, mono, face, r.scale) : null;
@@ -288,8 +293,9 @@ final class LibraryLive {
             if (glyph == null) {
                 glyph = r.glyph != null ? r.glyph : d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
             }
-            Drawable live = make(pkg, face, glyph, color != null && asIs);
+            Drawable live = make(pkg, face, glyph, color != null && asIs && !whole);
             if (live != null && asIs) PackLayer.drawAsIs(live);
+            if (live != null && whole) PackLayer.keepOutline(live);
             return live;
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);
@@ -336,7 +342,9 @@ final class LibraryLive {
         Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
         if (face == null) return null;
         faceToBack(face);
-        Drawable live = make(pkg, face, null, true);
+        boolean whole = keptAsMade(pkg, lai.getComponentName().getClassName());
+        Drawable live = make(pkg, face, null, !whole);
+        if (live != null && whole) PackLayer.keepOutline(live);
         Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
         if (entry == null) return null;
         // (The plate the Monet icons are on has both their size and their shape.)
@@ -386,8 +394,11 @@ final class LibraryLive {
         return f;
     }
 
-    /** [f] with the layers under its hands in its background: ColorOS's clock cuts only that to a shape of ours (PackLayer.fit). */
-    private static void faceToBack(Face f) {
+    /**
+     * [f] with the layers under its hands in its background: ColorOS's clock cuts only that to a shape of ours
+     * (PackLayer.fit), and one with an outline of its own is drawn from it (PackLayer.ownOutline).
+     */
+    static void faceToBack(Face f) {
         int first = f.layers.size();
         for (int hand : new int[]{f.hour, f.minute, f.second}) if (hand >= 0) first = Math.min(first, hand);
         if (first == 0 || first == f.layers.size()) return;
@@ -398,6 +409,12 @@ final class LibraryLive {
         if (f.hour >= 0) f.hour -= first;
         if (f.minute >= 0) f.minute -= first;
         if (f.second >= 0) f.second -= first;
+    }
+
+    /** Whether the colour icon of activity [act] of [pkg] is drawn as its author made it, not cut to the system's shape. */
+    private static boolean keptAsMade(String pkg, String act) {
+        LiveConfig.ColorIcon icon = LiveConfig.colorFor(pkg, act);
+        return icon != null && !icon.shaped;
     }
 
     static boolean hasColorClock(ComponentName cn) {
@@ -411,7 +428,7 @@ final class LibraryLive {
         if (color == null) return null;
         try {
             Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
-            return face == null ? null : make(pkg, face, null, true);
+            return face == null ? null : make(pkg, face, null, !keptAsMade(pkg, cn.getClassName()));
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);
             return null;
@@ -464,7 +481,11 @@ final class LibraryLive {
             f = new Face();
             f.defaultHour = mono.hour;
             f.defaultMinute = mono.minute;
-            if (shown instanceof AdaptiveIconDrawable) {
+            Drawable flat = PackLayer.drawnAsIs(shown) ? Launcher3Hooks.flat(shown) : null;
+            if (flat != null) {
+                f.back = new InsetDrawable(flat, OUTSIDE);
+                f.layers.add(new ColorDrawable(0));
+            } else if (shown instanceof AdaptiveIconDrawable) {
                 f.back = ((AdaptiveIconDrawable) shown).getBackground();
                 Drawable fg = ((AdaptiveIconDrawable) shown).getForeground();
                 f.layers.add(fg != null ? fg : new ColorDrawable(0));

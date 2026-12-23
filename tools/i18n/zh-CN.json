@@ -384,7 +384,7 @@
   "same_kind": "同类系统应用使用相同图标",
   "same_kind_summary": "图标库没有本机联系人、相机、时钟等系统应用的图标时，使用它为其他手机上同类应用提供的图标。",
   "fill_shape": "填满图标形状",
-  "fill_shape_summary": "自带底色的彩色图标填满形状，其他的显示得更大",
+  "fill_shape_summary": "自带底色的彩色图标填满形状，其他的放在白色底板上",
   "launcher_pack": "桌面图标包",
   "launcher_pack_none": "不使用",
   "pack_shape": "图标形状",

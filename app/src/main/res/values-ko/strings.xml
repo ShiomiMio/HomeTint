@@ -366,7 +366,7 @@
     <string name="same_kind">같은 종류의 시스템 앱에 같은 아이콘 사용</string>
     <string name="same_kind_summary">아이콘 라이브러리에 이 기기의 연락처, 카메라, 시계 등 시스템 앱 아이콘이 없으면 다른 기기의 같은 종류 앱용 아이콘을 사용합니다.</string>
     <string name="fill_shape">아이콘 모양 채우기</string>
-    <string name="fill_shape_summary">자체 배경이 있는 컬러 아이콘은 모양을 채우고, 나머지는 더 크게 표시됩니다</string>
+    <string name="fill_shape_summary">자체 배경이 있는 컬러 아이콘은 모양을 채우고, 나머지는 흰색 배경 위에 표시됩니다</string>
     <string name="launcher_pack">런처 아이콘 팩</string>
     <string name="launcher_pack_none">사용 안 함</string>
     <string name="pack_shape">아이콘 모양</string>

@@ -6,7 +6,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Rect;
 import java.util.concurrent.atomic.AtomicLong;
 import moe.shiomi.hometint.core.IconRender;
@@ -137,13 +136,5 @@ final class ColorLayer {
      */
     static Rect contentOf(Bitmap b) {
         return IconRender.opaqueSquare(b);
-    }
-
-    /** What is painted in [b] on its own, see-through where its square ([contentOf]: [c]) reaches past the edges. */
-    static Bitmap painted(Bitmap b, Rect c) {
-        Bitmap own = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
-        Bitmap out = Bitmap.createBitmap(c.width(), c.height(), Bitmap.Config.ARGB_8888);
-        new Canvas(out).drawBitmap(own, -c.left, -c.top, null);
-        return out;
     }
 }

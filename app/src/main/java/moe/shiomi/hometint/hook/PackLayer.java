@@ -359,6 +359,11 @@ final class PackLayer {
     /** Live clocks with an outline of their own, not the launcher's icon shape (composedClock). */
     private static final Set<Drawable> outlined = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
+    /** Live clock [clock] (its face in its background, LibraryLive.faceToBack) is drawn in its own outline. */
+    static void keepOutline(Drawable clock) {
+        outlined.add(clock);
+    }
+
     static boolean ownOutline(Drawable clock) {
         return outlined.contains(clock);
     }
@@ -506,7 +511,7 @@ final class PackLayer {
     /**
      * ColorOS: live clock entry [live] of [d] (launcherBitmap) as large as the icons around it: the launcher's icon
      * factory keeps an edge free around an adaptive icon, which ColorOS's own icons don't have. Its face goes to [box],
-     * cut to [shape] (an alpha picture of the icon's size) when given.
+     * cut to [shape] (an alpha picture of the icon's size) when given; one with an outline of its own isn't cut.
      */
     static void fit(Object live, AdaptiveIconDrawable d, Rect box, Bitmap shape) {
         Bitmap icon = (Bitmap) Ref.get(live, "icon");
@@ -526,7 +531,9 @@ final class PackLayer {
         larger.translate(-1, -1);
         b.getBackground().draw(larger);
         b.setBounds(0, 0, box.width(), box.height());
-        if (shape == null) {
+        if (ownOutline(d)) {
+            c.drawBitmap(fill, box.left, box.top, null);
+        } else if (shape == null) {
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setShader(new BitmapShader(fill, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
             c.translate(box.left, box.top);
@@ -634,7 +641,31 @@ final class PackLayer {
     private static Drawable clock(PackSource p, String name, PackSource.Clock k, int density) {
         int id = p.id(name);
         if (id == 0) return null;
+        // (A picture of its own, as the pack's others: no part of an adaptive icon, which is cut to the shape.)
+        if (clocks == Clocks.LIVE && p.drawable(id, density) instanceof LayerDrawable flat) {
+            Drawable own = ownClock(name, flat, k);
+            if (own != null) return own;
+        }
         return liveClock(name, id, res -> adaptiveClock(p.drawable(res, density), k), k);
+    }
+
+    /** Clock [src], a layer list drawn to the icon's edges, as Launcher3's live clock in its own outline; null when it can't be one. */
+    private static Drawable ownClock(String name, LayerDrawable src, PackSource.Clock k) {
+        LibraryLive.Face f = new LibraryLive.Face();
+        for (int i = 0; i < src.getNumberOfLayers(); i++) {
+            Drawable l = src.getDrawable(i);
+            f.layers.add(l == null ? new ColorDrawable(0) : new InsetDrawable(l, Launcher3Hooks.OUTSIDE));
+        }
+        f.hour = k.hourLayer;
+        f.minute = k.minuteLayer;
+        f.second = k.secondLayer;
+        f.defaultHour = k.hour;
+        f.defaultMinute = k.minute;
+        f.defaultSecond = k.second;
+        LibraryLive.faceToBack(f);
+        Drawable clock = LibraryLive.make(name, f, null, false);
+        if (clock != null) keepOutline(clock);
+        return clock;
     }
 
     /**
@@ -830,7 +861,8 @@ final class PackLayer {
             LayerDrawable big = stacked(layers);
             Drawable b = back == null ? null : new InsetDrawable(back, grow);
             if (corners) {
-                Drawable edge = new ColorDrawable(IconRender.edgeColor(face, new android.graphics.Rect(left, top, right + 1, bottom + 1)));
+                int color = IconRender.edgeColor(face, new android.graphics.Rect(left, top, right + 1, bottom + 1));
+                Drawable edge = new InsetDrawable(new BitmapDrawable(null, IconRender.behind(face, color)), grow);
                 b = b == null ? edge : stacked(edge, b);
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && a.getMonochrome() != null) {

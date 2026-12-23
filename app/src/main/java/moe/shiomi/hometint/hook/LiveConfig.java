@@ -242,19 +242,38 @@ final class LiveConfig {
     }
 
     /**
-     * A colour icon for one target: its remote file, its picture for dark mode (null: none) and whether it is cut to the
-     * system's shape.
+     * A colour icon for one target: its remote file, its picture for dark mode (null: none), whether it is cut to the
+     * system's shape, and its adaptive icon's two layers (null: none).
      */
     static final class ColorIcon {
         // (Package-private, not private: no synthetic accessors. Draw with bitmap(), which picks by mode.)
         final String file;
         final String dark;
         final boolean shaped;
+        final String foreground;
+        final String background;
 
-        ColorIcon(String file, String dark, boolean shaped) {
+        ColorIcon(String file, String dark, boolean shaped, String foreground, String background) {
             this.file = file;
             this.dark = dark;
             this.shaped = shaped;
+            this.foreground = foreground;
+            this.background = background;
+        }
+
+        ColorIcon(String file, String dark, boolean shaped) {
+            this(file, dark, shaped, null, null);
+        }
+
+        /**
+         * The foreground and background (108 dp layers) to draw instead of the picture, for an icon [size] px a side; null
+         * when it has none, they can't be read, or it shows its picture for dark mode, which has no layers.
+         */
+        Bitmap[] layers(int size) {
+            if (foreground == null || background == null || dark != null && night && colorFile(dark, size) != null) return null;
+            int side = size * 3 / 2;
+            Bitmap front = colorFile(foreground, side), back = colorFile(background, side);
+            return front == null || back == null ? null : new Bitmap[]{front, back};
         }
 
         /**
@@ -283,9 +302,9 @@ final class LiveConfig {
         if (c == null) c = m.get(pkg);
         // (No file: the system's own icon, set for this entry point or package.)
         if (c == null || c.file == null) return null;
-        // (A library calendar: today's picture; the icon's own picture for dark mode stays, as days have none.)
+        // (A library calendar: today's picture, in dark mode too: the icon's own picture for it shows one fixed date.)
         String day = LibraryLive.colorDay(pkg, act);
-        return day == null ? c : new ColorIcon(day, c.dark, c.shaped);
+        return day == null ? c : new ColorIcon(day, null, c.shaped);
     }
 
     /**
@@ -391,7 +410,9 @@ final class LiveConfig {
             String[] v = value.split(":");
             if (v.length == 0 || v[0].isEmpty()) continue;
             String dark = v.length > 2 && !v[2].trim().isEmpty() ? v[2].trim() : null;
-            m.put(line.substring(0, eq).trim(), new ColorIcon(v[0].trim(), dark, v.length > 1 && "system".equals(v[1].trim())));
+            boolean layered = v.length > 4 && !v[3].trim().isEmpty() && !v[4].trim().isEmpty();
+            m.put(line.substring(0, eq).trim(), new ColorIcon(v[0].trim(), dark, v.length > 1 && "system".equals(v[1].trim()),
+                    layered ? v[3].trim() : null, layered ? v[4].trim() : null));
         }
         return m;
     }

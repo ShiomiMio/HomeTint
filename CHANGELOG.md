@@ -63,6 +63,15 @@
 - One UI Home and vivo's launcher: a pack is complete again after the module was off in LSPosed for a while; before, icons
   the launcher had drawn again meanwhile stayed without the pack.
 
+- Pixel Launcher and AOSP Launcher3 (LSPosed edition): colour icons kept in their original shape show whole, in their own
+  outline, on the home screen, while dragged and while an app opens or closes; before, they sat small on a white plate.
+  So does a library's clock. Colour icons cut to the icon shape use their own foreground and background where the
+  library has them, so the launcher can move the two apart.
+- LSPosed edition: a library's calendar shows today's date in dark mode too; before, its picture for dark mode showed
+  one fixed date.
+- Colour icons cut to a shape squarer than their own: a background with a colour gradient goes on into the corners; before,
+  the corners had one colour and could be told apart.
+
 ## 1.1.0-beta.3 (2026-12-22)
 
 - HyperOS (LSPosed edition, root; experimental): Settings › Use colour icons in system screens writes HomeTint's icons (Monet icons,

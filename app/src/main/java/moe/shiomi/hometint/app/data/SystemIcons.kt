@@ -176,7 +176,7 @@ object SystemIcons {
             val d = File(dir, s.file).apply { mkdirs() }
             val fg = square(b)
             File(d, "fg.png").writeBytes(Store.png(fg))
-            File(d, "bg.png").writeBytes(Store.png(plate(IconRender.edgeColor(fg))))
+            File(d, "bg.png").writeBytes(Store.png(IconRender.behind(fg, IconRender.edgeColor(fg))))
             Store.color(s.dark)?.let { File(d, NIGHT).writeBytes(Store.png(square(it))); nights += s.file }
             sources[s.file] = d
         }
@@ -408,6 +408,4 @@ object SystemIcons {
         Canvas(out).drawBitmap(src, content, Rect(0, 0, side, side), Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }
-
-    private fun plate(color: Int): Bitmap = createBitmap(64, 64).apply { eraseColor(color) }
 }

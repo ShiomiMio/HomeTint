@@ -366,7 +366,7 @@
     <string name="same_kind">Mêmes icônes pour les applis système du même type</string>
     <string name="same_kind_summary">Si une bibliothèque d’icônes n’a pas d’icône pour les Contacts, l’Appareil photo, l’Horloge ou une autre appli système de cet appareil, elle utilise son icône pour l’appli du même type d’autres appareils.</string>
     <string name="fill_shape">Remplir la forme d’icône</string>
-    <string name="fill_shape_summary">Les icônes en couleur avec leur propre fond remplissent la forme ; les autres s’affichent plus grandes</string>
+    <string name="fill_shape_summary">Les icônes en couleur avec leur propre fond remplissent la forme ; les autres sont placées sur un fond blanc</string>
     <string name="launcher_pack">Pack d’icônes du lanceur</string>
     <string name="launcher_pack_none">Aucun</string>
     <string name="pack_shape">Forme des icônes</string>

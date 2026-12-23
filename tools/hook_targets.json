@@ -753,12 +753,40 @@
       "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "mGenerationMode"}]
     },
     {
-      "id": "BaseIconFactory.wrapToAdaptiveIcon", "launchers": ["pixel"], "kind": "hook", "pick": "each", "source": "Launcher3Hooks.hookWrapped",
-      "note": "Android 15 and 16: the launcher's own wrapping (opening an app, dragging its icon); every one with a Drawable first is hooked",
+      "id": "BaseIconFactory.wrapToAdaptiveIcon", "launchers": ["pixel"], "kind": "hook", "pick": "each", "source": "Launcher3Hooks.hookOwnWrap",
+      "note": "the launcher's own wrapping (opening an app, dragging its icon); every one with a Drawable first is hooked",
       "candidates": [
         {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "wrapToAdaptiveIcon", "params": ["android.graphics.drawable.Drawable"]},
-        {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "wrapToAdaptiveIcon", "params": ["android.graphics.drawable.Drawable", "android.graphics.RectF"]}
+        {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "wrapToAdaptiveIcon", "params": ["android.graphics.drawable.Drawable", "android.graphics.RectF"]},
+        {"class": "com.android.launcher3.icons.BaseIconFactory", "name": "wrapToAdaptiveIcon", "params": ["android.graphics.drawable.Drawable", "com.android.launcher3.icons.BaseIconFactory$IconOptions"]}
       ]
+    },
+    {
+      "id": "IconLoader.getFullDrawable", "launchers": ["pixel"], "kind": "hook", "source": "Launcher3Hooks.hookMoving",
+      "note": "Android 17: without it a picture drawn as made is cut to the icon shape while it is dragged and while its app opens",
+      "candidates": [{"class": "com.android.launcher3.graphics.IconLoader", "name": "getFullDrawable", "params": ["com.android.launcher3.model.data.ItemInfo", "int", "int", "boolean"]}]
+    },
+    {
+      "id": "IconLoader.Result.icon", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.hookMoving",
+      "candidates": [{"class": "com.android.launcher3.graphics.IconLoader$Result", "name": "icon"}]
+    },
+    {
+      "id": "BaseIconFactory.themeController", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.themed",
+      "note": "Android 16 and later; without it a picture drawn as made has no shadow of its own outline",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "themeController"}]
+    },
+    {
+      "id": "BitmapInfo.themedBitmap", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.themed",
+      "candidates": [{"class": "com.android.launcher3.icons.BitmapInfo", "name": "themedBitmap"}]
+    },
+    {
+      "id": "IconOptions.sourceHint", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.themed",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "sourceHint"}]
+    },
+    {
+      "id": "IconOptions.addShadows", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.proceedFlat",
+      "note": "Android 16 and later; before, mGenerationMode",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "addShadows"}]
     },
     {
       "id": "IconOptions.drawFullBleed", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookNoWrap",

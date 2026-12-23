@@ -113,7 +113,7 @@
 
 ### 2.7 自適應彩色圖示
 
-`<資料夾>/.<主檔名>_foreground.png` 和 `<資料夾>/.<主檔名>_background.png` 是彩色圖示 `<資料夾>/<主檔名>.png`（應用程式的圖示：`<主檔名>` 為 `icon` 或 `<完整 Activity 類別名稱>_icon`）或 `<資料夾>/.<主檔名>.png`（見第 2.6 節）的圖層。每個圖層都是完整的 108 dp 自適應圖示圖層，圖示顯示其中央 72 dp；可以只有其中一個。彩色圖示本身仍是平面圖片，所有讀取方都使用它。由圖示庫產生的圖示包會把圖示畫成由這兩個圖層組成的 `<adaptive-icon>`，由桌面套上圖示形狀；華為/榮耀主題中則是 `<名稱>/foreground.png` 和 `<名稱>/background.png`。
+`<資料夾>/.<主檔名>_foreground.png` 和 `<資料夾>/.<主檔名>_background.png` 是彩色圖示 `<資料夾>/<主檔名>.png`（應用程式的圖示：`<主檔名>` 為 `icon` 或 `<完整 Activity 類別名稱>_icon`）或 `<資料夾>/.<主檔名>.png`（見第 2.6 節）的圖層。每個圖層都是完整的 108 dp 自適應圖示圖層，圖示顯示其中央 72 dp；可以只有其中一個。彩色圖示本身仍是平面圖片，所有讀取方都使用它。由圖示庫產生的圖示包會把圖示畫成由這兩個圖層組成的 `<adaptive-icon>`，由桌面套上圖示形狀；模組在 Pixel Launcher 和 AOSP Launcher3 上繪製按形狀裁切的圖示時也是如此。華為/榮耀主題中則是 `<名稱>/foreground.png` 和 `<名稱>/background.png`。
 
 例如，`com.example/.icon_foreground.png` 和 `com.example/.icon_background.png` 是 `com.example/icon.png` 的圖層，`icons/.star_icon_foreground.png` 是 `icons/.star_icon.png` 的圖層（開頭只有一個點，不會有兩個）。圖層跟隨圖示：使用這個圖示的別名（見第 4.3 節）也會使用它們。
 
@@ -160,7 +160,7 @@
 
 `<資料夾>/.<主檔名>_dark.png` 是彩色圖示 `<資料夾>/<主檔名>.png`（應用程式的圖示：`<主檔名>` 為 `icon` 或 `<完整 Activity 類別名稱>_icon`）或 `<資料夾>/.<主檔名>.png`（見第 2.6 節）在深色模式下的圖片，命名方式與圖層相同（見第 2.7 節）。例如，`com.example/.icon_dark.png` 對應 `com.example/icon.png`，`icons/.star_icon_dark.png` 對應 `icons/.star_icon.png`。圖片要求與彩色圖示相同；旁邊沒有對應彩色圖示的不會使用。彩色圖示本身仍是所有讀取方都使用的圖片。
 
-使用模組時，HomeTint 在桌面處於深色模式時用它取代該圖示。由圖示庫產生的圖示包把它寫成該圖示 drawable 的 `-night` 資源，桌面在深色模式下會使用它。使用這個圖示的別名（見第 4.3 節）也會使用它。華為/榮耀主題沒有深色圖示。HomeTint 會保留圖示包的深色圖片（其 `-night` drawable，以及在深色模式下顏色會變化的 XML drawable）和HyperOS 主題的深色圖片（其 `nightmode/` 中的圖示）。Monet 圖示不需要深色版本：它們在兩種模式下都取桌布的顏色。
+使用模組時，HomeTint 在桌面處於深色模式時用它取代該圖示；帶每日圖片的日曆（見第 2.4 節）仍顯示當天的圖片。由圖示庫產生的圖示包把它寫成該圖示 drawable 的 `-night` 資源，桌面在深色模式下會使用它。使用這個圖示的別名（見第 4.3 節）也會使用它。華為/榮耀主題沒有深色圖示。HomeTint 會保留圖示包的深色圖片（其 `-night` drawable，以及在深色模式下顏色會變化的 XML drawable）和HyperOS 主題的深色圖片（其 `nightmode/` 中的圖示）。Monet 圖示不需要深色版本：它們在兩種模式下都取桌布的顏色。
 
 ## 3. 圖片要求
 

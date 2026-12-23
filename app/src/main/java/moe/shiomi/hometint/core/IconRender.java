@@ -164,7 +164,7 @@ public final class IconRender {
 
     /**
      * [src] cut to [shape] (the system's icon shape at the icon's size, as the Monet plates use): the image's opaque
-     * part fills the shape's box and is cut to it; see-through parts inside take the colour along its edge.
+     * part fills the shape's box and is cut to it; see-through parts take the colours along its edge (whole).
      */
     @NonNull
     public static Bitmap cutToShape(@NonNull Bitmap src, @NonNull Bitmap shape) {
@@ -182,8 +182,31 @@ public final class IconRender {
         android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
-        c.drawBitmap(src, content, area, q);
+        c.drawBitmap(whole(src, content), null, area, q);
         return out;
+    }
+
+    /** The part [r] of [b] (it may reach past its edges) on what goes behind it where it is clear ({@link EdgeFill}). */
+    @NonNull
+    public static Bitmap whole(@NonNull Bitmap b, @NonNull android.graphics.Rect r) {
+        Bitmap own = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
+        Bitmap out = Bitmap.createBitmap(r.width(), r.height(), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        c.drawBitmap(own, -r.left, -r.top, null);
+        Bitmap behind = behind(out, edgeColor(own, r));
+        c.drawBitmap(behind, 0, 0, null);
+        behind.recycle();
+        c.drawBitmap(own, -r.left, -r.top, null);
+        return out;
+    }
+
+    /** What goes behind [b] where it is clear, [average] where nothing else fits ({@link EdgeFill}): opaque, its size. */
+    @NonNull
+    public static Bitmap behind(@NonNull Bitmap b, int average) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        return Bitmap.createBitmap(EdgeFill.behind(px, w, h, average), w, h, Bitmap.Config.ARGB_8888);
     }
 
     /**

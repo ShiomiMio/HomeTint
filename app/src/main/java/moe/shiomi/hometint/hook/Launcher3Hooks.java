@@ -198,13 +198,16 @@ final class Launcher3Hooks {
             Object options = chain.getArg(1);
             Object d = chain.getArg(0);
             if (options == null || !(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
+            WholePicture whole = d instanceof WholePicture w ? w : null;
             Object was = Ref.get(options, wrap);
             // Android 16 and later draw icons full bleed (on black, cut to the shape where shown): not a pack picture.
             Object bleed = Ref.get(options, "drawFullBleed");
             Ref.set(options, wrap, false);
             Ref.set(options, "drawFullBleed", Boolean.FALSE);
             try {
-                Object info = chain.proceed();
+                // (The picture alone: with the shadow of its own outline, not of the icon shape's.)
+                Object info = whole == null ? chain.proceed() : chain.proceed(new Object[]{whole.picture, options});
+                if (whole != null) return themed(chain.getThisObject(), whole, info, options) ? info : proceedFlat(chain, whole, options);
                 if (d instanceof AdaptiveIconDrawable && d.getClass() != AdaptiveIconDrawable.class)
                     clearClockBack(info, (AdaptiveIconDrawable) d, Ref.getInt(chain.getThisObject(), "iconBitmapSize", 0));
                 return info;
@@ -213,36 +216,49 @@ final class Launcher3Hooks {
                 Ref.set(options, "drawFullBleed", bleed);
             }
         });
+        hookOwnWrap(x, factory);
+        hookMoving(x, cl);
     }
 
     /**
-     * Android 15 and 16's icon factory has no such switch: it puts every icon that isn't adaptive on the launcher's
-     * plate. It lets an adaptive one draw itself, though, so a pack picture goes in as one that draws it whole
-     * (WholePicture), without the shadow of the icon shape behind it.
+     * Android 16 and later: [whole]'s monochrome layer as the themed icon of [info], which the factory made of its
+     * picture alone. False where the launcher does that another way (proceedFlat then).
      */
-    private static void hookWrapped(XposedInterface x, Class<?> factory, Method badged) {
-        x.hook(badged).intercept(chain -> {
-            Object options = chain.getArg(1);
-            Object d = chain.getArg(0);
-            if (!(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
-            if (d instanceof AdaptiveIconDrawable) {
-                Object info = chain.proceed();
-                if (d.getClass() != AdaptiveIconDrawable.class) clearClockBack(info, (AdaptiveIconDrawable) d, 0);
-                return info;
-            }
-            Object[] args = {new WholePicture((Drawable) d), options};
-            int mode = options == null ? 0 : Ref.getInt(options, "mGenerationMode", 0);
-            // (2 and 4: a bitmap and a hardware one with a shadow; 0 and 3: without.)
-            int flat = mode == 2 ? 0 : mode == 4 ? 3 : mode;
-            if (flat == mode) return chain.proceed(args);
-            Ref.set(options, "mGenerationMode", flat);
+    private static boolean themed(Object factory, WholePicture whole, Object info, Object options) {
+        Object controller = Ref.get(factory, "themeController");
+        if (controller == null) return Ref.field(factory.getClass(), "themeController") != null;
+        for (Method m : Ref.methods(controller.getClass())) {
+            if (!m.getName().equals("createThemedBitmap") || m.getParameterCount() != 4) continue;
             try {
-                return chain.proceed(args);
-            } finally {
-                Ref.set(options, "mGenerationMode", mode);
+                m.setAccessible(true);
+                return Ref.set(info, "themedBitmap", m.invoke(controller, whole, info, factory, Ref.get(options, "sourceHint")));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                ModuleMain.log("themed icon of a picture drawn as made: " + e);
+                return false;
             }
-        });
-        // The same where the launcher wraps an icon on its own (opening an app, dragging its icon).
+        }
+        return false;
+    }
+
+    /** The icon the factory makes of [whole] as the adaptive icon it is, without the shadow of the icon shape behind it. */
+    private static Object proceedFlat(XposedInterface.Chain chain, WholePicture whole, Object options) throws Throwable {
+        Object[] args = {whole, options};
+        int mode = options == null ? 0 : Ref.getInt(options, "mGenerationMode", 0);
+        // (2 and 4: a bitmap and a hardware one with a shadow; 0 and 3: without.)
+        int flat = mode == 2 ? 0 : mode == 4 ? 3 : mode;
+        Object shadows = options == null ? null : Ref.get(options, "addShadows");
+        if (flat != mode) Ref.set(options, "mGenerationMode", flat);
+        if (shadows != null) Ref.set(options, "addShadows", false);
+        try {
+            return chain.proceed(args);
+        } finally {
+            if (flat != mode) Ref.set(options, "mGenerationMode", mode);
+            if (shadows != null) Ref.set(options, "addShadows", shadows);
+        }
+    }
+
+    /** The same where the launcher wraps an icon on its own (opening an app, dragging its icon). */
+    private static void hookOwnWrap(XposedInterface x, Class<?> factory) {
         for (Method m : Ref.methods(factory)) {
             Class<?>[] p = m.getParameterTypes();
             if (!m.getName().equals("wrapToAdaptiveIcon") || p.length == 0 || p[0] != Drawable.class
@@ -256,16 +272,65 @@ final class Launcher3Hooks {
     }
 
     /**
-     * A pack's flat picture as an adaptive icon: drawn whole, past the icon shape. Its layers (for a launcher that takes
-     * those apart) are nothing behind and the picture at the size the shape has.
+     * Android 17: an icon that moves (an app opening or closing, a drag) is taken apart into an adaptive icon's layers and
+     * cut to the icon shape. For one with an outline of its own the launcher gets none (IconLoader.getFullDrawable), and
+     * moves the icon as it shows it.
+     */
+    private static void hookMoving(XposedInterface x, ClassLoader cl) {
+        Class<?> loader = Ref.find("com.android.launcher3.graphics.IconLoader", cl);
+        if (loader == null) return;
+        for (Method m : Ref.methods(loader)) {
+            if (!m.getName().equals("getFullDrawable")) continue;
+            x.hook(m).intercept(chain -> {
+                Object result = chain.proceed();
+                Object icon = result == null ? null : Ref.get(result, "icon");
+                return icon instanceof WholePicture || icon instanceof Drawable d && PackLayer.ownOutline(d) ? null : result;
+            });
+        }
+    }
+
+    /**
+     * Android 15 and 16's icon factory has no such switch: it puts every icon that isn't adaptive on the launcher's
+     * plate. It lets an adaptive one draw itself, though, so a pack picture goes in as one that draws it whole
+     * (WholePicture), without the shadow of the icon shape behind it.
+     */
+    private static void hookWrapped(XposedInterface x, Class<?> factory, Method badged) {
+        x.hook(badged).intercept(chain -> {
+            Object options = chain.getArg(1);
+            Object d = chain.getArg(0);
+            if (!(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
+            if (d instanceof WholePicture whole) return proceedFlat(chain, whole, options);
+            if (d instanceof AdaptiveIconDrawable) {
+                Object info = chain.proceed();
+                if (d.getClass() != AdaptiveIconDrawable.class) clearClockBack(info, (AdaptiveIconDrawable) d, 0);
+                return info;
+            }
+            return proceedFlat(chain, new WholePicture((Drawable) d), options);
+        });
+        hookOwnWrap(x, factory);
+    }
+
+    /**
+     * A flat picture as an adaptive icon (a pack's, a colour icon kept as made), with its monochrome layer when it has
+     * one: drawn whole, past the icon shape. Its layers (for a launcher that takes those apart) are nothing behind and the
+     * picture at the size the shape has.
      */
     private static final class WholePicture extends AdaptiveIconDrawable {
-        private final Drawable picture;
+        final Drawable picture;
 
         WholePicture(Drawable picture) {
-            super(new ColorDrawable(Color.TRANSPARENT),
-                    new InsetDrawable(picture, getExtraInsetFraction() / (1 + 2 * getExtraInsetFraction())));
+            super(new ColorDrawable(Color.TRANSPARENT), layer(picture));
             this.picture = picture;
+        }
+
+        @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        WholePicture(Drawable picture, Drawable mono) {
+            super(new ColorDrawable(Color.TRANSPARENT), layer(picture), mono);
+            this.picture = picture;
+        }
+
+        private static Drawable layer(Drawable picture) {
+            return new InsetDrawable(picture, getExtraInsetFraction() / (1 + 2 * getExtraInsetFraction()));
         }
 
         @Override
@@ -283,6 +348,11 @@ final class Launcher3Hooks {
             picture.draw(canvas);
             picture.setBounds(was);
         }
+    }
+
+    /** The picture of [d], an icon drawn as made (PackLayer.drawnAsIs), where it is one flat picture; else null. */
+    static Drawable flat(Drawable d) {
+        return d instanceof WholePicture whole ? whole.picture : d instanceof AdaptiveIconDrawable ? null : d;
     }
 
     /**
@@ -513,10 +583,22 @@ final class Launcher3Hooks {
         Drawable own = d instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) d).getMonochrome() : null;
         Drawable mono = glyph != null ? glyph : own;
         if (colorBitmap != null) {
-            // Fill setting (kept as made): a picture on a plate of its own is placed as a cut one, its plate taking the
-            // launcher's shape; any other is scaled by its outline, its farthest point at 72 % of the shape's circle.
-            boolean plate = color.shaped || LiveConfig.fillShape() && IconRender.isPlate(colorBitmap);
-            if (!plate && LiveConfig.fillShape()) {
+            // Kept as made: the picture alone, in its own outline.
+            if (!color.shaped && !LiveConfig.fillShape()) {
+                Drawable whole = new WholePicture(new BitmapDrawable(ctx.getResources(), colorBitmap), mono);
+                PackLayer.drawAsIs(whole);
+                return whole;
+            }
+            // Its own layers where it has them: the launcher moves them apart.
+            Bitmap[] layers = color.layers(colorSize(ctx));
+            if (layers != null) {
+                android.content.res.Resources res = ctx.getResources();
+                return new AdaptiveIconDrawable(new BitmapDrawable(res, layers[1]), new BitmapDrawable(res, layers[0]), mono);
+            }
+            // Fill setting: a picture on a plate of its own is placed as a cut one, its plate taking the launcher's shape;
+            // any other is scaled by its outline, its farthest point at 72 % of the shape's circle, on a white plate.
+            boolean plate = color.shaped || IconRender.isPlate(colorBitmap);
+            if (!plate) {
                 float far = IconRender.farRadius(colorBitmap);
                 if (far > 0) {
                     // (In the 108 dp layer: the circle's radius is 36 dp, the picture's side W * 36 * 0.72 / far dp.)
@@ -527,11 +609,10 @@ final class Launcher3Hooks {
                 }
             }
             Rect c = plate ? ColorLayer.contentOf(colorBitmap) : null;
-            Bitmap art = c == null ? colorBitmap : ColorLayer.painted(colorBitmap, c);
+            Bitmap art = c == null ? colorBitmap : IconRender.whole(colorBitmap, c);
             BitmapDrawable fg = new BitmapDrawable(ctx.getResources(), art);
-            // Cut to the shape: the painted part fills the 72 dp viewport. Kept as made: the whole picture fits in the
-            // circle the shapes share. Either way on an opaque plate, so the launcher renders it full bleed in its own
-            // shape: white as launchers wrap legacy icons, or, cut, the colour along its edge (IconRender.cutToShape).
+            // Cut to the shape: the painted part fills the 72 dp viewport, over the colours along its edge
+            // (IconRender.cutToShape). (Nothing painted: the picture in the circle the shapes share, on white.)
             float inset = c != null ? BLEED : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
             int back = c != null ? IconRender.edgeColor(colorBitmap, c) : Color.WHITE;
             return new AdaptiveIconDrawable(new ColorDrawable(back), new InsetDrawable(fg, inset), mono);

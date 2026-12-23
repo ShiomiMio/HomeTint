@@ -366,7 +366,7 @@
     <string name="same_kind">Одинаковые значки для системных приложений одного типа</string>
     <string name="same_kind_summary">Если в библиотеке значков нет значка для «Контактов», «Камеры», «Часов» или другого системного приложения этого телефона, используется её значок для такого же приложения других телефонов.</string>
     <string name="fill_shape">Заполнять форму значка</string>
-    <string name="fill_shape_summary">Цветные значки со своим фоном заполняют форму, остальные показываются крупнее</string>
+    <string name="fill_shape_summary">Цветные значки со своим фоном заполняют форму, остальные показываются на белом фоне</string>
     <string name="launcher_pack">Набор значков для лаунчера</string>
     <string name="launcher_pack_none">Не использовать</string>
     <string name="pack_shape">Форма значков</string>

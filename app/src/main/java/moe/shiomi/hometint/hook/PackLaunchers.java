@@ -200,8 +200,8 @@ final class PackLaunchers {
             return new BitmapDrawable(ctx.getResources(), own != null ? own : picture);
         }
         Rect c = ColorLayer.contentOf(picture);
-        Bitmap art = ColorLayer.painted(picture, c);
-        // Over the colour along its edge, as the app shows it (IconRender.cutToShape): both launchers cut an adaptive
+        Bitmap art = IconRender.whole(picture, c);
+        // Over the colours along its edge, as the app shows it (IconRender.cutToShape): both launchers cut an adaptive
         // icon to their shape.
         return new AdaptiveIconDrawable(new ColorDrawable(IconRender.edgeColor(picture, c)),
                 new InsetDrawable(new BitmapDrawable(ctx.getResources(), art), Launcher3Hooks.BLEED));
