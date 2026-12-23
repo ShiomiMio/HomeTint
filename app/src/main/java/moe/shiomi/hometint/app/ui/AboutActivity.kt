@@ -141,10 +141,10 @@ class Component(val name: String, val holder: String, val modified: String? = nu
 
 /** Everything in the APK's runtime classpath plus the vendored and copied sources; versions follow app/build.gradle.kts. */
 val COMPONENTS = listOf(
-    Component("Jetpack Compose 1.12.1", "The Android Open Source Project"),
+    Component("Jetpack Compose 1.13.1", "The Android Open Source Project"),
     Component("Compose Material 3 1.5.0", "The Android Open Source Project"),
-    Component("AndroidX (Activity 1.13.0, Core 1.18.0, Lifecycle 2.10.0, Window 1.5.1 and their dependencies)", "The Android Open Source Project"),
-    Component("Kotlin standard library 2.4.10", "JetBrains s.r.o."),
+    Component("AndroidX (Activity 1.13.1, Core 1.20.0, Lifecycle 2.10.0, Window 1.5.1 and their dependencies)", "The Android Open Source Project"),
+    Component("Kotlin standard library 2.5.0", "JetBrains s.r.o."),
     Component("kotlinx.coroutines 1.9.0", "JetBrains s.r.o. and Kotlin Programming Language contributors"),
     Component("kotlinx.serialization 1.7.3", "JetBrains s.r.o. and Kotlin Programming Language contributors"),
     Component("Material Color Utilities (Java)", "Google LLC", "included as source with package names changed and Error Prone annotations removed"),
@@ -153,7 +153,7 @@ val COMPONENTS = listOf(
     Component("JSpecify 1.0.0", "The JSpecify Authors"),
     Component("JetBrains Java Annotations 23.0.0", "JetBrains s.r.o."),
     Component("Guava listenablefuture 1.0 (empty placeholder)", "The Guava Authors"),
-    Component("ZXing core 3.5.3", "ZXing authors"),
+    Component("ZXing core 3.6.0", "ZXing authors"),
 )
 
 /** The author's public contact (the privacy policy's), for word on translations. */

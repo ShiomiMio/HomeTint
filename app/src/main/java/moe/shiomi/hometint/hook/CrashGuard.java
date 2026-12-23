@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import moe.shiomi.hometint.BuildConfig;
-import moe.shiomi.hometint.core.Keys;
 
 /**
  * Stops the module from loading after the launcher crashed repeatedly with it, so a bad hook can never put the
