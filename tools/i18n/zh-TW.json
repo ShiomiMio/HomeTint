@@ -387,6 +387,7 @@
   "pack_shape_square": "方形",
   "pack_shape_cookie": "曲奇",
   "pack_shape_arch": "拱形",
+  "pack_shape_open": "開放",
   "pack_shape_summary": "僅對 OriginOS 有效",
   "system_icons_no_root": "需要 root 權限。請在 root 管理器中授權 HomeTint。",
   "system_icons_art_off": "請先在系統的圖示設定中開啟 ART+。",

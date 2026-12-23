@@ -387,6 +387,7 @@
   "pack_shape_square": "사각형",
   "pack_shape_cookie": "쿠키",
   "pack_shape_arch": "아치",
+  "pack_shape_open": "개방형",
   "pack_shape_summary": "OriginOS에서만 적용됩니다",
   "system_icons_no_root": "루트 권한이 필요합니다. 루트 관리자에서 HomeTint에 권한을 허용하세요.",
   "system_icons_art_off": "먼저 시스템 아이콘 설정에서 ART+를 켜세요.",

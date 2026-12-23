@@ -369,6 +369,7 @@
     <string name="pack_shape_square">Hình vuông</string>
     <string name="pack_shape_cookie">Bánh quy</string>
     <string name="pack_shape_arch">Vòm</string>
+    <string name="pack_shape_open">Mở</string>
     <string name="pack_shape_summary">Chỉ có hiệu lực trên OriginOS</string>
     <string name="system_icons_no_root">Cần có quyền root. Hãy cấp quyền này cho HomeTint trong trình quản lý root.</string>
     <string name="system_icons_art_off">Hãy bật ART+ trong phần cài đặt biểu tượng của hệ thống trước.</string>

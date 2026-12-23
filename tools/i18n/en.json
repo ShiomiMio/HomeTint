@@ -387,6 +387,7 @@
   "pack_shape_square": "Square",
   "pack_shape_cookie": "Cookie",
   "pack_shape_arch": "Arch",
+  "pack_shape_open": "Open",
   "pack_shape_summary": "Only takes effect on OriginOS",
   "system_icons_no_root": "Root access is required. Grant it to HomeTint in your root manager.",
   "system_icons_art_off": "Turn on ART+ in the system’s icon settings first.",

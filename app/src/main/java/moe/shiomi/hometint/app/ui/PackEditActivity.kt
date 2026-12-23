@@ -145,6 +145,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     // (Offered as Settings says; hidden, the pack keeps the one it has.)
     var shape by rememberSaveable { mutableStateOf(r?.shape ?: PackShape.SYSTEM) }
     val shapeOffered = remember { PackShape.offered(ctx) }
+    // (One this style can't have counts as none, and is back when the style is.)
+    val packShape = shape.takeIf { it in PackShape.choices(style == Style.COLOR) } ?: PackShape.SYSTEM
     // (A new pack keeps its launcher entry: the pack's page is an app of its own; its switch hides it.)
     var hidden by rememberSaveable { mutableStateOf(r?.hidden ?: false) }
     var page by rememberSaveable { mutableStateOf(r?.page ?: true) }
@@ -269,7 +271,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             style = style,
                             hidden = if (r == null) hidden else r.hidden,
                             auto = auto,
-                            shape = shape,
+                            shape = packShape,
                             author = a,
                             description = Safe.text(description.text.toString(), LibraryRef.DESCRIPTION_MAX, multiline = true),
                             homepage = Safe.https(homepageText),
@@ -285,7 +287,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             contacts = contacts,
                         )
                         // (On OriginOS the previews show the chosen pack's shape.)
-                        if (r != null && r.shape != shape) moe.shiomi.hometint.app.data.Previews.clear()
+                        if (r != null && r.shape != packShape) moe.shiomi.hometint.app.data.Previews.clear()
                         IconPackExport.Task.export(ctx, made)
                         done()
                     }
@@ -328,8 +330,9 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                         PackShape.SQUARE to stringResource(R.string.pack_shape_square),
                         PackShape.COOKIE to stringResource(R.string.pack_shape_cookie),
                         PackShape.ARCH to stringResource(R.string.pack_shape_arch),
-                    ),
-                    shape,
+                        PackShape.OPEN to stringResource(R.string.pack_shape_open),
+                    ).filter { it.first in PackShape.choices(style == Style.COLOR) },
+                    packShape,
                     supporting = stringResource(R.string.pack_shape_summary),
                 ) { shape = it }
                 "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }

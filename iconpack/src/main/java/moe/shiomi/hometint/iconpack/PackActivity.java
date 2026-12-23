@@ -36,6 +36,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import android.annotation.SuppressLint;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -1262,6 +1263,8 @@ public final class PackActivity extends AppCompatActivity {
             Context from = monet ? (night ? nightContext : dayContext) : this;
             d = AppCompatResources.getDrawable(from, cell.drawable);
             if (d instanceof android.graphics.drawable.BitmapDrawable) return d;
+            Drawable whole = wholePicture(cell.drawable);
+            if (whole != null) return whole;
         } else {
             try {
                 d = getPackageManager().getActivityIcon(cell.component);
@@ -1273,16 +1276,39 @@ public final class PackActivity extends AppCompatActivity {
         return d == null || shape == null ? d : new Shaped(d, shape);
     }
 
+    /**
+     * The picture vivo shows for the drawn icon [drawable] in a pack made to be shown uncut there (HomeTint's
+     * "hometint_vivo_open": "ht_w_…" for "ht_…"); null elsewhere, or when it has none.
+     */
+    @Nullable
+    @SuppressLint("DiscouragedApi")
+    private Drawable wholePicture(int drawable) {
+        if (!Pack.flag(this, "hometint_vivo_open", false) || !vivoDrawsPacks()) return null;
+        String name = getResources().getResourceEntryName(drawable);
+        if (!name.startsWith("ht_")) return null;
+        int id = getResources().getIdentifier("ht_w_" + name.substring("ht_".length()), "drawable", getPackageName());
+        return id == 0 ? null : AppCompatResources.getDrawable(this, id);
+    }
+
+    /** Whether this phone draws icon packs as vivo's OriginOS 7 does. */
+    private static boolean vivoDrawsPacks() {
+        try {
+            Class.forName("com.vivo.content.iconsplit.ThirdPartyIconPackHelper", false, null);
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     private android.graphics.Path vivoShape() {
         if (!vivoShapeRead) {
             vivoShapeRead = true;
             String data = Pack.string(this, "hometint_vivo_shape");
-            if (!data.isEmpty()) {
+            if (!data.isEmpty() && vivoDrawsPacks()) {
                 try {
-                    Class.forName("com.vivo.content.iconsplit.ThirdPartyIconPackHelper", false, null);
                     vivoShape = androidx.core.graphics.PathParser.createPathFromPathData(data);
-                } catch (ClassNotFoundException | RuntimeException ignored) {
-                    // (Not vivo's way of drawing packs, or a path this can't read: icons as they are.)
+                } catch (RuntimeException ignored) {
+                    // (A path this can't read: icons as they are.)
                 }
             }
         }

@@ -387,6 +387,7 @@
   "pack_shape_square": "Quadrat",
   "pack_shape_cookie": "Keks",
   "pack_shape_arch": "Bogen",
+  "pack_shape_open": "Offen",
   "pack_shape_summary": "Wirkt nur unter OriginOS",
   "system_icons_no_root": "Root-Zugriff erforderlich. Gewähre ihn HomeTint in deinem Root-Manager.",
   "system_icons_art_off": "Aktiviere zuerst ART+ in den Symboleinstellungen des Systems.",

@@ -24,6 +24,9 @@ import java.io.ByteArrayOutputStream
  * white squircle), so every icon of a HomeTint pack came out a squircle there. Picture icons are shown as they are.
  * It reads the icon map from assets/appfilter.xml only, where a chosen shape is written (IconPackBuild); launchers that
  * read the compiled map (res/xml) first, as most do, don't see it.
+ * [OPEN] (vivo's own name for icons without a common shape; colour packs only) cuts none of the pack's icons: that map
+ * names a picture for each icon that is drawn (layers, clocks), beside the drawn one. The mask and back plate stay
+ * vivo's, so apps the pack has no icon for are cut as with [SYSTEM].
  */
 enum class PackShape(val id: String, val pathData: String?) {
     SYSTEM("system", null),
@@ -50,16 +53,18 @@ enum class PackShape(val id: String, val pathData: String?) {
         "M50 0C77.614 0 100 22.386 100 50C100 85.471 100 86.476 99.9 87.321 99.116 93.916 93.916 99.116 87.321 99.9 86.476 100 " +
             "85.471 100 83.46 100H16.54C14.529 100 13.524 100 12.679 99.9 6.084 99.116 .884 93.916 .1 87.321 0 86.476 0 85.471 " +
             "0 83.46L0 50C0 22.386 22.386 0 50 0Z",
-    );
+    ),
 
-    /** The shape across [size] × [size] px; null for [SYSTEM]. */
+    OPEN("open", null);
+
+    /** The shape across [size] × [size] px; null for [SYSTEM] and [OPEN]. */
     fun path(size: Int): Path? {
         val p = PathParser.createPathFromPathData(pathData ?: return null)
         p.transform(Matrix().apply { setScale(size / 100f, size / 100f) })
         return p
     }
 
-    /** The shape in white on transparent, [size] px square (null for [SYSTEM]): a preview's plate, the pack's back plate. */
+    /** The shape in white on transparent, [size] px square (null without a [path]): a preview's plate, the pack's back plate. */
     fun plate(size: Int): Bitmap? {
         val p = path(size) ?: return null
         return createBitmap(size, size).also { Canvas(it).drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
@@ -77,6 +82,9 @@ enum class PackShape(val id: String, val pathData: String?) {
 
     companion object {
         fun of(s: String?) = entries.firstOrNull { it.id == s } ?: SYSTEM
+
+        /** The shapes a pack can have: [OPEN] only for [colour] icons (a Monet icon without its plate is a bare glyph). */
+        fun choices(colour: Boolean): List<PackShape> = entries.filter { it != OPEN || colour }
 
         /** The side of a pack's mask and back plate, as vivo's own (it scales them to 80 dp at most). */
         const val PACK_SIDE = 320
@@ -164,7 +172,7 @@ enum class PackShape(val id: String, val pathData: String?) {
             // (Asked for every preview drawn: the records are read again only when the choice or the records change.)
             val key = chosen + "/" + IconPackExport.recordsTick.intValue
             lastPreview?.let { (k, shape) -> if (k == key) return shape }
-            val shape = IconPackExport.records(ctx).firstOrNull { it.pkg == chosen }?.shape?.takeIf { it != SYSTEM }
+            val shape = IconPackExport.records(ctx).firstOrNull { it.pkg == chosen }?.shape?.takeIf { it.pathData != null }
             lastPreview = key to shape
             return shape
         }

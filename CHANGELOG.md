@@ -18,6 +18,9 @@
 - Settings › Change icon from the home screen (LSPosed edition; experimental, off by default): touching and holding an
   app on the home screen shows Change icon, which opens the app's page in HomeTint. For Pixel Launcher and ColorOS /
   OxygenOS; not yet tested on a ColorOS phone.
+- Icon packs: the OriginOS icon shape has a new choice for colour packs, Open: every icon in the pack is shown in its
+  own outline, uncut, also those made of layers and clocks. Apps the pack has no icon for keep the launcher's shape.
+  ColorOS reads the same icon map and shows those icons in their own outlines too.
 - Icon packs and Android projects can be made from libraries with thousands of icons: they ran out of memory.
 
 ## 1.1.0-beta.3 (2026-12-22)

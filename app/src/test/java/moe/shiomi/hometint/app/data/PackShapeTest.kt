@@ -38,6 +38,15 @@ class PackShapeTest {
         chunk("IEND", ByteArray(0))
 
     @Test
+    fun openIsOnlyForColourPacksAndCutsNothing() {
+        assertEquals(PackShape.entries, PackShape.choices(colour = true))
+        assertEquals(PackShape.entries - PackShape.OPEN, PackShape.choices(colour = false))
+        assertEquals(PackShape.OPEN, PackShape.of("open"))
+        // (No outline: no mask, no plate, and previews show the system's shape.)
+        assertEquals(listOf(PackShape.SYSTEM, PackShape.OPEN), PackShape.entries.filter { it.pathData == null })
+    }
+
+    @Test
     fun chunkFollowsTheHeaderAndHasAaptsLayout() {
         val out = PackShape.ninePatch(png, 320, 320)
         assertArrayEquals(png.copyOfRange(0, 8), out.copyOfRange(0, 8))

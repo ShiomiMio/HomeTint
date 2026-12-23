@@ -313,24 +313,51 @@ internal object IconPackBuild {
             else table.file("drawable", "ht_$name", xmlFile("res/drawable/ht_$name.xml", xml))
         }
         val nightNodpi = ResConfig(night = true, density = ResConfig.DENSITY_NONE)
+        // Colour icons' colour files by their drawable, those drawn from layers (by day or at night), and the icon each
+        // clock stands in for: what wholePicture makes pictures of.
+        val colorIds = HashMap<String, String>()
+        val layered = HashSet<String>()
+        val clockBases = HashMap<String, String>()
+        /** What libraries keep beside their icons: the applied ones first, then any (an icon may be picked by hand from one not applied). */
+        fun librariesExtras() = extras.values.asSequence() + c.libraries.asSequence().filter { it.id !in extras }.mapNotNull { extrasOf(it.id) }
+        /** Colour file [id] as drawable [name]'s picture for dark mode, when it is here. */
+        fun nightPicture(name: String, id: String) {
+            val b = File(Store.colorsDir, "$id.png").takeIf { it.isFile }?.readBytes() ?: return
+            val path = put("res/drawable-night-nodpi/ht_$name.png", b)
+            pictureKinds[path] = 'c'
+            table.file("drawable", "ht_$name", path, nightNodpi)
+        }
         /**
          * Colour icon [name] of colour file [id] ([bytes]): adaptive where a library keeps its layers, else its picture;
          * with its picture for dark mode (PackExtras.darks) as the same drawable's "-night" resource, which launchers
          * take in dark mode.
          */
         fun colorIcon(name: String, id: String, bytes: ByteArray): Int {
-            // (The applied libraries' first, then any library's: an icon may be picked by hand from one not applied.)
-            val x = extras.values.asSequence() + c.libraries.asSequence().filter { it.id !in extras }.mapNotNull { extrasOf(it.id) }
-            val res = x.firstNotNullOfOrNull { it.layers[id] }?.let { adaptive(name, it) } ?: png(name, bytes, 'c')
+            val x = librariesExtras()
+            colorIds["ht_$name"] = id
+            val res = x.firstNotNullOfOrNull { it.layers[id] }?.let { adaptive(name, it) }?.also { layered += "ht_$name" } ?: png(name, bytes, 'c')
             val dark = x.firstNotNullOfOrNull { it.darks[id] } ?: return res
-            if (x.firstNotNullOfOrNull { it.layers[dark] }?.let { adaptive(name, it, night = true) } == null) {
-                File(Store.colorsDir, "$dark.png").takeIf { it.isFile }?.readBytes()?.let { b ->
-                    val path = put("res/drawable-night-nodpi/ht_$name.png", b)
-                    pictureKinds[path] = 'c'
-                    table.file("drawable", "ht_$name", path, nightNodpi)
-                }
-            }
+            if (x.firstNotNullOfOrNull { it.layers[dark] }?.let { adaptive(name, it, night = true) } == null) nightPicture(name, dark)
+            else layered += "ht_$name"
             return res
+        }
+        /**
+         * Drawable [d] as a picture, for vivo, which shows pictures as they are and cuts everything else (PackShape.OPEN):
+         * the whole picture of a colour icon drawn from layers, or of the icon a clock stands in for, with its picture for
+         * dark mode; named after [d] (WHOLE), so the module still finds that one. [d] itself when it is a picture already.
+         */
+        fun wholePicture(d: String): String {
+            val base = clockBases[d]
+            if (base == null && d !in layered) return d
+            // (A type holds at most 65535 resources: past what the pack's own icons may take, the drawn icon stays.)
+            if (table.count("drawable") > OUTSIDE_DRAWABLES + ASSET_ITEMS) return d
+            val name = WHOLE + d.removePrefix("ht_")
+            if ("ht_$name" in drawableIds) return "ht_$name"
+            val id = colorIds[base ?: d] ?: return d
+            val bytes = File(Store.colorsDir, "$id.png").takeIf { it.isFile && name.length <= MAX_NAME }?.readBytes() ?: return d
+            drawableIds["ht_$name"] = png(name, bytes, 'c')
+            librariesExtras().firstNotNullOfOrNull { it.darks[id] }?.let { nightPicture(name, it) }
+            return "ht_$name"
         }
         /**
          * The Monet glyph size for target [t] ("package/class" or a package; null for no app): the global size times the
@@ -701,7 +728,10 @@ internal object IconPackBuild {
                 .firstNotNullOfOrNull { t -> clockFor(cn, t, monet)?.let { t to it } } ?: continue
             val key = "$t|$monet"
             val clock = if (key in clockNames) clockNames[key] else clockIcon(t, k, monet).also { clockNames[key] = it }
-            if (clock != null) map[i] = Triple(cn, clock, label)
+            if (clock != null) {
+                map[i] = Triple(cn, clock, label)
+                if (!monet) clockBases[clock] = d
+            }
         }
         // Icons for launchers' keywords instead of apps (":BROWSER"…, PackExtras.special): the colour one in a colour
         // pack, the Monet one in a Monet pack, else the other.
@@ -946,7 +976,12 @@ internal object IconPackBuild {
         val shape = r.shape
         // (Nine-patch sources for the Android project export, by the path of the compiled picture.)
         val ninePatchSources = HashMap<String, ByteArray>()
-        val assetText = if (shape == PackShape.SYSTEM) mapText(fallback, assetItems) else {
+        val assetText = if (shape == PackShape.SYSTEM || (shape == PackShape.OPEN && r.style != Style.COLOR)) mapText(fallback, assetItems)
+        else if (shape == PackShape.OPEN) {
+            // (Told to the pack's own page and the module: the names wholePicture gives.)
+            table.bool("hometint_vivo_open", true)
+            mapText(fallback, assetItems.map { (cn, d, name) -> Triple(cn, wholePicture(d), name) })
+        } else {
             fun ninePatch(name: String, b: android.graphics.Bitmap): String {
                 // (Not through png(): pictures are shrunk before they go in, which would drop the nine-patch chunk.)
                 val path = put("res/drawable-nodpi/ht_$name.png", PackShape.ninePatch(PackShape.png(b), b.width, b.height))
@@ -1164,6 +1199,9 @@ internal object IconPackBuild {
 
     /** Longest name of the pack's own drawables after "ht_" (PackGuard's). */
     private const val MAX_NAME = 160
+
+    /** What the name of a drawable's whole picture (wholePicture) has after "ht_", before the drawable's own. */
+    internal const val WHOLE = "w_"
 
     /** Drawables past which no icon for an app not here is added (each takes up to three, and as many files). */
     private const val OUTSIDE_DRAWABLES = 60_000

@@ -387,6 +387,7 @@
   "pack_shape_square": "مربع",
   "pack_shape_cookie": "بسكويت",
   "pack_shape_arch": "قوس",
+  "pack_shape_open": "مفتوح",
   "pack_shape_summary": "يسري على OriginOS فقط",
   "system_icons_no_root": "يلزم الحصول على صلاحية الروت. امنح HomeTint هذه الصلاحية في مدير الروت.",
   "system_icons_art_off": "فعّل ART+ أولًا من إعدادات الأيقونات في النظام.",
