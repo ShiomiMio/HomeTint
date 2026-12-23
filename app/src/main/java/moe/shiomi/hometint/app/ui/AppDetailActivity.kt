@@ -497,7 +497,7 @@ private fun info(ctx: Context, e: AppEntry): Info {
                 l.enabled && l.color > 0 && Store.libraryIcons(l.id).any { it.color && (it.target == target || it.target == e.pkg) }
             }?.name
                 // (Else another app's of the same kind, as Store.colorMap gives it: Config.sameKind.)
-                ?: Store.standIns(c, setOf(e.pkg), true, emptySet()).firstOrNull()?.lib?.name
+                ?: Store.standIns(c, setOf(e.pkg), true, emptySet()).firstOrNull { it.target == target || it.target == e.pkg }?.lib?.name
         },
     )
 }

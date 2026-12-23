@@ -74,6 +74,8 @@
   one fixed date.
 - Colour icons cut to a shape squarer than their own: a background with a colour gradient goes on into the corners; before,
   the corners had one colour and could be told apart.
+- HyperOS, ColorOS / OxygenOS, HarmonyOS and MagicOS: Phone, an entry point of the Contacts app there, shows a library's
+  Phone icon (it showed the Contacts one, unless the library named that very entry point).
 
 ## 1.1.0-beta.3 (2026-12-22)
 

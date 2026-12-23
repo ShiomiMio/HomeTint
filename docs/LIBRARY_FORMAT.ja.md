@@ -38,7 +38,7 @@
 | `<パッケージ名>/icon.png` | そのアプリのカラーアイコン |
 | `<パッケージ名>/<完全な Activity クラス名>_monochrome.png` | そのアプリの特定のエントリの Monet アイコン |
 | `<パッケージ名>/<完全な Activity クラス名>_icon.png` | そのアプリの特定のエントリのカラーアイコン |
-| `com.android.contacts/dialer_monochrome.png` | 端末の電話（ダイヤラー）の Monet アイコン。`com.android.contacts` のうち Activity クラス名に `Dialtacts` を含むエントリです（クラス名は端末ごとに異なります）。端末にそのエントリがなければ、どのアプリにも対応しない Monet アイコンです。Monet アイコンだけで、カラーの書き方はありません |
+| `com.android.contacts/dialer_monochrome.png` | 端末の電話（ダイヤラー）の Monet アイコン。`com.android.contacts` のうち Activity クラス名に `Dialtacts` または `Dialer` を含むエントリです（クラス名は端末ごとに異なります）。端末にそのエントリがなければ、どのアプリにも対応しない Monet アイコンです。Monet アイコンだけで、カラーの書き方はありません |
 | `<パッケージ名>/.icon_<日>.png` | 月の特定の日のそのアプリのカラーアイコン。1〜31 日（カレンダー、第 2.4 節を参照） |
 | `<パッケージ名>/.<完全な Activity クラス名>_icon_<日>.png` | 同上。そのアプリの特定のエントリ用 |
 | `<パッケージ名>/.monochrome_<日>.png`、`<パッケージ名>/.<完全な Activity クラス名>_monochrome_<日>.png` | 同上。Monet アイコン（第 2.4 節を参照） |

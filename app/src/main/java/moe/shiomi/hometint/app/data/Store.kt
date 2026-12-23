@@ -603,19 +603,23 @@ object Store {
      * With [Config.sameKind]: for each kind of system app (SystemApps) an applied library has a [color] (else Monet) icon
      * for under some package, that icon (the first library's, as for an app's own) for the packages of that kind
      * ([installed] ones; all without) that no applied library gives one ([has]: the targets that have one). Android's
-     * Contacts package gets none: on many phones it is Phone too.
+     * Contacts package gets none: on many phones it is Phone too. There, Phone's entry point ([phones]) gets the icon of a
+     * library's Phone, not Contacts', unless a colour icon was chosen for the whole package.
      */
     fun standIns(c: Config, installed: Set<String>?, color: Boolean, has: Set<String>): List<StandIn> {
         if (!c.sameKind) return emptyList()
         val byKind = LinkedHashMap<String, Pair<LibraryRef, LibIcon>>()
         for (lib in c.libraries) {
             if (!lib.enabled || (color && lib.color == 0)) continue
+            var entry: LibIcon? = null
             for (icon in libraryIcons(lib.id)) {
                 if (icon.color != color || icon.source != null) continue
-                val t = icon.target?.takeIf { '/' !in it } ?: continue
+                val t = icon.target ?: continue
                 val role = SystemApps.roleOf(t) ?: continue
-                byKind.putIfAbsent(role.key, lib to icon)
+                if ('/' !in t) byKind.putIfAbsent(role.key, lib to icon) else if (entry == null && isPhoneEntry(t)) entry = icon
             }
+            // (Another phone's Phone in its Contacts package, where the library has no Phone app.)
+            entry?.let { byKind.putIfAbsent(PHONE, lib to it) }
         }
         if (byKind.isEmpty()) return emptyList()
         val out = ArrayList<StandIn>()
@@ -627,8 +631,34 @@ object Store {
                 out += StandIn(pkg, lib, icon)
             }
         }
+        val (lib, icon) = byKind[PHONE] ?: return out
+        for (t in phones()) {
+            val pkg = t.substringBefore('/')
+            if (t in has || (color && pkg in c.colorRules) || (installed != null && pkg !in installed)) continue
+            out += StandIn(t, lib, icon)
+        }
         return out
     }
+
+    private const val PHONE = "dialer"
+
+    /** Whether [target] is Phone as an entry point of a Contacts package. */
+    private fun isPhoneEntry(target: String) =
+        SystemApps.roleOf(target)?.key == PHONE && SystemApps.roleOf(target.substringBefore('/'))?.key == "contacts"
+
+    /**
+     * This phone's Phone where it is an entry point of the Contacts package ("<package>/<class>"), as on HyperOS, ColorOS,
+     * HarmonyOS and MagicOS; empty where Phone is an app of its own. Read once.
+     */
+    private fun phones(): List<String> = phoneEntries ?: runCatching {
+        SystemApps.ROLES.first { it.key == "contacts" }.apps.flatMap { pkg ->
+            app.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg), 0)
+                .map { pkg + "/" + it.activityInfo.name }
+        }.filter(::isPhoneEntry).also { phoneEntries = it }
+    }.getOrDefault(emptyList())
+
+    /** What [phones] found (tests set it). */
+    @Volatile internal var phoneEntries: List<String>? = null
 
     /** Android's Contacts package, Phone too on many phones: never given another app's icon of its kind. */
     internal const val SHARED_CONTACTS = "com.android.contacts"

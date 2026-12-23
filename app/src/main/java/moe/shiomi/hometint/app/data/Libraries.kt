@@ -651,7 +651,7 @@ object Libraries {
                 throw TooLargeException("entries")
             }
             val meta = Meta.of(scan.info)
-            val dialer = { pkg: String -> activities[pkg]?.firstOrNull { it.contains("Dialtacts") } }
+            val dialer = { pkg: String -> activities[pkg]?.firstOrNull { SystemApps.roleOf("$pkg/$it")?.key == "dialer" } }
             // (Counted before anything is made of them, with the same rule the community server refuses them by.)
             if (LibraryZip.aliasCount(scan, dialer) > LibraryZip.MAX_ALIASED) throw TooLargeException("aliases")
             val (mono, color, cover, leftOut) = entries(scan, dialer)
