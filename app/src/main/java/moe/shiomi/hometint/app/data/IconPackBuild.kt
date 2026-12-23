@@ -321,6 +321,8 @@ internal object IconPackBuild {
         val clockBases = HashMap<String, String>()
         // (And the files of the clock's layers.)
         val clockFiles = HashMap<String, List<String>>()
+        // (Colour resources of clocks' dials: several clocks may have the same colour.)
+        val dials = HashMap<Int, Int>()
         // Those of them whose layers have nothing behind them in places (WholeIcon): launchers would show black there and
         // cut them, so every copy of the map names their whole picture.
         val wholes = HashSet<String>()
@@ -740,7 +742,8 @@ internal object IconPackBuild {
                     WholeIcon.stack(of.mapNotNull { decoded(it.file, WholeIcon.SIDE) }, WholeIcon.SIDE, false)
                 val face = picture(still)
                 if (!WholeIcon.seeThrough(WholeIcon.pixels(face))) null
-                else WholeIcon.behind(face, picture(k.layers)).let { table.color("ht_dial_%08x".format(java.util.Locale.ROOT, it), it) }
+                else WholeIcon.behind(face, picture(k.layers))
+                    .let { c -> dials.getOrPut(c) { table.color("ht_dial_%08x".format(java.util.Locale.ROOT, c), c) } }
             }
             val xml = Axml.tree {
                 element("adaptive-icon") {

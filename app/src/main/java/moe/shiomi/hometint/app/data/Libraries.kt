@@ -1227,6 +1227,14 @@ object Libraries {
         return matched(Store.libraryIcons(id).mapNotNull { it.target }, installed)
     }
 
+    /** [icons] with those for apps on this phone ([target]: the app an icon is for) before the rest, each in their order. */
+    @WorkerThread
+    fun <T> hereFirst(ctx: Context, icons: List<T>, target: (T) -> String?): List<T> {
+        val installed = launcherActivities(ctx).keys
+        val (here, rest) = icons.partition { i -> target(i)?.substringBefore('/')?.let(installed::contains) == true }
+        return here + rest
+    }
+
     /**
      * Apps here ([installed] packages) a library with icons for [targets] gives one: its own, and with Config.sameKind
      * this phone's apps of a kind of system app it has an icon for under another package (Store.standIns).

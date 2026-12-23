@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
@@ -157,14 +158,22 @@ private object Inspections {
     }
 }
 
+/** An inspected zip, and its icons in the order they are shown: those for apps on this phone first. */
+private class Opened(val result: Result<Libraries.Inspection>, val mono: List<Libraries.Entry>, val color: List<Libraries.Entry>)
+
 @Composable
 internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, community: String?, owner: String? = null, ownerName: String? = null,
                         ownerAvatar: String? = null, token: String, installed: () -> Unit) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
-    val result by produceState<Result<Libraries.Inspection>?>(null, uri, token) {
-        value = withContext(Dispatchers.IO) { Inspections.get(ctx.applicationContext, token, uri, fallbackName) }
+    val opened by produceState<Opened?>(null, uri, token) {
+        value = withContext(Dispatchers.IO) {
+            val r = Inspections.get(ctx.applicationContext, token, uri, fallbackName)
+            val i = r.getOrNull()
+            Opened(r, Libraries.hereFirst(ctx, i?.mono.orEmpty()) { it.target }, Libraries.hereFirst(ctx, i?.color.orEmpty()) { it.target })
+        }
     }
+    val result = opened?.result
     val s = result?.getOrNull()
     val locale = LocalConfiguration.current.locales[0]
     val busy = Libraries.Task.running
@@ -209,7 +218,11 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
         value = withContext(Dispatchers.IO) { CommunityFeature.listing(ctx, id) }
     }
 
+    // The icons shown under it: colour or Monet ones.
+    var showColor by rememberSaveable { mutableStateOf(true) }
+    val listState = rememberLazyListState()
     Page(
+        listState = listState,
         title = s?.title(locale) ?: stringResource(R.string.import_title),
         onBack = nav.back,
         fabSpace = true,
@@ -337,7 +350,8 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     if (cover != null) PreviewImage("zipc:${s.file.name}:$cover", Spacing.Space700) { Libraries.thumbnail(s.file, cover, 256) }
                     else PreviewImage("zipauto:${s.file.name}:$px", Spacing.Space700) { Covers.forInspection(ctx, s, px) }
                 },
-                supportingContent = { Text(pluralStringResource(R.plurals.covers_apps, s.matched, s.matched)) },
+                // (Who made it and which version, as on the library's own page.)
+                supportingContent = { Text(lines(pluralStringResource(R.plurals.covers_apps, s.matched, s.matched), s.meta.author, s.meta.version)) },
             ) { Text(listPhrase(parts)) }
         }
         // From a community, right under it: its ratings (a way to its ratings and reviews, where it is rated) and who
@@ -378,12 +392,10 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
             Text(about, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.Space300).padding(horizontal = Spacing.Space200))
         }
-        // Who made it, which version, under which licence, where to read more: each with its icon, so their text lines up
+        // Under which licence, where to read more: each with its icon, so their text lines up
         // (and with the row under them).
         val homepage = s.meta.homepage
         val facts = buildList {
-            if (s.meta.author.isNotEmpty()) add(Triple(R.drawable.ic_person, R.string.library_author, s.meta.author))
-            if (s.meta.version.isNotEmpty()) add(Triple(R.drawable.ic_tag, R.string.library_version, s.meta.version))
             if (s.meta.license.isNotEmpty()) add(Triple(R.drawable.ic_license, R.string.library_license, s.meta.license))
             if (homepage != null) add(Triple(R.drawable.ic_link, R.string.library_homepage, homepage))
         }
@@ -412,23 +424,21 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
             ) { Text(stringResource(R.string.install_as_pack)) }
         }
         /** [generate]: Monet icons generated from [list]'s colour icons, as installing makes them. */
-        fun grid(header: Int, list: List<Libraries.Entry>, color: Boolean, generate: Boolean = false) {
-            if (list.isEmpty()) return
-            item(contentType = "header", key = "h$header") { GroupHeader(resources.getString(header)) }
+        fun grid(list: List<Libraries.Entry>, color: Boolean, generate: Boolean = false) {
             // (Keyed by row number: an alias shows the same file twice.)
-            items(list.chunked(columns).withIndex().toList(), contentType = { "row" }, key = { "r$header:${it.index}" }) { (_, row) ->
+            items(list.chunked(columns).withIndex().toList(), contentType = { "row" }, key = { "r$color:${it.index}" }) { (_, row) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = Spacing.Space50), horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
                     row.forEach { e -> Cell(s, e, color, cell, generate) }
                 }
             }
         }
-        if (s.theme) {
-            if (content.mono) grid(R.string.section_mono, s.color, false, generate = true)
-            if (content.color) grid(R.string.section_color, s.color, true)
-        } else {
-            grid(R.string.section_mono, s.mono, false)
-            grid(R.string.section_color, s.color, true)
-        }
+        val mono = opened?.mono.orEmpty()
+        val color = opened?.color.orEmpty()
+        val hasMono = if (s.theme) content.mono && s.color.isNotEmpty() else s.mono.isNotEmpty()
+        val hasColor = s.color.isNotEmpty() && (!s.theme || content.color)
+        iconKinds(listState, hasMono, hasColor, showColor) { showColor = it }
+        if (hasColor && (showColor || !hasMono)) grid(color, true)
+        else if (hasMono) grid(if (s.theme) color else mono, false, generate = s.theme)
     }
 }
 
@@ -439,7 +449,7 @@ private fun Cell(s: Libraries.Inspection, e: Libraries.Entry, color: Boolean, si
     val px = with(LocalDensity.current) { size.roundToPx() }
     // (Named for screen readers: the app or file it is for.)
     Box(Modifier.size(size)) {
-        PreviewImage("zip${if (generate) "gen" else ""}:${s.file.name}:${e.path}:$px", size, description = e.name) {
+        PreviewImage("zip${if (generate) "gen" else ""}:${s.file.name}:${e.path}:$px", size, description = shownName(e.name)) {
             val b = Libraries.thumbnail(s.file, e.path, if (color) px else if (generate) 256 else 432) ?: return@PreviewImage null
             val glyph = if (generate) MonoGenerator.fromBitmap(b, Store.config.genMode) ?: return@PreviewImage null else b
             if (color) b else Previews.themed(ctx, glyph.toDrawable(resources), px)

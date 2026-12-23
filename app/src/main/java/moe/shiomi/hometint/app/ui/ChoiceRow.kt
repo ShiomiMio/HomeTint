@@ -85,7 +85,7 @@ fun <T> ChoiceRow(
             Column {
                 if (supporting != null) Text(supporting)
                 Spacer(Modifier.height(Spacing.Space100))
-                ChoiceGroup(title, options, selected, onSelect)
+                ChoiceGroup(title, options, selected, onSelect = onSelect)
             }
         },
     ) { Text(title) }
@@ -97,10 +97,15 @@ fun <T> ChoiceRow(
  * container on the Surface bright list item. Small buttons, extra-small when the labels don't fit
  * ("consider using smaller buttons" in compact windows); when even those don't fit, the trailing options collapse into
  * an overflow menu at the trailing end (m3 Button groups > Adaptive design: groups stay on one line, never wrap).
+ * [containerColor]: the unselected ones' colour where they lie on the page itself, which is Surface container too.
  * Each button reads "Title: Option". Ported from NavTint's ChoiceGroup so both apps behave the same.
  */
 @Composable
-internal fun <T> ChoiceGroup(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> ChoiceGroup(
+    title: String, options: List<Pair<T, String>>, selected: T,
+    containerColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified, onSelect: (T) -> Unit,
+) {
+    val toggleColors = ToggleButtonDefaults.colors(containerColor = containerColor)
     val labelledFormat = stringResource(R.string.labelled_choice)
     fun labelled(t: String, l: String) = String.format(labelledFormat, t, l)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -128,6 +133,7 @@ internal fun <T> ChoiceGroup(title: String, options: List<Pair<T, String>>, sele
                     contentDescription = labelled(title, label)
                 },
                 buttonSize = size,
+                colors = toggleColors,
                 shapes = when {
                     i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     trailing -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -172,7 +178,7 @@ internal fun <T> ChoiceGroup(title: String, options: List<Pair<T, String>>, sele
                     // In the checked colours while the current choice is one of the collapsed ones, so it is never out
                     // of sight.
                     val shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    val tc = ToggleButtonDefaults.colors()
+                    val tc = toggleColors
                     val moreLabel = stringResource(R.string.more_choices)
                     // The tooltip the official samples pair with every icon button (above: not in an app bar), as
                     // NavTint's ChoiceGroup has it.

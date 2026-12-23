@@ -38,6 +38,7 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.MetaChange
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.format.Safe
 
 /** Cells per row and their size in a grid of icons filling the page's width (at least 64 dp each, 8 dp between). */
 @Composable
@@ -58,9 +59,15 @@ internal fun iconLabel(icon: DiffIcon): String {
     return androidx.compose.runtime.remember(pkg, icon.name) {
         pkg?.let { p ->
             runCatching { ctx.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() } }.getOrNull()
-        }?.takeIf { it.isNotBlank() } ?: icon.name
+        }?.takeIf { it.isNotBlank() } ?: shownName(icon.name)
     }
 }
+
+/** An icon's [name] as it is said: of one named after its file in an app's folder ("com.app/icon"), the app's part. */
+internal fun shownName(name: String): String =
+    if (Safe.PACKAGE.matches(name.substringBefore('/')) && '/' in name) name.replace(FILE_KIND, "") else name
+
+private val FILE_KIND = Regex("[/_](icon|monochrome)$")
 
 /** One icon of a comparison at [size]: a Monet icon drawn in the theme's colours, a colour icon as it is. */
 @Composable

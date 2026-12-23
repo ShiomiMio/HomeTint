@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -134,6 +135,36 @@ private fun IconCell(
         )
     }
 }
+
+/**
+ * Which of a library's icons are shown under it, colour or Monet ones: colour first, as apps have them. It stays at the
+ * top while the icons scroll, so the other kind is one tap away however many there are, and choosing goes back to the
+ * first ones. A library with one kind has its name there instead. [mono], [color]: whether it has any.
+ */
+internal fun LazyListScope.iconKinds(state: LazyListState, mono: Boolean, color: Boolean, shown: Boolean, onSelect: (Boolean) -> Unit) {
+    if (!mono && !color) return
+    if (mono != color) {
+        item(contentType = "header", key = KINDS) { GroupHeader(stringResource(if (color) R.string.section_color else R.string.section_mono)) }
+        return
+    }
+    stickyHeader(key = KINDS, contentType = "kinds") {
+        Box(Modifier.fillMaxWidth().background(pageColor()).padding(top = Spacing.Space200, bottom = Spacing.Space100)) {
+            ChoiceGroup(
+                stringResource(R.string.pack_style),
+                listOf(true to stringResource(R.string.section_color), false to stringResource(R.string.section_mono)), shown,
+                onSelect = { v ->
+                    // (Scrolled into the icons: the other kind from its start.)
+                    state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == KINDS }?.index
+                        ?.takeIf { v != shown && it <= state.firstVisibleItemIndex }?.let { state.requestScrollToItem(it) }
+                    onSelect(v)
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceBright,
+            )
+        }
+    }
+}
+
+private const val KINDS = "kinds"
 
 /** A launcher cell's width. */
 private val CELL = 80.dp

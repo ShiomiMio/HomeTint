@@ -343,21 +343,22 @@ class IconPickerActivity : ComposeActivity() {
                 fun appLabel(target: String?): String? = target?.substringBefore('/')?.let { p ->
                     appLabels.getOrPut(p) { runCatching { pm.getApplicationInfo(p, 0).loadLabel(pm).toString() }.getOrNull() }
                 }
-                // Colour mode: the colour icons; Monet mode: the Monet icons; browsing: both.
-                val icons = Store.libraryIcons(lib.id).filter {
+                // Colour mode: the colour icons; Monet mode: the Monet icons; browsing: both, colour ones first.
+                val all = Store.libraryIcons(lib.id)
+                val icons = (if (mode == MODE_BROWSE) Libraries.hereFirst(ctx, all) { it.target } else all).filter {
                     when (mode) {
                         MODE_COLOR -> it.color
                         MODE_BROWSE -> true
                         else -> !it.color
                     }
-                }
+                }.sortedByDescending { it.color }
                 val cells = icons.map { icon ->
                     val res = when (mode) {
                         MODE_BROWSE -> null
                         MODE_COLOR -> Intent().putExtra(EXTRA_COLOR_FILE, icon.file).putExtra(EXTRA_NAME, lib.name)
                         else -> Intent().putExtra(EXTRA_FILE, icon.file).putExtra(EXTRA_NAME, icon.name).putExtra(EXTRA_LIBRARY, lib.id)
                     }
-                    val label = appLabel(icon.target) ?: icon.name
+                    val label = appLabel(icon.target) ?: shownName(icon.name)
                     Cell("lib:${icon.file}", label, suggestedFor(icon.target), res, terms = label + " " + icon.name,
                         replace = if (mode == MODE_BROWSE) Replace(lib.id, icon) else null) {
                         if (icon.color) Store.color(icon.file)?.scale(size, size)

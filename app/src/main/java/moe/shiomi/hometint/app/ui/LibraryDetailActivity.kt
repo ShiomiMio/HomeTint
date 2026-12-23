@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuPopup
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,6 +56,7 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.DiffIcon
 import moe.shiomi.hometint.app.data.LibIcon
+import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryDiff
 import moe.shiomi.hometint.app.data.LibraryMaker
 import moe.shiomi.hometint.app.data.LibraryRef
@@ -96,18 +98,19 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
     }
     val title = lib.title(locale)
     val icons by produceState<List<LibIcon>?>(null, id, tick) {
-        value = withContext(Dispatchers.IO) { runCatching { Store.libraryIcons(id) }.getOrNull() } ?: value
+        value = withContext(Dispatchers.IO) { runCatching { Libraries.hereFirst(ctx, Store.libraryIcons(id)) { it.target } }.getOrNull() } ?: value
     }
     // (Made here, or converted from an icon pack that has a newer version since.)
     val newer by produceState<String?>(null, id, tick, LocalResumeCount.current) {
         value = withContext(Dispatchers.IO) { runCatching { LibraryMaker.packUpdates(ctx, listOf(lib))[id] }.getOrNull() }
     }
     val community = lib.community?.takeIf { CommunityFeature.enabled }
-    val mono = stringResource(R.string.section_mono)
-    val color = stringResource(R.string.section_color)
-    val (columns, cell) = iconGridCells()
+    // The icons shown under it: colour or Monet ones.
+    var showColor by rememberSaveable(id) { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    val (columns) = iconGridCells()
     Page(
-        title = title, onBack = nav.back, snackbar = snackbar, failures = page, toolbar = true,
+        title = title, onBack = nav.back, snackbar = snackbar, failures = page, toolbar = true, listState = listState,
         actions = {
             TooltipIconButton(R.drawable.ic_search, stringResource(R.string.search_icons), TooltipAnchorPosition.Below) {
                 ctx.startActivity(Intent(ctx, IconPickerActivity::class.java).putExtra(IconPickerActivity.EXTRA_MODE, IconPickerActivity.MODE_BROWSE)
@@ -169,17 +172,17 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
             }
         }
         val all = icons.orEmpty()
-        editableIcons(mono, all.filter { !it.color }, columns, cell, "mono") { icon, how -> replace(id, icon, how) }
-        editableIcons(color, all.filter { it.color }, columns, cell, "color") { icon, how -> replace(id, icon, how) }
+        val (color, mono) = all.partition { it.color }
+        iconKinds(listState, mono.isNotEmpty(), color.isNotEmpty(), showColor) { showColor = it }
+        val inColor = color.isNotEmpty() && (showColor || mono.isEmpty())
+        editableIcons(if (inColor) color else mono, columns, if (inColor) "color" else "mono") { icon, how -> replace(id, icon, how) }
     }
 }
 
-/** A library's icons under [header], in rows of [columns] cells of [cell]: each opens what can be done to it. */
+/** A library's [icons] in rows of [columns] cells: each opens what can be done to it. */
 private fun LazyListScope.editableIcons(
-    header: String, icons: List<LibIcon>, columns: Int, cell: Dp, id: String, onReplace: (LibIcon, ReplaceHow) -> Unit,
+    icons: List<LibIcon>, columns: Int, id: String, onReplace: (LibIcon, ReplaceHow) -> Unit,
 ) {
-    if (icons.isEmpty()) return
-    item(contentType = "header", key = "h:$id") { GroupHeader(header) }
     items(icons.zip(LibraryDiff.stored(icons)).chunked(columns).withIndex().toList(), contentType = { "row" }, key = { "r:$id:${it.index}" }) { (_, row) ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
             row.forEach { (icon, shown) -> EditableIcon(icon, shown, Modifier.weight(1f)) { onReplace(icon, it) } }
