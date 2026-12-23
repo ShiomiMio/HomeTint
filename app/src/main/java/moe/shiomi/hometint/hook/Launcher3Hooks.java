@@ -23,8 +23,10 @@ import io.github.libxposed.api.XposedInterface;
 import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
+import moe.shiomi.hometint.core.WholeIcon;
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -589,9 +591,10 @@ final class Launcher3Hooks {
                 PackLayer.drawAsIs(whole);
                 return whole;
             }
-            // Its own layers where it has them: the launcher moves them apart.
+            // Its own layers where it has them: the launcher moves them apart. (Not ones with see-through room in them: an
+            // adaptive icon draws itself on black.)
             Bitmap[] layers = color.layers(colorSize(ctx));
-            if (layers != null) {
+            if (layers != null && !WholeIcon.seeThrough(WholeIcon.pixels(WholeIcon.stack(List.of(layers[1], layers[0]), WholeIcon.SIDE, true)))) {
                 android.content.res.Resources res = ctx.getResources();
                 return new AdaptiveIconDrawable(new BitmapDrawable(res, layers[1]), new BitmapDrawable(res, layers[0]), mono);
             }

@@ -1,0 +1,7 @@
+- New interface: home page with status and icon look, and errors that stay readable
+- Icon libraries: colour icons first in previews, with a switch to Monet
+- OriginOS icon shape "Open", and no more black corners
+- HyperOS: icons no longer disappear after half an hour (LSPosed + root, experimental)
+- One UI and vivo: library icons without an icon pack, moving clocks (LSPosed)
+- Pixel and AOSP: colour icons whole, in their own outline (LSPosed)
+- A test version: feedback welcome ✨

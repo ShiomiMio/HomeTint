@@ -63,7 +63,9 @@ internal fun AddLibraryScreen(nav: Nav) {
     val openFile = rememberLibraryOpener(ADD, snackbar)
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) openFile(uri) { } }
     // A library being made or installed (this page, or one opened from it, started it): the libraries page shows how it goes.
-    val importing = Libraries.Task.running
+    // (A short one may be through before this page is in front again.)
+    val earlier = remember { Libraries.Task.finished }
+    val importing = Libraries.Task.running || Libraries.Task.finished?.let { it !== earlier && it.owner == null } == true
     LaunchedEffect(importing) {
         if (!importing) return@LaunchedEffect
         nav.open(Dest.Libraries)

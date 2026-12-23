@@ -51,6 +51,7 @@ class SystemIconsTest {
         assertTrue("undo_bak 'com.x.y' 'mat.png'" in s)
         assertTrue("undo_dir 'com.x.y'" in s)
         assertFalse("put '" in s)
+        assertTrue(SystemIcons.gaveBack(s))
     }
 
     @Test
@@ -133,7 +134,15 @@ class SystemIconsTest {
         val same = SystemIcons.script(t, slots, present = present, sums = sums) { "/src/$it" }
         assertFalse("put '" in same)
         assertFalse("force-stop" in same)
+        assertFalse(SystemIcons.gaveBack(same))
+        assertFalse("echo '+sum|" in same)
         assertTrue("new|com.x.y|nsd.png|$s3" in same)
+        // (Written before checksums were kept: left alone too, and on record from now on.)
+        val old = SystemIcons.fold("--manifest--\n" + names.keys.joinToString("") { "new|com.x.y|$it\n" })
+        val noted = SystemIcons.script(old, slots, present = present, sums = sums) { "/src/$it" }
+        assertFalse(Regex("(?m)^put '").containsMatchIn(noted))
+        assertTrue("echo '+sum|com.x.y|nsd.png|$s3' >> \"\$J\"\n" in noted)
+        assertEquals(4, Regex("(?m)^echo '\\+sum").findAll(noted).count())
         // (Another picture, or a file there that HomeTint hasn't on record: written.)
         val changed = SystemIcons.script(t, slots, present = present, sums = sums + ("/src/$a/flat.png" to s1)) { "/src/$it" }
         assertEquals(1, Regex("(?m)^put '").findAll(changed).count())

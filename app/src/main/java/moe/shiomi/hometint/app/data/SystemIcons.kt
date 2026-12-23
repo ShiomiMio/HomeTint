@@ -197,6 +197,7 @@ object SystemIcons {
             done
             echo "--end--"
             """.trimIndent(),
+            timeoutMs = 60_000,
         )
         val text = read.output ?: run {
             problem = if (read.denied) Problem.NO_ROOT else Problem.FAILED
@@ -255,9 +256,14 @@ object SystemIcons {
         problem = if (ready.isEmpty()) null else settingsProblem
         // An app given back the system's files: the launcher drew it from ours just before (the publish this run follows
         // came first), and keeps that picture until its icons are rebuilt.
-        if (script.lineSequence().any { it.startsWith("undo_") }) Store.refreshLauncher()
+        if (gaveBack(script)) Store.refreshLauncher()
         return true
     }
+
+    /** Whether [script] gives a place back to the system (a call, not the function's definition in [PRELUDE]). */
+    internal fun gaveBack(script: String): Boolean = UNDO.containsMatchIn(script)
+
+    private val UNDO = Regex("(?m)^undo_(new|bak|dir) '")
 
     /**
      * The run's script for [ready] places, given what is [tracked] ([source]: the folder with an image's bg/fg.png;
@@ -311,7 +317,11 @@ object SystemIcons {
             val (p, f) = k.split('|')
             if (!NAME.matches(f)) continue
             val sum = sums[src].orEmpty()
-            if (sum.isNotEmpty() && k in tracked.files && present[k] == sum) continue
+            if (sum.isNotEmpty() && k in tracked.files && present[k] == sum) {
+                // (Written before checksums were kept: on record from now on, or a later file of the system's would pass for it.)
+                if (tracked.sums[k].isNullOrEmpty()) script.append("echo '+sum|$k|$sum' >> \"\$J\"\n")
+                continue
+            }
             script.append("put '$p' '$f' '$src' '${tracked.files[k].orEmpty()}' '$sum'\n")
             steps++
         }
@@ -437,7 +447,7 @@ object SystemIcons {
 
     /**
      * What HomeTint has in the system's folders: "pkg|name" -> new/bak/hid, and the folders it made; [sums]: the
-     * checksums of what it wrote in a place (none from versions before 1.1.0-beta.3).
+     * checksums of what it wrote in a place (none from versions before 1.1.0-beta.4).
      */
     internal class Tracked(
         val files: LinkedHashMap<String, String>,

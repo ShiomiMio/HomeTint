@@ -536,8 +536,9 @@ final class PackLaunchers {
     }
 
     /** An icon was made without a file that couldn't be read (LiveConfig.incomplete): the next refresh asks for it again. */
-    static synchronized void notDrawn() {
-        if (active) keepDrawn(drawn());
+    static void notDrawn() {
+        // (Not on the launcher's icon thread: a refresh holds this class while it calls the launcher.)
+        if (active) worker.execute(() -> keepDrawn(drawn()));
     }
 
     private static synchronized void keepDrawn(Map<String, String> states) {

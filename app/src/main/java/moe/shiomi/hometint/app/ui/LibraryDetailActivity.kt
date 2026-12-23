@@ -96,6 +96,16 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
         LaunchedEffect(Unit) { nav.back?.invoke() }
         return
     }
+    // A new version of it being made (started here): the libraries page shows how it goes, beside this one or in its place.
+    val alone = LocalPane.current == Embedding.Pane.ALONE
+    val earlier = remember { Libraries.Task.finished }
+    val updating = Libraries.Task.running && Libraries.Task.replacing == id ||
+        Libraries.Task.finished?.let { it !== earlier && it.owner == null && it.replace == id } == true
+    LaunchedEffect(updating, alone) {
+        if (!updating || !alone) return@LaunchedEffect
+        nav.open(Dest.Libraries)
+        nav.back?.invoke()
+    }
     val title = lib.title(locale)
     val icons by produceState<List<LibIcon>?>(null, id, tick) {
         value = withContext(Dispatchers.IO) { runCatching { Libraries.hereFirst(ctx, Store.libraryIcons(id)) { it.target } }.getOrNull() } ?: value

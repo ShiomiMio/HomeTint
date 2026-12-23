@@ -67,6 +67,7 @@ import moe.shiomi.hometint.app.data.PackNames
 import moe.shiomi.hometint.app.data.PackShape
 import moe.shiomi.hometint.app.data.PackSupport
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.Safe
 
@@ -196,7 +197,6 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     val homepageOk = homepageText.isEmpty() || Safe.https(homepageText) != null
     val requestText = request.text.toString().trim()
     val requestOk = requestText.isEmpty() || PackSupport.email(requestText) != null
-    val busy = IconPackExport.Task.running != null
     val pkgText = packageName.text.toString().trim()
     // A new pack's package: its form checked as typed; whether an app here has it asks the package manager, off the
     // main thread (once per name), and again when the pack is made.
@@ -241,13 +241,11 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                 onClick = click@{
                     if (making) return@click
                     val wrong = missing()
-                    // (Another pack is being made, or the key is still read: a moment.)
-                    val wait = busy || (r == null && newSigner == null)
-                    if (wrong != null || wait) {
-                        val (text, key) = wrong ?: (R.string.creating to null)
-                        if (key != null && key != "name") forOthers = true
+                    if (wrong != null) {
+                        val (text, key) = wrong
+                        if (key != "name") forOthers = true
                         if (key == "advanced:group") advanced = true
-                        scope.launch { key?.let { listState.reveal(it) } }
+                        scope.launch { listState.reveal(key) }
                         scope.launch {
                             snackbar.currentSnackbarData?.dismiss()
                             snackbar.showSnackbar(resources.getString(text), withDismissAction = true)
@@ -261,6 +259,13 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             making = false
                             snackbar.currentSnackbarData?.dismiss()
                             snackbar.showSnackbar(resources.getString(R.string.pack_package_invalid), withDismissAction = true, duration = SnackbarDuration.Long)
+                            return@launch
+                        }
+                        // (The key may still be on its way, or can't be read: said, nothing made.)
+                        val signer = r?.signer ?: newSigner ?: withContext(Dispatchers.IO) { runCatching { PackKeys.forNewPack(ctx) } }.getOrElse { e ->
+                            making = false
+                            snackbar.currentSnackbarData?.dismiss()
+                            snackbar.showSnackbar(resources.getString(R.string.pack_failed, e.said()), withDismissAction = true, duration = SnackbarDuration.Long)
                             return@launch
                         }
                         val a = Safe.text(author.text.toString(), LibraryRef.AUTHOR_MAX)
@@ -282,7 +287,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             translations = translations,
                             request = PackSupport.email(requestText),
                             versionName = PackNames.version(versionText),
-                            signer = r?.signer ?: newSigner,
+                            signer = signer,
                             support = support,
                             contacts = contacts,
                         )
