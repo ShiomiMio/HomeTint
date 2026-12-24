@@ -53,8 +53,16 @@ object LauncherControl {
             }.isSuccess
             if (asked) return if (restarted(target.pid) || gone(target.pid)) Result.VIA_MODULE else Result.FAILED
         }
-        return viaRoot(Launchers.current(ctx))
+        return viaRoot(ctx, Launchers.current(ctx))
     }
+
+    /**
+     * Whether the start page's bar offers a restart: the module is [loaded] in the launcher, or HomeTint writes the
+     * system's icon files ([systemIcons], done as root without it), and the page doesn't ask for one elsewhere ([asked]).
+     * Not on HyperOS ([hyperOs]), whose launcher isn't the module's: there it is the phone that is restarted.
+     */
+    internal fun offered(loaded: Boolean, asked: Boolean, hyperOs: Boolean, systemIcons: Boolean): Boolean =
+        !asked && !hyperOs && (loaded || systemIcons)
 
     /** A stamp the launcher sees as new: above [old] whatever the clock says, else [now]. */
     internal fun nextStamp(old: Long, now: Long): Long = maxOf(old + 1, now)
@@ -64,9 +72,15 @@ object LauncherControl {
      * the launcher's process is another one afterwards (or there was none: it starts anew).
      */
     @WorkerThread
-    private fun viaRoot(pkg: String): Result {
+    private fun viaRoot(ctx: Context, pkg: String): Result {
         // (pkg is one of Keys.LAUNCHERS: fixed names, nothing for the shell to read into.)
         if (!moe.shiomi.hometint.format.Safe.isPackage(pkg)) return Result.FAILED
+        // (ColorOS' launcher stands in where none the module hooks is installed: nothing would restart, and no process of
+        // it before counts as one that starts anew.)
+        if (!Launchers.installed(ctx, pkg)) {
+            problem = "$pkg isn't installed"
+            return Result.FAILED
+        }
         val r = Root.run(
             "before=\$(pidof $pkg)\n" +
                 "am force-stop $pkg || exit 1\n" +
