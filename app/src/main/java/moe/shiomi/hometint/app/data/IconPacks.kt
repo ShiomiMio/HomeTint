@@ -500,36 +500,33 @@ object IconPacks {
     /** Most components read from a pack's icon map (the largest packs map a few tens of thousands). */
     private const val MAX_COMPONENTS = 200_000
 
-    private class Enough : RuntimeException()
-
     /** The icons of pack [pkg] whose resources are [res] (installed or an [Archive]). */
     @WorkerThread
     fun items(res: Resources, pkg: String): List<Item> = contents(res, pkg).items
 
     /** [contents] of pack [pkg] whose resources are [res]. */
     @WorkerThread
-    fun contents(res: Resources, pkg: String): Contents {
-        val byDrawable = LinkedHashMap<String, MutableList<String>>()
-        val names = HashMap<String, String>()
-        val fallback = Fallback.Reader()
-        val calendars = ArrayList<Item>()
-        val clocks = ArrayList<ClockTag>()
-        var count = 0
-        try {
-            parse(res, pkg, { tag, attrs ->
-                when (tag) {
-                    "calendar" -> calendarOf(attrs)?.let { if (calendars.size < MAX_CALENDARS) calendars += it }
-                    "dynamic-clock" -> clockOf(attrs)?.let { if (clocks.size < MAX_CALENDARS && clocks.none { c -> c.drawable == it.drawable }) clocks += it }
-                    else -> fallback.tag(tag, attrs)
-                }
-            }) { component, drawable, name ->
-                byDrawable.getOrPut(drawable) { mutableListOf() } += component
-                if (name != null) names.putIfAbsent(drawable, name)
-                if (++count >= MAX_COMPONENTS) throw Enough()
+    fun contents(res: Resources, pkg: String): Contents = contents(mapCopies(res, pkg))
+
+    /**
+     * A pack's icon map from the first of its [copies] that can be read to its end, as in the launcher (PackSource): one
+     * that breaks off, by a stray "&" or a cut file, counts as far as it goes, where none is whole. Throws when none of
+     * them can be read.
+     */
+    internal fun contents(copies: List<MapCopy>): Contents {
+        var cut: Contents? = null
+        var problem: Exception? = null
+        for (copy in copies) {
+            val map = MapReader()
+            try {
+                copy.read(map::read)
+                return map.contents()
+            } catch (e: Exception) {
+                if (cut == null) cut = map.contents().takeIf { it.items.isNotEmpty() }
+                if (problem == null) problem = e
             }
-        } catch (_: Enough) {
         }
-        return Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result(), calendars, clocks, fallback.scale)
+        return cut ?: throw problem ?: IOException("no icon map")
     }
 
     /**
@@ -650,37 +647,70 @@ object IconPacks {
         return o.outWidth in 1..Libraries.MAX_IMAGE_SIDE && o.outHeight in 1..Libraries.MAX_IMAGE_SIDE
     }
 
+    /** One place a pack has its icon map in: opened, handed to [read]'s reader and closed (its parser holds native resources). */
+    internal fun interface MapCopy {
+        fun read(reader: (XmlPullParser) -> Unit)
+    }
+
+    /**
+     * Where pack [pkg] has its icon map: compiled in res/xml, as text in res/raw (Smart Launcher reads only that one) or
+     * in assets; many packs have it in more than one.
+     */
     @SuppressLint("DiscouragedApi")
-    private fun parse(res: Resources, pkg: String, other: (String, List<Pair<String, String>>) -> Unit, item: (String, String, String?) -> Unit) {
+    private fun mapCopies(res: Resources, pkg: String): List<MapCopy> {
         val xmlId = res.getIdentifier("appfilter", "xml", pkg)
         val rawId = res.getIdentifier("appfilter", "raw", pkg)
-        // Closed after reading (the resource parser and the streams hold native resources). Compiled in res/xml, else
-        // as text in res/raw (Smart Launcher reads only that one) or in assets.
-        if (xmlId != 0) {
-            res.getXml(xmlId).use { read(it, other, item) }
-        } else {
-            (if (rawId != 0) res.openRawResource(rawId) else res.assets.open("appfilter.xml")).use { input ->
-                read(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, null) }, other, item)
-            }
+        fun text(open: () -> java.io.InputStream) = MapCopy { reader ->
+            open().use { input -> reader(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, null) }) }
+        }
+        return buildList {
+            if (xmlId != 0) add(MapCopy { reader -> res.getXml(xmlId).use(reader) })
+            if (rawId != 0) add(text { res.openRawResource(rawId) })
+            add(text { res.assets.open("appfilter.xml") })
         }
     }
 
     /** Tags read from an icon map besides its items: the [Fallback]'s, calendars ([calendarOf]) and clocks ([clockOf]). */
     private val FALLBACK_TAGS = setOf("iconback", "iconmask", "iconupon", "scale", "calendar", "dynamic-clock")
 
-    private fun read(parser: XmlPullParser, other: (String, List<Pair<String, String>>) -> Unit, item: (String, String, String?) -> Unit) {
-        var ev = parser.eventType
-        while (ev != XmlPullParser.END_DOCUMENT) {
-            if (ev == XmlPullParser.START_TAG && parser.name == "item") {
-                val component = parser.getAttributeValue(null, "component")
-                val drawable = parser.getAttributeValue(null, "drawable")
-                val name = parser.getAttributeValue(null, "name")?.let { Safe.text(it, 120) }?.ifEmpty { null }
-                if (component != null && !drawable.isNullOrEmpty()) item(component, drawable, name)
-            } else if (ev == XmlPullParser.START_TAG && parser.name in FALLBACK_TAGS) {
-                other(parser.name, (0 until minOf(parser.attributeCount, 64)).map { parser.getAttributeName(it) to parser.getAttributeValue(it) })
+    /** Collects one copy of an icon map. */
+    private class MapReader {
+        private val byDrawable = LinkedHashMap<String, MutableList<String>>()
+        private val names = HashMap<String, String>()
+        private val fallback = Fallback.Reader()
+        private val calendars = ArrayList<Item>()
+        private val clocks = ArrayList<ClockTag>()
+        private var count = 0
+
+        fun read(parser: XmlPullParser) {
+            var ev = parser.eventType
+            while (ev != XmlPullParser.END_DOCUMENT && count < MAX_COMPONENTS) {
+                if (ev == XmlPullParser.START_TAG && parser.name == "item") {
+                    val component = parser.getAttributeValue(null, "component")
+                    val drawable = parser.getAttributeValue(null, "drawable")
+                    val name = parser.getAttributeValue(null, "name")?.let { Safe.text(it, 120) }?.ifEmpty { null }
+                    if (component != null && !drawable.isNullOrEmpty()) {
+                        byDrawable.getOrPut(drawable) { mutableListOf() } += component
+                        if (name != null) names.putIfAbsent(drawable, name)
+                        count++
+                    }
+                } else if (ev == XmlPullParser.START_TAG && parser.name in FALLBACK_TAGS) {
+                    other(parser.name, (0 until minOf(parser.attributeCount, 64)).map { parser.getAttributeName(it) to parser.getAttributeValue(it) })
+                }
+                ev = parser.next()
             }
-            ev = parser.next()
         }
+
+        private fun other(tag: String, attrs: List<Pair<String, String>>) {
+            when (tag) {
+                "calendar" -> calendarOf(attrs)?.let { if (calendars.size < MAX_CALENDARS) calendars += it }
+                "dynamic-clock" -> clockOf(attrs)?.let { if (clocks.size < MAX_CALENDARS && clocks.none { c -> c.drawable == it.drawable }) clocks += it }
+                else -> fallback.tag(tag, attrs)
+            }
+        }
+
+        /** What was read, also when the copy broke off. */
+        fun contents() = Contents(byDrawable.map { Item(it.key, it.value, names[it.key]) }, fallback.result(), calendars, clocks, fallback.scale)
     }
 
     /** "ComponentInfo{pkg/act}" entries naming this app. */
@@ -758,13 +788,17 @@ object IconPacks {
             return@runCatching android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
         }
         val d = r.getDrawable(id, null)
-        val side = drawSide(d, PICTURE_MAX, PICTURE_MAX)
-        // (Layers with nothing behind them in places: the whole picture, without the black Android draws there.)
-        WholeIcon.of(d, side) ?: createBitmap(side, side).also { out ->
-            d.setBounds(0, 0, side, side)
-            d.draw(Canvas(out))
-        }
+        drawn(d, drawSide(d, PICTURE_MAX, PICTURE_MAX))
     }.getOrNull()
+
+    /**
+     * [d] on a square of [side]. (Layers with nothing behind them in places: the whole picture, without the black Android
+     * draws there.)
+     */
+    fun drawn(d: Drawable, side: Int): Bitmap = WholeIcon.of(d, side) ?: createBitmap(side, side).also { out ->
+        d.setBounds(0, 0, side, side)
+        d.draw(Canvas(out))
+    }
 
     /** Whether [d] draws a picture (a bitmap), through wrappers (inset, rotate…), layer lists and adaptive layers. */
     private fun hasPicture(d: Drawable?): Boolean = when (d) {
@@ -868,23 +902,17 @@ object IconPacks {
     @WorkerThread
     fun monetRule(ctx: Context, pkg: String, name: String, mode: GenMode, scale: Float): AppRule? = runCatching {
         val d = drawable(ctx, pkg, name) ?: return@runCatching null
-        val b = createBitmap(SOURCE_SIZE, SOURCE_SIZE)
-        d.setBounds(0, 0, SOURCE_SIZE, SOURCE_SIZE)
-        d.draw(Canvas(b))
+        val b = drawn(d, SOURCE_SIZE)
         MonoGenerator.fromBitmap(b, mode)?.let {
             AppRule(Rules.Kind.FILE, Store.saveMask(it), mode, scale, Origin(Origin.KIND_PACK, src = Store.saveSource(b), pack = pkg, name = name))
         }
     }.getOrNull()
 
-    /** Drawable [name] of pack [pkg] as an app's colour icon, drawn at 512 px; null if it can't be drawn. */
+    /** Drawable [name] of pack [pkg] as an app's colour icon, as a library made of the pack takes it ([picture]); null if it can't be drawn. */
     @WorkerThread
     fun colorRule(ctx: Context, pkg: String, name: String, shape: ColorShape): ColorRule? = runCatching {
-        val d = drawable(ctx, pkg, name) ?: return@runCatching null
-        val size = 512
-        val b = createBitmap(size, size)
-        d.setBounds(0, 0, size, size)
-        d.draw(Canvas(b))
+        val png = picture(ctx, pkg, name)?.let { Libraries.normalizeColor(it) } ?: return@runCatching null
         val label = opened[pkg]?.name ?: runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).loadLabel(ctx.packageManager).toString() }.getOrDefault(pkg)
-        ColorRule(Store.saveColor(Store.png(b)), shape, "pack", label)
+        ColorRule(Store.saveColor(png), shape, "pack", label)
     }.getOrNull()
 }
