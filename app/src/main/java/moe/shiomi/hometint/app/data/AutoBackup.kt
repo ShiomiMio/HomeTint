@@ -17,7 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.DigestOutputStream
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
+import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.format.bestEffort
 
 /**
@@ -26,17 +32,28 @@ import moe.shiomi.hometint.format.bestEffort
  * or a move to a new package with Restore settings. The new backup is written whole under a name of its own first and
  * only then takes [NAME]'s place, the one it replaces kept as [PREVIOUS] ([replace]): an interrupted write never leaves
  * the folder without a whole backup. Nothing is written while the configuration or a library can't be read
- * (Store.damaged), so a good backup is never replaced by what is left.
+ * (Store.damaged), so a good backup is never replaced by what is left. A backup of another installation found in the
+ * folder when it is chosen (HomeTint's before a reinstall) is never written over or deleted ([settle]).
  */
 object AutoBackup {
     private const val TAG = "HomeTint"
     private const val PREFS = "auto_backup"
-    const val NAME = "hometint-backup.zip"
+    internal const val BASE = "hometint-backup"
+    const val NAME = "$BASE.zip"
     /** The backup [NAME] held before the last one. */
-    const val PREVIOUS = "hometint-backup.previous.zip"
+    const val PREVIOUS = "$BASE.previous.zip"
     /** The new backup while it is written. */
-    internal const val NEW = "hometint-backup.new.zip"
+    internal const val NEW = "$BASE.new.zip"
+    /** In place of [BASE] in a folder the other edition backs up to as well. */
+    internal val EDITION_BASE = "hometint-" + (if (Edition.MODULE) "lsposed" else "noroot") + "-backup"
     private const val DELAY_MS = 5_000L
+
+    /** Preferences: the folder was just chosen and [settle] hasn't looked at it yet; the name backed up under there (none: [BASE]). */
+    private const val LOOK = "look"
+    private const val BASE_NAME = "base"
+    /** Preferences: the checksums of the last two backups written; they stay when automatic backup is turned off. */
+    private const val OWN = "own"
+    private const val OWN_BEFORE = "own_before"
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -70,7 +87,7 @@ object AutoBackup {
         bestEffort { c.contentResolver.takePersistableUriPermission(tree, flags) }
         folder(c)?.takeIf { it != tree }?.let { old -> bestEffort { c.contentResolver.releasePersistableUriPermission(old, flags) } }
         val name = runCatching { displayName(c, DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))) }.getOrNull()
-        prefs(c).edit { putString("tree", tree.toString()); putString("name", name); putBoolean("failed", false) }
+        prefs(c).edit { putString("tree", tree.toString()); putString("name", name); putBoolean("failed", false); putBoolean(LOOK, true) }
         folderName = name
         failed = false
         main.removeCallbacks(task)
@@ -80,7 +97,7 @@ object AutoBackup {
     fun disable(ctx: Context) {
         val c = ctx.applicationContext
         folder(c)?.let { bestEffort { c.contentResolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
-        prefs(c).edit { clear() }
+        prefs(c).edit { listOf("tree", "name", "failed", LOOK, BASE_NAME).forEach { remove(it) } }
         folderName = null
         failed = false
     }
@@ -103,10 +120,28 @@ object AutoBackup {
             Log.w(TAG, "auto backup skipped: the configuration or a library can't be read")
             return
         }
-        val ok = runCatching { replace(DocumentFolder(ctx, tree)) { Backup.export(it) } }
-            .onFailure { Log.w(TAG, "auto backup failed", it) }.isSuccess
+        val p = prefs(ctx)
+        val ok = runCatching {
+            val folder = DocumentFolder(ctx, tree)
+            // (A folder backed up to before, also by a version that didn't look: what is there is this installation's.)
+            val base = if (!p.getBoolean(LOOK, false)) p.getString(BASE_NAME, null) ?: BASE else {
+                val own = setOfNotNull(p.getString(OWN, null), p.getString(OWN_BEFORE, null))
+                settle(folder, own, both = Edition.otherInstalled(ctx), empty = Store.config == Config()) ?: run {
+                    Log.i(TAG, "auto backup waits for a first change: the folder holds another installation's backup")
+                    return
+                }
+            }
+            replace(folder, base) { out ->
+                val sum = MessageDigest.getInstance("SHA-256")
+                Backup.export(DigestOutputStream(out, sum))
+                // (Before it takes its place: stopped in between, whichever is there then is known as this installation's.)
+                p.edit { putString(OWN_BEFORE, p.getString(OWN, null)); putString(OWN, hex(sum)) }
+            }
+            // (Another folder may have been chosen meanwhile: that one still has to be looked at.)
+            if (folder(ctx) == tree) p.edit { remove(LOOK); putString(BASE_NAME, base) }
+        }.onFailure { Log.w(TAG, "auto backup failed", it) }.isSuccess
         if (ok) Log.i(TAG, "auto backup written")
-        prefs(ctx).edit { putBoolean("failed", !ok) }
+        p.edit { putBoolean("failed", !ok) }
         main.post { failed = !ok }
     }
 
@@ -118,19 +153,77 @@ object AutoBackup {
         /** [doc] written anew (truncated, not appended to). */
         fun write(doc: D, content: (OutputStream) -> Unit)
         fun read(doc: D): InputStream
+        /** When [doc] was last written (ms), or null when the folder doesn't say. */
+        fun modified(doc: D): Long?
         fun canRename(doc: D): Boolean
         fun rename(doc: D, name: String): D
         fun delete(doc: D)
     }
 
     /**
+     * Before the first backup to a folder just chosen: the name to back up under there ([replace]'s base). A backup in it
+     * whose checksum isn't among [own] is another installation's, as a rule HomeTint's before a reinstall; [replace] would
+     * delete it at the second change from now. So it gets the time it was made in its name, as a backup saved by hand
+     * has, and is left alone from then on. With [both] editions installed it may be the other one's, which still writes
+     * it: it stays, and this edition's backups get a name of their own. Null: nothing is to be written yet, as there is
+     * nothing to back up ([empty]) and the backup there is probably about to be restored.
+     */
+    internal fun <D : Any> settle(folder: Folder<D>, own: Set<String>, both: Boolean, empty: Boolean): String? {
+        val others = others(folder, BASE, own)
+        if (others.isEmpty()) return BASE
+        if (empty) return null
+        if (!both) {
+            others.forEach { setAside(folder, it) }
+            return BASE
+        }
+        others(folder, EDITION_BASE, own).forEach { setAside(folder, it) }
+        return EDITION_BASE
+    }
+
+    /** The backups named after [base] in [folder] whose checksum isn't among [own]. */
+    private fun <D : Any> others(folder: Folder<D>, base: String, own: Set<String>): List<D> =
+        listOf("$base.zip", "$base.previous.zip").mapNotNull(folder::find).filter { doc ->
+            val sum = MessageDigest.getInstance("SHA-256")
+            folder.read(doc).use { i ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = i.read(buf)
+                    if (n < 0) break
+                    sum.update(buf, 0, n)
+                }
+            }
+            hex(sum) !in own
+        }
+
+    /** Gives backup [doc] a dated name no other document has: renamed, or copied where documents can't be renamed. */
+    private fun <D : Any> setAside(folder: Folder<D>, doc: D) {
+        val stem = BASE + "-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(folder.modified(doc) ?: System.currentTimeMillis()))
+        val name = generateSequence(1) { it + 1 }.map { if (it == 1) "$stem.zip" else "$stem-$it.zip" }.first { folder.find(it) == null }
+        if (folder.canRename(doc)) {
+            folder.rename(doc, name)
+            return
+        }
+        val copy = folder.create(name)
+        try {
+            folder.write(copy) { out -> folder.read(doc).use { it.copyTo(out) } }
+        } catch (t: Throwable) {
+            bestEffort { folder.delete(copy) }
+            throw t
+        }
+    }
+
+    private fun hex(sum: MessageDigest) = sum.digest().joinToString("") { "%02x".format(it) }
+
+    /**
      * Writes a new backup into [folder] with [content]: whole under [NEW] first (a leftover of an interrupted run is
      * written over), then [NAME] becomes [PREVIOUS] and [NEW] becomes [NAME], so a whole backup is there at every
      * moment. In a folder whose documents can't be renamed, [NAME] is written over from the new copy, which is kept
-     * until that is done.
+     * until that is done. ([base]: what those names begin with in place of [BASE].)
      */
-    internal fun <D : Any> replace(folder: Folder<D>, content: (OutputStream) -> Unit) {
-        val new = folder.find(NEW) ?: folder.create(NEW)
+    internal fun <D : Any> replace(folder: Folder<D>, base: String = BASE, content: (OutputStream) -> Unit) {
+        val name = "$base.zip"
+        val previous = "$base.previous.zip"
+        val new = folder.find("$base.new.zip") ?: folder.create("$base.new.zip")
         try {
             folder.write(new, content)
         } catch (t: Throwable) {
@@ -138,13 +231,13 @@ object AutoBackup {
             throw t
         }
         if (folder.canRename(new)) {
-            folder.find(NAME)?.let { old ->
-                folder.find(PREVIOUS)?.let(folder::delete)
-                folder.rename(old, PREVIOUS)
+            folder.find(name)?.let { old ->
+                folder.find(previous)?.let(folder::delete)
+                folder.rename(old, previous)
             }
-            folder.rename(new, NAME)
+            folder.rename(new, name)
         } else {
-            val doc = folder.find(NAME) ?: folder.create(NAME)
+            val doc = folder.find(name) ?: folder.create(name)
             folder.write(doc) { out -> folder.read(new).use { it.copyTo(out) } }
             folder.delete(new)
         }
@@ -175,6 +268,12 @@ object AutoBackup {
         }
 
         override fun read(doc: Uri): InputStream = resolver.openInputStream(doc) ?: error("no stream")
+
+        override fun modified(doc: Uri): Long? = runCatching {
+            resolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).takeIf { it > 0 } else null
+            }
+        }.getOrNull()
 
         override fun canRename(doc: Uri): Boolean = runCatching {
             resolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
