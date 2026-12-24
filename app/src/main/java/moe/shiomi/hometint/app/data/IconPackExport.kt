@@ -53,7 +53,7 @@ import org.json.JSONObject
  * Expressive dialog whose switch hides the pack's launcher entry) with its own manifest, the template's resource table
  * renamed to the pack's package plus the icons and icon map, signed with a key kept in this phone's Android Keystore, and
  * installed with the system installer (the first time the user confirms; later versions update it). A pack is a
- * snapshot: after icons or apps change, it is made again.
+ * snapshot: after its icons change, or an app it has an icon for is installed, it is made again ([match]).
  */
 object IconPackExport {
     /** Every exported pack's package starts with this ("…iconpack.p" + random hex). */
@@ -96,7 +96,7 @@ object IconPackExport {
         }
     }
 
-    /** A pack made here; [stamp] says what it was made from, to notice when it no longer matches. */
+    /** A pack made here; [stamp] says what it was made from, to notice when it no longer matches ([match]). */
     data class Record(
         val pkg: String,
         val name: String,
@@ -140,6 +140,15 @@ object IconPackExport {
         val contacts: List<Contacts.Entry> = emptyList(),
         /** The shape OriginOS cuts its icons to (PackShape). */
         val shape: PackShape = PackShape.SYSTEM,
+        /** Its first install was cancelled or refused: kept with what was typed for it, to install or edit. */
+        val neverInstalled: Boolean = false,
+        /**
+         * Android's developer verification blocks the key it is signed with: each new version would be refused too, so it
+         * isn't made again by itself, only when asked for.
+         */
+        val refused: Boolean = false,
+        /** Of a pack just made: what it holds for the apps here. (Kept beside the records, by version: PackState.) */
+        internal val state: PackState? = null,
     )
 
     // ---- records -----------------------------------------------------------------------------------------------
@@ -168,7 +177,7 @@ object IconPackExport {
         }
     }
 
-    /** The packs made here, as installed. */
+    /** The packs made here, as installed (or never installed: [Record.neverInstalled]). */
     @Synchronized
     fun records(ctx: Context): List<Record> = read(ctx, "packs")
 
@@ -192,7 +201,8 @@ object IconPackExport {
                 o.optInt("miss").coerceAtLeast(0), o.optString("lib").takeIf(Config::isLibraryId), o.optLong("svc").coerceAtLeast(0),
                 contacts(o.optJSONArray("con")),
                 // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
-                if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape)
+                if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape,
+                o.optBoolean("new"), o.optBoolean("refused"))
         }
     }.getOrElse { emptyList() }
 
@@ -249,6 +259,8 @@ object IconPackExport {
                         it.library?.let { l -> put("lib", l) }
                         if (it.savedVersion > 0) put("svc", it.savedVersion)
                         put("shape", it.shape.id)
+                        if (it.neverInstalled) put("new", true)
+                        if (it.refused) put("refused", true)
                         if (it.support.isNotEmpty()) put("sup", JSONArray().apply {
                             it.support.forEach { s -> put(JSONObject().put("k", s.kind.id).put("l", s.label).put("v", s.value)) }
                         })
@@ -261,26 +273,53 @@ object IconPackExport {
         Durable.writeKeepingPrevious(file(ctx), JSONObject().put("packs", json(packs)).put("pending", json(pending)).toString().toByteArray())
         // (Payment codes no pack shows any more.)
         PackSupport.prune(ctx, (packs + pending).flatMap { it.support }.filter { it.kind == PackSupport.Kind.CODE }.mapTo(HashSet()) { it.value })
+        PackState.prune(ctx, packs + pending)
         main.post { recordsTick.intValue++ }
     }
 
     /** Pack [r] is being installed: kept aside, so a cancelled or failed install leaves its record as it was. */
     @Synchronized
-    internal fun savePending(ctx: Context, r: Record) = save(ctx, records(ctx), pending(ctx).filter { it.pkg != r.pkg } + r)
+    internal fun savePending(ctx: Context, r: Record) {
+        r.state?.let { PackState.write(ctx, r, it) }
+        save(ctx, records(ctx), pending(ctx).filter { it.pkg != r.pkg } + r)
+    }
 
     /** Pack [pkg] was installed: its pending record becomes its record. False when that couldn't be saved. */
     @Synchronized
     fun commitPending(ctx: Context, pkg: String): Boolean = saving {
-        val p = pending(ctx).firstOrNull { it.pkg == pkg } ?: return@saving
+        val p = pending(ctx).firstOrNull { it.pkg == pkg }?.copy(neverInstalled = false, refused = false) ?: return@saving
         // (In its place in the list: rows don't move when a pack is updated.)
         val records = records(ctx)
         val next = if (records.any { it.pkg == pkg }) records.map { if (it.pkg == pkg) p else it } else records + p
         save(ctx, next, pending(ctx).filter { it.pkg != pkg })
     }
 
-    /** False when that couldn't be saved. */
+    /**
+     * Pack [pkg] wasn't installed: its record stays as it was. One never installed before keeps the pending one as its
+     * record ([Record.neverInstalled]): what was typed for it is nowhere else. [refused]: see [Record.refused]. False when
+     * that couldn't be saved.
+     */
     @Synchronized
-    fun dropPending(ctx: Context, pkg: String): Boolean = saving { save(ctx, records(ctx), pending(ctx).filter { it.pkg != pkg }) }
+    fun dropPending(ctx: Context, pkg: String, refused: Boolean = false): Boolean = saving {
+        val records = records(ctx)
+        val p = pending(ctx).firstOrNull { it.pkg == pkg }?.copy(neverInstalled = true)
+        val next = when {
+            p == null -> records
+            records.none { it.pkg == pkg } -> records + p
+            else -> records.map { if (it.pkg == pkg && it.neverInstalled) p else it }
+        }
+        save(ctx, next.map { if (refused && it.pkg == pkg) it.copy(refused = true) else it }, pending(ctx).filter { it.pkg != pkg })
+    }
+
+    /** Whether the pending version of pack [pkg], installed now, changes an icon of an app here (PackState.iconsChanged). */
+    @Synchronized
+    internal fun iconsChanged(ctx: Context, pkg: String): Boolean {
+        // (Installed again after it was removed: its icons were gone meanwhile.)
+        val now = runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.getOrNull()
+        if (now != null && now.firstInstallTime == now.lastUpdateTime) return true
+        fun state(list: List<Record>) = list.firstOrNull { it.pkg == pkg }?.let { PackState.read(ctx, it) }
+        return PackState.iconsChanged(state(records(ctx)), state(pending(ctx)))
+    }
 
     /** Version [vc] of pack [pkg] was saved to a file: later versions are numbered above it. False when that couldn't be saved. */
     @Synchronized
@@ -370,15 +409,16 @@ object IconPackExport {
         /** New packs whose install an earlier run of HomeTint left unfinished: pending, and nothing here works on them. */
         @WorkerThread
         fun orphans(ctx: Context): List<Record> {
-            val made = records(ctx).map { it.pkg }.toSet()
+            val made = records(ctx).filter { !it.neverInstalled }.map { it.pkg }.toSet()
             return pending(ctx).filter { it.pkg !in made }
         }
 
         /**
-         * A new pack that couldn't be made or installed, until a page has said it: it has no row to say it.
-         * [autoBlocker]: Samsung's Auto Blocker stopped the install (Launchers.autoBlocked).
+         * A pack that couldn't be made or installed when asked for, until a page has said it. [row]: the list of packs has
+         * a row for it, which says it there. [autoBlocker]: Samsung's Auto Blocker stopped the install
+         * (Launchers.autoBlocked).
          */
-        class Failure(val pkg: String, val why: String, val autoBlocker: Boolean = false)
+        class Failure(val pkg: String, val why: String, val row: Boolean, val autoBlocker: Boolean = false)
 
         /** See [Failure]. */
         var failed by mutableStateOf<Failure?>(null)
@@ -435,14 +475,15 @@ object IconPackExport {
                     return@Thread
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
-                    if (byItself.remove(r.pkg)) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
+                    val itself = byItself.remove(r.pkg)
+                    if (itself) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
                     val message = e.message ?: e.toString()
                     val known = runCatching { (records(app) + pending(app)).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
                         running = null
                         states[r.pkg] = State.Failed(message, false)
                         drafts.remove(r.pkg)
-                        if (!known) failed = Failure(r.pkg, message)
+                        if (!itself) failed = Failure(r.pkg, message, row = known)
                     }
                     return@Thread
                 }
@@ -455,13 +496,13 @@ object IconPackExport {
                     Installer.install(app, apk, r.pkg)
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: install failed", e)
-                    if (byItself.remove(r.pkg)) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
+                    val itself = byItself.remove(r.pkg)
+                    if (itself) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
                     val message = e.message ?: e.toString()
                     dropPending(app, r.pkg)
-                    val known = runCatching { records(app).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
                         states[r.pkg] = State.Failed(message, false)
-                        if (!known) failed = Failure(r.pkg, message)
+                        if (!itself) failed = Failure(r.pkg, message, row = true)
                     }
                 }
             }, "HomeTintPack").start()
@@ -530,8 +571,11 @@ object IconPackExport {
         /** The system asks the user first: [intent] is its confirmation, shown when the page is in front. */
         data class Confirm(val intent: Intent) : State
         data object Done : State
-        /** [conflict]: a package of that name signed with another key is installed (it must be removed first). */
-        data class Failed(val message: String, val conflict: Boolean, val autoBlocker: Boolean = false) : State
+        /**
+         * [conflict]: a package of that name signed with another key is installed (it must be removed first). [explain]: the
+         * system's own screen about it, shown when the page is in front, as [Confirm].
+         */
+        data class Failed(val message: String, val conflict: Boolean, val autoBlocker: Boolean = false, val explain: Intent? = null) : State
     }
 
     // ---- automatic updates ------------------------------------------------------------------------------------------
@@ -545,7 +589,7 @@ object IconPackExport {
 
     /**
      * Keeps packs set to update automatically in step with HomeTint's icons: after configuration changes, and once at
-     * start (apps installed or removed meanwhile). Only packs HomeTint installed itself and signed with this phone's key
+     * start (apps installed or updated meanwhile). Only packs HomeTint installed itself and signed with this phone's key
      * are made again, since only those update without the system asking; the others say that their icons changed.
      */
     fun startAuto(ctx: Context) {
@@ -554,8 +598,7 @@ object IconPackExport {
         // up (a pack that still needs installing is made again; a new one by the icon pack page, see [Task.interrupted]).
         bestEffort {
             val installer = ctx.packageManager.packageInstaller
-            val made = records(ctx).map { it.pkg }.toSet()
-            val new = pending(ctx).map { it.pkg }.filter { it !in made }.toSet()
+            val new = Task.orphans(ctx).map { it.pkg }.toSet()
             installer.mySessions.forEach {
                 if (it.appPackageName in new) Task.interrupted += it.sessionId
                 bestEffort { installer.abandonSession(it.sessionId) }
@@ -602,15 +645,15 @@ object IconPackExport {
 
     /**
      * The first pack that updates by itself whose icons no longer match HomeTint's (or its library's), as its next
-     * version; or null. (A pack whose library was removed stays as it is.)
+     * version; or null. (A pack whose library was removed stays as it is; one the system refused, unless [asked].)
      */
     @WorkerThread
-    private fun nextStale(ctx: Context): Record? = runCatching {
+    private fun nextStale(ctx: Context, asked: Boolean = false): Record? = runCatching {
         records(ctx).firstNotNullOfOrNull { r ->
-            if (!r.auto || Task.states[r.pkg].let { it != null && it !is State.Done && it !is State.Failed }) return@firstNotNullOfOrNull null
+            if (!r.auto || (r.refused && !asked) || Task.states[r.pkg].let { it != null && it !is State.Done && it !is State.Failed }) return@firstNotNullOfOrNull null
             if (r.library != null && Store.config.libraries.none { it.id == r.library }) return@firstNotNullOfOrNull null
             val inst = installed(ctx, r.pkg) ?: return@firstNotNullOfOrNull null
-            if (!inst.ours || !installedByUs(ctx, r.pkg) || stamp(ctx, r.style, r.library, r.shape) == r.stamp) null
+            if (!inst.ours || !installedByUs(ctx, r.pkg) || !match(ctx, r).changed) null
             else r.copy(versionCode = maxOf(r.versionCode, inst.versionCode) + 1)
         }
     }.getOrNull()
@@ -631,7 +674,7 @@ object IconPackExport {
         // (Nothing installed or removed since the last run: the packs still match; HomeTint's own changes are made
         // while it is open.)
         if (changed == null && seq >= 0) return
-        updateStale(ctx)
+        updateStale(ctx, asked = false)
         // (Kept only once the packs are in step: a run stopped halfway is made again. The number from before the
         // packs were made: their own installs show up next time, which finds them in step.)
         prefs.edit {
@@ -649,15 +692,15 @@ object IconPackExport {
     /**
      * Every pack that updates by itself and no longer matches what it is made of, made again and handed to the installer
      * one after the other (at most eight minutes); waits for each. For background work: PackRefreshJob, and
-     * LibraryUpdateJob after libraries updated by themselves.
+     * LibraryUpdateJob after libraries updated by themselves; and to try again when [asked] to (Record.refused).
      */
     @WorkerThread
-    fun updateStale(ctx: Context) {
+    fun updateStale(ctx: Context, asked: Boolean = true) {
         appContext = appContext ?: ctx.applicationContext
         val end = android.os.SystemClock.uptimeMillis() + java.util.concurrent.TimeUnit.MINUTES.toMillis(8)
         val done = HashSet<String>()
         while (android.os.SystemClock.uptimeMillis() < end) {
-            val next = nextStale(ctx)?.takeIf { it.pkg !in done } ?: return
+            val next = nextStale(ctx, asked)?.takeIf { it.pkg !in done } ?: return
             done += next.pkg
             // (One silent update every 30 seconds at most: see lastCommit.)
             silentWait().takeIf { lastCommit > 0 && it > 0 }?.let { Thread.sleep(it) }
@@ -746,31 +789,130 @@ object IconPackExport {
             .map { it.activityInfo.packageName }.distinct().filter { it !in known }
     }
 
+    /** The packages of the packs made here, whatever their names (an author may choose one). */
+    internal fun madeHere(ctx: Context): Set<String> = (records(ctx) + pending(ctx)).mapTo(HashSet()) { it.pkg }
+
+    /** How a pack matches HomeTint's icons and the apps here now: whether it is out of date, and the apps without an icon in it. */
+    class Match(val changed: Boolean, val missing: Int)
+
     /**
-     * What a pack made now would be made from: the icon settings, the apps' entry points, the style and HomeTint's
-     * version (its page template). A pack whose stamp differs no longer matches what HomeTint makes (an app's own new
-     * icon isn't noticed).
+     * Whether pack [r] would come out otherwise made now: other settings ([stamp]), an app here since that it would have an
+     * icon for, or (a pack of HomeTint's own Monet icons) an app updated since with another icon of its own. Apps gone
+     * don't count, nor new ones without an icon: the pack's icons stay the same.
      */
     @WorkerThread
-    fun stamp(ctx: Context, style: Style, library: String? = null, shape: PackShape = PackShape.SYSTEM): String {
+    fun match(ctx: Context, r: Record): Match {
+        val c = configFor(r) ?: return Match(true, r.missing)
+        val all = Apps.load(ctx)
+        // (Not the packs made here: each has a launcher entry, so installing one would make it out of date at once.)
+        val packs = madeHere(ctx)
+        if (!r.stamp.startsWith(STAMP)) {
+            return Match(oldStamp(c, r, all.filter { it.pkg !in packs }) != r.stamp, r.missing)
+        }
+        // (Lost: the next version has one.)
+        val state = PackState.read(ctx, r) ?: return Match(true, r.missing)
+        val apps = all.filter { !it.pkg.startsWith(PACKAGE_PREFIX) && it.pkg !in packs }
+        val here = apps.map { it.activityTarget }
+        val covered = covers(c, r.style)
+        val changed = state.stale || stamp(r.style, r.library, r.shape) != r.stamp || state.lacks(here, covered) ||
+            (r.style == Style.MONET && r.library == null && otherIcon(ctx, c, r, state, all, apps))
+        return Match(changed, state.missing(here, covered))
+    }
+
+    /** The list of apps (as loaded) each pack was last looked at with in [otherIcon], by package and version. */
+    private val lookedAt = java.util.concurrent.ConcurrentHashMap<String, List<AppEntry>>()
+
+    /**
+     * Whether an app of [apps] updated since [state] has another icon of its own than pack [r], as the pack would hold it.
+     * What was found is kept, so an updated app is looked at once: only the ones updated after it from then on.
+     */
+    private fun otherIcon(ctx: Context, c: Config, r: Record, state: PackState, all: List<AppEntry>, apps: List<AppEntry>): Boolean {
+        val key = "${r.pkg}-${r.versionCode}"
+        // (The same list: no app was installed or updated since the last time, Apps.load.)
+        if (lookedAt[key] === all) return false
+        val now = System.currentTimeMillis()
+        val updated = apps.filter { state.mayChange(it.activityTarget) }.groupBy { it.pkg }
+            .filterKeys { pkg -> runCatching { ctx.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }.getOrDefault(0L) > state.since }.values.flatten()
+        val rules = Store.previewRules(c)
+        // (One without an icon of its own now, or that can't be read: the pack keeps what it has.)
+        val other = updated.any { e -> IconPackBuild.fixedGlyph(ctx, e, rules)?.let { (mask, source) -> IconPackBuild.glyphMark(mask, source) }
+            ?.let { it != state.icons[e.activityTarget] } ?: false }
+        if (updated.isNotEmpty()) bestEffort { PackState.write(ctx, r, if (other) state.copy(stale = true) else state.copy(since = now)) }
+        if (!other) lookedAt[key] = all
+        return other
+    }
+
+    /**
+     * Which app entries ("package/class") a pack of [style] made from [c] has an icon for: with colour icons, the ones the
+     * settings and libraries give one; with Monet icons every app, unless only libraries (and rules) are a source of them.
+     */
+    internal fun covers(c: Config, style: Style): (String) -> Boolean {
+        fun <V> of(map: Map<String, V>, t: String): V? = map[t] ?: map[t.substringBefore('/')]
+        val colors = Store.colorMap(c, null)
+        val colour = { t: String -> of(colors, t).let { it != null && it != "-" } }
+        if (style == Style.COLOR) return colour
+        val sources = c.chain.filter { it.enabled }.map { it.stage }
+        if (sources.any { it != moe.shiomi.hometint.core.Rules.Stage.LIBRARY }) return { true }
+        val masks = if (sources.isEmpty()) emptyMap() else Store.libraryMap(c, null)
+        return { t ->
+            val rule = of(c.rules, t)?.kind
+            of(masks, t) != null || colour(t) || (rule != null && rule != moe.shiomi.hometint.core.Rules.Kind.AUTO && rule != moe.shiomi.hometint.core.Rules.Kind.NONE)
+        }
+    }
+
+    /** What stamps start with since a pack's apps are kept apart from them (PackState): older ones are 40 hex digits. */
+    private const val STAMP = "2:"
+
+    /**
+     * What a pack made now would be made from, the apps here aside: the icon settings and the icons they and the libraries
+     * give, the style, the OriginOS shape and HomeTint's version (a pack carries its page template, text and languages, so
+     * an update of HomeTint makes the packs that update by themselves again). A pack whose stamp differs no longer matches
+     * what HomeTint makes (for the rest see [match]).
+     */
+    @WorkerThread
+    fun stamp(style: Style, library: String? = null, shape: PackShape = PackShape.SYSTEM): String {
         val lib = library?.let { id -> Store.config.libraries.firstOrNull { it.id == id } }
         // (A pack of a library that was removed matches nothing: it is made of nothing any more.)
         if (library != null && lib == null) return ""
-        // (Not the packs made here: each has a launcher entry, so installing one would make it out of date at once.)
-        val packs = (records(ctx) + pending(ctx)).mapTo(HashSet()) { it.pkg }
-        val apps = Apps.load(ctx).filter { it.pkg !in packs }
-        val s = stampOf(if (lib != null) libraryConfig(lib) else Store.config, apps.mapTo(HashSet()) { it.pkg }, apps.map { it.activityTarget },
-            style, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib)
+        return settingsOf(if (lib != null) libraryConfig(lib) else Store.config, style, shape, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib)
+    }
+
+    /**
+     * [stamp] of a pack made from [c]. (All a library has goes into a pack, for apps not here too: its maps count whole,
+     * whatever apps are here.) A pack of library [lib] adds what its credits and page say about it.
+     */
+    internal fun settingsOf(c: Config, style: Style, shape: PackShape, version: Int, lib: LibraryRef? = null): String = STAMP + hash(listOf(
+        c.rulesText(), Store.libraryMap(c, null), c.chainText(), c.scale, c.genMode.id, Store.colorMap(c, null), kept(c), style.id, shape.id, version,
+        lib?.let { listOf(it.name, it.author, it.license, it.homepage, it.version, it.description, it.translations) },
+    ))
+
+    /** What the look of a pack's icons depends on besides the pictures PackState names: what libraries keep beside them, the shape, HomeTint's version. */
+    internal fun lookOf(c: Config, shape: PackShape): String = hash(listOf(kept(c), shape.id, moe.shiomi.hometint.BuildConfig.VERSION_CODE))
+
+    /** What the applied libraries keep of icon packs, as hashes that are the same in every process (an enum's, a clock layer's role, isn't). */
+    private fun kept(c: Config): List<Any> = c.libraries.filter { it.enabled }.mapNotNull { l ->
+        Store.packExtras(l.id)?.let { x -> listOf(l.id, x.copy(clocks = emptyMap()).hashCode(), x.clocks.mapValues { it.value.toString() }.hashCode()) }
+    }
+
+    private fun hash(what: List<Any?>): String =
+        MessageDigest.getInstance("SHA-1").digest(what.toString().toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /**
+     * The stamp pack [r] would have as HomeTint wrote them before [STAMP], to tell whether one made then still matches: it
+     * is made again once, for a change or HomeTint's update, and has the new kind from then on.
+     */
+    private fun oldStamp(c: Config, r: Record, apps: List<AppEntry>): String {
+        val lib = r.library?.let { id -> c.libraries.firstOrNull { it.id == id } }
+        val s = stampOf(c, apps.mapTo(HashSet()) { it.pkg }, apps.map { it.activityTarget }, r.style, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib)
         // (A pack carries its OriginOS shape, a library's too; packs without one keep the stamps they had.)
-        return if (shape == PackShape.SYSTEM) s else MessageDigest.getInstance("SHA-1").digest("$s/${shape.id}".toByteArray())
+        return if (r.shape == PackShape.SYSTEM) s else MessageDigest.getInstance("SHA-1").digest("$s/${r.shape.id}".toByteArray())
             .joinToString("") { "%02x".format(it) }
     }
 
     /**
-     * The stamp of a pack made from [c] for the apps [installed] (packages) and [targets] (their entry points): its
-     * settings and the icons they give, [style] and HomeTint's [version] (a pack carries this version's page template, its
-     * text and languages, so an update of HomeTint makes the packs that update by themselves again). A pack of library
-     * [lib] adds what its credits and page say about it.
+     * The older stamp ([oldStamp]) of a pack made from [c] for the apps [installed] (packages) and [targets] (their entry
+     * points): its settings and the icons they give, [style] and HomeTint's [version]. A pack of library [lib] adds what
+     * its credits and page say about it. (Never changed: records from before are compared with it.)
      */
     internal fun stampOf(c: Config, installed: Set<String>, targets: List<String>, style: Style, version: Int, lib: LibraryRef? = null): String {
         // (The libraries' icons for apps not here and what they keep of icon packs go into a pack too: counted when there

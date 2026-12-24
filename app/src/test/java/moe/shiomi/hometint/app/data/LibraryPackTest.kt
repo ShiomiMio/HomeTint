@@ -34,6 +34,8 @@ class LibraryPackTest {
 
     @After
     fun tearDown() {
+        // (The store keeps it in memory for the tests after this one.)
+        Store.writePackExtras("La", null)
         ctx.delete()
     }
 
@@ -87,6 +89,70 @@ class LibraryPackTest {
                 Store.colorMap(config, apps).toString(), targets.sorted(), "monet", 1,
             ).toString().toByteArray()).joinToString("") { "%02x".format(it) },
         )
+    }
+
+    /** Which apps are here doesn't count in the stamp packs get now: an app without an icon in it leaves the pack as it is. */
+    @Test
+    fun appsCountOnlyWhereThePackHasAnIconForThem() {
+        fun stamp(c: Config = IconPackExport.libraryConfig(mine), shape: PackShape = PackShape.SYSTEM) =
+            IconPackExport.settingsOf(c, IconPackExport.Style.MONET, shape, 1, mine)
+        val first = stamp()
+        assertTrue(first.startsWith("2:"))
+        assertEquals(first, stamp())
+        assertNotEquals(first, stamp(shape = PackShape.CIRCLE))
+        Store.writePackExtras("La", PackExtras(components = mapOf("com.notHere" to listOf("com.notHere.Main"))))
+        assertNotEquals(first, stamp())
+        Store.writePackExtras("La", null)
+        assertEquals(first, stamp())
+        // A pack of one library: the apps that library has an icon for.
+        val monet = IconPackExport.covers(IconPackExport.libraryConfig(mine), IconPackExport.Style.MONET)
+        assertEquals(listOf(true, true, false), listOf("com.a/com.a.Main", "com.b/com.b.Main", "com.c/com.c.Main").map(monet))
+        val colour = IconPackExport.covers(IconPackExport.libraryConfig(mine), IconPackExport.Style.COLOR)
+        assertEquals(listOf(true, false), listOf("com.a/com.a.Main", "com.b/com.b.Main").map(colour))
+        // HomeTint's Monet icons: every app has one, the last source makes it.
+        assertTrue(IconPackExport.covers(config, IconPackExport.Style.MONET)("com.z/com.z.Main"))
+        // An app set to its original icon by hand is none of a colour pack's.
+        val none = Config(libraries = listOf(mine.copy(enabled = true)), colorRules = mapOf("com.a" to ColorRule(null)))
+        assertEquals(false, IconPackExport.covers(none, IconPackExport.Style.COLOR)("com.a/com.a.Main"))
+    }
+
+    /** A library that isn't applied says nothing about the icons of those that are, but for an icon picked by hand from it. */
+    @Test
+    fun layersAndDarkPicturesOfWhatIsInUse() {
+        val on = mine.copy(enabled = true)
+        val off = other.copy(enabled = false)
+        val kept = mapOf(
+            "La" to PackExtras(layers = mapOf(color('q') to PackExtras.Layers(null, color('u')))),
+            "Lb" to PackExtras(
+                layers = mapOf(color('a') to PackExtras.Layers(color('l'), color('m')), color('z') to PackExtras.Layers(color('n'), color('o')),
+                    color('y') to PackExtras.Layers(null, color('p'))),
+                darks = mapOf(color('a') to color('x'), color('z') to color('y')),
+            ),
+        )
+        fun beside(vararg libraries: LibraryRef, rules: Map<String, ColorRule> = emptyMap()) =
+            IconPackBuild.BesideIcons(Config(libraries = libraries.toList(), colorRules = rules), kept::get)
+        // (Library La has com.a's picture, color a; Lb, switched off, says more about the same picture.)
+        val plain = beside(off, on)
+        assertEquals(null, plain.dark(color('a')))
+        assertEquals(null, plain.layers(color('a')))
+        assertEquals(PackExtras.Layers(null, color('u')), plain.layers(color('q')))
+        // Applied, it counts.
+        assertEquals(color('x'), beside(other, on).dark(color('a')))
+        // An icon only it has, picked by hand: with its picture for dark mode, and that one's layers.
+        val picked = beside(off, on, rules = mapOf("com.b" to ColorRule(color('z'), from = "library"), "com.c" to ColorRule(color('a')), "com.d" to ColorRule(null)))
+        assertEquals(color('y'), picked.dark(color('z')))
+        assertEquals(PackExtras.Layers(color('n'), color('o')), picked.layers(color('z')))
+        assertEquals(PackExtras.Layers(null, color('p')), picked.layers(color('y')))
+        // (One the applied library has is that library's, picked by hand or not.)
+        assertEquals(null, picked.dark(color('a')))
+    }
+
+    @Test
+    fun iconsCutToTheShape() {
+        assertTrue(IconPackBuild.cutValue(color('a') + ":system"))
+        assertTrue(IconPackBuild.cutValue(color('a') + ":system:" + color('b')))
+        assertEquals(false, IconPackBuild.cutValue(color('a') + ":keep:" + color('b')))
+        assertEquals(false, IconPackBuild.cutValue("-"))
     }
 
     /** A pack also holds the library's icons for apps not here and what it kept of an icon pack: those changing, made again. */

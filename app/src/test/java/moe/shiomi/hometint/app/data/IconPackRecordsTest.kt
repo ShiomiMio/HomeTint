@@ -82,6 +82,53 @@ class IconPackRecordsTest {
     }
 
     @Test
+    fun aPackNeverInstalledKeepsWhatWasTypedForIt() {
+        file.writeText(JSONObject().put("packs", JSONArray().put(record(b)))
+            .put("pending", JSONArray().put(record(a).put("author", "Mio").put("vc", 1))).toString())
+        // Its first install cancelled: a record of its own, not one of a stopped run's.
+        assertTrue(IconPackExport.dropPending(ctx, a))
+        assertEquals(listOf(b to false, a to true), IconPackExport.records(ctx).map { it.pkg to it.neverInstalled })
+        assertTrue(IconPackExport.pending(ctx).isEmpty())
+        // Made again (edited meanwhile) and cancelled again: what was typed last.
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[1].copy(name = "New", versionCode = 2))
+        assertEquals(listOf(a), IconPackExport.Task.orphans(ctx).map { it.pkg })
+        assertTrue(IconPackExport.dropPending(ctx, a))
+        assertEquals(listOf("New" to 2L), IconPackExport.records(ctx).filter { it.neverInstalled }.map { it.name to it.versionCode })
+        // Installed: as any other.
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[1].copy(versionCode = 3))
+        assertTrue(IconPackExport.commitPending(ctx, a))
+        assertEquals(listOf(b to 1L, a to 3L), IconPackExport.records(ctx).map { it.pkg to it.versionCode })
+        assertTrue(IconPackExport.records(ctx).none { it.neverInstalled })
+    }
+
+    @Test
+    fun aRefusedUpdateLeavesTheRecordAndIsKeptInMind() {
+        file.writeText(JSONObject().put("packs", JSONArray().put(record(a)))
+            .put("pending", JSONArray().put(record(a).put("vc", 2))).toString())
+        assertTrue(IconPackExport.dropPending(ctx, a, refused = true))
+        assertEquals(listOf(Triple(1L, true, false)), IconPackExport.records(ctx).map { Triple(it.versionCode, it.refused, it.neverInstalled) })
+        // (Until one goes through.)
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[0].copy(versionCode = 3))
+        assertTrue(IconPackExport.commitPending(ctx, a))
+        assertEquals(listOf(3L to false), IconPackExport.records(ctx).map { it.versionCode to it.refused })
+    }
+
+    @Test
+    fun whatAVersionHoldsGoesWithItsRecord() {
+        val state = PackState(mapOf("com.a/A" to "x"), "look", 5)
+        file.writeText(records(b))
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[0].copy(versionCode = 2, state = state))
+        assertEquals(state, PackState.read(ctx, IconPackExport.pending(ctx)[0]))
+        assertTrue(IconPackExport.iconsChanged(ctx, b))
+        assertTrue(IconPackExport.commitPending(ctx, b))
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[0].copy(versionCode = 3, state = state.copy(since = 9)))
+        assertFalse(IconPackExport.iconsChanged(ctx, b))
+        assertTrue(IconPackExport.dropPending(ctx, b))
+        assertEquals(state, PackState.read(ctx, IconPackExport.records(ctx)[0]))
+        assertEquals(1, File(ctx.filesDir, "icon_pack_state").list()!!.size)
+    }
+
+    @Test
     fun changedPackagesCountOnlyWithinTheBootTheyWereKeptIn() {
         // (The system counts from 0 again after each start: a number kept before it means nothing.)
         assertEquals(42, IconPackExport.changedSince(42, 7, 7))

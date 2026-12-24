@@ -519,6 +519,11 @@ part of a library becomes:
 - An icon pack of several libraries carries no copy of them. Each app has the one drawable launchers take, so a clock's
   or layered icon's own flat picture, the other kind of a keyword's icon and calendar backgrounds stay behind; colour
   icons of apps a Monet pack gives Monet icons come back as icons to pick.
+- Launchers show a pack's pictures as they are and give only adaptive icons their icon shape. So the colour icons of a
+  library that are cut to the system icon shape (`shape` is `system`, or it was chosen when the library was applied),
+  calendars' day icons and launcher keywords' icons included, are adaptive icons that fill the shape in a pack: the
+  opaque part of the icon, what is clear in it filled in the colours along its edge. A pack without the library in it
+  gives these icons when it is converted back.
 - Themes have no Monet icons. They have one picture for each hand, pointing at 12 (a clock read from a theme shows
   12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. The
   launchers turn a clock only with its dial, hour hand and minute hand, so a clock without an hour or a minute hand is
