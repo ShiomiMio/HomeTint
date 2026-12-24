@@ -207,6 +207,7 @@ final class PackSource {
             Reader next = new Reader(pkg);
             boolean whole = readCopy(res, copy, next);
             // (One that breaks off, by a stray "&" or a cut file, counts as far as it goes, where none is whole.)
+            if (next.cut != null) ModuleMain.log("icon pack " + pkg + ": a copy of its icon map breaks off " + next.cut);
             if (whole || r == null && next.any()) {
                 r = next;
                 inAssets = whole && copy == Copy.ASSETS;
@@ -264,13 +265,16 @@ final class PackSource {
             this.pkg = pkg;
         }
 
-        /** Reads the map of [p]; false when it breaks off: what came before stays. */
+        /** What reading stopped at, when the map broke off. */
+        String cut;
+
+        /** Reads the map of [p]; false when it breaks off ([cut]): what came before stays. */
         boolean readAll(XmlPullParser p) {
             try {
                 read(p);
                 return true;
             } catch (Exception e) {
-                ModuleMain.log("icon pack " + pkg + ": a copy of its icon map breaks off after entry " + count + ": " + e);
+                cut = "after entry " + count + ": " + e;
                 return false;
             }
         }
