@@ -499,6 +499,7 @@
     <string name="move_hint">Petunjuk saat belum dimuat</string>
     <string name="move_hint_summary">Di halaman awal selama belum ada framework Xposed yang memuat HomeTint</string>
     <string name="restoring">Memulihkan setelan…</string>
+    <string name="exporting">Mengekspor…</string>
     <string name="backing_up">Mencadangkan setelan…</string>
     <string name="support_author">Dukung pembuat</string>
     <string name="support_add">Tambahkan cara dukungan</string>

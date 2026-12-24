@@ -499,6 +499,7 @@
     <string name="move_hint">Conseil si non chargé</string>
     <string name="move_hint_summary">Sur la page d’accueil tant qu’aucun framework Xposed n’a chargé HomeTint</string>
     <string name="restoring">Restauration des paramètres…</string>
+    <string name="exporting">Exportation…</string>
     <string name="backing_up">Sauvegarde des paramètres…</string>
     <string name="support_author">Soutenir l’auteur</string>
     <string name="support_add">Ajouter un moyen de soutien</string>

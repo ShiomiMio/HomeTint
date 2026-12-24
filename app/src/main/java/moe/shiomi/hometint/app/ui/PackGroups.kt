@@ -45,18 +45,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Launchers
+import moe.shiomi.hometint.app.data.Exports
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.IconPackExport.Record
@@ -591,11 +597,39 @@ private fun PasswordDialog(title: String, twice: Boolean, onDismiss: () -> Unit,
     )
 }
 
+/** The libraries and themes being written to a file or for sharing: which, and how far each is. */
+internal fun LazyListScope.exports() {
+    val running = Exports.running().filter { it.second != BACKUP_EXPORT }
+    group(null, running.size, key = { running[it].first }, id = "exports") { i, shapes ->
+        val (_, id, fraction) = running[i]
+        val label = stringResource(R.string.exporting)
+        SegmentedListItem(
+            verticalAlignment = listItemAlignment(),
+            shapes = shapes,
+            colors = segmentedColors(),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            leadingContent = { ListIcon(R.drawable.ic_download) },
+            overlineContent = { Text(label) },
+            supportingContent = { FractionProgress(fraction, label) },
+        ) { Text(Store.config.libraries.firstOrNull { it.id == id }?.title(LocalConfiguration.current.locales[0]) ?: label) }
+    }
+}
+
+/** What a backup being saved is under [Exports.running]. */
+internal const val BACKUP_EXPORT = "backup"
+
+/** A share done, 0 to 1 (negative: not known), as a bar under a row's text; [label] says what it is of. */
+@Composable
+internal fun FractionProgress(fraction: Float, label: String) {
+    val bar = Modifier.fillMaxWidth().padding(top = Spacing.Space200).semantics { contentDescription = label }
+    if (fraction < 0f) LinearWavyProgressIndicator(bar) else LinearWavyProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = bar)
+}
+
 /** How far making something is (m3 progress indicators: wavy, with a share once the total is known). */
 @Composable
-internal fun MakingProgress(done: Int, total: Int, text: String) {
+internal fun MakingProgress(done: Int, total: Int, text: String?) {
     Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space100)) {
-        Text(if (total > 0) stringResource(R.string.progress_count, done, total) else text)
+        (if (total > 0) stringResource(R.string.progress_count, done, total) else text)?.let { Text(it) }
         val whole = Modifier.fillMaxWidth()
         if (total > 0) LinearWavyProgressIndicator(progress = { (done.toFloat() / total).coerceIn(0f, 1f) }, modifier = whole)
         else LinearWavyProgressIndicator(modifier = whole)

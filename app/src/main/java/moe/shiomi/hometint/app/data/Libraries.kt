@@ -14,7 +14,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.graphics.createBitmap
@@ -125,7 +124,7 @@ object Libraries {
             val app = ctx.applicationContext
             val id = Safe.communityId(community)
             val then: ((LibraryRef) -> Unit)? = if (asPack) ({ ref -> LibraryPacks.install(app, ref.id) }) else null
-            run(if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
+            run(app, if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
         }
 
         /**
@@ -134,7 +133,7 @@ object Libraries {
          */
         fun applySource(ctx: Context, own: String, source: String, from: String? = null) {
             val app = ctx.applicationContext
-            run(Kind.UPDATE, own, from) { _ ->
+            run(app, Kind.UPDATE, own, from) { _ ->
                 val c = Store.config
                 val o = c.libraries.firstOrNull { it.id == own } ?: throw IllegalStateException("library removed")
                 val s = c.libraries.firstOrNull { it.id == source } ?: throw IllegalStateException("library removed")
@@ -157,8 +156,8 @@ object Libraries {
             val app = ctx.applicationContext
             val what = if (replace != null) Kind.UPDATE else if (pack == null) Kind.CREATE else Kind.CONVERT
             // (A new version made on the create page: its name and shape are what the user left there.)
-            if (pack == null) run(what, replace, from) { p -> create(app, info, content, apps, p, self = replace).copy(edited = true) }
-            else run(what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p).copy(edited = true) }
+            if (pack == null) run(app, what, replace, from) { p -> create(app, info, content, apps, p, self = replace).copy(edited = true) }
+            else run(app, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p).copy(edited = true) }
         }
 
         /**
@@ -167,14 +166,14 @@ object Libraries {
          */
         fun updateFromPack(ctx: Context, lib: LibraryRef, from: String? = null) {
             val app = ctx.applicationContext
-            run(Kind.UPDATE, lib.id, from) { p ->
+            run(app, Kind.UPDATE, lib.id, from) { p ->
                 val plan = packUpdate(app, lib) ?: throw NoIconsException()
                 createFromPack(app, plan.info, plan.content, plan.options, plan.apps, p).copy(edited = true)
             }
         }
 
         /** [then]: run on the main thread after the job succeeded, with the library it made or updated. */
-        private fun run(what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null, job: ((Progress) -> Unit) -> Made) {
+        private fun run(app: Context, what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null, job: ((Progress) -> Unit) -> Made) {
             if (running) return
             running = true
             kind = what
@@ -183,7 +182,7 @@ object Libraries {
             progress = Progress(0)
             Thread({
                 // (One library job at a time, also against an update installed in the background: LibraryUpdates.)
-                val r = runCatching {
+                val r = runCatching { WorkJob.during(app) {
                     // (Icons it saves are referred to only once it is done: no clean-up meanwhile.)
                     synchronized(lock) {
                         Store.holdingFiles {
@@ -209,7 +208,7 @@ object Libraries {
                             }
                         }
                     }
-                }
+                } }
                 main.post {
                     running = false
                     replacing = null
@@ -571,7 +570,7 @@ object Libraries {
      * makes an icon pack of them. [s] is discarded.
      */
     @WorkerThread
-    internal fun iconsOf(ctx: Context, s: Inspection, progress: (Int) -> Unit): Made = fromZip(ctx, s, null, Content.COLOR, keepOriginal = false, progress = progress)
+    internal fun iconsOf(ctx: Context, s: Inspection, progress: (Progress) -> Unit): Made = fromZip(ctx, s, null, Content.COLOR, keepOriginal = false, progress = progress)
 
     private fun read(ctx: Context, file: File, fallbackName: String): Inspection {
         val activities = launcherActivities(ctx)
@@ -801,7 +800,7 @@ object Libraries {
      */
     @WorkerThread
     internal fun fromZip(ctx: Context, s: Inspection, community: String?, content: Content = Content.COLOR, keepOriginal: Boolean = true,
-                        progress: (Int) -> Unit): Made {
+                        progress: (Progress) -> Unit): Made {
         val installed = launcherActivities(ctx).keys
         val icons = ArrayList<LibIcon>()
         var cover: String? = null
@@ -1208,13 +1207,18 @@ object Libraries {
 
     /** Library [lib] as a zip in the cache (one at a time) and the address other apps may read it from. */
     @WorkerThread
-    fun shareFile(ctx: Context, lib: LibraryRef): Uri {
+    fun shareFile(ctx: Context, lib: LibraryRef, progress: (done: Int, total: Int) -> Unit = { _, _ -> }): Uri {
         val dir = File(ctx.cacheDir, "shared").apply {
             deleteRecursively()
             mkdirs()
         }
         val f = File(dir, fileName(lib.name))
-        f.outputStream().use { writeZip(lib, it) }
+        try {
+            f.outputStream().use { writeZip(lib, it, progress) }
+        } catch (t: Throwable) {
+            f.delete()
+            throw t
+        }
         return androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
     }
 

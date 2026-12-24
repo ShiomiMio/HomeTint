@@ -503,6 +503,7 @@
     <string name="move_hint">Not-loaded hint</string>
     <string name="move_hint_summary">On the start page while no Xposed framework has loaded HomeTint</string>
     <string name="restoring">Restoring settings…</string>
+    <string name="exporting">Exporting…</string>
     <string name="backing_up">Backing up settings…</string>
     <string name="support_author">Support the author</string>
     <string name="support_add">Add a way to support</string>

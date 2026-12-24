@@ -16,17 +16,22 @@ import moe.shiomi.hometint.format.bestEffort
  * how far each is. One at a time: a second one waits for the first, as each takes all the phone has.
  */
 object Exports {
-    /** What the ids of these jobs in UiTasks.running start with, before what is exported (a library's id). */
-    const val JOB = "export:"
+    /** What the ids of these jobs in UiTasks.running start with, before what is exported and a number of their own. */
+    private const val JOB = "export:"
     private val lock = Any()
+
+    /** The exports running or waiting: what each exports ([start]'s) and how far it is (negative: it waits). */
+    fun running(): List<Triple<String, String, Float>> = UiTasks.running.entries.filter { it.key.startsWith(JOB) }.sortedBy { it.key.substringAfterLast(':').toLong() }
+        .map { (id, p) -> Triple(id, id.removePrefix(JOB).substringBeforeLast(':'), p.fraction) }
 
     /**
      * Runs [work] as the job for [what] (a library's id, "backup"); it reports how far it is from 0 to 1. [then] gets
-     * the outcome on the main thread. False while [what] is being exported already.
+     * the outcome on the main thread.
      */
-    fun <T> start(ctx: Context, what: String, work: (Context, (Float) -> Unit) -> T, then: (Result<T>) -> Unit): Boolean {
+    fun <T> start(ctx: Context, what: String, work: (Context, (Float) -> Unit) -> T, then: (Result<T>) -> Unit) {
         val app = ctx.applicationContext
-        return UiTasks.start(JOB + what, { report ->
+        // (A number of its own each: never one running already.)
+        val _ = UiTasks.start("$JOB$what:${System.nanoTime()}", { report ->
             WorkJob.during(app) {
                 synchronized(lock) {
                     var shown = -1f
@@ -45,20 +50,21 @@ object Exports {
     @WorkerThread
     fun document(ctx: Context, uri: Uri, size: Long, write: (OutputStream) -> Unit) {
         val temp = File(dir(ctx), "export-" + System.nanoTime())
-        var wrote = false
+        // Whether something may be in the document that isn't all of it.
+        var broken = false
         try {
             if (ctx.cacheDir.usableSpace > size * 2 + ROOM) {
                 temp.outputStream().use(write)
-                wrote = true
                 Convert.writeDocument(ctx, uri, temp)
             } else {
-                wrote = true
-                (ctx.contentResolver.openOutputStream(uri, "wt") ?: error("no stream")).use(write)
+                val o = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("no stream")
+                broken = true
+                o.use(write)
             }
         } catch (t: Throwable) {
             Log.w("HomeTint", "export failed", t)
-            val doc = (t as? Convert.DocumentException)?.doc ?: uri
-            if (wrote) bestEffort { DocumentsContract.deleteDocument(ctx.contentResolver, doc) } else Convert.deleteIfEmpty(ctx, uri)
+            val doc = (t as? Convert.DocumentException)?.also { broken = it.begun }?.doc ?: uri
+            if (broken) bestEffort { DocumentsContract.deleteDocument(ctx.contentResolver, doc) } else Convert.deleteIfEmpty(ctx, doc)
             throw t
         } finally {
             temp.delete()
@@ -76,16 +82,21 @@ object Exports {
 
     private fun dir(ctx: Context) = File(ctx.cacheDir, "exports").apply { mkdirs() }
 
-    /** What an export, import or conversion HomeTint was killed in the middle of left in the cache: gone at the next start. */
-    @WorkerThread
+    /**
+     * What an import, an export or a conversion HomeTint was killed in the middle of left in the cache (hundreds of
+     * megabytes with a large library) goes at the next start. Listed at once, as this run writes there too, and deleted
+     * in the background.
+     */
     fun cleanUp(ctx: Context) {
-        for (name in LEFTOVERS) File(ctx.cacheDir, name).listFiles()?.forEach { it.deleteRecursively() }
-        ctx.cacheDir.listFiles { f -> f.isFile && LEFT_FILES.matches(f.name) }?.forEach { it.delete() }
+        val left = LEFTOVERS.flatMap { File(ctx.cacheDir, it).listFiles()?.asList().orEmpty() } +
+            ctx.cacheDir.listFiles { f -> LEFT_FILES.matches(f.name) }?.asList().orEmpty()
+        if (left.isNotEmpty()) Thread({ left.forEach { bestEffort { it.deleteRecursively() } } }, "HomeTintLeftovers").start()
     }
 
     /** Room left on the phone beside an export's two copies. */
     private const val ROOM = 200L shl 20
-    private val LEFTOVERS = listOf("exports")
-    /** The library zip a theme holds (HwtExport) and themes exported by versions before 1.1.0. */
-    private val LEFT_FILES = Regex("library\\d+\\.zip|export-\\d+\\.hwt")
+    /** The folders of the cache only work under way uses: exports, imports (Libraries.incoming) and conversions. */
+    private val LEFTOVERS = listOf("exports", "incoming", "convert")
+    /** Single files of such work: the library a theme holds, projects, themes being read, exports of older versions. */
+    private val LEFT_FILES = Regex("library\\d+\\.zip|export-\\d+\\.hwt|project\\d+\\.tmp|(foreign|overrides)-\\d+")
 }

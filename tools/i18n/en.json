@@ -525,6 +525,8 @@
   "move_hint": "Not-loaded hint",
   "move_hint_summary": "On the start page while no Xposed framework has loaded HomeTint",
   "restoring": "Restoring settings…",
+  "exporting": "Exporting…",
+  "backing_up": "Backing up settings…",
   "backing_up": "Backing up settings…",
   "support_author": "Support the author",
   "support_add": "Add a way to support",

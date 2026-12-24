@@ -499,6 +499,7 @@
     <string name="move_hint">未読み込みの案内</string>
     <string name="move_hint_summary">Xposed フレームワークが HomeTint を読み込んでいない間、最初の画面に表示</string>
     <string name="restoring">設定を復元しています…</string>
+    <string name="exporting">エクスポートしています…</string>
     <string name="backing_up">設定をバックアップしています…</string>
     <string name="support_author">作者を支援</string>
     <string name="support_add">支援方法を追加</string>

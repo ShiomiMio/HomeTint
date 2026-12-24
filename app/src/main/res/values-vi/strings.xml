@@ -499,6 +499,7 @@
     <string name="move_hint">Gợi ý khi chưa tải</string>
     <string name="move_hint_summary">Trên trang đầu khi chưa có framework Xposed nào tải HomeTint</string>
     <string name="restoring">Đang khôi phục cài đặt…</string>
+    <string name="exporting">Đang xuất…</string>
     <string name="backing_up">Đang sao lưu cài đặt…</string>
     <string name="support_author">Ủng hộ tác giả</string>
     <string name="support_add">Thêm cách ủng hộ</string>

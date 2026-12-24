@@ -481,7 +481,7 @@ object HwtThemes {
                     // The theme HomeTint installed from it before (still there): that one, as it is now.
                     val own = themes.firstOrNull { it.record?.library == lib.id && it.record.own }
                     if (own != null) return write(ctx, tree, own, lib, temp, base, themes)
-                    temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, null), Job::leftOut) }
+                    temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, null), leftOut = Job::leftOut) }
                     val name = unique(HwtExport.fileName(lib), themes.mapTo(HashSet()) { it.file.lowercase() })
                     val placed = place(ctx, tree, name, null, temp)
                     val generated = Store.themeOriginal(lib.id) == null
@@ -507,7 +507,7 @@ object HwtThemes {
                 }
                 is Op.FromPack -> {
                     temp.outputStream().use {
-                        if (op.theme) Convert.foreignTheme(ctx, File(op.apk), op.name, it, {}, titles(themes, null), Job::leftOut)
+                        if (op.theme) Convert.foreignTheme(ctx, File(op.apk), op.name, it, {}, titles(themes, null), leftOut = Job::leftOut)
                         else Convert.packTheme(ctx, File(op.apk), it, taken = titles(themes, null), leftOut = Job::leftOut)
                     }
                     val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
@@ -533,7 +533,7 @@ object HwtThemes {
         val own = t.record?.own == true
         val generated = t.record?.generated == true && original == null
         // (HwtExport.write writes over the theme the library came from, when there is one.)
-        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file), Job::leftOut) }
+        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file), leftOut = Job::leftOut) }
         else {
             copy(ctx, t.uri, base)
             temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut, written = true) }

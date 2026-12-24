@@ -77,10 +77,11 @@ object HwtExport {
      * Writes library [lib] to [out] as a theme: over the theme it was imported from when it was (only the icons and
      * its title change), else a theme of its own. Its title is none of [taken] (titles in lower case: the themes the
      * theme app lists already, which passes over another theme of the same title). Returns the icons written;
-     * [Libraries.NoIconsException] when none is for an app.
+     * [Libraries.NoIconsException] when none is for an app. [progress]: how far it is, 0 to 1 (the library the theme
+     * holds takes about half of it).
      */
     @WorkerThread
-    fun write(ctx: Context, lib: LibraryRef, out: OutputStream, taken: Set<String> = emptySet(), leftOut: (Int) -> Unit = {}): Int {
+    fun write(ctx: Context, lib: LibraryRef, out: OutputStream, taken: Set<String> = emptySet(), progress: (Float) -> Unit = {}, leftOut: (Int) -> Unit = {}): Int {
         val chosen = chosen(Store.libraryIcons(lib.id))
         // (Only icons for an app can be named in a theme.)
         if (chosen.keys.none { HwtTheme.iconName(it) != null }) throw Libraries.NoIconsException()
@@ -93,7 +94,7 @@ object HwtExport {
                 LibraryZip.readLimited(z.getInputStream(e), 64 shl 10)?.let(HwtTheme::description) } } }.getOrNull()
             val from = setOfNotNull(own?.title, own?.titleCn).map { it.lowercase() }.filter { it.isNotEmpty() }
             val titles = if (name.first.lowercase() in from || name.second.lowercase() in from) "${name.first} (HomeTint)" to "${name.second} (HomeTint)" else name
-            return withLibrary(ctx, lib, Store.libraryIcons(lib.id), extras) { f -> rewrite(ctx, base, chosen, extras, style, out, unique(titles, taken + from), leftOut, f) }
+            return withLibrary(ctx, lib, Store.libraryIcons(lib.id), extras, { progress(it / 2) }) { f -> rewrite(ctx, base, chosen, extras, style, out, unique(titles, taken + from), leftOut, f) }
         }
         val author = lib.author.ifEmpty { HwtTheme.WRITER }
         val (title, titleCn) = unique(name, taken)
@@ -104,19 +105,22 @@ object HwtExport {
             designer = lib.designer.ifEmpty { author },
             brief = lib.description,
         )
-        return withLibrary(ctx, lib, Store.libraryIcons(lib.id), extras) { f -> writeTheme(ctx, description, chosen, extras, style, out, leftOut = leftOut, library = f) }
+        return withLibrary(ctx, lib, Store.libraryIcons(lib.id), extras, { progress(it / 2) }) { f ->
+            writeTheme(ctx, description, chosen, extras, style, out, { n, all -> progress(0.5f + 0.5f * n / all) }, leftOut, f)
+        }
     }
 
     /**
      * [write] given library [lib] ([icons], [extras]) as a library zip in a temporary file, for the theme to hold as it
      * is (HwtTheme.LIBRARY: a library made of the theme is the same library again); null when it can't be written.
      */
-    private fun <T> withLibrary(ctx: Context, lib: LibraryRef?, icons: List<LibIcon>, extras: PackExtras?, write: (File?) -> T): T {
+    private fun <T> withLibrary(ctx: Context, lib: LibraryRef?, icons: List<LibIcon>, extras: PackExtras?, progress: (Float) -> Unit = {}, write: (File?) -> T): T {
         // (Not when only what the system uses is wanted: UiPrefs.fullConversion.)
         val f = lib?.takeIf { moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let {
             val f = File.createTempFile("library", ".zip", ctx.cacheDir)
             try {
-                f.outputStream().use { o -> Libraries.writeZip(lib, icons, extras, o) }
+                // (No further than a theme has room for: a larger library goes as its icons alone.)
+                Capped(f.outputStream(), HwtTheme.MODULE_BYTES).use { o -> Libraries.writeZip(lib, icons, extras, o) { n, all -> progress(n.toFloat() / all) } }
                 f
             } catch (_: java.io.IOException) {
                 f.delete()
@@ -130,6 +134,24 @@ object HwtExport {
         }
     }
 
+    /** [out] up to [max] bytes; past that it fails. */
+    private class Capped(out: OutputStream, private var max: Long) : java.io.FilterOutputStream(out) {
+        private fun take(n: Int) {
+            max -= n
+            if (max < 0) throw java.io.IOException("too large")
+        }
+
+        override fun write(b: Int) {
+            take(1)
+            out.write(b)
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            take(len)
+            out.write(b, off, len)
+        }
+    }
+
     /** [titles] (title, Chinese title), or both with " 2", " 3"… after them when either is one of [taken] (lower case). */
     fun unique(titles: Pair<String, String>, taken: Set<String>): Pair<String, String> {
         fun free(t: Pair<String, String>) = t.first.lowercase() !in taken && t.second.lowercase() !in taken
@@ -140,16 +162,15 @@ object HwtExport {
     /**
      * A theme of its own written to [out]: [description], [icons] (a library's, not in the list: Convert) and what of
      * [extras] a theme can say; its wallpapers and previews made of the wallpaper's colours and the first icons.
-     * Returns the icons written ([progress] says how many as it goes); [Libraries.NoIconsException] when none is for an
-     * app.
+     * Returns the icons written; [Libraries.NoIconsException] when none is for an app.
      */
     @WorkerThread
     internal fun writeTheme(ctx: Context, description: HwtTheme.Description, icons: List<LibIcon>, extras: PackExtras?, out: OutputStream,
-                            progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}, lib: LibraryRef? = null): Int =
-        withLibrary(ctx, lib, icons, extras) { f -> writeTheme(ctx, description, chosen(icons), extras, Style(lib, sizes = null), out, progress, leftOut, f) }
+                            leftOut: (Int) -> Unit = {}, lib: LibraryRef? = null): Int =
+        withLibrary(ctx, lib, icons, extras) { f -> writeTheme(ctx, description, chosen(icons), extras, Style(lib, sizes = null), out, leftOut = leftOut, library = f) }
 
     private fun writeTheme(ctx: Context, description: HwtTheme.Description, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, style: Style,
-                           out: OutputStream, progress: (Int) -> Unit = {}, leftOut: (Int) -> Unit = {}, library: File? = null): Int {
+                           out: OutputStream, progress: (Int, Int) -> Unit = { _, _ -> }, leftOut: (Int) -> Unit = {}, library: File? = null): Int {
         val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
         // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
         val shown = ArrayList<Bitmap>()
@@ -168,7 +189,10 @@ object HwtExport {
                 layers = putLook(ctx, extras?.fallback, put)
                 extras?.let { putExtras(ctx, it, style, named[CALENDAR]?.icons?.firstOrNull(), put) }
             }
+            var done = 0
+            val all = named.size
             for ((name, named) in named) {
+                if (done++ % 10 == 0) progress(done, all)
                 val (icon, png) = named.icons.firstNotNullOfOrNull { i -> picture(ctx, i, style)?.let { i to it } } ?: continue
                 // (Names are each other's only once: one not put did not fit, HwtTheme.MODULE_ENTRIES and MODULE_BYTES.)
                 if (!put("$name.png", png)) {
@@ -181,7 +205,6 @@ object HwtExport {
                 // (An entry point's icon under its package's name too: the same app.)
                 if (!named.app) continue
                 written++
-                if (written % 10 == 0) progress(written)
                 if (shown.size < PREVIEW_ICONS) Libraries.decodeSampled(png, HwtTheme.ICON_SIDE)?.let { shown += it }
             }
         }, extras?.calendarText, library) { path ->

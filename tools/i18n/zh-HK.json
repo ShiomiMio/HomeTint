@@ -525,6 +525,8 @@
   "move_hint": "未載入提示",
   "move_hint_summary": "Xposed 框架未載入 HomeTint 時在首頁顯示",
   "restoring": "正在還原設定…",
+  "exporting": "正在匯出…",
+  "backing_up": "正在備份設定…",
   "backing_up": "正在備份設定…",
   "support_author": "贊助作者",
   "support_add": "新增贊助方式",

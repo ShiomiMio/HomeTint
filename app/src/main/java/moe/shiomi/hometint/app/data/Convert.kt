@@ -11,7 +11,6 @@ import android.provider.OpenableColumns
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -156,8 +155,11 @@ object Convert {
         s?.file?.delete()
     }
 
-    /** Writing to a document failed; [doc] is that document as it is now (to remove, written to: [writeDocument]). */
-    class DocumentException(val doc: Uri, cause: Throwable) : IOException(cause)
+    /**
+     * Writing to a document failed; [doc] is that document as it is now (to remove, written to: [writeDocument]).
+     * [begun]: it was opened for writing, so what was in it is gone.
+     */
+    class DocumentException(val doc: Uri, cause: Throwable, val begun: Boolean = true) : IOException(cause)
 
     /**
      * Finished file [from] written to document [uri] (one the user chose to save to). A theme in a folder on the phone's
@@ -171,11 +173,13 @@ object Convert {
     fun writeDocument(ctx: Context, uri: Uri, from: File) {
         val cr = ctx.contentResolver
         fun write(doc: Uri) {
+            var begun = false
             try {
                 val o = cr.openOutputStream(doc, "wt") ?: throw IOException("no stream")
+                begun = true
                 o.use { from.inputStream().use { i -> i.copyTo(o, 64 * 1024) } }
             } catch (t: Throwable) {
-                throw t as? DocumentException ?: DocumentException(doc, t)
+                throw t as? DocumentException ?: DocumentException(doc, t, begun)
             }
         }
         val name = runCatching {
@@ -193,7 +197,7 @@ object Convert {
                 try {
                     write(aside)
                 } catch (t: DocumentException) {
-                    throw DocumentException(runCatching { DocumentsContract.renameDocument(cr, aside, name) }.getOrNull() ?: aside, t.cause ?: t)
+                    throw DocumentException(runCatching { DocumentsContract.renameDocument(cr, aside, name) }.getOrNull() ?: aside, t.cause ?: t, t.begun)
                 }
                 val done = runCatching { DocumentsContract.renameDocument(cr, aside, name) }
                 if (done.getOrNull() == null) throw DocumentException(aside, done.exceptionOrNull() ?: IOException("not renamed"))
@@ -223,7 +227,7 @@ object Convert {
     /** What is being converted (null: nothing), and how many icons are done. */
     var running by mutableStateOf<Kind?>(null)
         private set
-    var progress by mutableIntStateOf(0)
+    var progress by mutableStateOf(Libraries.Progress(0))
         private set
 
     /** How the last conversion went (the icons written; [leftOut]: those a theme had no room for), until a page has said it. */
@@ -245,12 +249,11 @@ object Convert {
             return
         }
         running = s.kind
-        progress = 0
+        progress = Libraries.Progress(0)
         Thread({
-            val step = { n: Int -> main.post { progress = n }; Unit }
-            var wrote = false
+            val step = { p: Libraries.Progress -> main.post { progress = p }; Unit }
             var left = 0
-            val r = runCatching {
+            val r = runCatching { WorkJob.during(app) {
                 // (Made in the cache first: [out] is written only with a finished file.)
                 val (made, icons) = when {
                     s.kind == Kind.THEME && target == Target.THEME -> themeTheme(app, s, step, HwtThemes.takenTitles(app)) { left = it }
@@ -266,16 +269,17 @@ object Convert {
                     else -> themePack(app, s, step)
                 }
                 try {
-                    wrote = true
                     writeDocument(app, out, made)
                 } finally {
                     if (s.kind == Kind.THEME && target == Target.PACK) made.parentFile?.deleteRecursively() else made.delete()
                 }
                 icons
-            }.onFailure { Log.w("HomeTint", "conversion failed", it) }
+            } }.onFailure { Log.w("HomeTint", "conversion failed", it) }
             if (r.isFailure) {
-                val doc = (r.exceptionOrNull() as? DocumentException)?.doc ?: out
-                if (wrote) bestEffort { DocumentsContract.deleteDocument(app.contentResolver, doc) } else deleteIfEmpty(app, out)
+                // (An existing file chosen to be written over stays when nothing was written to it.)
+                val failed = r.exceptionOrNull() as? DocumentException
+                if (failed?.begun == true) bestEffort { DocumentsContract.deleteDocument(app.contentResolver, failed.doc) }
+                else deleteIfEmpty(app, failed?.doc ?: out)
             }
             s.file.delete()
             main.post {
@@ -293,7 +297,7 @@ object Convert {
      * [Libraries.NoIconsException] when it has none for an app.
      */
     @WorkerThread
-    fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Int) -> Unit = {}, taken: Set<String> = emptySet(),
+    fun packTheme(ctx: Context, apk: File, out: OutputStream, progress: (Libraries.Progress) -> Unit = {}, taken: Set<String> = emptySet(),
                   leftOut: (Int) -> Unit = {}): Int {
         val a = IconPacks.archive(ctx, apk) ?: throw UnknownException()
         return IconPacks.reading(a) {
@@ -326,7 +330,7 @@ object Convert {
      * theme says. Nothing is installed and no library is added.
      */
     @WorkerThread
-    fun themeTheme(ctx: Context, s: Source, progress: (Int) -> Unit, taken: Set<String>, leftOut: (Int) -> Unit): Pair<File, Int> {
+    fun themeTheme(ctx: Context, s: Source, progress: (Libraries.Progress) -> Unit, taken: Set<String>, leftOut: (Int) -> Unit): Pair<File, Int> {
         val f = File(dir(ctx), "out-" + System.nanoTime() + ".hwt")
         try {
             return f to f.outputStream().use { o -> foreignTheme(ctx, s.file, s.name, o, progress, taken, leftOut) }
@@ -341,7 +345,7 @@ object Convert {
      * apart from the themes [taken]; the icons written.
      */
     @WorkerThread
-    fun foreignTheme(ctx: Context, file: File, name: String, out: java.io.OutputStream, progress: (Int) -> Unit, taken: Set<String>,
+    fun foreignTheme(ctx: Context, file: File, name: String, out: java.io.OutputStream, progress: (Libraries.Progress) -> Unit, taken: Set<String>,
                      leftOut: (Int) -> Unit): Int {
         val inspection = Libraries.inspectOwned(ctx, file, name)
         try {
@@ -366,7 +370,7 @@ object Convert {
      * the pack is made (then cleaned up with the rest nothing refers to).
      */
     @WorkerThread
-    fun themePack(ctx: Context, s: Source, progress: (Int) -> Unit): Pair<File, Int> {
+    fun themePack(ctx: Context, s: Source, progress: (Libraries.Progress) -> Unit): Pair<File, Int> {
         val inspection = Libraries.inspectOwned(ctx, s.file, s.name)
         try {
             return Store.holdingFiles {
@@ -381,7 +385,7 @@ object Convert {
                         pkg = IconPackExport.newPackage(), name = lib.name, versionCode = 1, style = IconPackExport.Style.COLOR, hidden = false,
                         icons = 0, stamp = "", at = System.currentTimeMillis(), auto = false, library = id,
                     )
-                    val (apk, record) = IconPackExport.build(ctx, r, IconPackExport.libraryConfig(lib)) { n, _ -> progress(n) }
+                    val (apk, record) = IconPackExport.build(ctx, r, IconPackExport.libraryConfig(lib)) { n, all -> progress(Libraries.Progress(n, all)) }
                     apk to record.icons
                 } finally {
                     Store.dropLibrary(id)

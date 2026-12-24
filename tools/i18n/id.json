@@ -525,6 +525,8 @@
   "move_hint": "Petunjuk saat belum dimuat",
   "move_hint_summary": "Di halaman awal selama belum ada framework Xposed yang memuat HomeTint",
   "restoring": "Memulihkan setelan…",
+  "exporting": "Mengekspor…",
+  "backing_up": "Mencadangkan setelan…",
   "backing_up": "Mencadangkan setelan…",
   "support_author": "Dukung pembuat",
   "support_add": "Tambahkan cara dukungan",

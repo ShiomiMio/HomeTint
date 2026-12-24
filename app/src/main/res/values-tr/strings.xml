@@ -499,6 +499,7 @@
     <string name="move_hint">Yüklenmediğinde ipucu</string>
     <string name="move_hint_summary">Hiçbir Xposed çerçevesi HomeTint’i yüklemediği sürece başlangıç sayfasında</string>
     <string name="restoring">Ayarlar geri yükleniyor…</string>
+    <string name="exporting">Dışa aktarılıyor…</string>
     <string name="backing_up">Ayarlar yedekleniyor…</string>
     <string name="support_author">Yazarı destekle</string>
     <string name="support_add">Destek yolu ekle</string>

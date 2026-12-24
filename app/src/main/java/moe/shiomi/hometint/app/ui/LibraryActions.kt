@@ -49,6 +49,7 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Backup
 import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Covers
+import moe.shiomi.hometint.app.data.Exports
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HwtExport
 import moe.shiomi.hometint.app.data.HwtThemes
@@ -60,6 +61,7 @@ import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.said
+import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.bestEffort
 
 /** Open dialog, kept across rotation and window changes. */
@@ -117,12 +119,11 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
     fun say(text: (android.content.res.Resources) -> String) = UiTasks.say(held, UiTasks.Message(text, long = false))
     fun failed(tag: String, text: Int, e: Throwable?) = Failures.show(Failures.Failure(page, tag, { it.getString(text) }, e?.said()))
     /** Shares a library as a zip through the system share sheet. */
-    fun share(lib: LibraryRef) = UiTasks.scope.launch {
-        val r = withContext(Dispatchers.IO) { runCatching { Libraries.shareFile(ctx, lib) } }
+    fun share(lib: LibraryRef) = Exports.start(ctx, lib.id, { c, progress -> Libraries.shareFile(c, lib) { n, all -> progress(n.toFloat() / all) } }) { r ->
         val uri = r.getOrNull()
         if (uri == null) {
             failed("share", R.string.export_failed, r.exceptionOrNull())
-            return@launch
+            return@start
         }
         val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -135,10 +136,9 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
         val lib = Store.config.libraries.firstOrNull { it.id == exporting }
         exporting = null
         if (uri == null || lib == null) return@rememberLauncherForActivityResult
-        UiTasks.scope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching { app.contentResolver.openOutputStream(uri)?.use { Libraries.writeZip(lib, it) } ?: error("no stream") }
-            }
+        Exports.start(app, lib.id, { c, progress ->
+            Exports.document(c, uri, Exports.size(lib)) { o -> Libraries.writeZip(lib, o) { n, all -> progress(n.toFloat() / all) } }
+        }) { r ->
             r.onSuccess { say { it.getString(R.string.library_exported) } }.onFailure { failed("export", R.string.export_failed, it) }
         }
     }
@@ -146,26 +146,11 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
     val exportHwt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val lib = Store.config.libraries.firstOrNull { it.id == exporting }
         exporting = null
-        if (uri == null) return@rememberLauncherForActivityResult
-        UiTasks.scope.launch {
-            var left = 0
-            val r = withContext(Dispatchers.IO) {
-                // (Made in the cache first, the document written only with a finished theme; when that fails, a document
-                // written to or just made is removed, an existing file chosen to be written over stays as it was.)
-                var wrote = false
-                val temp = File(app.cacheDir, "export-" + System.nanoTime() + ".hwt")
-                runCatching {
-                    if (lib == null) error("library removed")
-                    temp.outputStream().use { HwtExport.write(app, lib, it, HwtThemes.takenTitles(app)) { n -> left = n } }
-                    wrote = true
-                    Convert.writeDocument(app, uri, temp)
-                }.onFailure {
-                    Log.w("HomeTint", "theme export failed", it)
-                    val doc = (it as? Convert.DocumentException)?.doc ?: uri
-                    if (wrote) bestEffort { android.provider.DocumentsContract.deleteDocument(app.contentResolver, doc) }
-                    else Convert.deleteIfEmpty(app, uri)
-                }.also { temp.delete() }
-            }
+        if (uri == null || lib == null) return@rememberLauncherForActivityResult
+        var left = 0
+        Exports.start(app, lib.id, { c, progress ->
+            Exports.document(c, uri, HwtTheme.THEME_BYTES) { o -> HwtExport.write(c, lib, o, HwtThemes.takenTitles(c), progress) { n -> left = n } }
+        }) { r ->
             r.onSuccess { say { if (left > 0) it.getQuantityString(R.plurals.theme_icons_left_out, left, left) else it.getString(R.string.theme_exported) } }
                 .onFailure { failed("export", R.string.export_failed, it) }
         }

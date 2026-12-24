@@ -81,7 +81,7 @@ internal fun MakeScreen(nav: Nav) {
                 verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 leadingContent = { ListIcon(R.drawable.ic_sync) },
-                supportingContent = { MakingProgress(Convert.progress, 0, stringResource(R.string.converting)) },
+                supportingContent = { MakingProgress(Convert.progress.done, Convert.progress.all, stringResource(R.string.converting)) },
             ) { Text(stringResource(R.string.convert_files)) }
         }
         packs.first()()

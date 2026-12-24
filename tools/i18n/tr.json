@@ -525,6 +525,8 @@
   "move_hint": "Yüklenmediğinde ipucu",
   "move_hint_summary": "Hiçbir Xposed çerçevesi HomeTint’i yüklemediği sürece başlangıç sayfasında",
   "restoring": "Ayarlar geri yükleniyor…",
+  "exporting": "Dışa aktarılıyor…",
+  "backing_up": "Ayarlar yedekleniyor…",
   "backing_up": "Ayarlar yedekleniyor…",
   "support_author": "Yazarı destekle",
   "support_add": "Destek yolu ekle",

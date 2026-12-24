@@ -499,6 +499,7 @@
     <string name="move_hint">未載入提示</string>
     <string name="move_hint_summary">Xposed 框架未載入 HomeTint 時在首頁顯示</string>
     <string name="restoring">正在還原設定…</string>
+    <string name="exporting">正在匯出…</string>
     <string name="backing_up">正在備份設定…</string>
     <string name="support_author">贊助作者</string>
     <string name="support_add">新增贊助方式</string>

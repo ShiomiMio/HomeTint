@@ -525,6 +525,8 @@
   "move_hint": "Gợi ý khi chưa tải",
   "move_hint_summary": "Trên trang đầu khi chưa có framework Xposed nào tải HomeTint",
   "restoring": "Đang khôi phục cài đặt…",
+  "exporting": "Đang xuất…",
+  "backing_up": "Đang sao lưu cài đặt…",
   "backing_up": "Đang sao lưu cài đặt…",
   "support_author": "Ủng hộ tác giả",
   "support_add": "Thêm cách ủng hộ",

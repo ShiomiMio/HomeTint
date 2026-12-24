@@ -226,6 +226,11 @@
             android:name=".app.data.LibraryUpdateJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Runs while an import, an export or a restore goes on, so that it isn't frozen in the background (JobScheduler only). -->
+        <service
+            android:name=".app.data.WorkJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.LicenseActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.CreateLibraryActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.ImportPreviewActivity" android:exported="false" />

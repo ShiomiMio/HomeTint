@@ -499,6 +499,7 @@
     <string name="move_hint">Подсказка, если не загружен</string>
     <string name="move_hint_summary">На начальном экране, пока ни один фреймворк Xposed не загрузил HomeTint</string>
     <string name="restoring">Восстановление настроек…</string>
+    <string name="exporting">Экспорт…</string>
     <string name="backing_up">Резервное копирование настроек…</string>
     <string name="support_author">Поддержать автора</string>
     <string name="support_add">Добавить способ поддержки</string>

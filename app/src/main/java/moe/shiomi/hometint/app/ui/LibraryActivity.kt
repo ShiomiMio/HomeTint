@@ -244,15 +244,11 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                         colors = segmentedColors(),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         leadingContent = { ListLoading() },
-                    ) {
-                        Text(when {
-                            imported > 0 -> pluralStringResource(R.plurals.icon_count, imported, imported)
-                            Libraries.Task.kind != Libraries.Task.Kind.INSTALL -> stringResource(R.string.creating)
-                            else -> stringResource(R.string.importing)
-                        })
-                    }
+                        supportingContent = { MakingProgress(imported.done, imported.all, null) },
+                    ) { Text(stringResource(if (Libraries.Task.kind != Libraries.Task.Kind.INSTALL) R.string.creating else R.string.importing)) }
                 }
             }
+            exports()
             libraryNotices(notices, resources)
             if (!importing && libs.isEmpty()) {
                 item(contentType = "empty") {

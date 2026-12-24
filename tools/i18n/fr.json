@@ -525,6 +525,8 @@
   "move_hint": "Conseil si non chargé",
   "move_hint_summary": "Sur la page d’accueil tant qu’aucun framework Xposed n’a chargé HomeTint",
   "restoring": "Restauration des paramètres…",
+  "exporting": "Exportation…",
+  "backing_up": "Sauvegarde des paramètres…",
   "backing_up": "Sauvegarde des paramètres…",
   "support_author": "Soutenir l’auteur",
   "support_add": "Ajouter un moyen de soutien",

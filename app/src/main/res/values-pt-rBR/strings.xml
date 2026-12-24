@@ -499,6 +499,7 @@
     <string name="move_hint">Aviso quando não carregado</string>
     <string name="move_hint_summary">Na página inicial enquanto nenhum framework Xposed tiver carregado o HomeTint</string>
     <string name="restoring">Restaurando configurações…</string>
+    <string name="exporting">Exportando…</string>
     <string name="backing_up">Fazendo backup das configurações…</string>
     <string name="support_author">Apoiar o autor</string>
     <string name="support_add">Adicionar forma de apoio</string>

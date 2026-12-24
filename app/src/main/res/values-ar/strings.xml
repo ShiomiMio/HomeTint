@@ -499,6 +499,7 @@
     <string name="move_hint">تلميح عند عدم التحميل</string>
     <string name="move_hint_summary">في الصفحة الأولى ما دام لم يحمّل أي إطار Xposed وحدة HomeTint</string>
     <string name="restoring">جارٍ استعادة الإعدادات…</string>
+    <string name="exporting">جارٍ التصدير…</string>
     <string name="backing_up">جارٍ نسخ الإعدادات احتياطيًا…</string>
     <string name="support_author">دعم المؤلف</string>
     <string name="support_add">إضافة طريقة دعم</string>

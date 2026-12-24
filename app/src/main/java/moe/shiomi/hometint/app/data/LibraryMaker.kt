@@ -133,13 +133,14 @@ object LibraryMaker {
      * can be offered here (Provenance); [self]: the library this makes a new version of, whose own records carry over.
      */
     @WorkerThread
-    internal fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, progress: (Int) -> Unit, self: String? = null): Made {
+    internal fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, progress: (Libraries.Progress) -> Unit, self: String? = null): Made {
         val c = Store.config
         val rules = Store.previewRules(c)
         val owners = Store.libraryOwners(c, null)
         val selfIcons = self?.let { Store.libraryIcons(it) }.orEmpty()
         val icons = ArrayList<LibIcon>()
-        for (e in apps) {
+        for ((n, e) in apps.withIndex()) {
+            if (n % 10 == 0) progress(Libraries.Progress(n, apps.size))
             val target = Apps.targetOf(e)
             if (content.mono) {
                 val rule = Apps.ruleFor(c, e).second
@@ -156,7 +157,6 @@ object LibraryMaker {
             if (content.color) {
                 runCatching { currentColor(ctx, e) }.getOrNull()?.let { icons += LibIcon(e.label, Store.saveColor(it), target, color = true) }
             }
-            if (icons.size % 10 == 0) progress(icons.size)
         }
         val installed = launcherActivities(ctx).keys
         return Made(icons) { id, _ -> madeEntry(id, info, icons, LibSource(LibSource.CREATED, mono = content.mono, color = content.color), installed) }
@@ -178,7 +178,7 @@ object LibraryMaker {
      * packages it covers.
      */
     @WorkerThread
-    internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Int) -> Unit): Made {
+    internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Libraries.Progress) -> Unit): Made {
         val pack = o.pack
         val versionCode = PackInfo.of(ctx, pack)?.versionCode ?: IconPacks.meta(ctx, pack)?.versionCode ?: 0
         val source = LibSource(LibSource.PACK, pack, versionCode, content.mono, content.color, o.whole, o.direct)
@@ -316,7 +316,7 @@ object LibraryMaker {
                 make(target, v.first, v.second, useThemed = '/' !in target)
                 val pkg = target.substringBefore('/')
                 if (pkg !in covered) covered[pkg] = LinkedHashSet()
-                if (++n % 25 == 0) progress(icons.size)
+                if (++n % 25 == 0) progress(Libraries.Progress(n, todo.size))
                 if (icons.size >= Config.MAX_LIBRARY_ICONS - 2) break
             }
             // Calendars: under the target their colour icon has (their entry point, else their package); a Monet pack's
@@ -351,7 +351,7 @@ object LibraryMaker {
                     calendarIndex?.item(e.pkg, e.component.className)?.let { cal -> if (target !in calendars) days(cal.drawable)?.let { calendars[target] = it } }
                     if (content.mono && icons.any { !it.color && it.target == target }) monoCalendarIndex?.item(e.pkg, e.component.className)?.let { monoDays(target, it.drawable) }
                 }
-                if (n % 10 == 0) progress(icons.size)
+                if (n % 10 == 0) progress(Libraries.Progress(n, apps.size))
             }
         }
         // Every icon: what the pack has beyond icons for apps.

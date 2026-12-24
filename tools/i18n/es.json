@@ -525,6 +525,8 @@
   "move_hint": "Aviso si no está cargado",
   "move_hint_summary": "En la página de inicio mientras ningún framework de Xposed haya cargado HomeTint",
   "restoring": "Restaurando ajustes…",
+  "exporting": "Exportando…",
+  "backing_up": "Creando copia de seguridad de los ajustes…",
   "backing_up": "Haciendo copia de los ajustes…",
   "support_author": "Apoyar al autor",
   "support_add": "Añadir una forma de apoyo",

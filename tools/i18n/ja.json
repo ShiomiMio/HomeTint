@@ -525,6 +525,8 @@
   "move_hint": "未読み込みの案内",
   "move_hint_summary": "Xposed フレームワークが HomeTint を読み込んでいない間、最初の画面に表示",
   "restoring": "設定を復元しています…",
+  "exporting": "エクスポートしています…",
+  "backing_up": "設定をバックアップしています…",
   "backing_up": "設定をバックアップしています…",
   "support_author": "作者を支援",
   "support_add": "支援方法を追加",

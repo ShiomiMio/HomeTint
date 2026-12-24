@@ -525,6 +525,8 @@
   "move_hint": "로드되지 않음 안내",
   "move_hint_summary": "Xposed 프레임워크가 HomeTint를 로드하지 않은 동안 첫 화면에 표시",
   "restoring": "설정을 복원하는 중…",
+  "exporting": "내보내는 중…",
+  "backing_up": "설정을 백업하는 중…",
   "backing_up": "설정을 백업하는 중…",
   "support_author": "제작자 후원",
   "support_add": "후원 방법 추가",

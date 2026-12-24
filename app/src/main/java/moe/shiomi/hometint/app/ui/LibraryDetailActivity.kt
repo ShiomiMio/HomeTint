@@ -148,6 +148,7 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
             if (lib.license.isNotEmpty()) add("license")
             if (lib.homepage != null) add("homepage")
         }
+        exports()
         group(null, facts.size, key = { facts[it] }, id = "facts") { i, shapes ->
             when (facts[i]) {
                 "about" -> SegmentedListItem(

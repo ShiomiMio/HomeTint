@@ -9,6 +9,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.util.Log
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Keeps HomeTint running while a long piece of work the user started goes on (an import, an export, a restore: a minute
@@ -64,7 +65,7 @@ class WorkJob : JobService() {
                 current.also { current = null }
             }
             if (running != null) running.first.jobFinished(running.second, false)
-            else runCatching { ctx.getSystemService(JobScheduler::class.java)?.cancel(ID) }
+            else bestEffort { ctx.getSystemService(JobScheduler::class.java)?.cancel(ID) }
         }
     }
 }

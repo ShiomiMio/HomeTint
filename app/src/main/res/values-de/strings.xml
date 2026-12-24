@@ -499,6 +499,7 @@
     <string name="move_hint">Hinweis bei nicht geladenem Modul</string>
     <string name="move_hint_summary">Auf der Startseite, solange kein Xposed-Framework HomeTint geladen hat</string>
     <string name="restoring">Einstellungen werden wiederhergestellt…</string>
+    <string name="exporting">Wird exportiert…</string>
     <string name="backing_up">Einstellungen werden gesichert…</string>
     <string name="support_author">Autor unterstützen</string>
     <string name="support_add">Unterstützungsweg hinzufügen</string>
