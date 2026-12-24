@@ -468,8 +468,9 @@ object HwtExport {
      * rest of it as it is (HwtTheme.rewrite). An icon of the theme that looks as the library's would stays as it is,
      * with its layers and dynamic icons; an app whose icon the library's replaces gets the library's clock, calendar
      * background and other dynamic pictures in place of the theme's, and calendars' text the library's colours when
-     * the theme keeps no calendar background of its own. [written]: HomeTint wrote icons into [base] before. Returns the
-     * icons written.
+     * the theme keeps no calendar background of its own. [written]: HomeTint wrote icons into [base] before (what it left
+     * out then goes in too: the phone's icon shape where the theme has no look for other apps, its calendar's days).
+     * Returns the icons written.
      */
     @WorkerThread
     fun rewrite(ctx: Context, base: File, lib: LibraryRef, out: OutputStream, leftOut: (Int) -> Unit = {}, written: Boolean = false): Int =
@@ -526,6 +527,8 @@ object HwtExport {
         fun named(name: String): ByteArray? = if (!has(name)) null else pictures.remove(name) ?: drawn(name)?.second
         // Whether layers show as they are under the theme's look for other apps, which stays: the library's go in only then.
         var layersShow = false
+        // Whether the theme has no such look at all, as those HomeTint made without a fallback before it gave them the shape.
+        var bare = false
         /**
          * How far [theirs] is from library icon [icon] ([picture]: as a theme has it, drawn when needed) when it looks as
          * it ([pixelDistance] of each picture and layer, summed: 0 for the same pixels); null when it doesn't.
@@ -575,7 +578,10 @@ object HwtExport {
             asked += name
             return sameAsLibrary(name, theirs).also { if (it) stays += name }
         }
-        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, { layersShow = HwtPictures.layersShow(it) }, ::unchanged) }
+        val survey = LibraryZip.open(base).use { z -> HwtTheme.survey(z, REWRITE_BUDGET, { keyOf(it) != null }, {
+            layersShow = HwtPictures.layersShow(it)
+            bare = !it.plates && it.mask == null && it.border == null
+        }, ::unchanged) }
         val kept = survey.kept
         for (k in kept) pictures.remove(k)
         /** Whether the theme's files for [name] give way to the library's: it has an icon for it, not the theme's own. */
@@ -614,6 +620,8 @@ object HwtExport {
         val layersOnly = HashSet<String>()
         val r = LibraryZip.open(base).use { z ->
             HwtTheme.rewrite(z, out, REWRITE_BUDGET, { if (it in kept) null else named(it) }, ::open, titles, text, ::dropsLayers, library) { put ->
+                // (Its other apps' icons are cut to nothing then: the phone's icon shape, as a theme made now has it.)
+                if (written && bare) { val _ = putLook(ctx, null, put) }
                 for (name in byName.keys) {
                     if (name in kept || (name in done && name !in pictures)) continue
                     val theirs = theirsFor(name)
@@ -636,6 +644,8 @@ object HwtExport {
                 }
                 // Their clocks, calendars' backgrounds and other dynamic pictures (the theme's own of those left out).
                 extras?.let { putExtras(ctx, it, style, byName[CALENDAR]?.firstOrNull(), put, ::open) }
+                // (A calendar whose icon HomeTint wrote before, without its days: them too, where the theme has none.)
+                if (written && CALENDAR in kept && CALENDAR !in survey.calendars) extras?.let { putDays(ctx, it, style, byName[CALENDAR]?.firstOrNull(), put) }
             }
         }
         val n = r.replaced + r.added + kept.size

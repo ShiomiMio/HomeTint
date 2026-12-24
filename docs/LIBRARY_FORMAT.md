@@ -538,7 +538,8 @@ part of a library becomes:
   mask is no fallback. A fallback without a mask gets that shape too, as large as the app's icon in it. Layers go
   through the whole fallback, so they are written only where it leaves them as they are: no back plate, nothing on top,
   and a mask that covers at least 88 % of its picture's width. Elsewhere, also in a theme written over, the icon is only
-  its flat picture, which is drawn as it is.
+  its flat picture, which is drawn as it is. A theme HomeTint wrote icons into before that has no such look at all
+  gets the shape when it is written again.
 - They show `dynamic_icons/com.android.calendar/calendar<d>.png` on day `<d>` of the month when that calendar has no
   background. A theme gets the 31 day icons of one calendar there: one under a name Huawei's and Honor's themes give
   calendars first, then one of an app on the phone; Monet ones only where the calendar has no colour icon. Reading a
