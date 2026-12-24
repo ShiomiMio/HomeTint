@@ -255,6 +255,27 @@ class BackupTest {
         assertEquals(Config.MAX_LIBRARY_ICONS, Store.libraryIcons("L1").size)
     }
 
+    /** How far a backup and a restore are only grows, up to the end. */
+    @Test
+    fun progressGoesUpToTheEnd() {
+        val ids = List(600) { "c" + "%040x".format(it) }
+        ids.forEach { here(Store.colorsDir, it) }
+        val icons = ids.mapIndexed { i, id -> LibIcon("icon$i", id, "com.app$i", color = true) }
+        Store.writeLibrary("L1", icons)
+        Store.replaceAll(Config(libraries = listOf(LibraryRef("L1", "One", true, icons.size, icons.size))))
+        val saved = ArrayList<Float>()
+        val out = ByteArrayOutputStream()
+        Backup.export(out) { saved += it }
+        assertEquals(saved.sorted(), saved)
+        assertEquals(1f, saved.last())
+        assertTrue(Backup.size() in 1..out.size().toLong())
+        val read = ArrayList<Float>()
+        Backup.import(ByteArrayInputStream(out.toByteArray()), progress = { read += it }) {}
+        assertEquals(read.sorted(), read)
+        assertTrue(read.last() <= 1f)
+        assertEquals(600, Store.libraryIcons("L1").size)
+    }
+
     @Test
     fun entriesOutsideTheArchiveAreRefused() {
         for (name in listOf("../config.json", "/config.json", "icons/../../x.png", "a\\..\\config.json")) {

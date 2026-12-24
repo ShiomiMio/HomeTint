@@ -4,6 +4,7 @@ package moe.shiomi.hometint.app.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** A library as a Huawei / Honor theme: which of its calendars' day icons the theme's one calendar gets. */
@@ -40,5 +41,17 @@ class HwtExportTest {
     fun aCalendarWithoutAllDaysIsPassedOver() {
         val x = PackExtras(calendars = mapOf("com.android.calendar" to days('c', 30), google to days('c')))
         assertEquals(google, target(x))
+    }
+
+    /** A library too large for a theme is written no further than the theme has room for. */
+    @Test
+    fun aLibraryStopsAtTheRoomAThemeHas() {
+        val out = java.io.ByteArrayOutputStream()
+        val capped = HwtExport.Capped(out, 10)
+        capped.write(ByteArray(9))
+        capped.write(1)
+        assertThrows(java.io.IOException::class.java) { capped.write(1) }
+        assertThrows(java.io.IOException::class.java) { capped.write(ByteArray(3), 0, 3) }
+        assertEquals(10, out.size())
     }
 }

@@ -116,7 +116,7 @@ object HwtExport {
      */
     private fun <T> withLibrary(ctx: Context, lib: LibraryRef?, icons: List<LibIcon>, extras: PackExtras?, progress: (Float) -> Unit = {}, write: (File?) -> T): T {
         // (Not when only what the system uses is wanted: UiPrefs.fullConversion.)
-        val f = lib?.takeIf { moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let {
+        val f = lib?.takeIf { moe.shiomi.hometint.app.UiPrefs.fullConversion && Exports.size(it) < HwtTheme.MODULE_BYTES * STORED_TO_ZIP }?.let {
             val f = File.createTempFile("library", ".zip", ctx.cacheDir)
             try {
                 // (No further than a theme has room for: a larger library goes as its icons alone.)
@@ -134,8 +134,11 @@ object HwtExport {
         }
     }
 
+    /** A library's pictures on the phone take at most this many times what they take in a zip: past it, it isn't tried. */
+    private const val STORED_TO_ZIP = 3
+
     /** [out] up to [max] bytes; past that it fails. */
-    private class Capped(out: OutputStream, private var max: Long) : java.io.FilterOutputStream(out) {
+    internal class Capped(out: OutputStream, private var max: Long) : java.io.FilterOutputStream(out) {
         private fun take(n: Int) {
             max -= n
             if (max < 0) throw java.io.IOException("too large")
