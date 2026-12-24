@@ -45,7 +45,11 @@ object Apps {
     fun load(ctx: Context, refresh: Boolean = false): List<AppEntry> {
         // Apps installed or removed since: getChangedPackages is cheap and null when nothing changed.
         val changed = runCatching { ctx.packageManager.getChangedPackages(maxOf(sequence, 0)) }.getOrNull()
-        if (changed != null) sequence = changed.sequenceNumber
+        if (changed != null) {
+            sequence = changed.sequenceNumber
+            // (The launcher was given the icons of the apps there were.)
+            Store.appsChanged()
+        }
         cache?.let { if (!refresh && changed == null) return it }
         val la = ctx.getSystemService(LauncherApps::class.java)
         val collator = Collator.getInstance()

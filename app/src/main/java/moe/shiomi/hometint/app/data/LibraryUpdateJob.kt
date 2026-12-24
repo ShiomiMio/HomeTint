@@ -37,9 +37,16 @@ class LibraryUpdateJob : JobService() {
     companion object {
         const val ID = 4202
 
-        /** Once, on every start of HomeTint: kept by the system across restarts (the period stays where it was). */
+        /**
+         * On every start of HomeTint and after changes of the settings, while a library came from a community: kept by the
+         * system across restarts (the period stays where it was).
+         */
         fun schedule(ctx: Context) {
             val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+            if (Store.config.libraries.none { it.community != null }) {
+                js.cancel(ID)
+                return
+            }
             if (js.getPendingJob(ID) != null) return
             // (A refused job only means no daily check: the community page still checks when it opens.)
             runCatching { js.schedule(
