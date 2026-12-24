@@ -478,6 +478,104 @@
         {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "model"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getModel"}}, "com.android.launcher3.LauncherModel"], "name": "forceReload", "params": []}
       ]
     },
+    {
+      "id": "IconCache.iconProvider", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
+      "note": "Android 17: a new day draws only the calendars again; without this and the next four everything is reloaded",
+      "candidates": [
+        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "iconProvider"}
+      ]
+    },
+    {
+      "id": "LauncherIconProviderImpl.iconChangeTracker", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
+      "candidates": [{"class": "com.android.launcher3.icons.LauncherIconProviderImpl", "name": "iconChangeTracker"}]
+    },
+    {
+      "id": "IconChangeTracker._changes", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
+      "candidates": [{"class": "com.android.launcher3.icons.IconChangeTracker", "name": "_changes"}]
+    },
+    {
+      "id": "MutableListenableStream.dispatchValue", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.newDay",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.launcher3.icons.IconChangeTracker", "name": "_changes"}}, "name": "dispatchValue", "params": ["java.lang.Object"]}]
+    },
+    {
+      "id": "PackageUserKey.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "Launcher3Hooks.newDay",
+      "candidates": [{"class": "com.android.launcher3.util.PackageUserKey", "params": ["java.lang.String", "android.os.UserHandle"]}]
+    },
+    {
+      "id": "RecentsModel", "launchers": ["pixel"], "kind": "class", "source": "Launcher3Hooks.refreshRecents",
+      "note": "launchers with Recents: without this and the next eight Recents and the taskbar's running apps show an app's new icon once it is opened again",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel"}]
+    },
+    {
+      "id": "RecentsModel.INSTANCE", "launchers": ["pixel"], "kind": "field", "static": true, "source": "Launcher3Hooks.refreshRecents (instance)",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel", "name": "INSTANCE"}]
+    },
+    {
+      "id": "RecentsModel instance", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents (instance)",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.quickstep.RecentsModel", "name": "INSTANCE"}}, "name": "get", "params": ["android.content.Context"]}]
+    },
+    {
+      "id": "RecentsModel.getIconCache", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel", "name": "getIconCache", "params": []}]
+    },
+    {
+      "id": "TaskIconCache.clearCache", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.TaskIconCache", "name": "clearCache", "params": []}]
+    },
+    {
+      "id": "RecentsModel.onAppIconChanged", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "note": "without this and the next four the cards and taskbar icons on the screen now stay until Recents is opened again",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel", "name": "onAppIconChanged", "params": ["java.lang.String", "android.os.UserHandle"]}]
+    },
+    {
+      "id": "TaskIconCache.bitmapInfoCache", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.TaskIconCache", "name": "bitmapInfoCache"}]
+    },
+    {
+      "id": "TaskKeyLruCache.mMap", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.quickstep.TaskIconCache", "name": "bitmapInfoCache"}}, "name": "mMap"}]
+    },
+    {
+      "id": "TaskKeyCache.Entry.mKey", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.util.TaskKeyCache$Entry", "name": "mKey"}]
+    },
+    {
+      "id": "TaskKey.getPackageName", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.systemui.shared.recents.model.Task$TaskKey", "name": "getPackageName", "params": []}]
+    },
+    {
+      "id": "TaskKey.userId", "launchers": ["pixel"], "kind": "field", "type": "int", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.systemui.shared.recents.model.Task$TaskKey", "name": "userId"}]
+    },
+    {
+      "id": "ThemeManager", "launchers": ["pixel"], "kind": "class", "source": "Launcher3Hooks.shape",
+      "note": "Android 17: the launcher's own icon shape for the previews; without this and the next five they have the system's",
+      "candidates": [{"class": "com.android.launcher3.graphics.ThemeManager"}]
+    },
+    {
+      "id": "ThemeManager.INSTANCE", "launchers": ["pixel"], "kind": "field", "static": true, "source": "Launcher3Hooks.shape (instance)",
+      "candidates": [{"class": "com.android.launcher3.graphics.ThemeManager", "name": "INSTANCE"}]
+    },
+    {
+      "id": "ThemeManager instance", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.shape (instance)",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.launcher3.graphics.ThemeManager", "name": "INSTANCE"}}, "name": "get", "params": ["android.content.Context"]}]
+    },
+    {
+      "id": "ThemeManager.iconState", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.shape",
+      "candidates": [{"class": "com.android.launcher3.graphics.ThemeManager", "name": "iconState"}]
+    },
+    {
+      "id": "IconState.iconShape", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.shape",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.launcher3.graphics.ThemeManager", "name": "iconState"}}, "name": "iconShape"}]
+    },
+    {
+      "id": "ShapeDelegate.addToPath", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.shape",
+      "note": "one of the shapes: each has the method (Pixel Launcher's build moved the path to the end)",
+      "candidates": [
+        {"class": "com.android.launcher3.graphics.ShapeDelegate$RoundedSquare", "name": "addToPath", "params": ["android.graphics.Path", "float", "float", "float"]},
+        {"class": "com.android.launcher3.graphics.ShapeDelegate$RoundedSquare", "name": "addToPath", "params": ["float", "float", "float", "android.graphics.Path"]}
+      ]
+    },
 
     {
       "id": "IconCacheExtImplV2.loadFancyIcon", "launchers": ["coloros"], "kind": "hook", "pick": "each", "source": "Hooks.install (icon pack live icons)",
@@ -581,6 +679,14 @@
       "id": "ClockDrawableDelegate.host", "launchers": ["pixel"], "kind": "field", "source": "ClockMinute.plan",
       "note": "from Android 17 on: the drawable the clock is part of",
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "host"}]
+    },
+    {
+      "id": "live clock, its calendar", "launchers": ["coloros", "pixel"], "kind": "field", "type": "java.util.Calendar", "source": "ClockMinute.inZone",
+      "note": "without it a live clock keeps the time zone it was made in",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "mTime"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "time"}
+      ]
     },
     {
       "id": "ClockAnimationInfo.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "PackLayer.clockInfo",
@@ -776,8 +882,26 @@
       "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "themeController"}]
     },
     {
-      "id": "BitmapInfo.themedBitmap", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.themed",
+      "id": "BitmapInfo.themedBitmap", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.themed, unthemed",
       "candidates": [{"class": "com.android.launcher3.icons.BitmapInfo", "name": "themedBitmap"}]
+    },
+    {
+      "id": "ThemedBitmap.NOT_SUPPORTED", "launchers": ["pixel"], "kind": "field", "static": true, "source": "Launcher3Hooks.unthemed",
+      "note": "Android 17: without it an app set to its original icon has the Monet icon the launcher makes itself",
+      "candidates": [{"class": "com.android.launcher3.icons.ThemedBitmap", "name": "NOT_SUPPORTED"}]
+    },
+    {
+      "id": "BaseIconFactory.mMonoIconEnabled", "launchers": ["pixel"], "kind": "field", "type": "boolean", "source": "Launcher3Hooks.hookFactory",
+      "note": "Android 13 and 14 (this and the next two): the glyph of a legacy icon that has the icon shape's outline already",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "mMonoIconEnabled"}]
+    },
+    {
+      "id": "BitmapInfo.mMono (Launcher3)", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookFactory",
+      "candidates": [{"class": "com.android.launcher3.icons.BitmapInfo", "name": "mMono"}]
+    },
+    {
+      "id": "BitmapInfo.mWhiteShadowLayer (Launcher3)", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookFactory",
+      "candidates": [{"class": "com.android.launcher3.icons.BitmapInfo", "name": "mWhiteShadowLayer"}]
     },
     {
       "id": "IconOptions.sourceHint", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.themed",

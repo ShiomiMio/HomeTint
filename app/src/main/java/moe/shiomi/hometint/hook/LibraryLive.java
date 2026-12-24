@@ -506,7 +506,7 @@ final class LibraryLive {
             } else {
                 // (A legacy icon on a white plate, as launchers wrap them.)
                 f.back = new ColorDrawable(Color.WHITE);
-                f.layers.add(new InsetDrawable(shown, OUTSIDE + 0.08f));
+                f.layers.add(Launcher3Hooks.onPlate(shown));
             }
         }
         // Room for the Monet clock's hands where the face has none of that kind.
