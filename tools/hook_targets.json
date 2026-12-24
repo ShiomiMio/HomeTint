@@ -23,12 +23,12 @@
     "oneui": {
       "packages": ["com.sec.android.app.launcher"],
       "aliases": ["samsung", "honeyspace"],
-      "code": "PackLaunchers.install (icon packs only)"
+      "code": "PackLaunchers.install (icon packs), LauncherMenu"
     },
     "vivo": {
       "packages": ["com.bbk.launcher2"],
       "aliases": ["originos"],
-      "code": "PackLaunchers.install (icon packs only)"
+      "code": "PackLaunchers.install (icon packs), LauncherMenu"
     }
   },
   "targets": [
@@ -1049,7 +1049,151 @@
       ]
     },
     {
-      "id": "ContentProvider$Transport.call", "launchers": ["coloros", "pixel"], "framework": true, "kind": "hook",
+      "id": "GlobalOptionView.getSupportedGlobalOptions", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiMenu.install",
+      "note": "without any of the OneUiMenu targets the quick options have no HomeTint entry, and the app does not offer it",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOptionView", "name": "getSupportedGlobalOptions", "params": []}]
+    },
+    {
+      "id": "GlobalOption.setIconAndLabel", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiMenu.install",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "setIconAndLabel", "params": ["android.widget.ImageView", "android.widget.TextView", "boolean"]}
+      ]
+    },
+    {
+      "id": "GlobalOptionAppInfo.onClick", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOptionAppInfo", "name": "onClick", "params": ["android.view.View"]}]
+    },
+    {
+      "id": "GlobalOptionAppInfo.GLOBAL_OPTION_APP_INFO", "launchers": ["oneui"], "kind": "field",
+      "type": "com.honeyspace.ui.common.quickoption.GlobalOption$Factory", "source": "OneUiMenu.install", "note": "found by its type",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOptionAppInfo", "name": "GLOBAL_OPTION_APP_INFO"}]
+    },
+    {
+      "id": "GlobalOption.Factory.isSupported", "launchers": ["oneui"], "kind": "call", "source": "OneUiMenu.install",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.quickoption.GlobalOption$Factory", "name": "isSupported", "params": ["android.content.Context", "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "com.honeyspace.common.interfaces.DisableCandidateAppCache", "com.honeyspace.common.data.HoneySpaceInfo", "com.honeyspace.common.entity.HoneyPot"]}
+      ]
+    },
+    {
+      "id": "GlobalOption.Factory.getOption", "launchers": ["oneui"], "kind": "call", "source": "OneUiMenu.install",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.quickoption.GlobalOption$Factory", "name": "getOption", "params": ["android.content.Context", "android.view.View", "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "com.honeyspace.common.entity.HoneyPot", "com.honeyspace.sdk.HoneySharedData", "kotlinx.coroutines.CoroutineScope"]}
+      ]
+    },
+    {
+      "id": "GlobalOption.getClose", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getClose", "params": []}]
+    },
+    {
+      "id": "GlobalOption.getContext", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getContext", "params": []}]
+    },
+    {
+      "id": "GlobalOption.getItemInfo", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getItemInfo", "params": []}]
+    },
+    {
+      "id": "GlobalOption.getLabelResId", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getLabelResId", "params": []}]
+    },
+    {
+      "id": "PopupAnchorInfo.getItemInfo", "launchers": ["oneui"], "kind": "call", "source": "OneUiMenu.component",
+      "candidates": [{"class": "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "name": "getItemInfo", "params": []}]
+    },
+    {
+      "id": "AppItem.isNonMainActivity", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.component",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "isNonMainActivity", "params": []}]
+    },
+    {
+      "id": "Function0.invoke", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "OneUiMenu.install",
+      "candidates": [{"class": "kotlin.jvm.functions.Function0", "name": "invoke", "params": []}]
+    },
+    {
+      "id": "PopupContainerWithArrow.close", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoMenu.install",
+      "note": "with the one void (int, entry) method the class declares, renamed in each version (q2 in 17.0.0.454), which is hooked; without any of the VivoMenu targets the menu has no HomeTint entry, and the app does not offer it",
+      "candidates": [{"class": "com.bbk.launcher2.launcherBasic.popup.PopupContainerWithArrow", "name": "close", "params": ["boolean"]}]
+    },
+    {
+      "id": "CustomDeepShortcutView.setLisener", "launchers": ["vivo"], "kind": "call", "lookup": "declared", "source": "VivoMenu.entryClass",
+      "note": "only looked at: its listener's (int, entry) method names the entries' class (l6.b in 17.0.0.454). Hooked with it, told by their types: the view's List (item, boolean) and void (LinearLayout, int, Drawable, boolean, int, boolean, OnClickListener), B and l there",
+      "candidates": [
+        {"class": "com.bbk.launcher2.launcherBasic.shortcut.CustomDeepShortcutView", "name": "setLisener", "params": ["com.bbk.launcher2.launcherBasic.shortcut.CustomDeepShortcutView$i"]}
+      ]
+    },
+    {
+      "id": "ItemInfo's app.getComponentName", "launchers": ["vivo"], "kind": "call", "source": "VivoMenu.component",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.a", "name": "getComponentName", "params": []}]
+    },
+    {
+      "id": "ItemInfo's app.getItemType", "launchers": ["vivo"], "kind": "call", "source": "VivoMenu.component",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.a", "name": "getItemType", "params": []}]
+    },
+    {
+      "id": "ItemInfo's app.getUser", "launchers": ["vivo"], "kind": "call", "source": "VivoMenu.component",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.a", "name": "getUser", "params": []}]
+    },
+    {
+      "id": "IconBaseInfo.INSTANCE", "launchers": ["oneui"], "kind": "field", "source": "PackLaunchers.size",
+      "note": "without it colour icons are read for 64 dp",
+      "candidates": [{"class": "com.honeyspace.common.utils.IconBaseInfo", "name": "INSTANCE"}]
+    },
+    {
+      "id": "IconBaseInfo.getRequiredIconSize", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackLaunchers.size",
+      "candidates": [{"class": "com.honeyspace.common.utils.IconBaseInfo", "name": "getRequiredIconSize", "params": []}]
+    },
+    {
+      "id": "IconSource.getAppIconAndLabel", "launchers": ["oneui"], "kind": "call", "source": "PackClocks.followAsked",
+      "note": "hooked in the class that implements it (l1 in 18.0.07.59)",
+      "candidates": [{"class": "com.honeyspace.sdk.source.IconSource", "name": "getAppIconAndLabel", "params": ["com.honeyspace.sdk.source.entity.ComponentKey", "boolean", "boolean", "boolean", "boolean", "kotlin.coroutines.Continuation"]}]
+    },
+    {
+      "id": "IconAndLabel.getIcon", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followAsked",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.IconAndLabel", "name": "getIcon", "params": []}]
+    },
+    {
+      "id": "IconAndLabel.getLabel", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followAsked",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.IconAndLabel", "name": "getLabel", "params": []}]
+    },
+    {
+      "id": "IconAndLabel.copy", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followAsked",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.IconAndLabel", "name": "copy", "params": ["android.graphics.Bitmap", "java.lang.CharSequence"]}]
+    },
+    {
+      "id": "LiveIconSupplier.Companion.attach", "launchers": ["oneui"], "kind": "hook", "lookup": "firstParam", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier$Companion", "name": "attach", "params": ["com.honeyspace.sdk.source.entity.AppItem"]}]
+    },
+    {
+      "id": "LiveIconSupplier.Companion.getIconFromLauncherApps", "launchers": ["oneui"], "kind": "call", "lookup": "inherited",
+      "source": "PackClocks.installSamsung",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier$Companion", "name": "getIconFromLauncherApps", "params": ["android.content.Context", "com.honeyspace.sdk.source.entity.ComponentKey"]}
+      ]
+    },
+    {
+      "id": "own live icons: the custom icon flag", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookOwnLive",
+      "note": "renamed in each version; without it vivo draws its own live clock, calendar and weather icons over colour icons",
+      "candidates": [{"class": "s3.c", "name": "A", "params": ["java.lang.String", "java.lang.String"]}]
+    },
+    {
+      "id": "IconManager.getDrawable", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackClocks.followDock",
+      "note": "the parameter is any interface: found by name",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getDrawable", "params": ["com.bbk.launcher2.launcherCommon.mode.e"]}]
+    },
+    {
+      "id": "IconManager.getIconDrawable", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followDock",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getIconDrawable", "params": ["android.content.Intent", "com.bbk.launcher2.launcherCommon.environment.compat.usercompat.UserHandleCompat"]}]
+    },
+    {
+      "id": "ThirdPartyIconPackHelper", "launchers": ["vivo"], "framework": true, "kind": "hook",
+      "what": "com.vivo.content.iconsplit.ThirdPartyIconPackHelper.isIconHit, and its mCache and EMPTY_CACHE (PackLaunchers.hookHit, packReplaced)"
+    },
+    {
+      "id": "LauncherApps.CallbackMessageHandler.postOnPackageChanged", "launchers": ["oneui", "vivo"], "framework": true, "kind": "call",
+      "name": "postOnPackageChanged",
+      "what": "LauncherApps.mCallbacks and CallbackMessageHandler.postOnPackageChanged(String, UserHandle) (PackLaunchers.redraw)"
+    },
+    {
+      "id": "ContentProvider$Transport.call", "launchers": ["coloros", "pixel", "oneui", "vivo"], "framework": true, "kind": "hook",
       "what": "ContentProvider$Transport.call (Bridge)"
     },
     {
@@ -1058,7 +1202,7 @@
       "what": "ApplicationPackageManager.configurationChanged() (LiveConfig.refreshLauncher: clears the process's icon cache)"
     },
     {
-      "id": "Thread.dispatchUncaughtException", "launchers": ["coloros", "pixel"], "framework": true, "kind": "hook",
+      "id": "Thread.dispatchUncaughtException", "launchers": ["coloros", "pixel", "oneui", "vivo"], "framework": true, "kind": "hook",
       "what": "Thread.dispatchUncaughtException (CrashGuard)"
     }
   ]
