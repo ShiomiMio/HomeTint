@@ -116,7 +116,7 @@ final class PackLaunchers {
             try {
                 Drawable d = icon(lai, (Drawable) r, full);
                 String component = lai.getComponentName().flattenToString();
-                PackClocks.note(lai, d != null && isClock(PackLayer.active(context()), lai.getComponentName()));
+                PackClocks.note(lai, d != null && isClock(PackLayer.active(context()), lai));
                 if (d == null) {
                     supplied.remove(component);
                     return r;
@@ -175,7 +175,7 @@ final class PackLaunchers {
      */
     private static final String[][] CHOSEN_ICONS = {{"s3.c", "A"}};
 
-    /** Without a pack, vivo's own live clock, calendar and weather icons leave room for a colour icon set in HomeTint. */
+    /** Without a pack, vivo's own live clock, calendar and weather icons leave room for a Monet icon or a colour icon set in HomeTint. */
     private static void hookOwnLive(XposedInterface x, ClassLoader cl) {
         Method chosen = null;
         for (String[] at : CHOSEN_ICONS) {
@@ -193,8 +193,10 @@ final class PackLaunchers {
         x.hook(chosen).intercept(chain -> {
             Object r = chain.proceed();
             if (!Integer.valueOf(0).equals(r) || !(chain.getArg(0) instanceof String pkg) || !OWN_LIVE.contains(pkg)) return r;
+            String cls = String.valueOf(chain.getArg(1));
+            if (MonetPictures.on() && MonetPictures.wanted(new ComponentName(pkg, cls))) return 1;
             // (One that can be read: else vivo's own is better than a still one.)
-            LiveConfig.ColorIcon color = LiveConfig.colorFor(pkg, String.valueOf(chain.getArg(1)));
+            LiveConfig.ColorIcon color = LiveConfig.colorFor(pkg, cls);
             Context ctx = color == null ? null : context();
             return ctx != null && color.bitmap(size(ctx)) != null ? 1 : r;
         });
@@ -276,6 +278,9 @@ final class PackLaunchers {
         // (The system's picture says so.)
         if (archived(lai)) return null;
         ComponentName cn = lai.getComponentName();
+        // Monet icons first, as on other launchers: a colour icon shows where an app has none.
+        Drawable monet = MonetPictures.on() ? MonetPictures.picture(ctx, lai) : null;
+        if (monet != null) return badged(ctx, monet, lai.getUser(), full);
         // A colour icon set in HomeTint shows in the pack's place; the system's own icon ("-") leaves the app's alone.
         LiveConfig.ColorIcon color = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
         Bitmap picture = color == null ? null : color.bitmap(size(ctx));
@@ -309,10 +314,16 @@ final class PackLaunchers {
         }
     }
 
-    /** Whether [cn] shows a clock from here, drawn again each minute: a library's colour clock, else the pack's. */
-    private static boolean isClock(PackSource p, ComponentName cn) {
+    /** Whether [lai] shows a clock from here, drawn again each minute: a library's Monet or colour clock, else the pack's. */
+    private static boolean isClock(PackSource p, LauncherActivityInfo lai) {
         if (PackLayer.clocks != PackLayer.Clocks.PICTURE) return false;
+        ComponentName cn = lai.getComponentName();
         String pkg = cn.getPackageName();
+        if (MonetPictures.on() && MonetPictures.wanted(cn) && context() instanceof Context at) {
+            if (MonetPictures.clock(at, lai)) return true;
+            // (Its Monet icon, where it has one, is in front of a colour clock.)
+            if (LibraryLive.hasColorClock(cn) && MonetPictures.picture(at, lai) != null) return false;
+        }
         if (LibraryLive.hasColorClock(cn) && LiveConfig.colorFor(pkg, cn.getClassName()) != null) return true;
         if (p == null) return false;
         Context ctx = context();
@@ -363,7 +374,7 @@ final class PackLaunchers {
     }
 
     private static void noteClocks(PackSource p, List<LauncherActivityInfo> activities) {
-        for (LauncherActivityInfo lai : activities) PackClocks.note(lai, !archived(lai) && isClock(p, lai.getComponentName()));
+        for (LauncherActivityInfo lai : activities) PackClocks.note(lai, !archived(lai) && isClock(p, lai));
     }
 
     /**
@@ -556,16 +567,21 @@ final class PackLaunchers {
     }
 
     /**
-     * The icon state (LiveConfig.forPackage) of each app with an icon of its own from here: a colour icon in the pack's
-     * place, what the launcher leaves out of the pack (PackLayer.gives). One UI, where the whole pack comes from here:
+     * The icon state (LiveConfig.forPackage) of each app with an icon of its own from here: a Monet icon, a colour icon in
+     * the pack's place, what the launcher leaves out of the pack (PackLayer.gives). One UI, where the whole pack comes from here:
      * those that may change without the pack, and "" for all the others.
      */
     private static Map<String, String> states(Context ctx, PackSource p, Map<UserHandle, List<LauncherActivityInfo>> all) {
         Map<String, String> now = new HashMap<>();
         if (p != null && samsung()) now.put("", LiveConfig.forPackage(""));
+        String monet = MonetPictures.on() ? MonetPictures.state(ctx) : null;
         for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) {
             ComponentName cn = lai.getComponentName();
             String pkg = cn.getPackageName();
+            if (monet != null) {
+                now.put(pkg, LiveConfig.forPackage(pkg) + monet);
+                continue;
+            }
             if (!now.containsKey(pkg) && (LiveConfig.colorSet(pkg, cn.getClassName())
                     || p != null && (samsung() ? p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null || p.hasNight(ctx, pkg)
                     : PackLayer.gives(ctx, p, pkg)))) {

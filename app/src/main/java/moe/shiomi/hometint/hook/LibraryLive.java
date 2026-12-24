@@ -421,6 +421,34 @@ final class LibraryLive {
         return find(colorClocks, cn.getPackageName(), cn.getClassName()) != null;
     }
 
+    static boolean hasMonetClock(ComponentName cn) {
+        return find(monoClocks, cn.getPackageName(), cn.getClassName()) != null;
+    }
+
+    /**
+     * One UI Home, vivo's launcher: the library's Monet clock for [cn] at the time, its glyph at size [scale] in [fg] on
+     * [bg]; null when it gives none.
+     */
+    static Drawable monetClock(Context ctx, ComponentName cn, int bg, int fg, float scale) {
+        String pkg = cn.getPackageName();
+        Clock mono = find(monoClocks, pkg, cn.getClassName());
+        if (mono == null) return null;
+        try {
+            String key = "monet:" + String.join(";", mono.files) + "|" + String.join(";", mono.roles) + "|" + mono.hour + ":" + mono.minute
+                    + "|" + bg + "," + fg + "," + scale;
+            return PackLayer.pictureClock(key, () -> {
+                Face f = blank(mono);
+                Drawable glyph = monoLayers(ctx, mono, f, scale);
+                if (glyph == null) return null;
+                glyph.setTint(fg);
+                return new PackLayer.Ready(new AdaptiveIconDrawable(new ColorDrawable(bg), glyph), hands(f), false);
+            });
+        } catch (Throwable t) {
+            ModuleMain.log("library clock for " + pkg + " left out: " + t);
+            return null;
+        }
+    }
+
     /** One UI Home, vivo's launcher: the library's colour clock for [cn] (PackLayer.liveClock); null when it gives none. */
     static Drawable colorClock(Context ctx, ComponentName cn) {
         String pkg = cn.getPackageName();

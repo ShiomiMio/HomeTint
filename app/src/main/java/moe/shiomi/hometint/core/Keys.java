@@ -72,6 +72,8 @@ public final class Keys {
     public static final String LIVE = "live";
     /** The icon pack HomeTint draws on a launcher that reads none (package name, "" none). */
     public static final String ICON_PACK = "icon_pack";
+    /** boolean; One UI Home, vivo's launcher: Monet icons while no icon pack is chosen (hook/MonetPictures). */
+    public static final String MONET = "monet_pictures";
     /** Colour icons kept as made fill the launcher's icon shape when they are drawn on a plate of their own (Pixel). */
     public static final String FILL_SHAPE = "fill_shape";
     /** "Change icon" in the menu of an app touched and held on the home screen (hook/LauncherMenu). */

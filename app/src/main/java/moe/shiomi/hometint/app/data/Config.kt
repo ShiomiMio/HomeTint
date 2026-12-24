@@ -286,6 +286,8 @@ data class Config(
      * Off: the whole picture fits inside the circle every shape holds.
      */
     val fillShape: Boolean = false,
+    /** One UI Home, vivo's launcher: Monet icons there too, while no icon pack is chosen (hook/MonetPictures). */
+    val monetPictures: Boolean = false,
     /** "Change icon" in the menu of an app touched and held on the home screen (hook/LauncherMenu; experimental). */
     val launcherMenu: Boolean = false,
 ) {
@@ -306,6 +308,7 @@ data class Config(
         if (packShape != PackShape.SYSTEM) put("pack_shape", packShape.id)
         if (launcherPack.isNotEmpty()) put("launcher_pack", launcherPack)
         if (fillShape) put("fill_shape", true)
+        if (monetPictures) put("monet_pictures", true)
         if (launcherMenu) put("launcher_menu", true)
         put("color_rules", JSONObject().apply {
             colorRules.forEach { (k, v) ->
@@ -407,6 +410,7 @@ data class Config(
                 packShape = PackShape.of(o.optString("pack_shape")),
                 launcherPack = o.optString("launcher_pack").takeIf { Safe.isPackage(it) }.orEmpty(),
                 fillShape = o.optBoolean("fill_shape", false),
+                monetPictures = o.optBoolean("monet_pictures", false),
                 launcherMenu = o.optBoolean("launcher_menu", false),
                 colorRules = LinkedHashMap<String, ColorRule>().apply {
                     o.optJSONObject("color_rules")?.let { r ->

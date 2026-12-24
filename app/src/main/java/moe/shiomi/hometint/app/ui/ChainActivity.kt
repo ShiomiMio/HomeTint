@@ -129,8 +129,10 @@ internal fun ChainScreen(nav: Nav) {
     val packRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS || Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER }
     // (HyperOS' own launcher: the pack is drawn into the theme, HyperOsPack, so it is offered while those icons are on.)
     val themePack = Edition.MODULE && hyperOs && !packRow && c.systemIcons
-    // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.decorate).
-    val fillRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS }
+    // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.filled).
+    val fillRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS + Keys.PACK_LAUNCHERS }
+    // One UI Home, vivo's launcher: Monet icons too, where these show no themed icons of HomeTint's by themselves.
+    val monetRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.PACK_LAUNCHERS }
     val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow || themePack) {
         if (packRow || themePack) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
     }
@@ -140,6 +142,7 @@ internal fun ChainScreen(nav: Nav) {
     // (Where Monet icons show is the module's choice; system icon files need root: neither in the no-root edition.)
     val iconRows = buildList {
         if (oplus && moduleActive) add("scope")
+        if (monetRow) add("monet")
         if (packRow) add("pack")
         if (fillRow) add("fill")
         if ((oplus || hyperOs) && Edition.MODULE) add("system")
@@ -251,6 +254,9 @@ internal fun ChainScreen(nav: Nav) {
                     listOf(ThemedScope.HOME to stringResource(R.string.scope_home), ThemedScope.SYSTEM to stringResource(R.string.scope_system)),
                     c.scope,
                 ) { v -> Store.update { it.copy(scope = v) } }
+                "monet" -> SettingItem(R.drawable.ic_palette, stringResource(R.string.section_mono), null, c.monetPictures, shapes) { on ->
+                    Store.update { it.copy(monetPictures = on) }
+                }
                 "pack" -> NavItem(
                     R.drawable.ic_grid_view, stringResource(R.string.launcher_pack),
                     if (c.launcherPack.isEmpty()) stringResource(R.string.launcher_pack_none)

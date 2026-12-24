@@ -156,7 +156,7 @@ object Previews {
         val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return drawerIcon(ctx, entry, size)
         val plate = plate(ctx, size)
         val shaped = spec.getOrNull(1) == "system"
-        // (Pixel / AOSP Launcher3 with Config.fillShape: a picture on a plate of its own as a cut one, any other on the
+        // (Pixel / AOSP Launcher3, One UI and vivo with Config.fillShape: a picture on a plate of its own as a cut one, any other on the
         // launcher's white plate, scaled by its outline; as Launcher3Hooks.decorate draws them.)
         if (!shaped && plate != null && plate.width == size && Store.config.fillShape && fillHere) {
             return if (IconRender.isPlate(image)) IconRender.cutToShape(image, plate) else IconRender.fitOnPlate(image, plate)
@@ -164,8 +164,8 @@ object Previews {
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
 
-    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes (Pixel, AOSP). */
-    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }
+    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes (Pixel, AOSP, One UI, vivo). */
+    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS + Keys.PACK_LAUNCHERS }
 
     /**
      * The drawer icon as the launcher shows it (ART+, redraws), taken from its icon cache through the module. Without

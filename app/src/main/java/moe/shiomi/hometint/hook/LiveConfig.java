@@ -608,7 +608,10 @@ final class LiveConfig {
                             && i.getBooleanExtra(android.content.Intent.EXTRA_REPLACING, false)) return;
                     sourceVersions.remove(changed);
                     boolean pack = PackLayer.isPack(changed);
-                    if (pack) PackSource.clearCache();
+                    if (pack) {
+                        PackLaunchers.packReplaced();
+                        PackSource.clearCache();
+                    }
                     if (!pack && !isSource(changed)) return;
                     // (Its glyph, kept by source, is read again.)
                     Resolver.clearCache();
@@ -637,7 +640,7 @@ final class LiveConfig {
                     night = n;
                     palette = p;
                     PackSource.configurationChanged(app);
-                    if (turned && !darkPackages.isEmpty() || PackLayer.inUse()) refreshSoon();
+                    if (turned && !darkPackages.isEmpty() || PackLayer.inUse() || MonetPictures.on()) refreshSoon();
                 }
 
                 // (Read for a rebuild of all icons, and seldom again: another app's memory while the launcher isn't shown.)
@@ -706,6 +709,13 @@ final class LiveConfig {
         return fillShape;
     }
 
+    /** Monet icons on One UI Home and vivo's launcher (Keys.MONET). */
+    private static volatile boolean monet;
+
+    static boolean monet() {
+        return monet;
+    }
+
     /** HomeTint's entry in the touch-and-hold menu (Keys.LAUNCHER_MENU). */
     private static volatile boolean launcherMenu;
 
@@ -726,6 +736,7 @@ final class LiveConfig {
             iconPack = p == null ? "" : p.getString(Keys.ICON_PACK, "");
             fillShape = p != null && p.getBoolean(Keys.FILL_SHAPE, false);
             launcherMenu = p != null && p.getBoolean(Keys.LAUNCHER_MENU, false);
+            monet = p != null && p.getBoolean(Keys.MONET, false);
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
             colors = parseColors(colorText);
             LibraryLive.load(p == null ? null : p.getString(Keys.LIVE, ""));
@@ -741,6 +752,7 @@ final class LiveConfig {
             followSystem = false;
             fillShape = false;
             launcherMenu = false;
+            monet = false;
             colors = java.util.Collections.emptyMap();
             LibraryLive.load(null);
             darkPackages = java.util.Collections.emptySet();
