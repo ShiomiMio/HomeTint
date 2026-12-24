@@ -15,12 +15,14 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withRotation
 import kotlin.math.roundToInt
+import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.format.HwtTheme
 
 /**
  * The pictures converting a Huawei / Honor theme into a library needs drawn (HwtTheme.toLibrary), and the same
  * conversions the other way for writing one (HwtExport): a layered icon made flat, a clock's hand on a square, MagicOS's
- * plates under a calendar or a clock cut to the mask, and the theme's look for apps without an icon as a library's fallback.
+ * plates under a calendar or a clock cut to the mask, and the theme's look for apps without an icon as a library's fallback;
+ * and pictures on the phone's icon plate with the room around it the makers' own icons have.
  */
 internal object HwtPictures : HwtTheme.Pictures {
     /** Largest side a picture made here gets. */
@@ -164,18 +166,23 @@ internal object HwtPictures : HwtTheme.Pictures {
 
     // ---- the other way: a library's pictures as a theme has them (HwtExport) ------------------------------------------
 
-    /** A theme's look for apps without an icon (PNGs): icon_background_NN, icon_mask, icon_border. */
-    class ThemeFallback(val backs: List<ByteArray>, val mask: ByteArray, val border: ByteArray)
+    /**
+     * A theme's look for apps without an icon (PNGs): icon_background_NN, icon_mask, icon_border; [layers]: icons with
+     * layers show as they are in a theme with it ([layersShow]).
+     */
+    class ThemeFallback(val backs: List<ByteArray>, val mask: ByteArray, val border: ByteArray, val layers: Boolean)
 
     /**
      * A library's fallback as a theme's ([side] its plates' side): its plates at that side, its mask turned over (what it
      * cut away kept) within the middle square its icon [scale] covers, less a pixel, as Huawei's launcher fits the icon to
-     * it; with no mask, that square. And the picture on top (a clear one without: the plates show only with it).
+     * it; with no mask, the phone's icon shape in that square ([plate]: it at a side), which launchers with icon packs cut
+     * an adaptive icon to and Huawei's doesn't. And the picture on top (a clear one without: the plates show only with it).
      */
-    fun themeFallback(backs: List<Bitmap>, mask: Bitmap?, upon: Bitmap?, scale: Float, side: Int): ThemeFallback {
+    fun themeFallback(backs: List<Bitmap>, mask: Bitmap?, upon: Bitmap?, scale: Float, side: Int, plate: (Int) -> Bitmap?): ThemeFallback {
         val box = (scale * side).roundToInt().minus(1).coerceIn(1, side)
         val start = (side - box) / 2
-        val m = createBitmap(side, side)
+        val shape = if (mask == null) plate(box) else null
+        val m = if (shape != null) boxed(shape, shape, side, box) else createBitmap(side, side)
         val c = Canvas(m)
         if (mask != null) {
             c.drawBitmap(inverted(mask), null, RectF(0f, 0f, side.toFloat(), side.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
@@ -185,10 +192,29 @@ internal object HwtPictures : HwtTheme.Pictures {
             c.drawRect(0f, (start + box).toFloat(), side.toFloat(), side.toFloat(), clear)
             c.drawRect(0f, 0f, start.toFloat(), side.toFloat(), clear)
             c.drawRect((start + box).toFloat(), 0f, side.toFloat(), side.toFloat(), clear)
-        } else {
+        } else if (shape == null) {
             c.drawRect(start.toFloat(), start.toFloat(), (start + box).toFloat(), (start + box).toFloat(), Paint().apply { color = Color.BLACK })
         }
-        return ThemeFallback(backs.map { Store.png(sized(it, side)) }, Store.png(m), Store.png(upon?.let { sized(it, side) } ?: createBitmap(side, side)))
+        return ThemeFallback(backs.map { Store.png(sized(it, side)) }, Store.png(m), Store.png(upon?.let { sized(it, side) } ?: createBitmap(side, side)),
+            layersShow(backs.isNotEmpty(), m, upon))
+    }
+
+    /** Whether icons with layers show as they are in a theme with [look] (HwtTheme.layersShow). */
+    fun layersShow(look: HwtTheme.Look): Boolean = layersShow(look.plates, read(look.mask), read(look.border))
+
+    private fun layersShow(plates: Boolean, mask: Bitmap?, border: Bitmap?): Boolean =
+        HwtTheme.layersShow(plates, mask?.let(::coveredWidth) ?: 0, mask?.width ?: 0, border != null && !transparent(border))
+
+    /**
+     * [b], a picture on the phone's icon plate ([plate], as large), on a clear canvas [side] a side with the plate filling
+     * the middle [box] of it (HwtTheme.plateSide), whatever room the plate has around it itself; an alpha mask in [color].
+     */
+    fun boxed(b: Bitmap, plate: Bitmap, side: Int, box: Int = HwtTheme.plateSide(side), color: Int = Color.BLACK): Bitmap {
+        val out = createBitmap(side, side)
+        val start = ((side - box) / 2).toFloat()
+        Canvas(out).drawBitmap(b, IconRender.opaqueSquare(plate), RectF(start, start, start + box, start + box),
+            Paint(Paint.FILTER_BITMAP_FLAG).apply { this.color = color })
+        return out
     }
 
     /** [b] at [side] × [side] (itself when it is). */

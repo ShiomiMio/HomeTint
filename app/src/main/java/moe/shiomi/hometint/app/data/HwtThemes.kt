@@ -53,6 +53,9 @@ object HwtThemes {
      */
     private const val MAX_SCAN_BYTES = MAX_THEME_BYTES
 
+    /** How HwtExport draws a library into a theme: raised when that changes, so the themes written before can be updated. */
+    private const val DRAWING = 1
+
     /** How long a removed theme can be brought back (its file set aside meanwhile). */
     private const val UNDO_MS = 5 * 60_000L
 
@@ -196,18 +199,22 @@ object HwtThemes {
     }
 
     /**
-     * What a theme written from [lib] now holds: its icons, the colours its Monet icons are drawn in, and for a theme
-     * of HomeTint's own making ([generated]) its pictures, drawn in the wallpaper's colours.
+     * What a theme written from [lib] now holds: its icons and their shape, the colours its Monet icons are drawn in and
+     * their sizes, and for a theme of HomeTint's own making ([generated]) its pictures, drawn in the wallpaper's colours.
      */
     @WorkerThread
     fun stamp(ctx: Context, lib: LibraryRef, generated: Boolean): String {
         val md = MessageDigest.getInstance("SHA-256")
         val icons = Store.libraryIcons(lib.id)
         for (i in icons) md.update("${i.target}|${i.file}|${i.color}\n".toByteArray())
+        md.update("d$DRAWING/${lib.shape.id}\n".toByteArray())
         val original = Store.themeOriginal(lib.id)
-        if (icons.any { !it.color }) {
+        val monet = icons.filter { !it.color }
+        if (monet.isNotEmpty()) {
             val (bg, fg) = Previews.colors(ctx, dark = false)
             md.update("m$bg/$fg\n".toByteArray())
+            val c = Store.config
+            md.update("s${c.scale}/${monet.joinToString("/") { Previews.glyphScale(c, it.target).toString() }}\n".toByteArray())
         }
         if (generated) md.update("w${ctx.getColor(android.R.color.system_accent1_100)}/${ctx.getColor(android.R.color.system_accent3_200)}\n".toByteArray())
         // (Icons taken from a theme the library was imported from: that theme's own files.)
@@ -490,7 +497,7 @@ object HwtThemes {
                     val t = themes.firstOrNull { it.file == op.file } ?: throw IOException("theme removed")
                     val lib = library(op.library)
                     copy(ctx, t.uri, base)
-                    temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut) }
+                    temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut, written = t.record != null) }
                     val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp, t.file)
                     if (placed != t.file) setRecord(ctx, t.file, null)
                     // (Its own library's icons put back in: still that library's theme.)
@@ -529,7 +536,7 @@ object HwtThemes {
         if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file), Job::leftOut) }
         else {
             copy(ctx, t.uri, base)
-            temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut) }
+            temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut, written = true) }
         }
         val placed = place(ctx, tree, renamed(t.file, themes), t.uri, temp, t.file)
         if (placed != t.file) setRecord(ctx, t.file, null)
