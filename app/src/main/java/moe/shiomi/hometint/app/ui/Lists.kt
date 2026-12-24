@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Previews
@@ -270,15 +271,23 @@ fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, onChange: (Fl
 }
 
 /**
- * A preview bitmap rendered off the main thread and cached by [key]. Decorative by default: the row it sits in
- * names it.
+ * A preview bitmap rendered off the main thread and cached by [key], else (nothing to draw) the [fallback]'s. Decorative
+ * by default: the row it sits in names it.
  */
 @Composable
 fun PreviewImage(key: String, size: Dp, fallback: (() -> Bitmap?)? = null, description: String? = null, task: () -> Bitmap?) {
-    val image by produceState<ImageBitmap?>(Previews.cached(key)?.asImageBitmap(), key) {
-        // The fallback runs outside Previews.load's error handling: an exception here would end the app.
-        value = withContext(Dispatchers.IO) {
-            (Previews.load(key, task) ?: runCatching { fallback?.invoke() }.getOrNull()?.also { it.prepareToDraw() })?.asImageBitmap()
+    // (The fallback's picture has a key of its own: there at once too when the row scrolls back into view.)
+    val own = "$key:own"
+    val image by produceState<ImageBitmap?>((Previews.cached(key) ?: Previews.cached(own))?.asImageBitmap(), key) {
+        suspend fun picture() = withContext(Dispatchers.IO) {
+            (Previews.load(key, task) ?: fallback?.let { Previews.load(own, it) })?.asImageBitmap()
+        }
+        value = picture()
+        // The launcher's own picture right after a change is the one from before: once more when it has drawn it again.
+        val wait = maxOf(Previews.settlesIn(key), Previews.settlesIn(own))
+        if (wait > 0) {
+            delay(wait)
+            value = picture()
         }
     }
     val img = image

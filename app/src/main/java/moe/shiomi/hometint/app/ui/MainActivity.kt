@@ -749,7 +749,7 @@ private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
 
 private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
     // Live answer from the module inside the launcher (null if it isn't loaded there, or predates the bridge).
-    val live = LauncherBridge.query(ctx, ctx.resources.getDimensionPixelSize(R.dimen.list_icon))
+    val live = LauncherBridge.query(ctx)
     val target = s.target
     return when {
         !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE)

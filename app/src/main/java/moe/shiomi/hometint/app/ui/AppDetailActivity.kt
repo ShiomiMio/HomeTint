@@ -444,7 +444,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
                         o == ColorOption.AUTO || o == ColorOption.SYSTEM -> "coloroption:${o.name}:${entry.activityTarget}:${Store.revision}:$pageDark"
                         else -> null
                     }) { size ->
-                        if (o == ColorOption.SYSTEM) Previews.colorIcon(ctx, entry, emptyMap(), size, pageDark)
+                        if (o == ColorOption.SYSTEM) Previews.colorIcon(ctx, entry, mapOf(entry.activityTarget to "-"), size, pageDark)
                         else Previews.colorIcon(ctx, entry, editor.colorsWith(if (isSel) colorRule else null), size, pageDark)
                     }
                 },
