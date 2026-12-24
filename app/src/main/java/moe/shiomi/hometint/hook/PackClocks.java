@@ -211,8 +211,8 @@ final class PackClocks {
         return true;
     }
 
-    /** vivo's kinds of items that show an app's own icon: an app, and one it keeps for the phone's owner. */
-    private static final Set<Integer> APP_ITEMS = Set.of(30, 31);
+    /** vivo's kinds of items that show an app's own icon: an app, a cloned one, a work profile's. */
+    private static final Set<Integer> APP_ITEMS = Set.of(30, 31, 46);
 
     /**
      * vivo's dock has pictures of its own, those stored when the home screen loads: for a clock from here its [cache]
@@ -318,6 +318,21 @@ final class PackClocks {
         Screens.onBack(ctx, () -> handler.post(PackClocks::draw));
         // (The launcher is still loading its home screen: what is not there yet keeps its stored picture.)
         for (long after : START_DRAWS_MS) handler.postDelayed(() -> {
+            drawnMinute = -1;
+            draw();
+        }, after);
+    }
+
+    private static final long[] REDRAWS_MS = {1500, 4000, 9000};
+
+    /**
+     * The launcher draws icons again now: clocks follow when it has. (One made for this minute just before the change may
+     * reach its icon after the new picture, and would stay until the next minute.)
+     */
+    static void again() {
+        Handler h = handler;
+        if (h == null) return;
+        for (long after : REDRAWS_MS) h.postDelayed(() -> {
             drawnMinute = -1;
             draw();
         }, after);

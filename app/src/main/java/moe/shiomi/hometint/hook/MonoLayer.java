@@ -116,7 +116,7 @@ final class MonoLayer {
     }
 
     /** Whether the icon pack's monochrome layer, where it has one, comes before [r]. */
-    private static boolean packFirst(Resolver.Result r) {
+    static boolean packFirst(Resolver.Result r) {
         // (A rule that only sizes the icon, AUTO, takes the order as an app without one.)
         boolean auto = r.rule == null || r.rule.kind == Rules.Kind.AUTO;
         return auto && (r.glyph == null || r.source == Resolver.Source.GENERATED);

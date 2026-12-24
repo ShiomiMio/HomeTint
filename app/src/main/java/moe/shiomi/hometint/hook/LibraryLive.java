@@ -456,7 +456,7 @@ final class LibraryLive {
         if (color == null) return null;
         try {
             // (As its other icons there: whole where kept as made, else cut to the shape.)
-            boolean whole = keptAsMade(pkg, cn.getClassName());
+            boolean whole = keptAsMade(pkg, cn.getClassName()) && !LiveConfig.fillShape();
             int px = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
             String key = String.join(";", color.files) + "|" + String.join(";", color.roles) + "|" + color.hour + ":" + color.minute + "|" + px + whole;
             return PackLayer.pictureClock(key, () -> {

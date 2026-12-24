@@ -174,6 +174,7 @@ final class PackLayer {
     }
 
     private static String activePackage(Context ctx) {
+        if (LiveConfig.ownIcons()) return null;
         if (ModuleMain.oplus()) {
             if (oplusIconStyle() != OPLUS_STYLE_ICON_PACK) return null;
             return nonEmpty(Settings.System.getString(ctx.getContentResolver(), "icon_pack_name"));

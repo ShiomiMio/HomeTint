@@ -76,6 +76,11 @@ public final class Keys {
     public static final String MONET = "monet_pictures";
     /** Colour icons kept as made fill the launcher's icon shape when they are drawn on a plate of their own (Pixel). */
     public static final String FILL_SHAPE = "fill_shape";
+    /**
+     * One UI Home and vivo's launcher keep the pictures of icons themselves: with this, HomeTint gives them none, so that
+     * their own come back (before HomeTint is switched off or removed). B_OWN_ICONS tells when they have.
+     */
+    public static final String OWN_ICONS = "own_icons";
     /** "Change icon" in the menu of an app touched and held on the home screen (hook/LauncherMenu). */
     public static final String LAUNCHER_MENU = "launcher_menu";
     /** What that entry opens: the settings app's activity, its action and the app in Intent.EXTRA_COMPONENT_NAME. */
@@ -144,6 +149,8 @@ public final class Keys {
      */
     public static final String BRIDGE_THEMED_ON = "hometint:themed_on";
     public static final String B_LOG = "log";
+    /** Status: whether the launcher's own icons are back (OWN_ICONS). */
+    public static final String B_OWN_ICONS = "own_icons";
 
     public static final String DEFAULT_CHAIN = "native,system,generated";
     public static final float MIN_SCALE = 0.3f;

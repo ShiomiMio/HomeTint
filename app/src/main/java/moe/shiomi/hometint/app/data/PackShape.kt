@@ -165,6 +165,10 @@ enum class PackShape(val id: String, val pathData: String?) {
         /** vivo's setting naming the icon pack chosen (Settings.Secure; any app may read it, it isn't one Android declares). */
         const val VIVO_PACK_SETTING = "third_icon_pack_package"
 
+        /** The icon pack chosen in vivo's settings; null when none is. */
+        fun launcherPack(ctx: Context): String? =
+            runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, VIVO_PACK_SETTING) }.getOrNull()?.takeIf { it.isNotBlank() }
+
         /**
          * The shape previews show icons in: on OriginOS, that of the HomeTint pack chosen in the launcher, when it has
          * one; else null (the system's).
@@ -172,7 +176,7 @@ enum class PackShape(val id: String, val pathData: String?) {
         @androidx.annotation.WorkerThread
         fun preview(ctx: Context): PackShape? {
             if (!supported(ctx)) return null
-            val chosen = runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, VIVO_PACK_SETTING) }.getOrNull() ?: return null
+            val chosen = launcherPack(ctx) ?: return null
             // (Asked for every preview drawn: the records are read again only when the choice or the records change.)
             val key = chosen + "/" + IconPackExport.recordsTick.intValue
             lastPreview?.let { (k, shape) -> if (k == key) return shape }

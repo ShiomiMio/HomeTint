@@ -8,16 +8,19 @@ import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
@@ -194,11 +197,11 @@ final class PackLaunchers {
             Object r = chain.proceed();
             if (!Integer.valueOf(0).equals(r) || !(chain.getArg(0) instanceof String pkg) || !OWN_LIVE.contains(pkg)) return r;
             String cls = String.valueOf(chain.getArg(1));
-            if (MonetPictures.on() && MonetPictures.wanted(new ComponentName(pkg, cls))) return 1;
-            // (One that can be read: else vivo's own is better than a still one.)
+            Context ctx = context();
+            // (One it has and that can be read: else vivo's own is better than a still one.)
+            if (ctx != null && MonetPictures.on() && MonetPictures.has(ctx, new ComponentName(pkg, cls))) return 1;
             LiveConfig.ColorIcon color = LiveConfig.colorFor(pkg, cls);
-            Context ctx = color == null ? null : context();
-            return ctx != null && color.bitmap(size(ctx)) != null ? 1 : r;
+            return ctx != null && color != null && color.bitmap(size(ctx)) != null ? 1 : r;
         });
     }
 
@@ -269,6 +272,32 @@ final class PackLaunchers {
         });
     }
 
+    /**
+     * vivo: the shape its framework cuts icons to, in white, [size] pixels a side, for the app's previews; null where that
+     * isn't what decides it (a pack has its own) or it can't be drawn.
+     */
+    static Bitmap plate(int size) {
+        Context ctx = context();
+        if (!active || samsung() || ctx == null || PackLayer.packChosen()) return null;
+        try {
+            Class<?> manager = Ref.find("com.vivo.content.IconRedrawManger", classLoader);
+            Method draw = Ref.declared(manager, "createIconBitmap", Context.class, Drawable.class, String.class, String.class, boolean.class, int.class);
+            Method instance = Ref.method(manager, "getInstance", Context.class);
+            if (draw == null || instance == null) return null;
+            Drawable white = new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new ColorDrawable(Color.WHITE));
+            String none = moe.shiomi.hometint.BuildConfig.APPLICATION_ID + NOT_IN_THEME;
+            if (!(draw.invoke(instance.invoke(null, ctx), ctx, white, none, none, false, AS_BRIGHT) instanceof Bitmap b)) return null;
+            Rect at = IconRender.alphaBounds(b, 128);
+            if (at == null || at.isEmpty()) return null;
+            Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            new Canvas(out).drawBitmap(b, at, new Rect(0, 0, size, size), new Paint(Paint.FILTER_BITMAP_FLAG));
+            return out.extractAlpha();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("vivo's icon shape isn't known to the app: " + e);
+            return null;
+        }
+    }
+
     /** The pack's icon for [lai] in place of the launcher's [own] ([full]: everything, else what the framework leaves out). */
     private static Drawable icon(LauncherActivityInfo lai, Drawable own, boolean full) {
         Context ctx = context();
@@ -322,27 +351,21 @@ final class PackLaunchers {
         Context ctx = context();
         if (ctx != null && MonetPictures.on() && MonetPictures.wanted(cn)) {
             if (MonetPictures.clock(ctx, lai)) return true;
-            // (Its Monet icon, where it has one, is in front of a colour clock.)
-            if (LibraryLive.hasColorClock(cn) && MonetPictures.picture(ctx, lai) != null) return false;
+            // (Its Monet icon, where it has one, is in front of a colour clock and the pack's.)
+            if ((LibraryLive.hasColorClock(cn) || p != null && p.clockFor(ctx, cn) != null) && MonetPictures.picture(ctx, lai) != null) return false;
         }
         if (LibraryLive.hasColorClock(cn) && LiveConfig.colorFor(pkg, cn.getClassName()) != null) return true;
         if (p == null) return false;
         return p.clockFor(ctx, cn) != null && (ctx == null || !LiveConfig.overPack(pkg, cn.getClassName(), size(ctx)));
     }
 
-    /** A colour icon's [picture]: as made, or, for one cut to the icon shape ([shaped]), its painted part filling the shape. */
+    /** A colour icon's [picture]: as made, or, for one cut to the icon shape ([shaped]) or with the Fill setting, filling the shape. */
     private static Drawable shown(Context ctx, Bitmap picture, boolean shaped, boolean full) {
-        if (!shaped) {
-            // (vivo's framework may change the picture it is given, its colour space: a copy of the kept one.)
-            Bitmap own = full ? null : picture.copy(Bitmap.Config.ARGB_8888, false);
-            return new BitmapDrawable(ctx.getResources(), own != null ? own : picture);
-        }
-        Rect c = ColorLayer.contentOf(picture);
-        Bitmap art = IconRender.whole(picture, c);
-        // Over the colours along its edge, as the app shows it (IconRender.cutToShape): both launchers cut an adaptive
-        // icon to their shape.
-        return new AdaptiveIconDrawable(new ColorDrawable(IconRender.edgeColor(picture, c)),
-                new InsetDrawable(new BitmapDrawable(ctx.getResources(), art), Launcher3Hooks.BLEED));
+        // (Both launchers cut an adaptive icon to their shape.)
+        if (shaped || LiveConfig.fillShape()) return FilledIcon.of(ctx, picture, shaped, null);
+        // (vivo's framework may change the picture it is given, its colour space: a copy of the kept one.)
+        Bitmap own = full ? null : picture.copy(Bitmap.Config.ARGB_8888, false);
+        return new BitmapDrawable(ctx.getResources(), own != null ? own : picture);
     }
 
     /**
@@ -412,6 +435,7 @@ final class PackLaunchers {
      * one has some 30 000 entries), the apps and their icons' states are read first.
      */
     static void refresh() {
+        MonetPictures.forget();
         worker.execute(() -> {
             try {
                 Context ctx = context();
@@ -448,6 +472,7 @@ final class PackLaunchers {
             Map<String, String> before = drawn();
             if (!samsung() && !(now.isEmpty() && before.isEmpty())) now.put(LAYOUT, layout(ctx));
             if (now.equals(before)) return;
+            PackClocks.again();
             if (samsung()) {
                 Set<String> changed = new HashSet<>(before.keySet());
                 changed.addAll(now.keySet());
@@ -625,6 +650,17 @@ final class PackLaunchers {
         }
     }
 
+    /** When the icons were last drawn (keepDrawn), and how long the launcher takes to store them all. */
+    private static volatile long drawnAt;
+    private static final long STORE_MS = 8000;
+
+    /** Whether the launcher shows its own icons again, and has stored them (Keys.OWN_ICONS). */
+    static synchronized boolean ownIconsBack() {
+        if (!active || !LiveConfig.ownIcons() || !settled) return false;
+        for (String app : drawn().keySet()) if (!LAYOUT.equals(app)) return false;
+        return SystemClock.elapsedRealtime() - drawnAt > STORE_MS;
+    }
+
     private static File drawnFile() {
         return new File(CrashGuard.dir(), DRAWN_FILE);
     }
@@ -669,6 +705,7 @@ final class PackLaunchers {
         Map<String, String> now = new HashMap<>(states);
         for (String pkg : LiveConfig.incomplete) now.put(pkg, LiveConfig.UNREAD);
         drawn = now;
+        drawnAt = SystemClock.elapsedRealtime();
         Map<String, String> stored = new HashMap<>(now);
         for (String pkg : unstored) stored.put(pkg, NOT_STORED);
         StringBuilder b = new StringBuilder();

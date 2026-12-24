@@ -17,7 +17,8 @@ import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
 
 /**
- * The monochrome layer of the icon pack ColorOS' launcher draws with, which the module gives an app that has no rule
+ * The monochrome layer of the icon pack ColorOS' launcher draws with (One UI Home's: the one chosen in HomeTint, with
+ * Monet icons on), which the module gives an app that has no rule
  * of its own and nothing but a generated glyph (or none) before it (hook/MonoLayer): for previews to show what the
  * launcher does. Today's icon for a calendar the pack has day icons for; launchers' keywords aren't looked up.
  */
@@ -40,8 +41,11 @@ object LauncherPackGlyph {
     @WorkerThread
     private fun pack(ctx: Context): Pack? = runCatching {
         if (!Edition.MODULE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        if (Launchers.home(ctx) != Keys.LAUNCHER || iconStyle() != STYLE_ICON_PACK) return null
-        val pkg = android.provider.Settings.System.getString(ctx.contentResolver, PACK_SETTING)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val pkg = when (Launchers.home(ctx)) {
+            Keys.LAUNCHER -> if (iconStyle() == STYLE_ICON_PACK) android.provider.Settings.System.getString(ctx.contentResolver, PACK_SETTING) else null
+            Keys.SAMSUNG_LAUNCHER -> Store.config.takeIf { it.monetPictures }?.launcherPack
+            else -> null
+        }?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val pm = ctx.packageManager
         val stamp = pm.getPackageInfo(pkg, 0).lastUpdateTime
         cached?.takeIf { it.pkg == pkg && it.stamp == stamp }?.let { return it }

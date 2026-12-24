@@ -723,15 +723,30 @@ final class LiveConfig {
         return launcherMenu;
     }
 
+    /** The launcher shows its own icons again, none from here (Keys.OWN_ICONS). */
+    private static volatile boolean ownIcons;
+
+    static boolean ownIcons() {
+        return ownIcons;
+    }
+
     private static void reload() {
+        SharedPreferences from = prefs;
         try {
-            rules = Rules.from(prefs);
+            ownIcons = Keys.PACK_LAUNCHERS.contains(ModuleMain.launcher) && from != null && from.getBoolean(Keys.OWN_ICONS, false);
+        } catch (Throwable t) {
+            ownIcons = false;
+        }
+        // (As if nothing was set.)
+        if (ownIcons) from = null;
+        try {
+            rules = Rules.from(from);
         } catch (Throwable t) {
             ModuleMain.log("config unreadable, using defaults: " + t);
             rules = Rules.DEFAULT;
         }
         try {
-            SharedPreferences p = prefs;
+            SharedPreferences p = from;
             followSystem = p != null && "system".equals(p.getString(Keys.SCOPE, "home"));
             iconPack = p == null ? "" : p.getString(Keys.ICON_PACK, "");
             fillShape = p != null && p.getBoolean(Keys.FILL_SHAPE, false);

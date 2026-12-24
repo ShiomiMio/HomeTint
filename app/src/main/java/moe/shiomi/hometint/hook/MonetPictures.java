@@ -5,6 +5,7 @@ package moe.shiomi.hometint.hook;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BlendMode;
 import android.graphics.Canvas;
@@ -12,6 +13,8 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import moe.shiomi.hometint.core.Keys;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
@@ -24,9 +27,12 @@ import moe.shiomi.hometint.core.Rules;
 final class MonetPictures {
     private MonetPictures() {}
 
-    /** Whether icons here are Monet ones: switched on, and no icon pack chosen (its icons stay the pack's). */
+    /**
+     * Whether icons here are Monet ones, where an app has one. On One UI in front of an icon pack's; vivo's framework
+     * draws a pack's icons itself, so there not while one is chosen.
+     */
     static boolean on() {
-        return LiveConfig.monet() && PackLaunchers.active() && !PackLayer.packChosen();
+        return LiveConfig.monet() && PackLaunchers.active() && (Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher) || !PackLayer.packChosen());
     }
 
     /** Background and glyph now, as the app shows them (Apps.colors). (Asked of the resources: a change of dark mode may not have been told yet.) */
@@ -56,6 +62,27 @@ final class MonetPictures {
         return rule == null || rule.kind != Rules.Kind.NONE;
     }
 
+    /** What [has] found, until the config changes. */
+    private static final Map<ComponentName, Boolean> known = new ConcurrentHashMap<>();
+
+    static void forget() {
+        known.clear();
+    }
+
+    /** Whether [cn], an app of vivo's with a live icon, has a Monet icon to show in its place. (Asked for each time vivo's launcher shows it.) */
+    static boolean has(Context ctx, ComponentName cn) {
+        Boolean k = known.get(cn);
+        if (k != null) return k;
+        boolean found = false;
+        try {
+            found = wanted(cn) && Resolver.resolve(ctx, cn, ctx.getPackageManager().getActivityInfo(cn, 0), LiveConfig.rules(), LiveConfig.FILES).glyph != null;
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            ModuleMain.log("live icon of " + cn.getPackageName() + " stays the launcher's: " + e);
+        }
+        known.put(cn, found);
+        return found;
+    }
+
     private static Resolver.Result glyph(Context ctx, LauncherActivityInfo lai) {
         return Resolver.resolve(ctx, lai.getComponentName(), lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES);
     }
@@ -75,14 +102,22 @@ final class MonetPictures {
     /** The Monet icon of [lai]; null when the app has none. */
     static Drawable picture(Context ctx, LauncherActivityInfo lai) {
         Resolver.Result r = glyph(ctx, lai);
-        if (r.glyph == null) return null;
+        Drawable mono = r.glyph;
+        // (The icon pack's own monochrome layer before a generated glyph, as on ColorOS. Not of a clock of the pack: its
+        // hands would stand still.)
+        if (MonoLayer.packFirst(r)) {
+            PackSource p = PackLayer.active(ctx);
+            Drawable pack = p == null || p.clockFor(ctx, lai.getComponentName()) != null ? null : PackLayer.mono(ctx, lai.getComponentName());
+            if (pack != null) mono = Resolver.scaled(pack, r.scale);
+        }
+        if (mono == null) return null;
         int[] c = colors(ctx);
         if (fromLibrary(r)) {
             Drawable clock = LibraryLive.monetClock(ctx, lai.getComponentName(), c[0], c[1], r.scale);
             if (clock != null) return clock;
         }
         int side = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
-        return new AdaptiveIconDrawable(new ColorDrawable(c[0]), new BitmapDrawable(ctx.getResources(), tinted(r.glyph, side, c[1])));
+        return new AdaptiveIconDrawable(new ColorDrawable(c[0]), new BitmapDrawable(ctx.getResources(), tinted(mono, side, c[1])));
     }
 
     /** Glyph [mono] over a 108 dp layer of [side] pixels, all of it in [color]. (One UI's icon factory reads the layers' pixels.) */

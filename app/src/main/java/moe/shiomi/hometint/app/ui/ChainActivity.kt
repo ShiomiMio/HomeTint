@@ -64,6 +64,7 @@ import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HyperOsIcons
 import moe.shiomi.hometint.app.data.IconPacks
+import moe.shiomi.hometint.app.data.PackShape
 import moe.shiomi.hometint.app.data.StageEntry
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.SystemIcons
@@ -132,7 +133,14 @@ internal fun ChainScreen(nav: Nav) {
     // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.filled).
     val fillRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS + Keys.PACK_LAUNCHERS }
     // One UI Home, vivo's launcher: Monet icons too, where these show no themed icons of HomeTint's by themselves.
-    val monetRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.PACK_LAUNCHERS }
+    // (vivo's framework draws the icons of a pack chosen in the phone's settings itself: none there meanwhile.)
+    val monetRow = Edition.MODULE && remember(resumed) {
+        when (Launchers.current(ctx)) {
+            Keys.SAMSUNG_LAUNCHER -> true
+            in Keys.PACK_LAUNCHERS -> PackShape.launcherPack(ctx) == null
+            else -> false
+        }
+    }
     val packs by produceState(emptyList<IconPacks.Pack>(), resumed, packRow || themePack) {
         if (packRow || themePack) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
     }
