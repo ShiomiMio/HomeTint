@@ -2,6 +2,8 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import androidx.core.graphics.PathParser
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -67,6 +69,59 @@ class VectorArtTest {
         assertEquals(0xFF00FF00.toInt(), VectorArt.cssColor("hsl(120, 100%, 50%)"))
         assertEquals(0xFF123456.toInt(), VectorArt.cssColor("currentColor", 0xFF123456.toInt()))
         assertNull(VectorArt.cssColor("bogus"))
+    }
+
+    @Test
+    fun everyColourName() {
+        assertEquals(0xFFFF6347.toInt(), solid(svg("""<rect width="1" height="1" fill="Tomato"/>""")!!.shapes[0].fill))
+        assertEquals(0xFFF0F8FF.toInt(), VectorArt.cssColor("aliceblue"))
+        assertEquals(0xFF663399.toInt(), VectorArt.cssColor("rebeccapurple"))
+        assertEquals(0xFF9ACD32.toInt(), VectorArt.cssColor("yellowgreen"))
+        assertEquals(0, VectorArt.cssColor("transparent"))
+    }
+
+    @Test
+    fun unknownPaintsTakeTheParents() {
+        val art = svg("""<g fill="red" stroke="blue"><path fill="inherit" stroke="bogus" d="M0 0h1v1z"/><path style="fill:unset" d="M0 0h1v1z"/></g>
+            <path fill="bogus" stroke="bogus" d="M0 0h1v1z"/><path fill="NONE" stroke="lime" d="M0 0h1v1z"/>
+            <g color="teal"><path color="currentColor" fill="currentColor" d="M0 0h1v1z"/></g>""")!!
+        assertEquals(0xFFFF0000.toInt(), solid(art.shapes[0].fill))
+        assertEquals(0xFF0000FF.toInt(), solid(art.shapes[0].stroke))
+        assertEquals(0xFFFF0000.toInt(), solid(art.shapes[1].fill))
+        // (Black and no stroke where nothing says otherwise.)
+        assertEquals(0xFF000000.toInt(), solid(art.shapes[2].fill))
+        assertNull(art.shapes[2].stroke)
+        assertNull(art.shapes[3].fill)
+        assertEquals(0xFF008080.toInt(), solid(art.shapes[4].fill))
+    }
+
+    /** What Android's parser makes of path data [d]: each command with its numbers. */
+    private fun commands(d: String) = PathParser.createNodesFromPathData(d).map { it.type to it.params }
+
+    private fun assertSamePath(spaced: String, d: String) {
+        val a = commands(spaced)
+        val b = commands(VectorArt.arcFlags(d))
+        assertEquals(a.map { it.first }, b.map { it.first })
+        for ((x, y) in a.zip(b)) assertArrayEquals(d, x.second, y.second, 0f)
+    }
+
+    @Test
+    fun arcFlagsWithoutSpaces() {
+        assertSamePath("M5 3a2 2 0 0 0-2 2v2z", "M5 3a2 2 0 00-2 2v2z")
+        assertSamePath("M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 22a10 10 0 100-20 10 10 0 000 20z")
+        assertSamePath("M1 1A1 1 0 0 1 1.5 .5a.5 .5 0 0 1 .5 .5", "M1 1A1 1 0 011.5.5a.5.5 0 01.5.5")
+        assertSamePath("M1 1a1 1 0 0 1 1e1 2L3 4", "M1 1a1,1,0,0,1,1e1,2L3 4")
+        // As it is with the flags apart already, and lines broken between numbers.
+        assertSamePath("M5 3a2 2 0 0 0-2 2v2z", "M5 3a2 2 0 0 0-2 2v2z")
+        assertSamePath("M5 3a2 2 0 0 0 -2 2v2z", "M5 3a2 2\n0 0\t0 -2 2v2z")
+    }
+
+    @Test
+    fun otherPathDataIsLeftAlone() {
+        assertEquals("M0 0h1v1z", VectorArt.arcFlags("M0 0h1v1z"))
+        // An arc that isn't one: too few numbers, a flag that is none.
+        assertEquals("M0 0a1 1 0 0 1 2", VectorArt.arcFlags("M0 0a1 1 0 0 1 2"))
+        assertEquals("M0 0a1 1 0 2 1 2 2z", VectorArt.arcFlags("M0 0a1 1 0 2 1 2 2z"))
     }
 
     @Test
