@@ -158,14 +158,12 @@ final class LiveConfig {
     static final Resolver.Files FILES = id -> {
         Object v = files.get(id);
         if (v == null) {
-            ModuleMain m = module;
-            if (m == null) return null;
-            try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(m.openRemoteFile(id))) {
-                Bitmap b = decodeMask(readLimited(in));
+            if (module == null) return null;
+            try {
+                byte[] bytes = remoteFile(id);
+                Bitmap b = bytes == null ? null : decodeMask(bytes);
                 v = b != null ? b : MISSING;
-            } catch (java.io.FileNotFoundException e) {
-                v = MISSING;
-                ModuleMain.log("icon file " + id + " missing");
+                if (bytes == null) ModuleMain.log("icon file " + id + " missing");
             } catch (Throwable t) {
                 // e.g. the framework not answering yet: not remembered, and the icon is rebuilt on the next start.
                 fileFailed.get()[0] = true;
@@ -176,6 +174,45 @@ final class LiveConfig {
         }
         return v == MISSING ? null : (Bitmap) v;
     };
+
+    /** The names of the files HomeTint has published, as last asked for (null: no answer), and when that was. */
+    private static java.util.Set<String> published;
+    private static long publishedAt;
+    /** A rebuild reads hundreds of files: whether one is there isn't asked for each. */
+    private static final long LIST_MS = 2_000;
+
+    /**
+     * Published file [id]; null when it isn't there. The framework says that also while it can't answer (it was stopped, or
+     * is starting): then this throws, and the icon is made again later. Its list of files tells the two apart.
+     */
+    private static byte[] remoteFile(String id) throws IOException {
+        ParcelFileDescriptor d = null;
+        try {
+            d = module.openRemoteFile(id);
+        } catch (java.io.FileNotFoundException e) {
+            // (Told apart below.)
+        }
+        if (d != null) try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(d)) {
+            return readLimited(in);
+        }
+        java.util.Set<String> all = published();
+        if (all == null || all.contains(id)) throw new IOException("the framework doesn't answer");
+        return null;
+    }
+
+    private static synchronized java.util.Set<String> published() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (publishedAt != 0 && now - publishedAt < LIST_MS) return published;
+        try {
+            String[] names = module.listRemoteFiles();
+            published = names == null ? null : new java.util.HashSet<>(java.util.Arrays.asList(names));
+        } catch (Throwable t) {
+            // (An error of the framework's own when it is gone.)
+            published = null;
+        }
+        publishedAt = now;
+        return published;
+    }
 
     private static final int MAX_FILE_BYTES = 8 << 20;
 
@@ -369,11 +406,14 @@ final class LiveConfig {
         Object cached = colorFiles.get(key);
         if (cached == MISSING) return null;
         if (cached != null) return (Bitmap) cached;
-        Bitmap b;
-        ModuleMain m = module;
-        if (m == null) return null;
-        try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(m.openRemoteFile(id))) {
-            byte[] bytes = readLimited(in);
+        if (module == null) return null;
+        try {
+            byte[] bytes = remoteFile(id);
+            if (bytes == null) {
+                colorFiles.put(key, MISSING);
+                ModuleMain.log("colour file " + id + " missing");
+                return null;
+            }
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
@@ -381,13 +421,12 @@ final class LiveConfig {
             o.inSampleSize = 1;
             int big = Math.max(bounds.outWidth, bounds.outHeight);
             while (big / (o.inSampleSize * 2) >= target) o.inSampleSize *= 2;
-            b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
-            if (b != null) colorFiles.put(key, b);
+            Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+            if (b == null) return null;
+            // (Drawn pixel for pixel: it stays in memory when the display size changes.)
+            b.setDensity(Bitmap.DENSITY_NONE);
+            colorFiles.put(key, b);
             return b;
-        } catch (java.io.FileNotFoundException e) {
-            colorFiles.put(key, MISSING);
-            ModuleMain.log("colour file " + id + " missing");
-            return null;
         } catch (Throwable t) {
             // (As in FILES: the icon is made again on the next start.)
             fileFailed.get()[0] = true;
@@ -532,17 +571,22 @@ final class LiveConfig {
                 public void onReceive(Context c, android.content.Intent i) {
                     boolean unlocked = android.content.Intent.ACTION_USER_UNLOCKED.equals(i.getAction());
                     if (unlocked || android.content.Intent.ACTION_TIME_TICK.equals(i.getAction())) {
-                        // (A lookup for each keyword: not on the thread the launcher draws on.)
-                        if (PackLayer.packChosen()) new Thread(PackLayer::checkKeywords, "HomeTint-keywords").start();
+                        if (unlocked || Screens.shown()) checkKeywords();
                         if (unlocked && PackLaunchers.active()) PackLaunchers.refresh();
                         return;
                     }
+                    // (The clock is often set by a second or two: no icon changes by that.)
+                    int today = Resolver.day();
+                    if (today == day) return;
+                    day = today;
                     if (Resolver.anyDayIcons() || PackLayer.anyCalendars() || LibraryLive.anyCalendars()) refreshSoon();
                 }
             };
             Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+            day = Resolver.day();
             if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
             else app.registerReceiver(r, f);
+            Screens.onBack(app, LiveConfig::checkKeywords);
         } catch (Throwable t) {
             ModuleMain.log("date changes not watched: " + t);
         }
@@ -577,18 +621,31 @@ final class LiveConfig {
         } catch (Throwable t) {
             ModuleMain.log("package changes not watched: " + t);
         }
-        // Dark mode, for colour icons with a picture for it: a change draws those apps' icons again.
+        // Dark mode, for colour icons with a picture for it, and the system's colours, which an icon pack's icons may be made
+        // of: a change draws those apps' icons again.
         try {
             Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
             night = isNight(app.getResources().getConfiguration());
-            app.registerComponentCallbacks(new android.content.ComponentCallbacks() {
+            palette = palette(app);
+            app.registerComponentCallbacks(new android.content.ComponentCallbacks2() {
                 @Override
                 public void onConfigurationChanged(android.content.res.Configuration c) {
                     boolean n = isNight(c);
-                    if (n == night) return;
+                    int p = palette(app);
+                    if (n == night && p == palette) return;
+                    boolean turned = n != night;
                     night = n;
+                    palette = p;
                     PackSource.configurationChanged(app);
-                    if (!darkPackages.isEmpty() || PackLayer.inUse()) refreshSoon();
+                    if (turned && !darkPackages.isEmpty() || PackLayer.inUse()) refreshSoon();
+                }
+
+                // (Read for a rebuild of all icons, and seldom again: another app's memory while the launcher isn't shown.)
+                @Override
+                public void onTrimMemory(int level) {
+                    if (level < TRIM_MEMORY_UI_HIDDEN) return;
+                    files.trimToSize(1 << 20);
+                    colorFiles.trimToSize(2 << 20);
                 }
 
                 // (Required by the interface on every Android version this runs on; nothing to do.)
@@ -600,6 +657,35 @@ final class LiveConfig {
         } catch (Throwable t) {
             ModuleMain.log("dark mode not watched: " + t);
         }
+    }
+
+    /** The day of the month the icons were last drawn for, once dates are watched. */
+    private static volatile int day;
+
+    /** When the pack's keywords were last looked up. */
+    private static volatile long keywordsAt;
+
+    /**
+     * Each minute while the launcher is shown, and when it comes back: a default app chosen since moves an icon pack's
+     * keyword icon.
+     */
+    private static void checkKeywords() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (keywordsAt != 0 && now - keywordsAt < 30_000 || !PackLayer.packChosen()) return;
+        keywordsAt = now;
+        // (A lookup for each keyword: not on the thread the launcher draws on.)
+        new Thread(PackLayer::checkKeywords, "HomeTint-keywords").start();
+    }
+
+    private static volatile int palette;
+
+    /** The system's colours, from the wallpaper or chosen, as one number. */
+    private static int palette(Context ctx) {
+        int h = 0;
+        for (int id : new int[]{android.R.color.system_accent1_500, android.R.color.system_accent2_500, android.R.color.system_accent3_500,
+                android.R.color.system_neutral1_500, android.R.color.system_neutral2_500}) h = 31 * h + ctx.getColor(id);
+        // (Moves with the contrast as well.)
+        return android.os.Build.VERSION.SDK_INT >= 34 ? 31 * h + ctx.getColor(android.R.color.system_primary_light) : h;
     }
 
     static boolean isNight(android.content.res.Configuration c) {

@@ -2,7 +2,6 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.hook;
 
-import android.app.Activity;
 import android.app.Application;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -16,7 +15,6 @@ import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -27,13 +25,11 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -299,10 +295,6 @@ final class PackClocks {
 
     // ------------------------------------------------------------------------------------------------- each minute
 
-    /** The launcher's activities on screen; it counts as shown until the first one stops (they started before this). */
-    static final Set<Activity> started = Collections.newSetFromMap(new WeakHashMap<>());
-    static volatile boolean shown = true;
-
     private static final long[] START_DRAWS_MS = {300, 1000, 2500, 6000, 25_000};
 
     private static synchronized void start() {
@@ -323,50 +315,12 @@ final class PackClocks {
         };
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ctx.registerReceiver(r, f, null, handler, Context.RECEIVER_NOT_EXPORTED);
         else ctx.registerReceiver(r, f, null, handler);
-        ((Application) ctx).registerActivityLifecycleCallbacks(new Screens());
+        Screens.onBack(ctx, () -> handler.post(PackClocks::draw));
         // (The launcher is still loading its home screen: what is not there yet keeps its stored picture.)
         for (long after : START_DRAWS_MS) handler.postDelayed(() -> {
             drawnMinute = -1;
             draw();
         }, after);
-    }
-
-    private static final class Screens implements Application.ActivityLifecycleCallbacks {
-        Screens() {}
-
-        @Override
-        public void onActivityStarted(Activity a) {
-            started.add(a);
-            shown = true;
-            handler.post(PackClocks::draw);
-        }
-
-        @Override
-        public void onActivityStopped(Activity a) {
-            started.remove(a);
-            shown = !started.isEmpty();
-        }
-
-        @Override
-        public void onActivityCreated(Activity a, Bundle b) {}
-
-        @Override
-        public void onActivityResumed(Activity a) {
-            // (One that started before this, or stayed on screen under another one that stopped.)
-            if (started.add(a) && !shown) {
-                shown = true;
-                handler.post(PackClocks::draw);
-            }
-        }
-
-        @Override
-        public void onActivityPaused(Activity a) {}
-
-        @Override
-        public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-
-        @Override
-        public void onActivityDestroyed(Activity a) {}
     }
 
     /** Smallest width of a screen One UI shows its taskbar on over other apps (tablets, unfolded phones), in dp. */
@@ -375,7 +329,7 @@ final class PackClocks {
     /** Whether the launcher shows icons now: its own screens, or One UI's taskbar over another app. */
     private static boolean onScreen() {
         Context ctx = StatusReport.application();
-        return shown || itemIcon != null && ctx != null && ctx.getResources().getConfiguration().smallestScreenWidthDp >= TASKBAR_DP;
+        return Screens.shown() || itemIcon != null && ctx != null && ctx.getResources().getConfiguration().smallestScreenWidthDp >= TASKBAR_DP;
     }
 
     private static int minute() {
