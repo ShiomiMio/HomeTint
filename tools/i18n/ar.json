@@ -331,6 +331,7 @@
   "library_updated": "تم تحديث «%1$s»",
   "update_available": "يتوفّر تحديث",
   "library_update_failed": "تعذّر تحديث «%1$s»",
+  "library_cut_off": "أُغلق HomeTint قبل اكتمال «%1$s»",
   "update_notice": "سيتم تحديث «%1$s» المثبّتة.",
   "update_notice_newer": "سيتم تحديث «%1$s» المثبّتة من %2$s إلى %3$s.",
   "update_notice_same": "هذا الإصدار من «%1$s» مثبّت بالفعل.",

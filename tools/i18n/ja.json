@@ -331,6 +331,7 @@
   "library_updated": "「%1$s」を更新しました",
   "update_available": "新しいバージョンがあります",
   "library_update_failed": "「%1$s」を更新できませんでした",
+  "library_cut_off": "HomeTint が途中で終了したため、「%1$s」を完了できませんでした",
   "update_notice": "インストール済みの「%1$s」を更新します。",
   "update_notice_newer": "インストール済みの「%1$s」を %2$s から %3$s に更新します。",
   "update_notice_same": "「%1$s」のこのバージョンはインストール済みです。",

@@ -313,6 +313,7 @@
     <string name="library_updated">“%1$s” diperbarui</string>
     <string name="update_available">Pembaruan tersedia</string>
     <string name="library_update_failed">Tidak dapat memperbarui “%1$s”</string>
+    <string name="library_cut_off">HomeTint ditutup sebelum “%1$s” selesai</string>
     <string name="update_notice">Memperbarui “%1$s” yang terinstal.</string>
     <string name="update_notice_newer">Memperbarui “%1$s” yang terinstal dari %2$s ke %3$s.</string>
     <string name="update_notice_same">Versi “%1$s” ini sudah terinstal.</string>

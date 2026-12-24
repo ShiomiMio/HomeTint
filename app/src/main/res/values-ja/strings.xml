@@ -313,6 +313,7 @@
     <string name="library_updated">「%1$s」を更新しました</string>
     <string name="update_available">新しいバージョンがあります</string>
     <string name="library_update_failed">「%1$s」を更新できませんでした</string>
+    <string name="library_cut_off">HomeTint が途中で終了したため、「%1$s」を完了できませんでした</string>
     <string name="update_notice">インストール済みの「%1$s」を更新します。</string>
     <string name="update_notice_newer">インストール済みの「%1$s」を %2$s から %3$s に更新します。</string>
     <string name="update_notice_same">「%1$s」のこのバージョンはインストール済みです。</string>

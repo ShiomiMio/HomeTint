@@ -313,6 +313,7 @@
     <string name="library_updated">“%1$s” güncellendi</string>
     <string name="update_available">Güncelleme mevcut</string>
     <string name="library_update_failed">“%1$s” güncellenemedi</string>
+    <string name="library_cut_off">“%1$s” tamamlanmadan HomeTint kapandı</string>
     <string name="update_notice">Yüklü “%1$s” güncellenecek.</string>
     <string name="update_notice_newer">Yüklü “%1$s”, %2$s sürümünden %3$s sürümüne güncellenecek.</string>
     <string name="update_notice_same">“%1$s” için bu sürüm zaten yüklü.</string>

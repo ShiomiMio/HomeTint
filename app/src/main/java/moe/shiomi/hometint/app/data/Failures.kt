@@ -60,6 +60,9 @@ object Failures {
 
         /** The packs' update as a whole. */
         PACKS("packs", R.string.background_failed),
+
+        /** A library being imported, made or updated when HomeTint was killed ([begun]). */
+        CUT_OFF("cut", R.string.library_cut_off),
     }
 
     /** One of the background's failures, as kept in the file. */
@@ -82,6 +85,24 @@ object Failures {
         prefs(ctx).edit { remove(key) }
         changed()
     }
+
+    /**
+     * Work on library [name] starts, which nothing says the end of if HomeTint is killed meanwhile: said at the next
+     * start ([recover]) unless [ended]. Any thread.
+     */
+    fun begun(ctx: Context, name: String) = work(ctx).edit(commit = true) { putString(WORK, name) }
+
+    fun ended(ctx: Context) = work(ctx).edit(commit = true) { remove(WORK) }
+
+    /** What HomeTint was killed in the middle of becomes one of the background's failures: at the start of the process. */
+    fun recover(ctx: Context) {
+        val name = work(ctx).getString(WORK, null) ?: return
+        ended(ctx)
+        background(ctx, Job.CUT_OFF, "", name, null)
+    }
+
+    private fun work(ctx: Context) = ctx.getSharedPreferences("work", Context.MODE_PRIVATE)
+    private const val WORK = "library"
 
     /** Bumped when the background's failures change. */
     val tick = androidx.compose.runtime.mutableIntStateOf(0)

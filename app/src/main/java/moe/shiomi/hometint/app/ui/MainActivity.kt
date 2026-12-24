@@ -411,7 +411,9 @@ internal fun HomeScreen(nav: Nav) {
     ) {
         kept.forEach { k ->
             group(null, 1, id = "kept:" + k.tag) { _, shapes ->
-                FailureItem(stringResource(k.job.text, k.name), k.detail, R.string.retry, shapes, onAction = {
+                // (What a file or the create page was needed for can't be tried again from here.)
+                val again = k.job != Failures.Job.CUT_OFF
+                FailureItem(stringResource(k.job.text, k.name), k.detail, if (again) R.string.retry else null, shapes, onAction = {
                     Failures.solved(ctx, k.job, k.id)
                     retry(ctx.applicationContext, k)
                 }) { Failures.solved(ctx, k.job, k.id) }
@@ -545,6 +547,7 @@ private fun retry(app: Context, k: Failures.Kept) {
         when (k.job) {
             Failures.Job.LIBRARY -> bestEffort { LibraryUpdates.check(app, fetch = true) }
             Failures.Job.PACK, Failures.Job.PACKS -> bestEffort { IconPackExport.updateStale(app) }
+            Failures.Job.CUT_OFF -> {}
         }
     }, "HomeTintRetry").start()
 }

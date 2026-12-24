@@ -331,6 +331,7 @@
   "library_updated": "“%1$s” atualizada",
   "update_available": "Atualização disponível",
   "library_update_failed": "Não foi possível atualizar “%1$s”",
+  "library_cut_off": "O HomeTint foi fechado antes de concluir “%1$s”",
   "update_notice": "Atualiza a biblioteca instalada “%1$s”.",
   "update_notice_newer": "Atualiza a biblioteca instalada “%1$s” de %2$s para %3$s.",
   "update_notice_same": "Esta versão de “%1$s” já está instalada.",

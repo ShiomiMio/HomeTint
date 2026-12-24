@@ -313,6 +313,7 @@
     <string name="library_updated">„%1$s“ aktualisiert</string>
     <string name="update_available">Update verfügbar</string>
     <string name="library_update_failed">„%1$s“ konnte nicht aktualisiert werden</string>
+    <string name="library_cut_off">HomeTint wurde beendet, bevor „%1$s“ fertig war</string>
     <string name="update_notice">Aktualisiert die installierte Bibliothek „%1$s“.</string>
     <string name="update_notice_newer">Aktualisiert die installierte Bibliothek „%1$s“ von %2$s auf %3$s.</string>
     <string name="update_notice_same">Diese Version von „%1$s“ ist bereits installiert.</string>

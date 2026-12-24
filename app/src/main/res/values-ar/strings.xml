@@ -313,6 +313,7 @@
     <string name="library_updated">تم تحديث «%1$s»</string>
     <string name="update_available">يتوفّر تحديث</string>
     <string name="library_update_failed">تعذّر تحديث «%1$s»</string>
+    <string name="library_cut_off">أُغلق HomeTint قبل اكتمال «%1$s»</string>
     <string name="update_notice">سيتم تحديث «%1$s» المثبّتة.</string>
     <string name="update_notice_newer">سيتم تحديث «%1$s» المثبّتة من %2$s إلى %3$s.</string>
     <string name="update_notice_same">هذا الإصدار من «%1$s» مثبّت بالفعل.</string>

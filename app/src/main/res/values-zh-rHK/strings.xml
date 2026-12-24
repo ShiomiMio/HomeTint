@@ -313,6 +313,7 @@
     <string name="library_updated">「%1$s」已更新</string>
     <string name="update_available">有新版本</string>
     <string name="library_update_failed">無法更新「%1$s」</string>
+    <string name="library_cut_off">HomeTint 中途被關閉，「%1$s」未能完成</string>
     <string name="update_notice">將更新已安裝的「%1$s」。</string>
     <string name="update_notice_newer">將已安裝的「%1$s」由 %2$s 更新至 %3$s。</string>
     <string name="update_notice_same">已安裝「%1$s」的這個版本。</string>

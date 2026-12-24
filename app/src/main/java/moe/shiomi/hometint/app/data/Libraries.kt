@@ -124,7 +124,7 @@ object Libraries {
             val app = ctx.applicationContext
             val id = Safe.communityId(community)
             val then: ((LibraryRef) -> Unit)? = if (asPack) ({ ref -> LibraryPacks.install(app, ref.id) }) else null
-            run(app, if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
+            run(app, inspection.title(app.resources.configuration.locales[0]), if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
         }
 
         /**
@@ -133,7 +133,7 @@ object Libraries {
          */
         fun applySource(ctx: Context, own: String, source: String, from: String? = null) {
             val app = ctx.applicationContext
-            run(app, Kind.UPDATE, own, from) { _ ->
+            run(app, nameOf(app, own), Kind.UPDATE, own, from) { _ ->
                 val c = Store.config
                 val o = c.libraries.firstOrNull { it.id == own } ?: throw IllegalStateException("library removed")
                 val s = c.libraries.firstOrNull { it.id == source } ?: throw IllegalStateException("library removed")
@@ -156,8 +156,8 @@ object Libraries {
             val app = ctx.applicationContext
             val what = if (replace != null) Kind.UPDATE else if (pack == null) Kind.CREATE else Kind.CONVERT
             // (A new version made on the create page: its name and shape are what the user left there.)
-            if (pack == null) run(app, what, replace, from) { p -> create(app, info, content, apps, p, self = replace).copy(edited = true) }
-            else run(app, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p).copy(edited = true) }
+            if (pack == null) run(app, info.name, what, replace, from) { p -> create(app, info, content, apps, p, self = replace).copy(edited = true) }
+            else run(app, info.name, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p).copy(edited = true) }
         }
 
         /**
@@ -166,14 +166,20 @@ object Libraries {
          */
         fun updateFromPack(ctx: Context, lib: LibraryRef, from: String? = null) {
             val app = ctx.applicationContext
-            run(app, Kind.UPDATE, lib.id, from) { p ->
+            run(app, nameOf(app, lib.id), Kind.UPDATE, lib.id, from) { p ->
                 val plan = packUpdate(app, lib) ?: throw NoIconsException()
                 createFromPack(app, plan.info, plan.content, plan.options, plan.apps, p).copy(edited = true)
             }
         }
 
-        /** [then]: run on the main thread after the job succeeded, with the library it made or updated. */
-        private fun run(app: Context, what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null, job: ((Progress) -> Unit) -> Made) {
+        private fun nameOf(ctx: Context, id: String) =
+            Store.config.libraries.firstOrNull { it.id == id }?.title(ctx.resources.configuration.locales[0]).orEmpty()
+
+        /**
+         * [name]: the library's, said when HomeTint is killed before it is done (Failures.recover). [then]: run on the
+         * main thread after the job succeeded, with the library it made or updated.
+         */
+        private fun run(app: Context, name: String, what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null, job: ((Progress) -> Unit) -> Made) {
             if (running) return
             running = true
             kind = what
@@ -182,6 +188,7 @@ object Libraries {
             progress = Progress(0)
             Thread({
                 // (One library job at a time, also against an update installed in the background: LibraryUpdates.)
+                Failures.begun(app, name)
                 val r = runCatching { WorkJob.during(app) {
                     // (Icons it saves are referred to only once it is done: no clean-up meanwhile.)
                     synchronized(lock) {
@@ -209,6 +216,7 @@ object Libraries {
                         }
                     }
                 } }
+                Failures.ended(app)
                 main.post {
                     running = false
                     replacing = null

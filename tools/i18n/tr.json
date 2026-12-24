@@ -331,6 +331,7 @@
   "library_updated": "“%1$s” güncellendi",
   "update_available": "Güncelleme mevcut",
   "library_update_failed": "“%1$s” güncellenemedi",
+  "library_cut_off": "“%1$s” tamamlanmadan HomeTint kapandı",
   "update_notice": "Yüklü “%1$s” güncellenecek.",
   "update_notice_newer": "Yüklü “%1$s”, %2$s sürümünden %3$s sürümüne güncellenecek.",
   "update_notice_same": "“%1$s” için bu sürüm zaten yüklü.",

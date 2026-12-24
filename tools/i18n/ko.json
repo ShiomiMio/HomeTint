@@ -331,6 +331,7 @@
   "library_updated": "‘%1$s’ 라이브러리를 업데이트했습니다",
   "update_available": "업데이트 가능",
   "library_update_failed": "‘%1$s’ 라이브러리를 업데이트하지 못했습니다",
+  "library_cut_off": "HomeTint가 중간에 종료되어 ‘%1$s’ 작업을 끝내지 못했습니다",
   "update_notice": "설치된 ‘%1$s’ 라이브러리를 업데이트합니다.",
   "update_notice_newer": "설치된 ‘%1$s’ 라이브러리를 %2$s에서 %3$s 버전으로 업데이트합니다.",
   "update_notice_same": "이 버전의 ‘%1$s’ 라이브러리가 이미 설치되어 있습니다.",

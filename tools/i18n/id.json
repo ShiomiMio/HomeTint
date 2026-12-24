@@ -331,6 +331,7 @@
   "library_updated": "“%1$s” diperbarui",
   "update_available": "Pembaruan tersedia",
   "library_update_failed": "Tidak dapat memperbarui “%1$s”",
+  "library_cut_off": "HomeTint ditutup sebelum “%1$s” selesai",
   "update_notice": "Memperbarui “%1$s” yang terinstal.",
   "update_notice_newer": "Memperbarui “%1$s” yang terinstal dari %2$s ke %3$s.",
   "update_notice_same": "Versi “%1$s” ini sudah terinstal.",

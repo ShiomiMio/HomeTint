@@ -331,6 +331,7 @@
   "library_updated": "Đã cập nhật “%1$s”",
   "update_available": "Có bản cập nhật",
   "library_update_failed": "Không cập nhật được “%1$s”",
+  "library_cut_off": "HomeTint đã đóng trước khi hoàn tất “%1$s”",
   "update_notice": "Sẽ cập nhật “%1$s” đã cài đặt.",
   "update_notice_newer": "Sẽ cập nhật “%1$s” đã cài đặt từ %2$s lên %3$s.",
   "update_notice_same": "Phiên bản này của “%1$s” đã được cài đặt.",

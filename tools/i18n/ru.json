@@ -331,6 +331,7 @@
   "library_updated": "Библиотека «%1$s» обновлена",
   "update_available": "Доступно обновление",
   "library_update_failed": "Не удалось обновить «%1$s»",
+  "library_cut_off": "HomeTint закрылся до завершения «%1$s»",
   "update_notice": "Установленная библиотека «%1$s» будет обновлена.",
   "update_notice_newer": "Установленная библиотека «%1$s» будет обновлена с %2$s до %3$s.",
   "update_notice_same": "Эта версия «%1$s» уже установлена.",

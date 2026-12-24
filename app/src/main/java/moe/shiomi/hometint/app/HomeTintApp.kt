@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app
 import android.app.Application
 import moe.shiomi.hometint.app.data.AutoBackup
 import moe.shiomi.hometint.app.data.Exports
+import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.LibraryUpdateJob
 import moe.shiomi.hometint.app.data.PackRefreshJob
@@ -27,5 +28,6 @@ class HomeTintApp : Application() {
         AutoBackup.start(this)
         // (Before anything of this run writes there.)
         Exports.cleanUp(this)
+        Failures.recover(this)
     }
 }
