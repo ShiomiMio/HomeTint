@@ -7,12 +7,15 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Process
 import android.os.UserManager
 import android.util.Log
@@ -41,6 +44,7 @@ import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
+import moe.shiomi.hometint.format.ImageHeader
 import moe.shiomi.hometint.format.LibraryZip
 
 /**
@@ -98,6 +102,12 @@ object HyperOsIcons {
 
     /** A picture that is one layer of an icon ("res/drawable-xxhdpi/<name>/0.png"). */
     private val LAYER = Regex("[0-9]+\\.png")
+
+    /** The same as a whole path: its folder, the icon's name and the layer's number (ThemeResourcesSystem.getIconBitmaps reads five). */
+    private val LAYER_PATH = Regex("(res/drawable[^/]*)/([^/]+)/([0-4])\\.png")
+
+    /** The densities of a theme's folders, best first, where one icon is in several. */
+    private val DENSITIES = listOf("xxhdpi", "xxxhdpi", "xhdpi", "hdpi")
 
     /** Where a theme's pictures for dark mode are (ThemeResources' filter for night mode). */
     private const val NIGHT = "nightmode/"
@@ -799,18 +809,20 @@ object HyperOsIcons {
      * Not in the layered form without [layered] (see there).
      *
      * The theme's icon settings are written with layered icons off, and with live ones on where HomeTint has its own
-     * ([settings]); its other settings stay.
+     * ([settings]); its other settings stay. The theme's own layered icons then go in as flat pictures too ([flattened]).
      *
      * The same icons give the same file, byte for byte, whenever and wherever it is made ([INSTALL] tells by it that
      * nothing changed): HomeTint's entries by name, and one time for all.
      */
     internal fun merge(
         base: File?, icons: Icons, out: File, dynamic: Map<String, Set<HyperOsLive.Form>> = emptyMap(), layered: Boolean = true,
-        fit: (ByteArray, Boolean) -> ByteArray = ::fitted,
+        fit: (ByteArray, Boolean) -> ByteArray = ::fitted, flatten: (List<ByteArray>) -> ByteArray? = ::flat,
     ) {
         val forms = HashMap<String, MutableSet<HyperOsLive.Form>>()
         for ((n, f) in dynamic) forms.getOrPut(n) { LinkedHashSet() } += f
+        var flats = emptyMap<String, Flat>()
         if (base != null) ZipFile(base).use { zip ->
+            flats = flattened(zip, icons.replaced, flatten)
             for ((n, f) in HyperOsLive.named(zip.entries().asSequence().take(LibraryZip.MAX_ENTRIES).map { it.name })) {
                 forms.getOrPut(n) { LinkedHashSet() } += f
             }
@@ -835,6 +847,8 @@ object HyperOsIcons {
                     val name = e.name
                     if (name.startsWith("/") || name.contains('\\') || name.split('/').any { it == ".." } || name in written) continue
                     if (name == MARK || replaces(name, icons.replaced)) continue
+                    // (An icon's layers come before a flat picture of it, IconCustomizer.getMiuiCustomizedIcon.)
+                    if (pictureName(name)?.let { it in flats } == true) continue
                     if (e.isDirectory) {
                         z.putNextEntry(entry(name))
                         z.closeEntry()
@@ -856,6 +870,10 @@ object HyperOsIcons {
                 }
             }
             put(CONFIG, settings("<IconTransform>\n</IconTransform>\n", live).toByteArray(Charsets.UTF_8))
+            for ((name, flat) in flats) {
+                put("$FOLDER$name.png", flat.light)
+                flat.dark?.let { put("$NIGHT$FOLDER$name.png", it) }
+            }
             for ((name, png) in icons.files.toSortedMap()) put("$FOLDER$name.png", png)
             for ((name, png) in icons.darks.toSortedMap()) put("$NIGHT$FOLDER$name.png", png)
             // Live icons: HomeTint's own, and its pictures in place of the theme's.
@@ -875,6 +893,66 @@ object HyperOsIcons {
         }
     }
 
+    /** A layered icon of the theme as one picture, and as one for dark mode where the theme has layers for it. */
+    private class Flat(val light: ByteArray, val dark: ByteArray?)
+
+    /**
+     * The layered icons of the theme [zip] ("res/drawable-xxhdpi/<name>/0.png" the back, "1.png" to "4.png" over it) by
+     * name, but [replaced]'s: as the pictures the system would make of them, which it no longer does with layered icons
+     * off ([settings]). None where the theme has them off itself.
+     */
+    private fun flattened(zip: ZipFile, replaced: Set<String>, flatten: (List<ByteArray>) -> ByteArray?): Map<String, Flat> {
+        val config = zip.getEntry(CONFIG)?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) } } ?: return emptyMap()
+        if (!layersOn(String(config, Charsets.UTF_8))) return emptyMap()
+        val names = zip.entries().asSequence().take(LibraryZip.MAX_ENTRIES).map { it.name }.toList()
+        val nights = layers(names.filter { it.startsWith(NIGHT) }.map { it.removePrefix(NIGHT) })
+        fun picture(paths: List<String>): ByteArray? = flatten(
+            paths.map { p -> zip.getInputStream(zip.getEntry(p)).use { LibraryZip.readLimited(it, LibraryZip.MAX_ENTRY_BYTES) } ?: return null },
+        )
+        val out = LinkedHashMap<String, Flat>()
+        for ((name, found) in layers(names)) {
+            if (name in replaced) continue
+            val paths = generateSequence(0) { it + 1 }.map { found[it] }.takeWhile { it != null }.filterNotNull().toList()
+            // (One layer alone is no icon: IconCustomizerUtils.transformToAdaptiveIcon.)
+            if (paths.size < 2) continue
+            val light = picture(paths) ?: continue
+            out[name] = Flat(light, nights[name]?.let { n -> picture(paths.mapIndexed { i, p -> n[i]?.let { NIGHT + it } ?: p }) })
+        }
+        return out
+    }
+
+    /** The layers among theme entries [names], by icon and number, each from the best folder that has it: a phone's ("-sw720dp" is a tablet's), then by density. */
+    internal fun layers(names: List<String>): Map<String, Map<Int, String>> {
+        fun rank(folder: String) = (if ("-sw" in folder) 10 else 0) + (DENSITIES.indexOf(folder.substringAfterLast('-')).takeIf { it >= 0 } ?: DENSITIES.size)
+        val out = java.util.TreeMap<String, HashMap<Int, Pair<Int, String>>>()
+        for (path in names) {
+            val (folder, name, n) = LAYER_PATH.matchEntire(path)?.destructured ?: continue
+            val of = out.getOrPut(name) { HashMap() }
+            val before = of[n.toInt()]
+            if (before == null || rank(folder) < before.first) of[n.toInt()] = rank(folder) to path
+        }
+        return out.mapValues { (_, of) -> of.mapValues { it.value.second } }
+    }
+
+    /** The icon theme entry [name] is the flat picture of, in either mode; null for any other entry. */
+    private fun pictureName(name: String): String? {
+        val parts = name.removePrefix(NIGHT).split('/')
+        return parts.takeIf { it.size == 3 && it[0] == "res" && it[1].startsWith("drawable") && it[2].endsWith(".png") }?.let { it[2].removeSuffix(".png") }
+    }
+
+    /** An icon of [layers] (the back first) as the system draws it, an adaptive icon in its icon shape; null when one can't be read. */
+    private fun flat(layers: List<ByteArray>): ByteArray? {
+        val pictures = layers.map { png ->
+            val (w, h) = ImageHeader.size(png)?.takeIf { maxOf(it.first, it.second) <= LibraryZip.MAX_IMAGE_SIDE } ?: return null
+            // (The middle two thirds show, [SIZE] a side: larger ones are read at a half or less.)
+            val options = BitmapFactory.Options().apply { inSampleSize = (minOf(w, h) / (SIZE * 3 / 2)).coerceAtLeast(1) }
+            (BitmapFactory.decodeByteArray(png, 0, png.size, options) ?: return null).toDrawable(Resources.getSystem())
+        }
+        val out = createBitmap(SIZE, SIZE)
+        AdaptiveIconDrawable(pictures.first(), LayerDrawable(pictures.drop(1).toTypedArray())).apply { setBounds(0, 0, SIZE, SIZE) }.draw(Canvas(out))
+        return Store.png(out)
+    }
+
     /**
      * Whether live icons are written in the layered form too. Not for HyperOS 4's launcher (the one without Java code):
      * it makes an adaptive icon of the layers, so an icon of another shape than the system's came out smaller, on a white
@@ -890,7 +968,7 @@ object HyperOsIcons {
     /** Picture [png] of a whole icon on a live icon's canvas, with [layer] as a layer's ([HyperOsLive.entries]). */
     private fun fitted(png: ByteArray, layer: Boolean): ByteArray {
         val side = HyperOsLive.SIZE
-        if (!layer && moe.shiomi.hometint.format.ImageHeader.size(png) == side to side) return png
+        if (!layer && ImageHeader.size(png) == side to side) return png
         val b = BitmapFactory.decodeByteArray(png, 0, png.size) ?: return png
         val edge = if (layer) (side - HyperOsLive.SHOWN) / 2f else 0f
         val out = createBitmap(side, side)
@@ -907,21 +985,29 @@ object HyperOsIcons {
      * settings stay. HomeTint's pictures are flat, and with layered icons on (the built-in theme has them on)
      * IconCustomizer.getMiuiCustomizedIcon asks getAdaptiveIcon first: an app's own adaptive icon, or Xiaomi's for it
      * (miui_mod_icons), and only for an app with neither the theme's picture. So Settings, the share sheet and every
-     * other screen but the launcher kept the apps' own icons.
+     * other screen but the launcher kept the apps' own icons. (A theme's own layered icons: [flattened].)
      */
     internal fun settings(config: String, live: Boolean): String {
         // (An empty root written as one tag: opened, so settings can go in.)
         var out = config.replace(Regex("<IconTransform(\\s[^>]*)?/>")) { "<IconTransform${it.groupValues[1]}>\n</IconTransform>" }
         for ((name, on) in listOfNotNull(LAYERED to false, (DYNAMIC to true).takeIf { live })) {
-            // (IconCustomizer.loadIconConfig reads each Config's name, any case, in either quotes; written as one tag
-            // or as a pair. A later one of the same name wins, so one added at the end does too.)
-            val tag = Regex("<Config\\s+name\\s*=\\s*([\"'])$name\\1[^>]*?(/>|>\\s*</Config\\s*>)", RegexOption.IGNORE_CASE)
+            val tag = tag(name)
             val line = "<Config name=\"$name\" value=\"$on\" />"
             out = if (tag.containsMatchIn(out)) tag.replace(out, Regex.escapeReplacement(line))
             else out.replaceFirst("</IconTransform>", "    $line\n</IconTransform>")
         }
         return out
     }
+
+    /**
+     * The theme's setting [name] as IconCustomizer.loadIconConfig reads it: any case, in either quotes, written as one tag
+     * or as a pair. (A later one of the same name wins, so one added at the end does too.)
+     */
+    private fun tag(name: String) = Regex("<Config\\s+name\\s*=\\s*([\"'])$name\\1[^>]*?(/>|>\\s*</Config\\s*>)", RegexOption.IGNORE_CASE)
+
+    /** Whether [config] has layered icons on (off without a word of it). */
+    internal fun layersOn(config: String): Boolean =
+        tag(LAYERED).findAll(config).lastOrNull()?.value?.contains(Regex("\\bvalue\\s*=\\s*[\"']true[\"']", RegexOption.IGNORE_CASE)) == true
 
     /**
      * Whether theme entry [name] is one of [replaced]'s: its picture in any density or screen-width folder, a layer of
