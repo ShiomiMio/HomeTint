@@ -427,8 +427,14 @@ final class LibraryLive {
         Clock color = find(colorClocks, pkg, cn.getClassName());
         if (color == null) return null;
         try {
-            Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
-            return face == null ? null : make(pkg, face, null, !keptAsMade(pkg, cn.getClassName()));
+            // (As its other icons there: whole where kept as made, else cut to the shape.)
+            boolean whole = keptAsMade(pkg, cn.getClassName());
+            int px = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
+            String key = String.join(";", color.files) + "|" + String.join(";", color.roles) + "|" + color.hour + ":" + color.minute + "|" + px + whole;
+            return PackLayer.pictureClock(key, () -> {
+                Face face = colorFace(ctx, color, px);
+                return face == null ? null : new PackLayer.Ready(layers(face, null, !whole), hands(face), whole);
+            });
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);
             return null;
@@ -437,14 +443,22 @@ final class LibraryLive {
 
     /** Launcher3's live clock of [face] with [glyph] as its monochrome layer ([fill]: the face drawn to fill the icon). */
     static Drawable make(String pkg, Face face, Drawable glyph, boolean fill) {
+        AdaptiveIconDrawable clock = layers(face, glyph, fill);
+        // (Any id: the drawable comes from here.)
+        return PackLayer.liveClock("library clock for " + pkg, 1, id -> clock, hands(face));
+    }
+
+    private static PackSource.Clock hands(Face face) {
+        return new PackSource.Clock(face.hour, face.minute, face.second, face.defaultHour, face.defaultMinute, face.defaultSecond);
+    }
+
+    /** [face] with [glyph] as its monochrome layer, as an adaptive icon ([fill]: the face drawn to fill it). */
+    private static AdaptiveIconDrawable layers(Face face, Drawable glyph, boolean fill) {
         LayerDrawable fg = PackLayer.stacked(face.layers.toArray(new Drawable[0]));
         Drawable back = face.back != null ? face.back : new ColorDrawable(0);
         AdaptiveIconDrawable base = glyph != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ? new AdaptiveIconDrawable(back, fg, glyph) : new AdaptiveIconDrawable(back, fg);
-        PackSource.Clock k = new PackSource.Clock(face.hour, face.minute, face.second, face.defaultHour, face.defaultMinute, face.defaultSecond);
-        AdaptiveIconDrawable clock = fill ? PackLayer.filled(base, k) : base;
-        // (Any id: the drawable comes from here.)
-        return PackLayer.liveClock("library clock for " + pkg, 1, id -> clock, k);
+        return fill ? PackLayer.filled(base, hands(face)) : base;
     }
 
     /** A library colour clock's face: its layers' pictures filling the icon's visible part; null when one can't be read. */

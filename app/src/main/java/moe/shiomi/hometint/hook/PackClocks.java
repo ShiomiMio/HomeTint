@@ -207,7 +207,57 @@ final class PackClocks {
         updaterInstance.setAccessible(true);
         updaterShow.setAccessible(true);
         followFolderViews(x, updater);
+        try {
+            followDock(x, cache);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("clocks in the dock show as stored: " + e);
+        }
         return true;
+    }
+
+    /** vivo's kinds of items that show an app's own icon: an app, and one it keeps for the phone's owner. */
+    private static final Set<Integer> APP_ITEMS = Set.of(30, 31);
+
+    /**
+     * vivo's dock has pictures of its own, those stored when the home screen loads: for a clock from here its [cache]
+     * gives it the one all other places show.
+     */
+    private static void followDock(XposedInterface x, Class<?> cache) throws ReflectiveOperationException {
+        Method ofItem = null;
+        Method ofApp = null;
+        for (Method m : Ref.methods(cache)) {
+            Class<?>[] p = m.getParameterTypes();
+            if ("getDrawable".equals(m.getName()) && p.length == 1 && p[0].isInterface()) ofItem = m;
+            else if ("getIconDrawable".equals(m.getName()) && p.length == 2 && p[0] == Intent.class) ofApp = m;
+        }
+        if (ofItem == null || ofApp == null) throw new NoSuchMethodException("getDrawable");
+        Class<?> item = ofItem.getParameterTypes()[0];
+        Method kind = item.getMethod("getItemType");
+        Method component = item.getMethod("getComponentName");
+        Method intent = item.getMethod("getIntent");
+        Method user = null;
+        for (Method m : item.getMethods()) if (m.getParameterCount() == 0 && m.getReturnType() == ofApp.getParameterTypes()[1]) user = m;
+        if (user == null) throw new NoSuchMethodException("an item's user");
+        Method userOf = user;
+        Method shared = ofApp;
+        shared.setAccessible(true);
+        x.hook(ofItem).intercept(chain -> {
+            Object r = chain.proceed();
+            Object i = chain.getArg(0);
+            if (clocks.isEmpty() || i == null || !(kind.invoke(i) instanceof Integer type) || !APP_ITEMS.contains(type)
+                    || !(component.invoke(i) instanceof ComponentName cn) || !anyClock(cn)) return r;
+            Object target = intent.invoke(i);
+            Object by = userOf.invoke(i);
+            Object clock = target == null || by == null ? null : shared.invoke(chain.getThisObject(), target, by);
+            return clock != null ? clock : r;
+        });
+    }
+
+    /** Whether activity [cn] of any user shows a clock from here. */
+    private static boolean anyClock(ComponentName cn) {
+        String app = cn.flattenToString() + "#";
+        for (String key : clocks.keySet()) if (key.startsWith(app)) return true;
+        return false;
     }
 
     /** vivo's folders look at their icons again after its [updater] has shown one anew. */
@@ -328,9 +378,13 @@ final class PackClocks {
         return shown || itemIcon != null && ctx != null && ctx.getResources().getConfiguration().smallestScreenWidthDp >= TASKBAR_DP;
     }
 
+    private static int minute() {
+        return (int) (System.currentTimeMillis() / 60_000);
+    }
+
     /** On the clock thread: the clocks drawn again, once a minute, while the launcher is on screen. */
     static void draw() {
-        int minute = (int) (System.currentTimeMillis() / 60_000);
+        int minute = minute();
         if (!onScreen() || clocks.isEmpty() || minute == drawnMinute) return;
         drawnMinute = minute;
         try {
@@ -361,9 +415,12 @@ final class PackClocks {
 
     /** One UI shows [item] on a screen of its own. */
     private static void track(Object item) {
-        if (item == null || !keep(items, item)) return;
+        if (item == null) return;
+        boolean known = !keep(items, item);
         Handler h = handler;
         if (h == null || clocks.isEmpty()) return;
+        // (Over another app, in the edge panel, the clocks aren't drawn each minute: draw.)
+        if (known && minute() == drawnMinute) return;
         // (A clock's stored picture is from another time.)
         h.post(() -> giveLoaded(h, item, LOAD_LOOKS));
     }
@@ -417,10 +474,72 @@ final class PackClocks {
 
     /** Whether [item]'s icon is a clock from here. */
     private static boolean isClock(Object item) throws ReflectiveOperationException {
-        Object key = itemComponent.invoke(item);
+        return clockKey(itemComponent.invoke(item)) != null;
+    }
+
+    /** The clock from here that One UI's [key] (a component and its user) stands for, as [clocks] knows it; null for any other app. */
+    private static String clockKey(Object key) throws ReflectiveOperationException {
         Object cn = key == null ? null : keyComponent.invoke(key);
         Object user = key == null ? null : keyUser.invoke(key);
-        return cn instanceof ComponentName && user instanceof UserHandle && clocks.containsKey(key((ComponentName) cn, (UserHandle) user));
+        String app = cn instanceof ComponentName c && user instanceof UserHandle u ? key(c, u) : null;
+        return app != null && clocks.containsKey(app) ? app : null;
+    }
+
+    /** The clocks asked for in minute [askedMinute], by app and size (followAsked). */
+    private static final Map<String, Bitmap> asked = new HashMap<>();
+    private static int askedMinute = -1;
+
+    /**
+     * One UI keeps the icon of each app it has loaded, a clock as it was then, and recents and app pairs show that one:
+     * [source], the class it asks for icons, gives a clock from here at the time.
+     */
+    static void followAsked(XposedInterface x, ClassLoader cl, Class<?> source) {
+        Class<?> answer = Ref.find("com.honeyspace.sdk.source.entity.IconAndLabel", cl);
+        Method icon = Ref.method(answer, "getIcon");
+        Method label = Ref.method(answer, "getLabel");
+        Method copy = Ref.method(answer, "copy", Bitmap.class, CharSequence.class);
+        Method ask = null;
+        for (Method m : Ref.methods(source)) if ("getAppIconAndLabel".equals(m.getName()) && !Modifier.isStatic(m.getModifiers())) ask = m;
+        if (icon == null || label == null || copy == null || ask == null || liveIcon == null) {
+            ModuleMain.log("clocks in recents show as stored: no icon source");
+            return;
+        }
+        x.hook(ask).intercept(chain -> {
+            Object r = chain.proceed();
+            // (Not one still to come: that is made at the time, or shown by an item, which gets its clock.)
+            if (clocks.isEmpty() || !answer.isInstance(r)) return r;
+            try {
+                String app = clockKey(chain.getArg(0));
+                Bitmap old = app == null ? null : (Bitmap) icon.invoke(r);
+                Bitmap now = old == null || old.getWidth() <= 1 ? null : askedClock(app, chain.getArg(0), old.getWidth());
+                return now == null ? r : copy.invoke(r, now, label.invoke(r));
+            } catch (Throwable t) {
+                ModuleMain.log("clock shown as stored: " + t);
+                return r;
+            }
+        });
+    }
+
+    private static Bitmap askedClock(String app, Object key, int size) throws ReflectiveOperationException {
+        synchronized (asked) {
+            if (askedMinute != minute()) {
+                asked.clear();
+                askedMinute = minute();
+            }
+            Bitmap b = asked.get(app + size);
+            Context ctx = StatusReport.application();
+            if (b != null || ctx == null || !(liveIcon.invoke(liveIcons, ctx, key) instanceof Drawable d)) return b;
+            b = picture(d, size);
+            asked.put(app + size, b);
+            return b;
+        }
+    }
+
+    private static Bitmap picture(Drawable d, int size) {
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, size, size);
+        d.draw(new Canvas(b));
+        return b;
     }
 
     /**
@@ -448,11 +567,8 @@ final class PackClocks {
             d = (Drawable) made;
             icons.put(app, d);
         }
-        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        d.setBounds(0, 0, size, size);
-        d.draw(new Canvas(b));
         Method post = Ref.method(live.getClass(), "postValue", Object.class);
-        if (post != null) post.invoke(live, new BitmapDrawable(ctx.getResources(), b));
+        if (post != null) post.invoke(live, new BitmapDrawable(ctx.getResources(), picture(d, size)));
         return true;
     }
 }

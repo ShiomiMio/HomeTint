@@ -212,8 +212,9 @@ final class PackLayer {
 
     /**
      * What app [pkg]'s icon state adds for the pack: the pack and its version (its monochrome layers may be the app's
-     * Monet glyph, MonoLayer), dark mode for an app the pack has an icon for (it may have a picture for it), and for an
-     * app whose icon it gives here the day for a calendar and the role icon it has as a default app; "" without a pack.
+     * Monet glyph, MonoLayer), dark mode for an app whose icon in it may look different then, and for an app whose icon it
+     * gives here the system's colours where its icons are made of them, the day for a calendar and the role icon it has as
+     * a default app; "" without a pack.
      */
     static String statePart(String pkg) {
         Context ctx = context;
@@ -223,10 +224,12 @@ final class PackLayer {
         String s = "-p" + Integer.toHexString(p.stamp.hashCode());
         boolean calendar = p.hasCalendar(pkg);
         String keyword = p.keywordFor(ctx, pkg);
-        boolean ours = !systemReadsPacks() || calendar || p.hasClock(pkg) || keyword != null;
+        boolean ours = !systemReadsPacks() || calendar || p.hasClock(ctx, pkg) || keyword != null;
         // (A plate is the same in dark mode.)
         if (!ours && !p.covers(pkg)) return s;
-        s += LiveConfig.night ? "N" : "L";
+        int look = ours ? p.look(ctx) : 0;
+        if (look != 0) s += "c" + Integer.toHexString(look);
+        if (p.hasNight(ctx, pkg)) s += LiveConfig.night ? "N" : "L";
         // (The role icon moves with the default app: the old one's and the new one's icons are drawn again.)
         if (keyword != null) s += "k" + Integer.toHexString(keyword.hashCode());
         return calendar ? s + "d" + Resolver.day() : s;
@@ -263,8 +266,9 @@ final class PackLayer {
     /** Whether the pack in use draws package [pkg]'s calendar or clock (the launcher's own live one then stays out). */
     static boolean ownsLiveIcon(String pkg) {
         if (pkg == null) return false;
-        PackSource p = active(context);
-        return p != null && (p.hasCalendar(pkg) || p.hasClock(pkg));
+        Context ctx = context;
+        PackSource p = active(ctx);
+        return p != null && (p.hasCalendar(pkg) || p.hasClock(ctx, pkg));
     }
 
     /** Whether a pack is in use (dark mode changes draw its icons again). */
@@ -286,10 +290,10 @@ final class PackLayer {
      */
     static Drawable extras(Context ctx, PackSource p, ComponentName cn) {
         int density = density(ctx);
-        String item = p.itemFor(cn);
-        PackSource.Clock k = item == null || clocks == Clocks.AS_DRAWN ? null : p.clocks.get(item);
+        String name = clocks == Clocks.AS_DRAWN ? null : p.clockFor(ctx, cn);
+        PackSource.Clock k = name == null ? null : p.clocks.get(name);
         if (k != null) {
-            Drawable clock = clock(p, item, k, density);
+            Drawable clock = clock(p, name, k, density);
             if (clock != null) return clock;
         }
         Drawable cal = p.calendar(cn, Resolver.day(), density);
@@ -641,31 +645,95 @@ final class PackLayer {
     private static Drawable clock(PackSource p, String name, PackSource.Clock k, int density) {
         int id = p.id(name);
         if (id == 0) return null;
-        // (A picture of its own, as the pack's others: no part of an adaptive icon, which is cut to the shape.)
-        if (clocks == Clocks.LIVE && p.drawable(id, density) instanceof LayerDrawable flat) {
-            Drawable own = ownClock(name, flat, k);
-            if (own != null) return own;
+        if (clocks == Clocks.PICTURE) {
+            // (Its face is the same each minute.)
+            Ready face = ready.computeIfAbsent(p.stamp + "/" + name + "/" + density + (LiveConfig.night ? "N" : "L"), key -> {
+                Drawable d = p.drawable(id, density);
+                AdaptiveIconDrawable own = ownFace(p, d);
+                return new Ready(own != null ? own : adaptiveClock(d, k), k, own != null);
+            });
+            return atNow(face);
+        }
+        AdaptiveIconDrawable own = ownFace(p, p.drawable(id, density));
+        if (own != null) {
+            Drawable clock = ownClock(name, own, k);
+            if (clock != null) return clock;
         }
         return liveClock(name, id, res -> adaptiveClock(p.drawable(res, density), k), k);
     }
 
-    /** Clock [src], a layer list drawn to the icon's edges, as Launcher3's live clock in its own outline; null when it can't be one. */
-    private static Drawable ownClock(String name, LayerDrawable src, PackSource.Clock k) {
-        LibraryLive.Face f = new LibraryLive.Face();
-        for (int i = 0; i < src.getNumberOfLayers(); i++) {
-            Drawable l = src.getDrawable(i);
-            f.layers.add(l == null ? new ColorDrawable(0) : new InsetDrawable(l, Launcher3Hooks.OUTSIDE));
+    /**
+     * Clock [d] of [p] where it has an outline of its own, as the pack's other icons there (no part of an icon cut to the
+     * launcher's shape), as layers with nothing behind them: a layer list drawn to the icon's edges, or a clock of a
+     * HomeTint pack made to show uncut, without the colour put behind it for launchers that cut it
+     * (IconPackBuild.clockIcon). Null for any other.
+     */
+    private static AdaptiveIconDrawable ownFace(PackSource p, Drawable d) {
+        if (d instanceof LayerDrawable flat) return onLayers(flat);
+        if (!p.open || !(d instanceof AdaptiveIconDrawable a) || !(a.getForeground() instanceof LayerDrawable fg)) return null;
+        Drawable back = a.getBackground();
+        if (back instanceof ColorDrawable) {
+            back = new ColorDrawable(0);
+        } else if (back instanceof LayerDrawable l && l.getNumberOfLayers() > 1 && l.getDrawable(0) instanceof ColorDrawable) {
+            back = l.mutate();
+            ((LayerDrawable) back).setDrawable(0, new ColorDrawable(0));
         }
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && a.getMonochrome() != null
+                ? new AdaptiveIconDrawable(back, fg, a.getMonochrome()) : new AdaptiveIconDrawable(back, fg);
+    }
+
+    /**
+     * Clock [src] (ownFace) as Launcher3's live clock in its own outline; null when it can't be one. (The layers under its
+     * hands go to its background, which that outline is drawn from; each hand stays at its place among the layers, the
+     * one its monochrome layer has it at.)
+     */
+    private static Drawable ownClock(String name, AdaptiveIconDrawable src, PackSource.Clock k) {
+        LayerDrawable fg = (LayerDrawable) src.getForeground();
+        LibraryLive.Face f = new LibraryLive.Face();
+        int hand = fg.getNumberOfLayers();
+        for (int i : new int[]{k.hourLayer, k.minuteLayer, k.secondLayer}) if (i >= 0) hand = Math.min(hand, i);
+        java.util.ArrayList<Drawable> under = new java.util.ArrayList<>();
+        if (src.getBackground() != null) under.add(src.getBackground());
+        for (int i = 0; i < fg.getNumberOfLayers(); i++) {
+            Drawable l = fg.getDrawable(i) == null ? new ColorDrawable(0) : fg.getDrawable(i);
+            boolean face = hand < fg.getNumberOfLayers() && i < hand;
+            if (face) under.add(l);
+            f.layers.add(face ? new ColorDrawable(0) : l);
+        }
+        f.back = stacked(under.toArray(new Drawable[0]));
         f.hour = k.hourLayer;
         f.minute = k.minuteLayer;
         f.second = k.secondLayer;
         f.defaultHour = k.hour;
         f.defaultMinute = k.minute;
         f.defaultSecond = k.second;
-        LibraryLive.faceToBack(f);
-        Drawable clock = LibraryLive.make(name, f, null, false);
+        Drawable mono = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? src.getMonochrome() : null;
+        Drawable clock = LibraryLive.make(name, f, mono, false);
         if (clock != null) keepOutline(clock);
         return clock;
+    }
+
+    /** A clock drawn as a picture: its layers, its hands among them, and whether it is in its own outline whatever it is (else see atNow). */
+    record Ready(Drawable layers, PackSource.Clock hands, boolean own) {}
+
+    /** The clocks drawn as pictures (Clocks.PICTURE), ready to have their hands turned, by what they are made of. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Ready> ready = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The packs, the configuration or the libraries' files are read again: so are the clocks. */
+    static void forgetClocks() {
+        ready.clear();
+    }
+
+    /** The clock known as [key], made by [make] the first time, as a picture at the time; null when it can't be made. */
+    static Drawable pictureClock(String key, java.util.function.Supplier<Ready> make) {
+        if (clocks != Clocks.PICTURE) return null;
+        Ready r = ready.get(key);
+        if (r == null) {
+            r = make.get();
+            if (r == null) return null;
+            ready.put(key, r);
+        }
+        return atNow(r);
     }
 
     /**
@@ -674,7 +742,7 @@ final class PackLayer {
      * none or the drawable doesn't fit. [name] is for the log.
      */
     static Drawable liveClock(String name, int id, IntFunction<Drawable> load, PackSource.Clock k) {
-        if (clocks != Clocks.LIVE) return clocks == Clocks.PICTURE ? atNow(load.apply(id), k) : null;
+        if (clocks != Clocks.LIVE) return clocks == Clocks.PICTURE ? atNow(new Ready(load.apply(id), k, false)) : null;
         IntFunction<Drawable> ready = i -> {
             Drawable face = load.apply(i);
             return face instanceof AdaptiveIconDrawable a ? turnable(a, k) : face;
@@ -702,15 +770,19 @@ final class PackLayer {
     }
 
     /**
-     * Clock [d] as a picture at the time: its hands turned as Launcher3 turns them, without the second hand (it would
-     * stand still); null when [d] isn't one Launcher3 would turn.
+     * Clock [face] as a picture at the time: its hands turned as Launcher3 turns them, without the second hand (it would
+     * stand still); null when it isn't one Launcher3 would turn.
      */
-    private static Drawable atNow(Drawable d, PackSource.Clock k) {
+    private static Drawable atNow(Ready face) {
         Context ctx = context;
-        if (ctx == null || !(d instanceof AdaptiveIconDrawable)) return null;
-        AdaptiveIconDrawable a = (AdaptiveIconDrawable) d.mutate();
-        if (!(a.getForeground() instanceof LayerDrawable)) return null;
-        LayerDrawable fg = (LayerDrawable) a.getForeground();
+        if (ctx == null || !(face.layers instanceof AdaptiveIconDrawable a) || !(a.getForeground() instanceof LayerDrawable fg)) return null;
+        // (Kept from one minute to the next, and asked for by several threads.)
+        synchronized (a) {
+            return atNow(ctx, a, fg, face.own, face.hands);
+        }
+    }
+
+    private static Drawable atNow(Context ctx, AdaptiveIconDrawable a, LayerDrawable fg, boolean own, PackSource.Clock k) {
         java.util.Calendar now = java.util.Calendar.getInstance();
         int hour = now.get(java.util.Calendar.HOUR);
         int minute = now.get(java.util.Calendar.MINUTE);
@@ -730,7 +802,7 @@ final class PackLayer {
         int edge = Math.round(size * Launcher3Hooks.OUTSIDE);
         int side = size - 2 * edge;
         for (int i = 0; i < 256; i++) {
-            if (Color.alpha(picture.getPixel(edge + (i % 16 * 2 + 1) * side / 32, edge + (i / 16 * 2 + 1) * side / 32)) < 255) {
+            if (own || Color.alpha(picture.getPixel(edge + (i % 16 * 2 + 1) * side / 32, edge + (i / 16 * 2 + 1) * side / 32)) < 255) {
                 return new BitmapDrawable(ctx.getResources(), Bitmap.createBitmap(picture, edge, edge, side, side));
             }
         }
@@ -749,12 +821,17 @@ final class PackLayer {
      */
     private static Drawable adaptiveClock(Drawable d, PackSource.Clock k) {
         if (d instanceof AdaptiveIconDrawable) return filled((AdaptiveIconDrawable) d, k);
-        if (!(d instanceof LayerDrawable)) return d;
-        LayerDrawable src = (LayerDrawable) d;
+        return d instanceof LayerDrawable flat ? filled(onLayers(flat), k) : d;
+    }
+
+    /** Layer list [src], drawn to the icon's edges, as the layers of an adaptive icon over nothing. */
+    private static AdaptiveIconDrawable onLayers(LayerDrawable src) {
         Drawable[] layers = new Drawable[src.getNumberOfLayers()];
-        float inset = AdaptiveIconDrawable.getExtraInsetFraction() / (1 + 2 * AdaptiveIconDrawable.getExtraInsetFraction());
-        for (int i = 0; i < layers.length; i++) layers[i] = new InsetDrawable(src.getDrawable(i), inset);
-        return filled(new AdaptiveIconDrawable(new ColorDrawable(0), stacked(layers)), k);
+        for (int i = 0; i < layers.length; i++) {
+            Drawable l = src.getDrawable(i);
+            layers[i] = l == null ? new ColorDrawable(0) : new InsetDrawable(l, Launcher3Hooks.OUTSIDE);
+        }
+        return new AdaptiveIconDrawable(new ColorDrawable(0), stacked(layers));
     }
 
     /**

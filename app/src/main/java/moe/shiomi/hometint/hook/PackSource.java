@@ -8,6 +8,8 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.util.Xml;
@@ -71,11 +73,16 @@ final class PackSource {
     final float scale;
     /** Whether the icon map comes from the pack's assets (the only place vivo's framework reads it from). */
     final boolean inAssets;
+    /** Whether it is a HomeTint pack made to show uncut (PackShape.OPEN): each icon in its own outline, clocks too. */
+    final boolean open;
     /** Packages with a clock among their entries (any activity's: ColorOS' own live clock then stays out). */
     private final java.util.Set<String> clockPackages;
+    /** The icons a package's activities have beside its own ([items]), for the few with more than one. */
+    private final Map<String, java.util.Set<String>> others;
 
     private PackSource(String pkg, String stamp, Resources res, Map<String, String> items, Map<String, String> calendars,
-            Map<String, Clock> clocks, Map<String, String> keywords, List<String> backs, String mask, String upon, float scale, boolean inAssets) {
+            Map<String, Clock> clocks, Map<String, String> keywords, List<String> backs, String mask, String upon, float scale,
+            boolean inAssets, boolean open) {
         this.pkg = pkg;
         this.stamp = stamp;
         this.res = res;
@@ -88,14 +95,17 @@ final class PackSource {
         this.upon = upon;
         this.scale = scale;
         this.inAssets = inAssets;
+        this.open = open;
         java.util.Set<String> withClock = new java.util.HashSet<>();
-        if (!clocks.isEmpty()) for (Map.Entry<String, String> e : items.entrySet()) {
-            if (clocks.containsKey(e.getValue())) {
-                int slash = e.getKey().indexOf('/');
-                withClock.add(slash < 0 ? e.getKey() : e.getKey().substring(0, slash));
-            }
+        Map<String, java.util.Set<String>> more = new HashMap<>();
+        for (Map.Entry<String, String> e : items.entrySet()) {
+            int slash = e.getKey().indexOf('/');
+            String of = slash < 0 ? e.getKey() : e.getKey().substring(0, slash);
+            if (clocks.containsKey(e.getValue())) withClock.add(of);
+            if (slash >= 0 && !e.getValue().equals(items.get(of))) more.computeIfAbsent(of, k -> new java.util.HashSet<>()).add(e.getValue());
         }
         this.clockPackages = withClock;
+        this.others = more;
     }
 
     /** Most entries read from one icon map (large packs have about 30 000). */
@@ -105,20 +115,24 @@ final class PackSource {
 
     private static final class Cached {
         final PackSource source;
+        /** Of the pack [source] was read from, also where it couldn't be ([NONE]): it is read again once that changes. */
+        final String stamp;
         final long checked;
 
-        Cached(PackSource source, long checked) {
+        Cached(PackSource source, String stamp, long checked) {
             this.source = source;
+            this.stamp = stamp;
             this.checked = checked;
         }
     }
 
     private static final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
     private static final PackSource NONE = new PackSource("", "", null, Collections.emptyMap(), Collections.emptyMap(),
-            Collections.emptyMap(), Collections.emptyMap(), Collections.emptyList(), null, null, 1f, false);
+            Collections.emptyMap(), Collections.emptyMap(), Collections.emptyList(), null, null, 1f, false, false);
 
     static void clearCache() {
         cache.clear();
+        PackLayer.forgetClocks();
         keywordApps.clear();
     }
 
@@ -127,11 +141,13 @@ final class PackSource {
      * Android 16 QPR2 on, those a launcher already holds for another app keep the configuration they were made with.)
      */
     static void configurationChanged(Context ctx) {
+        PackLayer.forgetClocks();
         for (Cached c : cache.values()) {
             PackSource s = c.source;
             if (s == NONE) continue;
             try {
                 s.res = ctx.getPackageManager().getResourcesForApplication(s.pkg);
+                s.forgetLook();
             } catch (PackageManager.NameNotFoundException | RuntimeException e) {
                 ModuleMain.log("icon pack " + s.pkg + ": resources not read again: " + e);
             }
@@ -161,12 +177,12 @@ final class PackSource {
             PackageInfo pi = pm.getPackageInfo(pkg, 0);
             stamp = pkg + "@" + pi.getLongVersionCode() + "." + pi.lastUpdateTime;
         } catch (Throwable t) {
-            cache.put(key, new Cached(NONE, now));
+            cache.put(key, new Cached(NONE, "", now));
             return null;
         }
-        if (c != null && c.source.stamp.equals(stamp)) {
-            cache.put(key, new Cached(c.source, now));
-            return c.source;
+        if (c != null && c.stamp.equals(stamp)) {
+            cache.put(key, new Cached(c.source, stamp, now));
+            return c.source == NONE ? null : c.source;
         }
         PackSource s;
         try {
@@ -175,7 +191,7 @@ final class PackSource {
             ModuleMain.log("icon pack " + pkg + " unreadable: " + t);
             s = null;
         }
-        cache.put(key, new Cached(s == null ? NONE : s, now));
+        cache.put(key, new Cached(s == null ? NONE : s, stamp, now));
         if (s != null) {
             ModuleMain.log("icon pack " + stamp + ": " + s.items.size() + " entries, " + s.calendars.size() + " calendars, "
                     + s.clocks.size() + " clocks, " + s.keywords.size() + " keywords, " + s.backs.size() + " back plates");
@@ -185,58 +201,54 @@ final class PackSource {
 
     @SuppressLint("DiscouragedApi")
     private static PackSource read(Resources res, String pkg, String stamp, Order order) throws Exception {
-        int xmlId = res.getIdentifier("appfilter", "xml", pkg);
-        int rawId = res.getIdentifier("appfilter", "raw", pkg);
-        Reader r = new Reader(pkg);
-        boolean done = false;
+        Reader r = null;
         boolean inAssets = false;
-        if (order == Order.ASSETS_FIRST) done = inAssets = readAsset(res, r);
-        if (!done && xmlId != 0) {
-            try (android.content.res.XmlResourceParser p = res.getXml(xmlId)) {
-                r.read(p);
-                done = true;
+        for (Copy copy : order == Order.ASSETS_FIRST ? new Copy[]{Copy.ASSETS, Copy.XML, Copy.RAW} : new Copy[]{Copy.XML, Copy.RAW, Copy.ASSETS}) {
+            Reader next = new Reader(pkg);
+            boolean whole = readCopy(res, copy, next);
+            // (One that breaks off, by a stray "&" or a cut file, counts as far as it goes, where none is whole.)
+            if (whole || r == null && next.any()) {
+                r = next;
+                inAssets = whole && copy == Copy.ASSETS;
             }
+            if (whole) break;
         }
-        if (!done && rawId != 0) {
-            try (InputStream in = res.openRawResource(rawId)) {
-                XmlPullParser p = Xml.newPullParser();
-                p.setInput(in, null);
-                r.read(p);
-                done = true;
-            }
-        }
-        if (!done && order == Order.XML_FIRST) done = inAssets = readAsset(res, r);
-        if (!done) return null;
-        if (order == Order.ASSETS_FIRST) drawn(res, r);
-        return new PackSource(pkg, stamp, res, r.items, r.calendars, r.clocks, r.keywords, r.backs, r.mask, r.upon, r.scale, inAssets);
+        if (r == null) return null;
+        boolean open = order == Order.ASSETS_FIRST && res.getIdentifier("hometint_vivo_open", "bool", pkg) != 0;
+        if (open) r.moving();
+        // (Made in a shape for vivo's launcher, which reads the first back plate of this copy and no picture on top: the
+        // others are for launchers that read it otherwise.)
+        if (order == Order.ASSETS_FIRST && res.getIdentifier("hometint_vivo_shape", "string", pkg) != 0) r.firstPlateOnly();
+        return new PackSource(pkg, stamp, res, r.items, r.calendars, r.clocks, r.keywords, r.backs, r.mask, r.upon, r.scale, inAssets, open);
     }
 
-    /**
-     * A HomeTint pack made for vivo's launcher to show uncut (PackShape.OPEN) names pictures in this copy of its map for
-     * its clocks, "ht_w_k_…" for "ht_k_…" (IconPackBuild.WHOLE): here the clocks, which move.
-     */
+    /** Where a pack keeps its icon map: many have it in more than one place. */
+    private enum Copy { ASSETS, XML, RAW }
+
+    /** Whether the pack has this [copy] of its icon map, and it could be read to its end. */
     @SuppressLint("DiscouragedApi")
-    private static void drawn(Resources res, Reader r) {
-        if (res.getIdentifier("hometint_vivo_open", "bool", r.pkg) == 0) return;
-        r.items.replaceAll((target, name) -> name.startsWith("ht_w_k_") ? "ht_" + name.substring("ht_w_".length()) : name);
-    }
-
-    private static boolean readAsset(Resources res, Reader r) {
-        try (InputStream in = res.getAssets().open("appfilter.xml")) {
+    private static boolean readCopy(Resources res, Copy copy, Reader r) {
+        int id = copy == Copy.ASSETS ? 0 : res.getIdentifier("appfilter", copy == Copy.XML ? "xml" : "raw", r.pkg);
+        if (id == 0 && copy != Copy.ASSETS) return false;
+        if (copy == Copy.XML) {
+            try (android.content.res.XmlResourceParser p = res.getXml(id)) {
+                return r.readAll(p);
+            }
+        }
+        try (InputStream in = copy == Copy.RAW ? res.openRawResource(id) : res.getAssets().open("appfilter.xml")) {
             XmlPullParser p = Xml.newPullParser();
             p.setInput(in, null);
-            r.read(p);
-            return true;
+            return r.readAll(p);
         } catch (java.io.FileNotFoundException e) {
             return false;
-        } catch (Throwable t) {
-            ModuleMain.log("icon pack " + r.pkg + ": assets icon map unreadable: " + t);
+        } catch (Exception e) {
+            ModuleMain.log("icon pack " + r.pkg + ": icon map in " + copy + " unreadable: " + e);
             return false;
         }
     }
 
     /** Collects one icon map's entries. */
-    private static final class Reader {
+    static final class Reader {
         final String pkg;
         final HashMap<String, String> items = new HashMap<>();
         final HashMap<String, String> calendars = new HashMap<>();
@@ -250,6 +262,34 @@ final class PackSource {
 
         Reader(String pkg) {
             this.pkg = pkg;
+        }
+
+        /** Reads the map of [p]; false when it breaks off: what came before stays. */
+        boolean readAll(XmlPullParser p) {
+            try {
+                read(p);
+                return true;
+            } catch (Exception e) {
+                ModuleMain.log("icon pack " + pkg + ": a copy of its icon map breaks off after entry " + count + ": " + e);
+                return false;
+            }
+        }
+
+        boolean any() {
+            return !items.isEmpty() || !keywords.isEmpty();
+        }
+
+        /**
+         * A HomeTint pack made for vivo's launcher to show uncut names pictures in this copy of its map for its clocks,
+         * "ht_w_k_…" for "ht_k_…" (IconPackBuild.WHOLE): here the clocks, which move.
+         */
+        void moving() {
+            items.replaceAll((target, name) -> name.startsWith("ht_w_k_") ? "ht_" + name.substring("ht_w_".length()) : name);
+        }
+
+        void firstPlateOnly() {
+            if (backs.size() > 1) backs.subList(1, backs.size()).clear();
+            upon = null;
         }
 
         void read(XmlPullParser p) throws Exception {
@@ -340,6 +380,105 @@ final class PackSource {
         return d != null ? d : items.get(cn.getPackageName());
     }
 
+    /** Whether package [pkg]'s icon may look different in dark mode, by package (hasNight). */
+    private final ConcurrentHashMap<String, Boolean> nightly = new ConcurrentHashMap<>();
+    /** The pack's resources by day and by night, to compare (hasNight). */
+    private Resources[] modes;
+
+    /**
+     * Whether package [pkg]'s icon, its calendar and that of its role included, may look different in dark mode: the pack
+     * has another file for it, or it isn't a plain picture (its colours, or what it is put together from, may change).
+     */
+    boolean hasNight(Context ctx, String pkg) {
+        java.util.Set<String> names = new java.util.HashSet<>(others.getOrDefault(pkg, Collections.emptySet()));
+        if (items.containsKey(pkg)) names.add(items.get(pkg));
+        if (calendars.containsKey(pkg)) names.add(calendars.get(pkg) + moe.shiomi.hometint.core.Resolver.day());
+        String role = keywordFor(ctx, pkg);
+        if (role != null) names.add(role);
+        if (names.isEmpty()) {
+            // (Drawn on the pack's plate.)
+            names.addAll(backs);
+            if (mask != null) names.add(mask);
+            if (upon != null) names.add(upon);
+        }
+        for (String name : names) if (nightly.computeIfAbsent(name, n -> differs(ctx, n))) return true;
+        return false;
+    }
+
+    private boolean differs(Context ctx, String name) {
+        int id = id(name);
+        if (id == 0) return false;
+        try {
+            String day = file(modes(ctx)[0], id);
+            return day.endsWith(".xml") || !day.equals(file(modes(ctx)[1], id));
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private static String file(Resources res, int id) {
+        android.util.TypedValue v = new android.util.TypedValue();
+        res.getValue(id, v, true);
+        return String.valueOf(v.string);
+    }
+
+    private synchronized Resources[] modes(Context ctx) throws PackageManager.NameNotFoundException {
+        if (modes != null) return modes;
+        Context own = ctx.createPackageContext(pkg, 0);
+        Resources[] m = new Resources[2];
+        for (int i = 0; i < 2; i++) {
+            android.content.res.Configuration c = new android.content.res.Configuration(own.getResources().getConfiguration());
+            c.uiMode = c.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                    | (i == 0 ? android.content.res.Configuration.UI_MODE_NIGHT_NO : android.content.res.Configuration.UI_MODE_NIGHT_YES);
+            m[i] = own.createConfigurationContext(c).getResources();
+        }
+        return modes = m;
+    }
+
+    /** Icons looked at, and drawn, for [look]. */
+    private static final int LOOKED_AT = 64;
+    private static final int DRAWN = 8;
+    private static final int LOOK_PX = 24;
+    private Integer look;
+
+    /**
+     * Some of its drawn icons (not plain pictures) as a number, 0 without any: another one once the system's colours,
+     * which they may be made of, have changed.
+     */
+    synchronized int look(Context ctx) {
+        if (look != null) return look;
+        int h = 0;
+        int seen = 0;
+        int drawn = 0;
+        Bitmap b = Bitmap.createBitmap(LOOK_PX, LOOK_PX, Bitmap.Config.ARGB_8888);
+        int[] px = new int[LOOK_PX * LOOK_PX];
+        for (String name : items.values()) {
+            if (++seen > LOOKED_AT || drawn == DRAWN) break;
+            try {
+                int id = id(name);
+                // (By day whatever the mode: that is a state of its own, hasNight.)
+                Resources day = modes(ctx)[0];
+                if (id == 0 || !file(day, id).endsWith(".xml")) continue;
+                Drawable d = day.getDrawable(id, null);
+                drawn++;
+                b.eraseColor(0);
+                d.setBounds(0, 0, LOOK_PX, LOOK_PX);
+                d.draw(new Canvas(b));
+                b.getPixels(px, 0, LOOK_PX, 0, 0, LOOK_PX, LOOK_PX);
+                h = 31 * h + java.util.Arrays.hashCode(px);
+            } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+                // (One the launcher can't draw either.)
+            }
+        }
+        b.recycle();
+        return look = h;
+    }
+
+    private synchronized void forgetLook() {
+        look = null;
+        modes = null;
+    }
+
     /** Whether the pack names package [pkg] at all. */
     boolean covers(String pkg) {
         return items.containsKey(pkg);
@@ -360,9 +499,20 @@ final class PackSource {
         return !calendars.isEmpty();
     }
 
-    /** Whether one of package [pkg]'s icons in this pack (its own or an activity's) is a clock. */
-    boolean hasClock(String pkg) {
-        return pkg != null && clockPackages.contains(pkg);
+    /** Whether one of package [pkg]'s icons in this pack (its own, an activity's, the one of its role) is a clock. */
+    boolean hasClock(Context ctx, String pkg) {
+        if (pkg == null || clocks.isEmpty()) return false;
+        if (clockPackages.contains(pkg)) return true;
+        String role = keywordFor(ctx, pkg);
+        return role != null && clocks.containsKey(role);
+    }
+
+    /** The name of the clock [cn] shows, its own entry or that of its role (":CLOCK"); null when it shows none. */
+    String clockFor(Context ctx, ComponentName cn) {
+        if (clocks.isEmpty()) return null;
+        String name = itemFor(cn);
+        if (name == null) name = keywordFor(ctx, cn.getPackageName());
+        return name != null && clocks.containsKey(name) ? name : null;
     }
 
     /** Drawable [name]'s resource id (drawable, else mipmap); 0 when missing. */
