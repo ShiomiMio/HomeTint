@@ -319,14 +319,14 @@ final class PackLaunchers {
         if (PackLayer.clocks != PackLayer.Clocks.PICTURE) return false;
         ComponentName cn = lai.getComponentName();
         String pkg = cn.getPackageName();
-        if (MonetPictures.on() && MonetPictures.wanted(cn) && context() instanceof Context at) {
-            if (MonetPictures.clock(at, lai)) return true;
+        Context ctx = context();
+        if (ctx != null && MonetPictures.on() && MonetPictures.wanted(cn)) {
+            if (MonetPictures.clock(ctx, lai)) return true;
             // (Its Monet icon, where it has one, is in front of a colour clock.)
-            if (LibraryLive.hasColorClock(cn) && MonetPictures.picture(at, lai) != null) return false;
+            if (LibraryLive.hasColorClock(cn) && MonetPictures.picture(ctx, lai) != null) return false;
         }
         if (LibraryLive.hasColorClock(cn) && LiveConfig.colorFor(pkg, cn.getClassName()) != null) return true;
         if (p == null) return false;
-        Context ctx = context();
         return p.clockFor(ctx, cn) != null && (ctx == null || !LiveConfig.overPack(pkg, cn.getClassName(), size(ctx)));
     }
 
