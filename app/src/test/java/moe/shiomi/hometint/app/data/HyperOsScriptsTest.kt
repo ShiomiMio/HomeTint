@@ -57,8 +57,13 @@ class HyperOsScriptsTest {
         esac; }
         app_process() { echo "refresh" >> "$D/calls"; echo HOMETINT_THEME_REFRESHED; }
         am() { :; }
+        fsync() { [ ! -f "$D/nofsync" ] || return 127
+          for f in "$@"; do [ -e "$f" ] || return 1; echo "flush ${f#"$D/theme/"}" >> "$D/calls"; done; }
+        sync() { echo sync >> "$D/calls"; }
         chown() { :; }
         chcon() { :; }
+        chmod() { :; }
+        stat() { echo 0:0; }
         # (A round of waiting: a tenth of a second, and after some of them the front changes.)
         sleep() { command sleep 0.1; echo "wait" >> "$D/calls"
           if [ -f "$D/next" ] && [ "$(grep -c wait "$D/calls")" -ge 3 ]; then mv -f "$D/next" "$D/front"; fi; }
@@ -91,6 +96,11 @@ class HyperOsScriptsTest {
         val made = File(dir, "made").apply { writeText(content) }
         return run(HyperOsIcons.INSTALL.replace("@NEW@", "$path/${made.name}").replace("@EXPECT@", icons.takeIf { it.exists() }?.let(::sum) ?: "-"))
     }
+
+    /** What stands for a file [merge][HyperOsIcons.merge] made: its last entry's name at the end. */
+    private fun ours(what: String) = "$what \u0000\u0000${HyperOsIcons.MARK}\u0000 the end\n"
+
+    private fun read() = sh(HyperOsIcons.READ_STATE)
 
     private fun sum(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
 
@@ -135,58 +145,136 @@ class HyperOsScriptsTest {
     /** The system's check for rights deletes the file and nothing else: the user's theme had icons, which are only here. */
     @Test
     fun iconsTheSystemTookAwayGiveWayToTheThemesOwn() {
-        for (script in listOf(HyperOsIcons.FORGET, HyperOsIcons.RESTORE)) {
-            icons.writeText("theme's")
-            setting.writeText("1")
-            install("ours")
-            assertTrue(icons.delete())
-            run(script)
-            assertEquals("theme's", icons.readText())
-            assertEquals("1", setting.readText().trim())
-            assertFalse(state.exists())
-        }
+        icons.writeText("theme's")
+        setting.writeText("1")
+        install("ours")
+        assertTrue(icons.delete())
+        run(HyperOsIcons.RESTORE)
+        assertEquals("theme's", icons.readText())
+        assertEquals("1", setting.readText().trim())
+        assertFalse(state.exists())
         // (Nothing was there before: the launcher's setting goes back.)
         icons.delete()
         setting.delete()
         install("ours")
         assertTrue(icons.delete())
-        run(HyperOsIcons.FORGET)
+        run(HyperOsIcons.RESTORE)
         assertFalse(icons.exists() || setting.exists() || state.exists())
     }
 
     /** The theme app deletes the former theme's files and sets the launcher's setting to 0 for one without icons. */
     @Test
     fun anotherThemeStaysAsItIs() {
-        for (script in listOf(HyperOsIcons.FORGET, HyperOsIcons.RESTORE)) {
-            icons.writeText("theme's")
-            setting.writeText("1")
-            install("ours")
-            assertTrue(icons.delete())
-            setting.writeText("0")
-            run(script)
-            assertFalse(icons.exists())
-            assertEquals("0", setting.readText().trim())
-            assertFalse(state.exists())
-            // One with icons of its own.
-            icons.writeText("theme's")
-            install("ours")
-            icons.writeText("another's")
-            run(script)
-            assertEquals("another's", icons.readText())
-            assertEquals("1", setting.readText().trim())
-            assertFalse(state.exists())
-        }
+        icons.writeText("theme's")
+        setting.writeText("1")
+        install("ours")
+        assertTrue(icons.delete())
+        setting.writeText("0")
+        run(HyperOsIcons.RESTORE)
+        assertFalse(icons.exists())
+        assertEquals("0", setting.readText().trim())
+        assertFalse(state.exists())
+        // One with icons of its own.
+        icons.writeText("theme's")
+        install("ours")
+        icons.writeText("another's")
+        val told = refreshes()
+        run(HyperOsIcons.RESTORE)
+        assertEquals("another's", icons.readText())
+        assertEquals("1", setting.readText().trim())
+        assertFalse(state.exists())
+        assertEquals(told, refreshes())
     }
 
     @Test
     fun theFormerIconsStayWhenTheyCantBePutBack() {
         icons.writeText("theme's")
         install("ours")
-        for (script in listOf(HyperOsIcons.FORGET, HyperOsIcons.RESTORE)) {
-            assertTrue(exec("mv() { return 1; }\n" + HyperOsIcons.script(script, "", "")).first != 0)
-        }
+        assertTrue(exec("mv() { return 1; }\n" + HyperOsIcons.script(HyperOsIcons.RESTORE, "", "")).first != 0)
         assertEquals("theme's", File(state, "icons.orig").readText())
         assertTrue(File(state, "icons.sha256").exists())
+    }
+
+    /** A power cut soon after a write left files empty, up to 1.1.0-beta.4: the record, what was there before, or both. */
+    @Test
+    fun iconsWithHomeTintsMarkAreItsOwnWithoutARecord() {
+        fun lost(vararg files: String) {
+            icons.writeText("theme's")
+            setting.writeText("1")
+            install(ours("a"))
+            assertTrue("found=0" in read())
+            for (f in files) File(state, f).writeText("")
+        }
+        lost("icons.sha256", "default_icon")
+        assertTrue(read().containsAll(listOf("found=1", "cur=${sum(icons)}", "mine=${sum(icons)}")))
+        run(HyperOsIcons.RESTORE)
+        assertEquals("theme's", icons.readText())
+        assertEquals("1", setting.readText().trim())
+        assertFalse(state.exists())
+        // Written again: the record is back, the theme's icons still kept.
+        lost("icons.sha256")
+        install(ours("b"))
+        assertEquals("theme's", File(state, "icons.orig").readText())
+        assertEquals(sum(icons), File(state, "icons.sha256").readText().trim())
+        assertTrue("found=0" in read())
+        // Damaged icons, not the recorded ones any more.
+        icons.writeText(ours("?"))
+        assertTrue("found=1" in read())
+        // The theme's icons lost too: the system's own are what is left.
+        lost("icons.sha256", "default_icon", "icons.orig")
+        run(HyperOsIcons.RESTORE)
+        assertFalse(icons.exists() || setting.exists() || state.exists())
+    }
+
+    /** What 1.1.0-beta.4 did after that: nothing of its record left, and at the next switch-on its own icons kept as the theme's. */
+    @Test
+    fun homeTintsOwnIconsAreNoTheme() {
+        icons.writeText(ours("a"))
+        assertTrue("found=1" in read())
+        install(ours("b"))
+        assertFalse(File(state, "icons.orig").exists())
+        assertEquals(sum(icons), File(state, "icons.sha256").readText().trim())
+        File(state, "icons.orig").writeText(ours("a"))
+        run(HyperOsIcons.RESTORE)
+        assertFalse(icons.exists() || state.exists())
+        // Without its folder a theme's icons are nobody's business.
+        icons.writeText("theme's")
+        assertEquals(listOf("nothing"), run(HyperOsIcons.RESTORE))
+        assertEquals("theme's", icons.readText())
+    }
+
+    /** Record lost, and the icons taken away by the system for that. */
+    @Test
+    fun theThemesIconsComeBackWithoutRecordAndIcons() {
+        icons.writeText("theme's")
+        setting.writeText("1")
+        install(ours("a"))
+        File(state, "icons.sha256").writeText("")
+        assertTrue(icons.delete())
+        run(HyperOsIcons.RESTORE)
+        assertEquals("theme's", icons.readText())
+        assertFalse(state.exists())
+    }
+
+    @Test
+    fun eachStepIsOnTheDiskBeforeTheNext() {
+        icons.writeText("theme's")
+        val made = File(dir, "made").apply { writeText(ours("a")) }
+        val moves = "mv() { echo \"mv \${2##*/} \${3##*/}\" >> \"\$D/calls\"; command mv \"\$@\"; }\n"
+        val script = HyperOsIcons.script(HyperOsIcons.INSTALL, "$path/base.apk", "com.miui.home")
+        sh(moves + script.replace("@NEW@", "$path/${made.name}").replace("@EXPECT@", sum(icons)))
+        fun at(call: String) = calls.indexOf(call).also { assertTrue("$call: $calls", it >= 0) }
+        val s = ".runtime/hometint"
+        assertTrue(at("flush $s/icons.orig") < at("mv icons.new icons"))
+        assertTrue(at("flush $s/icons.new") < at("mv icons.new icons"))
+        assertTrue(at("flush $s/icons.sha256.new") < at("mv icons.new icons"))
+        assertTrue(at("mv icons.new icons") < at("mv icons.sha256.new icons.sha256"))
+        assertEquals("flush $s", calls[at("mv icons.sha256.new icons.sha256") + 1])
+        assertFalse("sync" in calls)
+        // Where there is no fsync, everything is; and nothing fails.
+        File(dir, "nofsync").writeText("")
+        assertTrue("installed" in install(ours("b")))
+        assertTrue("sync" in calls)
     }
 
     @Test

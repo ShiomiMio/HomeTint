@@ -213,10 +213,12 @@ object HyperOsIcons {
 
     /**
      * [asDrawn]: the launcher's "default icon" setting is 1, as HomeTint set it (see [INSTALL]); [due]: the apps haven't
-     * been told of the icons in place yet; [autostart]: what [ALLOW_AUTOSTART] found, when it ran.
+     * been told of the icons in place yet; [found]: the icons in place are HomeTint's, but not as its record has them
+     * ([FIND]); [autostart]: what [ALLOW_AUTOSTART] found, when it ran.
      */
     private class State(
-        val dir: Boolean, val current: String?, val mine: String?, val asDrawn: Boolean, val due: Boolean, val autostart: String?,
+        val dir: Boolean, val current: String?, val mine: String?, val asDrawn: Boolean, val due: Boolean, val found: Boolean,
+        val autostart: String?,
     )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -245,8 +247,12 @@ object HyperOsIcons {
         }
         leftOver = false
         if (prefs.getBoolean("yielded", false)) {
-            problem = Problem.THEME
-            return
+            if (!marked()) {
+                problem = Problem.THEME
+                return
+            }
+            // (HomeTint's own after all: up to 1.1.0-beta.4 a record lost in a power cut was taken for another theme.)
+            prefs.edit { remove("yielded"); putBoolean("written", true) }
         }
         // (Autostart is allowed once each time the switch is turned on: turned off again by hand, it stays off.)
         val state = state(allowAutostart = !prefs.contains("autostart")) ?: return
@@ -255,11 +261,13 @@ object HyperOsIcons {
             return
         }
         state.autostart?.let { prefs.edit { putString("autostart", it) } }
+        // (Made again in any case: a power cut may have left them damaged.)
+        if (state.found) prefs.edit(commit = true) { putBoolean("written", true); remove("inputs") }
         // Another theme's icons in place of HomeTint's, or the theme reset (which empties the folder, HomeTint's record
         // too): HomeTint stops (and forgets what it kept). The launcher's setting is the theme app's again; where the
         // icons were only taken away, what was there before is put back.
         if (state.current != state.mine && state.mine != null || state.mine == null && prefs.getBoolean("written", false)) {
-            val r = Root.run(autostartBack(prefs.getString("autostart", null)) + script(FORGET, ctx), timeoutMs = 60_000)
+            val r = Root.run(autostartBack(prefs.getString("autostart", null)) + script(RESTORE, ctx), timeoutMs = 60_000)
             // (Not done: the record stays, and with it the icons that were there before, for the next run.)
             if (r.output == null) {
                 problem = if (r.denied) Problem.NO_ROOT else Problem.FAILED
@@ -331,15 +339,18 @@ object HyperOsIcons {
 
     /**
      * Whether the icons in place are HomeTint's although it has no memory of having written them: its data was cleared, or
-     * it was installed anew. (Every app reads the theme's icons, so no root is asked for to find out. Looked at once in a
-     * process, and by the phone's first user alone: the theme is every user's, and the others' switch is their own.)
+     * it was installed anew. (Looked at once in a process, and by the phone's first user alone: the theme is every
+     * user's, and the others' switch is their own.)
      */
     private fun leftBehind(ctx: Context): Boolean {
         if (looked) return false
         looked = true
         if (ctx.getSystemService(UserManager::class.java)?.isSystemUser != true) return false
-        return runCatching { ZipFile(ICONS).use { it.getEntry(MARK) != null } }.getOrDefault(false)
+        return marked()
     }
+
+    /** Whether the icons in place carry HomeTint's mark. (Every app reads the theme's icons, so no root is asked for to find out.) */
+    private fun marked(): Boolean = runCatching { ZipFile(ICONS).use { it.getEntry(MARK) != null } }.getOrDefault(false)
 
     /** The icons' and HomeTint's record's checksums, or null (and [problem] set) when root can't answer; with [allowAutostart], [ALLOW_AUTOSTART] too. */
     @WorkerThread
@@ -351,7 +362,7 @@ object HyperOsIcons {
         }
         fun value(key: String) = text.lineSequence().firstOrNull { it.startsWith("$key=") }?.substringAfter('=')?.trim()
         return State(value("dir") == "1", value("cur")?.takeIf(SHA::matches), value("mine")?.takeIf(SHA::matches),
-            value("drawn") == "1", value("due") == "1", value("autostart"))
+            value("drawn") == "1", value("due") == "1", value("found") == "1", value("autostart"))
     }
 
     /**
@@ -943,18 +954,34 @@ object HyperOsIcons {
 
     internal fun script(body: String, apk: String, home: String) = (PRELUDE + body).replace("@APK@", apk).replace("@HOME@", home)
 
-    /** An install stopped between putting the icons in place and recording them: the record finished ($cur known). */
-    private const val FINISH_RECORD = $$"""p="$$STATE/icons.sha256.new"; [ -f "$p" ] && [ "$cur" = "$(cat "$p")" ] && mv -f "$p" "$$STATE/icons.sha256" || true"""
+    /**
+     * The checksums of the icons in place and of HomeTint's record, $cur and $mine ("-": none). An install stopped between
+     * putting the icons in place and recording them has its record finished. Icons that carry HomeTint's mark ([merge]
+     * writes it last, so its name stands at the end of the file) are HomeTint's whatever the record says, $found=1: up to
+     * 1.1.0-beta.4 a power cut in the first half minute after a write left the record empty, or the icons damaged.
+     */
+    private val FIND = $$"""
+        T=$$THEME
+        I=$$ICONS
+        S=$$STATE
+        marked() { tail -c 512 "$1" 2>/dev/null | tr -d '\000' | grep -qF '$$MARK'; }
+        cur=-
+        if [ -s "$I" ]; then cur=$(sha256sum "$I" | cut -d' ' -f1); fi
+        p="$S/icons.sha256.new"
+        if [ -s "$p" ] && [ "$cur" = "$(cat "$p")" ]; then mv -f "$p" "$S/icons.sha256" || true; fi
+        mine=-
+        if [ -s "$S/icons.sha256" ]; then mine=$(cat "$S/icons.sha256"); fi
+        found=0
+        if [ "$cur" != - ] && [ "$cur" != "$mine" ] && marked "$I"; then mine=$cur; found=1; fi
+    """.trimIndent() + "\n"
 
     /** What is there, for [state]: "name=value" lines. */
-    internal val READ_STATE = $$"""
-        [ -d $$THEME ] || { echo "dir=0"; exit 0; }
+    internal val READ_STATE = "[ -d $THEME ] || { echo dir=0; exit 0; }\n" + FIND + $$"""
         echo "dir=1"
-        cur=-
-        [ -f $$ICONS ] && cur=$(sha256sum $$ICONS | cut -d' ' -f1) && echo "cur=$cur"
-        $$FINISH_RECORD
-        [ -f $$STATE/icons.sha256 ] && echo "mine=$(cat $$STATE/icons.sha256)"
-        [ -f $$STATE/refresh ] && echo "due=1"
+        [ "$cur" = - ] || echo "cur=$cur"
+        [ "$mine" = - ] || echo "mine=$mine"
+        echo "found=$found"
+        [ -f "$S/refresh" ] && echo "due=1"
         echo "drawn=$(settings get global is_default_icon 2>/dev/null)"
     """.trimIndent() + "\n"
 
@@ -977,24 +1004,38 @@ object HyperOsIcons {
     internal fun autostartBack(was: String?): String =
         if (was == "ignore" || was == "deny") "cmd appops set ${BuildConfig.APPLICATION_ID} $AUTO_START $was >/dev/null 2>&1 || true\n" else ""
 
-    private val PRELUDE = $$"""
-        set -e
-        umask 022
-        T=$$THEME
-        I=$$ICONS
-        S=$$STATE
-        [ -d "$T" ]
-        cur=-
-        [ -f "$I" ] && cur=$(sha256sum "$I" | cut -d' ' -f1)
-        $$FINISH_RECORD
-        mine=-
-        [ -f "$S/icons.sha256" ] && mine=$(cat "$S/icons.sha256")
+    private val PRELUDE = "set -e\numask 022\n[ -d $THEME ]\n" + FIND + $$"""
+        flush() { # files and folders to the disk: after a power cut what was only written is empty (all there is, where there is no fsync)
+          fsync "$@" 2>/dev/null || sync || true
+        }
         label() { stat -c %C "$1" 2>/dev/null || ls -Zd "$1" | cut -d' ' -f1; }
         attrs() { # like the theme folder's own files
           chown "$(stat -c %u:%g "$T")" "$1"
           chmod "$2" "$1"
           chcon "$(label "$T")" "$1" 2>/dev/null || true
         }
+        folders() { # the one HomeTint keeps its record in
+          # (.runtime is the theme app's own folder, made for its owner alone: that stays. The system's check runs as
+          # another user, one of the folder's group, and reads the record there, see ThemeGuard: both folders let the group
+          # and the others through. With o+x alone the group stays out, and the system takes the icons away.)
+          R="$T/.runtime"
+          if [ ! -d "$R" ]; then mkdir "$R"; attrs "$R" 755; fi
+          chmod go+x "$R"
+          [ -d "$S" ] || mkdir "$S"
+          attrs "$S" 755
+        }
+        pending() { # the checksum of the icons to be put in place, their record once they are (FIND)
+          echo "$1" > "$S/icons.sha256.new"
+          chmod 644 "$S/icons.sha256.new"
+          flush "$S/icons.sha256.new" "$S"
+        }
+        record() {
+          mv -f "$S/icons.sha256.new" "$S/icons.sha256"
+          flush "$S"
+        }
+        if [ $found = 1 ]; then folders; pending "$cur"; record; fi
+        # The icons that were there before HomeTint's: none where their copy is empty (a power cut) or of HomeTint's own.
+        kept() { [ -s "$S/icons.orig" ] && ! marked "$S/icons.orig"; }
         default_icon() { # the launcher's setting as it was before HomeTint's icons
           v=$(cat "$S/default_icon" 2>/dev/null || echo null)
           if [ "$v" = null ] || [ -z "$v" ]; then
@@ -1008,16 +1049,19 @@ object HyperOsIcons {
         # reset it), writes the launcher's setting as well, 0 for a theme without them. That theme stays as it is.
         back=0
         put_back() {
-          if [ "$mine" = - ]; then return 0; fi
           if [ "$cur" = - ]; then
+            if [ "$mine" = - ] && ! kept; then return 0; fi
             [ "$(settings get global is_default_icon 2>/dev/null)" = 1 ] || return 0
           elif [ "$cur" != "$mine" ]; then
             return 0
           fi
-          if [ -f "$S/icons.orig" ]; then
+          if kept; then
+            [ -s "$S/default_icon" ] || echo 1 > "$S/default_icon" # (lost the same way: a theme with icons sets it to 1)
             attrs "$S/icons.orig" 644
+            flush "$S/icons.orig"
             mv -f "$S/icons.orig" "$I" || exit 1
-          elif [ -f "$S/icons.none" ]; then
+            flush "$T"
+          elif [ "$cur" != - ]; then
             rm -f "$I"
           fi
           default_icon
@@ -1068,8 +1112,8 @@ object HyperOsIcons {
     private val COPY_BASE = $$"""
         src=""
         if [ "$mine" != - ] && [ "$cur" = "$mine" ]; then
-          [ -f "$S/icons.orig" ] && src="$S/icons.orig"
-        elif [ -f "$I" ]; then
+          if kept; then src="$S/icons.orig"; fi
+        elif [ "$cur" != - ]; then
           src="$I"
         fi
         if [ -z "$src" ]; then
@@ -1093,18 +1137,11 @@ object HyperOsIcons {
      */
     internal val INSTALL = $$"""
         [ "$cur" = '@EXPECT@' ] || { echo changed; exit 0; }
-        # (.runtime is the theme app's own folder, made for its owner alone: that stays. The system's check runs as
-        # another user, one of the folder's group, and reads the record there, see ThemeGuard: both folders let the group
-        # and the others through. With o+x alone the group stays out, and the system takes the icons away.)
-        R="$T/.runtime"
-        if [ ! -d "$R" ]; then mkdir "$R"; attrs "$R" 755; fi
-        chmod go+x "$R"
+        folders
         # (HyperOS reads no part of a theme without this folder, ThemeCompatibility: its theme app makes it with the first
         # theme applied, so a phone that never had one has none. It stays after HomeTint, as after a theme.)
         V="$T/compatibility-v12"
         if [ ! -d "$V" ]; then mkdir "$V"; attrs "$V" 755; fi
-        [ -d "$S" ] || mkdir "$S"
-        attrs "$S" 755
         # (The very icons that are in place, as after an app's update that left its icon as it was: no app is told.)
         if [ "$mine" != - ] && [ "$cur" = "$mine" ] && [ "$(sha256sum '@NEW@' | cut -d' ' -f1)" = "$mine" ]; then
           settings put global is_default_icon 1 >/dev/null 2>&1 || true
@@ -1115,22 +1152,24 @@ object HyperOsIcons {
         fi
         if [ "$mine" = - ]; then
           rm -f "$S/icons.orig" "$S/icons.none" "$S/default_icon"
-          if [ -f "$I" ]; then cp -p "$I" "$S/icons.orig"; else : > "$S/icons.none"; fi
+          if [ "$cur" != - ]; then cp -p "$I" "$S/icons.orig"; flush "$S/icons.orig"; else : > "$S/icons.none"; fi
           v=$(settings get global is_default_icon 2>/dev/null || true)
           echo "${v:-null}" > "$S/default_icon"
+          flush "$S/default_icon"
         fi
         n="$S/icons.new"
         rm -f "$n"
         cat '@NEW@' > "$n"
         [ -s "$n" ]
         attrs "$n" 644
-        sha256sum "$n" | cut -d' ' -f1 > "$S/icons.sha256.new"
-        chmod 644 "$S/icons.sha256.new"
+        flush "$n"
         [ -f "$S/refresh" ] || echo "0 -" > "$S/refresh"
+        pending "$(sha256sum "$n" | cut -d' ' -f1)"
         # (The icons first, then their record: a run stopped in between is finished by the next one, which finds the
-        # pending record matching the icons in place; see PRELUDE and state().)
+        # pending record matching the icons in place, see FIND. Each step is on the disk before the next.)
         mv -f "$n" "$I"
-        mv -f "$S/icons.sha256.new" "$S/icons.sha256"
+        flush "$T" "$R" "$S"
+        record
         settings put global is_default_icon 1 >/dev/null 2>&1 || true
         echo installed
         refresh_soon
@@ -1141,19 +1180,12 @@ object HyperOsIcons {
         if [ -f "$S/refresh" ]; then refresh_soon; fi
     """.trimIndent() + "\n"
 
-    /** HomeTint's icons are no longer in place: what was there before is put back where no theme's took it, and nothing of HomeTint's left. */
-    internal val FORGET = $$"""
-        put_back
-        rm -rf "$S"
-        if [ $back = 1 ]; then refresh; fi
-    """.trimIndent() + "\n"
-
-    /** Puts back what was there before HomeTint's icons, unless another theme's are in place by now. */
+    /** Puts back what was there before HomeTint's icons, unless another theme took their place by now, and leaves nothing of HomeTint's. */
     internal val RESTORE = $$"""
-        if [ "$mine" = - ]; then echo nothing; exit 0; fi
+        if [ ! -d "$S" ]; then echo nothing; exit 0; fi
         put_back
         rm -rf "$S"
         echo restored
-        refresh
+        if [ $back = 1 ]; then refresh; fi
     """.trimIndent() + "\n"
 }
