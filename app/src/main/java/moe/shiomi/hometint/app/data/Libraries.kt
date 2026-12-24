@@ -82,7 +82,7 @@ object Libraries {
     object Task {
         var running by mutableStateOf(false)
             private set
-        var progress by mutableIntStateOf(0)
+        var progress by mutableStateOf(Progress(0))
             private set
         enum class Kind { INSTALL, CREATE, CONVERT, UPDATE }
 
@@ -174,13 +174,13 @@ object Libraries {
         }
 
         /** [then]: run on the main thread after the job succeeded, with the library it made or updated. */
-        private fun run(what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null, job: ((Int) -> Unit) -> Made) {
+        private fun run(what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null, job: ((Progress) -> Unit) -> Made) {
             if (running) return
             running = true
             kind = what
             replacing = replace
             finished = null
-            progress = 0
+            progress = Progress(0)
             Thread({
                 // (One library job at a time, also against an update installed in the background: LibraryUpdates.)
                 val r = runCatching {
@@ -810,6 +810,11 @@ object Libraries {
         try {
             ZipFile(s.file).use { z ->
                 val reader = ZipPictures(MAX_TOTAL_BYTES) { path -> z.getEntry(path)?.let(z::getInputStream) }
+                // Every picture stored first, on several threads: what follows takes them from there. (An icon that no
+                // longer fits in the library isn't read.)
+                reader.prepare(wanted(s, content)) { done, all ->
+                    if (done % 25 == 0 || done == all) progress(Progress(done, all))
+                }
                 if (s.theme) {
                     // (Each picture read once for both kinds; Monet icons first, as in every library.)
                     val mono = ArrayList<LibIcon>()
@@ -819,7 +824,6 @@ object Libraries {
                         if (mono.size + color.size + each > Config.MAX_LIBRARY_ICONS) break
                         if (content.mono) reader.generated(e.path)?.let { mono += LibIcon(e.name, it, e.target) }
                         if (content.color) reader.stored(e.path, color = true)?.let { color += LibIcon(e.name, it, e.target, color = true) }
-                        if ((mono.size + color.size) % 25 == 0) progress(mono.size + color.size)
                     }
                     icons += mono
                     icons += color
@@ -828,13 +832,11 @@ object Libraries {
                     if (icons.size >= Config.MAX_LIBRARY_ICONS) break
                     val id = reader.stored(e.path, color = false) ?: continue
                     icons += LibIcon(e.name, id, e.target)
-                    if (icons.size % 25 == 0) progress(icons.size)
                 }
                 for (e in s.color) {
                     if (s.theme || icons.size >= Config.MAX_LIBRARY_ICONS) break
                     val id = reader.stored(e.path, color = true) ?: continue
                     icons += LibIcon(e.name, id, e.target, color = true)
-                    if (icons.size % 25 == 0) progress(icons.size)
                 }
                 cover = s.cover?.let { reader.stored(it, color = true) }
                 extras = s.extras?.let { x -> packExtras(x) { raw, color -> reader.stored(raw, color) } }
@@ -870,6 +872,26 @@ object Libraries {
         }
     }
 
+    /** How far a job is: pictures (or icons) [done] of [all] (0: how many isn't known). */
+    data class Progress(val done: Int, val all: Int = 0)
+
+    /** The pictures [fromZip] takes of inspected zip [s], in the order it takes them. */
+    private fun wanted(s: Inspection, content: Content): Set<ZipPictures.Want> {
+        val out = LinkedHashSet<ZipPictures.Want>()
+        if (s.theme) {
+            val each = (if (content.mono) 1 else 0) + (if (content.color) 1 else 0)
+            for (e in s.color.take(Config.MAX_LIBRARY_ICONS / maxOf(each, 1))) {
+                if (content.mono) out += ZipPictures.Want(e.path, color = false, generated = true)
+                if (content.color) out += ZipPictures.Want(e.path, color = true)
+            }
+        }
+        s.mono.take(Config.MAX_LIBRARY_ICONS).forEach { out += ZipPictures.Want(it.path, color = false) }
+        if (!s.theme) s.color.take((Config.MAX_LIBRARY_ICONS - s.mono.size).coerceAtLeast(0)).forEach { out += ZipPictures.Want(it.path, color = true) }
+        s.cover?.let { out += ZipPictures.Want(it, color = true) }
+        s.extras?.let { x -> packExtras(x) { raw, color -> raw.also { out += ZipPictures.Want(raw, color) } } }
+        return out
+    }
+
     /**
      * Pictures of a zip stored as HomeTint's own files, each read, decoded and stored once however many icons use it
      * (aliases name the same file again and again): [open] gives an entry's stream by its name. At most [budget] bytes
@@ -895,6 +917,22 @@ object Libraries {
         /** Bytes read so far. */
         var read = 0L
             private set
+
+        /** Picture [path] wanted as a colour icon or a mask, or a Monet icon [generated] from it. */
+        data class Want(val path: String, val color: Boolean, val generated: Boolean = false)
+
+        /**
+         * [wants] stored on several threads, for [stored] and [generated] to find: a zip's pictures are read one after
+         * the other, decoding them is what takes long. [progress]: how many are done, of all.
+         */
+        fun prepare(wants: Collection<Want>, progress: (Int, Int) -> Unit = { _, _ -> }) {
+            var n = 0
+            InOrder.run(wants.asSequence().map { it to bytes(it.path) }, { (_, b) -> b?.size ?: 0 },
+                { (w, b) -> b?.let { if (w.generated) generate(it) else store(it, w.color) } }) { (w, _), id ->
+                if (w.generated) made[w.path] = id else done[w.path to w.color] = id
+                progress(++n, wants.size)
+            }
+        }
 
         /** [path]'s picture as a stored colour icon or mask, or null when it isn't a usable image. */
         fun stored(path: String, color: Boolean): String? {
@@ -987,42 +1025,31 @@ object Libraries {
         for (e in kept) iconPaths.putIfAbsent(e.file, e.path)
         files += extrasFiles(extras, iconPaths) { id -> File(if (Config.isColorId(id)) Store.colorsDir else Store.iconsDir, "$id.png").takeIf { it.isFile } }
         val packData = extras?.let { packData(it, iconPaths, files.mapTo(HashSet()) { f -> f.first }) }?.takeIf { !it.isEmpty }
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
-        try {
-            val pictures = files.map { (path, f) -> path to pool.submit(java.util.concurrent.Callable { Store.smallest(f) }) }
-            var written = 0
-            ZipOutputStream(BufferedOutputStream(out)).use { z ->
-                z.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
-                writeInfo(z, lib, aliases, extras?.fallback?.scale?.takeIf { it != 1f && files.any { (p, _) -> LibraryZip.fallbackPart(p) != null } })
-                extras?.components?.takeIf { it.isNotEmpty() }?.let { c ->
-                    z.putNextEntry(ZipEntry(LibraryZip.ENTRY_POINTS))
-                    z.write(LibraryZip.entryPointsJson(c).toByteArray())
-                    z.closeEntry()
-                }
-                packData?.let { d ->
-                    z.putNextEntry(ZipEntry(LibraryZip.PACK_DATA))
-                    z.write(LibraryZip.packDataJson(d).toByteArray())
-                    z.closeEntry()
-                }
-                for ((path, picture) in pictures) {
-                    val bytes = try {
-                        picture.get()
-                    } catch (e: java.util.concurrent.ExecutionException) {
-                        throw e.cause ?: e
-                    }
-                    z.putNextEntry(ZipEntry(path).apply {
-                        method = ZipEntry.STORED
-                        size = bytes.size.toLong()
-                        compressedSize = bytes.size.toLong()
-                        crc = java.util.zip.CRC32().apply { update(bytes) }.value
-                    })
-                    z.write(bytes)
-                    z.closeEntry()
-                    progress(++written, pictures.size)
-                }
+        var written = 0
+        ZipOutputStream(BufferedOutputStream(out)).use { z ->
+            z.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
+            writeInfo(z, lib, aliases, extras?.fallback?.scale?.takeIf { it != 1f && files.any { (p, _) -> LibraryZip.fallbackPart(p) != null } })
+            extras?.components?.takeIf { it.isNotEmpty() }?.let { c ->
+                z.putNextEntry(ZipEntry(LibraryZip.ENTRY_POINTS))
+                z.write(LibraryZip.entryPointsJson(c).toByteArray())
+                z.closeEntry()
             }
-        } finally {
-            pool.shutdownNow()
+            packData?.let { d ->
+                z.putNextEntry(ZipEntry(LibraryZip.PACK_DATA))
+                z.write(LibraryZip.packDataJson(d).toByteArray())
+                z.closeEntry()
+            }
+            InOrder.run(files.asSequence(), work = { (_, f) -> Store.smallest(f) }) { (path, _), bytes ->
+                z.putNextEntry(ZipEntry(path).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = bytes.size.toLong()
+                    crc = java.util.zip.CRC32().apply { update(bytes) }.value
+                })
+                z.write(bytes)
+                z.closeEntry()
+                progress(++written, files.size)
+            }
         }
         return n
     }
