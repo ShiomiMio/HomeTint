@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- LibraryUpdateJob waits for a network (JobScheduler asks for this to accept a job with that constraint). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- PackRefreshJob and LibraryUpdateJob stay scheduled across restarts of the phone. -->
+    <!-- PackRefreshJob and LibraryUpdateJob stay scheduled across restarts of the phone; HyperOsBootReceiver. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Settings moving between the two editions (MoveSettings): only apps signed with HomeTint's key may hand them over. -->
     <permission
@@ -221,6 +221,15 @@
             android:name=".app.data.HyperOsIconsJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- HyperOS: the theme's icons after a restart. Off, but for as long as HomeTint writes them (HyperOsIconsJob). -->
+        <receiver
+            android:name=".app.data.HyperOsBootReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- Once a day: community libraries' updates checked, and installed where the user switched that on (JobScheduler only). -->
         <service
             android:name=".app.data.LibraryUpdateJob"

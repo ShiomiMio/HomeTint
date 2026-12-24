@@ -240,6 +240,63 @@ class HyperOsIconsTest {
     }
 
     @Test
+    fun onlyTheAppsOnTheHomeScreenAndTheirVersionsCount() {
+        val versions = mapOf("com.x" to "1 100", "com.y" to "7 200")
+        fun text(vararg entries: Pair<String, String>, v: Map<String, String> = versions) = HyperOsIcons.appsText(entries.toList()) { v[it].orEmpty() }
+        val now = text("com.x" to "com.x.A", "com.x" to "com.x.B", "com.y" to "com.y.Main")
+        // (The order the system lists them in, by name in the phone's language, changes nothing.)
+        assertEquals(now, text("com.y" to "com.y.Main", "com.x" to "com.x.B", "com.x" to "com.x.A"))
+        assertTrue(now != text("com.x" to "com.x.A", "com.y" to "com.y.Main"))
+        assertTrue(now != text("com.x" to "com.x.A", "com.x" to "com.x.B"))
+        assertTrue(now != text("com.x" to "com.x.A", "com.x" to "com.x.B", "com.y" to "com.y.Main", v = versions + ("com.y" to "7 201")))
+        assertTrue(now != text("com.x" to "com.x.A", "com.x" to "com.x.B", "com.y" to "com.y.Main", v = versions + ("com.x" to "2 100")))
+    }
+
+    @Test
+    fun theSameIconsGiveTheSameFile() {
+        val dir = createTempDir()
+        val zone = java.util.TimeZone.getDefault()
+        try {
+            val base = File(dir, "base")
+            ZipOutputStream(base.outputStream()).use { z ->
+                for (name in listOf("res/", "res/drawable-xxhdpi/com.keep.png", "fancy_icons/com.a/manifest.xml")) {
+                    z.putNextEntry(ZipEntry(name))
+                    if (!name.endsWith("/")) z.write(a)
+                    z.closeEntry()
+                }
+            }
+            val pictures = mapOf("com.b" to b, "com.a" to a, "com.c" to b)
+            val still = HyperOsLive.Live.Still(a)
+            fun made(name: String, names: List<String>, zoneId: String): ByteArray {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zoneId))
+                val out = File(dir, name)
+                fun <V> inOrder(m: Map<String, V>) = LinkedHashMap<String, V>().also { for (n in names) it[n] = m.getValue(n) }
+                HyperOsIcons.merge(
+                    base, HyperOsIcons.Icons(inOrder(pictures), names.toSet(), names.toSet(), inOrder(pictures), inOrder(pictures.mapValues { still }), inOrder(pictures.mapValues { still })),
+                    out, fit = ::fit,
+                )
+                return out.readBytes()
+            }
+            val first = made("1", listOf("com.a", "com.b", "com.c"), "Asia/Tokyo")
+            assertArrayEquals(first, made("2", listOf("com.c", "com.a", "com.b"), "America/New_York"))
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun packRefreshJobLeavesJobsForDarkMode() {
+        val hour = 3600_000L
+        // (UsageStatsManager's buckets: active 10, working set 20, frequent 30, rare 40.)
+        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 10))
+        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 20))
+        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 30))
+        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 40))
+        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = false, bucket = 40))
+    }
+
+    @Test
     fun liveEntriesAreValidXml() {
         val p = byteArrayOf(1)
         val hands = listOf(HyperOsLive.Hand(p, false, 175.5f, 100f, 300f), HyperOsLive.Hand(p, true, 175.5f, 175.5f, 60f))

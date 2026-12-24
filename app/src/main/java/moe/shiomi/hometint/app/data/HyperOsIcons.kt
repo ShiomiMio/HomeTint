@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -12,6 +13,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Process
+import android.os.UserManager
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
@@ -23,6 +26,8 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
 import java.io.File
 import java.security.MessageDigest
+import java.util.Calendar
+import java.util.GregorianCalendar
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipEntry
@@ -62,6 +67,10 @@ import moe.shiomi.hometint.format.LibraryZip
  * What was there is kept in /data/system/theme/.runtime/hometint (a folder the check skips) and put back when the
  * switch goes off. Icons another theme put in place after HomeTint's are left alone: HomeTint stops until the switch is
  * turned off and on again.
+ *
+ * Telling the apps of new icons is a change of the phone's configuration that builds every app in front anew (a game or a
+ * video starts over, a form half filled in is lost): the icons are written only when something they are made of changed,
+ * the apps told only when the file did, and with an app in front once it no longer is ([PRELUDE]'s refresh_soon).
  */
 object HyperOsIcons {
     private const val TAG = "HomeTint"
@@ -99,6 +108,12 @@ object HyperOsIcons {
     /** The built-in theme's live icons (clocks, calendars, weather), where the applied theme has none of its own. */
     private val DEFAULT_LIVE = listOf("/system/media/theme/default/dynamicicons", "/product/media/theme/default/dynamicicons")
 
+    /** How long an app in front puts off telling the apps of new icons: rounds of 15 seconds, an hour with the screen on. */
+    private const val ROUNDS = 240
+
+    /** HyperOS' Autostart permission, an app-op of Xiaomi's (AppOpsManager.OP_AUTO_START). */
+    private const val AUTO_START = 10008
+
     /** The most a theme's icons may hold (bytes, entries) to be copied. */
     private const val MAX_BYTES = 100L shl 20
 
@@ -130,6 +145,10 @@ object HyperOsIcons {
 
     /** After the last run: null when the icons are in place (or the switch is off). */
     var problem by mutableStateOf<Problem?>(null)
+        private set
+
+    /** HomeTint's icons still in place with the switch off: the last run couldn't put the former ones back ([problem]: why). */
+    var leftOver by mutableStateOf(false)
         private set
 
     /** Whether this phone runs HyperOS / MIUI (its theme folder is checked as root when writing). */
@@ -192,8 +211,13 @@ object HyperOsIcons {
 
     // ---- the run ------------------------------------------------------------------------------------------------------
 
-    /** [asDrawn]: the launcher's "default icon" setting is 1, as HomeTint set it (see [INSTALL]). */
-    private class State(val dir: Boolean, val current: String?, val mine: String?, val asDrawn: Boolean)
+    /**
+     * [asDrawn]: the launcher's "default icon" setting is 1, as HomeTint set it (see [INSTALL]); [due]: the apps haven't
+     * been told of the icons in place yet; [autostart]: what [ALLOW_AUTOSTART] found, when it ran.
+     */
+    private class State(
+        val dir: Boolean, val current: String?, val mine: String?, val asDrawn: Boolean, val due: Boolean, val autostart: String?,
+    )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -203,34 +227,45 @@ object HyperOsIcons {
         val prefs = prefs(ctx)
         if (!c.systemIcons) {
             prefs.edit { remove("yielded") }
-            if (!prefs.getBoolean("written", false)) {
-                problem = null
-                return
+            if (!prefs.getBoolean("written", false) && leftBehind(ctx)) prefs.edit { putBoolean("written", true) }
+            val written = prefs.getBoolean("written", false)
+            val autostart = autostartBack(prefs.getString("autostart", null))
+            if (written || autostart.isNotEmpty()) {
+                val r = Root.run(autostart + script(RESTORE, ctx), timeoutMs = 60_000)
+                if (r.output == null) {
+                    problem = if (r.denied) Problem.NO_ROOT else Problem.FAILED
+                    leftOver = written
+                    return
+                }
             }
-            val r = Root.run(script(RESTORE, ctx), timeoutMs = 60_000)
-            if (r.output == null) {
-                problem = if (r.denied) Problem.NO_ROOT else Problem.FAILED
-                return
-            }
-            prefs.edit { remove("written"); remove("inputs") }
+            prefs.edit { remove("written"); remove("inputs"); remove("autostart") }
             problem = null
+            leftOver = false
             return
         }
+        leftOver = false
         if (prefs.getBoolean("yielded", false)) {
             problem = Problem.THEME
             return
         }
-        val state = state() ?: return
+        // (Autostart is allowed once each time the switch is turned on: turned off again by hand, it stays off.)
+        val state = state(allowAutostart = !prefs.contains("autostart")) ?: return
         if (!state.dir) {
             problem = Problem.FAILED
             return
         }
+        state.autostart?.let { prefs.edit { putString("autostart", it) } }
         // Another theme's icons in place of HomeTint's, or the theme reset (which empties the folder, HomeTint's record
         // too): HomeTint stops (and forgets what it kept). The launcher's setting is the theme app's again; where the
-        // icons were only taken away it is put back.
+        // icons were only taken away, what was there before is put back.
         if (state.current != state.mine && state.mine != null || state.mine == null && prefs.getBoolean("written", false)) {
-            Root.run(if (state.current == null) script(FORGET, ctx) else "rm -rf '$STATE'")
-            prefs.edit { putBoolean("yielded", true); remove("written"); remove("inputs") }
+            val r = Root.run(autostartBack(prefs.getString("autostart", null)) + script(FORGET, ctx), timeoutMs = 60_000)
+            // (Not done: the record stays, and with it the icons that were there before, for the next run.)
+            if (r.output == null) {
+                problem = if (r.denied) Problem.NO_ROOT else Problem.FAILED
+                return
+            }
+            prefs.edit { putBoolean("yielded", true); remove("written"); remove("inputs"); remove("autostart") }
             problem = Problem.THEME
             return
         }
@@ -243,6 +278,8 @@ object HyperOsIcons {
         if (state.mine != null && last == prefs.getString("inputs", null)) {
             // (The theme app sets it to 0 with every other part it applies, such as a font: its own record has no icons.)
             if (!state.asDrawn) Root.run("settings put global is_default_icon 1")
+            // (The run that waited to tell the apps ended before it could, with a restart of the phone.)
+            if (state.due) Root.run(script(REFRESH, ctx), timeoutMs = 60_000)
             problem = null
             return
         }
@@ -280,7 +317,7 @@ object HyperOsIcons {
                         putBoolean("mode_icons", modeIcons)
                         putString("inputs", inputs.hash(dayIcons, modeIcons))
                     }
-                    if (out.lineSequence().none { it == ThemeRefresh.DONE }) Log.w(TAG, "hyperos icons: refresh: $out")
+                    if (out.lineSequence().none { it == ThemeRefresh.DONE || it == "same" || it == "later" }) Log.w(TAG, "hyperos icons: refresh: $out")
                     problem = null
                 }
                 else -> problem = Problem.FAILED
@@ -290,33 +327,36 @@ object HyperOsIcons {
         }
     }
 
-    /** The icons' and HomeTint's record's checksums, or null (and [problem] set) when root can't answer. */
+    private var looked = false
+
+    /**
+     * Whether the icons in place are HomeTint's although it has no memory of having written them: its data was cleared, or
+     * it was installed anew. (Every app reads the theme's icons, so no root is asked for to find out. Looked at once in a
+     * process, and by the phone's first user alone: the theme is every user's, and the others' switch is their own.)
+     */
+    private fun leftBehind(ctx: Context): Boolean {
+        if (looked) return false
+        looked = true
+        if (ctx.getSystemService(UserManager::class.java)?.isSystemUser != true) return false
+        return runCatching { ZipFile(ICONS).use { it.getEntry(MARK) != null } }.getOrDefault(false)
+    }
+
+    /** The icons' and HomeTint's record's checksums, or null (and [problem] set) when root can't answer; with [allowAutostart], [ALLOW_AUTOSTART] too. */
     @WorkerThread
-    private fun state(): State? {
-        val r = Root.run(
-            $$"""
-            [ -d $$THEME ] || { echo "dir=0"; exit 0; }
-            echo "dir=1"
-            cur=-
-            [ -f $$ICONS ] && cur=$(sha256sum $$ICONS | cut -d' ' -f1) && echo "cur=$cur"
-            $$FINISH_RECORD
-            [ -f $$STATE/icons.sha256 ] && echo "mine=$(cat $$STATE/icons.sha256)"
-            echo "drawn=$(settings get global is_default_icon 2>/dev/null)"
-            true
-            """.trimIndent(),
-        )
+    private fun state(allowAutostart: Boolean): State? {
+        val r = Root.run(READ_STATE + (if (allowAutostart) ALLOW_AUTOSTART else "") + "true\n")
         val text = r.output ?: run {
             problem = if (r.denied) Problem.NO_ROOT else Problem.FAILED
             return null
         }
         fun value(key: String) = text.lineSequence().firstOrNull { it.startsWith("$key=") }?.substringAfter('=')?.trim()
         return State(value("dir") == "1", value("cur")?.takeIf(SHA::matches), value("mine")?.takeIf(SHA::matches),
-            value("drawn") == "1")
+            value("drawn") == "1", value("due") == "1", value("autostart"))
     }
 
     /**
-     * What the icons are made of, short of drawing them: the settings and what the libraries give, the apps (the
-     * system's change counter) and the system colours of both modes ([text]), the day, and the mode the phone is in.
+     * What the icons are made of, short of drawing them: the settings and what the libraries give, the apps ([appsText])
+     * and the system colours of both modes ([text]), the day, and the mode the phone is in.
      */
     internal class Inputs(private val text: String, private val day: Int, val dark: Boolean) {
         /** Their checksum: with the day for icons of the day, with the mode for icons that aren't the same in both. */
@@ -328,13 +368,26 @@ object HyperOsIcons {
 
     @WorkerThread
     private fun inputs(ctx: Context, c: Config): Inputs {
-        val changes = runCatching { ctx.packageManager.getChangedPackages(0)?.sequenceNumber }.getOrNull() ?: 0
+        val pm = ctx.packageManager
+        val entries = ctx.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle())
+            .map { it.componentName.packageName to it.componentName.className }
+        val apps = appsText(entries) { pkg ->
+            runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull()?.let { "${it.longVersionCode} ${it.lastUpdateTime}" }.orEmpty()
+        }
         val text = listOf(
-            HyperOsPack.of(ctx, c)?.state(), BuildConfig.VERSION_CODE, c.toJson(), Store.libraryMap(c, null), Store.colorMap(c, null), changes,
+            HyperOsPack.of(ctx, c)?.state(), BuildConfig.VERSION_CODE, c.toJson(), Store.libraryMap(c, null), Store.colorMap(c, null), apps,
             Previews.colors(ctx, false), Previews.colors(ctx, true),
         ).joinToString("|")
         return Inputs(text, Resolver.day(), Previews.dark(ctx))
     }
+
+    /**
+     * The apps as far as their icons depend on them: the launcher's [entries] ((package, class)) and each app's [version].
+     * (Not the system's change counter, getChangedPackages: it moves whenever any app switches a part of its own on or
+     * off, and starts again at each start of the phone.)
+     */
+    internal fun appsText(entries: Collection<Pair<String, String>>, version: (String) -> String): String =
+        entries.groupBy({ it.first }, { it.second }).toSortedMap().entries.joinToString("\n") { (pkg, classes) -> "$pkg ${version(pkg)} ${classes.sorted()}" }
 
     /** The names of apps with a live icon in the theme's dynamicicons [file] (empty when there is none), and their forms. */
     private fun dynamicNames(file: File): Map<String, Set<HyperOsLive.Form>> {
@@ -736,6 +789,9 @@ object HyperOsIcons {
      *
      * The theme's icon settings are written with layered icons off, and with live ones on where HomeTint has its own
      * ([settings]); its other settings stay.
+     *
+     * The same icons give the same file, byte for byte, whenever and wherever it is made ([INSTALL] tells by it that
+     * nothing changed): HomeTint's entries by name, and one time for all.
      */
     internal fun merge(
         base: File?, icons: Icons, out: File, dynamic: Map<String, Set<HyperOsLive.Form>> = emptyMap(), layered: Boolean = true,
@@ -749,11 +805,14 @@ object HyperOsIcons {
             }
         }
         val live = icons.lives.isNotEmpty() || icons.darkLives.isNotEmpty()
+        // (In the phone's time zone, as a zip keeps the hour shown there.)
+        val made = GregorianCalendar(2026, Calendar.JANUARY, 1, 12, 0).timeInMillis
+        fun entry(name: String) = ZipEntry(name).apply { time = made }
         ZipOutputStream(out.outputStream().buffered()).use { z ->
             val written = HashSet<String>()
             fun put(name: String, bytes: ByteArray) {
                 if (!written.add(name)) return
-                z.putNextEntry(ZipEntry(name))
+                z.putNextEntry(entry(name))
                 z.write(bytes)
                 z.closeEntry()
             }
@@ -766,14 +825,14 @@ object HyperOsIcons {
                     if (name.startsWith("/") || name.contains('\\') || name.split('/').any { it == ".." } || name in written) continue
                     if (name == MARK || replaces(name, icons.replaced)) continue
                     if (e.isDirectory) {
-                        z.putNextEntry(ZipEntry(name))
+                        z.putNextEntry(entry(name))
                         z.closeEntry()
                         written += name
                         continue
                     }
                     total += e.size.coerceAtLeast(0)
                     if (total > MAX_BYTES) throw java.io.IOException("theme too large")
-                    z.putNextEntry(ZipEntry(name))
+                    z.putNextEntry(entry(name))
                     if (name == CONFIG) {
                         val text = zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) }
                             ?: throw java.io.IOException("transform_config.xml too large")
@@ -786,11 +845,11 @@ object HyperOsIcons {
                 }
             }
             put(CONFIG, settings("<IconTransform>\n</IconTransform>\n", live).toByteArray(Charsets.UTF_8))
-            for ((name, png) in icons.files) put("$FOLDER$name.png", png)
-            for ((name, png) in icons.darks) put("$NIGHT$FOLDER$name.png", png)
+            for ((name, png) in icons.files.toSortedMap()) put("$FOLDER$name.png", png)
+            for ((name, png) in icons.darks.toSortedMap()) put("$NIGHT$FOLDER$name.png", png)
             // Live icons: HomeTint's own, and its pictures in place of the theme's.
             fun lives(prefix: String, own: Map<String, HyperOsLive.Live>, pictures: (String) -> ByteArray?) {
-                val all = LinkedHashMap(own)
+                val all = java.util.TreeMap(own)
                 for (n in icons.replaced) if (n in forms && n !in all) pictures(n)?.let { all[n] = HyperOsLive.Live.Still(it) }
                 for ((n, l) in all) {
                     for (form in setOf(HyperOsLive.Form.LAYERED, HyperOsLive.Form.FANCY) + forms[n].orEmpty()) {
@@ -810,11 +869,12 @@ object HyperOsIcons {
      * it makes an adaptive icon of the layers, so an icon of another shape than the system's came out smaller, on a white
      * plate. It draws the older form as it is, and takes a theme's before the built-in layered one.
      */
-    private fun layered(ctx: Context): Boolean = runCatching {
+    private fun layered(ctx: Context): Boolean = homeApp(ctx)?.let { it.flags and ApplicationInfo.FLAG_HAS_CODE != 0 } ?: true
+
+    private fun homeApp(ctx: Context): ApplicationInfo? = runCatching {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val app = ctx.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.applicationInfo
-        app == null || app.flags and ApplicationInfo.FLAG_HAS_CODE != 0
-    }.getOrDefault(true)
+        ctx.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.applicationInfo
+    }.getOrNull()
 
     /** Picture [png] of a whole icon on a live icon's canvas, with [layer] as a layer's ([HyperOsLive.entries]). */
     private fun fitted(png: ByteArray, layer: Boolean): ByteArray {
@@ -874,15 +934,48 @@ object HyperOsIcons {
 
     /**
      * [body] after the shared part: paths and the refresh, where @APK@ is this app's code (for app_process, checked to
-     * be an installed app's base.apk). Only fixed text and checked paths go in.
+     * be an installed app's base.apk) and @HOME@ the home app. Only fixed text and checked paths and names go in.
      */
     private fun script(body: String, ctx: Context): String {
         val apk = ctx.applicationInfo.sourceDir.takeIf { PATH.matches(it) && it.startsWith("/data/app/") && it.endsWith("/base.apk") } ?: ""
-        return (PRELUDE + body).replace("@APK@", apk)
+        return script(body, apk, homeApp(ctx)?.packageName?.takeIf(PKG::matches) ?: "")
     }
+
+    internal fun script(body: String, apk: String, home: String) = (PRELUDE + body).replace("@APK@", apk).replace("@HOME@", home)
 
     /** An install stopped between putting the icons in place and recording them: the record finished ($cur known). */
     private const val FINISH_RECORD = $$"""p="$$STATE/icons.sha256.new"; [ -f "$p" ] && [ "$cur" = "$(cat "$p")" ] && mv -f "$p" "$$STATE/icons.sha256" || true"""
+
+    /** What is there, for [state]: "name=value" lines. */
+    internal val READ_STATE = $$"""
+        [ -d $$THEME ] || { echo "dir=0"; exit 0; }
+        echo "dir=1"
+        cur=-
+        [ -f $$ICONS ] && cur=$(sha256sum $$ICONS | cut -d' ' -f1) && echo "cur=$cur"
+        $$FINISH_RECORD
+        [ -f $$STATE/icons.sha256 ] && echo "mine=$(cat $$STATE/icons.sha256)"
+        [ -f $$STATE/refresh ] && echo "due=1"
+        echo "drawn=$(settings get global is_default_icon 2>/dev/null)"
+    """.trimIndent() + "\n"
+
+    /**
+     * Lets HomeTint start by itself on Chinese builds, where the Autostart permission is off for apps the user installs.
+     * Without it the system drops a closed app's jobs for good when their time comes (JobServiceContextImpl.checkIfCancelJob)
+     * and tells it of no restart, so dark mode, new colours and new apps would wait until HomeTint is opened. (Other
+     * builds ask for it in neither case.) Prints what it was, which [autostartBack] puts back with the switch off.
+     */
+    internal val ALLOW_AUTOSTART = $$"""
+        m=allow
+        case "$(getprop ro.product.mod_device)" in *_global*) ;; *)
+          case "$(cmd appops get $${BuildConfig.APPLICATION_ID} $$AUTO_START 2>/dev/null)" in *": ignore"*) m=ignore;; *": deny"*) m=deny;; esac;;
+        esac
+        [ $m = allow ] || cmd appops set $${BuildConfig.APPLICATION_ID} $$AUTO_START allow >/dev/null 2>&1 || m=allow
+        echo "autostart=$m"
+    """.trimIndent() + "\n"
+
+    /** The line that turns Autostart off again where it [was] ([ALLOW_AUTOSTART]); none where HomeTint changed nothing. */
+    internal fun autostartBack(was: String?): String =
+        if (was == "ignore" || was == "deny") "cmd appops set ${BuildConfig.APPLICATION_ID} $AUTO_START $was >/dev/null 2>&1 || true\n" else ""
 
     private val PRELUDE = $$"""
         set -e
@@ -910,12 +1003,63 @@ object HyperOsIcons {
             settings put global is_default_icon "$v" >/dev/null 2>&1 || true
           fi
         }
+        # What was there before HomeTint's icons, where they are in place still, or were only taken away (back=1 then). The
+        # system's check for rights takes the file alone; the theme app, which applied another theme without icons (or
+        # reset it), writes the launcher's setting as well, 0 for a theme without them. That theme stays as it is.
+        back=0
+        put_back() {
+          if [ "$mine" = - ]; then return 0; fi
+          if [ "$cur" = - ]; then
+            [ "$(settings get global is_default_icon 2>/dev/null)" = 1 ] || return 0
+          elif [ "$cur" != "$mine" ]; then
+            return 0
+          fi
+          if [ -f "$S/icons.orig" ]; then
+            attrs "$S/icons.orig" 644
+            mv -f "$S/icons.orig" "$I" || exit 1
+          elif [ -f "$S/icons.none" ]; then
+            rm -f "$I"
+          fi
+          default_icon
+          back=1
+        }
         refresh() {
+          rm -f "$S/refresh"
           apk='@APK@'
           if [ -n "$apk" ] && [ -f "$apk" ]; then
             CLASSPATH="$apk" app_process /system/bin moe.shiomi.hometint.app.ThemeRefresh 2>&1 | tail -n 3 || true
           fi
           am broadcast --user 0 -a miui.intent.action.ACTION_THEME_CHANGED >/dev/null 2>&1 || true
+        }
+        quiet() { # no app in front that would be built anew: the screen off, the home screen or HomeTint there
+          if [ "$(dumpsys deviceidle get screen 2>/dev/null)" = false ]; then return 0; fi
+          front=$(dumpsys activity top-resumed 2>/dev/null | sed -n 's/^packageName=\([^ ]*\).*/\1/p' | head -n 1)
+          case "$front" in ''|'@HOME@'|'$${BuildConfig.APPLICATION_ID}') return 0;; esac
+          return 1
+        }
+        # With an app in front the apps are told once it no longer is, by a process of its own: HomeTint's may end any time,
+        # and a job may only run for some minutes a day. "$S/refresh" says that they are still to be told, for the next
+        # run where that process ended too (a restart), the rounds waited and who waits: a later run takes over.
+        refresh_soon() {
+          if quiet; then refresh; return 0; fi
+          me=$$
+          n=0
+          read -r n who < "$S/refresh" || n=0
+          echo "$n $me" > "$S/refresh"
+          (
+            while [ "$n" -lt $$ROUNDS ]; do
+              sleep 15
+              read -r n who < "$S/refresh" || exit 0
+              [ "$who" = "$me" ] || exit 0
+              n=$((n + 1))
+              echo "$n $me" > "$S/refresh"
+              if quiet; then break; fi
+            done
+            # (HomeTint updated or removed meanwhile: its next run tells them.)
+            [ -f '@APK@' ] || exit 0
+            refresh
+          ) </dev/null >/dev/null 2>&1 &
+          echo later
         }
 
     """.trimIndent() + "\n"
@@ -947,7 +1091,7 @@ object HyperOsIcons {
      * there and the launcher's "default icon" setting the first time (the theme manager sets it to 1 for a theme's
      * icons; the launcher then leaves their shape as drawn).
      */
-    private val INSTALL = $$"""
+    internal val INSTALL = $$"""
         [ "$cur" = '@EXPECT@' ] || { echo changed; exit 0; }
         # (.runtime is the theme app's own folder, made for its owner alone: that stays. The system's check runs as
         # another user, one of the folder's group, and reads the record there, see ThemeGuard: both folders let the group
@@ -961,6 +1105,14 @@ object HyperOsIcons {
         if [ ! -d "$V" ]; then mkdir "$V"; attrs "$V" 755; fi
         [ -d "$S" ] || mkdir "$S"
         attrs "$S" 755
+        # (The very icons that are in place, as after an app's update that left its icon as it was: no app is told.)
+        if [ "$mine" != - ] && [ "$cur" = "$mine" ] && [ "$(sha256sum '@NEW@' | cut -d' ' -f1)" = "$mine" ]; then
+          settings put global is_default_icon 1 >/dev/null 2>&1 || true
+          echo installed
+          echo same
+          if [ -f "$S/refresh" ]; then refresh_soon; fi
+          exit 0
+        fi
         if [ "$mine" = - ]; then
           rm -f "$S/icons.orig" "$S/icons.none" "$S/default_icon"
           if [ -f "$I" ]; then cp -p "$I" "$S/icons.orig"; else : > "$S/icons.none"; fi
@@ -974,32 +1126,32 @@ object HyperOsIcons {
         attrs "$n" 644
         sha256sum "$n" | cut -d' ' -f1 > "$S/icons.sha256.new"
         chmod 644 "$S/icons.sha256.new"
+        [ -f "$S/refresh" ] || echo "0 -" > "$S/refresh"
         # (The icons first, then their record: a run stopped in between is finished by the next one, which finds the
         # pending record matching the icons in place; see PRELUDE and state().)
         mv -f "$n" "$I"
         mv -f "$S/icons.sha256.new" "$S/icons.sha256"
         settings put global is_default_icon 1 >/dev/null 2>&1 || true
         echo installed
-        refresh
+        refresh_soon
     """.trimIndent() + "\n"
 
-    /** The icons are gone and no theme's took their place: the launcher's setting as before, and nothing of HomeTint's left. */
-    private val FORGET = $$"""
-        if [ -f "$S/default_icon" ]; then default_icon; fi
+    /** Tells the apps of the icons in place, where that is still to do. */
+    internal val REFRESH = $$"""
+        if [ -f "$S/refresh" ]; then refresh_soon; fi
+    """.trimIndent() + "\n"
+
+    /** HomeTint's icons are no longer in place: what was there before is put back where no theme's took it, and nothing of HomeTint's left. */
+    internal val FORGET = $$"""
+        put_back
         rm -rf "$S"
+        if [ $back = 1 ]; then refresh; fi
     """.trimIndent() + "\n"
 
     /** Puts back what was there before HomeTint's icons, unless another theme's are in place by now. */
-    private val RESTORE = $$"""
+    internal val RESTORE = $$"""
         if [ "$mine" = - ]; then echo nothing; exit 0; fi
-        if [ "$cur" = "$mine" ]; then
-          if [ -f "$S/icons.orig" ]; then
-            mv -f "$S/icons.orig" "$I"
-          elif [ -f "$S/icons.none" ]; then
-            rm -f "$I"
-          fi
-          default_icon
-        fi
+        put_back
         rm -rf "$S"
         echo restored
         refresh
