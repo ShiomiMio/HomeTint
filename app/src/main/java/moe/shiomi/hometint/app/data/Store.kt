@@ -665,12 +665,10 @@ object Store {
 
     /**
      * target -> "file:shape" for colour icons from the applied libraries (first library wins), ":dark" added for one
-     * with a picture for dark mode (PackExtras.darks, of any library: an icon picked by hand has its library's too);
-     * [installed] limits it to those apps.
+     * with a picture for dark mode (PackExtras.darks, [besideIcons]); [installed] limits it to those apps.
      */
     fun colorMap(c: Config, installed: Set<String>?): LinkedHashMap<String, String> {
-        val darks = HashMap<String, String>()
-        for (lib in c.libraries) packExtras(lib.id)?.darks?.forEach { (icon, dark) -> darks.putIfAbsent(icon, dark) }
+        val darks = besideIcons(c) { it.darks }
         val out = colorFiles(c, installed)
         if (darks.isNotEmpty()) for (e in out.entries) {
             val file = e.value.substringBefore(':')
@@ -680,12 +678,27 @@ object Store {
     }
 
     /**
+     * What libraries keep beside their colour icons ([of] them: pictures for dark mode, layers), by icon file: the applied
+     * libraries', the first one's where several have it. One that is switched off counts only for icons set by hand that no
+     * applied library has: those come from it. (Libraries by one author often share their pictures.)
+     */
+    private fun <V> besideIcons(c: Config, of: (PackExtras) -> Map<String, V>): Map<String, V> {
+        val out = HashMap<String, V>()
+        val (on, off) = c.libraries.partition { it.enabled }
+        for (lib in on) packExtras(lib.id)?.let(of)?.forEach { (icon, v) -> out.putIfAbsent(icon, v) }
+        val picked = c.colorRules.values.mapNotNullTo(HashSet()) { it.file }
+        if (picked.isEmpty()) return out
+        for (lib in on) for (icon in libraryIcons(lib.id)) if (icon.color) picked -= icon.file
+        for (lib in off) packExtras(lib.id)?.let(of)?.forEach { (icon, v) -> if (icon in picked) out.putIfAbsent(icon, v) }
+        return out
+    }
+
+    /**
      * [colors] (colorMap) as the launcher reads it ([Keys.COLORS]): with both layers of each icon cut to the system's
      * shape that has them, for launchers that move them apart (Launcher3, dragging an icon and opening an app).
      */
     internal fun layeredColors(c: Config, colors: Map<String, String>): Map<String, String> {
-        val layers = HashMap<String, PackExtras.Layers>()
-        for (lib in c.libraries) packExtras(lib.id)?.layers?.forEach { (icon, l) -> layers.putIfAbsent(icon, l) }
+        val layers = besideIcons(c) { it.layers }
         if (layers.isEmpty()) return colors
         return colors.mapValues { (_, v) ->
             val parts = v.split(':')

@@ -61,4 +61,30 @@ class LayeredColorsTest {
         val c = Config(libraries = listOf(shaped, kept), fillShape = true)
         assertEquals("${color('d')}:keep:${color('g')}:${color('h')}:${color('i')}", layered(c)["com.d"])
     }
+
+    /** Another library by the same author holds the same icons, with pictures for dark mode and layers beside them. */
+    @Test
+    fun aLibrarySwitchedOffAddsNothingToTheOneInUse() {
+        val off = LibraryRef("Loff", "Dark too", false, 0, 0, color = 2, shape = ColorShape.SYSTEM)
+        Store.writeLibrary("Loff", listOf('b', 'j').map { LibIcon("$it", color(it), "com.$it", color = true) })
+        Store.writePackExtras("Loff", PackExtras(
+            layers = mapOf(color('b') to PackExtras.Layers(color('h'), color('i')), color('j') to PackExtras.Layers(color('h'), color('i'))),
+            darks = mapOf(color('b') to color('g'), color('j') to color('g')),
+        ))
+        try {
+            val c = Config(libraries = listOf(off, shaped))
+            assertEquals(layered(Config(libraries = listOf(shaped))), layered(c))
+            // An icon picked from it for one app comes with both; the same icon of the library in use stays that one's.
+            val picked = c.copy(colorRules = mapOf(
+                "com.x" to ColorRule(color('j'), ColorShape.SYSTEM, "library"), "com.y" to ColorRule(color('b'), ColorShape.SYSTEM, "library"),
+            ))
+            assertEquals("${color('j')}:system:${color('g')}:${color('h')}:${color('i')}", layered(picked)["com.x"])
+            assertEquals("${color('b')}:system", layered(picked)["com.y"])
+            assertEquals("${color('b')}:system", layered(picked)["com.b"])
+            // Applied, it gives what it has, as before.
+            assertEquals("${color('b')}:system:${color('g')}", Store.colorMap(c.copy(libraries = listOf(shaped, off.copy(enabled = true))), null)["com.b"])
+        } finally {
+            Store.dropLibrary("Loff")
+        }
+    }
 }
