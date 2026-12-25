@@ -212,7 +212,7 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     }
 
     // Library updates, as on the start page (outcomes of jobs started here are said here).
-    val notices = rememberLibraryNotices(snackbar, null, held)
+    val notices = rememberLibraryNotices(null, held)
     val listing = LocalPane.current == Embedding.Pane.LIST
     val task = LocalTaskId.current
     // Drag and drop: a zip dropped on the page is imported like a picked one.

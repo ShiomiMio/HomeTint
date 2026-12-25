@@ -14,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.launch
 import moe.shiomi.hometint.app.data.UiTasks
@@ -50,5 +51,16 @@ fun HeldMessages(key: String, host: SnackbarHostState, onAction: ((UiTasks.Messa
     val activity = LocalActivity.current
     DisposableEffect(key) {
         onDispose { if (activity?.isChangingConfigurations != true) UiTasks.messages.remove(key) }
+    }
+}
+
+/** Opens the screen job [id] ended in (UiTasks.opens): now, or when the page shows again; [failed] when nothing can. */
+@Composable
+fun OpenHeld(id: String, failed: (Throwable) -> Unit) {
+    val intent = UiTasks.opens[id] ?: return
+    val ctx = LocalContext.current
+    LaunchedEffect(intent) {
+        // (Taken by the first page that shows it: the start page may be open in two windows.)
+        if (UiTasks.opens.remove(id) != null) runCatching { ctx.startActivity(intent) }.onFailure(failed)
     }
 }
