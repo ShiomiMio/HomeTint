@@ -201,6 +201,39 @@ class BackupTest {
         assertFalse(File(Store.iconsDir, "$notPng.png").exists())
     }
 
+    /** Settings that can't be saved stop the restore after its libraries were written: those go back to theirs. */
+    @Test
+    fun aRestoreThatFailsAtTheSettingsPutsTheLibrariesBack() {
+        val here = listOf(LibIcon("here", mask, "com.x"))
+        here(Store.iconsDir, mask)
+        val cfg = Config(libraries = listOf(LibraryRef("L1", "One", true, 1, 0)))
+        Store.writeLibrary("L1", here)
+        Store.replaceAll(cfg)
+        val icons = Config.libIconsToJson(listOf(LibIcon("backup", mask, "com.y"))).toString().toByteArray()
+        val backup = zip("config.json" to cfg.copy(scale = 0.9f).toJson().toString().toByteArray(), "libraries/L1.json" to icons)
+        // (A folder with something in it can't be replaced by the previous copy.)
+        Durable.previous(File(ctx.filesDir, "config.json")).apply { delete() }.resolve("full").mkdirs()
+        assertThrows(java.io.IOException::class.java) { Backup.import(ByteArrayInputStream(backup), trusted = true) }
+        assertEquals(cfg, Store.config)
+        assertEquals(here, Store.libraryIcons("L1"))
+        assertEquals(here, Config.libIconsFromJson(JSONObject(File(Store.librariesDir, "L1.json").readText())))
+    }
+
+    /** With settings that couldn't be read, HomeTint's icons in the system's places stay on where they are there. */
+    @Test
+    fun aRestoreOverUnreadableSettingsKeepsTheSystemIcons() {
+        val backup = zip("config.json" to Config().toJson().toString().toByteArray())
+        for (written in listOf(true, false)) {
+            File(ctx.filesDir, "config.json").writeText("{")
+            Durable.previous(File(ctx.filesDir, "config.json")).delete()
+            ctx.getSharedPreferences("system_icons", 0).edit().putBoolean("written", written).commit()
+            Store.init(ctx)
+            assertTrue(Store.configUnreadable)
+            Backup.import(ByteArrayInputStream(backup), trusted = true)
+            assertEquals(written, Store.config.systemIcons)
+        }
+    }
+
     /** A picture that can't be saved (here: the icons folder is a file) stops the restore: nothing is replaced. */
     @Test
     fun aRestoreThatCannotSaveChangesNothing() {

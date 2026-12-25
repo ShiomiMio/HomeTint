@@ -89,6 +89,8 @@ object SystemIcons {
      * the feature is off and nothing of HomeTint's is there.
      */
     fun request(ctx: Context, c: Config) {
+        // (Settings or libraries that can't be read name no icons: the files there stay until they can be again.)
+        if (Store.configUnreadable || c.systemIcons && Store.cannotRead()) return
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!c.systemIcons && !prefs.getBoolean("written", false)) {
             problem = null
@@ -112,6 +114,9 @@ object SystemIcons {
             if (sync(ctx, s)) lastDone = s
         }
     }
+
+    /** Whether files of HomeTint's are in the system's icon folders. */
+    internal fun written(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("written", false)
 
     /**
      * From the background job: the files compared with what is there about once a day, as ColorOS may have downloaded

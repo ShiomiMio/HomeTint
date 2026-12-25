@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.annotation.WorkerThread
@@ -37,6 +38,7 @@ object AutoBackup {
     /** The new backup while it is written. */
     internal const val NEW = "hometint-backup.new.zip"
     private const val DELAY_MS = 5_000L
+    private const val MAX_DELAY_MS = 120_000L
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -61,6 +63,8 @@ object AutoBackup {
         failed = prefs(c).getBoolean("failed", false)
         folderName = prefs(c).getString("name", null)
         Store.observe { schedule() }
+        // (A change whose backup didn't get written: the process ended first, or the folder couldn't be written then.)
+        if (failed || prefs(c).getBoolean("due", false)) schedule()
     }
 
     /** Backs up into folder [tree] (from the folder picker) from now on, starting now. */
@@ -90,15 +94,36 @@ object AutoBackup {
     private fun schedule() {
         val c = app ?: return
         if (folder(c) == null) return
+        synchronized(this) {
+            changes++
+            if (!prefs(c).getBoolean("due", false)) prefs(c).edit { putBoolean("due", true) }
+        }
         main.removeCallbacks(task)
-        main.postDelayed(task, DELAY_MS)
+        main.postDelayed(task, delayAfter(took))
     }
+
+    /** Counts what [schedule] was told of, so a backup knows whether there was more meanwhile ("due" is kept until there wasn't). */
+    private var changes = 0
+
+    /** How long the last backup took to write (ms). */
+    @Volatile private var took = 0L
+
+    /**
+     * How long after a change its backup starts, the last one having taken [took]: the whole of large libraries is
+     * written each time (it may be minutes), so changes made one after the other are waited for that long, to go in one.
+     */
+    internal fun delayAfter(took: Long): Long = took.coerceIn(DELAY_MS, MAX_DELAY_MS)
 
     @WorkerThread
     private fun write(ctx: Context) {
         val tree = folder(ctx) ?: return
         // (Every library read first, so one that can't be read is known before anything is written.)
-        Store.config.libraries.forEach { Store.libraryIcons(it.id) }
+        val change = synchronized(this) { changes }
+        val start = SystemClock.elapsedRealtime()
+        Store.config.libraries.forEach {
+            Store.libraryIcons(it.id)
+            Store.packExtras(it.id)
+        }
         if (Store.damaged) {
             Log.w(TAG, "auto backup skipped: the configuration or a library can't be read")
             return
@@ -106,6 +131,8 @@ object AutoBackup {
         val ok = runCatching { replace(DocumentFolder(ctx, tree)) { Backup.export(it) } }
             .onFailure { Log.w(TAG, "auto backup failed", it) }.isSuccess
         if (ok) Log.i(TAG, "auto backup written")
+        took = SystemClock.elapsedRealtime() - start
+        synchronized(this) { if (ok && changes == change) prefs(ctx).edit { remove("due") } }
         prefs(ctx).edit { putBoolean("failed", !ok) }
         main.post { failed = !ok }
     }
