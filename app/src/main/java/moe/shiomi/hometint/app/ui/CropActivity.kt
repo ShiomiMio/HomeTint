@@ -8,10 +8,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.annotation.WorkerThread
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -87,6 +90,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -98,32 +102,48 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.data.Durable
 import moe.shiomi.hometint.app.data.PictureIcon
 import moe.shiomi.hometint.app.data.PictureImport
+import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.core.GenMode
+import moe.shiomi.hometint.format.bestEffort
 
 /**
  * Crops a picture to the square an icon is made from. The picture is shown whole with the square on it: drag the
  * square to move it, its corners or sides to size it; pinch (or the mouse wheel) zooms the view for small squares.
  * At first the square holds the whole picture. Below: whether the icon keeps the square's subject alone (its
  * background removed) or all of it filling the icon, and the icon it makes, as it will look. The picture stays in this process ([Crops]);
- * the result comes back the same way.
+ * the result comes back the same way. Left for another app, the page keeps the picture in the cache too: the system may
+ * end the process meanwhile.
  */
 class CropActivity : ComposeActivity() {
     @Composable
     override fun Content() {
         val token = intent.getStringExtra(EXTRA_PICTURE)
-        val picture = remember(token) { token?.let(Crops::get) }
+        val ctx = LocalContext.current.applicationContext
+        var read by remember(token) { mutableStateOf(token?.let(Crops::get)) }
+        val picture = read
         if (picture == null) {
-            // (The process was restarted since the picture was read: there's nothing to crop any more.)
-            LaunchedEffect(Unit) { finish() }
+            // The process was restarted since the picture was read: from the cache.
+            LaunchedEffect(token) {
+                val kept = token?.let { withContext(Dispatchers.IO) { Crops.kept(ctx, it) } }
+                if (token == null || kept == null) {
+                    // (The cache was emptied, or there was no room to keep it: the page can't go on, and says why.)
+                    Toast.makeText(ctx, R.string.image_unusable, Toast.LENGTH_LONG).show()
+                    finish()
+                    return@LaunchedEffect
+                }
+                Crops.put(kept, token)
+                read = kept
+            }
             return
         }
         val kind = PictureIcon.Kind.entries.getOrElse(intent.getIntExtra(EXTRA_KIND, 0)) { PictureIcon.Kind.GENERATE }
         val mode = GenMode.entries.getOrElse(intent.getIntExtra(EXTRA_MODE, 0)) { GenMode.AUTO }
         val scale = intent.getFloatExtra(EXTRA_SCALE, 1f)
         val shaped = intent.getBooleanExtra(EXTRA_SHAPED, false)
-        val ctx = LocalContext.current.applicationContext
         val label = stringResource(if (kind == PictureIcon.Kind.COLOR) R.string.preview_drawer else R.string.preview_home)
         CropScreen(
             picture,
@@ -143,9 +163,16 @@ class CropActivity : ComposeActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        val token = intent.getStringExtra(EXTRA_PICTURE) ?: return
+        val app = applicationContext
+        if (!isFinishing && !isChangingConfigurations) UiTasks.scope.launch(Dispatchers.IO) { Crops.keep(app, token) }
+    }
+
     override fun onDestroy() {
         // (Leaving for good, however: the picture isn't needed any more. A rotation keeps it.)
-        if (isFinishing) intent.getStringExtra(EXTRA_PICTURE)?.let(Crops::remove)
+        if (isFinishing) intent.getStringExtra(EXTRA_PICTURE)?.let { Crops.remove(applicationContext, it) }
         super.onDestroy()
     }
 
@@ -193,16 +220,41 @@ class CropActivity : ComposeActivity() {
     }
 }
 
-/** Pictures on their way to and from the crop page, in memory (they are only ever passed within this process). */
+/**
+ * Pictures on their way to and from the crop page, in memory (they are only ever passed within this process), and in the
+ * cache those of crop pages left for another app ([keep]).
+ */
 object Crops {
     private val pictures = ConcurrentHashMap<String, Bitmap>()
 
-    fun put(b: Bitmap): String = UUID.randomUUID().toString().also { pictures[it] = b }
+    fun put(b: Bitmap, token: String = UUID.randomUUID().toString()): String = token.also { pictures[it] = b }
     fun get(token: String): Bitmap? = pictures[token]
     fun take(token: String): Bitmap? = pictures.remove(token)
-    fun remove(token: String) {
+    fun remove(ctx: Context, token: String) {
         pictures.remove(token)
+        file(ctx, token).delete()
     }
+
+    private fun dir(ctx: Context) = File(ctx.cacheDir, "crops")
+    private fun file(ctx: Context, token: String) = File(dir(ctx), "$token.png")
+
+    /** [token]'s picture in the cache too, whole or not at all (a full disk: only in memory, as before). */
+    @WorkerThread
+    fun keep(ctx: Context, token: String) {
+        val b = pictures[token] ?: return
+        val f = file(ctx, token)
+        if (f.isFile) return
+        // (Those of pages swiped away while the process was gone: nothing else deletes them.)
+        val now = System.currentTimeMillis()
+        dir(ctx).listFiles()?.forEach { if (!pictures.containsKey(it.name.removeSuffix(".png")) && now - it.lastModified() > KEPT_MS) it.delete() }
+        bestEffort { Durable.write(f, Store.png(b)) }
+        // (The page was closed meanwhile.)
+        if (!pictures.containsKey(token)) f.delete()
+    }
+
+    /** [token]'s picture as [keep] left it, or null. */
+    @WorkerThread
+    fun kept(ctx: Context, token: String): Bitmap? = runCatching { BitmapFactory.decodeFile(file(ctx, token).path) }.getOrNull()
 
     /**
      * The square of [picture] around ([cx], [cy]) with sides [side] px, drawn at most [max] px (transparent where it
@@ -222,6 +274,9 @@ object Crops {
 
     /** The largest crop kept (the icons made from it are smaller). */
     private const val MAX_OUT = 1024
+
+    /** How long a picture no page here holds stays in the cache. */
+    private const val KEPT_MS = 24 * 3_600_000L
 }
 
 /** What a touch on the crop page holds: the square (to move), one of its corners or sides, or the view. */
@@ -422,7 +477,11 @@ internal fun CropScreen(
                         // The picture on its own rounded surface, the square's outside dimmed on it.
                         .clip(MaterialTheme.shapes.extraLarge)
                         .background(colors.surfaceContainerHighest)
-                        .onSizeChanged { area = it }
+                        // (In another size, as after a rotation, a zoomed view would otherwise sit beside the page.)
+                        .onSizeChanged {
+                            area = it
+                            clampPan()
+                        }
                         // (The square's sides can sit in the back gesture's edges.)
                         .systemGestureExclusion()
                         .semantics { contentDescription = title }
