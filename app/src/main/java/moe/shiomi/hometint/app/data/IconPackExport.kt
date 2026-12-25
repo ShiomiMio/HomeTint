@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
@@ -367,11 +366,16 @@ object IconPackExport {
          */
         val interrupted: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-        /** New packs whose install an earlier run of HomeTint left unfinished: pending, and nothing here works on them. */
+        /**
+         * New packs whose install an earlier run of HomeTint left unfinished: pending, and nothing here works on them. One
+         * that was installed after all (HomeTint was gone when the system answered) only gets its record.
+         */
         @WorkerThread
         fun orphans(ctx: Context): List<Record> {
             val made = records(ctx).map { it.pkg }.toSet()
-            return pending(ctx).filter { it.pkg !in made }
+            return pending(ctx).filter { it.pkg !in made }.filterNot { p ->
+                installed(ctx, p.pkg)?.let { it.ours && it.versionCode == p.versionCode } == true && commitPending(ctx, p.pkg)
+            }
         }
 
         /**
@@ -471,9 +475,10 @@ object IconPackExport {
         var saved by mutableStateOf<Boolean?>(null)
 
         /**
-         * Makes pack [r] into document [uri] (just made by the system's file picker) without installing it, as its next
+         * Makes pack [r] into document [uri] (picked in the system's file picker) without installing it, as its next
          * version: above every version made here, installed, being installed or saved. Waits while another pack is being
-         * made. When it can't be made the row says so (as for [export]); the document goes again when the pack isn't in it.
+         * made. When it can't be made the row says so (as for [export]); a document just made goes again when the pack
+         * isn't in it, an existing file chosen to be written over stays.
          */
         fun save(ctx: Context, r: Record, uri: Uri) {
             val app = ctx.applicationContext
@@ -488,7 +493,7 @@ object IconPackExport {
                     val floor = (known + r.versionCode + (installed(app, r.pkg)?.versionCode ?: 0)).max()
                     build(app, r.copy(versionCode = floor + 1)) { n, all -> step(n, all) }
                 } catch (_: CancellationException) {
-                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    Convert.deleteIfEmpty(app, uri)
                     main.post {
                         running = null
                         states.remove(r.pkg)
@@ -496,7 +501,7 @@ object IconPackExport {
                     return@Thread
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
-                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    Convert.deleteIfEmpty(app, uri)
                     main.post {
                         running = null
                         states[r.pkg] = State.Failed(e.message ?: e.toString(), false)
@@ -505,12 +510,12 @@ object IconPackExport {
                 }
                 val (file, record) = made
                 val ok = try {
-                    app.contentResolver.openOutputStream(uri, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("no stream")
+                    // (Written to in part, the document is gone when this fails.)
+                    Exports.document(app, uri, file.length()) { out -> file.inputStream().use { it.copyTo(out) } }
                     noteSaved(app, r.pkg, record.versionCode)
                     true
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: save failed", e)
-                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
                     false
                 } finally {
                     file.parentFile?.deleteRecursively()
@@ -736,10 +741,10 @@ object IconPackExport {
             l.isBlank() || Regex("(^|[^A-Z])(NC|ND)([^A-Z]|$)").containsMatchIn(l)
         }.map { it.name }
 
-    /** Packs from HomeTint installed here that it has no record of (made before its data was cleared, or elsewhere). */
+    /** Packs from HomeTint installed here that it has no record of, nor a pending one (made before its data was cleared, or elsewhere). */
     @WorkerThread
     fun unmanaged(ctx: Context): List<String> {
-        val known = records(ctx).mapTo(HashSet()) { it.pkg }
+        val known = (records(ctx) + pending(ctx)).mapTo(HashSet()) { it.pkg }
         // (Whatever their names: a HomeTint pack is one with the template's page or dialog.)
         return ctx.packageManager.queryIntentActivities(Intent("org.adw.launcher.THEMES"), 0)
             .filter { it.activityInfo.name == ACTIVITY || it.activityInfo.name == DIALOG_ACTIVITY }

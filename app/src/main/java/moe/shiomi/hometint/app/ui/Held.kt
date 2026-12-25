@@ -41,7 +41,7 @@ fun HeldMessages(key: String, host: SnackbarHostState, onAction: ((UiTasks.Messa
         val r = host.showSnackbar(m.text(resources), actionLabel = label, withDismissAction = m.dismissible || (stale && m.action != null),
             duration = if (m.long) SnackbarDuration.Long else SnackbarDuration.Short)
         // (Cancelled while shown, the activity being made anew, it stays for the next one.)
-        if (UiTasks.messages[key] === m) UiTasks.messages.remove(key)
+        UiTasks.said(key, m)
         if (r == SnackbarResult.ActionPerformed && label != null) {
             m.act?.let { act -> UiTasks.scope.launch { act() } }
             handler?.invoke(m)
@@ -49,6 +49,6 @@ fun HeldMessages(key: String, host: SnackbarHostState, onAction: ((UiTasks.Messa
     }
     val activity = LocalActivity.current
     DisposableEffect(key) {
-        onDispose { if (activity?.isChangingConfigurations != true) UiTasks.messages.remove(key) }
+        onDispose { if (activity?.isChangingConfigurations != true) UiTasks.forget(key) }
     }
 }

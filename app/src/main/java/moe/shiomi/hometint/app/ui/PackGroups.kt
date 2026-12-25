@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Launchers
+import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Exports
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.IconPackExport
@@ -74,7 +75,6 @@ import moe.shiomi.hometint.app.data.PendingKeyExport
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.said
-import moe.shiomi.hometint.format.bestEffort
 
 /**
  * One row: a pack this phone made (with its record), or one installed without a record here. [libraryGone]: a pack of
@@ -111,18 +111,20 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                     stamps.getOrPut(Triple(r.style, r.library, r.shape)) { IconPackExport.stamp(ctx, r.style, r.library, r.shape) } != r.stamp,
                     r.library != null && Store.config.libraries.none { it.id == r.library })
             } +
-                // A new pack still being installed.
-                IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }.map { PackRow(it.pkg, it, null, false) }.let { pending ->
+                // A new pack still being installed (or installed, its record not there yet).
+                IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }
+                    .map { PackRow(it.pkg, it, IconPackExport.installed(ctx, it.pkg), false) }.let { pending ->
                     // (And one still being made, before it is pending.)
                     pending + drafts.filter { d -> records.none { it.pkg == d.pkg } && pending.none { it.pkg == d.pkg } }.map { PackRow(it.pkg, it, null, false) }
                 } +
                 IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it), false) }
-        }
+        }.distinctBy { it.pkg }
     }
     val packsHeader = stringResource(R.string.icon_packs)
     val keyHeader = stringResource(R.string.pack_key)
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val app = ctx.applicationContext
     // Sharing or saving a pack's APK: first a word about applied libraries whose licence may not allow passing it on (the
     // author decides). Third: true when it is to be saved.
     var licenceWarning by remember { mutableStateOf<Triple<String, List<String>, Boolean>?>(null) }
@@ -156,6 +158,11 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         val risky = withContext(Dispatchers.IO) { IconPackExport.licenceWarnings(record) }
         if (risky.isEmpty()) shareNow(pkg) else licenceWarning = Triple(pkg, risky, false)
     }
+    // The record of the pack a file was picked for, read again: a page made anew while the file picker was open (the phone
+    // turned, dark mode switched) is given the file before it has its rows.
+    suspend fun pickedFor(pkg: String?): Record? = IconPackExport.Task.drafts[pkg] ?: withContext(Dispatchers.IO) {
+        (IconPackExport.records(app) + IconPackExport.pending(app)).firstOrNull { it.pkg == pkg }
+    }
     // A pack's APK saved where the user picks, without installing it: made from the icons as they are now, as its next
     // version (IconPackExport.Task.save), so the pack HomeTint makes after it can update it.
     var apkOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -163,8 +170,12 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         val pkg = apkOf
         apkOf = null
         if (uri == null) return@rememberLauncherForActivityResult
-        val r = rows?.firstOrNull { it.pkg == pkg }?.record
-        if (r == null) IconPackProject.discard(ctx, uri) else IconPackExport.Task.save(ctx, r, uri)
+        UiTasks.scope.launch {
+            val r = pickedFor(pkg)
+            if (r != null) return@launch IconPackExport.Task.save(app, r, uri)
+            withContext(Dispatchers.IO) { Convert.deleteIfEmpty(app, uri) }
+            failed("save", R.string.export_failed, null)
+        }
     }
     fun saveNow(pkg: String) {
         val row = rows?.firstOrNull { it.pkg == pkg } ?: return
@@ -187,10 +198,15 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         val pkg = projectOf
         projectOf = null
         if (uri == null) return@rememberLauncherForActivityResult
-        val row = rows?.firstOrNull { it.pkg == pkg }
-        val r = row?.record
-        if (r == null) IconPackProject.discard(ctx, uri)
-        else IconPackProject.start(ctx, r.copy(versionCode = maxOf(r.versionCode, row.installed?.versionCode ?: 0)), uri)
+        UiTasks.scope.launch {
+            val r = pickedFor(pkg)
+            if (r != null) {
+                val installed = withContext(Dispatchers.IO) { IconPackExport.installed(app, r.pkg) }
+                return@launch IconPackProject.start(app, r.copy(versionCode = maxOf(r.versionCode, installed?.versionCode ?: 0)), uri)
+            }
+            withContext(Dispatchers.IO) { Convert.deleteIfEmpty(app, uri) }
+            failed("project", R.string.export_failed, null)
+        }
     }
     fun exportProject(r: Record) {
         projectOf = r.pkg
@@ -203,7 +219,6 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
     var keyDialog by rememberSaveable { mutableStateOf<String?>(null) }
     // (The file picked to import, kept while its password is asked: also across a rotation.)
     var importUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
-    val app = ctx.applicationContext
     fun say(text: Int, before: ByteArray?, undo: Boolean) = UiTasks.say(held, UiTasks.Message(
         text = { it.getString(text) },
         action = if (undo) R.string.undo else null,
@@ -230,7 +245,8 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         }
     }
     // Exporting the key: the password waits outside the page while the picker is open (PendingKeyExport). A file
-    // made without it (the app was closed meanwhile) is deleted again: an empty file must not pass for a backup.
+    // made without it (the app was closed meanwhile) is deleted again: an empty file must not pass for a backup. (An
+    // earlier backup chosen to be written over stays then.)
     val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-pkcs12")) { uri ->
         val password = PendingKeyExport.take()
         if (uri == null) {
@@ -240,13 +256,11 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         UiTasks.scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 val written = try {
-                    password != null && runCatching {
-                        app.contentResolver.openOutputStream(uri)?.use { PackKeys.export(app, it, password) } ?: error("no stream")
-                    }.isSuccess
+                    password != null && runCatching { Exports.document(app, uri, 0) { PackKeys.export(app, it, password) } }.isSuccess
                 } finally {
                     password?.fill('\u0000')
                 }
-                if (!written) bestEffort { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                if (!written) Convert.deleteIfEmpty(app, uri)
                 written
             }
             if (ok) say(R.string.pack_key_exported, null, false) else failed("key", R.string.export_failed, null)
@@ -564,12 +578,12 @@ private fun KeyNameDialog(onDismiss: () -> Unit, onDone: (String) -> Unit) {
     )
 }
 
-/** A key file's password (twice when it is being set), at least PackKeys.PASSWORD_MIN characters. */
+/** A key file's password: twice and at least PackKeys.PASSWORD_MIN characters when it is being set, else whatever the file has. */
 @Composable
 private fun PasswordDialog(title: String, twice: Boolean, onDismiss: () -> Unit, onDone: (CharArray) -> Unit) {
     val first = rememberTextFieldState()
     val second = rememberTextFieldState()
-    val ok = first.text.length >= PackKeys.PASSWORD_MIN && (!twice || second.text.toString() == first.text.toString())
+    val ok = if (twice) first.text.length >= PackKeys.PASSWORD_MIN && second.text.toString() == first.text.toString() else first.text.isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

@@ -606,7 +606,7 @@ private fun TroubleScreen(nav: Nav) {
         if (uri == null) return@rememberLauncherForActivityResult
         Failures.clear(TROUBLE_PAGE, "log")
         UiTasks.scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { app.contentResolver.openOutputStream(uri)?.use { LogExport.write(app, it) } ?: error("no stream") } }
+            val r = withContext(Dispatchers.IO) { runCatching { app.contentResolver.openOutputStream(uri, "wt")?.use { LogExport.write(app, it) } ?: error("no stream") } }
             r.onSuccess { UiTasks.say(held, UiTasks.Message({ it.getString(R.string.log_exported) }, long = false)) }
                 .onFailure { e -> Failures.show(Failures.Failure(TROUBLE_PAGE, "log", { it.getString(R.string.export_failed) }, e.said())) }
         }

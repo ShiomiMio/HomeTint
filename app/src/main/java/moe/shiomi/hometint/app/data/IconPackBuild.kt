@@ -113,7 +113,8 @@ internal object IconPackBuild {
 
     /**
      * Builds pack [r] as a signed APK in the cache; returns it and the record with what it holds. With [project], the
-     * APK is left unsigned (only checked) and the pack's own files go into [project] as source too. [config]: what it is
+     * APK is left unsigned (only checked), the pack's own files go into [project] as source too, and the record comes back
+     * with what the pack says where it leaves something empty (its library's version, languages). [config]: what it is
      * made from, when not IconPackExport.configFor (a library that was never added: Convert). [progress] gets how many of
      * the pack's icons were looked at, and of how many; what it throws ends the build.
      */
@@ -1157,7 +1158,8 @@ internal object IconPackBuild {
         }
         if (project != null) {
             sources(ctx, project, r.pkg, table, files, docs, manifest, assetText, asset, ninePatchSources)
-            return unsigned to input
+            // (As the pack says it, a library's version and languages with it: the project's build scripts say the same.)
+            return unsigned to r
         }
         // The key it was signed with before (a pack never changes signer); missing here, it can't be made.
         val (key, cert) = PackKeys.signerFor(ctx, r) ?: error(ctx.getString(moe.shiomi.hometint.R.string.pack_key_missing))

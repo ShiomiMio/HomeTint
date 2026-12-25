@@ -237,7 +237,7 @@ internal fun HomeScreen(nav: Nav) {
     val exportLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri)?.use { LogExport.write(ctx, it) } ?: error("no stream") }.isSuccess
+                runCatching { ctx.contentResolver.openOutputStream(uri, "wt")?.use { LogExport.write(ctx, it) } ?: error("no stream") }.isSuccess
             }
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(if (ok) loggedText else exportFailedText)

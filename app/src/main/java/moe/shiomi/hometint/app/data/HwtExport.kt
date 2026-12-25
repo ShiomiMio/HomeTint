@@ -299,8 +299,9 @@ object HwtExport {
     private fun putLayers(extras: PackExtras?, file: String, stem: String, put: HwtTheme.Put) {
         val l = extras?.layers?.get(file) ?: return
         // (Both or neither: a launcher draws an adaptive icon of a foreground with no background on nothing.)
-        val _ = put.all(listOfNotNull(l.foreground?.let(::colorFile)?.let { "$stem/foreground.png" to it },
-            l.background?.let(::colorFile)?.let { "$stem/background.png" to it }))
+        val foreground = l.foreground?.let(::colorFile) ?: return
+        val background = l.background?.let(::colorFile) ?: return
+        val _ = put.all(listOf("$stem/foreground.png" to foreground, "$stem/background.png" to background))
     }
 
     /**
@@ -564,7 +565,9 @@ object HwtExport {
             // (Where the theme's look alters layers, the library's icon goes in as its picture alone: the same picture alone
             // stays, and layers HomeTint wrote there before give way to it.)
             val flat = theirs.foreground == null && theirs.background == null
-            val layers = if (icon.color && (layersShow || !flat)) extras?.layers?.get(icon.file) else null
+            // (One layer alone isn't written, [putLayers]: the picture alone is the library's icon then.)
+            val layers = if (icon.color && (layersShow || !flat)) extras?.layers?.get(icon.file)
+                ?.takeIf { !flat || (it.foreground != null && it.background != null) } else null
             if (written && !layersShow && layers != null) return null
             var sum = theirs.picture?.let { t -> pixelDistance(t, picture() ?: return null) ?: return null } ?: 0L
             for ((t, mine) in listOf(theirs.foreground to layers?.foreground, theirs.background to layers?.background)) {
