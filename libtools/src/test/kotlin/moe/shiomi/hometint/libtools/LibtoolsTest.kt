@@ -833,4 +833,179 @@ class LibtoolsTest {
         assertEquals(1, cli(ByteArrayOutputStream(), "preview", dir.path, "-o", page.path))
         assertEquals(0, cli(ByteArrayOutputStream(), "preview", dir.path, "-o", page.path, "--force"))
     }
+
+    /** What the tool says on both streams, and its exit code. */
+    private fun said(vararg args: String): Pair<Int, String> {
+        val buf = ByteArrayOutputStream()
+        val code = PrintStream(buf, true, "UTF-8").let { Cli(it, it, interactive = false).run(arrayOf("--lang", "en", *args)) }
+        return code to buf.toString("UTF-8")
+    }
+
+    /** A clock is named by its app in the pack data file: its copies for other phones' clock apps are clocks too, and so aliases. */
+    @Test
+    fun copiesOfAClockAppKeepItsClock() {
+        val dir = folder(info("""{"format":2,"name":"T","id":"io.github.t.icons","version":"1.0"}"""), "com.android.deskclock/icon.png" to opaque(),
+            "com.android.deskclock/.clock_1.png" to opaque(50), "com.android.deskclock/.clock_2.png" to shape(),
+            LibraryZip.PACK_DATA to """{"clocks":{"com.android.deskclock":{"layers":["background","hour"]}}}""".toByteArray())
+        val missing = SystemAppKinds.gaps(Library.open(dir)).single { it.role.key == "clock" }.missing
+        val out = File(tmp.root, "clock.zip")
+        val (code, text) = said("upgrade", dir.path, "-o", out.path)
+        assertEquals(text, 0, code)
+        assertEquals(missing.associateWith { "com.android.deskclock" }, infoOf(out)["aliases"])
+        val c = Library.open(out).use { Check(it).run() }
+        assertEquals(c.findings.toString(), 0, c.warnings)
+        assertEquals(missing.size + 1, c.clocks)
+    }
+
+    /** [zip] with the data of its entry [name] damaged (its last bytes, so the headers stay as they are). */
+    private fun damage(zip: File, name: String) {
+        val b = zip.readBytes()
+        val at = String(b, Charsets.ISO_8859_1).indexOf(name) + name.length
+        for (i in at + 2 until at + 40) b[i] = 0xff.toByte()
+        zip.writeBytes(b)
+    }
+
+    /** One picture that can't be read costs its app the icon, as in HomeTint: the rest is checked, packed and upgraded. */
+    @Test
+    fun aDamagedPictureIsNamedAndTheRestGoesOn() {
+        val broken = shape(seed = 2).also { it.fill(0x55, it.size - 40, it.size - 14) }
+        val dir = folder(info("""{"format":2,"name":"T","version":"1.0"}"""), "com.a/monochrome.png" to shape(), "com.b/monochrome.png" to broken)
+        val zip = zipOf(info("""{"format":2,"name":"T","version":"1.0"}"""), "com.a/monochrome.png" to shape(), "com.b/monochrome.png" to shape(seed = 2))
+        damage(zip, "com.b/monochrome.png")
+        for (src in listOf(dir, zip)) {
+            val c = Library.open(src).use { Check(it).run() }
+            assertEquals(listOf("com.b/monochrome.png"), c.findings.filter { it.code == "image_broken" }.map { it.path })
+            for (command in listOf("pack", "upgrade")) {
+                val out = File(tmp.root, "$command${outs++}.zip")
+                val (code, text) = said(command, src.path, "-o", out.path)
+                assertEquals(text, 0, code)
+                assertTrue(text, "com.b/monochrome.png: " in text)
+                assertEquals(setOf("com.a"), Library.open(out).use { Check(it).run().apps() })
+            }
+        }
+        // Unpacking it whole can't be done: said with the file's name.
+        val (code, text) = said("unpack", zip.path, "-o", File(tmp.root, "damaged").path)
+        assertEquals(1, code)
+        assertTrue(text, "com.b/monochrome.png" in text && "bug" !in text)
+    }
+
+    /** `unpack --force` over an earlier version's folder brings the aliases' files up to date too. */
+    @Test
+    fun unpackingANewVersionOverAnOldOneReplacesTheAliasesFiles() {
+        val dest = File(tmp.root, "work")
+        val versions = listOf(1, 2).map { v ->
+            zipOf(info("""{"format":2,"name":"T","aliases":{"com.b":"com.a"}}"""), "com.a/monochrome.png" to shape(seed = v))
+        }
+        assertEquals(0, said("unpack", versions[0].path, "-o", dest.path, "--expand-aliases").first)
+        val (code, text) = said("unpack", versions[1].path, "-o", dest.path, "--expand-aliases", "--force")
+        assertEquals(0, code)
+        assertFalse(text, "kept in" in text)
+        assertTrue(shape(seed = 2).contentEquals(File(dest, "com.b/monochrome.png").readBytes()))
+    }
+
+    /** A name this system has no file for stops `unpack` before anything is written. */
+    @Test
+    fun unpackChecksEveryNameFirst() {
+        org.junit.Assume.assumeTrue(File.separatorChar == '\\')
+        for (name in listOf("icons/a:b.png", "icons/what?.png")) {
+            val dest = File(tmp.root, "names${outs++}")
+            val (code, text) = said("unpack", zipOf(info("""{"format":2,"name":"T"}"""), "com.a/monochrome.png" to shape(), name to shape()).path, "-o", dest.path)
+            assertEquals(1, code)
+            assertTrue(text, name in text && "bug" !in text)
+            assertTrue(dest.list().isNullOrEmpty())
+        }
+    }
+
+    @Test
+    fun anOutputIsNeverAFolderAndItsFolderIsMade() {
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/monochrome.png" to shape())
+        val taken = tmp.newFolder()
+        for (command in listOf("pack", "upgrade", "preview")) {
+            assertEquals(command, 1, said(command, dir.path, "-o", taken.path, "--force").first)
+            assertTrue(taken.isDirectory)
+            val (code, text) = said(command, dir.path, "-o", File(tmp.root, "new/$command/out").path)
+            assertEquals(text, 0, code)
+        }
+        val file = File(tmp.root, "file").apply { writeText("x") }
+        assertEquals(1, said("init", file.path).first)
+        // A library folder in the way of a file: what the system says, not a bug of the tool.
+        val (code, text) = said("preview", dir.path, "-o", File(file, "p.html").path)
+        assertEquals(1, code)
+        assertFalse(text, "bug" in text)
+    }
+
+    @Test
+    fun forgottenAndUnwantedValuesAreSaid() {
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/monochrome.png" to shape())
+        assertEquals(2, said("pack", dir.path, "-o", "--force").first)
+        assertEquals(2, said("pack", dir.path, "--name", "--force").first)
+        assertEquals(2, said("check", dir.path, "--strict=false").first)
+        assertEquals(0, said("pack", dir.path, "--name=--force", "--out=" + File(tmp.root, "named.zip").path).first)
+        assertEquals("--force", infoOf(File(tmp.root, "named.zip"))["name"])
+    }
+
+    /** A library's names reach neither the terminal's controls nor, in the report, the console's encoding. */
+    @Test
+    fun aLibrarysNamesAreShownPlain() {
+        val dir = folder(info("""{"format":2,"name":"海盐","\u001b[2J\nResult":1}"""), "com.a/monochrome.png" to shape())
+        val text = said("check", dir.path).second
+        assertTrue(text, "\\u001B[2J\\u000AResult" in text)
+        val (_, report) = said("check", "--json", dir.path)
+        assertTrue(report, report.trim().all { it in ' '..'~' })
+        assertEquals("海盐", (Json.obj(report.toByteArray())!!["library"] as Map<*, *>)["name"])
+    }
+
+    /** A picture over 2 MB goes in when it is small enough as packed, and is left out when it isn't. */
+    @Test
+    fun aLargePictureIsPackedAsItFits() {
+        val noise = java.util.Random(1)
+        val big = png(1200, 1200) { _, _ -> noise.nextInt() or (0xff shl 24) }
+        assertTrue(big.size > LibraryZip.MAX_ENTRY_BYTES)
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/icon.png" to big)
+        val (r, zip) = packed(dir)
+        assertEquals(1, r.resized)
+        assertEquals(setOf("com.a"), Library.open(zip).use { Check(it).run().apps() })
+        assertEquals(1, packed(dir) { Pack.Options(it, lossless = true) }.first.skipped.size)
+    }
+
+    /** Past what readers read, `pack` stops: nothing is left out without a word. */
+    @Test
+    fun moreIconsThanReadersReadAreNotLeftOut() {
+        val icon = shape(16)
+        val zip = zipOf(*Array(LibraryZip.MAX_ENTRIES + 1) { "com.a$it/monochrome.png" to icon })
+        assertEquals(1, Library.open(zip).use { it.overLimit })
+        val out = File(tmp.root, "over.zip")
+        val (code, text) = said("pack", zip.path, "-o", out.path)
+        assertEquals(1, code)
+        assertTrue(text, "split the library" in text)
+        assertFalse(out.exists())
+    }
+
+    @Test
+    fun aZipOfTooManyEntriesIsRefusedWithTheirNumber() {
+        val zip = zipOf(*Array(LibraryZip.MAX_ZIP_ENTRIES + 1) { "f$it" to ByteArray(0) })
+        val (code, text) = said("check", zip.path)
+        assertEquals(1, code)
+        assertTrue(text, "${LibraryZip.MAX_ZIP_ENTRIES + 1} entries" in text)
+    }
+
+    @Test
+    fun aVersionTooLongForReadersIsNotWritten() {
+        val dir = folder(info("""{"format":2,"name":"T","version":"1.0.0.0.0.0.0.0.0.99"}"""), "com.a/monochrome.png" to shape())
+        val out = File(tmp.root, "v.zip")
+        assertEquals(1, said("upgrade", dir.path, "-o", out.path).first)
+        assertFalse(out.exists())
+        assertEquals(0, said("upgrade", dir.path, "-o", out.path, "--version", "1.1").first)
+    }
+
+    /** The page shows the icons for no app too, by their path. */
+    @Test
+    fun previewShowsTheIconsToPickByHand() {
+        val dir = folder(info("""{"format":2,"name":"T"}"""), "com.a/monochrome.png" to shape(), "icons/star.png" to shape(seed = 1), ".moon_icon.png" to opaque())
+        val page = File(tmp.root, "hand.html")
+        assertEquals(0, said("preview", dir.path, "-o", page.path).first)
+        val html = page.readText()
+        assertTrue("<code>icons/star.png</code>" in html && "<code>.moon_icon.png</code>" in html)
+        assertEquals(3, Regex("data:image/png;base64,").findAll(html).count())
+    }
 }

@@ -554,7 +554,7 @@ object HwtTheme {
     internal fun ownOf(name: String): Pair<String, String>? {
         if (!name.startsWith(OWN)) return null
         val parts = name.substring(OWN.length).split('/')
-        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0]) || !OWN_FILE.matches(parts[1])) return null
+        if (parts.size != 2 || !Safe.isPackage(parts[0]) || !OWN_FILE.matches(parts[1])) return null
         return parts[0] to parts[1]
     }
 
@@ -585,7 +585,7 @@ object HwtTheme {
     /** A dynamic icon's picture ("dynamic_icons/<package>/<file>.png"): the package and the file's name, lower case, without extension. */
     internal fun dynamicOf(name: String): Pair<String, String>? {
         val parts = name.split('/')
-        if (parts.size != 3 || parts[0] != DYNAMIC || !Safe.PACKAGE.matches(parts[1])) return null
+        if (parts.size != 3 || parts[0] != DYNAMIC || !Safe.isPackage(parts[1])) return null
         val file = parts[2].lowercase()
         if (!file.endsWith(".png") && !file.endsWith(".webp")) return null
         return parts[1] to file.substringBeforeLast('.')
