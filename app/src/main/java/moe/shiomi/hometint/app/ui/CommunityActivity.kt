@@ -153,7 +153,9 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
     // The libraries here that are a catalog library: installed from it, or the one it was uploaded from.
     val locals = remember(tick, reload, resumed, source) {
         val s = source
-        Store.config.libraries.flatMap { l -> listOfNotNull(l.community, s?.let { Community.uploaded(ctx, l.id, it) }).distinct().map { it to l } }
+        Store.config.libraries.flatMap { l ->
+            listOfNotNull(l.community?.takeIf { s != null && Community.cameFrom(ctx, l) == s }, s?.let { Community.uploaded(ctx, l.id, it) }).distinct().map { it to l }
+        }
             .groupBy({ it.first }, { it.second })
     }
 
@@ -305,7 +307,13 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri)?.use { Community.export(ctx, s, it) } ?: error("no stream") }
+                runCatching {
+                    val json = Community.export(ctx, s)
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(json) } ?: error("no stream")
+                }.onFailure {
+                    // (The system made the empty file already: taken away again.)
+                    bestEffort { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+                }
             }.onSuccess { message(resources.getString(R.string.community_exported)) }.onFailure(::failed)
         }
     }
@@ -630,15 +638,22 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         }
         val c = r.getOrNull()
         if (c == null) {
+            val why = r.exceptionOrNull()
             item(contentType = "empty") {
-                EmptyState(stringResource(R.string.community_unavailable), R.drawable.ic_error, error = true) {
+                EmptyState(why?.let { communityError(LocalResources.current, it) } ?: stringResource(R.string.community_unavailable), R.drawable.ic_error, error = true) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
                 }
             }
             return
         }
         // Said first, so it is read before the list it qualifies.
-        listOfNotNull(R.string.community_offline.takeIf { c.stale }, R.string.community_newer.takeIf { c.newer }).forEach { n ->
+        // (Reached but refused: what the server says, not that there is no connection.)
+        val refused = c.refused
+        if (refused != null) item(contentType = "notice", key = "notice:refused") {
+            Text(communityError(LocalResources.current, refused), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = Spacing.Space200).padding(horizontal = Spacing.Space200))
+        }
+        listOfNotNull(R.string.community_offline.takeIf { c.stale && refused == null }, R.string.community_newer.takeIf { c.newer }).forEach { n ->
             item(contentType = "notice", key = "notice:$n") {
                 Text(stringResource(n), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.Space200).padding(horizontal = Spacing.Space200))
@@ -715,7 +730,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
                     onClick = { signInAsked() },
-                    enabled = !signIn.waiting,
+                    enabled = !signIn.busy,
                     shapes = shapes,
                     colors = segmentedColors(),
                     leadingContent = { ListIcon(R.drawable.ic_account_circle) },

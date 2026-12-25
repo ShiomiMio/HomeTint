@@ -80,6 +80,8 @@ import moe.shiomi.hometint.format.bestEffort
 fun communityError(res: android.content.res.Resources, e: Throwable): String = res.getString(
     when {
         e is Community.MismatchException -> R.string.community_mismatch
+        // (No browser to sign in with.)
+        e is android.content.ActivityNotFoundException -> R.string.page_open_failed
         e is Community.ApiException -> when (e.code) {
             "signed_out" -> R.string.err_signed_out
             "no_license" -> R.string.err_no_license
@@ -188,13 +190,17 @@ fun StatusLabel(text: String, container: androidx.compose.ui.graphics.Color, con
  * request is polled only to notice a refusal or the deadline. [signedIn] gets the GitHub user name. The request
  * survives rotation and the trip to the browser. The first sign-in at a source asks first, wherever it starts: what the
  * server keeps and where (its privacy policy; PIPL's separate consent to a transfer abroad).
+ *
+ * [waiting] from the click until it ends; [busy] only while its page isn't open yet. Come back from the browser without
+ * having signed in, [start] opens the same page again.
  */
-class SignIn(val waiting: Boolean, val start: () -> Unit)
+class SignIn(val waiting: Boolean, val busy: Boolean, val start: () -> Unit)
 
 @Composable
 fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (String) -> Unit): SignIn {
     val ctx = LocalContext.current
     var request by rememberSaveable { mutableStateOf<String?>(null) }
+    var address by rememberSaveable { mutableStateOf<String?>(null) }
     var interval by rememberSaveable { mutableLongStateOf(2000L) }
     var until by rememberSaveable { mutableLongStateOf(0L) }
     var starting by remember { mutableStateOf(false) }
@@ -230,6 +236,13 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
         request = null
         onError(Community.ApiException("expired", 410))
     }
+    /** Opens the sign-in page from page [p]; without an app to open it in, the sign-in ends here (it could only expire). */
+    fun browse(p: android.content.Context, url: String) {
+        runCatching { p.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }.onFailure {
+            request = null
+            onError(it)
+        }
+    }
     fun begin() {
         if (source == null || starting || request != null) return
         starting = true
@@ -245,7 +258,8 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
                     interval = s.interval
                     until = s.expiresAt
                     request = s.request
-                    page.get()?.let { p -> bestEffort { p.startActivity(Intent(Intent.ACTION_VIEW, s.url.toUri())) } }
+                    address = s.url
+                    page.get()?.let { p -> browse(p, s.url) }
                 }.onFailure(onError)
             }
         }.start()
@@ -255,8 +269,11 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
         Community.consent(ctx, source, version)
         begin()
     }
-    return SignIn(waiting = req != null || starting || asking) {
-        if (source == null || starting || request != null) return@SignIn
+    return SignIn(waiting = req != null || starting || asking, busy = starting || asking) {
+        if (source == null || starting) return@SignIn
+        // (Under way: back from the browser without having signed in, its page is opened again.)
+        val again = address
+        if (request != null && again != null) return@SignIn browse(ctx, again)
         // (The dialog asks the server which version is in force; agreed to it already, the sign-in goes straight on.)
         asking = true
     }
@@ -278,7 +295,8 @@ fun ConsentDialog(source: String, signIn: Boolean = true, onDismiss: () -> Unit,
     // (Agreed to this version already: nothing to ask.)
     val already = asked?.isSuccess == true && Community.consented(ctx, source, info?.policies.orEmpty())
     LaunchedEffect(already) { if (already && signIn) onAgree(info?.policies.orEmpty()) }
-    if ((already && signIn) || asked == null) return
+    // (Agreed before, most likely to this version: the dialog only shows once it is known that it has to.)
+    if ((already && signIn) || (asked == null && attempt == 0 && Community.consented(ctx, source))) return
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.community_consent_title)) },

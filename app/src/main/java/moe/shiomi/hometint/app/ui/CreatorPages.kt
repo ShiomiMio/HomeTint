@@ -214,7 +214,7 @@ internal fun CommunityAdminsScreen(nav: Nav) {
         if (d == null) {
             item(contentType = "loading") {
                 if (reauth) EmptyState(stringResource(R.string.admin_reauth_page), R.drawable.ic_account_circle) {
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !signIn.waiting, onClick = signIn.start) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !signIn.busy, onClick = signIn.start) {
                         Text(stringResource(R.string.community_sign_in))
                     }
                 } else Loading(failed) { reload++ }
