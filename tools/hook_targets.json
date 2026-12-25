@@ -846,6 +846,27 @@
       "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "getIcon", "params": []}]
     },
     {
+      "id": "LiveIconManager.INSTANCE", "launchers": ["oneui"], "kind": "field", "source": "PackClocks.followOwn",
+      "note": "with those below, Samsung's own clock and calendar follow a change at once; without them with the next minute and day",
+      "candidates": [{"class": "com.honeyspace.common.iconview.LiveIconManager", "name": "INSTANCE"}]
+    },
+    {
+      "id": "LiveIconManager.getIcons", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.common.iconview.LiveIconManager", "name": "getIcons", "params": []}]
+    },
+    {
+      "id": "AppItem.getSupplier", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "getSupplier", "params": []}]
+    },
+    {
+      "id": "LiveIconSupplier.updateIcon", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "updateIcon", "params": []}]
+    },
+    {
+      "id": "LiveIconSupplier.get", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "get", "params": []}]
+    },
+    {
       "id": "LiveData.getValue", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks",
       "note": "the icon an app item shows (AppItem.getIcon)",
       "candidates": [{"class": "androidx.lifecycle.MutableLiveData", "name": "getValue", "params": []}]

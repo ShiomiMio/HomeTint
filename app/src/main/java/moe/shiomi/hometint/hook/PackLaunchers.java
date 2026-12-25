@@ -420,6 +420,11 @@ final class PackLaunchers {
         }, LAST_REFRESH_MS);
     }
 
+    /** [work] on the thread that has the launcher draw its icons again, after what waits there. */
+    static void later(Runnable work) {
+        worker.execute(work);
+    }
+
     /** What the launcher is told now reaches its icons (startRefresh). */
     private static volatile boolean settled;
 

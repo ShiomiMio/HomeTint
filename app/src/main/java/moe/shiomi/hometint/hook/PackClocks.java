@@ -75,6 +75,15 @@ final class PackClocks {
     /** One UI's lookup of a live icon's picture, in the shape it gives every icon (LiveIconSupplier.Companion). */
     private static Object liveIcons;
     private static Method liveIcon;
+    /**
+     * One UI: the pictures it keeps of Samsung's own clock (of the minute) and calendar (of the day), and what asks an icon
+     * of theirs on screen for a new one (drawOwn); null where not found.
+     */
+    private static Map<?, ?> ownPictures;
+    private static Class<?> ownSupplier;
+    private static Method itemSupplier;
+    private static Method supplierForget;
+    private static Method supplierGet;
     /** vivo: its icon cache, that cache's update for an activity, and its updater's step showing updated icons. */
     private static Method cacheInstance;
     private static Method cacheUpdate;
@@ -116,7 +125,29 @@ final class PackClocks {
             return r;
         });
         followFolders(x, cl);
+        followOwn(cl, item, supplier);
         return true;
+    }
+
+    /** What drawOwn takes. */
+    private static void followOwn(ClassLoader cl, Class<?> item, Class<?> supplier) {
+        try {
+            Class<?> manager = Ref.find("com.honeyspace.common.iconview.LiveIconManager", cl);
+            java.lang.reflect.Field one = manager == null ? null : Ref.field(manager, "INSTANCE");
+            Method pictures = Ref.method(manager, "getIcons");
+            itemSupplier = Ref.method(item, "getSupplier");
+            supplierForget = Ref.method(supplier, "updateIcon");
+            supplierGet = Ref.method(supplier, "get");
+            Object kept = one == null || pictures == null ? null : pictures.invoke(one.get(null));
+            if (kept instanceof Map && itemSupplier != null && supplierForget != null && supplierGet != null) {
+                ownPictures = (Map<?, ?>) kept;
+                ownSupplier = supplier;
+                return;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("Samsung's live icons: " + e);
+        }
+        ModuleMain.log("Samsung's clock and calendar follow a change with the next minute and day");
     }
 
     /** One UI's folders are kept from here on, for the clocks in their small pictures. */
@@ -331,11 +362,37 @@ final class PackClocks {
      */
     static void again() {
         Handler h = handler;
-        if (h == null) return;
-        for (long after : REDRAWS_MS) h.postDelayed(() -> {
+        if (h != null) for (long after : REDRAWS_MS) h.postDelayed(() -> {
             drawnMinute = -1;
             draw();
         }, after);
+        if (ownPictures == null) return;
+        Handler main = new Handler(Looper.getMainLooper());
+        for (long after : REDRAWS_MS) main.postDelayed(() -> PackLaunchers.later(() -> drawOwn(main)), after);
+    }
+
+    /**
+     * One UI: Samsung's own clock and calendar on its screens get the icon there is now. (It draws one again only when the
+     * minute or the day has changed since.)
+     */
+    private static void drawOwn(Handler main) {
+        // (One UI's own lock; held while it draws one of them: not to be waited for on the main thread.)
+        synchronized (ownPictures) {
+            ownPictures.clear();
+        }
+        main.post(() -> {
+            try {
+                for (Object item : kept(items)) {
+                    Object supplier = Ref.call(itemSupplier.invoke(item), "getValue");
+                    if (!ownSupplier.isInstance(supplier)) continue;
+                    supplierForget.invoke(supplier);
+                    // (Without a picture it has one drawn, on a thread of One UI's, and shows it.)
+                    supplierGet.invoke(supplier);
+                }
+            } catch (Throwable t) {
+                ModuleMain.log("Samsung's live icons not drawn again: " + t);
+            }
+        });
     }
 
     /** Smallest width of a screen One UI shows its taskbar on over other apps (tablets, unfolded phones), in dp. */
