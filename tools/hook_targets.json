@@ -387,6 +387,156 @@
     },
 
     {
+      "id": "BaseIconCache.addIconToDB", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install -> dropOtherMode",
+      "note": "the picture for the other mode; hooked only when the cache has mIsDarkIconActive",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "addIconToDB", "params": ["android.content.ContentValues", "android.content.ComponentName", "android.content.pm.PackageInfo", "long", "long"]}
+      ]
+    },
+    {
+      "id": "BaseIconCache.mIsDarkIconActive", "launchers": ["coloros"], "kind": "field", "type": "boolean", "source": "Hooks.install",
+      "note": "the launcher keeps a second picture for dark mode (column icon_dark)",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mIsDarkIconActive"}]
+    },
+    {
+      "id": "BaseIconCache.mIconDb", "launchers": ["coloros"], "kind": "field", "source": "Hooks.dropOtherMode",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mIconDb"}]
+    },
+    {
+      "id": "IconDB.query", "launchers": ["coloros"], "kind": "call", "source": "Hooks.dropOtherMode",
+      "candidates": [
+        {"class": {"type_of_field": {"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mIconDb"}}, "name": "query", "params": ["java.lang.String[]", "java.lang.String", "java.lang.String[]"]}
+      ]
+    },
+    {
+      "id": "TaskBarPreviewItemManager.getNewIcon", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "preview icons of a folder in the dock on a taskbar that stays",
+      "candidates": [
+        {"class": "com.android.launcher3.folder.taskbar.TaskBarPreviewItemManager", "name": "getNewIcon", "params": ["com.android.launcher3.model.data.WorkspaceItemInfo", "int"]}
+      ]
+    },
+    {
+      "id": "themed.updateFilter", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install -> ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "updateFilter", "params": []}]
+    },
+    {
+      "id": "themed.mBgPaint", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.Paint", "source": "ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "mBgPaint"}]
+    },
+    {
+      "id": "themed.mMonoPaint", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.Paint", "source": "ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "mMonoPaint"}]
+    },
+    {
+      "id": "themed.mIsDisabled", "launchers": ["coloros"], "kind": "field", "type": "boolean", "source": "ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "mIsDisabled"}]
+    },
+    {
+      "id": "DownloadProgressIconRenderer.handleDownloadProgressChanged", "launchers": ["coloros"], "kind": "hook", "source": "InstallProgress.install",
+      "note": "the ring of an app being installed or updated; without it (and the entries below) Monet icons show none",
+      "candidates": [
+        {"class": "com.android.launcher3.iconrender.impl.DownloadProgressIconRenderer", "name": "handleDownloadProgressChanged", "params": ["int", "com.android.launcher3.model.data.ItemInfoWithIcon", "boolean", "boolean"]}
+      ]
+    },
+    {
+      "id": "DownloadProgressIconRenderer.mRenderManager", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.progress",
+      "candidates": [{"class": "com.android.launcher3.iconrender.impl.DownloadProgressIconRenderer", "name": "mRenderManager"}]
+    },
+    {
+      "id": "RenderManager.mHostView", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.progress",
+      "candidates": [
+        {"class": {"type_of_field": {"class": "com.android.launcher3.iconrender.impl.DownloadProgressIconRenderer", "name": "mRenderManager"}}, "name": "mHostView"}
+      ]
+    },
+    {
+      "id": "OplusFastBitmapDrawable(Bitmap,int)", "launchers": ["coloros"], "kind": "constructor", "source": "InstallProgress.install",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "params": ["android.graphics.Bitmap", "int"]}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.setBadge", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "setBadge", "params": ["android.graphics.drawable.Drawable"]}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.mBadge", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "mBadge"}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.mIconColor", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "mIconColor"}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.mDisabledAlpha", "launchers": ["coloros"], "kind": "field", "type": "float", "write": true, "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "mDisabledAlpha"}]
+    },
+    {
+      "id": "ItemInfo.isNewInstallingOrUpgradingApp", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.installing",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "isNewInstallingOrUpgradingApp", "params": []}]
+    },
+    {
+      "id": "ItemInfo.isRecoverOrWaitingApp", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.installing",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "isRecoverOrWaitingApp", "params": []}]
+    },
+    {
+      "id": "ItemInfo.getTargetPackage", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.installing",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "getTargetPackage", "params": []}]
+    },
+    {
+      "id": "BubbleTextView.mIcon", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.drawable.Drawable", "source": "InstallProgress.progress/restore",
+      "candidates": [{"class": "com.android.launcher3.BubbleTextView", "name": "mIcon"}]
+    },
+    {
+      "id": "BubbleTextView.setIcon", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.show",
+      "candidates": [{"class": "com.android.launcher3.BubbleTextView", "name": "setIcon", "params": ["android.graphics.drawable.Drawable"]}]
+    },
+    {
+      "id": "BubbleTextView.getIconDrawable (call)", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.icon",
+      "candidates": [{"class": "com.android.launcher3.BubbleTextView", "name": "getIconDrawable", "params": ["com.android.launcher3.model.data.ItemInfoWithIcon"]}]
+    },
+    {
+      "id": "OplusWorkspace.updateRestoreItems", "launchers": ["coloros"], "kind": "hook", "source": "InstallProgress.install",
+      "note": "the end of a cancelled download",
+      "candidates": [{"class": "com.android.launcher3.OplusWorkspace", "name": "updateRestoreItems", "params": ["java.util.HashSet"]}]
+    },
+    {
+      "id": "PreviewItemManager.setDownloadCoverDrawable", "launchers": ["coloros"], "kind": "hook", "source": "InstallProgress.install",
+      "note": "the ring on a folder's preview icon",
+      "candidates": [
+        {"class": "com.android.launcher3.folder.PreviewItemManager", "name": "setDownloadCoverDrawable", "params": ["com.android.launcher3.folder.PreviewItemDrawingParams", "com.android.launcher3.model.data.WorkspaceItemInfo", "boolean"]}
+      ]
+    },
+    {
+      "id": "PreviewItemDrawingParams.item", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.install",
+      "candidates": [{"class": "com.android.launcher3.folder.PreviewItemDrawingParams", "name": "item"}]
+    },
+    {
+      "id": "PreviewItemDrawingParams.drawable", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.drawable.Drawable", "write": true, "source": "InstallProgress.install",
+      "candidates": [{"class": "com.android.launcher3.folder.PreviewItemDrawingParams", "name": "drawable"}]
+    },
+    {
+      "id": "IconProvider.getIcon(ActivityInfo)", "launchers": ["coloros"], "kind": "hook", "source": "RecentsIcons.install",
+      "note": "the icons in recents",
+      "candidates": [{"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.ActivityInfo"]}]
+    },
+    {
+      "id": "DisplayController.INSTANCE", "launchers": ["coloros"], "kind": "field", "source": "RecentsIcons.changed",
+      "note": "from here to mListeners: the way to recents' own icon cache, whose class has an obfuscated name",
+      "candidates": [{"class": "com.android.launcher3.util.DisplayController", "name": "INSTANCE"}]
+    },
+    {
+      "id": "MainThreadInitializedObject.mValue", "launchers": ["coloros"], "kind": "field", "source": "RecentsIcons.changed",
+      "candidates": [
+        {"class": {"type_of_field": {"class": "com.android.launcher3.util.DisplayController", "name": "INSTANCE"}}, "name": "mValue"}
+      ]
+    },
+    {
+      "id": "DisplayController.mListeners", "launchers": ["coloros"], "kind": "field", "source": "RecentsIcons.changed",
+      "candidates": [{"class": "com.android.launcher3.util.DisplayController", "name": "mListeners"}]
+    },
+    {
+      "id": "BaseIconCache.mContext", "launchers": ["coloros"], "kind": "field", "type": "android.content.Context", "source": "RecentsIcons.changed",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mContext"}]
+    },
+    {
       "id": "IconProvider", "launchers": ["pixel"], "kind": "class", "required": true, "source": "Launcher3Hooks.install",
       "candidates": [{"class": "com.android.launcher3.icons.IconProvider"}]
     },

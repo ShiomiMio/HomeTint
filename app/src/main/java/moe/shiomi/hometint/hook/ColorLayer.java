@@ -11,9 +11,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import moe.shiomi.hometint.core.IconRender;
 
 /**
- * Colour icons from the libraries the user applied: the launcher's full-colour icon (drawer, search, recents, and the
- * home screen where an app has no Monet icon) is replaced in the cache entry the launcher just built. Drawn as the
- * library's author made it, at the size of the app's own icon, or cut to the system's icon shape (chosen per library).
+ * Colour icons from the libraries the user applied: the launcher's full-colour icon (drawer, search, and the home screen
+ * where an app has no Monet icon) is replaced in the cache entry the launcher just built; recents has icons of its own
+ * (RecentsIcons). Drawn as the library's author made it, at the size of the app's own icon, or cut to the system's icon
+ * shape (chosen per library).
  */
 final class ColorLayer {
     private ColorLayer() {}
@@ -48,12 +49,9 @@ final class ColorLayer {
             Bitmap color = icon == null ? null : c.bitmap(icon.getWidth());
             if (color == null || icon == null || icon.getWidth() != icon.getHeight()) return bitmapInfo;
             Bitmap own = icon.getConfig() == Bitmap.Config.HARDWARE ? icon.copy(Bitmap.Config.ARGB_8888, false) : icon;
-            // (Cut to the plate the Monet icons use, so both have the system's shape at the same size. One kept as made is
-            // as large as that plate: the icon it replaces may be an icon pack's picture of any size.)
             Bitmap plate = MonoLayer.plate(icon.getWidth());
             Bitmap shape = c.shaped ? plate : null;
-            Rect content = c.shaped ? null : plate != null ? IconRender.alphaBounds(plate, 128) : contentOf(own);
-            Bitmap out = IconRender.renderColor(ctx, color, icon.getWidth(), c.shaped, content, shape);
+            Bitmap out = render(ctx, color, icon.getWidth(), c.shaped, plate, plate == null ? contentOf(own) : null);
             if (c.shaped && LiveConfig.rules().debug && !dumped) {
                 dumped = true;
                 ModuleMain.log("colour shape: icon " + icon.getWidth() + "x" + icon.getHeight() + " " + icon.getConfig()
@@ -80,6 +78,22 @@ final class ColorLayer {
             ModuleMain.log("colour icon failed for " + lai.getComponentName() + ": " + t);
             return bitmapInfo;
         }
+    }
+
+    /**
+     * Colour icon [color] at [size], [shaped]: cut to [plate], the one the Monet icons use, so both have the system's shape
+     * at the same size. One kept as made is as large as that plate (the icon it replaces may be an icon pack's picture of
+     * any size); with "Fill the icon shape" it is cut to it too when it is on a plate of its own, else put on a white one.
+     * [content]: the place of one kept as made when there is no plate.
+     */
+    static Bitmap render(Context ctx, Bitmap color, int size, boolean shaped, Bitmap plate, Rect content) {
+        boolean cut = shaped;
+        if (!shaped && plate != null && LiveConfig.fillShape()) {
+            if (!IconRender.isPlate(color)) return IconRender.fitOnPlate(color, plate);
+            cut = true;
+        }
+        Rect place = cut ? null : plate != null ? IconRender.alphaBounds(plate, 128) : content;
+        return IconRender.renderColor(ctx, color, size, cut, place, cut ? plate : null);
     }
 
     /**

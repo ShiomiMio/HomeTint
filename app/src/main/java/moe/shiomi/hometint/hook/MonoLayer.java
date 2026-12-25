@@ -87,7 +87,11 @@ final class MonoLayer {
             // The app's rule, then its library icon, own layer or system redraw; then the monochrome layer of the icon
             // pack in use (at the icon size set for every icon and for the app), before a generated glyph.
             android.content.ComponentName cn = lai.getComponentName();
-            Resolver.Result r = Resolver.resolve(ctx, cn, lai.getActivityInfo(), rules, LiveConfig.FILES);
+            android.content.pm.ActivityInfo info = lai.getActivityInfo();
+            // (An archived app has no icon of its own any more: its glyph is made from the launcher's picture of it.)
+            android.graphics.drawable.Drawable picture = android.os.Build.VERSION.SDK_INT >= 35 && info.isArchived
+                    ? new android.graphics.drawable.BitmapDrawable(ctx.getResources(), ThemedComposite.software(icon)) : null;
+            Resolver.Result r = Resolver.resolve(ctx, cn, info, rules, picture, LiveConfig.FILES);
             android.graphics.drawable.Drawable g = r.glyph;
             boolean pack = false;
             if (packFirst(r)) {
@@ -116,7 +120,7 @@ final class MonoLayer {
     }
 
     /** Whether the icon pack's monochrome layer, where it has one, comes before [r]. */
-    private static boolean packFirst(Resolver.Result r) {
+    static boolean packFirst(Resolver.Result r) {
         // (A rule that only sizes the icon, AUTO, takes the order as an app without one.)
         boolean auto = r.rule == null || r.rule.kind == Rules.Kind.AUTO;
         return auto && (r.glyph == null || r.source == Resolver.Source.GENERATED);
@@ -151,6 +155,8 @@ final class MonoLayer {
                     boolean before = IconRender.degraded();
                     IconRender.clearDegraded();
                     b = IconRender.renderAlpha(ctx, null, size);
+                    // (Drawn pixel for pixel: it stays in memory when the display size changes.)
+                    if (b != null) b.setDensity(Bitmap.DENSITY_NONE);
                     // A plate drawn before the framework was ready is the plain shape: used now, not kept.
                     if (b != null && !IconRender.degraded()) plates.put(size, b);
                     if (before) IconRender.setDegraded();
@@ -238,9 +244,15 @@ final class MonoLayer {
 
     private static volatile Slot slot;
 
+    /** The size of this launcher's icons: the last plate's, before one was made that of the last start; 0 when unknown. */
+    static int iconSize() {
+        Slot last = slot;
+        return last != null ? last.size : Math.max(0, remembered);
+    }
+
     // The launcher's Application, from inside its process (hook code has no Context of its own).
     @SuppressLint("PrivateApi")
-    private static Context context() {
+    static Context context() {
         Context c = appContext;
         if (c != null) return c;
         try {

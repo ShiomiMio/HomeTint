@@ -3,6 +3,12 @@
 package moe.shiomi.hometint.hook;
 
 import android.graphics.Bitmap;
+import android.graphics.BlendMode;
+import android.graphics.BlendModeColorFilter;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import java.util.WeakHashMap;
 import moe.shiomi.hometint.core.IconRender;
 
@@ -147,6 +153,32 @@ final class ThemedComposite {
         Object info = Ref.get(themedDrawable, "mBitmapInfo");
         if (info != null) Ref.set(info, "mWhiteShadowLayer", ours);
         return ours;
+    }
+
+    /**
+     * The colour filter set on themed drawable [d] shows on its plate and glyph, as on any other icon: their colours are
+     * tinted by it. (Without a filter, or for a disabled icon, the launcher has just set its own.)
+     */
+    static void applyFilter(Drawable d) {
+        ColorFilter f = d.getColorFilter();
+        if (f == null || Boolean.TRUE.equals(Ref.get(d, "mIsDisabled"))) return;
+        if (!(Ref.get(d, "mBgPaint") instanceof Paint plate) || !(Ref.get(d, "mMonoPaint") instanceof Paint glyph)) return;
+        plate.setColorFilter(new BlendModeColorFilter(filtered(Ref.getInt(d, "mColorBg", 0), f), BlendMode.SRC_IN));
+        glyph.setColorFilter(new BlendModeColorFilter(filtered(Ref.getInt(d, "mColorFg", 0), f), BlendMode.SRC_IN));
+    }
+
+    /** One pixel, to see what a filter makes of a colour. Guarded by itself. */
+    private static final Bitmap pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+
+    private static int filtered(int color, ColorFilter f) {
+        Paint p = new Paint();
+        p.setColor(color);
+        p.setColorFilter(f);
+        synchronized (pixel) {
+            pixel.eraseColor(0);
+            new Canvas(pixel).drawPaint(p);
+            return pixel.getPixel(0, 0);
+        }
     }
 
     /** Masks restored from app_icons.db are HARDWARE bitmaps, which a software Canvas cannot draw. */
