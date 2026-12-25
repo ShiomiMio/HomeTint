@@ -23,7 +23,6 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import moe.shiomi.hometint.app.data.Failures
-import moe.shiomi.hometint.app.data.said
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -121,7 +120,7 @@ class LibraryActivity : ComposeActivity() {
 internal data class Incoming(val uri: Uri, val at: Long)
 
 /** The libraries page's failures (data/Failures.kt), and its held messages (UiTasks). */
-private const val LIBRARIES = "libraries"
+private const val LIBRARIES = Failures.LIBRARIES
 
 @Composable
 internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
@@ -185,12 +184,12 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 // Updated in place: Undo brings back the library and the settings as they were.
                 Libraries.Task.Kind.UPDATE -> {
                     // (Cleared once the message is gone: shown again after a rotation, Undo is still there.)
-                    val before = Libraries.Task.undo
+                    val before = Libraries.Task.freshUndo()
                     val text = if (ref.version.isNotEmpty()) resources.getString(R.string.library_updated_to, title, ref.version)
                     else resources.getString(R.string.library_updated, title)
                     val r = snackbar.showSnackbar(text, actionLabel = if (before != null) resources.getString(R.string.undo) else null, duration = SnackbarDuration.Long)
-                    if (Libraries.Task.undo === before) Libraries.Task.undo = null
-                    if (r == SnackbarResult.ActionPerformed && before != null) withContext(Dispatchers.IO) { Libraries.undo(before) }
+                    if (before == null || Libraries.Task.undo === before) Libraries.Task.undo = null
+                    if (r == SnackbarResult.ActionPerformed && before != null) undoUpdate(held, before)
                     return@onSuccess
                 }
                 Libraries.Task.Kind.INSTALL -> Unit
@@ -199,20 +198,12 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             val r = snackbar.showSnackbar(resources.getString(R.string.library_installed, title), actionLabel = applyText,
                 duration = SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) Store.config.libraries.firstOrNull { it.id == ref.id }?.let { actions.apply(it) }
-        }.onFailure { e ->
-            Failures.show(Failures.Failure(LIBRARIES, "job", {
-                it.getString(when (e) {
-                    is Libraries.NoIconsException -> R.string.import_no_icons
-                    is Libraries.TooLargeException -> R.string.import_too_large
-                    else -> R.string.import_failed
-                })
-            }, e.said()))
         }
         if (Libraries.Task.finished === done) Libraries.Task.finished = null
     }
 
     // Library updates, as on the start page (outcomes of jobs started here are said here).
-    val notices = rememberLibraryNotices(snackbar, null, held)
+    val notices = rememberLibraryNotices(null, held)
     val listing = LocalPane.current == Embedding.Pane.LIST
     val task = LocalTaskId.current
     // Drag and drop: a zip dropped on the page is imported like a picked one.

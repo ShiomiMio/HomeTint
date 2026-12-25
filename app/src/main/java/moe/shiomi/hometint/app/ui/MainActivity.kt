@@ -237,7 +237,7 @@ internal fun HomeScreen(nav: Nav) {
     val exportLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri)?.use { LogExport.write(ctx, it) } ?: error("no stream") }.isSuccess
+                runCatching { ctx.contentResolver.openOutputStream(uri, "wt")?.use { LogExport.write(ctx, it) } ?: error("no stream") }.isSuccess
             }
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(if (ok) loggedText else exportFailedText)
@@ -335,20 +335,20 @@ internal fun HomeScreen(nav: Nav) {
 
     // Library updates (new versions, changes in libraries a library made here took icons from, updates installed by
     // themselves): shown here and on the libraries page, never as notifications.
-    val notices = rememberLibraryNotices(snackbar, Libraries.Task.OWNER_START, held)
+    val notices = rememberLibraryNotices(Libraries.Task.OWNER_START, held)
     val done = Libraries.Task.finished?.takeIf { it.owner == Libraries.Task.OWNER_START }
     LaunchedEffect(done) {
         if (done == null) return@LaunchedEffect
         val name = Store.config.libraries.firstOrNull { it.id == done.replace }?.title(resources.configuration.locales[0])
         done.result.onSuccess { ref ->
             val title = ref.title(resources.configuration.locales[0])
-            val before = Libraries.Task.undo
+            val before = Libraries.Task.freshUndo()
             val text = if (ref.version.isNotEmpty()) resources.getString(R.string.library_updated_to, title, ref.version)
             else resources.getString(R.string.library_updated, title)
             snackbar.currentSnackbarData?.dismiss()
             val r = snackbar.showSnackbar(text, actionLabel = if (before != null) resources.getString(R.string.undo) else null, duration = SnackbarDuration.Long)
-            if (Libraries.Task.undo === before) Libraries.Task.undo = null
-            if (r == SnackbarResult.ActionPerformed && before != null) withContext(Dispatchers.IO) { Libraries.undo(before) }
+            if (before == null || Libraries.Task.undo === before) Libraries.Task.undo = null
+            if (r == SnackbarResult.ActionPerformed && before != null) undoUpdate(held, before)
         }.onFailure { e ->
             snackbar.showSnackbar(if (e is Libraries.TooLargeException) resources.getString(R.string.import_too_large)
                 else resources.getString(R.string.library_update_failed, name.orEmpty()), withDismissAction = true, duration = SnackbarDuration.Long)

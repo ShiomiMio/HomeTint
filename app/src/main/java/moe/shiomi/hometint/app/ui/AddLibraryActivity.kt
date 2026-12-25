@@ -42,6 +42,7 @@ import moe.shiomi.hometint.app.data.LauncherOverrides
 import moe.shiomi.hometint.app.data.LibSource
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.said
 
 /** This page's failures (data/Failures.kt). */
 private const val ADD = "add_library"
@@ -159,7 +160,10 @@ internal fun AddLibraryScreen(nav: Nav) {
                 when (rows[i]) {
                     "community" -> NavItem(R.drawable.ic_groups, stringResource(R.string.community), null, shapes) { nav.open(Dest.Community) }
                     "import" -> NavItem(R.drawable.ic_file_open, stringResource(R.string.import_zip), null, shapes) {
-                        pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", Convert.APK_TYPE))
+                        Failures.clear(ADD, "open")
+                        // (A phone may have no file picker.)
+                        runCatching { pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", Convert.APK_TYPE)) }
+                            .onFailure { e -> Failures.show(Failures.Failure(ADD, "open", { it.getString(R.string.page_open_failed) }, e.said())) }
                     }
                     "new" -> NavItem(R.drawable.ic_library_add, stringResource(R.string.new_library), null, shapes) {
                         ctx.startActivity(Intent(ctx, CreateLibraryActivity::class.java))

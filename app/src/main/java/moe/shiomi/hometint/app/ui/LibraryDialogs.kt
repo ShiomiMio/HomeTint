@@ -41,6 +41,7 @@ import moe.shiomi.hometint.app.data.ColorShape
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.format.Safe
 
 /** Renaming library [libId] (its current name [initial], selected): the field focused, Done confirms. */
 @Composable
@@ -51,9 +52,12 @@ internal fun RenameLibraryDialog(libId: String, initial: String, onDone: () -> U
         if (!filled) field.setTextAndSelectAll(initial)
         filled = true
     }
-    val name = field.text.toString().trim()
+    // (Cut as it is when the settings are read again.)
+    val name = Safe.text(field.text.toString(), LibraryRef.NAME_MAX).trim()
     fun confirm() {
         if (name.isEmpty()) return
+        // (Left as it was: still the author's, new versions may name it anew.)
+        if (name == initial.trim()) return onDone()
         // (A name the user gives wins over the author's translations of the old one.)
         Store.update { c ->
             c.copy(libraries = c.libraries.map {
@@ -137,7 +141,13 @@ internal fun ApplyLibraryDialog(lib: LibraryRef, tick: Int, held: String, onDone
                 if (replacing) UiTasks.say(held, UiTasks.Message({ it.getString(R.string.library_applied, lib.title(it.configuration.locales[0])) },
                     action = R.string.undo, act = {
                         Store.keepFilesForUndo()
-                        Store.update { cfg -> cfg.copy(rules = cfg.rules + beforeMono, colorRules = cfg.colorRules + beforeColor) }
+                        Store.update { cfg ->
+                            cfg.copy(
+                                // (Unless switched off or drawn another way since.)
+                                libraries = cfg.libraries.map { if (it.id == lib.id && it.enabled && it.shape == shape) it.copy(enabled = lib.enabled, shape = lib.shape) else it },
+                                rules = cfg.rules + beforeMono, colorRules = cfg.colorRules + beforeColor,
+                            )
+                        }
                     }))
             }) { Text(stringResource(R.string.apply)) }
         },

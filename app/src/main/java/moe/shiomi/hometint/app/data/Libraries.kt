@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import moe.shiomi.hometint.BuildConfig
+import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.LibraryMaker.Content
 import moe.shiomi.hometint.app.data.LibraryMaker.NewLibrary
 import moe.shiomi.hometint.app.data.LibraryMaker.PackOptions
@@ -96,6 +98,10 @@ object Libraries {
         var replacing by mutableStateOf<String?>(null)
             private set
 
+        /** The page that says how the running job went ([Finished.owner]). */
+        var owner by mutableStateOf<String?>(null)
+            private set
+
         /**
          * A job's outcome: [kind], the library it updated ([replace]) and the page that says how it went ([owner]:
          * [OWNER_START] for an update started on the start page, else null: the libraries page, which says it for every
@@ -109,6 +115,16 @@ object Libraries {
         /** What the last update changed, for its Undo. */
         @Volatile
         var undo: UpdateUndo? = null
+            set(value) {
+                field = value
+                undoAt = SystemClock.elapsedRealtime()
+            }
+
+        @Volatile
+        private var undoAt = 0L
+
+        /** [undo] while the files it brings back are surely still there (UiTasks.UNDO_MS): the outcome may be said hours later. */
+        fun freshUndo(): UpdateUndo? = undo?.takeIf { SystemClock.elapsedRealtime() - undoAt <= UiTasks.UNDO_MS }
 
         private val main = Handler(Looper.getMainLooper())
 
@@ -172,6 +188,15 @@ object Libraries {
             }
         }
 
+        /** The job for library [name] failed: said on the libraries page until it is closed, or tried again. */
+        private fun failed(name: String, e: Throwable) = Failures.show(Failures.Failure(Failures.LIBRARIES, "job:$name", {
+            it.getString(when (e) {
+                is NoIconsException -> R.string.import_no_icons
+                is TooLargeException -> R.string.import_too_large
+                else -> R.string.import_failed
+            })
+        }, e.said()))
+
         private fun nameOf(ctx: Context, id: String) =
             Store.config.libraries.firstOrNull { it.id == id }?.title(ctx.resources.configuration.locales[0]).orEmpty()
 
@@ -184,7 +209,10 @@ object Libraries {
             running = true
             kind = what
             replacing = replace
+            owner = from
             finished = null
+            // (Tried again: what is said of it now is how it goes this time.)
+            Failures.clear(Failures.LIBRARIES, "job:$name")
             progress = Progress(0)
             Thread({
                 // (One library job at a time, also against an update installed in the background: LibraryUpdates.)
@@ -203,7 +231,9 @@ object Libraries {
                                 made.keep?.let { k -> bestEffort { k(ref.id) } }
                                 // (A theme that couldn't be kept: the one before stays.)
                                 if (made.keep != null && aside != null && Store.themeOriginal(ref.id) == null) Store.putThemeBack(ref.id, aside)
-                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras)
+                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras, u.after)
+                                // (An earlier update installed by itself: its Undo would now take this one back too.)
+                                LibraryUpdates.forget(app, ref.id)
                                 ref
                             }
                             else {
@@ -221,6 +251,8 @@ object Libraries {
                     running = false
                     replacing = null
                     finished = Finished(r, what, from, replace)
+                    // (Kept here rather than by the libraries page, which may be opened only after another job.)
+                    if (from == null) r.exceptionOrNull()?.let { e -> failed(name, e) }
                     r.getOrNull()?.let { ref -> then?.invoke(ref) }
                 }
             }, "HomeTintLibrary").start()
@@ -327,6 +359,8 @@ object Libraries {
         val theme: File? = null,
         /** What it kept of an icon pack before. */
         val extras: PackExtras? = null,
+        /** The entry as the update left it: what differs from it at the Undo, the user changed since ([restored]). */
+        val after: LibraryRef? = null,
     )
 
     /**
@@ -347,7 +381,7 @@ object Libraries {
             val old = c.libraries.firstOrNull { it.id == id } ?: return@update c
             val r = merged(old, made.entry(id, old), made.zip, made.edited)
             val m = remap(c, id, oldIcons, made.icons)
-            done = r to UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras)
+            done = r to UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras, after = r)
             m.copy(libraries = c.libraries.map { if (it.id == id) r else it })
         }
         // The icons changed even when the entry didn't: previews and the launcher read them again.
@@ -358,7 +392,10 @@ object Libraries {
     private fun <V> diff(before: Map<String, V>, after: Map<String, V>): Map<String, Pair<V?, V?>> =
         (before.keys + after.keys).filter { before[it] != after[it] }.associateWith { before[it] to after[it] }
 
-    /** Puts back what update [u] changed; per-app settings changed again since stay as they are now. */
+    /**
+     * Puts back what update [u] changed; per-app settings changed again since, and what the user chose for the library
+     * since, stay as they are now.
+     */
     @WorkerThread
     fun undo(u: UpdateUndo) {
         Store.keepFilesForUndo()
@@ -371,9 +408,24 @@ object Libraries {
             for ((k, v) in u.rules) if (rules[k] == v.second) { val before = v.first; if (before == null) rules.remove(k) else rules[k] = before }
             val colors = LinkedHashMap(c.colorRules)
             for ((k, v) in u.colorRules) if (colors[k] == v.second) { val before = v.first; if (before == null) colors.remove(k) else colors[k] = before }
-            c.copy(libraries = c.libraries.map { if (it.id == u.lib.id) u.lib else it }, rules = rules, colorRules = colors)
+            c.copy(libraries = c.libraries.map { if (it.id == u.lib.id) restored(it, u.lib, u.after) else it }, rules = rules, colorRules = colors)
         }
         Store.touched()
+    }
+
+    /**
+     * The entry [before] an update, back in place of the one [now]: what belongs to the user (its switch, shape, name,
+     * updating by itself, versions ignored) as they changed it since the update left it as [after] (null: recorded by an
+     * earlier HomeTint, unknown).
+     */
+    internal fun restored(now: LibraryRef, before: LibraryRef, after: LibraryRef?): LibraryRef {
+        if (after == null) return before
+        fun <V> pick(of: (LibraryRef) -> V): V = if (of(now) == of(after)) of(before) else of(now)
+        val kept = before.copy(enabled = pick { it.enabled }, saved = pick { it.saved }, shape = pick { it.shape },
+            autoUpdate = pick { it.autoUpdate }, ignored = pick { it.ignored }, skip = pick { it.skip })
+        if (now.name == after.name && now.renamed == after.renamed) return kept
+        return kept.copy(name = now.name, renamed = now.renamed,
+            translations = before.translations.mapValues { (_, t) -> t.copy(name = null) }.filterValues { it.description != null })
     }
 
     /**

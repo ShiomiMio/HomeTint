@@ -121,8 +121,9 @@ object LibraryUpdates {
         val old = records(ctx)
         val earlier = old.firstOrNull { it.lib == r.lib && !it.seen }
         val merged = if (earlier == null) r else Record(r.lib, earlier.from, r.to, r.at, Libraries.UpdateUndo(
-            earlier.undo.lib, earlier.undo.icons, combine(earlier.undo.rules, r.undo.rules), combine(earlier.undo.colorRules, r.undo.colorRules),
-            extras = earlier.undo.extras,
+            // (What the user changed between the two stays theirs.)
+            Libraries.restored(r.undo.lib, earlier.undo.lib, earlier.undo.after), earlier.undo.icons, combine(earlier.undo.rules, r.undo.rules), combine(earlier.undo.colorRules, r.undo.colorRules),
+            extras = earlier.undo.extras, after = r.undo.after,
         ))
         write(ctx, listOf(merged) + old.filter { it.lib != r.lib })
     }
@@ -142,6 +143,13 @@ object LibraryUpdates {
     /** False when that couldn't be saved (never throws). */
     @Synchronized
     fun remove(ctx: Context, lib: String, at: Long): Boolean = saving { write(ctx, records(ctx).filter { !(it.lib == lib && it.at == at) }) }
+
+    /** Library [lib] was updated by hand since: its record goes, as its Undo would put a version before both back. Never throws. */
+    @Synchronized
+    fun forget(ctx: Context, lib: String) {
+        val all = records(ctx)
+        if (all.any { it.lib == lib }) saving { write(ctx, all.filter { it.lib != lib }) }
+    }
 
     /**
      * Undoes update [r]: the library as it was, and that version ignored, so it isn't installed again by itself (it can
@@ -182,7 +190,7 @@ object LibraryUpdates {
         fun rules(pick: (Pair<AppRule?, AppRule?>) -> AppRule?) = r.undo.rules.mapNotNull { (k, v) -> pick(v)?.let { k to it } }.toMap()
         fun colors(pick: (Pair<ColorRule?, ColorRule?>) -> ColorRule?) = r.undo.colorRules.mapNotNull { (k, v) -> pick(v)?.let { k to it } }.toMap()
         val before = Config(libraries = listOf(r.undo.lib), rules = rules { it.first }, colorRules = colors { it.first }).toJson()
-        val after = Config(rules = rules { it.second }, colorRules = colors { it.second }).toJson()
+        val after = Config(libraries = listOfNotNull(r.undo.after), rules = rules { it.second }, colorRules = colors { it.second }).toJson()
         return JSONObject().put("lib", r.lib).put("from", r.from).put("to", r.to).put("at", r.at).put("seen", r.seen)
             .put("keys", JSONArray(keys.toList())).put("before", before).put("after", after)
             .put("icons", Config.libIconsToJson(r.undo.icons))
@@ -200,7 +208,8 @@ object LibraryUpdates {
         val icons = Config.libIconsFromJson(o.optJSONObject("icons") ?: JSONObject())
         return Record(lib, moe.shiomi.hometint.format.Safe.text(o.optString("from"), LibraryRef.VERSION_MAX),
             moe.shiomi.hometint.format.Safe.text(o.optString("to"), LibraryRef.VERSION_MAX), o.optLong("at"),
-            Libraries.UpdateUndo(entry, icons, rules, colors, extras = o.optJSONObject("extras")?.let(PackExtras::fromJson)?.takeIf { !it.isEmpty }),
+            Libraries.UpdateUndo(entry, icons, rules, colors, extras = o.optJSONObject("extras")?.let(PackExtras::fromJson)?.takeIf { !it.isEmpty },
+                after = after.libraries.firstOrNull { it.id == lib }),
             o.optBoolean("seen", false))
     }
 

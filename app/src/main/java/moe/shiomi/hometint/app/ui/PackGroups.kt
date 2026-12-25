@@ -241,7 +241,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
             val ok = withContext(Dispatchers.IO) {
                 val written = try {
                     password != null && runCatching {
-                        app.contentResolver.openOutputStream(uri)?.use { PackKeys.export(app, it, password) } ?: error("no stream")
+                        app.contentResolver.openOutputStream(uri, "wt")?.use { PackKeys.export(app, it, password) } ?: error("no stream")
                     }.isSuccess
                 } finally {
                     password?.fill('\u0000')

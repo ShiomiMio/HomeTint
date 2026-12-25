@@ -35,6 +35,9 @@ object Failures {
     /** The start page's failures: the background's are shown there. */
     const val START = "start"
 
+    /** The libraries page's: also a library job's started elsewhere (Libraries.Task). */
+    const val LIBRARIES = "libraries"
+
     val shown = mutableStateListOf<Failure>()
 
     /** The newest first; one with the same tag on the page takes its place. */

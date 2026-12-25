@@ -6,6 +6,9 @@
 // ignore, libraries made here whose icons changed in the library they came from, updates installed by themselves.
 package moe.shiomi.hometint.app.ui
 
+import android.content.Context
+import android.content.Intent
+import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -18,9 +21,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,7 +30,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +60,51 @@ import moe.shiomi.hometint.format.bestEffort
 /** A newer version of [lib]: [version], from its community catalog ([community]) or the icon pack it was made from. */
 class LibraryOffer(val lib: LibraryRef, val version: String, val community: Boolean)
 
+/**
+ * The community update being downloaded for its preview, one at a time and outside any page: turning the phone or
+ * opening another page meanwhile doesn't lose it. Main thread.
+ */
+private object UpdateDownload {
+    /** The library it is for. */
+    var running by mutableStateOf<String?>(null)
+        private set
+
+    /** What a page is to open now: the preview, or signing in. */
+    var ready by mutableStateOf<Intent?>(null)
+
+    /** Downloads the newer version of [lib]; what keeps it from being shown is said in the message held for [held]. */
+    fun start(ctx: Context, lib: LibraryRef, held: String) {
+        if (running != null) return
+        running = lib.id
+        val app = ctx.applicationContext
+        UiTasks.scope.launch {
+            val (intent, signedIn) = withContext(Dispatchers.IO) { CommunityFeature.downloadUpdate(app, lib.id).let { it to (it != null || CommunityFeature.signedIn(app)) } }
+            running = null
+            when {
+                intent != null -> ready = intent
+                // (Signed out, the server may ask for an account beyond a day's downloads.)
+                !signedIn -> UiTasks.say(held, UiTasks.Message({ it.getString(R.string.community_sign_in_to_download) },
+                    action = R.string.community_sign_in_short, act = { ready = CommunityFeature.signInIntent(app) }, dismissible = true))
+                else -> UiTasks.say(held, notUpdated(lib))
+            }
+        }
+    }
+}
+
+private fun notUpdated(lib: LibraryRef) =
+    UiTasks.Message({ it.getString(R.string.library_update_failed, lib.title(it.configuration.locales[0])) }, dismissible = true)
+
+/** Undoes update [u], outside the page (a rotation doesn't cut it off); that it failed is said in the message held for [held]. */
+internal fun undoUpdate(held: String, u: Libraries.UpdateUndo) {
+    UiTasks.scope.launch {
+        val r = withContext(Dispatchers.IO) { runCatching { synchronized(Libraries.lock) { Libraries.undo(u) } } }
+        r.onFailure {
+            Log.w("HomeTint", "update not undone", it)
+            UiTasks.say(held, notUpdated(u.lib))
+        }
+    }
+}
+
 /** What the notices show and what their buttons do (see [rememberLibraryNotices]). */
 class LibraryNotices(
     val offers: List<LibraryOffer>,
@@ -82,14 +126,13 @@ class LibraryNotices(
 /**
  * The library notices for a page: worked out off the main thread whenever the configuration, the records of updates
  * installed by themselves or the page's visibility change. [owner]: the page jobs started here report to
- * (Libraries.Task.OWNER_START, or null for the libraries page). Messages go to [snackbar]; those with an Undo, and what
- * work outside the page says, are held for the page under [held] (HeldMessages, which the page shows).
+ * (Libraries.Task.OWNER_START, or null for the libraries page). Messages are held for the page under [held]
+ * (HeldMessages, which the page shows).
  */
 @Composable
-fun rememberLibraryNotices(snackbar: SnackbarHostState, owner: String?, held: String): LibraryNotices {
+fun rememberLibraryNotices(owner: String?, held: String): LibraryNotices {
     val ctx = LocalContext.current
     val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
     val tick = Store.tick.intValue
     val resumed = LocalResumeCount.current
     val records = LibraryUpdates.tick.intValue
@@ -117,7 +160,6 @@ fun rememberLibraryNotices(snackbar: SnackbarHostState, owner: String?, held: St
             }.getOrDefault(value)
         }
     }
-    var downloading by remember { mutableStateOf<String?>(null) }
     val locale = resources.configuration.locales[0]
 
     // (Held outside the page: a rotation keeps the message and its Undo.)
@@ -131,20 +173,14 @@ fun rememberLibraryNotices(snackbar: SnackbarHostState, owner: String?, held: St
             Libraries.Task.updateFromPack(ctx, o.lib, from = owner)
             return
         }
-        if (downloading != null) return
-        downloading = o.lib.id
-        scope.launch {
-            val intent = withContext(Dispatchers.IO) { CommunityFeature.downloadUpdate(ctx, o.lib.id) }
-            downloading = null
-            if (intent != null) bestEffort { ctx.startActivity(intent) }
-            else if (!CommunityFeature.signedIn(ctx)) {
-                // (Signed out, the server may ask for an account beyond a day's downloads.)
-                snackbar.currentSnackbarData?.dismiss()
-                val r = snackbar.showSnackbar(resources.getString(R.string.community_sign_in_to_download), actionLabel = resources.getString(R.string.community_sign_in_short),
-                    withDismissAction = true, duration = SnackbarDuration.Long)
-                if (r == SnackbarResult.ActionPerformed) CommunityFeature.signIn(ctx)
-            } else say(resources.getString(R.string.library_update_failed, o.lib.title(locale)))
-        }
+        UpdateDownload.start(ctx, o.lib, held)
+    }
+    // (By whichever page with the notices is in front then: the one it was started on may be gone.)
+    val ready = UpdateDownload.ready
+    LaunchedEffect(ready) {
+        if (ready == null || UpdateDownload.ready !== ready) return@LaunchedEffect
+        UpdateDownload.ready = null
+        bestEffort { ctx.startActivity(ready) }
     }
 
     // Ignoring a version: not offered (nor installed by itself) until a later one; Undo takes it back.
@@ -186,7 +222,7 @@ fun rememberLibraryNotices(snackbar: SnackbarHostState, owner: String?, held: St
 
     val (offers, prompts, done) = data
     return LibraryNotices(
-        offers, prompts, done, downloading,
+        offers, prompts, done, UpdateDownload.running,
         update = ::update, ignore = ::ignore,
         changes = { r -> LibraryChangesActivity.openRecord(ctx, r) },
         undo = { undo(it) },
