@@ -118,11 +118,16 @@ data class Decision(
     val sha: String = "",
     /** And its icons' fingerprint ([Library.print]): the same pictures in another zip are not accepted either. */
     val print: String = "",
-    /** Kind "review": the review removed ([Review.id]); [library] is the library it was about. */
+    /** Kinds "review" and "reply": the review removed ([Review.id]), or whose answer was; [library] is the library it was about. */
     val review: String = "",
 ) {
     /** Not reversed: a library stays taken down, an account banned. */
     val standing get() = status != "overturned"
+
+    companion object {
+        /** What decisions are about: anything else in a state file is not one. */
+        val KINDS = setOf("library", "account", "name", "review", "reply")
+    }
 }
 
 /**
@@ -326,17 +331,44 @@ class Store(private val dir: File) {
     fun byOwnerId(userId: Long, login: String): List<Library> =
         libraries.values.filter { it.ownerId == userId || (it.ownerId == 0L && it.owner.equals(login, ignoreCase = true)) }
 
-    /** A user's GitHub name changed (seen at sign-in): their libraries show the new one. */
+    /**
+     * A user's GitHub name changed (seen at sign-in): everything that names them has the new one, so they are found by it
+     * (followed, asked to be an admin) and not by the old one, which someone else may have by now.
+     */
     @Synchronized
     fun renameOwner(userId: Long, login: String) {
+        if (userId == 0L) return
         var changed = false
-        for (l in libraries.values.toList()) {
-            if (l.ownerId == userId && l.owner != login) {
-                libraries[l.id] = l.copy(owner = login)
-                changed = true
+        fun <K, V> rename(map: MutableMap<K, V>, whose: (V) -> Long, name: (V) -> String, renamed: (V) -> V) {
+            for (e in map.entries) {
+                if (whose(e.value) == userId && name(e.value) != login) {
+                    e.setValue(renamed(e.value))
+                    changed = true
+                }
             }
         }
+        rename(libraries, { it.ownerId }, { it.owner }) { it.copy(owner = login) }
+        rename(profiles, { it.userId }, { it.login }) { it.copy(login = login) }
+        rename(reviews, { it.userId }, { it.login }) { it.copy(login = login) }
+        rename(appointments, { it.userId }, { it.login }) { it.copy(login = login) }
+        // (Their other phones and browsers, signed in under the old name: they would write it into the profile again.)
+        rename(sessions, { it.userId }, { it.login }) { it.copy(login = login) }
+        decisions.replaceAll {
+            // (Without a name: an account that was deleted.)
+            if (it.userId != userId || it.login.isEmpty() || it.login == login) it else it.copy(login = login).also { changed = true }
+        }
         if (changed) save()
+    }
+
+    /**
+     * Who goes by GitHub user name [login] now, of those the server knows ([people]): a name given up and taken by someone
+     * else is with whoever signed in under it last. Null when nobody has it, or that can't be told.
+     */
+    @Synchronized
+    fun holder(login: String): Long? {
+        val named = people().filterValues { it.isNotEmpty() && it.equals(login, ignoreCase = true) }.keys
+        if (named.size < 2) return named.firstOrNull()
+        return sessions.values.filter { it.userId in named }.maxByOrNull { it.created }?.userId
     }
 
     @Synchronized
@@ -398,17 +430,17 @@ class Store(private val dir: File) {
     /**
      * Moves [files] (temporary file -> name, each already on the disk: [sync]) into files/ and puts [lib] in, replacing
      * [replace] ([Store.replace]) when given, in one step: a file another library holds at that moment, and so isn't
-     * moved in again, can't be deleted with that library before this one holds it too. The library as kept, or null when
-     * [replace] went meanwhile.
+     * moved in again, can't be deleted with that library before this one holds it too. [onto]: as for [Store.replace].
+     * The library as kept, or null when [replace] went meanwhile.
      */
     @Synchronized
-    fun publish(files: List<Pair<File, String>>, lib: Library, replace: Library?): Library? {
+    fun publish(files: List<Pair<File, String>>, lib: Library, replace: Library?, onto: (Library) -> Library = { lib }): Library? {
         for ((tmp, name) in files) {
             val f = File(this.files, name)
             if (f.exists()) tmp.delete() else Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE)
         }
         sync(this.files)
-        if (replace != null) return replace(replace, lib)
+        if (replace != null) return replace(replace, lib, onto)
         libraries[lib.id] = lib
         save()
         return lib
@@ -443,20 +475,30 @@ class Store(private val dir: File) {
     /**
      * A new version [new] of [old] (same id): its likes and places in favourites stay, its reports go (they were about
      * the old content), and the old files no other library uses are deleted. A library taken down gets no new version
-     * ([Rejected] "taken_down"): its decision stays with the content it was about.
+     * ([Rejected] "taken_down"): its decision stays with the content it was about. [onto]: [new] made from the library as
+     * it is at this moment (who sees it may have changed since [old] was read; it may refuse by throwing).
      */
     @Synchronized
-    fun replace(old: Library, new: Library): Library? {
+    fun replace(old: Library, new: Library, onto: (Library) -> Library = { new }): Library? {
         // (The library as it is at this moment, not as it was when the new version began to arrive: hidden meanwhile, it
         // stays so; deleted or taken down meanwhile, the new version is not kept.)
         val current = libraries[new.id]
-        if (current == null || decisions.any { it.kind == "library" && it.library == new.id && it.standing }) {
+        fun drop() {
             val used = libraries.values.flatMap { listOf("${it.sha256}.zip") + it.previews }.toSet()
             (listOf("${new.sha256}.zip") + new.previews).filter { it !in used }.forEach { File(files, it).delete() }
+        }
+        if (current == null || decisions.any { it.kind == "library" && it.library == new.id && it.standing }) {
+            drop()
             if (current == null) return null
             throw Rejected("taken_down", 403)
         }
-        val kept = new.copy(hidden = new.hidden || current.hidden)
+        val next = try {
+            onto(current)
+        } catch (e: Rejected) {
+            drop()
+            throw e
+        }
+        val kept = next.copy(hidden = next.hidden || current.hidden)
         libraries[kept.id] = kept
         // (A hidden library's reports stay for the admin who decides on it.)
         if (!kept.hidden) reports.removeAll { it.library == kept.id }
@@ -1553,7 +1595,7 @@ class Store(private val dir: File) {
             val m = v.asObject() ?: continue
             val dd = Decision(m.str("id"), m.str("kind"), m.long("user"), m.str("login"), m.str("library"), m.str("name"), m.str("rule"),
                 m.str("note"), m.long("at"), m.str("appeal"), m.long("appealedAt"), m.str("status"), m.str("answer"), m.long("answeredAt"), m.long("gone"), m.str("sha"), m.str("print"), m.str("review"))
-            if (dd.id.isNotEmpty() && dd.kind in setOf("library", "account", "name", "review")) decisions += dd
+            if (dd.id.isNotEmpty() && dd.kind in Decision.KINDS) decisions += dd
         }
         for (v in o.list("reviews")) {
             val m = v.asObject() ?: continue

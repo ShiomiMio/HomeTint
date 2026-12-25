@@ -809,7 +809,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val lang = webLang(c)
         try {
             // (A new version from the page stays as public or private as the library was.)
-            upload(c, webChange(c, c.header("X-Form-Token") ?: c.query["token"]), keepVisibility = true)
+            upload(c, webChange(c, c.header("X-Form-Token") ?: c.query["token"]))
         } catch (e: Rejected) {
             c.json(e.status, mapOf("error" to e.code, "message" to messages.text(lang.tag, Web.errorKey(e.code))))
         }
@@ -1680,11 +1680,12 @@ class Server(private val config: ServerConfig, private val store: Store) {
 
     /**
      * Whether user [userId] is an admin: the site owner, one of the configuration's admins, or someone the owner asked who
-     * agreed ([Appointment]). (Admin powers also need a recent sign-in: [isAdmin].)
+     * agreed ([Appointment]); not while their account is banned (the owner's can't be). (Admin powers also need a recent
+     * sign-in: [isAdmin].)
      */
-    private fun isAdminUser(userId: Long, login: String): Boolean = userId != 0L && (isOwner(userId, login) || config.admins.any { a ->
+    private fun isAdminUser(userId: Long, login: String): Boolean = userId != 0L && (isOwner(userId, login) || ((config.admins.any { a ->
         a.toLongOrNull()?.let { it == userId } ?: (config.mockGithub && a.equals(login, ignoreCase = true))
-    } || (store.appointment(userId)?.accepted ?: 0L) > 0L)
+    } || (store.appointment(userId)?.accepted ?: 0L) > 0L) && !store.banned(userId)))
 
     /** The title shown with user [userId]'s name: "owner" (the site owner), "admin", or none. */
     private fun role(userId: Long, login: String): String? = when {
@@ -2692,7 +2693,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
                 store.removeRepoLink(l.id)
                 throw Rejected(if (repo.private) "repo_private" else "repo_not_yours", 403)
             }
-            val (next, lib) = takeRelease(Session("", l.owner, l.ownerId, 0), link.copy(repo = repo.name), l, l.private, useEtag = true)
+            val (next, lib) = takeRelease(Session("", l.owner, l.ownerId, 0), link.copy(repo = repo.name), l, null, useEtag = true)
             Triple(next.copy(library = l.id), lib, null)
         } catch (e: ReleaseFailed) {
             Triple(link.copy(checked = now, error = e.code, etag = e.etag, failedRelease = e.release, failedAsset = e.asset), null, e)
@@ -2709,9 +2710,9 @@ class Server(private val config: ServerConfig, private val store: Store) {
     /**
      * Takes repository [link]'s latest release into library [replace] (a new library when null), fetched and checked as
      * an upload is, counted among the day's uploads. The link as it is now, and the library when a release was taken
-     * (null: nothing new). With [useEtag], an unchanged release costs GitHub nothing.
+     * (null: nothing new). [private]: as for [place]. With [useEtag], an unchanged release costs GitHub nothing.
      */
-    private fun takeRelease(owner: Session, link: RepoLink, replace: Library?, private: Boolean, useEtag: Boolean): Pair<RepoLink, Library?> {
+    private fun takeRelease(owner: Session, link: RepoLink, replace: Library?, private: Boolean?, useEtag: Boolean): Pair<RepoLink, Library?> {
         val now = System.currentTimeMillis()
         // (Unchanged since last asked: as it was, a failure too.)
         val (release, etag) = releases.latest(link.repoId, if (useEtag) link.etag else "") ?: return link.copy(checked = now) to null
@@ -3052,12 +3053,14 @@ class Server(private val config: ServerConfig, private val store: Store) {
         c.page(200, messages.text(language, titleKey), doc = true) { "<nav class=\"doc-langs\">$others</nav><div lang=\"$pick\">" + Markdown.toHtml(filled) + "</div>" }
     }
 
-    private fun upload(c: Call, s: Session = user(c), keepVisibility: Boolean = false) {
+    private fun upload(c: Call, s: Session = user(c)) {
         active(s)
         limiter.check("upload:" + c.client, 60, 3_600_000)
         val replace = c.query["replace"]?.let { id -> store.get(id) ?: throw Rejected("not_found", 404) }
-        // ("private=1": only the uploader sees it, for [ServerConfig.privateDays] in all ([withVisibility]); then it is deleted.)
-        val private = if (keepVisibility && replace != null) replace.private else c.query["private"] == "1"
+        // ("private=1": only the uploader sees it, for [ServerConfig.privateDays] in all ([withVisibility]); then it is
+        // deleted. "private=0": everyone. Not said, a new version is seen by whoever sees the library: one only its
+        // uploader sees never comes out because an app didn't know.)
+        val private = c.query["private"]?.let { it == "1" } ?: if (replace != null) null else false
         if (replace != null && !owns(s, replace)) throw Rejected("not_owner", 403)
         // (A library taken down gets no new version while the decision stands: told before its body is read. Taken down
         // while it arrives, it is refused when it would be kept: [Store.replace].)
@@ -3097,7 +3100,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private val uploading: MutableSet<Long> = ConcurrentHashMap.newKeySet()
     private val uploadGate = java.util.concurrent.Semaphore(UPLOADS_AT_ONCE)
 
-    private fun receive(c: Call, s: Session, replace: Library?, private: Boolean) {
+    private fun receive(c: Call, s: Session, replace: Library?, private: Boolean?) {
         val declared = c.header("Content-Length")?.toLongOrNull()
         if (declared != null && declared > config.maxZipBytes) throw Rejected("too_large", 413)
         val tmp = File.createTempFile("upload", ".zip", store.files)
@@ -3128,19 +3131,19 @@ class Server(private val config: ServerConfig, private val store: Store) {
 
     /**
      * Publishes zip [tmp] (received or fetched: SHA-256 [sha], [total] bytes) for [s]: the same zip again changes only
-     * who sees it (as a new upload, or as a new version of the library holding it); content taken down, over the quota
-     * or failing the checks is refused. Hidden from the start for an admin: content its uploader withdrew while hidden,
+     * who sees it (as a new upload, or as a new version of the library holding it): [private], or as it is by then (null);
+     * content taken down, over the quota or failing the checks is refused. Hidden from the start for an admin: content its uploader withdrew while hidden,
      * sent again, and anything from an uploader with a case open or just closed ([Store.underReview]). The answer's
      * status and the library.
      */
-    private fun place(s: Session, tmp: File, sha: String, total: Long, replace: Library?, private: Boolean): Pair<Int, Library> {
+    private fun place(s: Session, tmp: File, sha: String, total: Long, replace: Library?, private: Boolean?): Pair<Int, Library> {
             val same = store.withSha(sha)
             same.firstOrNull { owns(s, it) }?.let { mine ->
                 // (The uploader's other library holds this very zip: not made a version of this one, and nothing about
                 // the other one changes.)
                 if (replace != null && mine.id != replace.id) throw Rejected("duplicate", 409)
                 // (The same zip again: only who sees it can have changed, on the library as it is at this moment.)
-                val seen = changeVisibility(mine.id, private) { it.sha256 == sha }
+                val seen = if (private == null) store.get(mine.id) else changeVisibility(mine.id, private) { it.sha256 == sha }
                 // (Deleted or replaced meanwhile: published anew below.)
                 if (seen != null && seen.sha256 == sha) return 200 to seen
             }
@@ -3849,8 +3852,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
     private fun appointAdmin(s: Session, login: String, action: String) {
         if (!isOwner(s.userId, s.login)) throw Rejected("not_owner", 403)
         val name = login.trim().removePrefix("@")
-        val (uid, known) = store.people().entries.firstOrNull { it.value.isNotEmpty() && it.value.equals(name, ignoreCase = true) }?.toPair()
-            ?: throw Rejected("not_found", 404)
+        // (An appointment to end is found by the name it is listed under, whoever goes by that name now.)
+        val uid = (if (action == "revoke") store.appointments().firstOrNull { it.login.equals(name, ignoreCase = true) }?.userId else null)
+            ?: store.holder(name) ?: throw Rejected("not_found", 404)
+        val known = store.people()[uid].orEmpty()
         if (uid == s.userId) throw Rejected("self", 403)
         when (action) {
             "invite" -> {
@@ -4407,10 +4412,11 @@ class Server(private val config: ServerConfig, private val store: Store) {
  * Publishes zip [tmp] (SHA-256 [sha], [size] bytes) for [owner] ([ownerId]): checked ([Validator]), its previews and
  * itself moved into the files, its library put in the catalog, replacing [replace] (which keeps its likes and its
  * places in favourites); hidden from the start, for an admin to look at first, when [hide] says so of what was checked
- * (it may refuse it by throwing). For uploads, and for an operator adding one by hand (Main's "add").
+ * (it may refuse it by throwing). [private]: only its uploader sees it, or everyone; null: as [replace] is by then. For
+ * uploads, and for an operator adding one by hand (Main's "add").
  */
 internal fun publish(store: Store, config: ServerConfig, tmp: File, sha: String, size: Long, owner: String, ownerId: Long,
-                     replace: Library?, private: Boolean, hide: (Checked) -> Boolean = { false }): Library {
+                     replace: Library?, private: Boolean?, hide: (Checked) -> Boolean = { false }): Library {
     val checked = Validator.check(tmp)
     // A new version says so: installed copies are told of it only by a higher version.
     if (replace != null && replace.version.isNotEmpty() &&
@@ -4438,7 +4444,7 @@ internal fun publish(store: Store, config: ServerConfig, tmp: File, sha: String,
 }
 
 private fun publishChecked(store: Store, config: ServerConfig, checked: Checked, files: List<Pair<File, String>>, sha: String, size: Long,
-                           owner: String, ownerId: Long, replace: Library?, private: Boolean, hidden: Boolean): Library {
+                           owner: String, ownerId: Long, replace: Library?, private: Boolean?, hidden: Boolean): Library {
     val previews = files.map { it.second }.filter { it != "$sha.zip" }
     val now = System.currentTimeMillis()
     val info = checked.info
@@ -4452,7 +4458,10 @@ private fun publishChecked(store: Store, config: ServerConfig, checked: Checked,
         hidden = hidden || replace?.hidden == true,
         print = checked.print,
     )
-    return store.publish(files, withVisibility(lib, replace, private, config.privateDays, now), replace) ?: throw Rejected("not_found", 404)
+    // (Asked again of the library as it is when the new version takes its place: made private while a release was fetched
+    // or an upload arrived, it stays private.)
+    fun seen(was: Library?) = withVisibility(lib, was, private ?: (was?.private == true), config.privateDays, now)
+    return store.publish(files, seen(replace), replace, ::seen) ?: throw Rejected("not_found", 404)
 }
 
 /**

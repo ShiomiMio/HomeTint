@@ -929,6 +929,8 @@ ${back(lang, "/")}
     private fun decisionTitle(lang: Lang, d: Decision) = when (d.kind) {
         "account" -> lang.t("mod_account_banned")
         "name" -> lang.t("mod_name_removed").replace("%s", bdi(d.name))
+        "review" -> lang.t("mod_review_removed").replace("%s", bdi(d.name))
+        "reply" -> lang.t("mod_reply_removed").replace("%s", bdi(d.name))
         else -> lang.t("mod_library_banned").replace("%s", bdi(d.name))
     }
 
