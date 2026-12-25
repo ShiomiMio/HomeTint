@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: App version / 应用版本
-      description: Shown under About on the app's main page. / 见应用主页的「关于」。
+      description: Shown under Settings › About. / 见 设置 › 关于。
       placeholder: 1.0.0 (427)
     validations:
       required: true
@@ -48,8 +48,8 @@ body:
     attributes:
       label: Log / 日志
       description: |
-        Export it from Settings › Advanced › Export logs and attach the file. Required for the LSPosed edition when icons are not applied or the launcher misbehaves. If an icon comes from the wrong source, enable Settings › Advanced › Debug logging and reproduce the problem before exporting. The file includes your HomeTint settings.
-        在 设置 › 高级 › 导出日志 中导出并附上文件。LSPosed 版出现图标未生效或桌面异常时必须提供。图标来源有误时，请先开启 设置 › 高级 › 调试日志，复现问题后再导出。文件中包含你的 HomeTint 设置。
+        Export it from Settings › Troubleshooting › Export logs and attach the file. Required for the LSPosed edition when icons are not applied or the launcher misbehaves. If an icon comes from the wrong source, enable Settings › Troubleshooting › Debug logging and reproduce the problem before exporting. The file includes your HomeTint settings.
+        在 设置 › 故障排查 › 导出日志 中导出并附上文件。LSPosed 版出现图标未生效或桌面异常时必须提供。图标来源有误时，请先开启 设置 › 故障排查 › 调试日志，复现问题后再导出。文件中包含你的 HomeTint 设置。
     validations:
       required: false
   - type: markdown

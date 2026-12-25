@@ -87,7 +87,8 @@ object AutoBackup {
 
     private val task = Runnable { app?.let { c -> io.execute { write(c) } } }
 
-    private fun schedule() {
+    /** Something a backup holds changed (the configuration, or the app's own choices: UiPrefs): written again shortly. */
+    internal fun schedule() {
         val c = app ?: return
         if (folder(c) == null) return
         main.removeCallbacks(task)

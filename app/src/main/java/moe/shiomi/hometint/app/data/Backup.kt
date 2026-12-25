@@ -55,7 +55,7 @@ object Backup {
     /** A library's PackExtras: room for [PackExtras.MAX_COMPONENTS] entry points (~100 bytes each) and its files' ids. */
     private const val EXTRAS_MAX = 8 shl 20
 
-    /** ui.json holds four short values (a larger one is ignored: it is the settings app's look, not the configuration). */
+    /** ui.json holds a few short values (a larger one is ignored: it is the settings app's look, not the configuration). */
     private const val UI_MAX = 4096
     private val SOURCE_ID = Regex("s[0-9a-f]{40}")
 

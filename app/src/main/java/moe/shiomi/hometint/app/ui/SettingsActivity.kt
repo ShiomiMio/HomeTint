@@ -38,7 +38,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -200,13 +199,13 @@ private fun replaceAll(
 /** Restores backup [uri] ([moved]: the other edition's settings moving over); false while a restore or reset runs. */
 private fun startRestore(app: Context, held: String, uri: Uri, moved: Boolean): Boolean {
     // (The theme and such come back with it; Undo puts them back as well.)
-    val uiBefore = UiPrefs.toJson()
+    val uiBefore = UiPrefs.choices()
     return replaceAll(
         app, held,
         // (How much came back, custom apps and libraries, so a restore that brought nothing shows it.)
         done = { res, count -> if (count > 0) res.getQuantityString(R.plurals.restored_count, count, count) else res.getString(R.string.restored) },
         undoAlso = {
-            UiPrefs.fromJson(app, uiBefore)
+            UiPrefs.putBack(app, uiBefore)
             if (moved) UiPrefs.setMovedFrom(app, null)
         },
     ) { report ->
@@ -469,7 +468,6 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
     val c = remember(tick) { Store.config }
     val resumed = LocalResumeCount.current
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     // A restore under way: how far its images are (-1: before they start); null when none runs. Its message and Undo
     // are held outside the page, as the job is (UiTasks).
     val held = heldKey("settings")
@@ -502,7 +500,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
         if (handed != null && restored != handed.at && !busy && startRestore(app, held, handed.uri, handed.moved)) restored = handed.at
     }
     val otherInstalled = remember(resumed) { runCatching { ctx.packageManager.getPackageInfo(Edition.OTHER, 0) }.isSuccess }
-    var moving by remember { mutableStateOf(false) }
+    OpensOtherEdition()
     Page(title = stringResource(SettingsSection.BACKUP.title), onBack = nav.back, snackbar = snackbar, failures = BACKUP_PAGE) {
         // A backup being saved: how far it is, as for a restore.
         val saving = Exports.running().filter { it.second == BACKUP_EXPORT }
@@ -567,12 +565,9 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                 "move" -> SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
                     onClick = {
-                        if (!moving) scope.launch {
-                            moving = true
+                        if (!MoveOver.running) {
                             Failures.clear(BACKUP_PAGE, "move")
-                            val r = withContext(Dispatchers.IO) { runCatching { WorkJob.during(app) { MoveSettings.intent(ctx) } } }.mapCatching { ctx.startActivity(it) }
-                            moving = false
-                            r.onFailure { e -> Failures.show(Failures.Failure(BACKUP_PAGE, "move", { it.getString(R.string.backup_failed) }, e.said())) }
+                            MoveOver.start(app) { e -> Failures.show(Failures.Failure(BACKUP_PAGE, "move", { it.getString(R.string.backup_failed) }, e.said())) }
                         }
                     },
                     shapes = shapes,
@@ -580,7 +575,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                     leadingContent = { ListIcon(R.drawable.ic_backup) },
                     supportingContent = { Text(stringResource(R.string.move_summary)) },
                     // (Writing the backup takes a few seconds with many libraries.)
-                    trailingContent = if (moving) ({ LoadingIndicator(Modifier.size(Spacing.Space600)) }) else null,
+                    trailingContent = if (MoveOver.running) ({ LoadingIndicator(Modifier.size(Spacing.Space600)) }) else null,
                 ) { Text(stringResource(if (Edition.MODULE) R.string.move_to_noroot else R.string.move_to_lsposed)) }
                 else -> NavItem(R.drawable.ic_reset_settings, stringResource(R.string.reset_all), null, shapes, enabled = job == null) {
                     replaceAll(app, held, done = { res, _ -> res.getString(R.string.reset_done) }) { Store.reset() to 0 }
@@ -665,9 +660,11 @@ private fun UpdatesScreen(nav: Nav) {
                         )
                         else -> null
                     }
-                    // (A newer version found: its page, with Update.)
+                    // (A newer version found: its page, with Update. Asked again all the same, as this is the only way
+                    // to an even newer one, or to one of the other channel, while the automatic check is off.)
                     NavItem(R.drawable.ic_refresh, stringResource(R.string.app_update_check), summary, shapes, enabled = !checking) {
-                        if (found != null) UpdateActivity.open(ctx) else AppUpdates.checkNow(ctx)
+                        if (AppUpdates.progress == null) AppUpdates.checkNow(ctx)
+                        if (found != null) UpdateActivity.open(ctx)
                     }
                 }
                 1 -> SettingItem(R.drawable.ic_sync, stringResource(R.string.app_update_auto), stringResource(R.string.app_update_auto_summary),

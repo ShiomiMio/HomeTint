@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
@@ -145,12 +147,56 @@ object AppUpdates {
         p(ctx).edit { putBoolean("test", on).putLong("checked", 0).remove("last") }
         checked = 0
         last = null
+        // (Now, where the start page asks by itself: beside this page, on a wide screen, it doesn't come to the front
+        // again.)
+        checkIfDue(ctx)
     }
 
     /** Whether the start page asks GitHub now: checking by itself is on and a day has passed (or the clock went back). */
     fun due(now: Long = System.currentTimeMillis()): Boolean = available && auto && (now < checked || now - checked >= DAY_MS)
 
-    private fun newer(version: String) = (Versions.compare(version, BuildConfig.VERSION_NAME) ?: -1) > 0
+    /**
+     * [checkNow] when it is [due] and there is a network to ask on: without one (flight mode, no signal, a Wi-Fi whose
+     * sign-in page hasn't been answered) nothing is asked, so the day's check is still to come.
+     */
+    fun checkIfDue(ctx: Context) {
+        if (due() && online(ctx)) checkNow(ctx)
+    }
+
+    private fun online(ctx: Context): Boolean {
+        val networks = ctx.getSystemService(ConnectivityManager::class.java) ?: return true
+        // (Not NET_CAPABILITY_VALIDATED: where Google's test address can't be reached, a network that works lacks it.)
+        val c = networks.getNetworkCapabilities(networks.activeNetwork ?: return false) ?: return false
+        return c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+    }
+
+    private fun newer(version: String) = (compare(version, BuildConfig.VERSION_NAME) ?: -1) > 0
+
+    /** A suffix's parts: its numbers, and the text between them. */
+    private val SUFFIX_PARTS = Regex("\\d+|[^\\d.]+")
+
+    /**
+     * [Versions.compare] for HomeTint's own versions, whose suffixes count up: numbers in them compare as numbers
+     * ("1.1.0-beta.10" is newer than "1.1.0-beta.9"). As text, the way library versions compare (part of the library
+     * format), the tenth test version would be older than the second and never offered.
+     */
+    internal fun compare(a: String, b: String): Int? {
+        val c = Versions.compare(a, b) ?: return null
+        val x = a.substringAfter('-', "")
+        val y = b.substringAfter('-', "")
+        // (The numbers before the suffix differ, or only one has a suffix.)
+        if (x.isEmpty() || y.isEmpty() || Versions.compare(a.substringBefore('-'), b.substringBefore('-')) != 0) return c
+        val p = SUFFIX_PARTS.findAll(x).map { it.value }.toList()
+        val q = SUFFIX_PARTS.findAll(y).map { it.value }.toList()
+        for (i in 0 until minOf(p.size, q.size)) {
+            val m = p[i].toBigIntegerOrNull()
+            val n = q[i].toBigIntegerOrNull()
+            // (A number is older than a word, as in semantic versions.)
+            val d = if (m != null && n != null) m.compareTo(n) else if (m != null) -1 else if (n != null) 1 else p[i].compareTo(q[i])
+            if (d != 0) return d.coerceIn(-1, 1)
+        }
+        return p.size.compareTo(q.size)
+    }
 
     /** The name of [version]'s APK for this edition (as distApk names them). */
     fun assetName(version: String, noroot: Boolean = !Edition.MODULE) = "HomeTint-v$version" + (if (noroot) "-noroot" else "") + ".apk"
@@ -182,8 +228,8 @@ object AppUpdates {
 
     /** The newest of [releases] newer than [current], test versions only when [test]. */
     fun pick(releases: List<Release>, current: String, test: Boolean): Release? = releases
-        .filter { (test || !it.test) && (Versions.compare(it.version, current) ?: -1) > 0 }
-        .maxWithOrNull { a, b -> Versions.compare(a.version, b.version) ?: 0 }
+        .filter { (test || !it.test) && (compare(it.version, current) ?: -1) > 0 }
+        .maxWithOrNull { a, b -> compare(a.version, b.version) ?: 0 }
 
     /**
      * Asks GitHub for the releases: the newest one to update to becomes [found]. [Result.FAILED] when no answer came or
@@ -193,20 +239,23 @@ object AppUpdates {
     fun check(ctx: Context, now: Long = System.currentTimeMillis()): Result {
         val r = repo ?: return Result.FAILED
         main { checking = true }
+        val tests = test
         val result = runCatching {
             val answer = get(URL("$API/repos/$r/releases?per_page=30"), LIST_MAX_BYTES, API_HOSTS)
             if (answer == null) Result.FAILED
             else {
-                val release = pick(parse(answer.toString(Charsets.UTF_8), r), BuildConfig.VERSION_NAME, test)
-                keepFound(ctx, release)
+                val release = pick(parse(answer.toString(Charsets.UTF_8), r), BuildConfig.VERSION_NAME, tests)
+                if (tests == test) keepFound(ctx, release)
                 if (release != null) Result.NEWER else Result.UP_TO_DATE
             }
         }.getOrDefault(Result.FAILED)
-        p(ctx).edit { putLong("checked", now).putString("last", result.name) }
         main {
+            checking = false
+            // (The other channel was chosen meanwhile: this answer isn't about it.)
+            if (tests != test) return@main checkNow(ctx)
+            p(ctx).edit { putLong("checked", now).putString("last", result.name) }
             checked = now
             last = result
-            checking = false
         }
         return result
     }
@@ -295,7 +344,7 @@ object AppUpdates {
         fun endSection() {
             endItem()
             val v = version
-            if (v != null && items.isNotEmpty() && (Versions.compare(v, after) ?: -1) > 0 && (Versions.compare(v, upTo) ?: 1) <= 0) {
+            if (v != null && items.isNotEmpty() && (compare(v, after) ?: -1) > 0 && (compare(v, upTo) ?: 1) <= 0) {
                 out += Changes(v, items.toList())
             }
             items.clear()
