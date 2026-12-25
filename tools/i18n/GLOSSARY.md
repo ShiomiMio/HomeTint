@@ -50,7 +50,7 @@ Words marked as another app's own come from that app's resources (aapt2 dump): P
 | root manager | Magisk, KernelSU… | root 管理器 | root 管理器 | root 管理器 | root 管理アプリ | 루트 관리자 | Root-Manager | gestor de root | gestionnaire root | gerenciador de root | root-менеджер | root yöneticisi | مدير الروت | trình quản lý root | pengelola root |
 | Restart launcher | button | 重启桌面 | 重新啟動桌面 | 重新啟動桌面 | ランチャーを再起動 | 런처 다시 시작 | Launcher neu starten | Reiniciar launcher | Redémarrer le lanceur | Reiniciar launcher | Перезапустить лаунчер | Başlatıcıyı yeniden başlat | إعادة تشغيل المشغّل | Khởi động lại trình khởi chạy | Mulai ulang peluncur |
 | App's own | icon source: the app's own icon | 应用自带 | 應用程式內建 | 應用程式內置 | アプリ内蔵 | 앱 기본 아이콘 | Von der App | De la aplicación | De l'appli | Do app | Из приложения | Uygulamadan | من التطبيق | Của ứng dụng | Bawaan aplikasi |
-| Generated | icon source: made by HomeTint | 自动生成 | 自動產生 | 自動生成 | 自動生成 | 자동 생성 | Generiert | Generado | Généré | Gerado | Сгенерировано | Oluşturulan | مُنشأ تلقائيًا | Tự tạo | Dibuat otomatis |
+| Generated | icon source: made by HomeTint | 自动生成 | 自動產生 | 自動生成 | 自動生成 | 자동 생성 | Generiert | Generado | Générée | Gerado | Сгенерировано | Oluşturulan | مُنشأ تلقائيًا | Tự tạo | Dibuat otomatis |
 | System redraw | icon source: ColorOS redraws it | 系统重绘 | 系統重繪 | 系統重繪 | システムの再描画 | 시스템 다시 그리기 | System-Neuzeichnung | Redibujo del sistema | Redessinée par le système | Redesenho do sistema | Перерисовка системой | Sistem yeniden çizimi | إعادة رسم النظام | Hệ thống vẽ lại | Gambar ulang sistem |
 | Source order | | 来源顺序 | 來源順序 | 來源次序 | 取得元の順序 | 소스 순서 | Quellenreihenfolge | Orden de fuentes | Ordre des sources | Ordem das fontes | Порядок источников | Kaynak sırası | ترتيب المصادر | Thứ tự nguồn | Urutan sumber |
 | Undo | snackbar action | 撤销 | 復原 | 復原 | 元に戻す | 실행취소 | Rückgängig | Deshacer | Annuler | Desfazer | Отменить | Geri al | تراجع | Hoàn tác | Urungkan |
@@ -59,7 +59,7 @@ Words marked as another app's own come from that app's resources (aapt2 dump): P
 | Reset to defaults | | 恢复默认设置 | 還原預設設定 | 還原預設設定 | デフォルトに戻す | 기본값으로 재설정 | Auf Standard zurücksetzen | Restablecer valores predeterminados | Rétablir les valeurs par défaut | Redefinir para o padrão | Сбросить до значений по умолчанию | Varsayılanlara sıfırla | إعادة الضبط على الإعدادات التلقائية | Đặt lại về mặc định | Setel ulang ke default |
 | Export logs | | 导出日志 | 匯出記錄 | 匯出記錄 | ログをエクスポート | 로그 내보내기 | Protokolle exportieren | Exportar registros | Exporter les journaux | Exportar registros | Экспорт журналов | Günlükleri dışa aktar | تصدير السجلات | Xuất nhật ký | Ekspor log |
 | Settings | | 设置 | 設定 | 設定 | 設定 | 설정 | Einstellungen | Ajustes | Paramètres | Configurações | Настройки | Ayarlar | الإعدادات | Cài đặt | Setelan |
-| About | page | 关于 | 關於 | 關於 | このモジュールについて | 정보 | Über | Acerca de | À propos | Sobre | О модуле | Hakkında | حول | Giới thiệu | Tentang |
+| About | page (HomeTint, whose no-root edition is no module: ja 情報, ru О приложении) | 关于 | 關於 | 關於 | このモジュールについて | 정보 | Über | Acerca de | À propos | Sobre | О модуле | Hakkında | حول | Giới thiệu | Tentang |
 | Language | | 语言 | 語言 | 語言 | 言語 | 언어 | Sprache | Idioma | Langue | Idioma | Язык | Dil | اللغة | Ngôn ngữ | Bahasa |
 | Follow system | choice | 跟随系统 | 跟隨系統 | 跟隨系統 | システムに従う | 시스템 설정 따르기 | Systemstandard | Según el sistema | Selon le système | Seguir o sistema | Как в системе | Sistemle aynı | حسب النظام | Theo hệ thống | Ikuti sistem |
 | Light / Dark | theme choices | 浅色 / 深色 | 淺色 / 深色 | 淺色 / 深色 | ライト / ダーク | 밝게 / 어둡게 | Hell / Dunkel | Claro / Oscuro | Clair / Sombre | Claro / Escuro | Светлая / Тёмная | Açık / Koyu | فاتح / داكن | Sáng / Tối | Terang / Gelap |
@@ -89,7 +89,7 @@ regular expressions; the language is a tag (`zh-CN`) or a language (`de`, which 
 |---|---|---|
 | en | `\bthis phone\b` | this device |
 | en | `app by app` | for individual apps |
-| zh-CN | `账户` | 账号 |
+| zh-CN | `[账帐]户` | 账号 |
 | zh-CN | `许可证` | 许可协议 |
 | zh-CN | `外形` | 形状 |
 | zh-TW | `帳戶` | 帳號 |
@@ -108,3 +108,5 @@ regular expressions; the language is a tag (`zh-CN`) or a language (`de`, which 
 | tr | `Sistem başlatıcısı` | System Launcher (ColorOS' label) |
 | vi | `Trình khởi chạy hệ thống` | Trình khởi tạo hệ thống (ColorOS' label) |
 | fr | `Redessin système` | Redessinée par le système |
+| de | `Icon-Paket` | Symbolpaket |
+| tr | `[Gg]iriş yap` | oturum aç |

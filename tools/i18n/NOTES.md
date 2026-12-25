@@ -64,7 +64,11 @@ unlike English's, or plural forms Android doesn't use for it.
   colours.
 - `scheme_style`, `style_*`: Android's palette style names (Wallpaper & style); use Android's translations if you know
   them.
-- `system_theme_dark`, `system_uses`: shown under the Theme choice: what "Follow system" means now (%s = Light/Dark).
+- `system_theme_dark`, `system_theme_light`: shown under the Theme choice: what "Follow system" means now.
+- `system_uses`: shown under the colour spec choice: the version the system uses (%s = "2025"), not a theme.
+- `move_to_noroot`, `move_to_lsposed`: also titles of a Settings row, so they name the edition the settings go to.
+- `pack_auto_blocker`: quotes One UI's own Settings; use Samsung's words in your language.
+- `srv_private`, `srv_hidden`, `srv_banned`: tags on one library or one person (and labels of a figure): singular.
 - `labelled_choice`: "label: value".
 - `status_framework`: %1$s is a framework name such as "LSPosed".
 - `status_incompatible_body`: %1$s is the launcher version, %2$s a technical reason (English).

@@ -33,13 +33,13 @@
     <string name="hometint_support">Ủng hộ tác giả</string>
     <string name="hometint_support_code">Mã thanh toán</string>
     <string name="hometint_request">Yêu cầu biểu tượng</string>
-    <string name="hometint_request_summary">Gửi email cho tác giả các ứng dụng ở đây chưa có biểu tượng</string>
+    <string name="hometint_request_summary">Gửi email cho tác giả danh sách ứng dụng ở đây chưa có biểu tượng</string>
     <string name="hometint_request_none">Mọi ứng dụng ở đây đều có biểu tượng</string>
     <string name="hometint_request_title">Ứng dụng cần yêu cầu</string>
     <string name="hometint_request_send">Gửi</string>
     <string name="hometint_request_body">Vui lòng làm biểu tượng cho các ứng dụng này:</string>
     <string name="hometint_request_subject">%1$s: yêu cầu biểu tượng</string>
-    <string name="hometint_save_image">Lưu vào thư viện</string>
+    <string name="hometint_save_image">Lưu vào thư viện ảnh</string>
     <string name="hometint_saved">Đã lưu vào Pictures</string>
     <string name="hometint_save_failed">Không lưu được ảnh</string>
     <string name="hometint_copied">Đã sao chép</string>

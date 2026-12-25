@@ -4,7 +4,7 @@
     <string name="apps">アプリアイコン</string>
     <string name="libraries">アイコンライブラリ</string>
     <string name="settings">設定</string>
-    <string name="about">このモジュールについて</string>
+    <string name="about">情報</string>
     <string name="status_inactive">HomeTint モジュールが読み込まれていません</string>
     <string name="status_inactive_body">LSPosed や Vector などの Xposed フレームワークでこのモジュールを有効にし、適用範囲で「システムランチャー」を選択してください。</string>
     <string name="status_guard">自動的に一時停止しました</string>
@@ -74,7 +74,7 @@
     <string name="image_unusable">この画像は使用できません</string>
     <string name="crop">画像を切り抜く</string>
     <string name="crop_fit">画像</string>
-    <string name="crop_cutout">切り抜き</string>
+    <string name="crop_cutout">背景を削除</string>
     <string name="crop_fill">全体</string>
     <string name="crop_centre">中央</string>
     <string name="done">完了</string>
@@ -109,7 +109,7 @@
     <string name="style_monochrome">モノクロ</string>
     <string name="language">言語</string>
     <string name="hide_icon">ホーム画面のアイコンを非表示</string>
-    <string name="hide_icon_synthetic">LSPosed マネージャーで「アプリがランチャーアイコンを隠すのを防ぐ」をオフにしてください。</string>
+    <string name="hide_icon_synthetic">LSPosed マネージャーで「アプリがランチャーアイコンを非表示にするのを防止」をオフにしてください。</string>
     <string name="hide_icon_summary">非表示にした後は LSPosed から HomeTint を開けます</string>
     <string name="section_updates">アップデート</string>
     <string name="app_update_check">アップデートを確認</string>
@@ -130,7 +130,7 @@
     <string name="app_update_changes_failed">このバージョンの変更内容を読み込めませんでした</string>
     <string name="app_update_download_failed">アップデートをダウンロードできませんでした</string>
     <string name="app_update_not_update">ダウンロードしたファイルはこのアプリのアップデートではありません</string>
-    <string name="app_update_install_failed">アップデートをインストールできませんでした: %1$s</string>
+    <string name="app_update_install_failed">アップデートをインストールできませんでした：%1$s</string>
     <string name="export_backup">設定をバックアップ</string>
     <string name="auto_backup">自動でバックアップ</string>
     <string name="auto_backup_to">変更のたびに %1$s へ</string>
@@ -173,7 +173,7 @@
     <string name="community_delete_account">コミュニティのアカウントを削除</string>
     <string name="community_deleting">%1$s にアカウントを削除します</string>
     <string name="community_consent_title">ログインの前に</string>
-    <string name="community_consent_body">ログインすると、このサーバーはコミュニティ機能を提供するため、GitHub のユーザー名とユーザー番号、プロフィール画像（GitHub の画像またはアップロードした画像）、およびアップロード・「いいね」・保存・報告したライブラリを取り扱います。ユーザー名、表示名、プロフィール画像、公開ライブラリは公開されます。データはお住まいの国や地域の外に保存される場合があります。データのエクスポートやアカウントの削除はいつでもでき、その他の権利は下記の連絡先から行使できます。</string>
+    <string name="community_consent_body">ログインすると、このサーバーはコミュニティ機能を提供するため、GitHub のユーザー名とユーザー番号、プロフィール画像（GitHub の画像またはアップロードした画像）、およびアップロード・「いいね」・お気に入り登録・報告したライブラリを取り扱います。ユーザー名、表示名、プロフィール画像、公開ライブラリは公開されます。データはお住まいの国や地域の外に保存される場合があります。データのエクスポートやアカウントの削除はいつでもでき、その他の権利は下記の連絡先から行使できます。</string>
     <string name="community_consent_agree">同意してログイン</string>
     <string name="select_all">すべて選択</string>
     <string name="section_other">その他のアプリ</string>
@@ -203,7 +203,7 @@
     <string name="theme_library_gone">元のアイコンライブラリは削除されています</string>
     <string name="theme_too_large">このテーマは大きすぎます</string>
     <string name="theme_unreadable">このテーマを読み込めませんでした</string>
-    <string name="themes_setting_summary">テーマアプリが読み込むフォルダーでテーマをインストール、更新します</string>
+    <string name="themes_setting_summary">テーマアプリが読み込むフォルダーでテーマをインストール・更新します</string>
     <string name="origin_shapes">OriginOS のアイコンの形</string>
     <string name="origin_shapes_summary">アイコンパックの作成・編集時に OriginOS のアイコンの形を選択できるようにします</string>
     <string name="conversion">変換内容</string>
@@ -266,7 +266,7 @@
     <string name="migrate_header">他のアプリから移行</string>
     <string name="migrate_from_launcher">ランチャーから移行</string>
     <string name="migrate_launcher">個別に設定したアイコン</string>
-    <string name="migrate_none">%1$s に個別に設定したアイコンはありません</string>
+    <string name="migrate_none">%1$s には個別に設定したアイコンがありません</string>
     <string name="migrate_failed">%1$s の設定を読み取れませんでした</string>
     <string name="convert_pack">アイコンパックを変換</string>
     <string name="library_license">ライセンス</string>
@@ -287,7 +287,7 @@
     <string name="pack_installing">インストールしています…</string>
     <string name="pack_conflict">同じ名前で署名の異なるアイコンパックがインストールされています。先にアンインストールしてください。</string>
     <string name="pack_failed">インストールできませんでした（%1$s）</string>
-    <string name="pack_auto_blocker">Samsung の「自動ブロッカー」がインストールを止めました。「設定 › セキュリティとプライバシー › 自動ブロッカー」でオフにしてから、もう一度お試しください。</string>
+    <string name="pack_auto_blocker">Samsung の「自動ブロッカー」がインストールを止めました。「設定 › セキュリティおよびプライバシー › 自動ブロッカー」でオフにしてから、もう一度お試しください。</string>
     <string name="pack_uninstall_chosen">「%1$s」は使用中のアイコンスタイルです。先に変更しますか？</string>
     <string name="pack_change_style">スタイルを変更</string>
     <string name="pack_uninstall_anyway">このままアンインストール</string>
@@ -438,7 +438,7 @@
     <string name="community_report_reason">報告の理由</string>
     <string name="community_reported">報告を送信しました</string>
     <string name="community_delete_title">「%s」をコミュニティから削除しますか？</string>
-    <string name="community_delete_body">この操作は元に戻せません。他のユーザーがダウンロード済みのコピーは、そのデバイスに残ります。</string>
+    <string name="community_delete_body">この操作は元に戻せません。他のユーザーがダウンロード済みのコピーは、その端末に残ります。</string>
     <string name="community_deleted">コミュニティから削除しました</string>
     <string name="reason_copyright">著作権の侵害</string>
     <string name="reason_inappropriate">不適切なコンテンツ</string>
@@ -485,11 +485,11 @@
     <string name="settings_save_failed_body">ストレージの空き容量が不足している可能性があります。次に変更したときにもう一度保存します。</string>
     <string name="libraries_unreadable_title">読み込めないアイコンライブラリがあります</string>
     <string name="libraries_unreadable_body">読み込めるようになるまで、アイコンは表示されず、ファイルの整理も行われません：%1$s。</string>
-    <string name="export_log_summary">デバイス情報、設定、モジュールのログ</string>
+    <string name="export_log_summary">端末情報、設定、モジュールのログ</string>
     <string name="log_exported">ログをエクスポートしました</string>
     <string name="edition_lsposed">LSPosed 版</string>
     <string name="edition_noroot">root 不要版</string>
-    <string name="export_log_summary_noroot">デバイス情報と設定</string>
+    <string name="export_log_summary_noroot">端末情報と設定</string>
     <string name="status_inactive_noroot">Xposed フレームワークがない場合は root 不要版をお使いください。アイコンはアイコンパックとしてホーム画面に適用されます。</string>
     <string name="move_to_noroot">設定を root 不要版に移行</string>
     <string name="get_noroot">root 不要版を入手</string>
@@ -528,17 +528,17 @@
     <string name="pack_share_apk">インストーラーを共有</string>
     <string name="pack_licence_title">アイコンのライセンスを確認</string>
     <string name="pack_licence_body">次のアイコンライブラリはライセンスの記載がないか、商用利用や改変を認めていません：%1$s。共有や販売の前に、使用してよいか確認してください。</string>
-    <string name="pack_share_anyway">共有する</string>
+    <string name="pack_share_anyway">このまま共有</string>
     <string name="pack_save_apk">インストーラーを保存</string>
     <string name="pack_apk_saved">インストーラーを保存しました</string>
-    <string name="pack_save_anyway">保存する</string>
+    <string name="pack_save_anyway">このまま保存</string>
     <string name="pack_key">署名鍵</string>
     <string name="pack_key_device">この端末の鍵：アイコンパックはこの端末からしか更新できません</string>
     <string name="pack_key_author">自分の鍵 · %1$s</string>
-    <string name="pack_key_author_hint">新しいアイコンパックはこの鍵で署名されます。共有したパックを更新し続けるには、機種変更の前に書き出してください。</string>
+    <string name="pack_key_author_hint">新しいアイコンパックはこの鍵で署名されます。共有したパックを更新し続けるには、機種変更の前にエクスポートしてください。</string>
     <string name="pack_key_generate">鍵を生成</string>
-    <string name="pack_key_import">鍵を読み込む</string>
-    <string name="pack_key_export">鍵を書き出す</string>
+    <string name="pack_key_import">鍵をインポート</string>
+    <string name="pack_key_export">鍵をエクスポート</string>
     <string name="pack_key_remove">鍵を削除</string>
     <string name="pack_key_name">証明書に入れる名前</string>
     <string name="pack_key_password">パスワード</string>
@@ -546,8 +546,8 @@
     <string name="pack_key_password_rule">8 文字以上、2 回とも同じに</string>
     <string name="pack_key_import_failed">パスワードが違うか、使える鍵がファイルにありません</string>
     <string name="pack_key_generated">鍵を生成しました</string>
-    <string name="pack_key_imported">鍵を読み込みました</string>
-    <string name="pack_key_exported">鍵を書き出しました</string>
+    <string name="pack_key_imported">鍵をインポートしました</string>
+    <string name="pack_key_exported">鍵をエクスポートしました</string>
     <string name="pack_key_removed">鍵を削除しました</string>
     <string name="pack_key_missing">このアイコンパックの署名鍵はこの端末にありません。更新するには読み込んでください。</string>
     <string name="view_grid">グリッド表示</string>
@@ -578,7 +578,7 @@
     <string name="keep">残す</string>
     <string name="guide_home">%1$s をデフォルトのランチャーに設定</string>
     <string name="guide_home_summary">アイコンパックはデフォルトのランチャーでのみ表示されます</string>
-    <string name="community_sign_in_elsewhere">このログインはこのデバイスで開始されていないため、無視しました</string>
+    <string name="community_sign_in_elsewhere">このログインはこの端末で開始されていないため、無視しました</string>
     <string name="community_support">支援方法</string>
     <string name="community_support_where">アップロードした各ライブラリの「作者を支援」に表示されます。</string>
     <string name="community_delete_account_title">コミュニティのアカウントを削除しますか？</string>
@@ -615,7 +615,7 @@
     <string name="community_name">表示名</string>
     <string name="community_uploader">アップロードしたユーザー</string>
     <string name="community_sign_out_title">ログアウトしますか？</string>
-    <string name="community_sign_out_body">アップロード、いいね、保存には GitHub でもう一度ログインする必要があります。</string>
+    <string name="community_sign_out_body">アップロード、いいね、お気に入り登録には GitHub でもう一度ログインする必要があります。</string>
     <string name="community_report_note">詳細</string>
     <string name="community_report_note_needed">理由を書いてください</string>
     <string name="mine_newer_here">この端末のほうが新しい</string>
@@ -718,7 +718,7 @@
     <string name="err_github_unavailable">GitHub に接続できませんでした。しばらくしてからもう一度お試しください。</string>
     <string name="community_third_party">サードパーティ</string>
     <string name="community_third_party_title">サードパーティのソースを追加しますか？</string>
-    <string name="community_third_party_body">このソースは HomeTint が運営していません。あなたの何を保存し何を表示するかは運営者が決めます。HomeTint のプライバシーポリシーと利用ポリシーは適用されません。</string>
+    <string name="community_third_party_body">このソースは HomeTint が運営するものではありません。あなたに関するどの情報を保存し、何を表示するかは、運営者が決めます。HomeTint のプライバシーポリシーと利用ポリシーは適用されません。</string>
     <string name="repo_linked">GitHub · %1$s</string>
     <string name="repo_authorize">許可して連携</string>
     <string name="repo_authorize_body">コミュニティサーバーは選んだリポジトリの公開リリースを読み取り、新しいリリースが出るたびに新しいバージョンとして公開します。GitHub にそれ以外の権限は求めません。連携はライブラリのメニューからいつでも解除できます。</string>
@@ -882,7 +882,7 @@
         <item quantity="other">%1$d 個のアイコンが「%2$s」の新しいバージョンで変更されています</item>
     </plurals>
     <plurals name="custom_count">
-        <item quantity="other">%d 件をカスタマイズ</item>
+        <item quantity="other">カスタマイズ済み %d 個</item>
     </plurals>
     <plurals name="range_all_count">
         <item quantity="other">%d 個すべて</item>
@@ -906,10 +906,10 @@
         <item quantity="other">%d 件を選択中</item>
     </plurals>
     <plurals name="mono_count">
-        <item quantity="other">Monet アイコン %d 件</item>
+        <item quantity="other">Monet アイコン %d 個</item>
     </plurals>
     <plurals name="color_count">
-        <item quantity="other">カラーアイコン %d 件</item>
+        <item quantity="other">カラーアイコン %d 個</item>
     </plurals>
     <plurals name="covers_apps">
         <item quantity="other">この端末の %d 個のアプリに対応</item>
@@ -930,7 +930,7 @@
         <item quantity="other">設定はこちらに移行されました。作成した %d 個のアイコンパックは引き続きそちらで更新され、アンインストールすると更新できなくなります。</item>
     </plurals>
     <plurals name="community_delete_account_body">
-        <item quantity="other">アップロードしたライブラリはすぐにコミュニティから外れます。%d 日後にアカウント、アップロード、いいね、保存したライブラリ、支援方法が完全に削除されます。それまでは取り消すことができ、もう一度ログインしても元に戻ります。</item>
+        <item quantity="other">アップロードしたライブラリはすぐにコミュニティから外れます。%d 日後にアカウント、アップロード、いいね、お気に入り、支援方法が完全に削除されます。それまでは取り消すことができ、もう一度ログインしても元に戻ります。</item>
     </plurals>
     <plurals name="upload_private_summary">
         <item quantity="other">合計 %d 日で削除</item>
