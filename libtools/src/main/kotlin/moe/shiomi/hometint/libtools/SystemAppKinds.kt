@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.libtools
 
+import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.SystemApps
@@ -54,11 +55,16 @@ object SystemAppKinds {
     /**
      * Each gap of folder library [dir] filled with copies of its kind's folder (the files at its top: icons, layers,
      * clocks, calendars, dynamic pictures; not those for one entry point, "<activity>_…", which name an activity of that
-     * package), which `pack` turns into aliases. A package folder that exists is left alone. Returns the folders made.
+     * package), which `pack` turns into aliases. A clock's data (the pack data file names it by app) is given to the
+     * copies too; where that file has no room left, a copy goes without the clock. A package folder that exists is left
+     * alone. Returns the folders made.
      */
     fun copy(dir: File, base: String, gaps: List<Gap>): List<String> {
         val top = if (base.isEmpty()) dir else File(dir, base.removeSuffix("/"))
         val made = ArrayList<String>()
+        val dataFile = File(top, LibraryZip.PACK_DATA)
+        val data = dataFile.takeIf { it.isFile && it.length() <= LibraryZip.MAX_PACK_DATA_BYTES }?.let { LibraryZip.packData(it.readBytes()) } ?: LibraryZip.PackData()
+        val clocks = LinkedHashMap(data.clocks)
         for (g in gaps) {
             val src = File(top, g.from)
             val files = src.listFiles()?.filter { it.isFile && !forEntryPoint(it.name) }?.sortedBy { it.name } ?: continue
@@ -67,10 +73,15 @@ object SystemAppKinds {
                 val dest = File(top, pkg)
                 if (dest.exists()) continue
                 dest.mkdirs()
-                for (f in files) f.copyTo(File(dest, f.name))
+                val clock = clocks[g.from]
+                val room = pkg in clocks || clocks.size < LibraryZip.MAX_CLOCKS
+                for (f in files) if (room || clock == null || LibraryZip.clockOf("$pkg/${f.name}") == null) f.copyTo(File(dest, f.name))
+                if (room && clock != null) clocks.putIfAbsent(pkg, clock)
                 made += pkg
             }
         }
+        if (clocks.size > data.clocks.size)
+            dataFile.writeText(Unpack.pretty(Json.parse(LibraryZip.packDataJson(data.copy(clocks = clocks)).toByteArray())) + "\n")
         return made
     }
 
