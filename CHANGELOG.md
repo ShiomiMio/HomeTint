@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+### The app
+
+- Importing, exporting, backing up, restoring and updating go on when you leave the page or the app, and show how far
+  they are. An import the system cut off is said on Home at the next start; an export that fails no longer leaves an
+  empty file or damages the one it was to replace.
+- Large libraries (over 100 MB) are imported, exported and made into Huawei / Honor themes several times faster.
+- Home says what keeps your icons off the home screen and what to do about it: a launcher HomeTint doesn't work in, an
+  icon pack that isn't applied yet, icons that couldn't be handed over. After an update of HomeTint it asks for a restart
+  of the launcher instead of showing it as unsupported.
+- An icon pack can be applied in Niagara, Lawnchair, Nova and Square Home with one tap.
+- Settings, libraries and dark pictures that can't be read are said and left as they are; nothing is made again, cleaned
+  up or backed up from what is left.
+- Undo keeps what you changed since, and is offered only while the old pictures are still there. A restore that fails
+  half way puts everything back.
+- Backups include the choices of the Make page. Automatic backup catches up on a change it missed.
+- Photos larger than 4096 pixels can be made icons; "Cut out" keeps round logos whole; a clock or calendar icon picked by
+  hand shows the time and the date.
+- Updates: the tenth and later test versions of a series are found, and a check asks GitHub every time.
+- Texts in 15 languages read again and corrected; more room for long titles, and better use of tablets.
+
+### Icon packs, libraries and themes
+
+- Libraries can hold dark pictures of clocks, calendars and calendars' backgrounds. They are kept in icon packs and
+  exports, and shown in dark mode by launchers (LSPosed edition), HyperOS included.
+- Exported libraries keep the dark picture of every app when several apps share an icon; only the first one kept it.
+- Huawei / Honor themes: icons have the size and the shape of the makers' own, the calendar has its 31 days, and other
+  apps' icons are no longer sharp-cornered squares. On HarmonyOS, Monet icons take the wallpaper's colours.
+- Honor phones made by Huawei (Honor 30, V30): themes go where their Themes app looks.
+- An update of an installed icon pack that fails says why. Your own packs can be edited and updated on a new phone once
+  the signing key is there.
+- Library tools: messages say what is wrong with a file. Samsung Internet, Samsung Email and Galaxy Store no longer get
+  Chrome's, Gmail's or Google Play's icon.
+
+### Community
+
+- A library only you can see stays that way in every update.
+- Updates come only from a library's own source.
+- A review, an answer or a report that couldn't be sent opens again with what you typed. Downloads go on when the phone is
+  turned, and signing in can go on after leaving the browser.
+- What the server answers is shown, instead of "couldn't connect".
+- Following and invitations go on after a change of GitHub user name.
+
 ## 1.1.0-beta.4 (2026-12-23)
 
 ### The app

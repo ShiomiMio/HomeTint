@@ -259,7 +259,7 @@ object Backup {
                 if (images++ == 0) expected = named()
                 if (i.here) here++
                 if (id != null && id != i.id) ids[i.id] = id
-                if (images % ROOM_EVERY == 0 && Store.colorsDir.usableSpace < MIN_ROOM) throw IOException("no space left")
+                if (images % ROOM_EVERY == 0 && Exports.freeSpace(Store.colorsDir) < MIN_ROOM) throw IOException("no space left")
                 progress(images.toFloat() / maxOf(images, expected))
             }
         }

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
+import androidx.core.net.toUri
 import androidx.annotation.WorkerThread
 import java.security.MessageDigest
 import java.util.Locale
@@ -91,7 +92,7 @@ internal object PackAdoption {
         val label = t.string("hometint_support_${i}_label")
         if (kind != PackSupport.Kind.CODE) return PackSupport.clean(ctx, PackSupport.Entry(kind, label, t.string("hometint_support_${i}_value")))
         val id = t.id("ht_support_$i", "drawable").takeIf { it != 0 } ?: return null
-        val picked = PackSupport.pickCode(ctx, android.net.Uri.parse("android.resource://$pkg/$id")) ?: return null
+        val picked = PackSupport.pickCode(ctx, "android.resource://$pkg/$id".toUri()) ?: return null
         return PackSupport.clean(ctx, when (picked) {
             is PackSupport.Picked.Text -> PackSupport.Entry(PackSupport.Kind.QR, label, picked.text)
             is PackSupport.Picked.Picture -> PackSupport.Entry(PackSupport.Kind.CODE, label, picked.id)
@@ -113,6 +114,8 @@ internal object PackAdoption {
         fun bool(name: String, unset: Boolean): Boolean = id(name, "bool").let { if (it == 0) unset else res.getBoolean(it) }
     }
 
+    // (Lint's AppBundleLocaleChanges: the locale is the pack's resources', read here; HomeTint's own never changes.)
+    @android.annotation.SuppressLint("AppBundleLocaleChanges")
     private fun texts(own: Context, pkg: String, locale: Locale): Texts =
         Texts(own.createConfigurationContext(Configuration().apply { setLocale(locale) }).resources, pkg)
 }

@@ -42,6 +42,13 @@ object Exports {
     }
 
     /**
+     * Bytes free where [dir] is. (Lint would count other apps' caches too, which the system clears only for who
+     * allocates its files with StorageManager: written as ours are, a file fails once the free space is gone.)
+     */
+    @android.annotation.SuppressLint("UsableSpace")
+    fun freeSpace(dir: File): Long = dir.usableSpace
+
+    /**
      * [write] into document [uri] (one the user chose to save to): into the cache first, the document written only with
      * the finished file, so that an existing file chosen to be written over stays as it was when it fails. When the
      * phone has no room for a second copy ([size]: about how large it gets), into the document at once. A document
@@ -53,7 +60,7 @@ object Exports {
         // Whether something may be in the document that isn't all of it.
         var broken = false
         try {
-            if (ctx.cacheDir.usableSpace > size * 2 + ROOM) {
+            if (freeSpace(ctx.cacheDir) > size * 2 + ROOM) {
                 temp.outputStream().use(write)
                 Convert.writeDocument(ctx, uri, temp)
             } else {
