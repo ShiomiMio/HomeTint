@@ -221,6 +221,20 @@ class ForeignThemeTest {
         assertEquals(setOf("com.a", "com.c"), names.toSet())
     }
 
+    /** Texts made to keep a pattern busy for minutes: read, or not, in a moment. */
+    @Test(timeout = 20_000)
+    fun textsMadeToTakeForeverDoNot() {
+        fun oneUi(json: String) = ForeignTheme.identify(listOf("AndroidManifest.xml", "assets/themes.json")) { n, _ ->
+            json.toByteArray().takeIf { n == "assets/themes.json" }
+        }?.description?.title
+        assertEquals("Night \"1\"", oneUi("{\"header\":{\"id\":1,\"title\":\"Night \\\"1\\\"\"}}"))
+        assertEquals("", oneUi("\"header\":{".repeat(26_000)))
+        assertEquals("", oneUi("\"header\":{\"title\":\"" + "a".repeat(200_000)))
+        val titles = "<theme><titles>" + "<title ".repeat(9_000) + "</titles></theme>"
+        assertEquals("", ForeignTheme.description(titles.toByteArray()).title)
+        assertFalse(Safe.isPackage("a" + ".b".repeat(30_000)))
+    }
+
     @Test
     fun hyperOsClockManifestsReadOnlyAsTheyDraw() {
         val sizes = mapOf("bg.png" to (351 to 351), "h.png" to (17 to 197), "m.png" to (17 to 197), "s.png" to (9 to 300))
@@ -253,6 +267,8 @@ class ForeignThemeTest {
         assertNull(live(ok.replace("</Icon>", "<Image src=\"bg.png\"/>".repeat(1000) + "</Icon>")))
         // (Many comments that never end: read in no time.)
         assertEquals(3, live(ok.replace("</Icon>", "</Icon>" + "<!--".repeat(15_000)))!!.parts.size)
+        // (An attribute's name of a hundred thousand letters: in no time too.)
+        assertNull(live(ok.replace("<Icon ", "<Icon " + "a".repeat(100_000) + " ").replace("src=\"bg.png\"", "a".repeat(400_000))))
         // Hands that disagree on the time: not read.
         assertNull(live(ok.replace("#minute * 6\"", "#minute * 6 + 90\"")))
         assertEquals(175.5, HyperOsParts.eval("351 / 2"))

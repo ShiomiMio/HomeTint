@@ -289,6 +289,7 @@ internal object HyperOsParts {
             date = d.date ?: date
         }
         while (s < stills.size) parts += Placed(stills[s++].second, 0.0, 0.0, Role.STILL)
+        if (parts.size > MAX_PARTS) return null
         val roles = parts.map { it.role }.filter { it != Role.STILL }
         if (roles.toSet().size != roles.size) return null
         val clock = Role.HOUR in roles && Role.MINUTE in roles
@@ -327,7 +328,7 @@ internal object HyperOsParts {
     private val FOLME_COMMAND = Regex("<FolmeCommand\\b([^<>]*)>")
     private val TAG = Regex("<([A-Za-z][\\w.]*)")
     private val ELEMENT = Regex("<(Image|Text)\\b([^<>]*)>")
-    private val ATTR = Regex("([A-Za-z]+)\\s*=\\s*\"([^\"]*)\"")
+    private val ATTR = Regex("(?<![A-Za-z])([A-Za-z]+)\\s*=\\s*\"([^\"]*)\"")
     private val ICON = Regex("<Icon\\b([^<>]*)>")
     private val VARIABLE = Regex("<Variable\\s+name\\s*=\\s*\"(\\w{1,40})\"\\s+value\\s*=\\s*\"([^\"]{0,40})\"")
     private val LAYER = Regex("layer(\\d{1,2})")
@@ -445,8 +446,8 @@ internal object HyperOsParts {
         }
     }
 
-    /** Most pictures of a manifest that are drawn (all are held in memory together). */
-    private const val MAX_PARTS = 64
+    /** Most pictures of a live icon, and of one of its manifests, that are drawn. */
+    private const val MAX_PARTS = 32
 
     private val IMAGE_ATTRS = setOf("src", "srcid", "x", "y", "align", "alignV", "pivotX", "pivotY", "rotation", "name", "cornerRadius", "alpha")
 

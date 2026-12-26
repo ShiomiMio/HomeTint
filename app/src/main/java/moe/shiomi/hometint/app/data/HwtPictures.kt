@@ -94,22 +94,32 @@ internal object HwtPictures : HwtTheme.Pictures {
         return HwtTheme.Fallback(plates, cut, upon, scale.coerceIn(MIN_SCALE, MAX_SCALE))
     }
 
+    /** The colour space of picture [b] when it is wider than sRGB ([canvasLike]); null otherwise. */
+    private fun wideSpace(b: ByteArray): android.graphics.ColorSpace? {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        return o.outColorSpace?.takeIf { it.isWideGamut }
+    }
+
     /** At most [MAX_SIDE] a side: the canvas and the picture on it scaled alike (a clock's layers fill the icon each). */
     override fun drawn(width: Int, height: Int, layers: List<HwtTheme.Layer>): ByteArray? {
-        val read = layers.map { l ->
-            val (w, h) = moe.shiomi.hometint.format.ImageHeader.size(l.picture) ?: return null
-            Triple(read(l.picture) ?: return null, w to h, l)
-        }
+        // (One picture at a time: a live icon's many, all held at once, could take all the memory.)
+        val space = layers.firstNotNullOfOrNull { l -> wideSpace(l.picture) }
         val k = minOf(1f, MAX_SIDE / maxOf(width, height).toFloat())
-        val out = canvasLike(maxOf(1, Math.round(width * k)), maxOf(1, Math.round(height * k)), *read.map { it.first }.toTypedArray())
+        val w = maxOf(1, Math.round(width * k))
+        val h = maxOf(1, Math.round(height * k))
+        val out = if (space == null) createBitmap(w, h) else createBitmap(w, h, Bitmap.Config.ARGB_8888, true, space)
         val c = Canvas(out)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        for ((p, size, l) in read) {
+        for (l in layers) {
+            val size = moe.shiomi.hometint.format.ImageHeader.size(l.picture) ?: return null
+            val p = read(l.picture) ?: return null
             val left = (l.left * k).toFloat()
             val top = (l.top * k).toFloat()
             c.withRotation(l.degrees.toFloat(), width * k / 2f, height * k / 2f) {
                 drawBitmap(p, null, RectF(left, top, left + size.first * k, top + size.second * k), paint)
             }
+            p.recycle()
         }
         return Store.png(out)
     }

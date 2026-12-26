@@ -132,7 +132,11 @@ object ForeignTheme {
         if (names.any { it == LibraryZip.INFO }) return null
         if ("AndroidManifest.xml" in names && "assets/themes.json" in names) {
             val json = read("assets/themes.json", 256 shl 10)?.let { String(it, Charsets.UTF_8) } ?: return null
-            val title = Regex("\"header\"\\s*:\\s*\\{[^}]*?\"title\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(json)?.groupValues?.get(1)
+            // (The first few headers alone, a name of at most a few hundred letters: a file of nothing but beginnings of
+            // them would keep one pattern for all of it busy for minutes.)
+            val title = ONEUI_HEADER.findAll(json).take(8).firstNotNullOfOrNull { h ->
+                ONEUI_TITLE.find(json.substring(h.range.last + 1).substringBefore('}'))?.groupValues?.get(1)
+            }
                 ?.replace("\\\"", "\"")?.replace("\\\\", "\\").orEmpty()
             return Identity(System.ONEUI, HwtTheme.Description(title = Safe.text(title, Limits.NAME_MAX)), cover(names))
         }
@@ -152,6 +156,9 @@ object ForeignTheme {
         }
         return Identity(system, d, cover(names))
     }
+
+    private val ONEUI_HEADER = Regex("\"header\"\\s*:\\s*\\{")
+    private val ONEUI_TITLE = Regex("\"title\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.){0,400})\"")
 
     private val PREVIEW_FOLDERS = listOf("preview/", "previews/", "preview_vos/", "assets/preview/")
     private val PICTURE = Regex(".*\\.(jpe?g|png|webp)$", RegexOption.IGNORE_CASE)
@@ -181,7 +188,7 @@ object ForeignTheme {
         fun clean(s: String?, max: Int, multiline: Boolean = false) = s?.let { Safe.text(HwtTheme.unescape(it), max, multiline) }.orEmpty()
         fun localized(group: String, tag: String, max: Int, multiline: Boolean = false): Pair<String, String> {
             val block = HwtTheme.element(text, group) ?: return "" to ""
-            val all = Regex("<$tag(\\s[^>]*)?>").findAll(block).mapNotNull { m ->
+            val all = Regex("<$tag(\\s[^<>]*)?>").findAll(block).mapNotNull { m ->
                 val locale = Regex("locale\\s*=\\s*[\"']([A-Za-z_-]{1,12})[\"']").find(m.groupValues[1])?.groupValues?.get(1).orEmpty()
                 val end = block.indexOf("</$tag", m.range.last + 1).takeIf { it >= 0 } ?: return@mapNotNull null
                 locale.lowercase().replace('-', '_') to clean(block.substring(m.range.last + 1, end), max, multiline)
@@ -390,13 +397,14 @@ object ForeignTheme {
         for (tree in trees) for (name in tree.names) {
             if (name.startsWith(NIGHT)) continue
             val form = HyperOsParts.Form.entries.firstOrNull { name.startsWith(it.folder) } ?: continue
-            val app = name.substring(form.folder.length).substringBefore('/', "").takeIf { Safe.PACKAGE.matches(it) } ?: continue
+            val app = name.substring(form.folder.length).substringBefore('/', "").takeIf { Safe.isPackage(it) } ?: continue
             if (forms.size >= MAX_LIVE && app !in forms) continue
             val had = forms.getOrPut(app) { tree to LinkedHashSet() }
             if (had.first === tree) had.second += form
         }
         val ownClocks = LinkedHashMap<String, LibraryZip.Clock>()
         val named = HashMap<Tree, Set<String>>()
+        var calendars = 0
         for ((app, found) in forms) {
             val (dyn, has) = found
             val names = named.getOrPut(dyn) { dyn.names.toHashSet() }
@@ -405,7 +413,7 @@ object ForeignTheme {
                 listOf("quiet/quietImage.png", "0/quiet/quietImage.png").map { prefix + f.folder + app + "/" + it }.firstOrNull { it in names }
             }
             val read = HashMap<String, ByteArray?>()
-            fun file(path: String) = read.getOrPut(path) { dyn.read(path) }
+            fun file(path: String) = read.getOrPut(path) { dyn.read(path, if (path.endsWith(".xml")) MAX_DESCRIPTION else LibraryZip.MAX_ENTRY_BYTES) }
             fun size(path: String) = file(path)?.takeIf(::placeable)?.let { ImageHeader.size(it) }
             val live = if (pictures == null) null
             else ordered.firstNotNullOfOrNull { HyperOsParts.live("", it, app, ::file, ::size) }
@@ -424,7 +432,7 @@ object ForeignTheme {
             }
             if (live == null || pictures == null) continue
             if (live.isClock) hyperOsClock(app, live, ::file, made, pictures)?.let { if (ownClocks.size < LibraryZip.MAX_CLOCKS) ownClocks[app] = it }
-            else hyperOsCalendar(app, live, ::file, made, pictures, text)
+            else if (++calendars <= MAX_CALENDARS) hyperOsCalendar(app, live, ::file, made, pictures, text)
             read.clear()
         }
         if (ownClocks.isNotEmpty()) {
@@ -447,6 +455,9 @@ object ForeignTheme {
 
     /** Most apps whose live icons are read from a theme. */
     private const val MAX_LIVE = 256
+
+    /** Most calendars drawn, 31 days each (a phone has one or two). */
+    private const val MAX_CALENDARS = 8
 
     /**
      * Clock [live] of [app] as Huawei's into [made] ("dynamic_icons/<app>/ic_deskclock_dial.png" of the pictures that
@@ -562,14 +573,14 @@ object ForeignTheme {
      */
     private fun originOsLive(outer: Tree, made: MutableMap<String, ByteArray>, pictures: HwtTheme.Pictures?, text: Array<LibraryZip.CalendarText?>) {
         val apps = outer.names.asSequence().filter { it.startsWith(VIVO_LIVE) }
-            .mapNotNull { it.removePrefix(VIVO_LIVE).substringBefore('/', "").takeIf { p -> Safe.PACKAGE.matches(p) } }.distinct().take(16).toList()
+            .mapNotNull { it.removePrefix(VIVO_LIVE).substringBefore('/', "").takeIf { p -> Safe.isPackage(p) } }.distinct().take(16).toList()
         for (app in apps) {
             val dir = "$VIVO_LIVE$app/"
             fun path(file: String) = (VIVO_DENSITIES.map { dir + it + file } + (dir + file)).firstOrNull { it in outer }
             fun picture(vararg files: String) = files.firstNotNullOfOrNull { f -> path("$f.png")?.let { outer.read(it) }?.takeIf { ImageHeader.usable(it.inputStream()) } }
             fun hand(file: String) = path("$file.png")?.let { outer.read(it) }?.takeIf(::placeable)
             val manifest = path("manifest.xml")?.let { outer.read(it, MAX_DESCRIPTION) }?.let(HwtTheme::decode).orEmpty()
-            fun tag(name: String) = Regex("<$name>\\s*([^<]{1,20}?)\\s*</$name>").find(manifest)?.groupValues?.get(1)
+            fun tag(name: String) = Regex("<$name>([^<]{1,200})</$name>").find(manifest)?.groupValues?.get(1)?.trim()?.takeIf { it.length in 1..20 }
             fun int(name: String) = tag(name)?.toDoubleOrNull()?.toInt() ?: 0
             if (tag("enableClock") == "true") {
                 pictures ?: continue
@@ -653,7 +664,7 @@ object ForeignTheme {
             for (m in COLOROS_ICON.findAll(xml)) {
                 val attrs = m.groupValues[1]
                 fun attr(n: String) = Regex("\\b$n\\s*=\\s*[\"']([^\"']{1,200})[\"']").find(attrs)?.groupValues?.get(1)?.let(HwtTheme::unescape)
-                icon(attr("package")?.takeIf { Safe.PACKAGE.matches(it) } ?: continue, attr("name") ?: continue)
+                icon(attr("package")?.takeIf { Safe.isPackage(it) } ?: continue, attr("name") ?: continue)
             }
             for ((pkg, file) in COLOROS_ALWAYS) icon(pkg, file)
             return icons.size > before
@@ -692,7 +703,7 @@ object ForeignTheme {
         for (n in outer.names) {
             val m = UX_FILE.find(n) ?: continue
             val l = UX_LAYER.find(n.substring(m.groupValues[1].length)) ?: continue
-            val pkg = m.groupValues[3].takeIf { Safe.PACKAGE.matches(it) } ?: continue
+            val pkg = m.groupValues[3].takeIf { Safe.isPackage(it) } ?: continue
             val folder = byFolder.getOrPut(m.groupValues[1]) { density(m.groupValues[2]) to HashMap() }.second
             folder.getOrPut(pkg + "|" + l.groupValues[1]) { HashMap() }[l.groupValues[2]] = n
         }

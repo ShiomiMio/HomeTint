@@ -74,12 +74,13 @@ object ThemePictures : HwtTheme.Pictures {
 
     /** At most [MAX_SIDE] a side: the canvas and the picture on it scaled alike (a clock's layers fill the icon each). */
     override fun drawn(width: Int, height: Int, layers: List<HwtTheme.Layer>): ByteArray? {
-        val read = layers.map { (read(it.picture) ?: return null) to it }
         val k = minOf(1.0, MAX_SIDE / maxOf(width, height).toDouble())
         val out = canvas(maxOf(1, Math.round(width * k).toInt()), maxOf(1, Math.round(height * k).toInt()))
         out.createGraphics().apply {
             smooth(this)
-            for ((p, l) in read) {
+            // (One picture at a time: a live icon's many, all held at once, could take all the memory.)
+            for (l in layers) {
+                val p = read(l.picture) ?: return null
                 val t = java.awt.geom.AffineTransform.getRotateInstance(Math.toRadians(l.degrees), width * k / 2, height * k / 2)
                 t.concatenate(java.awt.geom.AffineTransform(k, 0.0, 0.0, k, l.left * k, l.top * k))
                 drawImage(p, t, null)
