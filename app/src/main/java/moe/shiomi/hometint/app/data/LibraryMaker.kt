@@ -159,7 +159,10 @@ object LibraryMaker {
             if (icons.size % 10 == 0) progress(icons.size)
         }
         val installed = launcherActivities(ctx).keys
-        return Made(icons) { id, _ -> madeEntry(id, info, icons, LibSource(LibSource.CREATED, mono = content.mono, color = content.color), installed) }
+        // (A new version keeps the cover chosen for the library, on the upload page.)
+        return Made(icons) { id, old ->
+            madeEntry(id, info, icons, LibSource(LibSource.CREATED, mono = content.mono, color = content.color), installed, old?.cover)
+        }
     }
 
     /**
@@ -180,7 +183,8 @@ object LibraryMaker {
     @WorkerThread
     internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Int) -> Unit): Made {
         val pack = o.pack
-        val versionCode = PackInfo.of(ctx, pack)?.versionCode ?: IconPacks.meta(ctx, pack)?.versionCode ?: 0
+        // (The version the icons are read from: a file's, when the pack was opened from one, not the installed app's.)
+        val versionCode = IconPacks.meta(ctx, pack)?.versionCode ?: PackInfo.of(ctx, pack)?.versionCode ?: 0
         val source = LibSource(LibSource.PACK, pack, versionCode, content.mono, content.color, o.whole, o.direct)
         val installed = launcherActivities(ctx).keys
         // A pack HomeTint made has Monet icons exactly where it has glyphs for them (its themed-icon map, its drawables'
@@ -505,22 +509,48 @@ object LibraryMaker {
      * Library entry [lib] with what [i] (the library a pack held) says that [given] (the info the conversion was given)
      * leaves empty or can't say: designer, translations, the shape of its colour icons, its own id (unless a library here
      * has it: that one is the library, this one a copy). A name or description that is the library's own in one of its
-     * languages (the pack shows it in the phone's) is its own main one again, and the pack's version its own.
+     * languages (the pack shows it in the phone's) is its own main one again, with those in all its languages ([given]'s
+     * lack the phone's, the pack's own there), and the pack's version its own.
      */
-    private fun withInfo(lib: LibraryRef, i: LibraryInfo, given: NewLibrary): LibraryRef {
+    internal fun withInfo(lib: LibraryRef, i: LibraryInfo, given: NewLibrary): LibraryRef {
         val m = Libraries.Meta.of(i)
         val id = m.id?.takeIf { given.libId == null && Store.config.libraries.none { l -> l.libId == it } }
         val names = setOfNotNull(m.name) + m.translations.values.mapNotNull { it.name }
         val descriptions = setOf(m.description) + m.translations.values.mapNotNull { it.description }
+        val ownName = lib.name in names
+        val ownDescription = lib.description.isEmpty() || lib.description in descriptions
         return lib.copy(
-            name = m.name?.takeIf { it.isNotBlank() && lib.name in names } ?: lib.name,
+            name = m.name?.takeIf { it.isNotBlank() && ownName } ?: lib.name,
             author = lib.author.ifEmpty { m.author },
-            description = if (lib.description.isEmpty() || lib.description in descriptions) m.description.ifEmpty { lib.description } else lib.description,
+            description = if (ownDescription) m.description.ifEmpty { lib.description } else lib.description,
             version = if (m.version.isNotEmpty() && (lib.version.isEmpty() || lib.version == given.version)) m.version else lib.version,
             license = lib.license.ifEmpty { m.license }, homepage = lib.homepage ?: m.homepage,
             shape = if (lib.shape == ColorShape.KEEP) m.shape else lib.shape, designer = lib.designer.ifEmpty { m.designer },
-            translations = lib.translations.ifEmpty { m.translations }, libId = id ?: lib.libId,
+            translations = texts(if (ownName) m.translations else given.translations, if (ownDescription) m.translations else given.translations),
+            libId = id ?: lib.libId,
         )
+    }
+
+    /** Texts in other languages: the names of [names], the descriptions of [descriptions]. */
+    private fun texts(names: Map<String, LocalText>, descriptions: Map<String, LocalText>): Map<String, LocalText> =
+        (names.keys + descriptions.keys).associateWith { LocalText(names[it]?.name, descriptions[it]?.description) }
+            .filterValues { it.name != null || it.description != null }
+
+    /**
+     * What a library converted from the pack [meta] tells of is called in other languages: as the pack is, its names while
+     * [name] is the pack's own and its descriptions while [description] is. When the pack has another form of the
+     * language these two are read in ([locale]: Traditional Chinese on a phone in Simplified), which would be shown for
+     * want of this one, this one is named too.
+     */
+    internal fun packTexts(meta: IconPacks.Meta, name: String, description: String, locale: java.util.Locale): Map<String, LocalText> {
+        val none = emptyMap<String, LocalText>()
+        val out = texts(
+            if (name == meta.name) meta.translations else none,
+            if (meta.description.isEmpty() || description == meta.description) meta.translations else none,
+        )
+        if (Safe.pickLanguage(out.keys, locale) == null) return out
+        val own = Safe.languageTag(locale.language + "-" + locale.country) ?: return out
+        return mapOf(own to LocalText(name, description.ifEmpty { null })) + (out - own)
     }
 
     /** Hour, minute and second hands turn; the rest stands. */
@@ -840,14 +870,8 @@ object LibraryMaker {
         return Store.saveMask(Glyphs.render(b.toDrawable(ctx.resources)))
     }
 
-    /** The app's own icon, full colour, as a square PNG. */
-    private fun currentColor(ctx: Context, e: AppEntry): ByteArray? {
-        val d = Resolver.rawIcon(ctx.packageManager, e.info) ?: return null
-        val size = 256
-        val b = createBitmap(size, size)
-        d.setBounds(0, 0, size, size)
-        d.draw(Canvas(b))
-        return Store.png(b)
-    }
+    /** The app's own icon, full colour, as a square PNG: drawn as the create page shows it (no black where it is clear). */
+    private fun currentColor(ctx: Context, e: AppEntry): ByteArray? = colorPreview(ctx, e, CURRENT_SIZE)?.let(Store::png)
 
+    private const val CURRENT_SIZE = 256
 }
