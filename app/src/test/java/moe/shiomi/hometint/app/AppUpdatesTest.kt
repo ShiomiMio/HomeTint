@@ -76,6 +76,38 @@ class AppUpdatesTest {
         assertNull(AppUpdates.pick(emptyList(), "0.6.0", test = true))
     }
 
+    /** Test versions count up: the tenth is newer than the ninth, not older than the second. */
+    @Test
+    fun testVersionsCountUp() {
+        val order = listOf("1.0.7", "1.1.0-alpha.2", "1.1.0-beta", "1.1.0-beta.1", "1.1.0-beta.2", "1.1.0-beta.9", "1.1.0-beta.10",
+            "1.1.0-beta.10.1", "1.1.0-beta.11", "1.1.0-rc.1", "1.1.0-rc.12", "1.1.0", "1.1.1-beta.1", "1.10.0-beta.1")
+        for (i in order.indices) for (j in order.indices) {
+            assertEquals(order[i] + " / " + order[j], i.compareTo(j), AppUpdates.compare(order[i], order[j]))
+        }
+        assertEquals(0, AppUpdates.compare("v1.1-beta.2", "1.1.0-beta.2"))
+        assertNull(AppUpdates.compare("beta", "1.0"))
+
+        val all = AppUpdates.parse(JSONArray(listOf(both("v1.1.0-beta.9"), both("v1.1.0-beta.10"), both("v1.1.0-beta.2"), both("v1.0.7"))).toString(), repo)
+        assertEquals("1.1.0-beta.10", AppUpdates.pick(all, "1.1.0-beta.4", test = true)?.version)
+        assertEquals("1.1.0-beta.10", AppUpdates.pick(all, "1.1.0-beta.9", test = true)?.version)
+        assertNull(AppUpdates.pick(all, "1.1.0-beta.10", test = true))
+        val md = "## 1.1.0-beta.10\n- Ten\n## 1.1.0-beta.9\n- Nine\n## 1.1.0-beta.8\n- Eight\n"
+        assertEquals(listOf("1.1.0-beta.10", "1.1.0-beta.9"), AppUpdates.changes(md, "1.1.0-beta.8", "1.1.0-beta.10").map { it.version })
+    }
+
+    /** The changelog may come online after the release: nothing in it yet is no changelog, not an empty one. */
+    @Test
+    fun changelogWithoutTheVersion() {
+        val old = listOf(AppUpdates.Changes("1.0", listOf("a")))
+        val new = listOf(AppUpdates.Changes("1.1", listOf("b"))) + old
+        assertEquals(new, AppUpdates.newestOf(new, "1.1") { error("not asked") })
+        assertEquals(new, AppUpdates.newestOf(old, "1.1") { new })
+        assertEquals(old, AppUpdates.newestOf(old, "1.1") { emptyList() })
+        assertEquals(old, AppUpdates.newestOf(null, "1.1") { old })
+        assertNull(AppUpdates.newestOf(emptyList(), "1.1") { emptyList() })
+        assertNull(AppUpdates.newestOf(null, "1.1") { null })
+    }
+
     @Test
     fun changelogLanguages() {
         fun lang(tag: String) = AppUpdates.changelogLanguage(Locale.forLanguageTag(tag))

@@ -4,4 +4,12 @@
     <style name="Theme.HomeTint" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
     </style>
+    <!-- Light chosen in the app, whatever the phone's own mode is (ui/ComposeActivity.kt). -->
+    <style name="Theme.HomeTint.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+    <!-- Dark chosen in the app. -->
+    <style name="Theme.HomeTint.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
 </resources>

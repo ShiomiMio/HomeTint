@@ -64,7 +64,6 @@ import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.LogExport
-import moe.shiomi.hometint.app.MoveSettings
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.app.data.Failures
@@ -214,7 +213,7 @@ internal fun HomeScreen(nav: Nav) {
     // Until the service answers: the last active state (cached), else "checking"; never a red "inactive" first.
     val cached = remember { UiPrefs.lastActive(ctx)?.let { Status(Tone.GOOD, R.string.status_active, it, null) } }
     var hintTick by remember { mutableIntStateOf(0) }
-    var moving by remember { mutableStateOf(false) }
+    OpensOtherEdition()
     var askRestart by rememberSaveable { mutableStateOf(false) }
     val status by produceState(cached, tick, xTick, resumed, localeKey(), hintTick) {
         value = withContext(Dispatchers.IO) { status(ctx) } ?: value
@@ -288,14 +287,10 @@ internal fun HomeScreen(nav: Nav) {
                 Xposed.changed()
             }
             // Settings move over to the no-root edition as a backup it restores (with Undo there).
-            StatusAction.MOVE -> if (!moving) scope.launch {
-                // (Writing the backup takes a few seconds with many libraries: the button turns into a loading indicator
-                // meanwhile, as an update's does, and isn't asked twice.)
-                moving = true
+            // (The button is a loading indicator while the backup is written, as an update's is.)
+            StatusAction.MOVE -> if (!MoveOver.running) {
                 snackbar.currentSnackbarData?.dismiss()
-                val intent = withContext(Dispatchers.IO) { runCatching { MoveSettings.intent(ctx) }.getOrNull() }
-                moving = false
-                if (intent == null || runCatching { ctx.startActivity(intent) }.isFailure) {
+                MoveOver.start(ctx) {
                     Failures.show(Failures.Failure(Failures.START, "move", { it.getString(R.string.backup_failed) }, null, R.string.retry) { act(a) })
                 }
             }
@@ -382,7 +377,7 @@ internal fun HomeScreen(nav: Nav) {
     }
 
     // Asks GitHub for a newer version once a day, when the start page shows (switched off in Settings).
-    LaunchedEffect(resumed) { if (AppUpdates.due()) AppUpdates.checkNow(ctx) }
+    LaunchedEffect(resumed) { AppUpdates.checkIfDue(ctx) }
     val guideHeader = stringResource(if (guide is Guide.Repick) R.string.icon_packs else R.string.guide_header)
     // What failed in the background since HomeTint was last open: said until it is closed, or works.
     val failTick = Failures.tick.intValue
@@ -425,7 +420,7 @@ internal fun HomeScreen(nav: Nav) {
         if (Edition.MODULE && status?.tone != Tone.HIDDEN) {
             group(null, 1) { _, shapes ->
                 StatusItem(status ?: Status(Tone.CHECKING, R.string.status_checking, null, null), shapes,
-                    busy = if (moving) StatusAction.MOVE else if (launcherRestarting) StatusAction.RESTART else null) { act(it) }
+                    busy = if (MoveOver.running) StatusAction.MOVE else if (launcherRestarting) StatusAction.RESTART else null) { act(it) }
             }
         }
         movedFrom?.let { packs ->
