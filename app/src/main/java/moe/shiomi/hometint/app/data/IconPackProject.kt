@@ -4,7 +4,6 @@ package moe.shiomi.hometint.app.data
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,7 +15,6 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import moe.shiomi.hometint.app.data.IconPackExport.MIN_SDK
 import moe.shiomi.hometint.app.data.IconPackExport.Record
-import moe.shiomi.hometint.format.bestEffort
 
 /**
  * A pack as an Android project (Android Studio, Gradle), for stores that take app bundles only (Google Play) and for
@@ -44,14 +42,15 @@ internal object IconPackProject {
     val finished = mutableStateOf<Boolean?>(null)
 
     /**
-     * Exports pack [r]'s project into document [uri] (just made by the system's file picker); the document goes again
-     * if the export fails, or when another export is still running.
+     * Exports pack [r]'s project into document [uri] (picked in the system's file picker), which is written only once the
+     * project is made: a document just made goes again when it can't be, or when another export is still running; an
+     * existing file chosen to be written over stays.
      */
     fun start(ctx: Context, r: Record, uri: Uri) {
         val app = ctx.applicationContext
         synchronized(this) {
             if (running.value != null) {
-                bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                Thread({ Convert.deleteIfEmpty(app, uri) }, "HomeTintProject").start()
                 return
             }
             running.value = r.pkg
@@ -60,43 +59,44 @@ internal object IconPackProject {
         total.intValue = 0
         Thread({
             val ok = runCatching {
-                app.contentResolver.openOutputStream(uri)?.use { out -> export(app, r, out) { n, all ->
+                export(app, r, uri) { n, all ->
                     progress.intValue = n
                     total.intValue = all
-                } } ?: error("no stream")
+                }
             }.onFailure {
                 Log.w(IconPackExport.TAG, "project export failed", it)
-                // (Not a half-written zip left behind.)
-                bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                // (Written to in part, it is gone already: Exports.document.)
+                Convert.deleteIfEmpty(app, uri)
             }.isSuccess
             finished.value = ok
             running.value = null
         }, "HomeTintProject").start()
     }
 
-    /** A document made for an export that can't start (its pack is gone): removed again. */
-    fun discard(ctx: Context, uri: Uri) {
-        bestEffort { DocumentsContract.deleteDocument(ctx.applicationContext.contentResolver, uri) }
-    }
-
-    /** The project of pack [r] as a zip (a folder named after its package) into [out]. */
+    /** The project of pack [r] as a zip (a folder named after its package) into document [uri]. */
     @WorkerThread
-    fun export(ctx: Context, r: Record, out: OutputStream, progress: (Int, Int) -> Unit) {
+    private fun export(ctx: Context, r: Record, uri: Uri, progress: (Int, Int) -> Unit) {
         require(PackNames.valid(r.pkg)) { "package name: ${r.pkg}" }
         val spool = java.io.File.createTempFile("project", null, ctx.cacheDir)
-        SpooledFiles(spool).use { export(ctx, r, out, progress, IconPackBuild.Project(it)) }
+        SpooledFiles(spool).use {
+            val project = IconPackBuild.Project(it)
+            val fields = fields(build(ctx, r, progress, project), ctx.applicationInfo.targetSdkVersion)
+            Exports.document(ctx, uri, spool.length()) { out ->
+                ctx.assets.open(ASSET).use { template -> write(template, project.files, fields, r.pkg + "/", out) }
+            }
+        }
     }
 
-    private fun export(ctx: Context, r: Record, out: OutputStream, progress: (Int, Int) -> Unit, project: IconPackBuild.Project) {
-        val (apk, _) = IconPackBuild.build(ctx, r, progress, project)
+    /** Fills [project] with pack [r]'s files; returns the record as the pack says it (IconPackBuild.build). */
+    private fun build(ctx: Context, r: Record, progress: (Int, Int) -> Unit, project: IconPackBuild.Project): Record {
+        val (apk, made) = IconPackBuild.build(ctx, r, progress, project)
         try {
             // Checked as every pack is: the project holds what this APK holds.
             PackGuard.check(ctx, apk, r.pkg)
         } finally {
             apk.parentFile?.deleteRecursively()
         }
-        val fields = fields(r, ctx.applicationInfo.targetSdkVersion)
-        ctx.assets.open(ASSET).use { write(it, project.files, fields, r.pkg + "/", out) }
+        return made
     }
 
     /** What the template project's [FILLED] files are filled in with. */

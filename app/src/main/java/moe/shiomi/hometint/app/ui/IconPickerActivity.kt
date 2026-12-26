@@ -43,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,7 +63,6 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
 import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.IconPacks
@@ -103,8 +102,8 @@ class IconPickerActivity : ComposeActivity() {
         var group by rememberSaveable { mutableStateOf<String?>(null) }
         val tick = Store.tick.intValue
         val data by produceState<Groups?>(null, group, localeKey(), tick) { value = withContext(Dispatchers.IO) { load(ctx, group) } }
+        val keyboard = LocalSoftwareKeyboardController.current
         // Browsing a library: an icon replaced by an image the user picks (Undo in the message).
-        val scope = rememberCoroutineScope()
         val snackbar = remember { SnackbarHostState() }
         // (The outcome and its Undo are held outside the page: UiTasks.)
         val held = heldKey(PAGE)
@@ -135,7 +134,8 @@ class IconPickerActivity : ComposeActivity() {
                 textFieldState = text,
                 searchBarState = searchState,
                 colors = colors.searchBarColors.inputFieldColors,
-                onSearch = { scope.launch { searchState.animateToCollapsed() } },
+                // (What was found stays: the page under the search shows everything again.)
+                onSearch = { keyboard?.hide() },
                 placeholder = { Text(title, modifier = Modifier.clearAndSetSemantics {}) },
                 leadingIcon = { SearchLeading(searchState) },
                 trailingIcon = searchTrailing(text),

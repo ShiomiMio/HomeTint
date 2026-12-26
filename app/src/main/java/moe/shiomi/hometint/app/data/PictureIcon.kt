@@ -49,6 +49,9 @@ object PictureIcon {
     /** Colour channels' largest step between neighbours that still counts as the same background. */
     private const val STEP = 18
 
+    /** The same for a pixel beside the subject, where only a flat background goes on (see [removeBackground]). */
+    private const val FLAT_STEP = 2
+
     /** Opaque enough to be background (or subject); fainter pixels are left as they are. */
     private const val OPAQUE = 128
 
@@ -78,6 +81,7 @@ object PictureIcon {
         if (n == 0) return false
         val bg = BooleanArray(n)
         val queue = IntArray(n)
+        val around = IntArray(4)
         var head = 0
         var tail = 0
         fun seed(i: Int) {
@@ -98,20 +102,22 @@ object PictureIcon {
             val i = queue[head++]
             val x = i % w
             val y = i / w
-            val c = px[i]
-            fun spread(j: Int) {
-                if (!bg[j] && px[j] ushr 24 >= OPAQUE && step(c, px[j]) <= STEP) {
-                    bg[j] = true
-                    queue[tail++] = j
-                }
+            around[0] = if (x > 0) i - 1 else -1
+            around[1] = if (x < w - 1) i + 1 else -1
+            around[2] = if (y > 0) i - w else -1
+            around[3] = if (y < h - 1) i + w else -1
+            // At the subject's edge (a neighbour far apart) only a flat background goes on: where a round subject's edge
+            // runs level, its smoothed pixels lead from the background into the subject in small steps along the edge.
+            var limit = STEP
+            for (j in around) if (j >= 0 && px[j] ushr 24 >= OPAQUE && step(px[i], px[j]) > STEP) limit = FLAT_STEP
+            for (j in around) if (j >= 0 && !bg[j] && px[j] ushr 24 >= OPAQUE && step(px[i], px[j]) <= limit) {
+                bg[j] = true
+                queue[tail++] = j
             }
-            if (x > 0) spread(i - 1)
-            if (x < w - 1) spread(i + 1)
-            if (y > 0) spread(i - w)
-            if (y < h - 1) spread(i + w)
         }
-        // (A picture that is all background, a plain colour or a smooth photo, has no subject to keep.)
-        if (tail == 0 || tail > n * 97 / 100) return false
+        // (A picture that is all background, a plain colour or a smooth photo, has no subject to keep. Of its own pixels:
+        // what lies outside a picture that isn't square is transparent.)
+        if (tail == 0 || tail > px.count { it ushr 24 >= OPAQUE } * 97L / 100) return false
         // The subject's edge pixels that are part background (antialiasing): fainter the closer they are to it.
         for (i in 0 until n) {
             if (bg[i]) continue

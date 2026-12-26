@@ -239,4 +239,28 @@ class PngCompressTest {
         assertNull(PngCompress.stripped(byteArrayOf(1, 2, 3)))
         assertEquals(decode(plain).argb.toList(), decode(PngCompress.stripped(plain)!!).argb.toList())
     }
+
+    @Test
+    fun knowsWhatItWrote() {
+        val pictures = listOf(
+            IntArray(64 * 64) { 0xff000000.toInt() or it * 4099 },                         // RGB
+            IntArray(64 * 64) { (it and 0xff shl 24) or (it * 4099 and 0xffffff) }, // RGBA
+            IntArray(64 * 64) { (it * 7 and 0xff shl 24) or 0xffffff },                      // a Monet icon's
+            IntArray(64 * 64) { if (it % 3 == 0) 0 else 0xff336699.toInt() },                // a palette
+        )
+        for (px in pictures) {
+            val png = PngCompress.encode(64, 64, px)
+            assertTrue(PngCompress.isPacked(png))
+            assertTrue(PngCompress.isPlain(png))
+            // (Cut, or followed by something: to be written again.)
+            assertTrue(!PngCompress.isPacked(png.copyOf(png.size - 1)))
+            assertTrue(!PngCompress.isPacked(png + 0))
+        }
+        // The same pixels as Java writes them (a lower level): not packed.
+        val few = IntArray(64 * 64) { if (it % 3 == 0) 0x80112233.toInt() else 0xff336699.toInt() }
+        val image = java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        image.setRGB(0, 0, 64, 64, few, 0, 64)
+        val other = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(image, "png", it) }.toByteArray()
+        assertTrue(!PngCompress.isPacked(other))
+    }
 }

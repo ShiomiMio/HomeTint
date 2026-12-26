@@ -74,6 +74,65 @@ object PngCompress {
         return null
     }
 
+    /**
+     * Whether PNG [png] is already as [encode] writes one: nothing in it but its pixels, of 8 bits a channel at most, at
+     * zlib's best level (Android writes at a lower one). Writing such a picture again took most of an export's time and
+     * gave the same size: a library made with HomeTint's tools is all such pictures.
+     */
+    fun isPacked(png: ByteArray): Boolean = plainLevel(png) == 3 && png[24] <= 8
+
+    /**
+     * Whether PNG [png] is a whole file with nothing in it but its pixels, of 8 bits a channel at most (what [encode]
+     * writes): one that can be kept as it is where a picture of our own is wanted.
+     */
+    fun isPlain(png: ByteArray): Boolean = plainLevel(png) >= 0 && png[24] <= 8
+
+    /** How hard the writer of plain PNG [png] tried (zlib's 0 to 3); -1 when it has other chunks, or isn't whole. */
+    private fun plainLevel(png: ByteArray): Int {
+        if (png.size < 26 || !png.copyOf(8).contentEquals(SIGNATURE)) return -1
+        var i = 8
+        var level = -1
+        while (i + 8 <= png.size) {
+            val length = intAt(png, i)
+            if (length < 0 || length > png.size - i - 12) return -1
+            when (String(png, i + 4, 4, Charsets.ISO_8859_1)) {
+                "IHDR", "PLTE", "tRNS" -> Unit
+                // (The two top bits of a zlib stream's second byte: how hard its writer tried, 3 the most.)
+                "IDAT" -> if (level < 0 && length >= 2) level = (png[i + 9].toInt() and 0xFF) ushr 6
+                "IEND" -> return if (i + 12 == png.size) level else -1
+                else -> return -1
+            }
+            i += 12 + length
+        }
+        return -1
+    }
+
+    /** The first 257 colours of a picture, without an object for every pixel. */
+    private class Colors {
+        private val table = IntArray(1024)
+        private val used = BooleanArray(1024)
+        private var last = 0
+        var size = 0
+            private set
+
+        fun add(p: Int) {
+            if (size > 256 || (size > 0 && p == last)) return
+            last = p
+            var i = (p * -0x61c88647) ushr 22
+            while (used[i]) {
+                if (table[i] == p) return
+                i = (i + 1) and 1023
+            }
+            used[i] = true
+            table[i] = p
+            size++
+        }
+
+        fun toList(): List<Int> = table.indices.filter { used[it] }.map { table[it] }
+    }
+
+    private fun truecolorType(opaque: Boolean, gray: Boolean): Int = if (gray) (if (opaque) 0 else 4) else if (opaque) 2 else 6
+
     private fun intAt(b: ByteArray, i: Int) = ((b[i].toInt() and 0xff) shl 24) or ((b[i + 1].toInt() and 0xff) shl 16) or
         ((b[i + 2].toInt() and 0xff) shl 8) or (b[i + 3].toInt() and 0xff)
 
@@ -106,14 +165,14 @@ object PngCompress {
     )
 
     private fun palette(width: Int, height: Int, px: IntArray): Raw? {
-        val counts = HashMap<Int, Int>()
+        val found = Colors()
         for (p in px) {
-            counts[p] = (counts[p] ?: 0) + 1
-            if (counts.size > 256) return null
+            found.add(p)
+            if (found.size > 256) return null
         }
         // Transparent entries first (tRNS then stops at the last of them), in order of alpha, then of colour: similar
         // indices for similar pixels.
-        val colors = counts.keys.sortedWith(compareBy<Int>({ it ushr 24 }, { it and 0xFFFFFF }))
+        val colors = found.toList().sortedWith(compareBy<Int>({ it ushr 24 }, { it and 0xFFFFFF }))
         val index = HashMap<Int, Int>(colors.size * 2)
         colors.forEachIndexed { i, c -> index[c] = i }
         val depth = when {
@@ -125,8 +184,14 @@ object PngCompress {
         val stride = (width * depth + 7) / 8
         val rows = Array(height) { y ->
             val row = ByteArray(stride)
+            var seen = colors[0]
+            var i = 0
             for (x in 0 until width) {
-                val i = index.getValue(px[y * width + x])
+                val p = px[y * width + x]
+                if (p != seen) {
+                    seen = p
+                    i = index.getValue(p)
+                }
                 val bit = x * depth
                 val shift = 8 - depth - (bit and 7)
                 row[bit ushr 3] = (row[bit ushr 3].toInt() or (i shl shift)).toByte()
@@ -145,11 +210,12 @@ object PngCompress {
     }
 
     private fun truecolor(width: Int, height: Int, px: IntArray, opaque: Boolean, gray: Boolean): Raw {
-        val (type, bpp) = when {
-            gray && opaque -> 0 to 1
-            gray -> 4 to 2
-            opaque -> 2 to 3
-            else -> 6 to 4
+        val type = truecolorType(opaque, gray)
+        val bpp = when (type) {
+            0 -> 1
+            4 -> 2
+            2 -> 3
+            else -> 4
         }
         val rows = Array(height) { y ->
             val row = ByteArray(width * bpp)

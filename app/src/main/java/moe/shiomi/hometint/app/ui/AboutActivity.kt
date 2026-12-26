@@ -139,7 +139,7 @@ class Component(val name: String, val holder: String, val modified: String? = nu
     val detail get() = name.substringAfter(" (", "").removeSuffix(")").ifEmpty { null }
 }
 
-/** Everything in the APK's runtime classpath plus the vendored and copied sources; versions follow app/build.gradle.kts. */
+/** Everything in the APK's runtime classpath plus the vendored and copied sources and what icon packs are made from; versions follow app/build.gradle.kts. */
 val COMPONENTS = listOf(
     Component("Jetpack Compose 1.13.1", "The Android Open Source Project"),
     Component("Compose Material 3 1.5.0", "The Android Open Source Project"),
@@ -154,6 +154,9 @@ val COMPONENTS = listOf(
     Component("JetBrains Java Annotations 23.0.0", "JetBrains s.r.o."),
     Component("Guava listenablefuture 1.0 (empty placeholder)", "The Guava Authors"),
     Component("ZXing core 3.6.0", "ZXing authors"),
+    // (In the APK as files, assets/iconpack/: the pack app its icon packs are made from, and the project one is exported as.)
+    Component("Material Components for Android 1.14.0 (in the icon packs HomeTint makes)", "Google LLC"),
+    Component("Gradle Wrapper (in exported icon pack projects)", "Gradle, Inc."),
 )
 
 /** The author's public contact (the privacy policy's), for word on translations. */

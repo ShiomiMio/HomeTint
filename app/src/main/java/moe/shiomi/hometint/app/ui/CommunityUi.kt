@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package moe.shiomi.hometint.app.ui
 
 import android.content.Intent
@@ -23,8 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -80,6 +80,8 @@ import moe.shiomi.hometint.format.bestEffort
 fun communityError(res: android.content.res.Resources, e: Throwable): String = res.getString(
     when {
         e is Community.MismatchException -> R.string.community_mismatch
+        // (No browser to sign in with.)
+        e is android.content.ActivityNotFoundException -> R.string.page_open_failed
         e is Community.ApiException -> when (e.code) {
             "signed_out" -> R.string.err_signed_out
             "no_license" -> R.string.err_no_license
@@ -128,6 +130,9 @@ fun communityError(res: android.content.res.Resources, e: Throwable): String = r
         else -> R.string.community_unavailable
     },
 )
+
+/** Sending the same again may still work after [e]: the connection, or a limit; not what the server refuses for good. */
+fun mayStillWork(e: Throwable): Boolean = e !is Community.ApiException || e.code in setOf("rate_limited", "server_error", "too_long")
 
 /**
  * Signing out at a source, asked first: [start] opens a dialog saying what signing out means; once confirmed the
@@ -188,13 +193,18 @@ fun StatusLabel(text: String, container: androidx.compose.ui.graphics.Color, con
  * request is polled only to notice a refusal or the deadline. [signedIn] gets the GitHub user name. The request
  * survives rotation and the trip to the browser. The first sign-in at a source asks first, wherever it starts: what the
  * server keeps and where (its privacy policy; PIPL's separate consent to a transfer abroad).
+ *
+ * [waiting] from the click until it ends; [busy] only while its page isn't open yet. Come back from the browser without
+ * having signed in, [start] starts anew.
  */
-class SignIn(val waiting: Boolean, val start: () -> Unit)
+class SignIn(val waiting: Boolean, val busy: Boolean, val start: () -> Unit)
 
 @Composable
 fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (String) -> Unit): SignIn {
     val ctx = LocalContext.current
     var request by rememberSaveable { mutableStateOf<String?>(null) }
+    // The sign-in this one took the place of: the browser may still come back with it.
+    var before by rememberSaveable { mutableStateOf<String?>(null) }
     var interval by rememberSaveable { mutableLongStateOf(2000L) }
     var until by rememberSaveable { mutableLongStateOf(0L) }
     var starting by remember { mutableStateOf(false) }
@@ -205,7 +215,7 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
         Community.loginResults.collect { r ->
             if (r == null || source == null || r.source != source) return@collect
             // (Another sign-in's result, while this one waits: left for its own page.)
-            if (request != null && r.request != request) return@collect
+            if (request != null && r.request != request && !(r.request == before && r.login != null)) return@collect
             Community.loginResults.value = null
             request = null
             if (r.login != null) signedIn(r.login) else if (r.error != null) onError(r.error)
@@ -230,6 +240,13 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
         request = null
         onError(Community.ApiException("expired", 410))
     }
+    /** Opens the sign-in page from page [p]; without an app to open it in, the sign-in ends here (it could only expire). */
+    fun browse(p: android.content.Context, url: String) {
+        runCatching { p.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }.onFailure {
+            request = null
+            onError(it)
+        }
+    }
     fun begin() {
         if (source == null || starting || request != null) return
         starting = true
@@ -245,7 +262,7 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
                     interval = s.interval
                     until = s.expiresAt
                     request = s.request
-                    page.get()?.let { p -> bestEffort { p.startActivity(Intent(Intent.ACTION_VIEW, s.url.toUri())) } }
+                    page.get()?.let { p -> browse(p, s.url) }
                 }.onFailure(onError)
             }
         }.start()
@@ -255,8 +272,15 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
         Community.consent(ctx, source, version)
         begin()
     }
-    return SignIn(waiting = req != null || starting || asking) {
-        if (source == null || starting || request != null) return@SignIn
+    return SignIn(waiting = req != null || starting || asking, busy = starting || asking) {
+        if (source == null || starting) return@SignIn
+        // (Under way: back from the browser without having signed in. A new one, as the server lets only the browser that
+        // opened a sign-in's page first go on with it. Agreed to its policy already.)
+        if (request != null) {
+            before = request
+            request = null
+            return@SignIn begin()
+        }
         // (The dialog asks the server which version is in force; agreed to it already, the sign-in goes straight on.)
         asking = true
     }
@@ -278,7 +302,8 @@ fun ConsentDialog(source: String, signIn: Boolean = true, onDismiss: () -> Unit,
     // (Agreed to this version already: nothing to ask.)
     val already = asked?.isSuccess == true && Community.consented(ctx, source, info?.policies.orEmpty())
     LaunchedEffect(already) { if (already && signIn) onAgree(info?.policies.orEmpty()) }
-    if ((already && signIn) || asked == null) return
+    // (Agreed before, most likely to this version: the dialog only shows once it is known that it has to.)
+    if ((already && signIn) || (asked == null && attempt == 0 && Community.consented(ctx, source))) return
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.community_consent_title)) },
@@ -374,9 +399,7 @@ fun SourceDialog(sources: List<String>, selected: String?, builtIn: String?, onD
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (s != builtIn) {
-                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { onRemove(s) }) {
-                                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
-                            }
+                            TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.delete)) { onRemove(s) }
                         }
                     }
                 }
@@ -414,17 +437,19 @@ val PROFILE_REPORT_REASONS = listOf(
 
 /**
  * Reporting a library: the reason (radio buttons, as a single-choice dialog), and details in the reporter's own words
- * (several lines; needed for "Other", which says nothing by itself).
+ * (several lines; needed for "Other", which says nothing by itself). [draft]: the reason and details of a report that
+ * couldn't be sent.
  */
 @Composable
 fun ReportDialog(
     title: String? = null,
     reasons: List<Pair<String, Int>> = REPORT_REASONS,
+    draft: Pair<String, String>? = null,
     onDismiss: () -> Unit,
     onReport: (reason: String, note: String) -> Unit,
 ) {
-    var reason by rememberSaveable { mutableStateOf<String?>(null) }
-    val note = rememberTextFieldState()
+    var reason by rememberSaveable { mutableStateOf(draft?.first) }
+    val note = rememberTextFieldState(draft?.second.orEmpty())
     val text = Safe.text(note.text.toString(), moe.shiomi.hometint.format.Limits.DESCRIPTION_MAX, multiline = true)
     val missing = reason == "other" && text.isEmpty()
     AlertDialog(

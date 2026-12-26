@@ -28,6 +28,9 @@ import org.json.JSONObject
  * sizes are capped, and it never switches on what needs root (system icon files): that stays as it is here. A backup
  * past any limit is refused whole ([TooLargeException]) rather than restored in part. Old backups read the same way;
  * fields a newer HomeTint adds are ignored by an older one.
+ *
+ * Neither way holds more than a few pictures in memory (InOrder): a backup with several large libraries is a gigabyte
+ * and more. The pictures of a restore that fails half way are files nothing refers to, which the clean-up takes.
  */
 object Backup {
     private const val CONFIG = "config.json"
@@ -40,27 +43,57 @@ object Backup {
     private const val LIBRARY_ICON_BYTES = 1536
     /** A library's icon list: room for [Config.MAX_LIBRARY_ICONS] icons of [LIBRARY_ICON_BYTES] each. */
     private const val LIBRARY_MAX = Config.MAX_LIBRARY_ICONS * LIBRARY_ICON_BYTES
-    private const val MAX_ENTRIES = 50_000
-    private const val MAX_TOTAL = 512L shl 20
+    /** Files in a backup: a library with an icon for every app has up to 20,000, and someone may have a dozen of them. */
+    private const val MAX_ENTRIES = 500_000
+    private const val MAX_TOTAL = 8L shl 30
+    /** Room left on the phone by a restore; checked once every [ROOM_EVERY] pictures. */
+    private const val MIN_ROOM = 200L shl 20
+    private const val ROOM_EVERY = 256
     /** Largest side of a restored source image (they are only re-read to make a mask again). */
     private const val SOURCE_MAX = 1024
 
     /** A library's PackExtras: room for [PackExtras.MAX_COMPONENTS] entry points (~100 bytes each) and its files' ids. */
     private const val EXTRAS_MAX = 8 shl 20
 
-    /** ui.json holds four short values (a larger one is ignored: it is the settings app's look, not the configuration). */
+    /** ui.json holds a few short values (a larger one is ignored: it is the settings app's look, not the configuration). */
     private const val UI_MAX = 4096
     private val SOURCE_ID = Regex("s[0-9a-f]{40}")
 
-    @WorkerThread
-    fun export(out: OutputStream) {
-        val c = Store.config
+    /** Every file a backup made now holds besides its lists: the colour icons, masks and source images in use. */
+    private class Pictures(val colors: Set<String>, val icons: Set<String>, val sources: Set<String>) {
+        fun files(): Sequence<Pair<String, File>> =
+            colors.asSequence().map { "colors/$it.png" to File(Store.colorsDir, "$it.png") } +
+                icons.asSequence().map { "icons/$it.png" to File(Store.iconsDir, "$it.png") } +
+                sources.asSequence().map { "sources/$it.png" to File(Store.sourcesDir, "$it.png") }
+        val size get() = colors.size + icons.size + sources.size
+    }
+
+    private fun pictures(c: Config): Pictures {
         val icons = HashSet<String>()
         val sources = HashSet<String>()
+        val colors = HashSet<String>()
         c.rules.values.forEach { r ->
             if (r.kind == Rules.Kind.FILE) r.arg?.let(icons::add)
             r.origin?.src?.let(sources::add)
         }
+        for (lib in c.libraries) {
+            Store.libraryIcons(lib.id).forEach { if (it.color) colors += it.file else icons += it.file }
+            lib.cover?.let(colors::add)
+            Store.packExtras(lib.id)?.files?.forEach { if (Config.isColorId(it)) colors += it else icons += it }
+        }
+        c.colorRules.values.forEach { r -> r.file?.let(colors::add) }
+        return Pictures(colors, icons, sources)
+    }
+
+    /** About how large a backup made now is (its pictures: the rest is small). */
+    @WorkerThread
+    fun size(): Long = pictures(Store.config).files().sumOf { (_, f) -> f.length() }
+
+    /** Writes a backup to [out]; [progress] hears how far it is (0 to 1). */
+    @WorkerThread
+    fun export(out: OutputStream, progress: (Float) -> Unit = {}) {
+        val c = Store.config
+        val pictures = pictures(c)
         ZipOutputStream(out).use { z ->
             fun put(name: String, bytes: ByteArray) {
                 z.putNextEntry(ZipEntry(name))
@@ -69,22 +102,27 @@ object Backup {
             }
             put(CONFIG, c.toJson().toString(1).toByteArray())
             put(UI, UiPrefs.toJson().toString(1).toByteArray())
-            val colors = HashSet<String>()
             for (lib in c.libraries) {
-                val list = Store.libraryIcons(lib.id)
-                put("libraries/${lib.id}.json", Config.libIconsToJson(list).toString().toByteArray())
-                list.forEach { if (it.color) colors += it.file else icons += it.file }
-                lib.cover?.let(colors::add)
-                Store.packExtras(lib.id)?.let { x ->
-                    put("libraries/${lib.id}.pack", x.toJson().toString().toByteArray())
-                    x.files.forEach { if (Config.isColorId(it)) colors += it else icons += it }
-                }
+                put("libraries/${lib.id}.json", Config.libIconsToJson(Store.libraryIcons(lib.id)).toString().toByteArray())
+                Store.packExtras(lib.id)?.let { x -> put("libraries/${lib.id}.pack", x.toJson().toString().toByteArray()) }
             }
-            c.colorRules.values.forEach { r -> r.file?.let(colors::add) }
-            colors.forEach { id -> File(Store.colorsDir, "$id.png").takeIf { it.isFile }?.let { put("colors/$id.png", it.readBytes()) } }
-            icons.forEach { id -> File(Store.iconsDir, "$id.png").takeIf { it.isFile }?.let { put("icons/$id.png", it.readBytes()) } }
-            sources.forEach { id -> File(Store.sourcesDir, "$id.png").takeIf { it.isFile }?.let { put("sources/$id.png", it.readBytes()) } }
+            var done = 0
+            for ((name, f) in pictures.files()) {
+                progress(done++.toFloat() / pictures.size)
+                if (!f.isFile) continue
+                // (As it is: deflating a PNG again gains nothing and takes most of the time.)
+                val bytes = f.readBytes()
+                z.putNextEntry(ZipEntry(name).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = bytes.size.toLong()
+                    crc = java.util.zip.CRC32().apply { update(bytes) }.value
+                })
+                z.write(bytes)
+                z.closeEntry()
+            }
         }
+        progress(1f)
     }
 
     /** Whether [input] is a HomeTint backup: its configuration among the first entries (export writes it first). */
@@ -101,9 +139,9 @@ object Backup {
     /**
      * Restores a backup, replacing the whole configuration; returns how many custom apps and libraries it brought. The
      * settings app's own choices, when the backup has them, go to [ui] (UiPrefs.fromJson checks each). [progress] hears
-     * how far the images are (0 to 1): decoding each again is what takes long.
+     * how far the images are (0 to 1, of those its lists name): decoding each again is what takes long.
      *
-     * Images are decoded again on several threads. Two kinds need no decoding: a file already here under the id the
+     * Images are decoded again on several threads while the backup is read. Two kinds need no decoding: a file already here under the id the
      * backup names (ids are content hashes of HomeTint's own files: it is the same picture), and, from a [trusted]
      * source, a PNG whose content hash is its id. Trusted is the other edition of HomeTint moving its settings over,
      * through the way in only apps signed with HomeTint's key may use: its files were made safe when they came into it,
@@ -115,12 +153,56 @@ object Backup {
         var uiJson: JSONObject? = null
         val libraries = HashMap<String, List<LibIcon>>()
         val extras = HashMap<String, PackExtras>()
-        val masks = HashMap<String, ByteArray>()
-        val colors = HashMap<String, ByteArray>()
-        val sources = HashMap<String, ByteArray>()
         var entries = 0
         var total = 0L
-        ZipInputStream(input).use { z ->
+
+        // Every image decoded within limits and stored as a PNG of our own: old id -> new id, where it isn't the same (as
+        // it is for HomeTint's own files, which come out byte for byte the same).
+        val t0 = System.nanoTime()
+        val ids = HashMap<String, String>()
+        var images = 0
+        var here = 0
+        var expected = 0
+        val copied = java.util.concurrent.atomic.AtomicInteger()
+
+        /** The images the lists read so far name (they come before the images). */
+        fun named(): Int {
+            val all = HashSet<String>()
+            config?.let { c ->
+                c.rules.values.forEach { r ->
+                    if (r.kind == Rules.Kind.FILE) r.arg?.let(all::add)
+                    r.origin?.src?.let(all::add)
+                }
+                c.colorRules.values.forEach { r -> r.file?.let(all::add) }
+                c.libraries.forEach { it.cover?.let(all::add) }
+            }
+            libraries.values.forEach { l -> l.forEach { all += it.file } }
+            extras.values.forEach { all += it.files }
+            return all.size
+        }
+
+        /** From a trusted source, HomeTint's own file stored as it is (see above), or null. */
+        fun direct(i: Image): String? {
+            if (!trusted || !isPng(i.bytes) || Store.idOf(i.kind, i.bytes) != i.id) return null
+            copied.incrementAndGet()
+            return when (i.kind) {
+                'i' -> Store.saveMask(i.bytes)
+                'c' -> Store.saveColor(i.bytes)
+                else -> Store.saveSource(i.bytes)
+            }
+        }
+
+        // (A picture that isn't one decodes to null and is left out; any other failure, such as a full disk or no memory,
+        // stops the restore before anything is replaced. Masks are made safe as a library's are: square, at most MASK_MAX,
+        // with transparency, else a mask generated from the picture. HomeTint's own come out byte for byte the same.)
+        fun store(i: Image): String? = if (i.here) i.id else direct(i) ?: when (i.kind) {
+            'i' -> Libraries.normalize(i.bytes)?.let(Store::saveMask)
+            'c' -> Libraries.normalizeColor(i.bytes)?.let(Store::saveColor)
+            else -> Libraries.decodeSampled(i.bytes, SOURCE_MAX)?.let { bm -> Store.saveSource(bm).also { bm.recycle() } }
+        }
+
+        /** The backup read on: its lists as they come, its images handed out one by one. */
+        fun images(z: ZipInputStream): Sequence<Image> = sequence {
             while (true) {
                 val e = (try { z.nextEntry } catch (x: java.util.zip.ZipException) { throw Safe.zipError(x) }) ?: break
                 if (Safe.escapes(e.name)) throw Safe.UnsafeZipException()
@@ -149,6 +231,7 @@ object Backup {
                 }
                 total += bytes.size
                 if (total > MAX_TOTAL) throw TooLargeException("more than ${MAX_TOTAL shr 20} MB")
+                fun id(folder: String) = name.removePrefix("$folder/").removeSuffix(".png")
                 when (kind) {
                     CONFIG -> config = Config.fromJson(JSONObject(String(bytes, Charsets.UTF_8)))
                     UI -> uiJson = runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }.getOrNull()
@@ -165,78 +248,22 @@ object Backup {
                         val id = name.removePrefix("libraries/").removeSuffix(".pack")
                         if (Config.isLibraryId(id)) runCatching { PackExtras.fromJson(JSONObject(String(bytes, Charsets.UTF_8))) }.getOrNull()?.let { extras[id] = it }
                     }
-                    "icons" -> {
-                        val id = name.removePrefix("icons/").removeSuffix(".png")
-                        if (Keys.isFileId(id)) masks[id] = bytes
-                    }
-                    "colors" -> {
-                        val id = name.removePrefix("colors/").removeSuffix(".png")
-                        if (Config.isColorId(id)) colors[id] = bytes
-                    }
-                    "sources" -> {
-                        val id = name.removePrefix("sources/").removeSuffix(".png")
-                        if (SOURCE_ID.matches(id)) sources[id] = bytes
-                    }
+                    "icons" -> id(kind).let { if (Keys.isFileId(it)) yield(Image('i', it, bytes, isHere(it))) }
+                    "colors" -> id(kind).let { if (Config.isColorId(it)) yield(Image('c', it, bytes, isHere(it))) }
+                    "sources" -> id(kind).let { if (SOURCE_ID.matches(it)) yield(Image('s', it, bytes, isHere(it))) }
                 }
+            }
+        }
+        ZipInputStream(input).use { z ->
+            InOrder.run(images(z), { it.bytes.size }, ::store) { i, id ->
+                if (images++ == 0) expected = named()
+                if (i.here) here++
+                if (id != null && id != i.id) ids[i.id] = id
+                if (images % ROOM_EVERY == 0 && Store.colorsDir.usableSpace < MIN_ROOM) throw IOException("no space left")
+                progress(images.toFloat() / maxOf(images, expected))
             }
         }
         val c = config ?: throw NotABackupException()
-
-        // Every image decoded within limits and stored as a PNG of our own: old id -> new id (the same for HomeTint's
-        // own files, which come out byte for byte the same).
-        val t0 = System.nanoTime()
-        val ids = HashMap<String, String>()
-        val images = masks.size + colors.size + sources.size
-        var decoded = 0
-        var here = 0
-        val copied = java.util.concurrent.atomic.AtomicInteger()
-        fun step() {
-            decoded++
-            progress(decoded.toFloat() / images)
-        }
-        /** From a trusted source, HomeTint's own file stored as it is (see above), or null: 'i' mask, 'c' colour, 's' source. */
-        fun direct(kind: Char, id: String, b: ByteArray): String? {
-            if (!trusted || !isPng(b) || Store.idOf(kind, b) != id) return null
-            copied.incrementAndGet()
-            return when (kind) {
-                'i' -> Store.saveMask(b)
-                'c' -> Store.saveColor(b)
-                else -> Store.saveSource(b)
-            }
-        }
-        val work = ArrayList<Pair<String, () -> String?>>(images)
-        // (A picture that isn't one decodes to null and is left out; any other failure, such as a full disk or no memory,
-        // stops the restore before anything is replaced, as before.)
-        // (Masks made safe as a library's are: square, at most MASK_MAX, with transparency, else a mask generated from
-        // the picture. HomeTint's own come out byte for byte the same.)
-        masks.forEach { (id, b) -> work += id to { direct('i', id, b) ?: Libraries.normalize(b)?.let(Store::saveMask) } }
-        colors.forEach { (id, b) -> work += id to { direct('c', id, b) ?: Libraries.normalizeColor(b)?.let(Store::saveColor) } }
-        sources.forEach { (id, b) ->
-            work += id to { direct('s', id, b) ?: Libraries.decodeSampled(b, SOURCE_MAX)?.let { bm -> Store.saveSource(bm).also { bm.recycle() } } }
-        }
-        // (Results and progress are taken on this thread, in order.)
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
-        try {
-            val futures = work.map { (id, job) ->
-                id to if (isHere(id)) null else pool.submit(java.util.concurrent.Callable { job() })
-            }
-            for ((id, f) in futures) {
-                if (f == null) {
-                    ids[id] = id
-                    here++
-                } else {
-                    val new = try {
-                        f.get()
-                    } catch (e: java.util.concurrent.ExecutionException) {
-                        throw e.cause ?: e
-                    }
-                    new?.let { ids[id] = it }
-                }
-                step()
-            }
-        } finally {
-            pool.shutdownNow()
-        }
         // (Timing for the log export, which carries the app's logcat on purpose.)
         @Suppress("LogConditional")
         android.util.Log.i("HomeTint", "restore: $images images ($here already here, ${copied.get()} kept as they are) in ${(System.nanoTime() - t0) / 1_000_000} ms")
@@ -248,18 +275,31 @@ object Backup {
             val arg = if (r.kind == Rules.Kind.FILE) id(r.arg) ?: return@forEach else r.arg
             rules[target] = r.copy(arg = arg, origin = r.origin?.let { o -> o.copy(src = id(o.src)) })
         }
-        libraries.forEach { (lib, icons) -> Store.writeLibrary(lib, icons.mapNotNull { i -> id(i.file)?.let { i.copy(file = it) } }) }
-        libraries.keys.forEach { lib -> Store.writePackExtras(lib, extras[lib]?.mapFiles(::id)) }
         val kept = c.libraries.filter { it.id in libraries }.map { it.copy(cover = id(it.cover)) }
         val colorRules = LinkedHashMap<String, ColorRule>()
         c.colorRules.forEach { (target, r) ->
             if (r.file == null) colorRules[target] = r else id(r.file)?.let { colorRules[target] = r.copy(file = it) }
         }
         // (System icon files need root and write outside the app: only the user turns them on, never a restore.)
-        Store.replaceAll(c.copy(rules = rules, libraries = kept, colorRules = colorRules, systemIcons = Store.config.systemIcons))
+        val restored = c.copy(rules = rules, libraries = kept, colorRules = colorRules, systemIcons = Store.systemIconsOn)
+        val before = Store.snapshot(libraries.keys)
+        try {
+            libraries.forEach { (lib, icons) -> Store.writeLibrary(lib, icons.mapNotNull { i -> id(i.file)?.let { i.copy(file = it) } }) }
+            libraries.keys.forEach { lib -> Store.writePackExtras(lib, extras[lib]?.mapFiles(::id)) }
+            Store.replaceAll(restored)
+        } catch (t: Throwable) {
+            // (Storage full, say: the settings stay as they are, so the libraries written so far go back to theirs.)
+            Store.putBack(before)
+            throw t
+        }
+        // (An Undo is offered from now on, however long the pictures took.)
+        Store.keepFilesForUndo()
         uiJson?.let(ui)
         return rules.size + kept.size
     }
+
+    /** An image of a backup: 'i' a mask, 'c' a colour icon, 's' a source image; [here]: this phone has the file. */
+    private class Image(val kind: Char, val id: String, val bytes: ByteArray, val here: Boolean)
 
     private fun isPng(b: ByteArray): Boolean =
         b.size > 8 && b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte() && b[3] == 'G'.code.toByte()

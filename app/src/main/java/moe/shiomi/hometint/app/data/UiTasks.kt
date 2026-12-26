@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import android.content.Intent
 import android.content.res.Resources
 import android.os.SystemClock
 import androidx.compose.runtime.mutableStateMapOf
@@ -46,16 +47,47 @@ object UiTasks {
 
     /**
      * The message waiting for each page (by key, ui/Held.kt's heldKey): kept until it was answered or timed out, or the
-     * page was closed for good; a newer one replaces it.
+     * page was closed for good; a newer one replaces it, but for one without an action when this one has one ([say]).
      */
     val messages = mutableStateMapOf<String, Message>()
 
+    /** What each page says once its message with an action is over. */
+    private val next = HashMap<String, Message>()
+
+    /**
+     * Has the page [key] say [m]: at once, or, when it only tells something and the message there offers an action
+     * (an Undo), after that one: work that ends meanwhile must not take the offer away. On the main thread.
+     */
     fun say(key: String, m: Message) {
-        messages[key] = m
+        if (m.action == null && messages[key]?.action != null) {
+            next[key] = m
+        } else {
+            next.remove(key)
+            messages[key] = m
+        }
+    }
+
+    /** Message [m] of the page [key] is over: the one waiting for it follows. */
+    fun said(key: String, m: Message) {
+        if (messages[key] !== m) return
+        val n = next.remove(key)
+        if (n != null) messages[key] = n else messages.remove(key)
+    }
+
+    /** The page [key] was closed for good: nothing is left to say there. */
+    fun forget(key: String) {
+        next.remove(key)
+        messages.remove(key)
     }
 
     /** How far a job is: its [step] (what it is doing) and [fraction] done (negative: not measured). */
     data class Progress(val step: Int = 0, val fraction: Float = -1f)
+
+    /**
+     * The screen a job ended in, by the job's id: a page that starts such jobs opens it once it shows (ui/Held.kt's
+     * OpenHeld), as an app in the background may open none.
+     */
+    val opens = mutableStateMapOf<String, Intent>()
 
     /** The jobs running, by id ("settings", "upload:<library>"). */
     val running = mutableStateMapOf<String, Progress>()

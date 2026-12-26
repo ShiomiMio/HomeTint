@@ -14,7 +14,7 @@ Pixel Launcher and AOSP Launcher3 don't use icon packs.
 
 Permissions
 • Install apps: to install the icon packs you make. The first install of each pack asks you; updates to your own packs don't.
-• Internet: community libraries (can be switched off) and the author's picture in About.
+• Internet: community libraries (can be switched off), the contributors in About (GitHub) and update checks (GitHub; not when an app store installed HomeTint).
 
 HomeTint collects no personal information: no analytics, ads or crash reports.
 

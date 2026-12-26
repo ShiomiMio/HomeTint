@@ -113,7 +113,8 @@ internal object IconPackBuild {
 
     /**
      * Builds pack [r] as a signed APK in the cache; returns it and the record with what it holds. With [project], the
-     * APK is left unsigned (only checked) and the pack's own files go into [project] as source too. [config]: what it is
+     * APK is left unsigned (only checked), the pack's own files go into [project] as source too, and the record comes back
+     * with what the pack says where it leaves something empty (its library's version, languages). [config]: what it is
      * made from, when not IconPackExport.configFor (a library that was never added: Convert). [progress] gets how many of
      * the pack's icons were looked at, and of how many; what it throws ends the build.
      */
@@ -190,8 +191,8 @@ internal object IconPackBuild {
         // What libraries keep beside their icons, the applied ones' and those icons were picked from by hand.
         val anyExtras = HashMap<String, PackExtras?>(extras)
         fun extrasOf(id: String): PackExtras? = if (id in anyExtras) anyExtras[id] else Store.packExtras(id).also { anyExtras[id] = it }
-        // Apps whose icon is a library's under another target (a stand-in, one picked by hand): their live icons are the
-        // ones of that target, in that library; and for the apps in the pack, the target their Monet icon has there.
+        // Apps whose icon is a stand-in or was picked by hand from a library: their live icons are the ones of the target
+        // it has there, in that library; and for the apps in the pack, that target of their Monet icon.
         val monoSources = if (lib != null) emptyMap() else liveSources(c, color = false)
         val colorSources = if (lib != null) emptyMap() else liveSources(c, color = true)
         val monoSource = HashMap<ComponentName, String>()
@@ -323,9 +324,13 @@ internal object IconPackBuild {
         val clockBases = HashMap<String, String>()
         // (And the files of the clock's layers.)
         val clockFiles = HashMap<String, List<String>>()
-        // (Colour resources behind clocks' dials and icons cut to the icon shape: several may have the same colour.)
-        val dials = HashMap<Int, Int>()
-        fun plate(c: Int): Int = dials.getOrPut(c) { table.color("ht_dial_%08x".format(java.util.Locale.ROOT, c), c) }
+        // (Colour resources behind clocks' dials and icons cut to the icon shape, by their colours in light and dark mode:
+        // several may have the same.)
+        val dials = HashMap<Pair<Int, Int>, Int>()
+        fun plate(c: Int, night: Int = c): Int = dials.getOrPut(c to night) {
+            val name = if (night == c) "ht_dial_%08x".format(java.util.Locale.ROOT, c) else "ht_dial_%08x_%08x".format(java.util.Locale.ROOT, c, night)
+            table.color(name, c).also { if (night != c) table.color(name, night, ResConfig(night = true)) }
+        }
         // Those of them whose layers have nothing behind them in places (WholeIcon): launchers would show black there and
         // cut them, so every copy of the map names their whole picture.
         val wholes = HashSet<String>()
@@ -370,9 +375,13 @@ internal object IconPackBuild {
         /** The files of colour file [id]'s adaptive layers, drawn first to last; none when no library has them. */
         fun layerFiles(id: String): List<String> =
             beside.layers(id)?.let { listOfNotNull(it.background, it.foreground) }.orEmpty()
+        // (The drawables that have one: a picture of several clocks gets it once.)
+        val nights = HashSet<String>()
         /** Colour file [id] as drawable [name]'s picture for dark mode, when it is here. */
         fun nightPicture(name: String, id: String) {
+            if (name in nights) return
             val b = wholeBytes(id, layerFiles(id), true) ?: return
+            nights += name
             val path = put("res/drawable-night-nodpi/ht_$name.png", b)
             pictureKinds[path] = 'c'
             table.file("drawable", "ht_$name", path, nightNodpi)
@@ -453,11 +462,10 @@ internal object IconPackBuild {
          * for launchers told not to cut). Null when its layers do that already (colorIcon), or there is no room or picture
          * for it.
          */
-        fun cutIcon(name: String, id: String): Int? {
+        fun cutIcon(name: String, id: String, dark: String? = beside.dark(id)): Int? {
             if (table.count("drawable") > CUT_DRAWABLES) return null
             fun solid(file: String): PackExtras.Layers? = beside.layers(file)?.takeIf { !seeThrough(it) }
             val layers = solid(id)
-            val dark = beside.dark(id)
             val darkLayers = dark?.let(::solid)
             if (layers != null && (dark == null || darkLayers != null)) return null
             val own = "ht_$name"
@@ -538,8 +546,14 @@ internal object IconPackBuild {
             val prefix = "cal_" + drawable.removePrefix("ht_") + "_"
             if (prefix.length + 2 > MAX_NAME) return null
             val files = days.map { id -> File(Store.colorsDir, "$id.png").takeIf { it.isFile } ?: return null }
-            // (Each day cut to the icon shape as the icon is.)
-            files.forEachIndexed { i, f -> if (!cut || cutIcon(prefix + (i + 1), days[i]) == null) png(prefix + (i + 1), f.readBytes(), 'c') }
+            // (Its days in dark mode as "-night" pictures of the same drawables, all of them or none.)
+            val dark = beside.darkDays(days)?.takeIf { d -> d.all { File(Store.colorsDir, "$it.png").isFile } }
+            files.forEachIndexed { i, f ->
+                // (Each day cut to the icon shape as the icon is.)
+                if (cut && cutIcon(prefix + (i + 1), days[i], dark?.get(i)) != null) return@forEachIndexed
+                png(prefix + (i + 1), f.readBytes(), 'c')
+                dark?.let { nightPicture(prefix + (i + 1), it[i]) }
+            }
             return "ht_$prefix".also { colorCalendars[t] = it }
         }
         // Each app's glyph, resolved and rendered on every core (the slow part: a drawable drawn and a PNG written per
@@ -622,7 +636,8 @@ internal object IconPackBuild {
                 themedIcons += t
                 // (The library's mask for the app, by this drawable for the pickers' list.)
                 (if (lib != null) ownMono[e.activityTarget] ?: ownMono[e.pkg]
-                else if (e.component in monoLibrary) (libraryMasks[e.activityTarget] ?: libraryMasks[e.pkg])?.second else null)
+                else if (e.component in monoLibrary) Apps.ruleFor(c, e).second?.takeIf { it.kind == moe.shiomi.hometint.core.Rules.Kind.FILE }?.arg
+                    ?: (libraryMasks[e.activityTarget] ?: libraryMasks[e.pkg])?.second else null)
                     ?.let { fileNames.putIfAbsent(it, "ht_$g") }
                 t
             }
@@ -674,7 +689,7 @@ internal object IconPackBuild {
         val packageWide = HashSet<ComponentName>()
         for ((n, o) in outside.withIndex()) {
             if (n % 50 == 0) progress(apps.size + n, total)
-            if (table.count("drawable") > OUTSIDE_DRAWABLES) {
+            if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) {
                 outsideLeftOut++
                 continue
             }
@@ -779,7 +794,8 @@ internal object IconPackBuild {
          * an adaptive icon whose foreground is a layer per picture, each hand turning about the centre with the level a
          * launcher gives it for the time (at the time [k] shows, as drawn). Colour layers are colour icons, inset to the
          * adaptive icon's visible part (a background layer is its background); Monet layers fill it, as Monet masks do.
-         * Null when a picture isn't here.
+         * Colour layers' pictures for dark mode (PackExtras.darks) are the same drawables' "-night" ones, so launchers'
+         * clocks take them in dark mode. Null when a picture isn't here.
          */
         fun clockIcon(t: String, k: PackExtras.Clock, monet: Boolean): String? {
             val back = if (monet) null else k.layers.firstOrNull { it.role == LibraryZip.ClockRole.BACKGROUND }
@@ -794,7 +810,11 @@ internal object IconPackBuild {
                 val placed = front.map { f -> left.firstOrNull { it.role == f.role }?.also { left.remove(it) } }
                 placed.takeIf { left.isEmpty() && it.any { l -> l != null && clockTurn(l.role, 0) != null } }
             }
-            fun idOf(l: PackExtras.ClockLayer): Int? = fileDrawable(l.file)?.let(drawableIds::getValue)
+            val darkLayers = beside.darkLayers(k.layers)
+            fun idOf(l: PackExtras.ClockLayer): Int? = fileDrawable(l.file)?.let { d ->
+                darkLayers?.getOrNull(k.layers.indexOf(l))?.file?.takeIf { it != l.file }?.let { nightPicture(d.removePrefix("ht_"), it) }
+                drawableIds.getValue(d)
+            }
             // (Monet layers at the app's glyph size, as its Monet icon; the size of each picture kept, so hands still turn
             // about the middle.)
             val scale = scaleOf(t)
@@ -830,15 +850,17 @@ internal object IconPackBuild {
             }
             // A face with nothing behind it in places (a round dial): launchers cut a moving clock to the icon shape and
             // show black there, so it gets the dial's colour behind it. (A colour resource: launchers read icons for a density,
-            // and then Android can't read an adaptive icon with a colour written in it.)
+            // and then Android can't read an adaptive icon with a colour written in it.) In dark mode, the dark face's.
             val behind = if (monet) null else run {
-                val still = k.layers.filter { it.role != LibraryZip.ClockRole.HOUR && it.role != LibraryZip.ClockRole.MINUTE && it.role != LibraryZip.ClockRole.SECOND }
                 fun picture(of: List<PackExtras.ClockLayer>) =
                     WholeIcon.stack(of.mapNotNull { decoded(it.file, WholeIcon.SIDE) }, WholeIcon.SIDE, false)
-                val face = picture(still)
-                if (!WholeIcon.seeThrough(WholeIcon.pixels(face))) null
-                else WholeIcon.behind(face, picture(k.layers))
-                    .let(::plate)
+                fun colorBehind(layers: List<PackExtras.ClockLayer>): Int? {
+                    val face = picture(layers.filter { it.role != LibraryZip.ClockRole.HOUR && it.role != LibraryZip.ClockRole.MINUTE && it.role != LibraryZip.ClockRole.SECOND })
+                    return if (WholeIcon.seeThrough(WholeIcon.pixels(face))) WholeIcon.behind(face, picture(layers)) else null
+                }
+                val day = colorBehind(k.layers)
+                val night = darkLayers?.let(::colorBehind) ?: day
+                (day ?: night)?.let { plate(it, night ?: it) }
             }
             val xml = Axml.tree {
                 element("adaptive-icon") {
@@ -1071,7 +1093,8 @@ internal object IconPackBuild {
         fun pick(file: String, cut: Boolean): String? = fileNames[file] ?: run {
             val key = (ownNames[file] ?: "icon").replace('/', '_').take(100)
             val name = drawableName("p_", key, usedNames)
-            iconDrawable(name, file, cut)?.also { fileNames[file] = it }
+            // (Full: icons to pick by hand alone are what a pack of many libraries can do without.)
+            if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file, cut)?.also { fileNames[file] = it }
         }
         val picks = ArrayList<Pair<String?, List<Pair<String, String>>>>()
         val listed = packLibs.filter { extras[it]?.categories?.isNotEmpty() == true }
@@ -1261,7 +1284,8 @@ internal object IconPackBuild {
         }
         if (project != null) {
             sources(ctx, project, r.pkg, table, files, docs, manifest, assetText, asset, ninePatchSources)
-            return unsigned to input
+            // (As the pack says it, a library's version and languages with it: the project's build scripts say the same.)
+            return unsigned to r
         }
         // The key it was signed with before (a pack never changes signer); missing here, it can't be made.
         val (key, cert) = PackKeys.signerFor(ctx, r) ?: error(ctx.getString(moe.shiomi.hometint.R.string.pack_key_missing))
@@ -1396,7 +1420,7 @@ internal object IconPackBuild {
     /** What the name of a drawable's whole picture (wholePicture) has after "ht_", before the drawable's own. */
     internal const val WHOLE = "w_"
 
-    /** Drawables past which no icon for an app not here is added (each takes up to three, and as many files). */
+    /** Drawables past which no icon for an app not here, nor one only to pick by hand, is added (each takes up to three). */
     private const val OUTSIDE_DRAWABLES = 60_000
 
     /**
@@ -1404,6 +1428,9 @@ internal object IconPackBuild {
      * one, and two more with a picture for dark mode), so that a library's thousands of icons still all fit.
      */
     private const val CUT_DRAWABLES = 30_000
+
+    /** Files past which none is either: a drawable for dark mode is a file more, and an APK holds 65,535 with the template's. */
+    private const val MAX_FILES = 60_000
 
     /** A layer list's android:paddingMode "stack" (LayerDrawable.PADDING_MODE_STACK). */
     private const val PADDING_STACK = 1
@@ -1484,37 +1511,53 @@ internal object IconPackBuild {
 
         /** The picture for dark mode of colour file [id]. */
         fun dark(id: String): String? = of(id).firstNotNullOfOrNull { it.darks[id] }
+
+        /** The applied libraries [having] a live icon; when none has it, the others, one of which it was picked from. */
+        private fun with(having: (PackExtras) -> Boolean) = applied.filter(having).ifEmpty { others.filter(having) }
+
+        /** A calendar's icons for each day ([days]) in dark mode: all of them, or null. */
+        fun darkDays(days: List<String>): List<String>? = with { days in it.calendars.values }.firstNotNullOfOrNull { it.darkDays(days) }
+
+        /** A clock's colour [layers] in dark mode, in the same order; null when none has a picture for it. */
+        fun darkLayers(layers: List<PackExtras.ClockLayer>): List<PackExtras.ClockLayer>? =
+            with { x -> x.clocks.values.any { it.layers == layers } }.firstNotNullOfOrNull { it.darkLayers(layers) }
     }
 
     /** A library icon under [target] in library [lib]: where an app's live icon (clock, calendar) comes from. */
     internal class LiveSource(val lib: String, val target: String)
 
     /**
-     * For each target whose [color] (else Monet) icon is a library's icon under another target: a stand-in of the same
+     * For each target whose [color] (else Monet) icon isn't simply the first library's icon for it: a stand-in of the same
      * kind (Store.standIns), or one picked by hand from a library (a mask rule from a library, a colour rule of a
-     * library's file); the library and that target, whose clock and calendars (PackExtras) are the app's.
+     * library's file; the app's own icon there too, whichever library comes first); the library and the target it has
+     * there, whose clock and calendars (PackExtras) are the app's.
      */
     internal fun liveSources(c: Config, color: Boolean): Map<String, LiveSource> {
         val out = HashMap<String, LiveSource>()
-        // (A file's first library icon of this kind, any library: one picked by hand may be from a library not applied.)
-        val byFile = HashMap<String, LiveSource>()
+        // (A file's library icons of this kind, any library's: one picked by hand may be from a library not applied.)
+        val byFile = HashMap<String, MutableList<LiveSource>>()
         val own = HashSet<String>()
         for (l in c.libraries) for (i in Store.libraryIcons(l.id)) {
             val t = i.target ?: continue
             if (i.color != color || i.source != null) continue
-            byFile.putIfAbsent(i.file, LiveSource(l.id, t))
+            byFile.getOrPut(i.file) { ArrayList(1) } += LiveSource(l.id, t)
             if (l.enabled) own += t
         }
+        // (Several can share a picture: those of the library it was picked from first, then its icon for this very app.)
+        fun picked(t: String, file: String?, from: (String) -> Boolean): LiveSource? =
+            file?.let(byFile::get)?.minByOrNull { (if (from(it.lib)) 0 else 2) + if (it.target == t) 0 else 1 }
         if (color) {
-            for ((t, rule) in c.colorRules) rule.file?.let(byFile::get)?.takeIf { it.target != t }?.let { out[t] = it }
+            // (A colour rule keeps its library's name only.)
+            val names = c.libraries.associate { it.id to it.name }
+            for ((t, rule) in c.colorRules) picked(t, rule.file) { names[it] == rule.label }?.let { out[t] = it }
         } else {
             for ((t, rule) in c.rules) {
                 if (rule.kind != moe.shiomi.hometint.core.Rules.Kind.FILE || rule.origin?.kind != Origin.KIND_LIBRARY) continue
-                rule.arg?.let(byFile::get)?.takeIf { it.target != t }?.let { out[t] = it }
+                picked(t, rule.arg) { it == rule.origin.library }?.let { out[t] = it }
             }
         }
         // (Not for an app whose own rule gives it another icon.)
-        fun ruled(t: String) = if (color) t in c.colorRules else c.rules[t]?.kind.let { it != null && it != moe.shiomi.hometint.core.Rules.Kind.AUTO }
+        fun ruled(t: String) = if (color) t in c.colorRules else Store.ownMonet(c, t)
         for (s in Store.standIns(c, null, color, own)) {
             val t = s.icon.target ?: continue
             if (s.target !in out && !ruled(s.target)) out[s.target] = LiveSource(s.lib.id, t)

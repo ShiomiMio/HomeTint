@@ -28,6 +28,7 @@ class PackInstallReceiver : BroadcastReceiver() {
             return
         }
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        val version = intent.getLongExtra(IconPackExport.Installer.EXTRA_VERSION, Long.MAX_VALUE)
         // An update made by itself that the system refused is said on the start page; one that went through ends that.
         val byItself = IconPackExport.Task.byItself.remove(pkg)
         val blocked = moe.shiomi.hometint.app.Launchers.autoBlocked(message)
@@ -47,7 +48,8 @@ class PackInstallReceiver : BroadcastReceiver() {
                     IconPackExport.records(app).firstOrNull { it.pkg == pkg }?.name ?: pkg, message.ifEmpty { "status $status" })
                 // (vivo's and ColorOS' launchers keep showing the version they read until the pack is chosen again, One UI's
                 // until its Theme Park theme is made again: the start page says so, when an icon here is another one.)
-                if (otherIcons && moe.shiomi.hometint.app.Launchers.keepsOldPack(app, pkg)) moe.shiomi.hometint.app.UiPrefs.setRepick(app, pkg)
+                if (otherIcons && moe.shiomi.hometint.app.Launchers.keepsOldPack(app, pkg, applied = moe.shiomi.hometint.app.Edition.MODULE || moe.shiomi.hometint.app.UiPrefs.guideDone(app)))
+                    moe.shiomi.hometint.app.UiPrefs.setRepick(app, pkg)
                 if (!saved && status == PackageInstaller.STATUS_SUCCESS) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         states[pkg] = IconPackExport.State.Failed("installed, but its record couldn't be saved", false)
@@ -74,10 +76,10 @@ class PackInstallReceiver : BroadcastReceiver() {
             // Cancelled by the user: nothing to report. (Refused by the system: said, see InstallAnswer.)
             PackageInstaller.STATUS_FAILURE_ABORTED ->
                 if (cancelled) states.remove(pkg)
-                else states[pkg] = IconPackExport.State.Failed(message, false, blocked, if (byItself) null else InstallAnswer.explanation(intent))
+                else states[pkg] = IconPackExport.State.Failed(message, false, blocked, if (byItself) null else InstallAnswer.explanation(intent), version)
             else -> {
                 val conflict = status == PackageInstaller.STATUS_FAILURE_CONFLICT || message.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
-                states[pkg] = IconPackExport.State.Failed(message, conflict, !conflict && blocked)
+                states[pkg] = IconPackExport.State.Failed(message, conflict, !conflict && blocked, version = version)
             }
         }
     }

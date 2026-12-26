@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app
 import android.app.LocaleManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import moe.shiomi.hometint.app.data.AutoBackup
 import moe.shiomi.hometint.app.ui.Embedding
 import moe.shiomi.hometint.mcu.dynamiccolor.Variant
 import org.json.JSONObject
@@ -36,7 +38,7 @@ enum class SchemeStyle(val key: String, val variant: Variant?) {
 
 enum class NightMode { SYSTEM, LIGHT, DARK }
 
-/** Settings of this app itself (not part of the module configuration or backups); observable by Compose. */
+/** Settings of this app itself (not part of the module configuration; backups carry [Choices]); observable by Compose. */
 object UiPrefs {
     var night by mutableStateOf(NightMode.SYSTEM)
         private set
@@ -87,33 +89,53 @@ object UiPrefs {
         p(ctx).edit { putBoolean("guide_library_done", true) }
     }
 
+    /** Saves a choice that backups carry ([Choices]): the automatic backup follows it, as it does the configuration. */
+    private fun save(ctx: Context, change: SharedPreferences.Editor.() -> Unit) {
+        p(ctx).edit { change() }
+        AutoBackup.schedule()
+    }
+
     fun setFullConversion(ctx: Context, on: Boolean) {
         fullConversion = on
-        p(ctx).edit { putBoolean("full_conversion", on) }
+        save(ctx) { putBoolean("full_conversion", on) }
     }
 
-    fun setThemes(ctx: Context, on: Boolean) {
+    /** [on] null: by the phone's system again ([themes]). */
+    fun setThemes(ctx: Context, on: Boolean?) {
         themes = on
-        p(ctx).edit { putBoolean("themes", on) }
+        save(ctx) { if (on == null) remove("themes") else putBoolean("themes", on) }
     }
 
-    fun setOriginShapes(ctx: Context, on: Boolean) {
+    /** [on] null: by the launcher again ([originShapes]). */
+    fun setOriginShapes(ctx: Context, on: Boolean?) {
         originShapes = on
-        p(ctx).edit { putBoolean("origin_shapes", on) }
+        save(ctx) { if (on == null) remove("origin_shapes") else putBoolean("origin_shapes", on) }
     }
 
     fun setCommunity(ctx: Context, on: Boolean) {
         community = on
-        p(ctx).edit { putBoolean("community", on) }
+        save(ctx) { putBoolean("community", on) }
     }
 
     /**
-     * The settings app's own choices for a backup: theme, colour spec, style and the community switch (not the hidden
-     * launcher entry: a restore must never take away the way back in).
+     * The settings app's own choices for a backup: theme, colour spec, style, the community switch and what the Make
+     * page is set to (not the hidden launcher entry: a restore must never take away the way back in).
      */
-    fun toJson(): JSONObject = Choices(night, colorMode, style, community).toJson()
+    fun toJson(): JSONObject = choices().toJson()
 
-    /** Applies [o] from a backup (or Undo), each value only if it is one this version knows; on the main thread. */
+    internal fun choices() = Choices(night, colorMode, style, community, themes, originShapes, fullConversion)
+
+    /** Undo of a restore: [before] as it was, also what was left to the phone (null). On the main thread. */
+    internal fun putBack(ctx: Context, before: Choices) {
+        val app = ctx.applicationContext
+        fromJson(app, before.toJson())
+        Handler(Looper.getMainLooper()).post {
+            if (before.themes == null) setThemes(app, null)
+            if (before.originShapes == null) setOriginShapes(app, null)
+        }
+    }
+
+    /** Applies [o] from a backup, each value only if it is one this version knows; on the main thread. */
     fun fromJson(ctx: Context, o: JSONObject) {
         val app = ctx.applicationContext
         val c = Choices.from(o)
@@ -122,16 +144,33 @@ object UiPrefs {
             c.colorMode?.let { setColorMode(app, it) }
             c.style?.let { setStyle(app, it) }
             c.community?.let { setCommunity(app, it) }
+            c.themes?.let { setThemes(app, it) }
+            c.originShapes?.let { setOriginShapes(app, it) }
+            c.fullConversion?.let { setFullConversion(app, it) }
         }
     }
 
-    /** The choices a backup carries; null: not in it, or a value this version doesn't know (left as it is). */
-    internal data class Choices(val night: NightMode?, val colorMode: ColorMode?, val style: SchemeStyle?, val community: Boolean?) {
+    /**
+     * The choices a backup carries; null: not in it (never chosen, for [themes] and [originShapes]), or a value this
+     * version doesn't know (left as it is).
+     */
+    internal data class Choices(
+        val night: NightMode? = null,
+        val colorMode: ColorMode? = null,
+        val style: SchemeStyle? = null,
+        val community: Boolean? = null,
+        val themes: Boolean? = null,
+        val originShapes: Boolean? = null,
+        val fullConversion: Boolean? = null,
+    ) {
         fun toJson(): JSONObject = JSONObject().apply {
             night?.let { put("night_mode", it.name) }
             colorMode?.let { put("color_mode", it.key) }
             style?.let { put("scheme_style", it.key) }
             community?.let { put("community", it) }
+            themes?.let { put("themes", it) }
+            originShapes?.let { put("origin_shapes", it) }
+            fullConversion?.let { put("full_conversion", it) }
         }
 
         companion object {
@@ -141,25 +180,28 @@ object UiPrefs {
                 SchemeStyle.entries.firstOrNull { it.key == o.opt("scheme_style") },
                 // (Only a real true/false: optBoolean would read "yes" or 1 as its default and turn the community on.)
                 o.opt("community") as? Boolean,
+                o.opt("themes") as? Boolean,
+                o.opt("origin_shapes") as? Boolean,
+                o.opt("full_conversion") as? Boolean,
             )
         }
     }
 
     fun setNight(ctx: Context, m: NightMode) {
         night = m
-        p(ctx).edit { putInt("night_mode", m.ordinal) }
+        save(ctx) { putInt("night_mode", m.ordinal) }
         Embedding.themeChanged(ctx)
     }
 
     fun setColorMode(ctx: Context, m: ColorMode) {
         colorMode = m
-        p(ctx).edit { putString("color_mode", m.key) }
+        save(ctx) { putString("color_mode", m.key) }
         Embedding.themeChanged(ctx)
     }
 
     fun setStyle(ctx: Context, s: SchemeStyle) {
         style = s
-        p(ctx).edit { putString("scheme_style", s.key) }
+        save(ctx) { putString("scheme_style", s.key) }
         Embedding.themeChanged(ctx)
     }
 

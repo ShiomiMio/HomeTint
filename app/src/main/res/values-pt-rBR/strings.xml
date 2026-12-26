@@ -12,6 +12,7 @@
     <string name="rearm">Reativar</string>
     <string name="status_incompatible">Esta versão do launcher não é compatível</string>
     <string name="status_incompatible_body">Launcher %1$s: %2$s</string>
+    <string name="status_unsupported">Este launcher não é compatível</string>
     <string name="status_broken">O HomeTint não conseguiu iniciar no launcher</string>
     <string name="status_broken_body">É um problema do HomeTint, não do seu launcher. Envie os registros ao desenvolvedor. (%1$s)</string>
     <string name="status_no_scope">“Iniciador do sistema” não está no escopo</string>
@@ -74,7 +75,7 @@
     <string name="image_unusable">Não é possível usar esta imagem</string>
     <string name="crop">Cortar imagem</string>
     <string name="crop_fit">Imagem</string>
-    <string name="crop_cutout">Recortar</string>
+    <string name="crop_cutout">Sem fundo</string>
     <string name="crop_fill">Preencher</string>
     <string name="crop_centre">Centralizar</string>
     <string name="done">Concluído</string>
@@ -93,7 +94,7 @@
     <string name="labelled_choice">%1$s: %2$s</string>
     <string name="system_theme_dark">O sistema usa o tema escuro</string>
     <string name="system_theme_light">O sistema usa o tema claro</string>
-    <string name="system_uses">Tema do sistema: %s</string>
+    <string name="system_uses">O sistema usa %s</string>
     <string name="more_choices">Mais opções</string>
     <string name="color_system">Sistema</string>
     <string name="scheme_style">Estilo da paleta</string>
@@ -313,6 +314,7 @@
     <string name="library_updated">“%1$s” atualizada</string>
     <string name="update_available">Atualização disponível</string>
     <string name="library_update_failed">Não foi possível atualizar “%1$s”</string>
+    <string name="library_cut_off">O HomeTint foi fechado antes de concluir “%1$s”</string>
     <string name="update_notice">Atualiza a biblioteca instalada “%1$s”.</string>
     <string name="update_notice_newer">Atualiza a biblioteca instalada “%1$s” de %2$s para %3$s.</string>
     <string name="update_notice_same">Esta versão de “%1$s” já está instalada.</string>
@@ -405,7 +407,7 @@
     <string name="open_source">Licenças de código aberto</string>
     <string name="loading">Carregando</string>
     <string name="community">Bibliotecas da comunidade</string>
-    <string name="community_setting_summary">Conecta-se a servidores da comunidade para explorar, enviar e verificar atualizações de bibliotecas</string>
+    <string name="community_setting_summary">Conecta-se a servidores da comunidade para explorar e enviar bibliotecas e verificar atualizações</string>
     <string name="community_unavailable">Não foi possível conectar às bibliotecas da comunidade</string>
     <string name="community_offline">Sem conexão. Mostrando a lista da sua última visita.</string>
     <string name="community_newer">A lista usa um formato mais recente. Atualize o HomeTint para ver tudo.</string>
@@ -475,7 +477,7 @@
     <string name="import_too_large">Esta biblioteca é grande demais para importar</string>
     <string name="import_left_out">Ícones deixados de fora: %1$s. Uma biblioteca comporta no máximo %2$s.</string>
     <string name="backup_too_large">Este backup é grande demais para restaurar</string>
-    <string name="packs_records_unreadable">Não é possível ler a lista de pacotes de ícones criados aqui. Até lá, criar, atualizar ou remover um pacote vai falhar.</string>
+    <string name="packs_records_unreadable">Não é possível ler a lista de pacotes de ícones criados aqui. Criar, atualizar ou remover um pacote vai falhar até que ela possa ser lida.</string>
     <string name="settings_unreadable_title">Não foi possível ler as configurações</string>
     <string name="settings_unreadable_body">As alterações não são salvas e nada é limpo até você restaurar um backup ou redefinir as configurações.</string>
     <string name="settings_previous_title">As configurações estavam danificadas</string>
@@ -490,7 +492,7 @@
     <string name="edition_noroot">Edição sem root</string>
     <string name="export_log_summary_noroot">Informações do dispositivo e configurações</string>
     <string name="status_inactive_noroot">Não tem um framework Xposed? Use a edição sem root: seus ícones chegam à tela inicial como um pacote de ícones.</string>
-    <string name="move_to_noroot">Transferir configurações</string>
+    <string name="move_to_noroot">Mover as configurações para a edição sem root</string>
     <string name="get_noroot">Obter a edição sem root</string>
     <string name="dont_show_again">Não mostrar novamente</string>
     <string name="hint_hidden">Dica ocultada</string>
@@ -499,13 +501,14 @@
     <string name="move_hint">Aviso quando não carregado</string>
     <string name="move_hint_summary">Na página inicial enquanto nenhum framework Xposed tiver carregado o HomeTint</string>
     <string name="restoring">Restaurando configurações…</string>
+    <string name="exporting">Exportando…</string>
     <string name="backing_up">Fazendo backup das configurações…</string>
     <string name="support_author">Apoiar o autor</string>
     <string name="support_add">Adicionar forma de apoio</string>
     <string name="support_kind_code">Código de pagamento</string>
     <string name="pay_alipay">Alipay</string>
     <string name="pay_wechat">WeChat Pay</string>
-    <string name="support_kind_address">Endereço em uma rede</string>
+    <string name="support_kind_address">Endereço de blockchain</string>
     <string name="support_kind_page">Página de apoio</string>
     <string name="support_name">Nome</string>
     <string name="support_name_hint">Por exemplo Pix, USDT (TRC20), Ko-fi</string>
@@ -662,7 +665,7 @@
     <string name="community_authors_search">Pesquisar autores</string>
     <string name="no_matching_authors">Nenhum autor encontrado</string>
     <string name="community_sort_popular">Populares da semana</string>
-    <string name="community_sort_downloads">Mais baixados</string>
+    <string name="community_sort_downloads">Mais baixadas</string>
     <string name="community_sort_followers">Mais seguidos</string>
     <string name="community_sort_libraries">Mais bibliotecas</string>
     <string name="community_following">Seguindo</string>
@@ -849,6 +852,7 @@
     <string name="guide_library_summary">Usa nos apps ícones Monet e coloridos desenhados em vez de gerados</string>
     <string name="browse_community">Explorar a comunidade</string>
     <string name="rearm_failed">Não foi possível reativar o HomeTint</string>
+    <string name="publish_failed">Não foi possível enviar os ícones para o launcher</string>
     <string name="undo_failed">Não foi possível desfazer</string>
     <string name="page_open_failed">Não foi possível abrir esta página</string>
     <string name="background_failed">Falha na atualização automática dos pacotes de ícones</string>

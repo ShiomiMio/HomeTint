@@ -48,6 +48,7 @@ MyLibrary.zip
 | `<folder>/.<name>_icon.png` | A colour icon not tied to any app (section 2.6) |
 | `<folder>/.<stem>_foreground.png`, `<folder>/.<stem>_background.png` | The layers of the adaptive colour icon `<folder>/<stem>.png` or `<folder>/.<stem>.png` (section 2.7) |
 | `<folder>/.<stem>_dark.png` | The colour icon `<folder>/<stem>.png` or `<folder>/.<stem>.png` in dark mode (section 2.12) |
+| `<package>/.icon_<day>_dark.png`, `<package>/.clock_<n>_dark.png`, `<package>/.calendar_background_dark.png` | The app's day icon, clock layer or calendar background in dark mode (section 2.12) |
 | `<package>/.clock_<n>.png`, `<package>/.clock_mono_<n>.png` | The layers of the app's clock icon, colour and Monet (section 2.8) |
 | `<package>/.calendar_background.png` | The app's calendar picture without the date (section 2.9) |
 | `<package>/.dynamic_<name>.png` | A picture of the app's Huawei/Honor dynamic icon, such as a weather icon's (section 2.11) |
@@ -94,7 +95,8 @@ applied theme also take a library's calendars and clocks (sections 2.4 and 2.8) 
 launchers the LSPosed edition applies libraries in itself (Pixel Launcher, AOSP Launcher3, ColorOS / OxygenOS; One UI
 Home and vivo's launcher: colour calendars, where an icon pack is in use). Versions of HomeTint before 1.0.2 ignore the files (their names
 start with `.`), versions before 1.0.3 also ignore Monet day icons and sections 2.6 to 2.10, and versions up to 1.0.4
-also ignore section 2.11 and `calendarText` (section 2.10). Versions up to 1.0.7 also ignore section 2.12.
+also ignore section 2.11 and `calendarText` (section 2.10). Versions up to 1.0.7 also ignore section 2.12, and versions up to
+1.1.0-beta.4 its dark clocks and calendars.
 
 **Calendars.** `<package>/.icon_1.png` to `<package>/.icon_31.png` are the app's colour icon for each day of the month;
 launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
@@ -138,7 +140,7 @@ not on the phone a pack is made on, HomeTint finds its entry points here, so the
 ### 2.6 Colour icons not tied to any app
 
 `<folder>/.<name>_icon.png` is a colour icon users can pick by hand on an app's page, like a Monet icon not tied to any
-app; `<name>` is shown as its name, at most 200 characters, and may not start with `.` or `_`. Any folder works
+app; `<name>` is shown as its name (its first 120 characters), at most 200 characters, and may not start with `.` or `_`. Any folder works
 (HomeTint writes `icons/`).
 Icon packs keep such icons for no app in their list of icons to pick (drawable.xml).
 
@@ -214,8 +216,9 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
   layer it lists. At most 64 clocks are read; an alias that takes a clock (section 4.3) takes its entry too.
 - `calendarText`: the colours of the text Huawei's and Honor's launchers draw on calendars, as a theme gives them
   (`calendar_dynamic`, `calendar_dynamic_date` and `calendar_dynamic_shadow`): `weekday`, `date` and `shadow`, each
-  `#RRGGBB` or `#AARRGGBB` (`#RGB` and `#ARGB` too). Only themes made from the library use them; a colour not given
-  is the launcher's own.
+  `#RRGGBB` or `#AARRGGBB` (`#RGB` and `#ARGB` too). Themes made from the library use them, and so do the icons the
+  LSPosed edition writes on HyperOS; a colour not given is the launcher's own. `dark` in it, an object of the same
+  colours, is for calendar backgrounds in dark mode (section 2.12); one not given there is the same as in light mode.
 - Paths that name no icon in the zip, and invalid entries, are ignored.
 
 ### 2.11 Dynamic pictures
@@ -229,7 +232,7 @@ pictures are not written this way. Only themes made from the library use these p
 requirements of colour icons. At most 64 pictures of an app and the pictures of 64 apps are used, those aliases take
 after the library's own.
 
-### 2.12 Colour icons for dark mode
+### 2.12 Pictures for dark mode
 
 `<folder>/.<stem>_dark.png` is the picture for dark mode of the colour icon `<folder>/<stem>.png` (an app's: `<stem>`
 is `icon` or `<full activity class name>_icon`) or `<folder>/.<stem>.png` (section 2.6), named as its layers are
@@ -237,12 +240,21 @@ is `icon` or `<full activity class name>_icon`) or `<folder>/.<stem>.png` (secti
 `icons/.star_icon_dark.png` that of `icons/.star_icon.png`. It follows the image requirements of colour icons; one
 beside no colour icon is not used. The colour icon itself stays the picture every reader uses.
 
-With the module, HomeTint draws it in place of the icon while the launcher is in dark mode; a calendar with a picture
-for each day (section 2.4) keeps the day's. Icon packs made from the
+Clocks and calendars have theirs the same way, each named after the picture it is for: `<package>/.clock_<n>_dark.png`
+(a colour layer, section 2.8), `<package>/.icon_<day>_dark.png` (a day icon, section 2.4) and
+`<package>/.calendar_background_dark.png` (section 2.9), with `<full activity class name>_` after the `.` for an entry
+point. A clock layer without one is the same in both modes, so hands that suit both need no second picture. A calendar
+needs all 31, otherwise none is used. A clock's dark layers show the same time as the light ones and are drawn on the
+same canvas. An app's dark icon doesn't stand in for them: without them its clock or calendar stays light in dark mode.
+
+With the module, HomeTint draws them in place of the light pictures while the launcher is in dark mode. Icon packs made from the
 library carry it as the `-night` resource of the icon's drawable, which launchers take in dark mode. An alias
 (section 4.3) that uses the icon uses it too. Huawei/Honor themes have no dark icons. HomeTint keeps the dark pictures
 of an icon pack (its `-night` drawables, and drawables in XML whose colours change in dark mode) and of a HyperOS theme
-(its `nightmode/` icons). Monet icons need none: they take the wallpaper's colours in both modes.
+(its `nightmode/` icons), but not yet a theme's dark clocks and calendars. Monet icons need none: they take the wallpaper's colours in both modes.
+
+HomeTint keeps an icon's layers and dark picture with its picture: of two apps with the same `icon.png` and different
+layers or dark pictures, both get the first one's in the zip.
 
 ## 3. Image requirements
 
@@ -360,7 +372,7 @@ A JSON object encoded in UTF-8, at most 1 MB.
 - Aliases do not chain: the value must be an app with images in the zip. If the value is itself an alias, or has no
   images in the zip, the entry has no effect.
 - When HomeTint exports a library and all icons (Monet and colour) of an app are exactly the same as those of an
-  earlier app, and so are its calendars, clock, calendar background, dynamic pictures and layers (or, like that app, it
+  earlier app, and so are its calendars, clock, calendar background, dynamic pictures, layers and dark pictures (or, like that app, it
   has none), only
   that earlier app's images are saved and this app is written as its alias, without its own copies of those files, to
   make the zip smaller. An app with two icons of one kind is compared by the one readers use, the first in the zip.
@@ -466,12 +478,15 @@ not be read.
 
 ## 9. Updates
 
-- When an imported library has the same `id` as an installed one (or comes from the same community entry), the preview
+- When an imported library has the same `id` and author as an installed one (or comes from the same community entry), the preview
   shows the old and new versions, and after confirmation the library is updated in place:
   all icons are replaced with the new version's; the switch state, the colour icon shape chosen when it was applied, its
   position in the list and the name the user gave it are kept; apps set individually to an icon from this library
   switch to the icon of the same app (failing that, of the same name) in the new version, and stay as they are when the
-  new version has none.
+  new version has none. A library with only Monet icons that gets its first colour icons this way is switched off, as
+  the user hasn't chosen their shape yet.
+- When the `id` is the same and the author isn't (anyone can write an `id`), the preview offers the update, but installs
+  the zip as a new library by default.
 - When the new version is older than the installed one, the preview points this out, and the update is still possible.
   The user can also choose "Install as a new library".
 - For a library without an `id` whose name and author both match those of an installed library (also without an `id`),
@@ -500,9 +515,9 @@ part of a library becomes:
 | Calendar backgrounds (2.9) | — | `dynamic_icons/<package>/calendar_background.png` |
 | Calendar text colours (2.10) | — | launcher modules `com.huawei.android.launcher`, `com.hihonor.android.launcher` (`theme.xml`) |
 | Dynamic pictures (2.11) | — | `dynamic_icons/<package>/<name>.png` |
-| Dark mode pictures (2.12) | The icon drawable's `-night` resource | — |
+| Dark mode pictures (2.12) | The `-night` resource of the icon's, day icon's or clock layer's drawable | — |
 | Launcher keywords (2.10) | appfilter `:KEYWORD` items | `:KEYWORD.png` |
-| Name, author, designer, version, description | App name and strings | description.xml |
+| Name, author, designer, description | App name and strings | description.xml |
 
 - An icon pack HomeTint makes of one library also carries the whole library in `assets/hometint-icons.json`, so
   converting it back gives the same library, with what the table shows as "—" and the fields packs have no place for
@@ -594,7 +609,7 @@ part of a library becomes:
   the same one (the same title and author on Huawei's, title and designer on Honor's). Of those the higher version
   replaces the other, whose file Honor's deletes; of two of the same version the one listed first stays, with its
   previews kept by its file. So a theme's title is none of the titles of the themes in the themes folder HomeTint was
-  given, and a theme written again goes under another file name (`-2` added or taken off). A theme written over the
+  given, and a theme written again goes under another file name (`_2` added or taken off). A theme written over the
   one a library was imported from gets the library's name. On an Honor phone it is saved as `.hnt` (Honor's theme app
   lists `.hwt` too, Huawei's only `.hwt`). For a library that names no author it names HomeTint, and the author as the
   designer when the library names none. Reading a theme, its author and designer become the library's, except

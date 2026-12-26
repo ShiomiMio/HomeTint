@@ -25,7 +25,14 @@
   "pack_project_exported": "Android project exported",
   "license_cc_by_sa": "With credit; changes shared under the same licence",
   "license_cc_by_nc_sa": "With credit, no commercial use; changes under the same licence",
-  "fill_shape_summary": "Colour icons with their own background fill the shape; others go on a white plate"
+  "fill_shape_summary": "Colour icons with their own background fill the shape; others go on a white plate",
+  "err_no_license": "Set the library’s licence first",
+  "guide_library_summary": "Gives apps designed Monet and colour icons instead of generated ones",
+  "batch_color": "Change colour icons",
+  "community_mismatch": "The download didn’t match the catalogue and was discarded",
+  "srv_stat_catalog": "Catalogue loads in the app",
+  "srv_risk_hosting": "Signed in from a data centre network",
+  "srv_hosting": "Data centre network"
  },
  "plurals": {
   "custom_count": {

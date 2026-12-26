@@ -83,7 +83,7 @@ class Library(
         private fun dotName(path: String, file: String): String {
             val stem = file.substringBeforeLast('.')
             val dir = path.split('/').let { it.getOrNull(it.size - 2) }
-            val day = Regex("(?:^\\.|_)(?:icon|monochrome)_(\\d+)$").find(stem)?.groupValues?.get(1)
+            val day = Regex("(?:^\\.|_)(?:icon_(\\d+)(?:_dark)?|monochrome_(\\d+))$").find(stem)?.groupValues?.get(1)
             return when {
                 stem == ".iconback" -> Msg.t("back plates are numbered: .iconback_1.png", "底板需要编号：.iconback_1.png")
                 day != null && day.startsWith("0") -> Msg.t("day numbers have no leading zero: .icon_1.png to .icon_31.png", "日期没有前导零：.icon_1.png 到 .icon_31.png")
@@ -96,13 +96,16 @@ class Library(
             }
         }
 
-        /** [file] (a folder or a zip) as a library. */
-        fun open(file: File): Library {
+        /**
+         * [file] (a folder or a zip) as a library. [limits] false: every image, also those past the reader's limits (for
+         * `pack`, which may bring a library within them: icons many apps share are one picture in its zip).
+         */
+        fun open(file: File, limits: Boolean = true): Library {
             if (!file.exists()) throw UserError(Msg.t("Not found: $file", "找不到：$file"))
-            return if (file.isDirectory) folder(file) else zip(file)
+            return if (file.isDirectory) folder(file, limits) else zip(file, limits)
         }
 
-        private fun folder(dir: File): Library {
+        private fun folder(dir: File, limits: Boolean): Library {
             val root = dir.canonicalFile
             // (Hidden folders such as .git or .github are never part of a library: a repository can be checked as it is.)
             val entries = root.walkTopDown()
@@ -111,26 +114,38 @@ class Library(
                 .map { f -> Entry(f.relativeTo(root).invariantSeparatorsPath, f.length()) { f.readBytes() } }
                 .sortedBy { it.name }
                 .toList()
-            return classify(dir, false, entries, emptyList(), emptyList())
+            return classify(dir, false, entries, emptyList(), emptyList(), limits)
         }
 
         private fun notUtf8(file: File) = UserError(Msg.t("File names in $file aren't UTF-8, so HomeTint can't read this zip: zip it again with 7-Zip, or `pack` the folder",
             "$file 中的文件名不是 UTF-8，HomeTint 无法读取这个压缩包：请用 7-Zip 重新压缩，或用 `pack` 打包文件夹"))
 
-        private fun zip(file: File): Library {
+        /** Why the zip can't be opened: what [e] says of an entry Java has no way to read, else that it is no zip. */
+        private fun notReadable(file: File, e: java.io.IOException): UserError {
+            val why = e.message.orEmpty()
+            return when {
+                "encrypted" in why -> UserError(Msg.t("$file is password-protected: zip it again without a password", "$file 有密码保护：请重新压缩，不要设置密码"))
+                "compression method" in why -> UserError(Msg.t("$file uses a compression method HomeTint can't read: zip it again with Deflate", "$file 使用了 HomeTint 无法读取的压缩方法：请用 Deflate 重新压缩"))
+                else -> UserError(Msg.t("Not a zip file or a folder: $file", "不是 zip 文件或文件夹：$file"))
+            }
+        }
+
+        private fun zip(file: File, limits: Boolean): Library {
             val z = try {
                 ZipFile(file)
             } catch (e: java.util.zip.ZipException) {
                 // (Java 16 and later refuse names that aren't UTF-8 here, before any entry is read.)
                 if (e.message?.contains("bad entry name") == true) throw notUtf8(file)
-                throw UserError(Msg.t("Not a zip file or a folder: $file", "不是 zip 文件或文件夹：$file"))
+                throw notReadable(file, e)
             } catch (e: java.io.IOException) {
-                throw UserError(Msg.t("Not a zip file or a folder: $file", "不是 zip 文件或文件夹：$file"))
+                throw notReadable(file, e)
             }
-            if (z.size() > LibraryZip.MAX_ZIP_ENTRIES) {
+            // (Asked while it is open: a closed zip doesn't say.)
+            val count = z.size()
+            if (count > LibraryZip.MAX_ZIP_ENTRIES) {
                 z.close()
-                throw UserError(Msg.t("$file has ${z.size()} entries, over ${LibraryZip.MAX_ZIP_ENTRIES}: HomeTint and the community server refuse it",
-                    "$file 有 ${z.size()} 个条目，超过 ${LibraryZip.MAX_ZIP_ENTRIES}：HomeTint 和社区服务器都会拒绝它"))
+                throw UserError(Msg.t("$file has $count entries, over ${LibraryZip.MAX_ZIP_ENTRIES}: HomeTint and the community server refuse it",
+                    "$file 有 $count 个条目，超过 ${LibraryZip.MAX_ZIP_ENTRIES}：HomeTint 和社区服务器都会拒绝它"))
             }
             val escaping = ArrayList<String>()
             val duplicates = ArrayList<String>()
@@ -145,15 +160,19 @@ class Library(
                     // (Read no further than the zip says it unpacks to: a zip may say less than it holds.)
                     val max = if (e.size in 0..Int.MAX_VALUE.toLong()) e.size.toInt() else LibraryZip.MAX_ENTRY_BYTES
                     entries += Entry(name, e.size) {
-                        z.getInputStream(e).use { LibraryZip.readLimited(it, max) }
-                            ?: throw UserError(Msg.t("$name in $file unpacks to more than the zip says", "$file 中的 $name 解压后比压缩包标明的大"))
+                        val bytes = try {
+                            z.getInputStream(e).use { LibraryZip.readLimited(it, max) }
+                        } catch (_: java.io.IOException) {
+                            throw DamagedError(Msg.t("$name in $file is damaged: it can't be unpacked", "$file 中的 $name 已损坏，无法解压"))
+                        }
+                        bytes ?: throw UserError(Msg.t("$name in $file unpacks to more than the zip says", "$file 中的 $name 解压后比压缩包标明的大"))
                     }
                 }
             } catch (e: IllegalArgumentException) {
                 // (Names in a local code page, as Windows' own "compressed folder" may write them: not UTF-8, unreadable.)
                 throw notUtf8(file)
             }
-            return classify(file, true, entries, escaping, duplicates).also { it.zip = z }
+            return classify(file, true, entries, escaping, duplicates, limits).also { it.zip = z }
         }
 
         /** "<folder>/" by the zip reader's rule ([LibraryZip.baseFolder]), for names with "/". */
@@ -170,7 +189,7 @@ class Library(
             return if ("$f/${LibraryZip.INFO}" in names) "$f/" else ""
         }
 
-        private fun classify(source: File, isZip: Boolean, entries: List<Entry>, escaping: List<String>, duplicates: List<String>): Library {
+        private fun classify(source: File, isZip: Boolean, entries: List<Entry>, escaping: List<String>, duplicates: List<String>, limits: Boolean): Library {
             val base = baseFolder(entries.map { it.name })
             val infoEntry = entries.firstOrNull { it.name == base + LibraryZip.INFO }
             val entryPoints = entries.firstOrNull { it.name == base + LibraryZip.ENTRY_POINTS }
@@ -211,7 +230,7 @@ class Library(
                     }
                     continue
                 }
-                if (if (kind.extra) ++extraCount > LibraryZip.MAX_EXTRA_ENTRIES else ++count > LibraryZip.MAX_ENTRIES) {
+                if ((if (kind.extra) ++extraCount > LibraryZip.MAX_EXTRA_ENTRIES else ++count > LibraryZip.MAX_ENTRIES) && limits) {
                     over++
                     continue
                 }
@@ -223,4 +242,7 @@ class Library(
 }
 
 /** A mistake in how the tool was called, or a file it can't use: said in one line, no stack trace. */
-class UserError(message: String) : Exception(message)
+open class UserError(message: String) : Exception(message)
+
+/** A file of a zip whose data is damaged: a picture is left out as HomeTint leaves it out, anything else stops the work. */
+class DamagedError(message: String) : UserError(message)

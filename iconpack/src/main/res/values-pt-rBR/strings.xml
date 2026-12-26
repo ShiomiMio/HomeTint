@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Seguem o plano de fundo e o tema escuro. Alguns launchers mostram as novas cores depois de reiniciar.</string>
     <string name="hometint_guide_made_title">Atualizações</string>
     <string name="hometint_guide_made">Criado a partir dos ícones definidos no HomeTint deste dispositivo. Quando eles mudarem, atualize o pacote no HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">O One UI Home mostra pacotes de ícones pelo Theme Park do Good Lock.</string>
+    <string name="hometint_guide_monet_samsung">Ficam como estavam quando o tema de ícones foi criado no Theme Park. Depois de trocar o plano de fundo, crie-o de novo.</string>
+    <string name="hometint_guide_made_samsung">Crie de novo o tema de ícones no Theme Park com este pacote para a tela inicial mostrar a atualização.</string>
     <string name="hometint_icons">Ícones</string>
     <string name="hometint_use_in">Usar em um launcher</string>
     <string name="hometint_current_launcher">Launcher atual</string>
@@ -33,7 +36,7 @@
     <string name="hometint_support">Apoiar o autor</string>
     <string name="hometint_support_code">Código de pagamento</string>
     <string name="hometint_request">Pedir ícones</string>
-    <string name="hometint_request_summary">Enviar ao autor por e-mail os apps daqui sem ícone</string>
+    <string name="hometint_request_summary">Peça ao autor, por e-mail, ícones para os apps daqui que não têm</string>
     <string name="hometint_request_none">Todos os apps daqui têm ícone</string>
     <string name="hometint_request_title">Apps a pedir</string>
     <string name="hometint_request_send">Enviar</string>

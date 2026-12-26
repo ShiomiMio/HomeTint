@@ -10,6 +10,7 @@ import kotlin.system.exitProcess
 import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Limits
+import moe.shiomi.hometint.format.SystemApps
 import moe.shiomi.hometint.format.Versions
 
 fun main(args: Array<String>) {
@@ -28,6 +29,18 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
     private val version = Cli::class.java.`package`?.implementationVersion ?: "dev"
 
     private fun t(en: String, zh: String) = Msg.t(en, zh)
+
+    /** [s] with control characters and those that change the text's direction as \uXXXX: a zip's names could steer the terminal. */
+    private fun plain(s: String): String = if (s.none(::steers)) s else buildString {
+        for (c in s) if (steers(c)) append("\\u%04X".format(c.code)) else append(c)
+    }
+
+    private fun steers(c: Char) = c.isISOControl() || c in '\u200E'..'\u200F' || c in '\u2028'..'\u202E' || c in '\u2066'..'\u2069'
+
+    /** [v] as one line of JSON in ASCII alone: the same bytes whatever the console's encoding is (Windows' is not UTF-8). */
+    private fun ascii(v: Any?): String = buildString {
+        for (c in Json.write(v)) if (c.code < 0x7F) append(c) else append("\\u%04x".format(c.code))
+    }
 
     /** "1 app", "2 apps" (English messages only). */
     private fun n(count: Number, one: String, many: String = one + "s") = "$count " + if (count.toLong() == 1L) one else many
@@ -61,9 +74,6 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             }
         } catch (e: UsageError) {
             usage(e.message, command)
-        } catch (e: UserError) {
-            err.println(t("Error: ", "错误：") + e.message)
-            1
         } catch (e: ExecutionException) {
             failed(e.cause ?: e)
         } catch (e: Exception) {
@@ -72,15 +82,24 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             err.println(t("Error: out of memory. Give Java more (java -Xmx4g -jar …), or check the input with `$TOOL check`.",
                 "错误：内存不足。请给 Java 更多内存（java -Xmx4g -jar …），或先用 `$TOOL check` 检查输入。"))
             1
+        } catch (e: StackOverflowError) {
+            // (Its trace is a thousand lines of the same.)
+            failed(e)
         }
     }
 
     private fun failed(e: Throwable): Int {
         if (e is UserError) {
-            err.println(t("Error: ", "错误：") + e.message)
+            err.println(t("Error: ", "错误：") + plain(e.message.orEmpty()))
             return 1
         }
-        err.println(t("Failed: ", "失败：") + (e.message ?: e.javaClass.simpleName))
+        if (e is java.io.IOException) {
+            // (A folder that can't be written to, a full disk, a file in use: what the system says of it.)
+            val why = if (e is java.nio.file.FileSystemException) e.file.orEmpty() + ": " + (e.reason ?: e.javaClass.simpleName) else e.message ?: e.javaClass.simpleName
+            err.println(t("Error: can't read or write: ", "错误：无法读取或写入：") + plain(why))
+            return 1
+        }
+        err.println(t("Failed: ", "失败：") + plain(e.message ?: e.javaClass.simpleName))
         err.println(t("This is a bug in the tool if the input looks fine: please report it with the line below.", "如果输入看起来没有问题，这是工具的缺陷：请附上下面这行反馈。"))
         err.println("  $TOOL $version · ${e.javaClass.name} · ${e.stackTrace.firstOrNull()}")
         return 1
@@ -100,11 +119,14 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         while (i < rest.size) {
             val a = rest[i++]
             val (key, inline) = if (a.startsWith("--") && '=' in a) a.substringBefore('=') to a.substringAfter('=') else a to null
+            val switch = key in flags || key == "-h" || key == "--help"
             when {
                 key == "--lang" -> if (inline == null) i++
-                key in valued -> values[if (key == "--out") "-o" else key] = inline ?: rest.getOrNull(i++) ?: throw UsageError(t("$key needs a value", "$key 需要一个值"))
-                key in flags -> set += key
-                key == "-h" || key == "--help" -> set += "--help"
+                // (An option in the value's place: the value was forgotten. One that looks like it goes as --name=….)
+                key in valued -> values[if (key == "--out") "-o" else key] = inline
+                    ?: rest.getOrNull(i++)?.takeIf { it !in flags && it !in valued && it != "--help" && it != "--lang" } ?: throw UsageError(t("$key needs a value", "$key 需要一个值"))
+                switch && inline != null -> throw UsageError(t("$key takes no value", "$key 不带值"))
+                switch -> set += if (key == "-h") "--help" else key
                 a.startsWith("-") && a.length > 1 -> throw UsageError(t("Unknown option $a", "未知选项 $a"))
                 else -> positional += a
             }
@@ -118,6 +140,11 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         return File(a.positional[0])
     }
 
+    /** [dest] names a file to write: --force replaces a file, never a folder. */
+    private fun notAFolder(dest: File) {
+        if (dest.isDirectory) throw UserError(t("${dest.path} is a folder: name a file with -o", "${dest.path} 是文件夹：请用 -o 指定文件名"))
+    }
+
     // ---- check ----
 
     private fun check(a: Args): Int {
@@ -127,7 +154,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         val strict = "--strict" in a.flags
         val failed = c.errors > 0 || (strict && c.warnings > 0)
         if ("--json" in a.flags) {
-            out.println(Json.write(checkJson(lib, c, "--list" in a.flags, failed)))
+            out.println(ascii(checkJson(lib, c, "--list" in a.flags, failed)))
             return if (failed) 1 else 0
         }
         printSummary(lib, c)
@@ -168,7 +195,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         out.println(t("Library: ", "图标库：") + lib.source.path)
         val head = ArrayList<String>()
         head += info.name ?: lib.source.canonicalFile.let { if (lib.isZip) it.nameWithoutExtension else it.name }
-        head += if (lib.infoBytes == null) t("System redraw zip (no info file)", "System redraw 压缩包（没有信息文件）") else t("format ${info.format}", "格式 ${info.format}")
+        head += if (!lib.described) t("System redraw zip (no info file)", "System redraw 压缩包（没有信息文件）") else t("format ${info.format}", "格式 ${info.format}")
         if (info.version.isNotEmpty()) head += t("version ${info.version}", "版本 ${info.version}")
         info.id?.let { head += "id $it" }
         out.println("  " + head.joinToString(" · "))
@@ -179,10 +206,12 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (c.darks > 0) out.println("  " + t("${n(c.darks, "colour icon")} with a dark version", "${c.darks} 个彩色图标有深色版本"))
         if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0 || c.layered > 0 || c.clocks > 0 || c.dateBackgrounds > 0 || c.dynamicApps > 0 || c.categories > 0 || c.special > 0) {
             val parts = ArrayList<String>()
-            if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历")
-            if (c.dateBackgrounds > 0) parts += t(n(c.dateBackgrounds, "calendar background"), "${c.dateBackgrounds} 个日历底图")
+            // (How many of them have a dark version, §2.12.)
+            fun dark(n: Int) = if (n > 0) t(" ($n with a dark version)", "（$n 个有深色版本）") else ""
+            if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历") + dark(c.darkCalendars)
+            if (c.dateBackgrounds > 0) parts += t(n(c.dateBackgrounds, "calendar background"), "${c.dateBackgrounds} 个日历底图") + dark(c.darkDateBackgrounds)
             if (c.dynamicApps > 0) parts += t(n(c.dynamicApps, "app") + " with dynamic pictures", "${c.dynamicApps} 个应用的动态图")
-            if (c.clocks > 0) parts += t(n(c.clocks, "clock"), "${c.clocks} 个时钟")
+            if (c.clocks > 0) parts += t(n(c.clocks, "clock"), "${c.clocks} 个时钟") + dark(c.darkClocks)
             if (c.layered > 0) parts += t(n(c.layered, "adaptive icon"), "${c.layered} 个分层图标")
             if (c.categories > 0) parts += t(n(c.categories, "category", "categories"), "${c.categories} 个分类")
             if (c.special > 0) parts += t(n(c.special, "launcher keyword"), "${c.special} 个启动器关键字")
@@ -207,10 +236,20 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             })
             for ((code, group) in of.groupBy { it.code }) {
                 val shown = if (all || group.size <= 5) group else group.take(3)
-                for (f in shown) out.println("  " + (f.path?.let { "$it: " } ?: "") + f.message + "  [$code]")
+                for (f in shown) out.println("  " + plain((f.path?.let { "$it: " } ?: "") + f.message) + "  [$code]")
                 if (shown.size < group.size) out.println("  " + t("… and ${group.size - shown.size} more like this (--all lists every one)", "……还有 ${group.size - shown.size} 条同类（加 --all 全部列出）"))
             }
         }
+    }
+
+    /** The pictures `pack` and `upgrade` had to leave out, a few of them unless [all]. */
+    private fun printSkipped(skipped: List<Pair<String, String>>, all: Boolean) {
+        if (skipped.isEmpty()) return
+        out.println(t("Left out, as HomeTint would leave them out (${skipped.size}):", "以下文件未打包，HomeTint 本来也不会读取（${skipped.size} 个）："))
+        val shown = if (all || skipped.size <= 5) skipped else skipped.take(3)
+        for ((path, why) in shown) out.println("  " + plain("$path: $why"))
+        if (shown.size < skipped.size) out.println("  " + t("… and ${skipped.size - shown.size} more", "……还有 ${skipped.size - shown.size} 个") +
+            t(" (`pack --all` lists every one)", "（`pack --all` 会全部列出）"))
     }
 
     private fun checkJson(lib: Library, c: Check, list: Boolean, failed: Boolean): Map<String, Any?> {
@@ -225,7 +264,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         m["notes"] = c.findings.size - c.errors - c.warnings
         m["library"] = linkedMapOf(
             "name" to info.name, "id" to info.id, "version" to info.version.ifEmpty { null },
-            "author" to info.author.ifEmpty { null }, "format" to if (lib.infoBytes == null) null else info.format,
+            "author" to info.author.ifEmpty { null }, "format" to if (!lib.described) null else info.format,
         )
         m["stats"] = linkedMapOf(
             "apps" to c.apps().size, "monetApps" to c.monoByApp.size, "colorApps" to c.colorByApp.size,
@@ -234,6 +273,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             "cover" to c.cover, "dedupableApps" to c.dedupable, "oversizedImages" to c.oversized,
             "calendars" to c.calendars, "fallbackPictures" to c.fallbackPictures, "entryPoints" to c.entryPoints,
             "layeredIcons" to c.layered, "darkIcons" to c.darks, "clocks" to c.clocks, "calendarBackgrounds" to c.dateBackgrounds, "dynamicApps" to c.dynamicApps,
+            "darkClocks" to c.darkClocks, "darkCalendars" to c.darkCalendars, "darkCalendarBackgrounds" to c.darkDateBackgrounds,
             "categories" to c.categories, "launcherKeywords" to c.special,
         )
         m["findings"] = c.findings.map { linkedMapOf("level" to it.level.name.lowercase(), "code" to it.code, "path" to it.path, "message" to it.message) }
@@ -246,7 +286,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
     private fun pack(a: Args): Int {
         if ("--help" in a.flags) { out.print(help("pack")); return 0 }
         val src = one(a, t("folder or zip", "文件夹或 zip"))
-        val lib = Library.open(src)
+        // (All its images: those past the limits may be the same as others.)
+        val lib = Library.open(src, limits = false)
         // Errors that make the input unreadable stop it (its size, and its pictures' size, don't: the result is new and
         // checked again).
         val pre = Check(lib, decodeImages = false).run()
@@ -256,7 +297,9 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             err.println(t("Nothing written: fix these first (`$TOOL check` shows everything).", "没有写入任何文件：请先修正这些问题（`$TOOL check` 会列出全部）。"))
             return 1
         }
-        pre.findings.firstOrNull { it.code == "too_many" }?.let { out.println(t("Warning: ", "警告：") + it.message) }
+        a.values["--name"]?.let {
+            if (it.isBlank() || it.length > Limits.NAME_MAX) throw UserError(t("--name takes 1 to ${Limits.NAME_MAX} characters", "--name 须为 1 到 ${Limits.NAME_MAX} 个字符"))
+        }
         val dest = a.values["-o"]?.let(::File) ?: defaultPackOut(lib)
         if (dest.canonicalFile == lib.source.canonicalFile) throw UserError(t("The output can't replace the input: choose another name with -o", "输出不能覆盖输入：请用 -o 指定另一个文件名"))
         val o = Pack.Options(
@@ -267,6 +310,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             name = a.values["--name"],
             force = "--force" in a.flags,
         )
+        notAFolder(dest)
         if (dest.exists() && !o.force) throw UserError(t("$dest exists (use --force to replace it)", "$dest 已存在（加 --force 覆盖）"))
         out.println(t("Packing ${n(lib.images.size, "image")} from ${lib.source.path}…", "正在打包 ${lib.source.path} 中的 ${lib.images.size} 张图片……"))
         val started = System.nanoTime()
@@ -298,13 +342,10 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (r.webp > 0) counts += t("${n(r.webp, "WebP image")} kept as they are", "${r.webp} 张 WebP 图片保持原样")
         if (r.sideFiles > 0) counts += t("${n(r.sideFiles, "README or licence file")} kept", "保留了 ${r.sideFiles} 个说明或许可文件")
         out.println("  " + counts.joinToString(" · "))
+        if (o.name != null && (lib.infoJson?.get("translations") as? Map<*, *>)?.values.orEmpty().any { (it as? Map<*, *>)?.containsKey("name") == true })
+            out.println("  " + t("The old name's translations are left out: every language shows the new name.", "原名称的翻译已去掉：所有语言都显示新名称。"))
         out.println("  " + t("Checked: read back as HomeTint reads it, every app gets its icons, none missing or extra.", "已核对：按 HomeTint 的方式重新读取，每个应用都得到了对应的图标，没有遗漏或多出。"))
-        if (r.skipped.isNotEmpty()) {
-            out.println(t("Left out, as HomeTint would leave them out (${r.skipped.size}):", "以下文件未打包，HomeTint 本来也不会读取（${r.skipped.size} 个）："))
-            val shown = if ("--all" in a.flags || r.skipped.size <= 5) r.skipped else r.skipped.take(3)
-            for ((path, why) in shown) out.println("  $path: $why")
-            if (shown.size < r.skipped.size) out.println("  " + t("… and ${r.skipped.size - shown.size} more (--all lists every one)", "……还有 ${r.skipped.size - shown.size} 个（加 --all 全部列出）"))
-        }
+        printSkipped(r.skipped, "--all" in a.flags)
         if (!clean(dest)) return 1
         if (r.legacyIcons > 0) out.println(t(
             "Note: there is no ${INFO}, so ${n(r.legacyIcons, "file")} named <package>/icon.png were read as Monet icons (System redraw's layout) and now sit in icons/. If they are colour icons, run `$TOOL init` on the folder and pack again.",
@@ -340,7 +381,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             "${n(r.expanded, "file")} written out from aliases as plain files (icons, and their layers, calendars, clocks, calendar backgrounds and dynamic pictures); $INFO no longer lists aliases (`pack` writes them again).",
             "别名对应的 ${r.expanded} 个文件已写成普通文件（图标及其图层、日历、时钟、日历底图和动态图）；$INFO 中不再列出别名（`pack` 会重新写入）。",
         ))
-        else if (lib.info.aliases.isNotEmpty()) out.println("  " + t(
+        else if (lib.info.aliases.isNotEmpty() && "--expand-aliases" !in a.flags) out.println("  " + t(
             "The library has ${n(lib.info.aliases.size, "alias", "aliases")} (kept in $INFO). --expand-aliases writes them out as plain files.",
             "这个图标库有 ${lib.info.aliases.size} 条别名（保留在 $INFO 中）。加 --expand-aliases 可以把它们写成普通文件。",
         ))
@@ -376,7 +417,9 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (!theme.isFile) throw UserError(t("${theme.path} is not a file", "${theme.path} 不是文件"))
         val dest = a.values["-o"]?.let(::File) ?: File(theme.absoluteFile.parentFile, theme.nameWithoutExtension + ".zip")
         if (dest.canonicalFile == theme.canonicalFile) throw UserError(t("The output can't replace the theme: choose another name with -o", "输出不能覆盖主题文件：请用 -o 指定另一个文件名"))
+        notAFolder(dest)
         if (dest.exists() && "--force" !in a.flags) throw UserError(t("${dest.path} exists (--force replaces it)", "${dest.path} 已存在（加 --force 覆盖）"))
+        dest.absoluteFile.parentFile?.mkdirs()
         val tmp = File.createTempFile("hometint-theme", ".zip", dest.absoluteFile.parentFile)
         // Another system's theme (HyperOS .mtz, OriginOS .itz, ColorOS / OxygenOS): rewritten as a Huawei theme first,
         // as HomeTint does.
@@ -435,10 +478,11 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             File(s.parentFile ?: File("."), (if (lib.isZip) s.nameWithoutExtension else s.name) + "-upgraded.zip")
         }
         if (dest.canonicalFile == lib.source.canonicalFile) throw UserError(t("The output can't replace the input: choose another name with -o", "输出不能覆盖输入：请用 -o 指定另一个文件名"))
+        notAFolder(dest)
         if (dest.exists() && "--force" !in a.flags) throw UserError(t("$dest exists (use --force to replace it)", "$dest 已存在（加 --force 覆盖）"))
         if (a.values["--version"] != null && "--keep-version" in a.flags) throw UsageError(t("--version and --keep-version can't go together", "--version 和 --keep-version 不能同时使用"))
         a.values["--version"]?.let { v ->
-            val old = if (lib.infoBytes == null) "" else lib.info.version
+            val old = if (!lib.described) "" else lib.info.version
             if (v.isBlank() || v.length > Limits.VERSION_MAX) throw UserError(t("--version takes 1 to ${Limits.VERSION_MAX} characters", "--version 须为 1 到 ${Limits.VERSION_MAX} 个字符"))
             if (old.isNotEmpty() && Versions.compare(v, old)?.let { it > 0 } == false)
                 throw UserError(t("--version $v is not newer than $old: HomeTint wouldn't offer it as an update", "--version $v 不比 $old 新：HomeTint 不会把它当作更新"))
@@ -455,9 +499,11 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         else if (r.oldFormat < LibraryZip.FORMAT) out.println("  " + t("format ${r.oldFormat} → ${LibraryZip.FORMAT}", "格式 ${r.oldFormat} → ${LibraryZip.FORMAT}"))
         if (r.newVersion != r.oldVersion) out.println("  " + t("Version ${r.oldVersion.ifEmpty { "(none)" }} → ${r.newVersion}", "版本 ${r.oldVersion.ifEmpty { "（无）" }} → ${r.newVersion}"))
         if (r.unusedLayers > 0) out.println("  " + t("${n(r.unusedLayers, "unused layer")} left out", "省去了 ${r.unusedLayers} 个没有用到的图层"))
-        if (r.copied.isNotEmpty()) out.println("  " + t("Other phones' system apps: ${n(r.copied.size, "package")} added, as aliases", "其他手机的系统应用：新增 ${r.copied.size} 个包名（写成别名）"))
+        if (r.copied.isNotEmpty()) out.println("  " + t("Other phones' system apps: ${n(r.copied.size, "package")} added, as aliases (", "其他手机的系统应用：新增 ${r.copied.size} 个包名，写成别名（") +
+            r.copied.mapNotNull { SystemApps.roleOf(it)?.key }.distinct().joinToString(t(", ", "、")) + t(")", "）"))
         out.println("  " + t("Apps: ${r.appsBefore} → ${r.appsAfter}, none left out", "应用：${r.appsBefore} → ${r.appsAfter}，没有遗漏") +
-            "  ·  " + t("Size: ${size(r.pack.inputBytes)} → ${size(r.pack.outputBytes)}", "大小：${size(r.pack.inputBytes)} → ${size(r.pack.outputBytes)}"))
+            "  ·  " + t("Size: ${size(r.inputBytes)} → ${size(r.pack.outputBytes)}", "大小：${size(r.inputBytes)} → ${size(r.pack.outputBytes)}"))
+        printSkipped(r.skipped, all = false)
         if (!clean(dest)) return 1
         out.println(t("Publish it as a new version of the library (same id).", "请把它作为这个图标库的新版本发布（id 不变）。"))
         return 0
@@ -483,6 +529,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
                 val s = src.canonicalFile
                 File(s.parentFile ?: File("."), (if (lib.isZip) s.nameWithoutExtension else s.name) + "-preview.html")
             }
+            notAFolder(file)
             if (file.exists() && "--force" !in a.flags) throw UserError(t("${file.path} exists (--force replaces it)", "${file.path} 已存在（--force 可覆盖）"))
             val c = Check(lib).run()
             val r = Preview.write(lib, c, file)
@@ -501,7 +548,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (a.positional.isEmpty()) {
             val roles = moe.shiomi.hometint.format.SystemApps.ROLES
             if (json) {
-                out.println(Json.write(roles.associate { it.key to SystemAppKinds.packages(it) }))
+                out.println(ascii(roles.associate { it.key to SystemAppKinds.packages(it) }))
                 return 0
             }
             for (r in roles) out.println("${r.key}: " + SystemAppKinds.packages(r).joinToString(", "))
@@ -514,7 +561,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (copy && lib.isZip) throw UserError(t("--copy needs a folder (`$TOOL unpack` makes one)", "--copy 只能用于文件夹（可用 `$TOOL unpack` 解压）"))
         val made = if (copy) SystemAppKinds.copy(src, lib.base, gaps) else emptyList()
         if (json) {
-            out.println(Json.write(mapOf(
+            out.println(ascii(mapOf(
                 "kinds" to gaps.map { g -> mapOf("kind" to g.role.key, "from" to g.from, "missing" to g.missing) },
                 "copied" to made,
             )))
@@ -661,9 +708,9 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |Turns a theme into a library as HomeTint does: a Huawei/Honor theme (.hwt, .hnt), a HyperOS / MIUI theme
             |(.mtz), an OriginOS theme (.itz) or a ColorOS / OxygenOS theme (free themes; a paid theme's icons are
             |encrypted). Its icons become colour icons with their layers, clocks, calendar backgrounds and text colours,
-            |the weather icon's pictures, and its look for apps without an icon. Icons keep the theme's package names;
-            |PNG pictures only (the JDK reads no WebP). One UI's theme packages are read by the app only (their icons
-            |are Android resources).
+            |the weather icon's pictures, and its look for apps without an icon. Icons keep the theme's package names.
+            |WebP icons are kept as they are; the look for apps without an icon needs PNG pictures (the JDK reads no
+            |WebP). One UI's theme packages are read by the app only (their icons are Android resources).
             |
             |  -o, --out FILE     The library zip (default: the theme's name, .zip)
             |  --force            Replace an existing file
@@ -674,7 +721,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |按 HomeTint 的方式把主题转换成图标库：华为/荣耀主题（.hwt、.hnt）、HyperOS / MIUI 主题（.mtz）、
             |OriginOS 主题（.itz）或 ColorOS / OxygenOS 主题（免费主题；付费主题的图标已加密）。图标作为彩色图标
             |（含分层）、时钟、日历背景和日历文字颜色、天气图标的各张图片，以及没有图标的应用的样式。图标保留主题中的
-            |包名；只读取 PNG 图片（JDK 无法读取 WebP）。One UI 的主题包只能在应用中读取（其图标是 Android 资源）。
+            |包名。WebP 图标原样保留；没有图标的应用的样式只能由 PNG 图片生成（JDK 无法读取 WebP）。One UI 的主题包只能在应用中读取（其图标是 Android 资源）。
             |
             |  -o, --out 文件     输出的图标库 zip（默认：主题文件名，扩展名 .zip）
             |  --force            覆盖已有文件
@@ -686,7 +733,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |
             |Writes one HTML file that any browser opens without a network: every app's Monet icon on the
             |light and dark themed-icon plates (AOSP Launcher3 colours, from a choice of sample wallpaper
-            |colours), its colour icon, the check's errors and warnings, and the library's information.
+            |colours), its colour icon, clock and calendar with their dark versions, the check's errors and
+            |warnings, and the library's information.
             |
             |  -o, --out <file>     Where to write it (default: <name>-preview.html beside the library)
             |  --force              Replace the file if it exists
@@ -697,7 +745,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |用法：$TOOL preview <文件夹|zip> [-o 页面.html] [--force]
             |
             |生成一个无需联网、可用任何浏览器打开的 HTML 文件：每个应用的莫奈图标分别放在浅色和深色主题图标底板上
-            |（AOSP Launcher3 配色，可切换几种示例壁纸颜色），以及彩色图标、检查发现的错误和警告、图标库信息。
+            |（AOSP Launcher3 配色，可切换几种示例壁纸颜色），以及彩色图标、时钟、日历和它们的深色版本、检查发现的错误
+            |和警告、图标库信息。
             |
             |  -o, --out <文件>     输出位置（默认：图标库旁的 <名称>-preview.html）
             |  --force              文件已存在时覆盖

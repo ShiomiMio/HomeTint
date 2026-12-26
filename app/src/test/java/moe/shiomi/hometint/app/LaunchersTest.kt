@@ -25,11 +25,28 @@ class LaunchersTest {
     }
 
     @Test
+    fun aHomeAppTheModuleDoesntWorkInTakesIconPacks() {
+        (Keys.LAUNCHERS + Keys.PACK_LAUNCHERS).forEach { assertTrue(it, Launchers.hooksHome(it)) }
+        assertFalse(Launchers.hooksHome("com.teslacoilsw.launcher"))
+        // (The system asks which home app to use: no word on it yet.)
+        assertTrue(Launchers.hooksHome(null))
+    }
+
+    @Test
     fun theBridgeAnswersOnAProviderAppsMayCall() {
         assertEquals("com.android.launcher.settings", Keys.bridgeAuthority(Keys.LAUNCHER))
         assertEquals(Keys.PIXEL_LAUNCHER + ".grid_control", Keys.bridgeAuthority(Keys.PIXEL_LAUNCHER))
         assertEquals("com.sec.android.app.launcher.grid_control", Keys.bridgeAuthority(Keys.SAMSUNG_LAUNCHER))
         assertEquals("com.bbk.launcher2.settings.LauncherTaskBarPreference.tile", Keys.bridgeAuthority(Keys.VIVO_LAUNCHER))
+    }
+
+    @Test
+    fun launchersThatCanBeAskedToApplyAPack() {
+        assertEquals("bitpit.launcher.APPLY_ICONS" to mapOf("packageName" to "a.pack"), Launchers.applying("bitpit.launcher", "a.pack"))
+        // (Every build of Lawnchair answers the same action.)
+        assertEquals("app.lawnchair.APPLY_ICONS", Launchers.applying("app.lawnchair.nightly", "a.pack")?.first)
+        assertEquals("a.pack", Launchers.applying("com.teslacoilsw.launcher", "a.pack")?.second?.get("com.teslacoilsw.launcher.extra.ICON_THEME_PACKAGE"))
+        assertEquals(null, Launchers.applying(Keys.LAUNCHER, "a.pack"))
     }
 
     @Test

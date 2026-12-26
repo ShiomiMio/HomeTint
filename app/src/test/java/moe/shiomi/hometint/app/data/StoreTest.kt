@@ -124,6 +124,70 @@ class StoreTest {
         assertTrue(lib.isFile)
     }
 
+    /** What a library keeps beside its icons is guarded like its icon list: its pictures stay, and so does its file. */
+    @Test
+    fun unreadablePackExtrasHoldTheCleanUpAndAreKeptAside() {
+        val dark = "c" + "d".repeat(40)
+        Store.replaceAll(Config(libraries = listOf(LibraryRef("L1", "One", true, 1, 0))))
+        Store.writeLibrary("L1", listOf(LibIcon("x", "c" + "e".repeat(40), "com.x", color = true)))
+        val file = File(Store.librariesDir, "L1.pack").apply { writeText("{\"darks\": {") }
+        val picture = old(Store.colorsDir, dark)
+        assertNull(Store.packExtras("L1"))
+        assertEquals(setOf("L1"), Store.unreadableLibraries)
+        assertTrue(Store.damaged)
+        Store.collectGarbage(Store.config)
+        assertTrue(picture.exists())
+
+        // An Undo leaves the file as it is, and the library still counts as unreadable.
+        Store.restore(Store.reset())
+        assertEquals("{\"darks\": {", file.readText())
+        assertNull(Store.packExtras("L1"))
+        assertTrue(Store.damaged)
+
+        // Written anew: the damaged one goes aside.
+        val extras = PackExtras(darks = mapOf("c" + "e".repeat(40) to dark))
+        Store.writePackExtras("L1", extras)
+        assertFalse(Store.damaged)
+        assertEquals(extras, Store.packExtras("L1"))
+        assertEquals("{\"darks\": {", Store.librariesDir.listFiles()!!.single { Durable.isSetAside(it.name) }.readText())
+    }
+
+    @Test
+    fun undoLeavesALibraryThatCannotBeReadAsItIs() {
+        Store.replaceAll(Config(libraries = listOf(LibraryRef("L1", "One", true, 1, 0), LibraryRef("L2", "Two", true, 1, 0))))
+        val good = listOf(LibIcon("x", "i" + "b".repeat(40), "com.x"))
+        Store.writeLibrary("L2", good)
+        val lib = File(Store.librariesDir, "L1.json").apply { writeText("{\"icons\": [") }
+        val before = Store.config
+        val undo = Store.reset()
+        assertEquals(Config(), Store.config)
+        Store.restore(undo)
+        assertEquals(before, Store.config)
+        assertEquals("{\"icons\": [", lib.readText())
+        assertTrue(Store.libraryIcons("L1").isEmpty())
+        assertEquals(setOf("L1"), Store.unreadableLibraries)
+        assertEquals(good, Store.libraryIcons("L2"))
+    }
+
+    @Test
+    fun whatCannotBeReadIsNotMadeAgain() {
+        Store.replaceAll(Config(libraries = listOf(LibraryRef("L1", "One", true, 1, 0), LibraryRef("L2", "Two", false, 1, 0))))
+        assertFalse(Store.cannotRead())
+        // (One that isn't applied gives no icons: only what is made of it alone waits.)
+        File(Store.librariesDir, "L2.pack").writeText("{")
+        Store.init(ctx)
+        assertFalse(Store.cannotRead())
+        assertTrue(Store.cannotRead("L2"))
+        assertFalse(Store.cannotRead("L1"))
+        File(Store.librariesDir, "L1.json").writeText("{")
+        Store.init(ctx)
+        assertTrue(Store.cannotRead())
+        configFile.writeText("{")
+        Durable.previous(configFile).delete()
+        Store.init(ctx)
+        assertTrue(Store.cannotRead())
+    }
+
     @Test
     fun onlyWhatTheLauncherHasntGotIsSent() {
         val values = mapOf<String, Any>("rules" to "a", "library" to "b", "scale" to 1f, "debug" to false, "rebuild" to 0L)
@@ -153,7 +217,13 @@ class StoreTest {
         val young = File(Store.iconsDir, "i" + "3".repeat(40) + ".png").apply { writeBytes(byteArrayOf(1)) }
         val aside = old(Store.librariesDir, "L9", ".json.broken-1")
         val gone = old(Store.librariesDir, "L9")
+        // (The smaller copies exports made: with their picture, or when not used for a month.)
+        val small = File(ctx.cacheDir, "png-min-2").apply { mkdirs() }
+        val copies = listOf(used, unused).map { File(small, it.name).apply { writeBytes(byteArrayOf(1)) } }
+        val drawn = listOf(29, 31).map { days -> File(small, "x$days.png").apply { writeBytes(byteArrayOf(1)); setLastModified(System.currentTimeMillis() - days * 24 * hour) } }
+        Store.init(ctx)
         Store.collectGarbage(Store.config)
+        assertEquals(listOf(true, false, true, false), (copies + drawn).map(File::exists))
         assertTrue(used.exists())
         assertFalse(unused.exists())
         assertTrue(young.exists())

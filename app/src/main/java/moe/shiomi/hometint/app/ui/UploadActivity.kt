@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package moe.shiomi.hometint.app.ui
 
@@ -18,8 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -100,15 +99,27 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
     val source = remember(reload, resumed) { Community.current(ctx) }
     val signOut = rememberSignOut(source) { reload++ }
     val login = remember(reload, resumed, source) { source?.let { Community.login(ctx, it) } }.takeIf { !signOut.pending }
+    // Why the user's own list couldn't be had, when it couldn't.
+    var meFailed by remember { mutableStateOf<Throwable?>(null) }
     val me by produceState<Community.Me?>(null, reload, resumed, source, login) {
         if (source == null || login == null || !value?.login.equals(login, ignoreCase = true)) value = null
-        if (source != null && login != null) value = withContext(Dispatchers.IO) { runCatching { Community.me(ctx, source) }.getOrNull() } ?: value
+        meFailed = null
+        if (source != null && login != null) {
+            val r = withContext(Dispatchers.IO) { runCatching { Community.me(ctx, source) } }
+            meFailed = r.exceptionOrNull()
+            value = r.getOrNull() ?: value
+        }
     }
+    val privateDays = me?.privateDays ?: Community.PRIVATE_DAYS
     // The upload this library becomes again: the one it was uploaded as, or the user's own one it was installed from.
-    // (Until the user's list is in, the remembered one; one no longer there is uploaded anew.)
+    // (One no longer there is uploaded anew.)
     val remembered = remember(reload, source, lib.id) { source?.let { Community.uploaded(ctx, lib.id, it) } }
     val online = me?.libraries?.let { mine -> mine.firstOrNull { it.id == remembered } ?: mine.firstOrNull { it.id == lib.community } }
     val replace = online?.id ?: remembered.takeIf { me == null }
+    // Uploaded before, but who sees that upload isn't known yet: nothing is sent until it is (one for the user alone
+    // would become public).
+    val unknown = login != null && me == null && (remembered != null || lib.community != null)
+    val unknownWhy = meFailed.takeIf { unknown }
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     // A source being added that HomeTint doesn't run: asked about first.
     var pendingSource by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,7 +176,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
 
     fun upload() {
         val s = source ?: return
-        if (busy) return
+        if (busy || unknown) return
         if (version != lib.version) update { it.copy(version = version) }
         // (A library made before ids gets one: later versions, here and on other phones, are known by it.)
         if (lib.libId == null) update { it.copy(libId = Libraries.newLibId()) }
@@ -173,10 +184,12 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         val current = Store.config.libraries.firstOrNull { it.id == lib.id } ?: lib
         val app = ctx.applicationContext
         val into = held
-        val asPrivate = private
+        // (Not known yet who sees the library this is a new version of: not said, and the server leaves it as it is.)
+        val asPrivate = privateChoice ?: online?.private ?: if (replace == null) false else null
+        val maxSize = me?.maxSize ?: 0
         UiTasks.start(job, { report ->
             // (Whole percents: the bar doesn't need more, and the page isn't drawn again for less.)
-            Community.upload(app, s, current, replace, asPrivate) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
+            Community.upload(app, s, current, replace, asPrivate, maxSize) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
         }) { r ->
             UiTasks.say(into, UiTasks.Message({ res ->
                 r.fold(
@@ -224,7 +237,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         }
         group(settingsHeader, settings.size, key = { settings[it] }, id = "settings") { i, shapes ->
             val key = settings[i]
-            val waiting = key == "account" && signIn.waiting
+            val waiting = (key == "account" && signIn.waiting) || (key == "visibility" && unknown && unknownWhy == null)
             val (title, value, error) = when (key) {
                 "source" -> Triple(R.string.community_source, source?.removePrefix("https://")?.removeSuffix("/") ?: stringResource(R.string.community_no_source), source == null)
                 "account" -> Triple(
@@ -238,9 +251,10 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                 )
                 "visibility" -> Triple(
                     R.string.upload_visibility,
-                    if (private) lines(stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, me?.privateDays ?: 30, me?.privateDays ?: 30))
+                    if (unknown) (if (unknownWhy == null) stringResource(R.string.loading) else communityError(resources, unknownWhy))
+                    else if (private) lines(stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, privateDays, privateDays))
                     else stringResource(R.string.upload_public),
-                    false,
+                    unknownWhy != null,
                 )
                 else -> Triple(R.string.community_support, listPhrase(me?.support.orEmpty().map { supportName(it) }).ifEmpty { stringResource(R.string.not_set) }, false)
             }
@@ -250,15 +264,19 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                     when (key) {
                         "source" -> dialog = if (sources.isEmpty()) "add" else "sources"
                         "account" -> if (login == null) signIn.start() else dialog = "account"
-                        "visibility" -> dialog = "visibility"
+                        // (Not known: asked for again.)
+                        "visibility" -> if (unknown) reload++ else dialog = "visibility"
                         else -> ctx.startActivity(Intent(ctx, CommunitySupportActivity::class.java))
                     }
                 },
-                enabled = !busy && !waiting,
+                enabled = !busy && !(if (key == "account") signIn.busy else waiting),
                 shapes = shapes,
                 colors = segmentedColors(),
                 supportingContent = { Text(value, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
-                trailingContent = { if (waiting) LoadingIndicator(Modifier.size(Spacing.Space300)) },
+                trailingContent = {
+                    if (waiting) LoadingIndicator(Modifier.size(Spacing.Space300))
+                    else if (key == "visibility" && unknown) TextButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
+                },
             ) { Text(stringResource(title)) }
         }
         // What others see of it (written into the library here as well).
@@ -274,7 +292,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                     supportingContent = { Text(stringResource(if (lib.cover != null) R.string.cover_picked else R.string.cover_auto)) },
                     trailingContent = {
                         val cover = lib.cover
-                        if (cover != null) IconButton(shapes = IconButtonDefaults.shapes(), enabled = !busy, onClick = {
+                        if (cover != null) TooltipIconButton(R.drawable.ic_delete, removeText, enabled = !busy) {
                             // (The picture is kept a while for Undo: nothing refers to it any more.)
                             Store.keepFilesForUndo()
                             update { it.copy(cover = null) }
@@ -283,7 +301,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                                 Store.keepFilesForUndo()
                                 Store.update { c -> c.copy(libraries = c.libraries.map { l -> if (l.id == id && l.cover == null) l.copy(cover = cover) else l }) }
                             }))
-                        }) { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeText) }
+                        }
                     },
                 ) { Text(stringResource(R.string.cover)) }
                 return@group
@@ -314,7 +332,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         item(contentType = "upload") {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.Space300), verticalArrangement = Arrangement.spacedBy(Spacing.Space200)) {
                 // (What a public library goes through; one for the user alone is not shown to anyone.)
-                if (!private) Text(stringResource(R.string.upload_rules), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!private) Text(stringResource(R.string.upload_rules), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.Space200))
                 val st = stage
                 if (st != null) {
                     // Each step as far as it can be measured: the zip (its pictures), sending (bytes that have left
@@ -334,9 +353,10 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                 }
                 Button(
                     shapes = ButtonDefaults.shapes(),
-                    enabled = !busy && source != null && login != null && lib.license.isNotEmpty(),
+                    enabled = !busy && !unknown && source != null && login != null && lib.license.isNotEmpty(),
                     onClick = { upload() },
-                    modifier = Modifier.fillMaxWidth(),
+                    // (Full width on phones only: m3 Buttons keep from long, flat ones in larger windows.)
+                    modifier = if (windowWidthDp() < MEDIUM_WIDTH) Modifier.fillMaxWidth() else Modifier.align(Alignment.End),
                 ) {
                     Icon(painterResource(R.drawable.ic_backup), contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
@@ -402,9 +422,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
             dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { dialog = null }) { Text(stringResource(R.string.close)) } },
         )
         "visibility" -> {
-            val days = me?.privateDays ?: 7
             val publicSummary = stringResource(R.string.upload_public_summary)
-            val privateSummary = pluralStringResource(R.plurals.upload_private_summary, days, days)
+            val privateSummary = pluralStringResource(R.plurals.upload_private_summary, privateDays, privateDays)
             ChoiceDialog(
                 title = stringResource(R.string.upload_visibility),
                 options = listOf(false to stringResource(R.string.upload_public), true to stringResource(R.string.upload_private)),

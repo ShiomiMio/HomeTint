@@ -182,7 +182,7 @@ hometint-libtools pack 海鹽圖示
 1. **無損壓縮**：每張 PNG 都用 HomeTint 自己的編碼器重新編碼，選用最小的色彩類型。
 2. **只保留需要的像素**：Monet 圖示可見的像素一律改為白色、保留透明度；HomeTint 繪製 Monet 圖示時只使用透明度。HomeTint 當作一般圖片讀取的 Monet 圖示（沒有低於 250 的 alpha，見 `mono_opaque`）保留原來的顏色，因為 HomeTint 要根據顏色產生圖形。
 3. **縮小到 HomeTint 儲存的尺寸**：大於 432 px 的 Monet 圖示縮小到 432 px，大於 512 px 或不是正方形的彩色圖示縮小、補成正方形，與 HomeTint 匯入時的處理相同。
-4. **自動去除重複**：全部圖示都與另一個應用程式相同、日曆、時鐘、日曆背景、動態圖和圖層也相同的應用程式，不再保留自己的圖片，寫成別名（見下一節）。
+4. **自動去除重複**：全部圖示都與另一個應用程式相同、日曆、時鐘、日曆背景、動態圖、圖層和深色圖片也相同的應用程式，不再保留自己的圖片，寫成別名（見下一節）。
 5. **整理結構**：沒有資訊檔案時自動新增；以套件名稱命名的圖片（例如 `com.example.png`）移入套件名稱資料夾。
 6. **打包後核對**：依 HomeTint 的方式重新讀取新壓縮檔，逐個應用程式核對它得到的內容：圖示、圖層、日曆、時鐘、日曆背景和動態圖（包括別名的），以及不對應任何應用程式的圖示。發現任何不一致時刪除新壓縮檔，原本要被取代的檔案保持不變，並回報錯誤。之後再依 `check` 的方式檢查新壓縮檔：仍有錯誤（例如 `no_icons`）時列出這些錯誤，結束代碼為 1。
 
@@ -192,7 +192,7 @@ hometint-libtools pack 海鹽圖示
 
 其他規則：
 
-- `check` 回報 `zip_size`、`too_many` 或 `picture_bytes` 時，`pack` 會繼續，因為打包可以解決這些問題；`too_many` 時，超出上限的圖片不會放入。其他錯誤會讓它停止。
+- `check` 回報 `zip_size`、`too_many` 或 `picture_bytes` 時，`pack` 會繼續，因為打包可以解決這些問題；去除重複後仍超過 `too_many` 的上限時不寫入壓縮檔，請拆分圖示庫。其他錯誤會讓它停止。
 - README、LICENSE、NOTICE、CHANGELOG 和 COPYING 檔案（每個不超過 1 MB）原樣放入壓縮檔，位於原來的資料夾中。
 - WebP 圖片原樣放入壓縮檔。
 - 警告不會被修正，例如沒有透明背景的 Monet 圖示、寫錯的套件名稱。原圖示庫有警告時，`pack` 會說明並提示用 `check` 查看。
@@ -284,6 +284,8 @@ OxygenOS、One UI、OriginOS、MIUI/HyperOS（部分類別）、AOSP 和 Pixel �
 
 Android 的聯絡人套件名稱（`com.android.contacts`）不會列出：在很多手機上它同時也是電話應用程式。
 
+有自己標誌的應用程式同樣不列出，因為它們和其他同類應用程式不適合共用圖示：Chrome、Gmail、Google Keep、Google 相簿、YouTube Music、Google Fit、Fitbit，以及各品牌的應用程式商店、商城、社群和錢包。
+
 ## from-theme：從主題開始
 
 ```
@@ -297,7 +299,7 @@ One UI 的主題包只能在應用程式中讀取，因為其圖示是 Android �
 文字顏色，天氣圖示的各張圖片，以及主題中沒有圖示的應用程式的樣式。圖示保留主題中的套件名稱；之後可用
 `system-apps --copy` 補上其他手機的套件名稱。以 Activity 類別名稱命名的圖示，主題中有它所屬套件的圖示時作為入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），「電話」圖示（`…DialtactsActivity`）作為 Android 聯絡人（`com.android.contacts`）的入口保留；
-其他只以 Activity 命名的圖示不會寫入，工具會說明有幾個。沒有應用程式圖示的主題不會產生圖示庫。JDK 無法讀取 WebP：主題中的 WebP 圖片不會寫入（手機上的 HomeTint 會保留）。
+其他只以 Activity 命名的圖示不會寫入，工具會說明有幾個。沒有應用程式圖示的主題不會產生圖示庫。主題中的 WebP 圖示原樣保留；JDK 無法讀取 WebP，所以沒有圖示的應用程式的樣式只能由 PNG 圖片產生（手機上的 HomeTint 兩者都能使用）。
 請只轉換你有權分享的主題。
 
 | 選項 | |
@@ -337,7 +339,7 @@ hometint-libtools upgrade SeaSalt.zip
 hometint-libtools preview SeaSalt
 ```
 
-在圖示庫旁產生 `SeaSalt-preview.html`（`preview .` 在資料夾旁產生 `<資料夾名稱>-preview.html`）。這是一個單獨的檔案，任何瀏覽器都能在不連網的情況下開啟。頁面依應用程式依序顯示淺色和深色主題圖示底板上的 Monet 圖示、彩色圖示，以及深色方塊上的彩色圖示深色模式圖片（圖示庫格式第 2.12 節，如有）；別名會標出所指向的應用程式。底板顏色與 AOSP Launcher3 一致，依範例桌布顏色計算，可在頁面頂端切換。頁面還列出圖示庫資訊和 `check` 發現的錯誤與警告，並可依套件名稱篩選應用程式。
+在圖示庫旁產生 `SeaSalt-preview.html`（`preview .` 在資料夾旁產生 `<資料夾名稱>-preview.html`）。這是一個單獨的檔案，任何瀏覽器都能在不連網的情況下開啟。頁面依應用程式依序顯示淺色和深色主題圖示底板上的 Monet 圖示、彩色圖示，深色方塊上的彩色圖示深色模式圖片（圖示庫格式第 2.12 節，如有），以及應用程式的時鐘、日曆和它們的深色版本；別名會標出所指向的應用程式。底板顏色與 AOSP Launcher3 一致，依範例桌布顏色計算，可在頁面頂端切換。頁面還列出圖示庫資訊和 `check` 發現的錯誤與警告，並可依套件名稱篩選應用程式。
 
 | 選項 | |
 |---|---|
@@ -385,7 +387,7 @@ jobs:
 | `ok` | 是否通過（與結束代碼一致） |
 | `errors`、`warnings`、`notes` | 各級結果的數量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages`、`calendars`（完整的日曆數）、`fallbackPictures`、`entryPoints`（讀取到的 Activity 名稱數）、`extraColorIcons`、`layeredIcons`、`darkIcons`（有深色版本的彩色圖示）、`clocks`、`calendarBackgrounds`、`dynamicApps`（含動態圖的應用程式）、`categories`、`launcherKeywords` |
+| `stats` | `apps`（涵蓋的應用程式數）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可寫成別名的應用程式數）、`oversizedImages`、`calendars`（完整的日曆數）、`fallbackPictures`、`entryPoints`（讀取到的 Activity 名稱數）、`extraColorIcons`、`layeredIcons`、`darkIcons`（有深色版本的彩色圖示）、`clocks`、`calendarBackgrounds`、`darkClocks`、`darkCalendars`、`darkCalendarBackgrounds`（各自有深色版本的數量）、`dynamicApps`（含動態圖的應用程式）、`categories`、`launcherKeywords` |
 | `findings` | 每條結果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能為 `null`）、`message` |
 | `apps` | 涵蓋的應用程式清單（僅在加上 `--list` 時） |
 
@@ -443,7 +445,8 @@ jobs:
 | `entry_points` | 入口檔案不會被讀取（沒有資訊檔案，或不是 JSON 物件），或其中部分項目被忽略 | 依 `"套件名稱": ["完整 Activity 類別名稱"]` 的格式編寫，放在資訊檔案旁邊 |
 | `entry_points_size` | 入口檔案超過 4 MB，不會被讀取 | 只保留圖示庫需要的套件名稱 |
 | `layer_icon` | 圖層（`.<主檔名>_foreground.png`）旁邊沒有彩色圖示，不會被使用 | 在旁邊放上圖示 `<主檔名>.png` |
-| `dark_icon` | 深色圖片（`.<主檔名>_dark.png`）旁邊沒有彩色圖示，不會被使用 | 在旁邊放上圖示 `<主檔名>.png` |
+| `dark_icon` | 深色圖片（`.<主檔名>_dark.png`）旁邊沒有它對應的圖片，不會被使用 | 在旁邊放上對應的圖示、日期圖示、時鐘圖層或日曆背景 |
+| `calendar_dark_days` | 某個日曆的 31 個日期圖示只有一部分有深色版本，因此一個都不會使用 | 補上缺少的日期（`.icon_1_dark.png` 到 `.icon_31_dark.png`） |
 | `pack_data` | `hometint-icon-pack.json` 不會被讀取（沒有資訊檔案，或不是 JSON 物件） | 依[格式規範 §2.10](LIBRARY_FORMAT.zh-Hant.md#210-hometint-icon-packjson) 的寫法編寫 |
 | `pack_data_size` | `hometint-icon-pack.json` 超過 4 MB，不會被讀取 | 精簡內容 |
 | `pack_data_paths` | `hometint-icon-pack.json` 中有路徑沒有對應的圖示，會被忽略 | 改正路徑，或補上圖示 |
@@ -474,6 +477,8 @@ jobs:
 | `png16` | 每通道 16 位元的 PNG，讀取時以 8 位元處理（`pack` 會轉換） |
 | `mono_size`、`color_size` | 圖片大於 HomeTint 儲存的尺寸（`pack` 會提前縮小） |
 | `color_square` | 彩色圖示不是正方形，HomeTint 會置中放到透明的正方形上（`pack` 會提前處理） |
+| `clock_dark`、`calendar_dark` | 應用程式的圖示有深色版本，時鐘或日曆沒有，在深色模式下仍是淺色 |
+| `calendar_text_dark` | 日曆背景有深色版本，但 `calendarText` 中沒有 `dark` 顏色：上面的日期使用淺色模式的顏色 |
 | `calendar_icon` | 圖示庫中沒有某種圖示的應用程式帶有這種日曆（彩色或 Monet）：只有該應用程式的這種圖示來自這個圖示庫時，才會使用它的日期圖示 |
 | `fallback_files` | 寫了 `fallback`，但沒有備用樣式的圖片（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`），因此不起作用 |
 | `clock_icon` | 時鐘所屬的應用程式在圖示庫中沒有圖示（自己的和透過別名的都沒有）：不會轉動指針的桌面不會為它顯示圖示 |

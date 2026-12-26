@@ -12,6 +12,7 @@
     <string name="rearm">Yeniden aç</string>
     <string name="status_incompatible">Bu başlatıcı sürümü desteklenmiyor</string>
     <string name="status_incompatible_body">Başlatıcı %1$s: %2$s</string>
+    <string name="status_unsupported">Bu başlatıcı desteklenmiyor</string>
     <string name="status_broken">HomeTint başlatıcıda başlatılamadı</string>
     <string name="status_broken_body">Sorun başlatıcınızda değil, HomeTint’te. Günlükleri geliştiriciye gönderin. (%1$s)</string>
     <string name="status_no_scope">“System Launcher” kapsamda değil</string>
@@ -93,7 +94,7 @@
     <string name="labelled_choice">%1$s: %2$s</string>
     <string name="system_theme_dark">Sistem koyu temayı kullanıyor</string>
     <string name="system_theme_light">Sistem açık temayı kullanıyor</string>
-    <string name="system_uses">Sistem teması: %s</string>
+    <string name="system_uses">Sistem: %s</string>
     <string name="more_choices">Diğer seçenekler</string>
     <string name="color_system">Sistem</string>
     <string name="scheme_style">Palet stili</string>
@@ -173,7 +174,7 @@
     <string name="community_delete_account">Topluluk hesabını sil</string>
     <string name="community_deleting">Hesap %1$s tarihinde silinecek</string>
     <string name="community_consent_title">Oturum açmadan önce</string>
-    <string name="community_consent_body">Giriş yaptığınızda bu sunucu, topluluk özelliklerini sunmak için GitHub kullanıcı adınızı ve kullanıcı numaranızı, profil resminizi (GitHub’daki veya yüklediğiniz bir resim), ayrıca yüklediğiniz, beğendiğiniz, kaydettiğiniz ve bildirdiğiniz kitaplıkları işler. Kullanıcı adınız, görünen adınız, profil resminiz ve herkese açık kitaplıklarınız herkese gösterilir. Veriler ülkenizin veya bölgenizin dışında saklanabilir. Verilerinizi istediğiniz zaman dışa aktarabilir veya hesabınızı silebilir, diğer haklarınızı aşağıdaki iletişim adresinden kullanabilirsiniz.</string>
+    <string name="community_consent_body">Oturum açtığınızda bu sunucu, topluluk özelliklerini sunmak için GitHub kullanıcı adınızı ve kullanıcı numaranızı, profil resminizi (GitHub’daki veya yüklediğiniz bir resim), ayrıca yüklediğiniz, beğendiğiniz, kaydettiğiniz ve bildirdiğiniz kitaplıkları işler. Kullanıcı adınız, görünen adınız, profil resminiz ve herkese açık kitaplıklarınız herkese gösterilir. Veriler ülkenizin veya bölgenizin dışında saklanabilir. Verilerinizi istediğiniz zaman dışa aktarabilir veya hesabınızı silebilir, diğer haklarınızı aşağıdaki iletişim adresinden kullanabilirsiniz.</string>
     <string name="community_consent_agree">Kabul et ve oturum aç</string>
     <string name="select_all">Tümünü seç</string>
     <string name="section_other">Diğer uygulamalar</string>
@@ -209,7 +210,7 @@
     <string name="conversion">Dönüştürme</string>
     <string name="conversion_full">Her şeyi koru</string>
     <string name="conversion_effective">Yalnızca etkili olanlar</string>
-    <string name="conversion_full_summary">Temalar ve simge paketleri simge kitaplığını da içerir, geri dönüştürürken hiçbir şey kaybolmaz</string>
+    <string name="conversion_full_summary">Temalar ve simge paketleri simge kitaplığını da içerir; yeniden kitaplığa dönüştürürken hiçbir şey kaybolmaz</string>
     <string name="conversion_effective_summary">Temalar ve simge paketleri yalnızca sistemin kullandıklarını içerir</string>
     <string name="convert_files">APK veya tema dosyasını dönüştür</string>
     <string name="converting">Dönüştürülüyor…</string>
@@ -313,6 +314,7 @@
     <string name="library_updated">“%1$s” güncellendi</string>
     <string name="update_available">Güncelleme mevcut</string>
     <string name="library_update_failed">“%1$s” güncellenemedi</string>
+    <string name="library_cut_off">“%1$s” tamamlanmadan HomeTint kapandı</string>
     <string name="update_notice">Yüklü “%1$s” güncellenecek.</string>
     <string name="update_notice_newer">Yüklü “%1$s”, %2$s sürümünden %3$s sürümüne güncellenecek.</string>
     <string name="update_notice_same">“%1$s” için bu sürüm zaten yüklü.</string>
@@ -405,7 +407,7 @@
     <string name="open_source">Açık kaynak lisansları</string>
     <string name="loading">Yükleniyor</string>
     <string name="community">Topluluk kitaplıkları</string>
-    <string name="community_setting_summary">Kitaplıklara göz atmak, yüklemek ve güncellemeleri denetlemek için topluluk sunucularına bağlanır</string>
+    <string name="community_setting_summary">Kitaplıklara göz atmak, kitaplık yüklemek ve güncellemeleri denetlemek için topluluk sunucularına bağlanır</string>
     <string name="community_unavailable">Topluluk kitaplıklarına bağlanılamadı</string>
     <string name="community_offline">Bağlantı yok. Son ziyaretinizdeki liste gösteriliyor.</string>
     <string name="community_newer">Liste daha yeni bir biçim kullanıyor. Tamamını görmek için HomeTint’i güncelleyin.</string>
@@ -445,7 +447,7 @@
     <string name="reason_other">Diğer</string>
     <string name="reason_avatar">Uygunsuz profil resmi</string>
     <string name="upload_title">Topluluğa yükle</string>
-    <string name="upload_settings">Yükleme ayarları</string>
+    <string name="upload_settings">Karşıya yükleme ayarları</string>
     <string name="upload">Karşıya yükle</string>
     <string name="upload_update">Topluluktaki sürümü güncelle</string>
     <string name="uploading">Karşıya yükleniyor</string>
@@ -475,7 +477,7 @@
     <string name="import_too_large">Bu kitaplık içe aktarılamayacak kadar büyük</string>
     <string name="import_left_out">Dışarıda bırakılan simge sayısı: %1$s. Bir kitaplık en fazla %2$s simge alır.</string>
     <string name="backup_too_large">Bu yedek geri yüklenemeyecek kadar büyük</string>
-    <string name="packs_records_unreadable">Burada oluşturulan simge paketlerinin listesi okunamıyor. O zamana kadar paket oluşturma, güncelleme veya kaldırma başarısız olur.</string>
+    <string name="packs_records_unreadable">Burada oluşturulan simge paketlerinin listesi okunamıyor. Liste okunana kadar paket oluşturma, güncelleme veya kaldırma başarısız olur.</string>
     <string name="settings_unreadable_title">Ayarlar okunamadı</string>
     <string name="settings_unreadable_body">Bir yedeği geri yükleyene veya ayarları sıfırlayana kadar değişiklikler kaydedilmez ve hiçbir şey temizlenmez.</string>
     <string name="settings_previous_title">Ayarlar bozulmuştu</string>
@@ -490,7 +492,7 @@
     <string name="edition_noroot">Root gerektirmeyen sürüm</string>
     <string name="export_log_summary_noroot">Cihaz bilgileri ve ayarlar</string>
     <string name="status_inactive_noroot">Xposed çerçeveniz yok mu? Root gerektirmeyen sürüme geçin: simgeleriniz ana ekrana simge paketi olarak gelir.</string>
-    <string name="move_to_noroot">Ayarları taşı</string>
+    <string name="move_to_noroot">Ayarları root gerektirmeyen sürüme taşı</string>
     <string name="get_noroot">Root gerektirmeyen sürümü edin</string>
     <string name="dont_show_again">Bir daha gösterme</string>
     <string name="hint_hidden">İpucu gizlendi</string>
@@ -499,13 +501,14 @@
     <string name="move_hint">Yüklenmediğinde ipucu</string>
     <string name="move_hint_summary">Hiçbir Xposed çerçevesi HomeTint’i yüklemediği sürece başlangıç sayfasında</string>
     <string name="restoring">Ayarlar geri yükleniyor…</string>
+    <string name="exporting">Dışa aktarılıyor…</string>
     <string name="backing_up">Ayarlar yedekleniyor…</string>
     <string name="support_author">Yazarı destekle</string>
     <string name="support_add">Destek yolu ekle</string>
     <string name="support_kind_code">Ödeme kodu</string>
     <string name="pay_alipay">Alipay</string>
     <string name="pay_wechat">WeChat Pay</string>
-    <string name="support_kind_address">Zincir adresi</string>
+    <string name="support_kind_address">Blok zinciri adresi</string>
     <string name="support_kind_page">Destek sayfası</string>
     <string name="support_name">Ad</string>
     <string name="support_name_hint">Örneğin Papara, USDT (TRC20), Ko-fi</string>
@@ -578,15 +581,15 @@
     <string name="guide_home_summary">Simge paketi yalnızca varsayılan ana ekran uygulamasında görünür</string>
     <string name="community_sign_in_elsewhere">Bu oturum açma bu cihazda başlatılmadığı için yok sayıldı</string>
     <string name="community_support">Destek yolların</string>
-    <string name="community_support_where">Yüklediğin her kitaplıkta “Yazarı destekle” altında görünür.</string>
-    <string name="community_delete_account_title">Topluluk hesabın silinsin mi?</string>
+    <string name="community_support_where">Yüklediğiniz her kitaplıkta “Yazarı destekle” altında görünür.</string>
+    <string name="community_delete_account_title">Topluluk hesabınız silinsin mi?</string>
     <string name="version_value">Sürüm %s</string>
     <string name="upload_info">Kitaplık bilgileri</string>
     <string name="upload_visibility">Kimler görebilir</string>
     <string name="upload_public">Herkes</string>
-    <string name="upload_private">Yalnızca sen</string>
+    <string name="upload_private">Yalnızca siz</string>
     <string name="upload_public_summary">Toplulukta herkese açık</string>
-    <string name="uploaded_private">“%1$s” yalnızca senin için yüklendi; %2$s tarihinde silinecek</string>
+    <string name="uploaded_private">“%1$s” yalnızca sizin için yüklendi; %2$s tarihinde silinecek</string>
     <string name="upload_preparing">Dosyalar hazırlanıyor</string>
     <string name="upload_checking">Sunucunun denetimi bekleniyor</string>
     <string name="upload_version_higher">Topluluktaki %s sürümünden yüksek olmalı</string>
@@ -597,7 +600,7 @@
     <string name="mine_update">Düzenle ve güncelle</string>
     <string name="mine_make_private">Gizli yap</string>
     <string name="mine_make_public">Herkese açık yap</string>
-    <string name="mine_made_private">“%1$s” artık yalnızca senin; %2$s tarihinde silinecek</string>
+    <string name="mine_made_private">“%1$s” artık yalnızca sizin; %2$s tarihinde silinecek</string>
     <string name="mine_made_public">“%s” herkese açık</string>
     <string name="mine_private_until">%s tarihine kadar gizli</string>
     <string name="license_cc0">Hiçbir hak saklı değil: herkes her amaçla kullanabilir</string>
@@ -620,8 +623,8 @@
     <string name="reinstall">Yeniden yükle</string>
     <string name="admin_hide">Gizle (yönetici)</string>
     <string name="admin_hidden">“%s” gizlendi</string>
-    <string name="community_sign_in_to_download">Kitaplık indirmek için topluluğa giriş yapın</string>
-    <string name="community_sign_in_short">Giriş yap</string>
+    <string name="community_sign_in_to_download">Kitaplık indirmek için toplulukta oturum açın</string>
+    <string name="community_sign_in_short">Oturum aç</string>
     <string name="mod_library_banned">“%s” yayından kaldırıldı</string>
     <string name="mod_account_banned">Topluluk hesabınız askıya alındı</string>
     <string name="mod_note">Yönetici notu</string>
@@ -650,13 +653,13 @@
     <string name="err_version_not_higher">Yeni sürümün numarası topluluktakinden yüksek olmalı.</string>
     <string name="err_private_used_up">Bu kitaplık toplamda izin verilen süre boyunca gizli kaldı, tekrar gizli yapılamaz.</string>
     <string name="mod_policy_violation">İnceleme sonucunda bunun kullanım politikamızı ihlal ettiğini belirledik.</string>
-    <string name="community_consent_terms">“Kabul et ve giriş yap”a dokunarak %1$s ve %2$s metinlerini okuduğunuzu ve kabul ettiğinizi onaylarsınız.</string>
+    <string name="community_consent_terms">“Kabul et ve oturum aç”a dokunarak %1$s ve %2$s metinlerini okuduğunuzu ve kabul ettiğinizi onaylarsınız.</string>
     <string name="community_policies_updated">Politikalar güncellendi</string>
     <string name="community_policies_updated_body">Bu sunucunun %1$s ve %2$s metinleri güncellendi. Topluluk özelliklerini kullanmaya devam etmek için lütfen okuyup kabul edin.</string>
     <string name="community_policies_agree">Kabul et</string>
-    <string name="community_policies_decline">Reddet ve çıkış yap</string>
-    <string name="err_admin_reauth">Yönetici işlemleri son 24 saat içinde giriş yapmış olmayı gerektirir. Çıkış yapıp yeniden giriş yapın.</string>
-    <string name="admin_reauth_page">Yönetici işlemleri son 24 saat içinde giriş yapmış olmayı gerektirir</string>
+    <string name="community_policies_decline">Reddet ve oturumu kapat</string>
+    <string name="err_admin_reauth">Yönetici işlemleri son 24 saat içinde oturum açmış olmayı gerektirir. Oturumu kapatıp yeniden açın.</string>
+    <string name="admin_reauth_page">Yönetici işlemleri son 24 saat içinde oturum açmış olmayı gerektirir</string>
     <string name="community_authors">Yazarlar</string>
     <string name="community_tab_me">Siz</string>
     <string name="community_authors_search">Yazar ara</string>
@@ -704,23 +707,23 @@
     <string name="repo_link">GitHub deposu bağla</string>
     <string name="repo_unlink">Depo bağlantısını kaldır</string>
     <string name="repo_check">Yeni sürümü denetle</string>
-    <string name="repo_rules">Depo herkese açık ve sana ait olmalı. En son sürümünde kitaplık .zip dosyası olarak bulunmalı; birden fazla varsa kitaplığın dosyasını ….hometint.zip olarak adlandır.</string>
+    <string name="repo_rules">Depo herkese açık ve size ait olmalı. En son sürümünde kitaplık .zip dosyası olarak bulunmalı; birden fazla varsa kitaplığın dosyasını ….hometint.zip olarak adlandırın.</string>
     <string name="repo_up_to_date">Yeni sürüm yok</string>
     <string name="repo_updated">En son sürümden güncellendi</string>
     <string name="err_repo_not_found">Depo bulunamadı</string>
-    <string name="err_repo_not_yours">Bu depo sana ait değil</string>
+    <string name="err_repo_not_yours">Bu depo size ait değil</string>
     <string name="err_repo_private">Depo herkese açık olmalı</string>
     <string name="err_repo_linked">Bu depo zaten bir kitaplığa bağlı</string>
     <string name="err_no_release">Deponun henüz bir sürümü yok</string>
     <string name="err_no_library_asset">En son sürümde kitaplık .zip dosyası yok</string>
-    <string name="err_github_unavailable">GitHub’a ulaşılamadı. Daha sonra tekrar dene.</string>
+    <string name="err_github_unavailable">GitHub’a ulaşılamadı. Daha sonra tekrar deneyin.</string>
     <string name="community_third_party">Üçüncü taraf</string>
     <string name="community_third_party_title">Üçüncü taraf kaynak eklensin mi?</string>
     <string name="community_third_party_body">Bu kaynağı HomeTint işletmiyor. Senin hakkında neyi sakladığına ve neyi gösterdiğine onu işleten karar verir; HomeTint’in gizlilik politikası ve kullanım politikası orada geçerli değildir.</string>
     <string name="repo_linked">GitHub · %1$s</string>
     <string name="repo_authorize">İzin ver ve bağla</string>
-    <string name="repo_authorize_body">Topluluk sunucusu seçilen deponun herkese açık sürümlerini okur ve her yenisini burada yeni bir sürüm olarak yayınlar. GitHub’dan başka bir şey istemez; bağlantıyı kitaplığın menüsünden istediğin zaman kaldırabilirsin.</string>
-    <string name="repo_none">GitHub hesabında herkese açık depo yok</string>
+    <string name="repo_authorize_body">Topluluk sunucusu seçilen deponun herkese açık sürümlerini okur ve her yenisini burada yeni bir sürüm olarak yayınlar. GitHub’dan başka bir şey istemez; bağlantıyı kitaplığın menüsünden istediğiniz zaman kaldırabilirsiniz.</string>
+    <string name="repo_none">GitHub hesabınızda herkese açık depo yok</string>
     <string name="repo_already">Zaten bağlı</string>
     <string name="community_sort_rating">En iyi değerlendirilen</string>
     <string name="rating_level_overwhelmingly_positive">Son Derece Olumlu</string>
@@ -821,8 +824,8 @@
     <string name="stats_new_followers">Yeni takipçi</string>
     <string name="stats_keeps">Kaydetme</string>
     <string name="stats_reviews">Yorum</string>
-    <string name="stats_none">İstatistiklerini burada görmek için bir kitaplık yükleyin</string>
-    <string name="stats_private">Yalnızca sen</string>
+    <string name="stats_none">İstatistiklerini burada görmek için bir kitaplığı karşıya yükleyin</string>
+    <string name="stats_private">Yalnızca siz</string>
     <string name="mod_review_removed">“%s” kitaplığı hakkındaki yorumunuz kaldırıldı</string>
     <string name="mod_reply_removed">“%s” kitaplığı hakkındaki bir yoruma verdiğiniz yanıt kaldırıldı</string>
     <string name="err_self">Bunu kendi hesabınıza yapamazsınız</string>
@@ -849,6 +852,7 @@
     <string name="guide_library_summary">Uygulamalara otomatik oluşturulanlar yerine tasarlanmış Monet ve renkli simgeler verir</string>
     <string name="browse_community">Topluluğa göz at</string>
     <string name="rearm_failed">HomeTint yeniden açılamadı</string>
+    <string name="publish_failed">Simgeler başlatıcıya gönderilemedi</string>
     <string name="undo_failed">Geri alınamadı</string>
     <string name="page_open_failed">Bu sayfa açılamadı</string>
     <string name="background_failed">Simge paketleri otomatik güncellenemedi</string>
@@ -881,8 +885,8 @@
         <item quantity="other">%d simge değişmedi</item>
     </plurals>
     <plurals name="source_icons_changed">
-        <item quantity="one">Simgelerinden %1$d tanesi “%2$s” yeni sürümünde değişti</item>
-        <item quantity="other">Simgelerinden %1$d tanesi “%2$s” yeni sürümünde değişti</item>
+        <item quantity="one">Simgelerinden %1$d tanesi “%2$s” kaynağının yeni sürümünde değişti</item>
+        <item quantity="other">Simgelerinden %1$d tanesi “%2$s” kaynağının yeni sürümünde değişti</item>
     </plurals>
     <plurals name="custom_count">
         <item quantity="one">%d özelleştirildi</item>
@@ -949,8 +953,8 @@
         <item quantity="other">Ayarlarınız buraya taşındı. Oluşturduğu %d simge paketini hâlâ o güncelliyor; kaldırıldığında bu paketler artık güncellenemez.</item>
     </plurals>
     <plurals name="community_delete_account_body">
-        <item quantity="one">Kitaplıkların hemen topluluktan kalkar. %d gün sonra hesabın, yüklemelerin, beğenilerin, kaydettiğin kitaplıklar ve destek yolların kalıcı olarak silinir; o zamana kadar geri alabilirsin, yeniden oturum açmak da hesabı geri getirir.</item>
-        <item quantity="other">Kitaplıkların hemen topluluktan kalkar. %d gün sonra hesabın, yüklemelerin, beğenilerin, kaydettiğin kitaplıklar ve destek yolların kalıcı olarak silinir; o zamana kadar geri alabilirsin, yeniden oturum açmak da hesabı geri getirir.</item>
+        <item quantity="one">Kitaplıklarınız hemen topluluktan kalkar. %d gün sonra hesabınız, yüklemeleriniz, beğenileriniz, kaydettiğiniz kitaplıklar ve destek yollarınız kalıcı olarak silinir; o zamana kadar geri alabilirsiniz, yeniden oturum açmak da hesabı geri getirir.</item>
+        <item quantity="other">Kitaplıklarınız hemen topluluktan kalkar. %d gün sonra hesabınız, yüklemeleriniz, beğenileriniz, kaydettiğiniz kitaplıklar ve destek yollarınız kalıcı olarak silinir; o zamana kadar geri alabilirsiniz, yeniden oturum açmak da hesabı geri getirir.</item>
     </plurals>
     <plurals name="upload_private_summary">
         <item quantity="one">Toplam %d gün sonra silinir</item>

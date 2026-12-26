@@ -13,11 +13,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallExtendedFloatingActionButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,9 +121,11 @@ internal fun RecordChangesScreen(nav: Nav, libId: String, at: Long, done: () -> 
     val title = lib?.title(locale) ?: loaded?.first?.undo?.lib?.title(locale)
     val (columns, cell) = iconGridCells()
     val undoText = stringResource(R.string.undo)
+    val snackbar = remember { SnackbarHostState() }
     Page(
         title = title?.let { stringResource(R.string.changes_of, it) } ?: stringResource(R.string.library_changes),
         onBack = nav.back,
+        snackbar = snackbar,
         fabSpace = true,
         fab = {
             val r = loaded?.first
@@ -130,8 +135,10 @@ internal fun RecordChangesScreen(nav: Nav, libId: String, at: Long, done: () -> 
                 onClick = {
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) { runCatching { LibraryUpdates.undo(ctx, r) }.isSuccess }
-                        if (ok) LibraryUpdates.undone.value = r.lib
-                        done()
+                        if (ok) {
+                            LibraryUpdates.undone.value = r.lib
+                            done()
+                        } else snackbar.showSnackbar(resources.getString(R.string.undo_failed), withDismissAction = true, duration = SnackbarDuration.Long)
                     }
                 },
             )

@@ -38,9 +38,20 @@ data class PackExtras(
     val calendarText: LibraryZip.CalendarText? = null,
     /** Pictures of Huawei's and Honor's dynamic icons (an hwt theme's, as a weather icon's): package -> name -> colour file. */
     val dynamic: Map<String, Map<String, String>> = emptyMap(),
-    /** Colour icons' pictures for dark mode (§2.12): the icon's colour file -> its dark picture's colour file. */
+    /**
+     * Pictures for dark mode (§2.12) of colour icons, calendars' days and backgrounds and clocks' colour layers: the
+     * picture's colour file -> its dark one's. (Files are named by their content: the same picture has one dark version
+     * wherever a library uses it.)
+     */
     val darks: Map<String, String> = emptyMap(),
 ) {
+    /** A calendar's [days] in dark mode; null unless every one of them has a dark picture (LibraryZip.darkDays). */
+    fun darkDays(days: List<String>): List<String>? = days.mapNotNull { darks[it] }.takeIf { it.size == days.size }
+
+    /** A clock's colour [layers] in dark mode, those without a dark picture as they are; null when none has one (LibraryZip.darkLayers). */
+    fun darkLayers(layers: List<ClockLayer>): List<ClockLayer>? =
+        if (layers.none { it.file in darks }) null else layers.map { it.copy(file = darks[it.file] ?: it.file) }
+
     /** A category of icons to pick (drawable.xml's `<category title>`) and its icons' files. */
     data class Category(val title: String, val files: List<String>)
 
@@ -98,11 +109,13 @@ data class PackExtras(
         if (special.isNotEmpty()) put("special", JSONObject().apply { special.forEach { (k, fs) -> put(k, JSONArray(fs)) } })
         if (dateBackgrounds.isNotEmpty()) put("dateBackgrounds", JSONObject().apply { dateBackgrounds.forEach { (t, f) -> put(t, f) } })
         calendarText?.let { t ->
-            put("calendarText", JSONObject().apply {
-                t.weekday?.let { put("weekday", LibraryZip.colorText(it)) }
-                t.date?.let { put("date", LibraryZip.colorText(it)) }
-                t.shadow?.let { put("shadow", LibraryZip.colorText(it)) }
-            })
+            fun colors(o: LibraryZip.CalendarText): JSONObject = JSONObject().apply {
+                o.weekday?.let { put("weekday", LibraryZip.colorText(it)) }
+                o.date?.let { put("date", LibraryZip.colorText(it)) }
+                o.shadow?.let { put("shadow", LibraryZip.colorText(it)) }
+                o.dark?.let { put("dark", colors(it)) }
+            }
+            put("calendarText", colors(t))
         }
         if (dynamic.isNotEmpty()) put("dynamic", JSONObject().apply {
             dynamic.forEach { (t, m) -> put(t, JSONObject().apply { m.forEach { (name, f) -> put(name, f) } }) }
@@ -175,9 +188,12 @@ data class PackExtras(
         }
         val packages = targets?.mapTo(HashSet()) { it.substringBefore('/') }
         val db = if (color) dateBackgrounds.filterKeys(::target) else emptyMap()
+        val cals = if (color) calendars.filterKeys(::target) else emptyMap()
+        // (Dark pictures go with what they are for: the icons' [files], and the calendars and clocks that go.)
+        val live = cs.values.flatMapTo(HashSet()) { c -> c.layers.map { it.file } }.apply { addAll(db.values); cals.values.forEach { addAll(it) } }
         return PackExtras(
             fallback.takeIf { color },
-            if (color) calendars.filterKeys(::target) else emptyMap(),
+            cals,
             if (packages == null) components else components.filterKeys { it in packages },
             if (mono) monoCalendars.filterKeys(::target) else emptyMap(),
             if (targets != null) emptyList() else categories.map { Category(it.title, it.files.filter(::kind)) }.filter { it.files.isNotEmpty() },
@@ -189,7 +205,7 @@ data class PackExtras(
             calendarText.takeIf { color && (targets == null || db.isNotEmpty()) },
             // (A package's, for any of its entry points too.)
             if (color) dynamic.filterKeys { packages == null || it in packages } else emptyMap(),
-            if (color) darks.filterKeys { files == null || it in files } else emptyMap(),
+            if (color) darks.filterKeys { files == null || it in files || it in live } else emptyMap(),
         ).takeIf { !it.isEmpty }
     }
 
@@ -336,8 +352,11 @@ data class PackExtras(
                 }
             }
             val text = o.optJSONObject("calendarText")?.let { j ->
-                fun c(k: String) = LibraryZip.color(j.opt(k) as? String)
-                LibraryZip.CalendarText(c("weekday"), c("date"), c("shadow")).takeIf { !it.isEmpty }
+                fun colors(o: JSONObject, dark: LibraryZip.CalendarText?): LibraryZip.CalendarText? {
+                    fun c(k: String) = LibraryZip.color(o.opt(k) as? String)
+                    return LibraryZip.CalendarText(c("weekday"), c("date"), c("shadow"), dark).takeIf { !it.isEmpty }
+                }
+                colors(j, j.optJSONObject("dark")?.let { colors(it, null) })
             }
             val dy = LinkedHashMap<String, Map<String, String>>()
             o.optJSONObject("dynamic")?.let { j ->

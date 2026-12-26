@@ -38,9 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
@@ -69,7 +66,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -148,7 +144,6 @@ internal fun LazyListScope.supportGroup(
     group(header, support.size + if (canAdd) 1 else 0, id = id) { i, shapes ->
         if (i < support.size) {
             val e = support[i]
-            val removeText = stringResource(R.string.remove)
             SegmentedListItem(
                 onClick = { onEdit(i) },
                 enabled = enabled,
@@ -160,14 +155,10 @@ internal fun LazyListScope.supportGroup(
                     // (A code kept as text: its text, as an address shows its address; plain text, not a link.)
                     Text(if (e.kind == PackSupport.Kind.CODE) supportKindName(e.kind) else e.value, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
-                trailingContent = {
-                    IconButton(shapes = IconButtonDefaults.shapes(), enabled = enabled, onClick = { onRemove(i) }) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = removeText)
-                    }
-                },
+                trailingContent = { TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.remove), enabled = enabled) { onRemove(i) } },
             ) { Text(e.label) }
         } else {
-            NavItem(R.drawable.ic_add, stringResource(R.string.support_add), null, shapes, onClick = onAdd)
+            NavItem(R.drawable.ic_add, stringResource(R.string.support_add), null, shapes, enabled = enabled, onClick = onAdd)
         }
     }
 }
@@ -343,8 +334,10 @@ internal fun SupportEntriesSheet(
         val scope = rememberCoroutineScope()
         val qr = e.kind == PackSupport.Kind.QR
         // (What is saved: a code kept as text drawn large enough to print.)
+        var unread by remember(e.value) { mutableStateOf(false) }
         val picture by produceState<Bitmap?>(null, e.value) {
             value = withContext(Dispatchers.IO) { runCatching { if (qr) QrPictures.bitmap(e.value, QR_SAVE_SIDE) else image(e.value) }.getOrNull() }
+            unread = value == null
         }
         val saved = stringResource(R.string.image_saved)
         val failed = stringResource(R.string.support_image_failed)
@@ -357,6 +350,7 @@ internal fun SupportEntriesSheet(
                     val p = picture
                     if (qr) QrImage(e.value, name, Modifier.fillMaxWidth())
                     else if (p != null) Image(p.asImageBitmap(), contentDescription = name, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+                    else if (unread) Text(failed, color = MaterialTheme.colorScheme.error)
                     else LoadingIndicator()
                 }
             },
@@ -435,7 +429,7 @@ internal fun saveToPictures(ctx: Context, bitmap: Bitmap, name: String): Boolean
     }
     val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
     return try {
-        resolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: error("no stream")
+        resolver.openOutputStream(uri, "wt")?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: error("no stream")
         resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
         true
     } catch (e: Exception) {

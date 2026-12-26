@@ -144,7 +144,7 @@ On a computer, `hometint-libtools check SeaSalt` lists what HomeTint would leave
    `2.0`, `1.2` is newer than `1.2-beta`; a leading `v` is ignored. A version that doesn't start with a number can't be
    compared; HomeTint then only says it will update.
 
-When a new version with the same `id` is imported, HomeTint updates the installed library in place: its switch, the
+When a new version with the same `id` and author is imported, HomeTint updates the installed library in place: its switch, the
 colour icon shape chosen when it was applied, its place in the list and a name the user gave it are kept; apps set one by
 one to an icon from it move to the same app's (or same name's) icon in the new version. The update can be undone. The
 preview warns when the imported version is older than the installed one. For a library without an `id` that has the

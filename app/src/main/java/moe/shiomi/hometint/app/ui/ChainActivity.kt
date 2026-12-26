@@ -102,8 +102,17 @@ internal fun ChainScreen(nav: Nav) {
     // Back on this page: root may have been granted in the meantime (nothing happens while there's nothing to do).
     LaunchedEffect(resumed) { Store.syncSystemIcons() }
     val hidden = remember(tick) { if (oplus) emptyList() else c.chain.filter { it.stage == Rules.Stage.SYSTEM } }
-    val stages = remember(tick) { mutableStateListOf<StageEntry>().apply { addAll(c.chain - hidden.toSet()) } }
+    // One list for the page's whole life, brought up to date after each change: a drag handle keeps the one it first saw.
+    val stages = remember { mutableStateListOf<StageEntry>().apply { addAll(c.chain - hidden.toSet()) } }
     var dragging by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(tick, dragging) {
+        // (Not under the finger: what is dragged is saved when it is let go.)
+        val now = Store.config.chain.filter { oplus || it.stage != Rules.Stage.SYSTEM }
+        if (dragging < 0 && stages.toList() != now) {
+            stages.clear()
+            stages.addAll(now)
+        }
+    }
     var offset by remember { mutableFloatStateOf(0f) }
     var itemHeight by remember { mutableIntStateOf(0) }
     val gapPx = with(LocalDensity.current) { ListItemDefaults.SegmentedGap.toPx() }
@@ -114,7 +123,8 @@ internal fun ChainScreen(nav: Nav) {
     val undoText = stringResource(R.string.undo)
     val resetText = stringResource(R.string.chain_reset_done)
 
-    fun save() = Store.update { it.copy(chain = stages.toList() + hidden) }
+    // (Stages not listed here as they are saved now, not as they were when a handle was first touched.)
+    fun save() = Store.update { now -> now.copy(chain = stages.toList() + now.chain.filter { e -> stages.none { it.stage == e.stage } }) }
     fun move(from: Int, to: Int) {
         if (to !in stages.indices || from == to) return
         stages.add(to, stages.removeAt(from))

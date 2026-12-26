@@ -170,6 +170,7 @@ object HyperOsIcons {
     /** Brings the theme's icons in line with [c] (after a publish, a package change, a new day or colours). */
     fun request(ctx: Context, c: Config) {
         if (!Edition.MODULE || !supported) return
+        if (keepAsIs(c)) return
         val app = ctx.applicationContext
         pending.set(c)
         exec.execute {
@@ -181,10 +182,17 @@ object HyperOsIcons {
         }
     }
 
+    /** Settings or libraries that can't be read name no icons: the theme keeps the ones it has until they can be again. */
+    private fun keepAsIs(c: Config) = Store.configUnreadable || c.systemIcons && Store.cannotRead()
+
+    /** Whether the theme has HomeTint's icons. */
+    internal fun written(ctx: Context): Boolean = prefs(ctx).getBoolean("written", false)
+
     /** [request] on the calling thread (background jobs), with the settings as they are now. */
     @WorkerThread
     fun syncNow(ctx: Context) {
-        if (!Edition.MODULE || !supported || !Store.config.systemIcons && !prefs(ctx).getBoolean("written", false)) return
+        if (!Edition.MODULE || !supported || !Store.config.systemIcons && !written(ctx)) return
+        if (keepAsIs(Store.config)) return
         // (A job may start the process: LSPosed's service binds within its first seconds, and tells whether ThemeGuard runs.)
         while (Xposed.waiting()) Thread.sleep(100)
         runCatching { sync(ctx.applicationContext, Store.config) }.onFailure {
@@ -571,10 +579,10 @@ object HyperOsIcons {
             val monet = r?.bitmap != null
             val picture = r?.bitmap ?: if (hasColor(colors, e)) Previews.colorIcon(ctx, e, colors, SIZE, dark) else null
             picture ?: return null
-            // (A colour live icon is the same in both modes: only light mode's is kept, dark mode reads it too.)
+            // (A colour live icon without pictures for dark mode is the same in both: only light mode's is kept, dark mode reads it too.)
             // (Monet live icons at the app's glyph size, as its Monet icon: the global size times the app's own.)
             val glyphScale = rules.scale * (rules.find(e.pkg, e.component.className)?.scale ?: 1f)
-            val live = runCatching { if (r != null && monet) monetLive(e, r.source, dark, glyphScale) else if (!dark) colorLive(e) else null }
+            val live = runCatching { if (r != null && monet) monetLive(e, r.source, dark, glyphScale) else colorLive(e, dark) }
                 .onFailure { Log.w(TAG, "hyperos live icon of ${e.pkg}", it) }.getOrNull()
             // (A calendar's picture is the day's, as its live icon shows it.)
             val still = (live as? HyperOsLive.Live.Calendar ?: live as? HyperOsLive.Live.TextCalendar)?.still?.let { scaled(it) } ?: Store.png(picture)
@@ -606,16 +614,24 @@ object HyperOsIcons {
             return calendar(days)
         }
 
-        private fun colorLive(e: AppEntry): HyperOsLive.Live? {
+        /** [e]'s colour live icon from its library; in dark mode ([dark]) null when it has nothing of its own for it (§2.12). */
+        private fun colorLive(e: AppEntry, dark: Boolean): HyperOsLive.Live? {
             val (t, lib) = listOf(e.activityTarget, e.pkg).firstNotNullOfOrNull { t -> colorOwners[t]?.let { t to it } }
                 ?.takeIf { (t, _) -> t !in colorSources }
                 ?: (colorSources[e.activityTarget] ?: colorSources[e.pkg])?.let { it.target to it.lib } ?: return null
             val x = extrasOf(lib) ?: return null
             val shaped = (colors[e.activityTarget] ?: colors[e.pkg])?.split(':')?.getOrNull(1) == "system"
-            x.calendars[t]?.let { days -> return calendar(days.map { Store.color(it) ?: return null }.map { colorPicture(it, shaped) ?: return null }) }
-            x.clocks[t]?.let { return colorClock(it, shaped) }
-            x.dateBackgrounds[t]?.let { bg -> return textCalendar(colorPicture(Store.color(bg) ?: return null, shaped) ?: return null,
-                x.calendarText?.date ?: HyperOsLive.DATE_COLOR, x.calendarText?.weekday ?: HyperOsLive.WEEKDAY_COLOR) }
+            x.calendars[t]?.let { light ->
+                val days = if (dark) x.darkDays(light) ?: return null else light
+                return calendar(days.map { Store.color(it) ?: return null }.map { colorPicture(it, shaped) ?: return null })
+            }
+            x.clocks[t]?.let { k -> return colorClock(if (dark) k.copy(layers = x.darkLayers(k.layers) ?: return null) else k, shaped) }
+            x.dateBackgrounds[t]?.let { bg ->
+                if (dark && bg !in x.darks && x.calendarText?.dark == null) return null
+                val text = if (dark) x.calendarText?.inDark else x.calendarText
+                return textCalendar(colorPicture(Store.color(if (dark) x.darks[bg] ?: bg else bg) ?: return null, shaped) ?: return null,
+                    text?.date ?: HyperOsLive.DATE_COLOR, text?.weekday ?: HyperOsLive.WEEKDAY_COLOR)
+            }
             return null
         }
 

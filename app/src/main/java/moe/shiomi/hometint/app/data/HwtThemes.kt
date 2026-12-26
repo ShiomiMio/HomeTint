@@ -39,7 +39,9 @@ object HwtThemes {
     private const val TYPE = "application/octet-stream"
 
     /** The theme apps that apply themes from the folder: Huawei's, Honor's (not checked on a phone of either). */
-    private val THEME_APPS = listOf("com.huawei.android.thememanager", "com.hihonor.android.thememanager")
+    private const val HUAWEI_THEMES = "com.huawei.android.thememanager"
+    private const val HONOR_THEMES = "com.hihonor.android.thememanager"
+    private val THEME_APPS = listOf(HUAWEI_THEMES, HONOR_THEMES)
 
     /** System properties that give the system's version: EMUI (HarmonyOS 2–4 keep it too), HarmonyOS, MagicOS. */
     private val SYSTEM_PROPS = listOf("ro.build.version.emui", "hw_sc.build.platform.version", "ro.build.version.magic")
@@ -59,6 +61,16 @@ object HwtThemes {
     /** How long a removed theme can be brought back (its file set aside meanwhile). */
     private const val UNDO_MS = 5 * 60_000L
 
+    /**
+     * Whether the theme app here is Honor's: the app decides, not the brand (Honor phones Huawei made before 2021 run
+     * HarmonyOS with Huawei's), then the system or the maker where neither app is found.
+     */
+    private fun honor(ctx: Context): Boolean = honorThemes(installed = { ctx.packageManager.getLaunchIntentForPackage(it) != null },
+        magic = !systemProperty("ro.build.version.magic").isNullOrBlank(), maker = Build.MANUFACTURER)
+
+    internal fun honorThemes(installed: (String) -> Boolean, magic: Boolean, maker: String): Boolean =
+        installed(HONOR_THEMES) || !installed(HUAWEI_THEMES) && (magic || maker.equals("HONOR", true))
+
     private fun brand(name: String) = Build.MANUFACTURER.equals(name, true) || Build.BRAND.equals(name, true)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -67,12 +79,12 @@ object HwtThemes {
     val tick = mutableIntStateOf(0)
 
     /**
-     * The folder the theme app reads on this phone's brand: "<prefix>/Themes", the prefix a system property gives
+     * The folder the theme app here reads: "<prefix>/Themes", the prefix a system property gives
      * (hw.system.folderPrefix on Huawei's, mscw.system.folderPrefix on Honor's, as their theme apps read it), else the
      * brand's name.
      */
-    fun defaultFolder(): String {
-        val honor = brand("HONOR")
+    fun defaultFolder(ctx: Context): String {
+        val honor = honor(ctx)
         val prefix = systemProperty(if (honor) "mscw.system.folderPrefix" else "hw.system.folderPrefix")?.trim()?.trim('/')
         return (prefix?.ifEmpty { null } ?: if (honor) "Honor" else "Huawei") + "/Themes"
     }
@@ -84,14 +96,14 @@ object HwtThemes {
     fun folderRead(ctx: Context): Boolean {
         val t = prefs(ctx).getString("tree", null)?.let(Uri::parse) ?: return false
         val id = runCatching { DocumentsContract.getTreeDocumentId(t) }.getOrNull() ?: return false
-        return id.substringAfter(':').equals(defaultFolder(), ignoreCase = true) && (!brand("HONOR") || id.substringBefore(':') == "primary")
+        return id.substringAfter(':').equals(defaultFolder(ctx), ignoreCase = true) && (!honor(ctx) || id.substringBefore(':') == "primary")
     }
 
     /**
-     * The extension of a theme written here: Honor's own ".hnt" on an Honor phone or MagicOS (the themes its theme app
-     * is known to list and apply), else ".hwt".
+     * The extension of a theme written here: Honor's own ".hnt" for Honor's theme app (the themes it is known to list and
+     * apply), else ".hwt" (the only one Huawei's lists).
      */
-    fun extension(): String = if (brand("HONOR") || !systemProperty("ro.build.version.magic").isNullOrBlank()) ".hnt" else ".hwt"
+    fun extension(ctx: Context): String = if (honor(ctx)) ".hnt" else ".hwt"
 
     /** Whether [name] is a theme's file name (".hwt", ".hnt"). */
     fun isThemeFile(name: String): Boolean = name.endsWith(".hwt", ignoreCase = true) || name.endsWith(".hnt", ignoreCase = true)
@@ -105,7 +117,7 @@ object HwtThemes {
         if (folder(ctx) == null) emptySet() else titles(runCatching { list(ctx) }.getOrNull() ?: emptyList(), except)
 
     /** Where the folder picker opens: that folder, when there is one. */
-    fun initialUri(): Uri = DocumentsContract.buildDocumentUri(EXTERNAL, "primary:" + defaultFolder())
+    fun initialUri(ctx: Context): Uri = DocumentsContract.buildDocumentUri(EXTERNAL, "primary:" + defaultFolder(ctx))
 
     @Volatile private var detectedOnce: Boolean? = null
 
@@ -150,7 +162,9 @@ object HwtThemes {
         // (The folder before is let go only once the new one is HomeTint's to keep.)
         if (runCatching { c.contentResolver.takePersistableUriPermission(tree, flags) }.isFailure) return
         prefs(c).getString("tree", null)?.let(Uri::parse)?.takeIf { it != tree }?.let { old ->
-            bestEffort { c.contentResolver.releasePersistableUriPermission(old, flags) }
+            // (Reading it stays with "Themes on this device" when it is a folder chosen there.)
+            val rest = if (old in SystemThemes.folders(c)) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else flags
+            bestEffort { c.contentResolver.releasePersistableUriPermission(old, rest) }
         }
         prefs(c).edit { putString("tree", tree.toString()) }
         tick.intValue++
@@ -182,6 +196,9 @@ object HwtThemes {
      * Where theme [file]'s record is kept: by folder ("rec:<folder>/<file>"), so the records of a folder chosen before
      * stay for when it is chosen again.
      */
+    /** Whether HomeTint ever wrote a theme on this phone that it has a record of. */
+    fun made(ctx: Context): Boolean = prefs(ctx).all.keys.any { it.startsWith("rec:") }
+
     private fun recordKey(ctx: Context, file: String) = recordPrefix(ctx) + file
 
     private fun recordPrefix(ctx: Context) = "rec:" + Integer.toHexString(prefs(ctx).getString("tree", null).orEmpty().hashCode()) + "/"
@@ -216,7 +233,7 @@ object HwtThemes {
             val c = Store.config
             md.update("s${c.scale}/${monet.joinToString("/") { Previews.glyphScale(c, it.target).toString() }}\n".toByteArray())
         }
-        if (generated) md.update("w${ctx.getColor(android.R.color.system_accent1_100)}/${ctx.getColor(android.R.color.system_accent3_200)}\n".toByteArray())
+        if (generated) Previews.gradient(ctx).let { (from, to) -> md.update("w$from/$to\n".toByteArray()) }
         // (Icons taken from a theme the library was imported from: that theme's own files.)
         original?.let { md.update("o${it.length()}\n".toByteArray()) }
         return md.digest().take(12).joinToString("") { "%02x".format(it) }
@@ -481,8 +498,8 @@ object HwtThemes {
                     // The theme HomeTint installed from it before (still there): that one, as it is now.
                     val own = themes.firstOrNull { it.record?.library == lib.id && it.record.own }
                     if (own != null) return write(ctx, tree, own, lib, temp, base, themes)
-                    temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, null), Job::leftOut) }
-                    val name = unique(HwtExport.fileName(lib), themes.mapTo(HashSet()) { it.file.lowercase() })
+                    temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, null), leftOut = Job::leftOut) }
+                    val name = unique(HwtExport.fileName(ctx, lib), themes.mapTo(HashSet()) { it.file.lowercase() })
                     val placed = place(ctx, tree, name, null, temp)
                     val generated = Store.themeOriginal(lib.id) == null
                     setRecord(ctx, placed, Record(lib.id, stamp(ctx, lib, generated), generated, own = true, size = temp.length()))
@@ -507,11 +524,11 @@ object HwtThemes {
                 }
                 is Op.FromPack -> {
                     temp.outputStream().use {
-                        if (op.theme) Convert.foreignTheme(ctx, File(op.apk), op.name, it, {}, titles(themes, null), Job::leftOut)
+                        if (op.theme) Convert.foreignTheme(ctx, File(op.apk), op.name, it, {}, titles(themes, null), leftOut = Job::leftOut)
                         else Convert.packTheme(ctx, File(op.apk), it, taken = titles(themes, null), leftOut = Job::leftOut)
                     }
                     val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
-                    val name = unique(HwtTheme.fileName(op.name, date, extension()), themes.mapTo(HashSet()) { it.file.lowercase() })
+                    val name = unique(HwtTheme.fileName(op.name, date, extension(ctx)), themes.mapTo(HashSet()) { it.file.lowercase() })
                     return place(ctx, tree, name, null, temp)
                 }
             }
@@ -533,7 +550,7 @@ object HwtThemes {
         val own = t.record?.own == true
         val generated = t.record?.generated == true && original == null
         // (HwtExport.write writes over the theme the library came from, when there is one.)
-        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file), Job::leftOut) }
+        if (generated || (own && original != null)) temp.outputStream().use { HwtExport.write(ctx, lib, it, titles(themes, t.file), leftOut = Job::leftOut) }
         else {
             copy(ctx, t.uri, base)
             temp.outputStream().use { HwtExport.rewrite(ctx, base, lib, it, Job::leftOut, written = true) }

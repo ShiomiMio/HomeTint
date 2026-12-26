@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">They follow the wallpaper and dark mode. Some launchers show new colors after a restart.</string>
     <string name="hometint_guide_made_title">Updates</string>
     <string name="hometint_guide_made">Made from the icons set in HomeTint on this device. When they change, update it in HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home shows icon packs through Good Lock’s Theme Park.</string>
+    <string name="hometint_guide_monet_samsung">They stay as they were when the icon theme was made in Theme Park. After a new wallpaper, make it again.</string>
+    <string name="hometint_guide_made_samsung">Make the icon theme in Theme Park again with this pack: the home screen shows the update after that.</string>
     <string name="hometint_icons">Icons</string>
     <string name="hometint_use_in">Use in a launcher</string>
     <string name="hometint_current_launcher">Current launcher</string>

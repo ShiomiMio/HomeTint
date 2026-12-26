@@ -145,6 +145,37 @@ object Theming {
         return ctx.getColor(android.R.color.system_accent1_500)
     }
 
+    /** The colours of icons, by the names Android gives them in its palette. */
+    class Palette(val accent1_100: Int, val accent3_200: Int, val neutral1_800: Int, val neutral2_700: Int)
+
+    /** [wallpaperPalette] as last read, and when (reading the wallpaper's colours is a call to the system, for every icon). */
+    @Volatile private var palette: Pair<Long, Palette?>? = null
+
+    /**
+     * The wallpaper's palette where the system makes none itself: HarmonyOS keeps Android's fixed blue in its palette
+     * (4.2's SystemUI has nothing that sets it), and its home app shows the themes HomeTint draws, so their colours are
+     * made here as Android makes them. Null anywhere else: there the system's palette is what launchers use.
+     */
+    fun wallpaperPalette(ctx: Context): Palette? {
+        val now = android.os.SystemClock.elapsedRealtime()
+        palette?.let { (at, p) -> if (now - at < 5_000) return p }
+        val p = if (ctx.getColor(android.R.color.system_accent1_100) != FIXED_ACCENT1_100 || ctx.getColor(android.R.color.system_accent1_500) != FIXED_ACCENT1_500 ||
+            overlay(ctx) != null || Launchers.home(ctx) !in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS) null
+        else runCatching { WallpaperManager.getInstance(ctx).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb() }.getOrNull()?.let(::paletteOf)
+        palette = now to p
+        return p
+    }
+
+    /** The palette Android's own style makes of [seed]. */
+    internal fun paletteOf(seed: Int): Palette {
+        val s = dynamicScheme(Variant.TONAL_SPOT, Hct.fromInt(seed), false, 0.0, ColorSpec.SpecVersion.SPEC_2021)
+        return Palette(s.primaryPalette.tone(90), s.tertiaryPalette.tone(80), s.neutralPalette.tone(20), s.neutralVariantPalette.tone(30))
+    }
+
+    /** Android's palette while nothing sets it from the wallpaper (framework-res). */
+    private const val FIXED_ACCENT1_100 = 0xFFC1E8FF.toInt()
+    private const val FIXED_ACCENT1_500 = 0xFF007FAC.toInt()
+
     private fun systemVariant(ctx: Context): Variant = when (overlay(ctx)?.optString(STYLE)) {
         "VIBRANT" -> Variant.VIBRANT
         "EXPRESSIVE" -> Variant.EXPRESSIVE

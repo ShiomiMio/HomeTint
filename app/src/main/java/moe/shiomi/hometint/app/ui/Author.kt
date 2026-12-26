@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -281,6 +282,8 @@ private fun LayeredAvatar(image: ImageBitmap, size: Dp, back: Color, onClick: ()
     Box(Modifier.size(size * 1.3f), contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().graphicsLayer { rotationZ = turn }.background(back, MaterialShapes.Cookie12Sided.toShape()))
         val front = Modifier.size(size).clip(MorphShape(morph, progress))
+            // (Not a stop for the keyboard, which it would show nothing of.)
+            .focusProperties { canFocus = false }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .clearAndSetSemantics {}
         Image(image, contentDescription = null, modifier = front, contentScale = ContentScale.Crop)

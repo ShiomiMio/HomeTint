@@ -35,7 +35,9 @@ object CommunityFeature {
     fun browse(ctx: Context) = ctx.startActivity(moe.shiomi.hometint.app.ui.MainActivity.tab(ctx, moe.shiomi.hometint.app.ui.Tab.COMMUNITY))
 
     /** The community page, signing in at once (asked first the first time: its privacy policy). */
-    fun signIn(ctx: Context) = ctx.startActivity(Intent(ctx, CommunityActivity::class.java).putExtra(CommunityActivity.EXTRA_SIGN_IN, true))
+    fun signIn(ctx: Context) = ctx.startActivity(signInIntent(ctx))
+
+    fun signInIntent(ctx: Context): Intent = Intent(ctx, CommunityActivity::class.java).putExtra(CommunityActivity.EXTRA_SIGN_IN, true)
 
     /** Signed in at the source community library [communityId] (installed here) most likely came from. */
     @WorkerThread
@@ -83,13 +85,13 @@ object CommunityFeature {
         Community.finishLogin(ctx, request, code)
 
     /**
-     * The catalogs libraries [ids] (community entries installed here) may come from, fetched again (each only re-sent
-     * when it changed), for LibraryUpdates' daily check. Nothing with the community switched off.
+     * The catalogs [libraries] came from, fetched again (each only re-sent when it changed), for LibraryUpdates' daily
+     * check. Nothing with the community switched off.
      */
     @WorkerThread
-    fun refreshCatalogs(ctx: Context, ids: Set<String>) {
+    fun refreshCatalogs(ctx: Context, libraries: List<LibraryRef>) {
         if (!enabled) return
-        for (source in Community.sourcesFor(ctx, ids)) {
+        for (source in Community.sourcesFor(ctx, libraries)) {
             runCatching { Community.catalog(ctx, source) }.onFailure { android.util.Log.w("HomeTint", "community: catalog unavailable", it) }
         }
     }
@@ -98,6 +100,12 @@ object CommunityFeature {
     @WorkerThread
     fun newerVersions(ctx: Context, libraries: List<LibraryRef>): Map<String, Pair<String, Community.Entry>> = if (!enabled) emptyMap() else
         runCatching { Community.cachedUpdates(ctx, libraries) }.getOrDefault(emptyMap())
+
+    /** Where entry [community]'s zip was downloaded from, for the library installed from it (null: the build's own source). */
+    fun downloadedFrom(ctx: Context, community: String): String? = Community.downloadedFrom(ctx, community)
+
+    /** Whether library [lib] came from the same source as entry [community]'s zip, downloaded last. */
+    fun sameSource(ctx: Context, lib: LibraryRef, community: String): Boolean = lib.communitySource == Community.downloadedFrom(ctx, community)
 
     /** Entry [e]'s zip from [source], its size and SHA-256 checked against the catalog; null with the community off. */
     @WorkerThread

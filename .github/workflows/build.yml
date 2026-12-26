@@ -35,7 +35,7 @@ jobs:
 
       # Release signing from repository secrets (Settings → Secrets and variables → Actions):
       # SIGNING_KEYSTORE_BASE64 (base64 of the .p12/.jks), SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS,
-      # SIGNING_KEY_PASSWORD. Without them (forks, pull requests) the build uses the debug key.
+      # SIGNING_KEY_PASSWORD. Without them (forks, pull requests) the APKs are unsigned.
       - name: Signing key
         id: signing
         env:
@@ -92,7 +92,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon -Phometint.serverOnly=true :format:test :server:test :server:serverJar
 
-  # Only builds signed with the release key are attached: debug-signed APKs would not update an installed copy.
+  # Only builds signed with the release key are attached: unsigned APKs can't be installed.
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.signed == 'true'

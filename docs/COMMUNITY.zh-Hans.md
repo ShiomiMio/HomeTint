@@ -7,7 +7,7 @@
 社区图标库默认开启，可以在“设置 › 社区图标库”中关闭。
 
 - 关闭后不显示社区入口，也不会连接社区服务器检查更新；从社区安装的图标库照常使用。
-- 社区之外，应用只在打开“关于”页时从 GitHub 读取贡献者列表及其头像（每周最多一次），见 [隐私政策](PRIVACY.zh-Hans.md)。
+- 社区之外，应用在打开“关于”页时从 GitHub 读取贡献者列表及其头像（每周最多一次），并向 GitHub 查询应用自己是否有新版本：打开应用时（每天最多一次，可在设置中关闭）和手动检查时。更新日志来自 shiomi.moe，只有选择安装时才从 GitHub 下载新版本。见 [隐私政策](PRIVACY.zh-Hans.md)。
 - Android 10 起，申请了权限的应用在隐藏桌面入口后，系统会在桌面补一个“应用信息”图标，除非系统设置 `show_hidden_icon_apps_enabled` 为 0（LSPosed 管理器中有对应开关）。
 - 构建：`gradlew distApk` 生成 `dist/HomeTint-v<版本>.apk`。默认连接的服务器由 `gradle.properties` 中的 `hometint.communityServer` 决定；留空时，用户需要自行添加来源。
 
@@ -20,7 +20,7 @@
 - **登录**：上传、删除和举报需要用 GitHub 账号登录。应用会打开浏览器，你在 GitHub 页面上确认后，浏览器把你带回应用完成登录。
 - **上传**：在“图标库”页点按图标库 →“上传到社区”。必须填写许可协议，上传后立即公开。再次上传同一个图标库会更新社区中的版本。
 - **举报和删除**：可以举报别人的图标库（侵犯版权、不当内容、无法使用、其他），也可以删除自己上传的图标库。被足够多的不同用户举报后，图标库会先隐藏，等待管理员处理。
-- **点赞和收藏**：登录后可以给别人的图标库点赞（只公开总数，不能给自己点），也可以收藏（只有自己看得到）。目录可以按最新、赞数或名称排序，也可以只看收藏。
+- **点赞和收藏**：登录后可以给别人的图标库点赞（只公开总数，不能给自己点），也可以收藏（只有自己看得到）。目录可以按最新、赞数、下载量、评价或名称排序，也可以只看收藏。
 - **搜索**：顶部搜索栏按名称、简介（各语言）、作者、上传者和许可协议查找，名称命中的排在前面。搜索在设备上对已下载的目录进行，搜索内容不会发给服务器；只当作普通文字比较（不当作正则表达式或查询语句），最多看前 100 个字符、8 个词，忽略大小写、全半角和不可见字符。
 - **打赏**：作者可以在账户中填写打赏方式（https 网页如爱发电、Ko-fi、GitHub Sponsors，区块链地址，或收款码），显示在他的图标库旁和作者页上。添加收款码图片时，应用先在手机上识别其中的标准二维码：识别到时只上传二维码中的文字（例如付款链接），不上传图片，应用和网页据此画出二维码；识别不到时上传图片。HomeTint 不经手任何款项。
 - **头像**：图标库旁、作者页和作者列表显示用户的头像。默认是 GitHub 头像；也可以在账户中上传一张图片（应用先裁剪成正方形并缩小，不超过 1 MB），或不显示头像（显示名称的第一个字）。
@@ -45,7 +45,7 @@
 - 下载：登录用户每人每天最多 `userDownloadMbPerDay`（默认 1024 MB）、500 个图标库；所有下载合计每天最多 `downloadGbPerDay`（默认 80 GB，按 3 TB/月的流量留出网页和图片的余量），其中未登录访客合计 `anonymousGbPerDay`。超出时返回 429 `rate_limited`（未登录访客只用完了未登录的限额时返回 401 `signed_out`，提示登录）。只计实际发出的字节：HEAD、被拒绝的请求和中断后没发出的部分都不计。全站合计数保存在 `dataDir/traffic.json`，重启不会清零；按地址和按人的计数只在内存中。
 - 负载：同时处理 64 个请求、最多 256 个排队、最多 400 个连接，超出的连接立即关闭；每个客户端同时最多 8 个请求、3 个图标库下载（全站 24 个），超出时立即返回 503 `busy`（带 `Retry-After: 10`）。请求头最多 32 KB；没有在时限内传完的请求（以最大文件按 32 KB/s 计算再加 2 分钟，至少 5 分钟；25 MB 时约 15 分钟）、读得太慢的回应（以最大文件按 16 KB/s 计算时限）会被断开；被拒绝的请求不再读取其内容，直接关闭连接。网页表单先检查登录再读取内容，内容按表单种类限 2–24 KB（申诉 24 KB，资料 16 KB，管理员操作 12 KB，举报 8 KB，其余 2 KB）。这些 JDK 参数可以用 `-D` 覆盖（`sun.net.httpserver.maxReqTime`、`maxRspTime`、`maxReqHeaderSize`、`drainAmount`、`jdk.httpserver.maxConnections`）。
 - 上传时可以选择“仅自己可见”：不进目录，别人不能点赞、收藏或举报，设为仅自己可见的时间累计满 `privateDays`（默认 30）天后连同文件删除：改回公开时停止计时，再设为仅自己可见时接着计算（用完后返回 409 `private_used_up`），新版本沿用原来的计时。这类上传同样占用空间限额。
-- 图标库文件被删除（上传者删除、随账号删除、“仅自己可见”期限届满或被新版本取代）后，服务器在 `kept/`（不在 `files/` 中，不对外提供）保留一份副本 30 天，供管理员处理举报、申诉和有权机关的要求；副本不占用空间限额，期满自动删除（见 [PRIVACY.zh-Hans.md](PRIVACY.zh-Hans.md) 第八条）。
+- 图标库文件被删除（上传者删除、随账号删除、“仅自己可见”期限届满或被新版本取代）后，服务器在 `kept/`（不在 `files/` 中，不对外提供）保留一份副本 30 天，供管理员处理举报、申诉和有权机关的要求；副本不占用空间限额（一个人的图标库与副本合计最多为限额的五倍，超过时 413 `quota`），期满自动删除（见 [PRIVACY.zh-Hans.md](PRIVACY.zh-Hans.md) 第八条）。
 - 打赏方式最多 8 项，其中收款码图片最多 4 张（`qr` 只计入 8 项）。收款码图片只收 PNG，边长 64–1024 px：服务器读取尺寸后逐像素重新绘制成自己的 PNG，原文件中的其他数据（文字块、附加数据）一律丢弃；文件按 SHA-256 命名，应用下载后核对哈希。没有任何资料使用的图片一天后删除。`qr` 类型的打赏方式只保存二维码中的文字（最多 1024 个字符，一行，可含空格，不含其他空白和控制字符），没有图片，由应用和网页画成二维码。打赏方式与昵称、简介和联系方式一起受举报和审核：资料被举报隐藏、被管理员移除或账号被封禁期间，打赏方式一律不显示（收款码图片只有本人和管理员能打开，也不会被清理），隐藏结束、决定被撤销或解封后照原样显示。
 - 头像：GitHub 头像由服务器按用户编号向 `avatars.githubusercontent.com` 请求（请求中只有这个编号，不使用任何令牌），在用户登录或登录状态下使用社区时取得并保存，每天最多一次。上传的头像只收 PNG，须为正方形，边长 64–512 px，不超过 1 MB，每人每天 10 次。所有头像都重新绘制成服务器自己的 288×288 PNG，原文件的任何部分都不保留（拍摄地点等元数据随之去除），按 SHA-256 命名为 `files/avatar-<sha256>.png`；没有任何资料使用的头像一天后删除。被足够多的不同用户以“头像不当”举报后先隐藏（隐藏和移除期间显示名称的第一个字），等待管理员处理；管理员可以移除头像，并禁止该用户显示头像，直到重新允许（此时上传返回 403 `avatar_locked`）。移除只是不再显示：用户上传的头像和所作的选择都保留（其文件只有本人和管理员能打开，不会被清理），重新允许后照原样显示；用户自己仍可删除它。
 - 会话凭证只保存哈希值；每人最多保留最近的 10 个会话（再次登录时结束最早的一个），过期的会话定期清除。GitHub 令牌只用一次（读取用户名、用户编号和账号注册时间），用完立即撤销，服务器不保存。
@@ -62,13 +62,13 @@
 |---|---|---|
 | `GET /api/v1/catalog` | 否 | 目录（见第 5 节），支持 `ETag` / `If-None-Match` |
 | `GET /api/v1/info` | 否 | 登录前显示的服务器信息：`name`、`operator`、`contact`、`location`、`privacy` 和 `rules`（政策页面的地址）、`policies`（政策版本）、`available`（所在地区是否可用） |
-| `GET /files/<sha256>.zip`、`/files/<sha256>-<n>.png`、`/files/code-<sha256>.png`、`/files/avatar-<sha256>.png` | 否 | 图标库、预览图、收款码图片和头像，永久缓存；仅自己可见的图标库和审核期间不显示的收款码、头像只给本人和管理员（`private, no-store`）；下载限额见第 3 节 |
+| `GET /files/<sha256>.zip`、`/files/<sha256>-<n>.png`、`/files/code-<sha256>.png`、`/files/avatar-<sha256>.png` | 否 | 图标库、预览图、收款码图片和头像；图标库永久缓存，图片缓存一天；仅自己可见的图标库和审核期间不显示的收款码、头像只给本人和管理员（`private, no-store`）；下载限额见第 3 节 |
 | `POST /api/v1/login` | 否 | 开始登录，请求体 `{"challenge": base64url(SHA-256(校验串)), "app": 应用的链接方案}`：返回 `request`、`url`（在浏览器中打开）、`interval`、`expires`；缺少 `challenge` 或 `app`（或格式不对）时返回 `update_required` |
 | `POST /api/v1/login/<request>` | 否 | 查询进度：202 `{"pending": true}`，GitHub 已确认时加上 `"confirmed": true`；从不返回登录凭证 |
 | `POST /api/v1/login/<request>/redeem` | 否 | 浏览器带回的 `code` 和开始时的 `verifier`：都对才返回 `session`、`login`、`expires`（只返回一次，错 5 次作废） |
 | `POST /api/v1/logout` | 是 | 注销当前会话 |
 | `GET /api/v1/me` | 是 | 自己的图标库（含已隐藏和仅自己可见的，带 `private`、`expires`）、已用空间、限额、`liked`、`favorites`、`support`、`deleteAt`、`deleteDays`、`privateDays`；头像：`avatar`（显示的头像地址，不显示时为 `null`）、`avatarChoice`（`github`、`custom` 或 `none`）、`githubAvatar` 和 `customAvatar`（GitHub 头像和上传的头像的地址，没有时为 `null`）、`avatarLocked`（被管理员禁止显示头像） |
-| `PUT /api/v1/me/profile` | 是 | 每个键只在发送时修改：`{"name": "…"}` 设置显示的昵称（最多 40 个字符，空：显示 GitHub 用户名）；`{"bio": "…"}` 个人简介（最多 300 个字符、6 行）；`{"contacts": [{"kind": "email\|link", "label": "…", "value": "…"}]}` 联系方式（最多 4 个；`link` 须为 https，`email` 为普通 ASCII 地址），都公开显示在作者页上；`{"avatar": "github\|custom\|none"}` 选择显示的头像：GitHub 头像、上传的头像或不显示；`{"support": [{"kind": "code\|qr\|address\|page", "label": "…", "value": "…"}]}` 按顺序设置打赏方式（空列表删除全部）；`code` 的 `value` 是 `/me/codes` 返回的编号，`qr` 的 `value` 是二维码中的文字（最多 1024 个字符，一行，可含空格，不含其他空白和控制字符）。 |
+| `PUT /api/v1/me/profile` | 是 | 每个键只在发送时修改：`{"name": "…"}` 设置显示的昵称（最多 40 个字符，空：显示 GitHub 用户名）；`{"bio": "…"}` 个人简介（最多 300 个字符、6 行）；`{"contacts": [{"kind": "telegram\|x\|wechat\|qq\|coolapk\|email\|link\|text", "label": "…", "value": "…"}]}` 联系方式（最多 8 个；`coolapk` 为用户编号，`link` 须为 https，`email` 为普通 ASCII 地址），都公开显示在作者页上；`{"avatar": "github\|custom\|none"}` 选择显示的头像：GitHub 头像、上传的头像或不显示；`{"support": [{"kind": "code\|qr\|address\|page", "label": "…", "value": "…"}]}` 按顺序设置打赏方式（空列表删除全部）；`code` 的 `value` 是 `/me/codes` 返回的编号，`qr` 的 `value` 是二维码中的文字（最多 1024 个字符，一行，可含空格，不含其他空白和控制字符）。 |
 | `POST /api/v1/me/codes` | 是 | 上传一张收款码（请求体为 PNG）；返回 `id`（重新绘制后的 SHA-256）和 `url` |
 | `POST /api/v1/me/avatar` | 是 | 上传头像（请求体为 PNG，正方形，边长 64–512 px，不超过 1 MB，每天 10 次）；被管理员禁止显示头像时返回 403 `avatar_locked` |
 | `DELETE /api/v1/me/avatar` | 是 | 删除上传的头像 |
@@ -78,7 +78,7 @@
 | `PUT` / `DELETE /api/v1/libraries/<id>/like` | 是 | 点赞 / 取消；返回 `likes`（不能给自己的图标库点赞） |
 | `PUT` / `DELETE /api/v1/libraries/<id>/favorite` | 是 | 收藏 / 取消 |
 | `GET /privacy` | 否 | 隐私政策（填入本服务器的运营者和联系方式） |
-| `POST /api/v1/libraries[?replace=<id>][&private=1]` | 是 | 上传（请求体为 zip）；`replace` 更新自己的图标库（被下架的图标库不能更新：403 `taken_down`）；`private=1` 仅自己可见 |
+| `POST /api/v1/libraries[?replace=<id>][&private=0\|1]` | 是 | 上传（请求体为 zip）；`replace` 更新自己的图标库（被下架的图标库不能更新：403 `taken_down`）；`private=1` 仅自己可见，`private=0` 公开；不带时，新图标库公开，新版本沿用图标库现在的可见范围 |
 | `PUT /api/v1/libraries/<id>/visibility` | 是 | `{"private": true\|false}` 改变自己图标库的可见范围；返回 `library` |
 | `DELETE /api/v1/libraries/<id>` | 是 | 删除自己的图标库。管理员对别人的图标库这样做不会删除，而是下架，与下面的 `ban` 相同：请求体 `{"rule": "…", "note": "…"}`，缺少 `rule` 时返回 400 |
 | `POST /api/v1/libraries/<id>/report` | 是 | 举报：`{"reason": "copyright\|inappropriate\|broken\|other", "note": "…"}` |
@@ -90,6 +90,16 @@
 | `POST /api/v1/repos` | 是 | `{"repo": "owner/name", "private": false}`：从本人的公开 GitHub 仓库最新发行版发布一个新图标库，之后自动更新（见 6.5.5） |
 | `PUT` / `DELETE /api/v1/libraries/<id>/repo` | 是 | `{"repo": "owner/name"}` 把自己的图标库连接到仓库（立即取一次最新发行版）/ 断开 |
 | `POST /api/v1/libraries/<id>/repo/sync` | 是 | 立即检查新发行版；返回 `library` 和 `updated` |
+| `GET /api/v1/libraries/<id>` | 否 | 一个图标库，内容与目录中的相同（见第 5 节）；未公开的只给上传者和管理员 |
+| `GET /api/v1/libraries/<id>/reviews?filter=up\|down&offset=` | 否 | 有文字的评论，新的在前：`ratings`、`total`、`counts`、`reviews`、自己的评论（`mine`），以及能否撰写 |
+| `PUT` / `DELETE /api/v1/libraries/<id>/review` | 是 | `{"up": true, "text": "…", "anonymous": false}` 评价图标库，文字可省略（最多 500 个字符、10 行），再次发送则修改 / 删除自己的评论 |
+| `POST /api/v1/reviews/<id>/report` | 是 | 举报评论，带 `"part": "reply"` 时举报它的回复：`{"reason": "spam\|inappropriate\|other", "note": "…"}`（`other` 须写 `note`） |
+| `PUT` / `DELETE /api/v1/reviews/<id>/reply` | 是 | `{"text": "…"}` 回复自己图标库的评论（只有一条回复，可以修改）/ 删除回复 |
+| `GET /api/v1/me/reviews?offset=`、`POST /api/v1/me/reviews/seen` | 是 | 自己图标库收到的评论，标出新的 / 全部标为已读 |
+| `GET /api/v1/me/written`、`POST /api/v1/me/replies/seen` | 是 | 自己写的评论，标出新的回复 / 全部标为已读 |
+| `GET /api/v1/me/stats` | 是 | 自己图标库最近 30 天每天的下载、点赞和新增关注，以及总数和评价 |
+| `POST /api/v1/decisions/<id>/appeal` | 是 | `{"text": "…"}` 对关于自己的决定提出申诉：30 天内，只能一次（最多 2000 个字符） |
+| `POST /api/v1/me/admin` | 是 | `{"action": "accept\|decline\|resign"}`：答复站长的管理员邀请，或辞去管理员 |
 | `GET /api/v1/admin/reports` | 管理员 | 举报列表 |
 | `POST /api/v1/admin/libraries/<id>` | 管理员 | `{"action": "hide\|show\|ban", "rule": "…", "note": "…"}`：暂时隐藏 / 恢复（同时撤销下架决定）/ 下架。`ban` 须写 `rule`（`copyright\|inappropriate\|broken\|other`，`other` 须写 `note`），形成上传者可以申诉的决定（已下架时返回 409 `already_banned`）。`delete` 视同 `ban`，不会删除图标库 |
 | `POST /api/v1/admin/users/<用户编号>` | 管理员 | `{"action": "ban\|unban\|sign-out\|remove-name\|show-name\|remove-avatar\|show-avatar\|allow-avatar", "rule": "…", "note": "…"}`：封禁账号（不需要有人举报）/ 解除封禁（撤销封禁决定，`note` 作为答复；未封禁时返回 409 `not_banned`）/ 让其所有会话失效；移除资料文字 / 恢复被举报隐藏的资料；移除头像并禁止显示 / 恢复被举报隐藏的头像 / 重新允许显示头像。`rule`（违反的类别）和 `note` 用于 `ban` 和 `remove-name` |
@@ -99,6 +109,10 @@
 | `GET /api/v1/admin/libraries/<id>` | 管理员 | 图标库档案：`state`（`public\|hidden\|taken-down\|private\|owner-banned\|owner-leaving`）、举报（不含举报者）、决定、点赞 / 收藏 / 下载（总数、近 7 天、近 30 天）、关联的 GitHub 仓库、内容相同的其他图标库、上传者的风险因素 |
 | `GET /api/v1/admin/audit?limit=50&offset=0&action=…&target=…&admin=…` | 管理员 | 审计日志，新的在前；`action` 按开头筛选（如 `user:ban`），`target` 按包含筛选；`next` 为下一页的 `offset` |
 | `GET /api/v1/admin/kept`、`GET /api/v1/admin/kept/<sha256>.zip` | 管理员 | 已删除图标库的文件副本，新的在前（`sha256`、`library`、`name`、`ownerId`、`why`：`deleted`、`replaced`、`expired` 或 `account`，`at`、`until`、`size`、`url`）；某一份副本的 zip（不缓存，作为 `kept:download` 记入操作记录） |
+| `GET /api/v1/admin/queue` | 管理员 | 等待管理员处理的全部内容：被举报的图标库、申诉、账号、昵称、头像和评论 |
+| `GET /api/v1/admin/reviews`、`POST /api/v1/admin/reviews/<id>` | 管理员 | 被举报或隐藏的评论 / `{"action": "remove\|show\|remove-reply\|show-reply", "rule": "…", "note": "…"}` |
+| `POST /api/v1/admin/decisions/<id>` | 管理员 | `{"action": "uphold\|overturn", "answer": "…"}`：答复申诉（`uphold` 须写 `answer`）或撤销决定 |
+| `GET` / `POST /api/v1/admin/admins` | 管理员 | 管理员名单 / `{"login": "…", "action": "invite\|revoke"}`：站长邀请管理员或撤销任命 |
 
 登录凭证放在请求头 `Authorization: Bearer <session>` 中。
 
@@ -108,7 +122,7 @@
 
 同一个服务器也给浏览器提供网页，只加载本服务器的样式表、图片和（仅“我的上传”页的）脚本，按浏览器的语言（或语言页的选择）显示：
 
-- `/`：目录，`?q=` 搜索（与应用相同的规则），`?sort=new|likes|downloads|name` 排序，`?kind=mono|color` 只看莫奈图标或彩色图标，`?n=` 显示的数量（每次多 48 个，“显示更多”）；
+- `/`：目录，`?q=` 搜索（与应用相同的规则），`?sort=new|likes|downloads|rating|name` 排序，`?kind=mono|color` 只看莫奈图标或彩色图标，`?n=` 显示的数量（每次多 48 个，“显示更多”）；
 - `/authors`：作者列表，`?q=` 搜索，`?sort=popular|likes|downloads|followers|libraries|new` 排序，`?n=` 同上；
 - `/library/<id>`：图标库的图片、信息、下载按钮和上传者的打赏方式；
 - `/user/<GitHub 用户名>`：作者的头像、昵称、简介、统计、联系方式、GitHub 账户、打赏方式和公开的图标库；登录后可关注。
@@ -121,7 +135,7 @@
 
 图标库页和作者页可以分享（有系统分享时用系统分享，否则复制链接）。不存在的页面显示“找不到此页面”（接口和文件仍返回 JSON 错误）。网页上的修改都用表单提交，须带有会话的表单令牌，并来自本站（`Origin`）。网页登录的 Cookie 在 `publicUrl` 为 https 时名为 `__Host-ht_session`（Secure、`Path=/`、不带 Domain，其他网站和子域名都不能设置或覆盖它），本机 http 测试时为 `ht_session`。登录过程中的 `ht_login` 同样在 https 时名为 `__Host-ht_login`。登录后看到的网页带 `Cache-Control: private, no-cache`（只留在本人的浏览器里）。图标库页和作者页带有链接预览信息（`og:title`、`og:description`、`og:image`）。
 
-错误代码：`bad_link`、`bad_address`、`bad_image`、`too_many`、`signed_out`、`not_a_zip`、`unsafe_paths`、`no_info`、`no_name`、`no_license`、`no_icons`、`too_large`、`quota`、`rate_limited`、`duplicate`、`not_owner`、`own_library`、`not_found`、`not_admin`、`bad_request`、`expired`、`login_denied`、`login_github`、`login_mismatch`、`update_required`、`server_error`；作者与仓库：`bad_email`、`own_profile`、`repo_not_found`、`repo_not_yours`、`repo_private`、`repo_linked`、`no_release`、`no_library_asset`、`github_unavailable`；地区：`region_unsupported`（HTTP 451）；头像：`avatar_locked`（HTTP 403）；下架：`taken_down`（HTTP 403：已下架的内容，或给被下架的图标库上传新版本）；负载：`busy`（HTTP 503，同时的请求或下载过多，带 `Retry-After`），`rate_limited` 也用于当天的下载字节数用完（HTTP 429）。
+错误代码：`bad_link`、`bad_address`、`bad_image`、`too_many`、`signed_out`、`not_a_zip`、`unsafe_paths`、`no_info`、`no_name`、`no_license`、`no_icons`、`too_large`、`quota`、`rate_limited`、`duplicate`、`not_owner`、`own_library`、`not_found`、`not_admin`、`bad_request`、`expired`、`login_denied`、`login_github`、`login_mismatch`、`update_required`、`server_error`、`account_deleting`、`already_admin`、`already_appealed`、`appeal_closed`、`bad_contact`、`bad_origin`、`bad_token`、`not_pending`、`note_required`、`server_full`、`too_long`、`unknown_app`、`version_not_higher`；作者与仓库：`bad_email`、`own_profile`、`repo_not_found`、`repo_not_yours`、`repo_private`、`repo_linked`、`no_release`、`no_library_asset`、`github_unavailable`；地区：`region_unsupported`（HTTP 451）；头像：`avatar_locked`（HTTP 403）；下架：`taken_down`（HTTP 403：已下架的内容，或给被下架的图标库上传新版本）；负载：`busy`（HTTP 503，同时的请求或下载过多，带 `Retry-After`），`rate_limited` 也用于当天的下载字节数用完（HTTP 429）。
 
 ## 5. 目录格式
 
@@ -188,11 +202,11 @@ java -jar server/build/libs/hometint-community.jar --config community.properties
 在服务器停止时直接修改数据目录：
 
 ```
-java -jar hometint-community.jar --config community.properties add <zip> <用户名> <用户编号> [--private]
-java -jar hometint-community.jar --config community.properties profile <用户编号> <用户名> [--name 昵称] [--page 名称=https://…] [--address 名称=地址] [--code 名称=图片.png]
+java -jar hometint-community.jar --config community.properties add <zip> <用户名> <用户编号> [--private] [--replace <id>]
+java -jar hometint-community.jar --config community.properties profile <用户编号> <用户名> [--name 昵称] [--page 名称=https://…] [--address 名称=地址] [--code 名称=图片.png] [--qr 名称=文字]
 ```
 
-`add` 以指定账户发布一个图标库（与上传相同的检查）；`profile` 设置该账户的昵称和打赏方式。用户编号为负数时是本地账户，
+`add` 以指定账户发布一个图标库（与上传相同的检查），加 `--replace` 时作为该账户这个图标库的新版本；`profile` 设置该账户的昵称和打赏方式。用户编号为负数时是本地账户，
 不对应任何 GitHub 用户（例如测试用的图标库）；用户名最好含有 `--`，GitHub 不允许这样的用户名，不会与真实用户重名。
 
 ### 6.4 HTTPS
@@ -252,8 +266,9 @@ icons.example.org {
 
 1. 在 `dataDir` 中放一个 `geoip.csv`：每行 `起始地址,结束地址,国家代码`（IPv4 和 IPv6 均可，例如 DB-IP 免费的 “IP to Country Lite” CSV，CC BY 4.0，须注明来源；服务器在拒绝访问的页面上写有 “IP Geolocation by DB-IP”）。文件更新后一分钟内自动重新读取。
 2. 在配置中写 `blockedCountries=XX,YY`（ISO 3166-1 两位代码），重启服务器。
+   也可以写 `allowedCountries=XX,YY`，只在这些国家或地区提供服务（`blockedCountries` 中的仍被排除）。
 
-来自这些地区的访问只能打开 `/privacy`、`/rules`、`/regions`（“可用地区”页面）、`/language` 和 `GET /api/v1/info`（其中 `available` 为 `false`，应用据此提示），以及登录和退出，查看、导出和删除自己的数据（包括删除图标库、头像和账号），在网页上更正作者资料，解除与 GitHub 仓库的连接，提出申诉；其他接口返回 451 `region_unsupported`，网页显示“社区在你所在的国家或地区不可用”。IP 地址只在内存中查询，查询结果不保存。没有 `geoip.csv`、或地址不在表中时不拦截任何人。`server-setup/update-geoip.sh` 可以下载并替换这个文件（需要时由运营者手动运行或加入定时任务）。
+来自这些地区的访问只能打开 `/privacy`、`/rules`、`/regions`（“可用地区”页面）、`/language` 和 `GET /api/v1/info`（其中 `available` 为 `false`，应用据此提示），以及登录和退出，查看、导出和删除自己的数据（包括删除图标库、评价、头像和账号），在网页上更正作者资料，解除与 GitHub 仓库的连接，提出申诉；其他接口返回 451 `region_unsupported`，网页显示“社区在你所在的国家或地区不可用”。IP 地址只在内存中查询，查询结果不保存。没有 `geoip.csv`、或地址不在表中时不拦截任何人。`server-setup/update-geoip.sh` 可以下载并替换这个文件（需要时由运营者手动运行或加入定时任务）。
 
 ### 6.5.5 从 GitHub 仓库发布
 

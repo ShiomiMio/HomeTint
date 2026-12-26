@@ -28,9 +28,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     /** App -> its Monet and colour icon paths as the reader matches them (aliases not expanded). */
     val monoByApp = LinkedHashMap<String, MutableList<String>>()
     val colorByApp = LinkedHashMap<String, MutableList<String>>()
-    var extraIcons = 0
+    val extraIcons get() = extraMonoPaths.size
     /** Colour icons for no app (§2.6). */
-    var extraColorIcons = 0
+    val extraColorIcons get() = extraColorPaths.size
+    /** Those icons, to pick by hand. */
+    val extraMonoPaths = ArrayList<String>()
+    val extraColorPaths = ArrayList<String>()
     var aliasAdded = 0L
     var usableImages = 0
     var imageBytes = 0L
@@ -49,6 +52,10 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     var darks = 0
     var clocks = 0
     var dateBackgrounds = 0
+    /** Clocks, calendars and calendars' backgrounds with a dark version (§2.12), aliases' included. */
+    var darkClocks = 0
+    var darkCalendars = 0
+    var darkDateBackgrounds = 0
     /** Apps with dynamic pictures (§2.11), aliases' included. */
     var dynamicApps = 0
     var categories = 0
@@ -98,7 +105,8 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     /** Icons and extras of apps by content, for what `pack` would write as aliases ([Dedupe], as `pack` applies it). */
     private val pictures = ArrayList<Dedupe.Picture>()
     private val extraKeys = ArrayList<Pair<LibraryZip.Item, String>>()
-    private var packDataRead = LibraryZip.PackData()
+    var packDataRead = LibraryZip.PackData()
+        private set
 
     private fun dedupable() {
         val existing = lib.info.aliases
@@ -229,7 +237,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 warn("image_bytes", img.path, "larger than 2 MB: left out", "超过 2 MB：不会被读取")
                 continue
             }
-            val bytes = img.read()
+            val bytes = try {
+                img.read()
+            } catch (_: DamagedError) {
+                warn("image_broken", img.path, "damaged in the zip: HomeTint leaves it out", "在压缩包中已损坏：HomeTint 不会使用它")
+                continue
+            }
             val size = ImageHeader.size(bytes)
             if (size == null) {
                 warn("image_type", img.path, "not a PNG or WebP picture inside (whatever its name says): left out", "文件内容不是 PNG 或 WebP（与扩展名无关）：不会被读取")
@@ -271,7 +284,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     }
                     val app = LibraryZip.appOf(item)
                     if (app == null) {
-                        extraIcons++
+                        extraMonoPaths += img.path
                         val parts = img.path.split('/')
                         val dir = parts.getOrNull(parts.size - 2)
                         if ((file == "monochrome" || file.endsWith("_monochrome")) && dir != null && !Safe.isPackage(dir))
@@ -292,7 +305,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     val app = LibraryZip.appOf(item)
                     if (app == null) {
                         // (".<name>_icon.png": a colour icon to pick by hand, §2.6.)
-                        extraColorIcons++
+                        extraColorPaths += img.path
                         continue
                     }
                     colorByApp.getOrPut(app) { ArrayList() } += img.path
@@ -412,12 +425,13 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
         for (item in items) if (item.kind == LibraryZip.Kind.LAYER && item.path !in withIcon)
             warn("layer_icon", item.path, "no colour icon beside it (${LibraryZip.layerOf(item.path)?.icons?.first()}): this layer is not used",
                 "旁边没有对应的彩色图标（${LibraryZip.layerOf(item.path)?.icons?.first()}）：这个图层不会被使用")
-        val darkIcons = LibraryZip.darks(scan)
-        darks = darkIcons.size
-        val darkUsed = darkIcons.values.mapTo(HashSet()) { it.path }
+        val dark = LibraryZip.darks(scan)
+        darks = dark.keys.count { it.kind == LibraryZip.Kind.COLOR }
+        val darkUsed = dark.values.mapTo(HashSet()) { it.path }
         for (item in items) if (item.kind == LibraryZip.Kind.DARK && item.path !in darkUsed)
-            warn("dark_icon", item.path, "no colour icon beside it (${LibraryZip.darkOf(item.path)?.first()}): this dark picture is not used",
-                "旁边没有对应的彩色图标（${LibraryZip.darkOf(item.path)?.first()}）：这张深色图片不会被使用")
+            warn("dark_icon", item.path, "no picture beside it that it is the dark one of (${LibraryZip.darkOf(item.path)?.first()}): not used",
+                "旁边没有它对应的图片（${LibraryZip.darkOf(item.path)?.first()}）：这张深色图片不会被使用")
+        darkLive(scan, dark)
         val clockIcons = LibraryZip.clocks(scan)
         clocks = clockIcons.size
         val clockTargets = items.mapNotNull { if (it.kind == LibraryZip.Kind.CLOCK || it.kind == LibraryZip.Kind.MONO_CLOCK) LibraryZip.clockOf(it.path)?.target else null }.toSet()
@@ -448,6 +462,40 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     }
 
     /**
+     * Clocks, calendars and calendars' backgrounds in dark mode (§2.12), of [dark] ([LibraryZip.darks]): a calendar's dark
+     * days that aren't all there; one that stays light beside an icon of its app that has a dark picture; the text on a
+     * dark background, whose colours are light mode's.
+     */
+    private fun darkLive(scan: LibraryZip.Scan, dark: Map<LibraryZip.Item, LibraryZip.Item>) {
+        val darkPaths = dark.keys.filter { it.kind == LibraryZip.Kind.COLOR }.mapTo(HashSet()) { it.path }
+        // (Whether app [t]'s colour icon turns dark: its own first one, its alias's app's without one.)
+        fun iconTurns(t: String) = (colorByApp[t] ?: lib.info.aliases[t]?.let { colorByApp[it] })?.first()?.let { it in darkPaths } == true
+        val calendars = LibraryZip.calendars(scan)
+        darkCalendars = calendars.count { LibraryZip.darkDays(it, dark) != null }
+        for (c in calendars) {
+            if (LibraryZip.dayOf(c.days[0].path)?.first != c.target) continue
+            val path = LibraryZip.appExtraPath(c.target, "icon_<day>_dark.png")
+            val n = c.days.count { it in dark }
+            if (n in 1 until LibraryZip.DAYS) warn("calendar_dark_days", path, "$n of ${LibraryZip.DAYS} dark day icons for ${c.target}: all of them are needed, so none is used",
+                "${c.target} 只有 $n / ${LibraryZip.DAYS} 张深色日期图标：需要全部 31 张，否则一张都不会使用")
+            else if (n == 0 && iconTurns(c.target)) note("calendar_dark", path, "${c.target}'s icon has a dark version, its calendar doesn't: the day's icon stays light in dark mode",
+                "${c.target} 的图标有深色版本，日历没有：深色模式下日期图标仍是浅色")
+        }
+        val clocks = LibraryZip.clocks(scan)
+        darkClocks = clocks.count { LibraryZip.darkLayers(it, dark) != null }
+        for (c in clocks) {
+            if (c.layers.isEmpty() || LibraryZip.clockOf(c.layers[0].second.path)?.target != c.target) continue
+            if (LibraryZip.darkLayers(c, dark) == null && iconTurns(c.target)) note("clock_dark", LibraryZip.appExtraPath(c.target, "clock_<n>_dark.png"),
+                "${c.target}'s icon has a dark version, its clock doesn't: the clock stays light in dark mode", "${c.target} 的图标有深色版本，时钟没有：深色模式下时钟仍是浅色")
+        }
+        val backgrounds = LibraryZip.dateBackgrounds(scan)
+        darkDateBackgrounds = backgrounds.values.count { it in dark }
+        if (darkDateBackgrounds > 0 && scan.packData.calendarText?.dark == null) note("calendar_text_dark", LibraryZip.PACK_DATA,
+            "calendar backgrounds have a dark version, \"calendarText\" has no \"dark\" colours: the date on them is written in light mode's",
+            "日历底图有深色版本，但 \"calendarText\" 中没有 \"dark\" 颜色：深色底图上的日期会使用浅色模式的颜色")
+    }
+
+    /**
      * What is read only up to a limit: clocks, categories and keywords the pack data file names past theirs are left out,
      * and HomeTint keeps at most [LibraryZip.MAX_CALENDARS] calendars of each kind and calendars' backgrounds and
      * [LibraryZip.MAX_CLOCKS] clocks, aliases' included (theirs last).
@@ -455,7 +503,10 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     private fun limits(scan: LibraryZip.Scan) {
         val raw = lib.packData?.takeIf { lib.described && it.size <= LibraryZip.MAX_PACK_DATA_BYTES }?.read()?.let(Json::obj)
         raw?.obj("calendarText")?.let { m ->
-            for ((k, v) in m) if (k !in listOf("weekday", "date", "shadow") || LibraryZip.color(v as? String) == null)
+            // (Dark mode's in an object of the same colours, "dark".)
+            val dark = m.obj("dark")
+            val given = m.filter { (k, _) -> k != "dark" || dark == null }.entries + dark.orEmpty().entries
+            for ((k, v) in given) if (k !in listOf("weekday", "date", "shadow") || LibraryZip.color(v as? String) == null)
                 warn("calendar_text", LibraryZip.PACK_DATA, "\"calendarText\" has \"$k\", which is not weekday, date or shadow with a colour (#RRGGBB or #AARRGGBB): ignored",
                     "\"calendarText\" 中的 \"$k\" 不是带颜色值（#RRGGBB 或 #AARRGGBB）的 weekday、date 或 shadow：会被忽略")
         }

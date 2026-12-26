@@ -31,7 +31,7 @@ class LibraryImportTest {
 
     private class Zip(val files: Map<String, ByteArray>) {
         val opened = ArrayList<String>()
-        val stored = ArrayList<String>()
+        val stored: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
         fun pictures(budget: Long, maxEntry: Int = 1 shl 20) = Libraries.ZipPictures(
             budget, maxEntry,
@@ -51,6 +51,29 @@ class LibraryImportTest {
         assertEquals(listOf("aaaa"), zip.stored)
         assertEquals(4L, p.read)
         assertNull(p.stored("com.x/monochrome.png", color = false))
+    }
+
+    /** Prepared on several threads first, every picture is found as if read then: nothing is read twice. */
+    @Test
+    fun picturesPreparedAreFoundAgain() {
+        val names = List(300) { "com.a$it/icon.png" }
+        val zip = Zip(names.associateWith { it.toByteArray() })
+        val p = zip.pictures(budget = 1 shl 20)
+        val wants = names.flatMap { listOf(Libraries.ZipPictures.Want(it, color = true, generated = true), Libraries.ZipPictures.Want(it, color = true)) } +
+            Libraries.ZipPictures.Want("missing.png", color = true)
+        val progress = ArrayList<Pair<Int, Int>>()
+        p.prepare(wants) { n, all -> progress += n to all }
+        assertEquals((1..601).map { it to 601 }, progress)
+        assertEquals(names, zip.opened)
+        for (n in names) {
+            assertEquals("c$n", p.stored(n, color = true))
+            assertEquals("g$n", p.generated(n))
+        }
+        assertNull(p.stored("missing.png", color = true))
+        assertEquals(300, zip.opened.size)
+        assertEquals(600, zip.stored.size)
+        // (More than the budget stops it here too.)
+        assertThrows(Libraries.TooLargeException::class.java) { Zip(zip.files).pictures(budget = 100).prepare(wants) }
     }
 
     @Test

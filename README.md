@@ -112,12 +112,12 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 - **HyperOS** (LSPosed edition, root; experimental): "Use colour icons in system screens" writes HomeTint's icons into the applied
   theme, for the home screen, Settings and every other app; the rest of the theme stays, and turning it off puts the
   previous icons back. The module's System Framework scope keeps HyperOS from putting the default icons back. Icons
-  for dark mode are written too. "Launcher icon pack" applies an installed icon pack the same way. Clocks and calendars
+  for dark mode are written too. With it on, "Launcher icon pack" applies an installed icon pack the same way. Clocks and calendars
   from icon packs and from icon libraries that keep them move with the time; the theme's own live icons of other apps stay. Not yet tested on a Xiaomi phone.
 - **Pixel Launcher and AOSP Launcher3 (Android 13–17)** (LSPosed edition): the system's themed-icon switch decides where
   Monet icons show. Clocks and calendars from icon libraries that keep them, colour and Monet, move with the time.
   Changes apply in place, without restarting the launcher; if the launcher keeps crashing, the module turns itself off.
-- **Move over**: icons set app by app in Lawnchair (and Neo Launcher) and Kvaesitso.
+- **Move over** (LSPosed edition, root): icons set app by app in Lawnchair (and Neo Launcher) and Kvaesitso.
 - **The app**: Material 3 Expressive in your wallpaper's colours; two panes on tablets and unfolded foldables;
   keyboard, mouse, drag and drop and TalkBack. Backup of all settings and custom icons in one zip, by hand or after
   each change.
@@ -127,6 +127,9 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 ## Download
 
 [GitHub Releases](https://github.com/ShiomiMio/HomeTint/releases). The two editions can be installed side by side.
+
+This page describes 1.1.0, now in testing: its test versions are marked "Pre-release" there. The latest stable version is
+1.0.7.
 
 | | No-root edition | LSPosed edition |
 |---|---|---|
@@ -141,9 +144,10 @@ The LSPosed edition is also in the LSPosed module repository (`moe.shiomi.hometi
 
 1. Install LSPosed or Vector (API 102 or newer).
 2. Install `HomeTint-v*.apk`.
-3. LSPosed → Modules → enable HomeTint with your launcher in scope (ColorOS' System Launcher, or Pixel Launcher /
-   Launcher3).
-4. Keep the system icon style on ART+, then tap "Restart launcher" on HomeTint's start page, or reboot.
+3. LSPosed → Modules → enable HomeTint with your launcher in scope (ColorOS' System Launcher, Pixel Launcher,
+   Launcher3, One UI Home or vivo's launcher); on HyperOS select System Framework instead.
+4. Tap "Restart launcher" on HomeTint's start page, or reboot (on HyperOS, reboot). On ColorOS / OxygenOS, keep the
+   system icon style on ART+.
 
 To uninstall, turn off "Use colour icons in system screens" first if it is on, uninstall the app, then restart the
 launcher or reboot.
@@ -168,18 +172,21 @@ JDK 17+ and the Android SDK (compileSdk 37.2: `platforms/android-37.2`).
 
 The APKs go to `dist/`: `HomeTint-v<version>.apk` (LSPosed edition) and `HomeTint-v<version>-noroot.apk` (no-root
 edition), built from the same code as the Gradle flavours `lsposed` and `noroot`.
-`./gradlew verify` runs every check CI runs: the unit tests of all modules and Android Lint. Compiler and Lint
+`./gradlew verify` runs the unit tests of all modules and Android Lint, as CI does. Compiler and Lint
 warnings fail the build (`-Phometint.allowWarnings` lets them through for a local experiment). `./gradlew :libtools:libtoolsJar` builds the library tools and `./gradlew :server:serverJar` the
 community server; add `-Phometint.serverOnly=true` for either where there is no Android SDK.
 
 UI text: one file per language in `tools/i18n/<language>.json` (`en.json` is the source, `NOTES.md` is for translators,
 shared terms are in `tools/i18n/GLOSSARY.md`). Edit them and run `python tools/strings_gen.py`: it checks for missing
 entries, placeholders and plural forms, then writes the `strings.xml` files (also the icon pack template's and the
-community server's page text). Don't edit generated files.
+community server's page text). `python tools/glossary_check.py` checks the shared terms. CI runs both too. Don't edit
+generated files.
 
 Release signing: `keystore.properties` in the project root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)
 or the environment variables `HOMETINT_STORE_FILE`, `HOMETINT_STORE_PASSWORD`, `HOMETINT_KEY_ALIAS`,
-`HOMETINT_KEY_PASSWORD`. Without either, the debug key is used.
+`HOMETINT_KEY_PASSWORD`. Without either, the APKs are unsigned
+(`HomeTint-v<version>-unsigned.apk`) and can't be installed; to try a build, use `./gradlew :app:assembleNorootDebug` or
+`:app:assembleLsposedDebug`, signed with your debug key.
 
 ### How it works
 

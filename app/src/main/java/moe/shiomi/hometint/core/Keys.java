@@ -67,7 +67,9 @@ public final class Keys {
     /**
      * Libraries' live icons for the apps whose icon is a library's, one per line: "target=K|hour,minute,second|role:file;…"
      * a colour clock (colour files), "k|…" a Monet clock (masks), "D|file;…" a colour calendar's 31 days, "d|…" a
-     * Monet calendar's (roles as LibraryZip.ClockRole ids).
+     * Monet calendar's (roles as LibraryZip.ClockRole ids). In dark mode: "target=N|file;…" the files of its colour
+     * clock's layers, one for each in their order (a layer that is the same then: its own), "E|file;…" its colour
+     * calendar's 31 days.
      */
     public static final String LIVE = "live";
     /** The icon pack HomeTint draws on a launcher that reads none (package name, "" none). */

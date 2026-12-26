@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Duvar kağıdına ve koyu temaya uyum sağlar. Bazı başlatıcılar yeni renkleri yeniden başlatmadan sonra gösterir.</string>
     <string name="hometint_guide_made_title">Güncellemeler</string>
     <string name="hometint_guide_made">Bu cihazdaki HomeTint’te ayarlanan simgelerden oluşturuldu. Simgeler değiştiğinde paketi HomeTint’te güncelleyin.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home, simge paketlerini Good Lock’un Theme Park’ı ile gösterir.</string>
+    <string name="hometint_guide_monet_samsung">Simge teması Theme Park’ta oluşturulduğundaki gibi kalır. Duvar kağıdını değiştirdikten sonra temayı yeniden oluşturun.</string>
+    <string name="hometint_guide_made_samsung">Ana ekranın güncellemeyi göstermesi için Theme Park’ta bu paketle simge temasını yeniden oluşturun.</string>
     <string name="hometint_icons">Simgeler</string>
     <string name="hometint_use_in">Başlatıcıda kullan</string>
     <string name="hometint_current_launcher">Mevcut başlatıcı</string>

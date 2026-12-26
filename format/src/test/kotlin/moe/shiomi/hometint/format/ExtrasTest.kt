@@ -205,6 +205,77 @@ class ExtrasTest {
         assertEquals(listOf("com.a", "com.e"), dynamic.keys.toList())
     }
 
+    /** Dark pictures of what isn't an app's still icon (§2.12): a calendar's days and background, a clock's colour layers. */
+    @Test
+    fun darkPicturesOfLiveIcons() {
+        for (path in listOf("com.a/.icon_1_dark.png", "com.a/.com.a.Cal_icon_31_dark.webp", "com.a/.clock_2_dark.png", "com.a/.com.a.Clock_clock_16_dark.png",
+            "com.a/.calendar_background_dark.png", "com.a/.com.a.Cal_calendar_background_dark.png", "com.a/.icon_dark.png", "icons/.star_icon_dark.png")) {
+            assertEquals(path, LibraryZip.Kind.DARK, LibraryZip.kind(path, true))
+            assertNull(path, LibraryZip.kind(path, false))
+        }
+        // (Monet pictures need none; no such day or layer; a dynamic picture keeps its own name.)
+        for (path in listOf("com.a/.monochrome_1_dark.png", "com.a/.clock_mono_1_dark.png", "com.a/.icon_32_dark.png", "com.a/.clock_17_dark.png",
+            "com.a/.iconmask_dark.png", "x/y/.clock_1_dark.png", "com.a/._dark.png")) assertNull(path, LibraryZip.kind(path, true))
+        assertEquals(LibraryZip.Kind.DYNAMIC, LibraryZip.kind("com.a/.dynamic_clock_1_dark.png", true))
+        assertEquals("com.a/.clock_2_dark.png", LibraryZip.darkPath("com.a/.clock_2.png"))
+        assertEquals("com.a/.com.a.Cal_icon_3_dark.webp", LibraryZip.darkPath("com.a/.com.a.Cal_icon_3.png", "webp"))
+        assertEquals("com.a/.calendar_background_dark.png", LibraryZip.darkPath("com.a/.calendar_background.png"))
+
+        fun item(path: String) = LibraryZip.Item(path, path, LibraryZip.kind(path, true)!!)
+        val items = (1..31).flatMap { listOf(item("com.a/.icon_$it.png"), item("com.a/.icon_${it}_dark.png")) } +
+            (1..31).map { item("com.b/.icon_$it.png") } + (1..30).map { item("com.b/.icon_${it}_dark.png") } +
+            listOf("com.a/icon.png", "com.a/.calendar_background.png", "com.a/.calendar_background_dark.png", "com.b/icon.png", "com.b/.icon_dark.png",
+                "com.k/icon.png", "com.k/.clock_1.png", "com.k/.clock_1_dark.png", "com.k/.clock_2.png", "com.n/.clock_1_dark.png").map(::item)
+        val clock = LibraryZip.Clock(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR), emptyList(), 10, 10, 30)
+        val scan = LibraryZip.Scan("", LibraryInfo(2, "T", aliases = mapOf("com.k2" to "com.k")), items, packData = LibraryZip.PackData(clocks = mapOf("com.k" to clock)))
+        val darks = LibraryZip.darks(scan).mapKeys { it.key.path }.mapValues { it.value.path }
+        assertEquals("com.a/.icon_5_dark.png", darks["com.a/.icon_5.png"])
+        assertEquals("com.a/.calendar_background_dark.png", darks["com.a/.calendar_background.png"])
+        assertEquals("com.b/.icon_dark.png", darks["com.b/icon.png"])
+        // (One beside no picture is not used.)
+        assertFalse("com.n/.clock_1_dark.png" in darks.values)
+        // A calendar's days all have a dark picture, or none is used.
+        val cals = LibraryZip.calendars(scan).associateBy { it.target }
+        assertEquals("com.a/.icon_31_dark.png", LibraryZip.darkDays(cals.getValue("com.a"), LibraryZip.darks(scan))!![30].path)
+        assertNull(LibraryZip.darkDays(cals.getValue("com.b"), LibraryZip.darks(scan)))
+        // A clock's layer without one is the same in dark mode, an alias's clock too.
+        for (c in LibraryZip.clocks(scan)) {
+            assertEquals(listOf("com.k/.clock_1_dark.png", "com.k/.clock_2.png"), LibraryZip.darkLayers(c, LibraryZip.darks(scan))!!.map { it.second.path })
+        }
+        assertEquals("com.a", LibraryZip.extraAppOf(item("com.a/.icon_5_dark.png")))
+        assertEquals("com.a/com.a.Clock", LibraryZip.extraAppOf(item("com.a/.com.a.Clock_clock_1_dark.png")))
+        assertEquals("com.a", LibraryZip.extraAppOf(item("com.a/.calendar_background_dark.png")))
+        // Which picture a dark one is for counts where apps are compared: the dark dial isn't the dark hand.
+        fun key(path: String) = Dedupe.extrasKeys(listOf(item(path) to "x")).values.single()
+        assertFalse(key("com.k/.clock_1_dark.png") == key("com.k/.clock_2_dark.png"))
+        assertEquals(key("com.k/.clock_1_dark.png"), key("com.m/.clock_1_dark.png"))
+    }
+
+    /** What HomeTint read before 1.1.0's dark clocks (its rules then): none of the new files is anything to it. */
+    @Test
+    fun olderVersionsIgnoreThem() {
+        val dark = Regex("^\\.([^._][^/]{0,199}_icon|icon)_dark$")
+        val clock = Regex("^\\.(?:(.+)_)?clock_(mono_)?([1-9]|1[0-6])$")
+        val day = Regex("^\\.(?:(.+)_)?(icon|monochrome)_([1-9]|[12][0-9]|3[01])$")
+        val background = Regex("^\\.(?:(.+)_)?calendar_background$")
+        val pick = Regex("^\\.([^._][^/]{0,199})_icon$")
+        val layer = Regex("^\\.([^._][^/]{0,199}_icon|icon)_(foreground|background)$")
+        for (stem in listOf(".icon_1_dark", ".com.a.Cal_icon_31_dark", ".clock_2_dark", ".com.a.Clock_clock_16_dark", ".calendar_background_dark")) {
+            for (r in listOf(dark, clock, day, background, pick, layer)) assertFalse("$stem $r", r.matches(stem))
+        }
+    }
+
+    @Test
+    fun calendarTextInDarkMode() {
+        val t = LibraryZip.CalendarText(1, 2, null, LibraryZip.CalendarText(null, 3, null))
+        assertEquals(t, LibraryZip.packData(LibraryZip.packDataJson(LibraryZip.PackData(calendarText = t)).toByteArray())?.calendarText)
+        assertEquals(LibraryZip.CalendarText(1, 3, null), t.inDark)
+        fun read(json: String) = LibraryZip.packData("{\"calendarText\":$json}".toByteArray())?.calendarText
+        assertEquals(LibraryZip.CalendarText(null, null, null, LibraryZip.CalendarText(null, 0xFFFFFFFF.toInt(), null)), read("""{"dark":{"date":"#FFF"}}"""))
+        assertEquals(LibraryZip.CalendarText(0xFFFF0000.toInt(), null, null), read("""{"weekday":"#F00","dark":{"date":"white","dark":{"date":"#FFF"}}}"""))
+        assertNull(read("""{"dark":"#FFF"}"""))
+    }
+
     @Test
     fun entryPoints() {
         val ep = LibraryZip.entryPoints(

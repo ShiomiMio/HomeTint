@@ -99,7 +99,7 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
     // A new version of it being made (started here): the libraries page shows how it goes, beside this one or in its place.
     val alone = LocalPane.current == Embedding.Pane.ALONE
     val earlier = remember { Libraries.Task.finished }
-    val updating = Libraries.Task.running && Libraries.Task.replacing == id ||
+    val updating = Libraries.Task.running && Libraries.Task.owner == null && Libraries.Task.replacing == id ||
         Libraries.Task.finished?.let { it !== earlier && it.owner == null && it.replace == id } == true
     LaunchedEffect(updating, alone) {
         if (!updating || !alone) return@LaunchedEffect
@@ -148,6 +148,7 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
             if (lib.license.isNotEmpty()) add("license")
             if (lib.homepage != null) add("homepage")
         }
+        exports()
         group(null, facts.size, key = { facts[it] }, id = "facts") { i, shapes ->
             when (facts[i]) {
                 "about" -> SegmentedListItem(

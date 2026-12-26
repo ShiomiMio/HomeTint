@@ -76,6 +76,13 @@ class AutoBackupTest {
     }
 
     @Test
+    fun aBackupThatTakesLongWaitsForMoreChanges() {
+        assertEquals(5_000L, AutoBackup.delayAfter(0))
+        assertEquals(40_000L, AutoBackup.delayAfter(40_000))
+        assertEquals(120_000L, AutoBackup.delayAfter(600_000))
+    }
+
+    @Test
     fun aFailedWriteLeavesTheBackupAsItWas() {
         val f = Folder()
         AutoBackup.replace(f, content = backup("one"))

@@ -840,6 +840,18 @@ object IconPacks {
     }
 
     /**
+     * Whether drawable [name] of pack [pkg] may look different in dark mode: another file then, or one in XML (what it is
+     * made of may have others). False when it can't be read.
+     */
+    fun nightChanges(ctx: Context, pkg: String, name: String): Boolean = runCatching {
+        val day = dense(ctx, pkg)
+        val id = idOf(day, pkg, name).takeIf { it != 0 } ?: return@runCatching false
+        fun path(r: Resources) = TypedValue().also { r.getValue(id, it, true) }.string?.toString()
+        val dayPath = path(day)
+        dayPath != path(dense(ctx, pkg, night = true)) || dayPath != null && dayPath.endsWith(".xml", ignoreCase = true)
+    }.getOrDefault(false)
+
+    /**
      * Drawable [name] of pack [pkg] as a picture in dark mode ([picture]'s way), where the pack may draw it otherwise
      * there: another file for it (a "-night" resource), or a drawable in XML (colours of its own for dark mode), which
      * may come out the same as in light mode (the caller compares the two pictures). Null for a picture file that is
@@ -847,13 +859,7 @@ object IconPacks {
      */
     @SuppressLint("DiscouragedApi")
     fun nightPicture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching {
-        val day = dense(ctx, pkg)
-        val night = dense(ctx, pkg, night = true)
-        val id = idOf(day, pkg, name).takeIf { it != 0 } ?: return@runCatching null
-        fun path(r: Resources) = TypedValue().also { r.getValue(id, it, true) }.string?.toString()
-        val dayPath = path(day)
-        if (dayPath == path(night) && (dayPath == null || !dayPath.endsWith(".xml", ignoreCase = true))) return@runCatching null
-        picture(ctx, pkg, name, night = true)
+        if (nightChanges(ctx, pkg, name)) picture(ctx, pkg, name, night = true) else null
     }.getOrNull()
 
     /**

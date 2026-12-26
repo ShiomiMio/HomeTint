@@ -27,12 +27,17 @@ object MoveSettings {
      * gets no backup (the way in is only guarded by HomeTint's own manifest, not by whatever that app declares).
      */
     @WorkerThread
-    fun intent(ctx: Context): Intent {
+    fun intent(ctx: Context, progress: (Float) -> Unit = {}): Intent {
         if (!sameSigner(ctx)) throw SecurityException("${Edition.OTHER} isn't signed with HomeTint's key")
         // (In the folder FileProvider shares; replaced each time.)
         val dir = File(ctx.cacheDir, "shared/move").apply { deleteRecursively(); mkdirs() }
         val file = File(dir, "hometint-backup.zip")
-        file.outputStream().use { Backup.export(it) }
+        try {
+            file.outputStream().use { Backup.export(it, progress) }
+        } catch (t: Throwable) {
+            file.delete()
+            throw t
+        }
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
         return Intent(Intent.ACTION_VIEW).setComponent(ComponentName(Edition.OTHER, ENTRY))
             .setDataAndType(uri, "application/zip")

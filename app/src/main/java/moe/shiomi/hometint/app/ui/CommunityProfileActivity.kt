@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package moe.shiomi.hometint.app.ui
 
@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -36,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +72,8 @@ internal fun CommunityProfileScreen(nav: Nav) {
     var reload by remember { mutableIntStateOf(0) }
     // Null while loading; the server's answer once there.
     var bio by remember { mutableStateOf<String?>(null) }
+    // A bio that couldn't be saved yet, as it was typed.
+    var bioDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var contacts by remember { mutableStateOf<List<Contacts.Entry>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -121,6 +119,7 @@ internal fun CommunityProfileScreen(nav: Nav) {
             val r = withContext(Dispatchers.IO) { runCatching { Community.setProfile(ctx, source, newBio, newContacts) } }
             saving = false
             r.onSuccess { (b, c) ->
+                bioDraft = null
                 bio = b
                 contacts = c
                 if (removed != null) {
@@ -137,6 +136,11 @@ internal fun CommunityProfileScreen(nav: Nav) {
                 bio = beforeBio
                 contacts = before
                 if (it is Community.ApiException && it.code == "signed_out") nav.back?.invoke() else message(communityError(resources, it))
+                // (Not saved, and it may still be: back to what was typed.)
+                if (newBio != beforeBio) {
+                    bioDraft = newBio
+                    if (mayStillWork(it) && dialog == null) dialog = "bio"
+                }
             }
         }
     }
@@ -275,9 +279,7 @@ internal fun CommunityProfileScreen(nav: Nav) {
                                     val busy = stringResource(R.string.loading)
                                     LoadingIndicator(Modifier.size(Spacing.Space300).semantics { contentDescription = busy })
                                 } else if (a.custom != null) {
-                                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = ::removeAvatar) {
-                                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
-                                    }
+                                    TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.delete), onClick = ::removeAvatar)
                                 }
                             },
                         ) { Text(stringResource(R.string.support_change_image)) }
@@ -323,9 +325,13 @@ internal fun CommunityProfileScreen(nav: Nav) {
     val list = contacts.orEmpty()
     when (dialog) {
         "bio" -> TextInputDialog(
-            title = stringResource(R.string.community_bio), initial = b, confirm = stringResource(R.string.save), multiline = true,
+            title = stringResource(R.string.community_bio), initial = bioDraft ?: b, confirm = stringResource(R.string.save), multiline = true,
             // (Emptied: no bio.)
-            check = { Safe.text(it, Community.BIO_MAX, multiline = true).trim() }, onDismiss = { dialog = null },
+            check = { Safe.text(it, Community.BIO_MAX, multiline = true).trim() },
+            onDismiss = {
+                dialog = null
+                bioDraft = null
+            },
         ) { text ->
             dialog = null
             save(text, list)

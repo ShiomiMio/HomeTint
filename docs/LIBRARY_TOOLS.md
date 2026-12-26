@@ -193,7 +193,7 @@ In one step `pack`:
 3. **Scales to what HomeTint keeps**: Monet icons larger than 432 px become 432 px; colour icons larger than 512 px or
    not square are scaled and made square, as HomeTint does on import.
 4. **Removes duplicates**: an app whose icons are all the same as another app's, and whose calendars, clock, calendar
-   background, dynamic pictures and layers are too, keeps no copy of its own and becomes an alias (see the next section).
+   background, dynamic pictures, layers and dark pictures are too, keeps no copy of its own and becomes an alias (see the next section).
 5. **Tidies up**: adds an information file when there is none, and moves pictures named after a package (such as
    `com.example.png`) into package folders.
 6. **Checks the result**: reads the new zip as HomeTint does and compares what every app gets: its icons, layers,
@@ -213,8 +213,8 @@ too; so are the entry points of packages that have no icon in the library, since
 
 Further rules:
 
-- `pack` goes on when `check` reports `zip_size`, `too_many` or `picture_bytes`, which packing fixes; with
-  `too_many`, the pictures past the limits are left out. Other errors stop it.
+- `pack` goes on when `check` reports `zip_size`, `too_many` or `picture_bytes`, which packing can fix. A
+  library still over the limits of `too_many` with its duplicates removed is not written: split it. Other errors stop it.
 - README, LICENSE, NOTICE, CHANGELOG and COPYING files (up to 1 MB each) go into the zip as they are, in their folders.
 - WebP pictures go into the zip unchanged.
 - Warnings, such as Monet icons without transparency or wrong package names, are not fixed. When the original has
@@ -320,6 +320,9 @@ Pixel; without a library it lists them all.
 
 Android's Contacts package (`com.android.contacts`) is left out: on many phones it is the Phone app too.
 
+Apps with a logo of their own are left out too, as neither their icon nor another app's suits the other: Chrome, Gmail,
+Google Keep, Google Photos, YouTube Music, Google Fit and Fitbit, and each brand's app store, shop, community and wallet.
+
 ## from-theme: start from a theme
 
 ```
@@ -336,8 +339,8 @@ for apps without an icon. Icons keep the theme's package names; `system-apps --c
 icon named by an activity class is kept as an entry point when the theme has an icon for its package (as
 `com.android.stk.StkLauncherActivity2` for `com.android.stk`), and the Phone icon (`…DialtactsActivity`) as Android
 Contacts' (`com.android.contacts`); other icons named by an activity alone are left out, and the tool says how many.
-A theme without app icons makes no library. The JDK reads no WebP: a theme's WebP pictures are left out (HomeTint on a
-phone keeps them). Only convert themes you may share.
+A theme without app icons makes no library. A theme's WebP icons are kept as they are. The JDK reads no WebP, so the
+look for apps without an icon takes PNG pictures only (HomeTint on a phone takes both). Only convert themes you may share.
 
 | Option | |
 |---|---|
@@ -382,7 +385,8 @@ hometint-libtools preview SeaSalt
 
 Writes `SeaSalt-preview.html` beside the library (`preview .` writes `<folder>-preview.html` beside the folder): one file that any browser opens without a network connection. It
 shows, for every app, the Monet icon on the light and dark themed-icon plates, then the colour icon and, on a dark
-square, its dark mode picture (section 2.12 of the library format) when it has one; aliases appear with the app they
+square, its dark mode picture (section 2.12 of the library format) when it has one, and the app's clock and calendar
+with their dark versions; aliases appear with the app they
 point to. The plate colours are those of AOSP Launcher3, computed from a sample wallpaper colour;
 the colour can be switched at the top of the page. The page also lists the library's information and the errors and
 warnings `check` reports, and filters apps by package name.
@@ -434,7 +438,7 @@ jobs:
 | `ok` | Whether the check passed (as the exit code says) |
 | `errors`, `warnings`, `notes` | How many findings of each level |
 | `library` | `name`, `id`, `version`, `author`, `format` |
-| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read), `extraColorIcons`, `layeredIcons`, `darkIcons` (colour icons with a dark version), `clocks`, `calendarBackgrounds`, `dynamicApps` (apps with dynamic pictures), `categories`, `launcherKeywords` |
+| `stats` | `apps` (apps covered), `monetApps`, `colorApps`, `extraMonetIcons`, `aliases`, `aliasIcons`, `images`, `imageBytes`, `zipBytes`, `cover`, `dedupableApps` (apps `pack` would write as aliases), `oversizedImages`, `calendars` (complete calendars), `fallbackPictures`, `entryPoints` (activity names read), `extraColorIcons`, `layeredIcons`, `darkIcons` (colour icons with a dark version), `clocks`, `calendarBackgrounds`, `darkClocks`, `darkCalendars`, `darkCalendarBackgrounds` (those with a dark version), `dynamicApps` (apps with dynamic pictures), `categories`, `launcherKeywords` |
 | `findings` | Each finding: `level` (`error` / `warning` / `note`), `code`, `path` (may be `null`), `message` |
 | `apps` | The apps covered (with `--list` only) |
 
@@ -492,7 +496,8 @@ Codes and field names are stable between versions; `message` changes with the la
 | `entry_points` | The entry points file isn't read (no information file, or not a JSON object), or some of its entries are ignored | Write it as `"package": ["full.activity.ClassName"]` next to the information file |
 | `entry_points_size` | The entry points file is larger than 4 MB and isn't read | Keep only the packages the library needs |
 | `layer_icon` | A layer (`.<stem>_foreground.png`) has no colour icon beside it, so it isn't used | Put the icon `<stem>.png` next to it |
-| `dark_icon` | A dark picture (`.<stem>_dark.png`) has no colour icon beside it, so it isn't used | Put the icon `<stem>.png` next to it |
+| `dark_icon` | A dark picture (`.<stem>_dark.png`) has no picture beside it that it is the dark one of, so it isn't used | Put that icon, day icon, clock layer or calendar background next to it |
+| `calendar_dark_days` | A calendar has dark versions of some of its 31 day icons only, so none of them is used | Add the missing days (`.icon_1_dark.png` to `.icon_31_dark.png`) |
 | `pack_data` | `hometint-icon-pack.json` isn't read (no information file, or not a JSON object) | Write it as [Library format §2.10](LIBRARY_FORMAT.md#210-hometint-icon-packjson) shows |
 | `pack_data_size` | `hometint-icon-pack.json` is larger than 4 MB and isn't read | Make it smaller |
 | `pack_data_paths` | Paths in `hometint-icon-pack.json` name no icon in the library and are ignored | Fix the paths, or add the icons |
@@ -523,6 +528,8 @@ Codes and field names are stable between versions; `message` changes with the la
 | `png16` | A PNG with 16 bits per channel, read as 8 (`pack` converts it) |
 | `mono_size`, `color_size` | A picture larger than HomeTint keeps (`pack` scales it first) |
 | `color_square` | A colour icon that isn't square; HomeTint centres it on a transparent square (`pack` does it first) |
+| `clock_dark`, `calendar_dark` | The app's icon has a dark version, its clock or calendar doesn't, so that stays light in dark mode |
+| `calendar_text_dark` | A calendar background has a dark version, `calendarText` has no `dark` colours: the date on it is in light mode's |
 | `calendar_icon` | A calendar (colour or Monet) for an app with no icon of that kind in the library: its day icons are used only when that app's icon of that kind comes from this library |
 | `fallback_files` | `fallback` is written, but there are no fallback pictures (`.iconback_<n>.png`, `.iconmask.png`, `.iconupon.png`), so it does nothing |
 | `clock_icon` | A clock for an app with no icon in the library, of its own or through an alias: launchers that don't turn hands show nothing for it |

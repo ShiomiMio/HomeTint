@@ -11,6 +11,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import moe.shiomi.hometint.BuildConfig
+import moe.shiomi.hometint.app.data.Config
+import moe.shiomi.hometint.app.data.Origin
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.format.bestEffort
@@ -47,6 +49,10 @@ object LogExport {
         runCatching { ctx.packageManager.getPackageInfo(Launchers.current(ctx), 0) }.getOrNull()?.let {
             append(Launchers.current(ctx)).append(' ').append(it.versionName).append(" (").append(it.longVersionCode).append(")\n")
         } ?: append("not found\n")
+        // (The home app, where it isn't that one: with icon packs it may be any launcher.)
+        Launchers.home(ctx)?.takeIf { it != Launchers.current(ctx) }?.let { home ->
+            append("home app ").append(home).append(' ').append(runCatching { ctx.packageManager.getPackageInfo(home, 0).versionName }.getOrNull()).append('\n')
+        }
 
         section("Edition")
         append(ctx.packageName).append(if (Edition.MODULE) " (LSPosed)\n" else " (no root)\n")
@@ -65,11 +71,20 @@ object LogExport {
         }
 
         section("Configuration")
-        append(Store.config.toJson().toString(1).replace("\\/", "/")).append('\n')
+        append(withoutPictureNames(Store.config).toJson().toString(1).replace("\\/", "/")).append('\n')
 
         section("App log")
         append(command("logcat", "-d", "-v", "threadtime", "-t", "400") ?: "unavailable\n")
     }
+
+    /**
+     * [c] without the file names of the user's own pictures: a log is attached to public reports, and they help with no
+     * bug (an icon pack's or a library's icon names may, and say nothing about the user).
+     */
+    internal fun withoutPictureNames(c: Config): Config = c.copy(rules = c.rules.mapValues { (_, r) ->
+        val o = r.origin
+        if (o != null && (o.kind == Origin.KIND_IMAGE || o.kind == Origin.KIND_MONO)) r.copy(origin = o.copy(name = null)) else r
+    })
 
     private val PROPS = listOf(
         "ro.build.version.oplusrom.display", "ro.build.version.oplusrom", "ro.build.display.full_id", "ro.build.version.ota",

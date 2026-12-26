@@ -51,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -171,7 +172,7 @@ fun SearchPage(
     val searchState = rememberContainedSearchBarState()
     SearchShortcutEffect(searchState)
     snackbar?.let { UndoShortcutEffect(it) }
-    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
     val (colors, expandedColors) = searchBarColors(searchState)
     val inputField = @Composable {
@@ -179,7 +180,8 @@ fun SearchPage(
             textFieldState = text,
             searchBarState = searchState,
             colors = colors.searchBarColors.inputFieldColors,
-            onSearch = { scope.launch { searchState.animateToCollapsed() } },
+            // (What was found stays: the page under the search shows everything again.)
+            onSearch = { keyboard?.hide() },
             placeholder = { Text(hint, modifier = Modifier.clearAndSetSemantics {}) },
             leadingIcon = { SearchLeading(searchState) },
             trailingIcon = searchTrailing(text),
@@ -214,7 +216,11 @@ fun SearchPage(
             // (Kept with the page: also while another top-level page shows, and over a rotation.)
             rememberSaveableStateHolder().SaveableStateProvider(listKey ?: "") {
                 val listState = rememberLazyListState()
-                ReselectEffect { listState.animateScrollToItem(0) }
+                ReselectEffect {
+                    val bar = scrollBehavior.scrollState
+                    bar.contentOffset = 0f
+                    backToTop(listState, bar.scrollOffset) { bar.scrollOffset = it }
+                }
                 LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState), content = content)
             }
         }

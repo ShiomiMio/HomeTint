@@ -7,37 +7,25 @@ package moe.shiomi.hometint.app.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import moe.shiomi.hometint.app.data.PackShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.foundation.layout.size
-import moe.shiomi.hometint.app.MoveSettings
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Row
-import moe.shiomi.hometint.app.Theming
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ButtonDefaults
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
@@ -48,13 +36,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,19 +63,24 @@ import moe.shiomi.hometint.app.ColorMode
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.Launchers
-import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.app.LogExport
+import moe.shiomi.hometint.app.MoveSettings
 import moe.shiomi.hometint.app.NightMode
 import moe.shiomi.hometint.app.SchemeStyle
+import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
-import moe.shiomi.hometint.app.data.Backup
 import moe.shiomi.hometint.app.data.AutoBackup
+import moe.shiomi.hometint.app.data.Backup
 import moe.shiomi.hometint.app.data.Config
+import moe.shiomi.hometint.app.data.Exports
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HwtThemes
-import moe.shiomi.hometint.app.data.said
+import moe.shiomi.hometint.app.data.PackShape
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.WorkJob
+import moe.shiomi.hometint.app.data.said
+import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.format.Safe
 
 class SettingsActivity : ComposeActivity() {
@@ -165,11 +166,12 @@ private const val TROUBLE_PAGE = "trouble"
  * and how much came back; [done] says it. Nothing of the page is kept: it may be made anew meanwhile.
  */
 private fun replaceAll(
+    app: Context,
     held: String,
     done: (android.content.res.Resources, Int) -> String,
     undoAlso: () -> Unit = {},
     block: (report: (UiTasks.Progress) -> Unit) -> Pair<Store.Snapshot, Int>,
-): Boolean = UiTasks.start(SETTINGS_JOB, { report -> Store.io.submit(java.util.concurrent.Callable { block(report) }).get() }) { r ->
+): Boolean = UiTasks.start(SETTINGS_JOB, { report -> WorkJob.during(app) { Store.io.submit(java.util.concurrent.Callable { block(report) }).get() } }) { r ->
     Failures.clear(BACKUP_PAGE, SETTINGS_JOB)
     r.onSuccess { (before, count) ->
         UiTasks.say(held, UiTasks.Message({ done(it, count) }, action = R.string.undo, act = {
@@ -197,13 +199,13 @@ private fun replaceAll(
 /** Restores backup [uri] ([moved]: the other edition's settings moving over); false while a restore or reset runs. */
 private fun startRestore(app: Context, held: String, uri: Uri, moved: Boolean): Boolean {
     // (The theme and such come back with it; Undo puts them back as well.)
-    val uiBefore = UiPrefs.toJson()
+    val uiBefore = UiPrefs.choices()
     return replaceAll(
-        held,
+        app, held,
         // (How much came back, custom apps and libraries, so a restore that brought nothing shows it.)
         done = { res, count -> if (count > 0) res.getQuantityString(R.plurals.restored_count, count, count) else res.getString(R.string.restored) },
         undoAlso = {
-            UiPrefs.fromJson(app, uiBefore)
+            UiPrefs.putBack(app, uiBefore)
             if (moved) UiPrefs.setMovedFrom(app, null)
         },
     ) { report ->
@@ -466,7 +468,6 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
     val c = remember(tick) { Store.config }
     val resumed = LocalResumeCount.current
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     // A restore under way: how far its images are (-1: before they start); null when none runs. Its message and Undo
     // are held outside the page, as the job is (UiTasks).
     val held = heldKey("settings")
@@ -485,8 +486,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
     val exportDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         Failures.clear(BACKUP_PAGE, "export")
-        UiTasks.scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { app.contentResolver.openOutputStream(uri)?.use { Backup.export(it) } ?: error("no stream") } }
+        Exports.start(app, BACKUP_EXPORT, { c, progress -> Exports.document(c, uri, Backup.size()) { Backup.export(it, progress) } }) { r ->
             r.onSuccess { UiTasks.say(held, UiTasks.Message({ it.getString(R.string.backed_up) }, long = false)) }
                 .onFailure { e -> Failures.show(Failures.Failure(BACKUP_PAGE, "export", { it.getString(R.string.backup_failed) }, e.said())) }
         }
@@ -500,8 +500,21 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
         if (handed != null && restored != handed.at && !busy && startRestore(app, held, handed.uri, handed.moved)) restored = handed.at
     }
     val otherInstalled = remember(resumed) { runCatching { ctx.packageManager.getPackageInfo(Edition.OTHER, 0) }.isSuccess }
-    var moving by remember { mutableStateOf(false) }
+    OpensOtherEdition()
     Page(title = stringResource(SettingsSection.BACKUP.title), onBack = nav.back, snackbar = snackbar, failures = BACKUP_PAGE) {
+        // A backup being saved: how far it is, as for a restore.
+        val saving = Exports.running().filter { it.second == BACKUP_EXPORT }
+        group(null, saving.size, key = { saving[it].first }, id = "saving") { i, shapes ->
+            val label = stringResource(R.string.backing_up)
+            SegmentedListItem(
+                verticalAlignment = listItemAlignment(),
+                shapes = shapes,
+                colors = segmentedColors(),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                leadingContent = { ListIcon(R.drawable.ic_backup) },
+                supportingContent = { FractionProgress(saving[i].third, label) },
+            ) { Text(label) }
+        }
         // A restore takes a while with many libraries (every image is decoded again): its progress first.
         restoring?.let { p ->
             group(null, 1, id = "restoring") { _, shapes ->
@@ -512,10 +525,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                     colors = segmentedColors(),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     leadingContent = { ListIcon(R.drawable.ic_settings_backup_restore) },
-                    supportingContent = {
-                        val bar = Modifier.fillMaxWidth().padding(top = Spacing.Space200).semantics { contentDescription = label }
-                        if (p < 0f) LinearWavyProgressIndicator(bar) else LinearWavyProgressIndicator(progress = { p }, modifier = bar)
-                    },
+                    supportingContent = { FractionProgress(p, label) },
                 ) { Text(label) }
             }
         }
@@ -526,7 +536,8 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
             add("auto")
             add("import")
             if (otherInstalled) add("move")
-            if (c != Config()) add("reset")
+            // (Also while the settings can't be read, when what shows is the defaults: the start page says to reset them.)
+            if (c != Config() || Store.configUnreadable) add("reset")
         }
         group(null, backupRows.size, key = { backupRows[it] }, id = "backup") { i, shapes ->
             when (backupRows[i]) {
@@ -555,12 +566,9 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                 "move" -> SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
                     onClick = {
-                        if (!moving) scope.launch {
-                            moving = true
+                        if (!MoveOver.running) {
                             Failures.clear(BACKUP_PAGE, "move")
-                            val r = withContext(Dispatchers.IO) { runCatching { MoveSettings.intent(ctx) } }.mapCatching { ctx.startActivity(it) }
-                            moving = false
-                            r.onFailure { e -> Failures.show(Failures.Failure(BACKUP_PAGE, "move", { it.getString(R.string.backup_failed) }, e.said())) }
+                            MoveOver.start(app) { e -> Failures.show(Failures.Failure(BACKUP_PAGE, "move", { it.getString(R.string.backup_failed) }, e.said())) }
                         }
                     },
                     shapes = shapes,
@@ -568,10 +576,10 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                     leadingContent = { ListIcon(R.drawable.ic_backup) },
                     supportingContent = { Text(stringResource(R.string.move_summary)) },
                     // (Writing the backup takes a few seconds with many libraries.)
-                    trailingContent = if (moving) ({ LoadingIndicator(Modifier.size(Spacing.Space600)) }) else null,
+                    trailingContent = if (MoveOver.running) ({ LoadingIndicator(Modifier.size(Spacing.Space600)) }) else null,
                 ) { Text(stringResource(if (Edition.MODULE) R.string.move_to_noroot else R.string.move_to_lsposed)) }
                 else -> NavItem(R.drawable.ic_reset_settings, stringResource(R.string.reset_all), null, shapes, enabled = job == null) {
-                    replaceAll(held, done = { res, _ -> res.getString(R.string.reset_done) }) { Store.reset() to 0 }
+                    replaceAll(app, held, done = { res, _ -> res.getString(R.string.reset_done) }) { Store.reset() to 0 }
                 }
             }
         }
@@ -594,7 +602,7 @@ private fun TroubleScreen(nav: Nav) {
         if (uri == null) return@rememberLauncherForActivityResult
         Failures.clear(TROUBLE_PAGE, "log")
         UiTasks.scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { app.contentResolver.openOutputStream(uri)?.use { LogExport.write(app, it) } ?: error("no stream") } }
+            val r = withContext(Dispatchers.IO) { runCatching { app.contentResolver.openOutputStream(uri, "wt")?.use { LogExport.write(app, it) } ?: error("no stream") } }
             r.onSuccess { UiTasks.say(held, UiTasks.Message({ it.getString(R.string.log_exported) }, long = false)) }
                 .onFailure { e -> Failures.show(Failures.Failure(TROUBLE_PAGE, "log", { it.getString(R.string.export_failed) }, e.said())) }
         }
@@ -612,8 +620,11 @@ private fun TroubleScreen(nav: Nav) {
         group(null, rows.size, key = { rows[it] }) { i, shapes ->
             when (rows[i]) {
                 "refresh" -> NavItem(R.drawable.ic_refresh, stringResource(R.string.refresh_icons), null, shapes) {
-                    Store.refreshLauncher()
-                    UiTasks.say(held, UiTasks.Message({ it.getString(R.string.refreshed) }, long = false))
+                    Failures.clear(TROUBLE_PAGE, "refresh")
+                    Store.refreshLauncher { problem ->
+                        if (problem == null) UiTasks.say(held, UiTasks.Message({ it.getString(R.string.refreshed) }, long = false))
+                        else Failures.show(Failures.Failure(TROUBLE_PAGE, "refresh", { it.getString(R.string.publish_failed) }, problem))
+                    }
                 }
                 "debug" -> SettingItem(R.drawable.ic_bug_report, stringResource(R.string.debug_log), stringResource(R.string.debug_log_summary), c.debug, shapes) { on ->
                     Store.update { it.copy(debug = on) }
@@ -653,9 +664,11 @@ private fun UpdatesScreen(nav: Nav) {
                         )
                         else -> null
                     }
-                    // (A newer version found: its page, with Update.)
+                    // (A newer version found: its page, with Update. Asked again all the same, as this is the only way
+                    // to an even newer one, or to one of the other channel, while the automatic check is off.)
                     NavItem(R.drawable.ic_refresh, stringResource(R.string.app_update_check), summary, shapes, enabled = !checking) {
-                        if (found != null) UpdateActivity.open(ctx) else AppUpdates.checkNow(ctx)
+                        if (AppUpdates.progress == null) AppUpdates.checkNow(ctx)
+                        if (found != null) UpdateActivity.open(ctx)
                     }
                 }
                 1 -> SettingItem(R.drawable.ic_sync, stringResource(R.string.app_update_auto), stringResource(R.string.app_update_auto_summary),

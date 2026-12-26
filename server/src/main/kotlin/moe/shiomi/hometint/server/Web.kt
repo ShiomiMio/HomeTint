@@ -505,7 +505,7 @@ $dialogs${script()}"""
     private fun actions(lang: Lang, i: Item, v: Viewer?): String {
         val l = i.lib
         val back = "/library/${l.id}"
-        val download = """<a class="button download" href="${esc(base)}files/${esc(l.sha256)}.zip" download="${esc(fileName(l))}">${WebIcons.svg(WebIcons.DOWNLOAD)}${lang.t("download")}</a>"""
+        val download = """<a class="button download" href="${esc(base)}files/${esc(l.sha256)}.zip">${WebIcons.svg(WebIcons.DOWNLOAD)}${lang.t("download")}</a>"""
         // (Liking and keeping are for signed-in users: offered to visitors as signing in; banned: reading and downloading only.)
         if (v == null) return download +
             """<a class="button tonal" href="${esc(base)}sign-in?next=${esc(back)}">${WebIcons.svg(WebIcons.FAVORITE)}${lang.t("community_like")}</a>""" +
@@ -929,6 +929,8 @@ ${back(lang, "/")}
     private fun decisionTitle(lang: Lang, d: Decision) = when (d.kind) {
         "account" -> lang.t("mod_account_banned")
         "name" -> lang.t("mod_name_removed").replace("%s", bdi(d.name))
+        "review" -> lang.t("mod_review_removed").replace("%s", bdi(d.name))
+        "reply" -> lang.t("mod_reply_removed").replace("%s", bdi(d.name))
         else -> lang.t("mod_library_banned").replace("%s", bdi(d.name))
     }
 
@@ -1076,7 +1078,9 @@ ${adminNav(lang, "")}
                 val rs = n.reports
                 sb.append("""<section class="notice plain"><h3 class="notice-title">${person(uid, n.login)}</h3><p dir="auto">${lines(n.text)}</p>""")
                 sb.append("<ul class=\"reports\">" + rs.joinToString("") { r ->
-                    "<li>${lang.t("reason_" + r.reason)}${if (r.note.isNotEmpty()) " · " + lines(r.note) else ""}</li>" } + "</ul>")
+                    // (Reported before they wrote what is above: the text it was about.)
+                    "<li>${lang.t("reason_" + r.reason)}${if (r.note.isNotEmpty()) " · " + lines(r.note) else ""}" +
+                        n.before(r)?.let { """<br><q dir="auto">${lines(it)}</q>""" }.orEmpty() + "</li>" } + "</ul>")
                 sb.append(post("admin-name-remove/$uid", choose(nameRules) + field("note", lang.t("srv_admin_note")),
                     """<button class="button" type="submit">${lang.t("srv_admin_remove_name")}</button>"""))
                 sb.append(post("admin-name-show/$uid", "", """<button class="button text" type="submit">${lang.t("srv_admin_restore")}</button>"""))
