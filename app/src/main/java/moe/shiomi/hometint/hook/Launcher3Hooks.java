@@ -726,27 +726,7 @@ final class Launcher3Hooks {
                 android.content.res.Resources res = ctx.getResources();
                 return new AdaptiveIconDrawable(new BitmapDrawable(res, layers[1]), new BitmapDrawable(res, layers[0]), mono);
             }
-            // Fill setting: a picture on a plate of its own is placed as a cut one, its plate taking the launcher's shape;
-            // any other is scaled by its outline, its farthest point at 72 % of the shape's circle, on a white plate.
-            boolean plate = color.shaped || IconRender.isPlate(colorBitmap);
-            if (!plate) {
-                float far = IconRender.farRadius(colorBitmap);
-                if (far > 0) {
-                    // (In the 108 dp layer: the circle's radius is 36 dp, the picture's side W * 36 * 0.72 / far dp.)
-                    float side = colorBitmap.getWidth() * 36f * 0.72f / far;
-                    float fit = (108f - side) / 2f / 108f;
-                    BitmapDrawable whole = new BitmapDrawable(ctx.getResources(), colorBitmap);
-                    return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(whole, fit), mono);
-                }
-            }
-            Rect c = plate ? ColorLayer.contentOf(colorBitmap) : null;
-            Bitmap art = c == null ? colorBitmap : IconRender.whole(colorBitmap, c);
-            BitmapDrawable fg = new BitmapDrawable(ctx.getResources(), art);
-            // Cut to the shape: the painted part fills the 72 dp viewport, over the colours along its edge
-            // (IconRender.cutToShape). (Nothing painted: the picture in the circle the shapes share, on white.)
-            float inset = c != null ? BLEED : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
-            int back = c != null ? IconRender.edgeColor(colorBitmap, c) : Color.WHITE;
-            return new AdaptiveIconDrawable(new ColorDrawable(back), new InsetDrawable(fg, inset), mono);
+            return FilledIcon.of(ctx, colorBitmap, color.shaped, mono);
         }
         // (A live clock hands out monochrome layers of its own: made again with this glyph, turning where it is its own.)
         Drawable clock = LibraryLive.withGlyph(d, ai.packageName, r.source == Resolver.Source.NATIVE, r.scale, mono);

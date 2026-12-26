@@ -862,6 +862,21 @@ object Store {
         if (Xposed.service == null) pendingRefresh = true else publish(force = true)
     }
 
+    /**
+     * Whether One UI Home or vivo's launcher is told to show its own icons (Keys.OWN_ICONS): not a setting, so no backup or
+     * other edition takes it along.
+     */
+    val ownIcons: Boolean get() = state().getBoolean("own_icons", false)
+
+    /**
+     * One UI Home and vivo's launcher keep HomeTint's icons after it is switched off or removed. [on]: their own come back
+     * while HomeTint is still there (LauncherBridge.State.ownIcons says when they have); off: HomeTint's again.
+     */
+    fun setOwnIcons(on: Boolean) = io.execute {
+        state().edit(commit = true) { putBoolean("own_icons", on) }
+        if (Edition.MODULE) publish(force = false)
+    }
+
     /** Turns HomeTint back on after it paused itself; [done] (main thread) gets null, or why the framework refused. */
     fun rearmGuard(done: (String?) -> Unit) = io.execute {
         val problem = rearmNow()
@@ -917,7 +932,7 @@ object Store {
             val libraryText = library.entries.joinToString("\n") { "${it.key}=${it.value}" }
             val chain = c.chainText()
             val digest = listOf(rulesText, libraryText, chain, c.scale, c.genMode.id, c.debug, c.scope.id, colorsText, files.sorted(), c.launcherPack,
-                live.text, c.fillShape, c.launcherMenu, c.monetPictures).toString()
+                live.text, c.fillShape, c.launcherMenu, c.monetPictures, ownIcons).toString()
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val stamp = System.currentTimeMillis()
@@ -934,6 +949,7 @@ object Store {
                 Keys.FILL_SHAPE to c.fillShape,
                 Keys.LAUNCHER_MENU to c.launcherMenu,
                 Keys.MONET to c.monetPictures,
+                Keys.OWN_ICONS to ownIcons,
                 Keys.DEBUG to c.debug,
                 // A forced republish draws every icon again (part of each app's icon-cache state); an edit keeps it.
                 Keys.REBUILD to if (force) stamp else st.getLong("rebuild", 0),

@@ -587,6 +587,7 @@ final class LiveConfig {
             if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
             else app.registerReceiver(r, f);
             Screens.onBack(app, LiveConfig::checkKeywords);
+            NewApps.watch(app);
         } catch (Throwable t) {
             ModuleMain.log("date changes not watched: " + t);
         }

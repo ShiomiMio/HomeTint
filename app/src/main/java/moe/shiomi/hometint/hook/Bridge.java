@@ -201,6 +201,7 @@ final class Bridge {
         b.putBoolean(Keys.B_INSTALLED, m != null && m.isInstalled());
         b.putBoolean(Keys.B_GUARD_DISABLED, m != null && m.isGuardDisabled());
         b.putBoolean(Keys.B_MENU, LauncherMenu.available());
+        b.putBoolean(Keys.B_OWN_ICONS, PackLaunchers.ownIconsBack());
         if (m != null && m.installError() != null) b.putString(Keys.B_ERROR, m.installError());
         Context ctx = StatusReport.application();
         if (ctx != null) {
@@ -219,6 +220,7 @@ final class Bridge {
                 int size = arg == null ? 192 : Math.max(48, Math.min(512, Integer.parseInt(arg)));
                 // (Pixel Launcher and AOSP Launcher3 have an icon shape setting of their own.)
                 Bitmap plate = Launcher3Hooks.active() ? Launcher3Hooks.shape(ctx, size) : null;
+                if (plate == null) plate = PackLaunchers.plate(size);
                 if (plate == null) plate = MonoLayer.plate(size);
                 if (plate != null) b.putByteArray(Keys.B_PLATE, whitePng(plate));
                 if (glyphScaleSize != size) {

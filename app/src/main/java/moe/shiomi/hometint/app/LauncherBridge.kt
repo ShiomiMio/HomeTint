@@ -40,6 +40,8 @@ object LauncherBridge {
         val launcherVersion: String?,
         /** Launcher3: whether the launcher themes icons (null: not told). */
         val themed: Boolean?,
+        /** One UI, vivo: whether the launcher's own icons are back (Store.setOwnIcons). */
+        val ownIcons: Boolean,
     )
 
     /**
@@ -125,6 +127,7 @@ object LauncherBridge {
             error = b.getString(Keys.B_ERROR),
             launcherVersion = b.getString(Keys.B_LAUNCHER_VERSION),
             themed = if (b.containsKey(Keys.B_THEMED)) b.getBoolean(Keys.B_THEMED) else null,
+            ownIcons = b.getBoolean(Keys.B_OWN_ICONS),
         )
     }
 
