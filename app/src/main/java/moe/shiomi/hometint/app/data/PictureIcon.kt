@@ -151,16 +151,15 @@ object PictureIcon {
             val px = IntArray(w * h)
             crop.getPixels(px, 0, w, 0, 0, w, h)
             tones(px)
-            val picture = createBitmap(w, h)
-            picture.setPixels(px, 0, w, 0, 0, w, h)
             val size = MonoGenerator.CANVAS
+            val picture = MonoGenerator.halved(createBitmap(w, h).also { it.setPixels(px, 0, w, 0, 0, w, h) }, size * 2 / 3)
             val out = createBitmap(size, size)
             // The square is what the icon's mask shows: the 72 dp viewport, the middle two thirds of the 108 dp layer.
             // Its edges carry on into the outer 18 dp, which Android keeps for masking, parallax and pulsing effects
             // (developer.android.com, "Adaptive icons"), so no launcher's effect uncovers an edge.
             val inset = size / 6f
             val m = Matrix()
-            m.setScale((size - 2 * inset) / w, (size - 2 * inset) / h)
+            m.setScale((size - 2 * inset) / picture.width, (size - 2 * inset) / picture.height)
             m.postTranslate(inset, inset)
             val paint = Paint(Paint.FILTER_BITMAP_FLAG)
             paint.shader = BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }
@@ -170,11 +169,11 @@ object PictureIcon {
         // A monochrome picture's own alpha is its glyph (an opaque one is generated as any picture is). Centred, it is
         // sized as generated glyphs are, not taken as laid out on the 108 dp layer: the square is the subject's, not
         // a layer's, so its edges would fall outside the part the icon's mask shows.
-        val glyph = when {
-            kind != Kind.MONO -> MonoGenerator.fromBitmap(crop, mode)
-            MonoGenerator.hasTransparency(crop) -> MonoGenerator.fromBitmap(crop, GenMode.SILHOUETTE)
-            else -> MonoGenerator.fromImportedMono(crop)
-        } ?: return null
+        val glyph = MonoGenerator.fromPicture(crop, when {
+            kind != Kind.MONO -> mode
+            MonoGenerator.hasTransparency(crop) -> GenMode.SILHOUETTE
+            else -> GenMode.AUTO
+        }) ?: return null
         return if (place == Place.FRAMED) framed(glyph, crop) ?: glyph else glyph
     }
 

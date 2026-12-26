@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.DeadObjectException
 import androidx.annotation.WorkerThread
+import moe.shiomi.hometint.R
 import moe.shiomi.hometint.core.Keys
 
 /**
@@ -65,8 +66,13 @@ object LauncherBridge {
     var menu: Boolean? = null
         private set
 
+    /**
+     * The module's state, with the launcher's plate for the previews ([LauncherShape]). (The plate always at the size lists
+     * draw icons at: one of another size counts as changed, and every preview was drawn again.)
+     */
     @WorkerThread
-    fun query(ctx: Context, plateSize: Int = 192): State? {
+    fun query(ctx: Context): State? {
+        val plateSize = ctx.resources.getDimensionPixelSize(R.dimen.list_icon)
         val b = call(ctx, Keys.BRIDGE_STATUS, plateSize.toString()) ?: return null
         if (!b.containsKey(Keys.B_VERSION)) return null
         menu = b.getBoolean(Keys.B_MENU)

@@ -29,8 +29,7 @@ object VectorRender {
         canvas.scale(k, k)
         var drawn = 0
         for (s in art.shapes) {
-            // (A path the parser can't read is left out, as browsers leave out what they can't draw.)
-            val path = runCatching { PathParser.createPathFromPathData(s.path) }.getOrNull() ?: continue
+            val path = pathOf(s.path) ?: continue
             path.fillType = if (s.evenOdd) Path.FillType.EVEN_ODD else Path.FillType.WINDING
             canvas.withSave {
                 for (clip in s.clips) clipOf(clip)?.let { clipPath(it) }
@@ -65,16 +64,21 @@ object VectorRender {
 
     private fun matrix(a: VectorArt.Affine) = Matrix().apply { setValues(floatArrayOf(a.a, a.c, a.e, a.b, a.d, a.f, 0f, 0f, 1f)) }
 
-    /** A clip's parts joined (each in the canvas's starting coordinates). */
+    /** Path data [d], or null when the parser can't read it: left out then, as browsers leave out what they can't draw. */
+    private fun pathOf(d: String): Path? = runCatching { PathParser.createPathFromPathData(VectorArt.arcFlags(d)) }.getOrNull()
+
+    /** A clip's parts joined (each in the canvas's starting coordinates); null when none of them can be read (it would clip everything). */
     private fun clipOf(parts: List<VectorArt.ClipPart>): Path? {
         val out = Path()
+        var read = 0
         for (part in parts) {
-            val p = runCatching { PathParser.createPathFromPathData(part.path) }.getOrNull() ?: continue
+            val p = pathOf(part.path) ?: continue
+            read++
             p.fillType = if (part.evenOdd) Path.FillType.EVEN_ODD else Path.FillType.WINDING
             p.transform(matrix(part.transform))
             out.op(p, Path.Op.UNION)
         }
-        return out
+        return out.takeIf { read > 0 || parts.isEmpty() }
     }
 
     private fun paint(p: VectorArt.Paint, bounds: RectF): Paint {

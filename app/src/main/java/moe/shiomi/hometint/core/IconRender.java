@@ -178,7 +178,7 @@ public final class IconRender {
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setColorFilter(new BlendModeColorFilter(edgeColor(src, content), BlendMode.SRC_IN));
-        c.drawBitmap(shape, 0, 0, p);
+        drawAt(c, shape, 0, 0, p);
         android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
@@ -192,11 +192,11 @@ public final class IconRender {
         Bitmap own = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
         Bitmap out = Bitmap.createBitmap(r.width(), r.height(), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        c.drawBitmap(own, -r.left, -r.top, null);
+        drawAt(c, own, -r.left, -r.top, null);
         Bitmap behind = behind(out, edgeColor(own, r));
-        c.drawBitmap(behind, 0, 0, null);
+        drawAt(c, behind, 0, 0, null);
         behind.recycle();
-        c.drawBitmap(own, -r.left, -r.top, null);
+        drawAt(c, own, -r.left, -r.top, null);
         return out;
     }
 
@@ -241,7 +241,7 @@ public final class IconRender {
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setColorFilter(new BlendModeColorFilter(0xFFFFFFFF, BlendMode.SRC_IN));
-        c.drawBitmap(shape, 0, 0, p);
+        drawAt(c, shape, 0, 0, p);
         float far = farRadius(src);
         float side = far > 0 ? src.getWidth() * area.width() / 2f * 0.72f / far : area.width();
         float cx = area.exactCenterX(), cy = area.exactCenterY();
@@ -378,8 +378,16 @@ public final class IconRender {
     public static Bitmap toAlpha8(@Nullable Bitmap argb) {
         if (argb == null) return null;
         Bitmap alpha = Bitmap.createBitmap(argb.getWidth(), argb.getHeight(), Bitmap.Config.ALPHA_8);
-        new Canvas(alpha).drawBitmap(argb, 0, 0, null);
+        drawAt(new Canvas(alpha), argb, 0, 0, null);
         return alpha;
+    }
+
+    /**
+     * [b] with its top left corner at ([x], [y]), pixel for pixel. (Drawn at a point alone, a canvas scales a bitmap made
+     * before the display size was changed, which keeps the density of then: a plate of a kept size came out shifted.)
+     */
+    public static void drawAt(@NonNull Canvas c, @NonNull Bitmap b, int x, int y, @Nullable android.graphics.Paint p) {
+        c.drawBitmap(b, null, new android.graphics.Rect(x, y, x + b.getWidth(), y + b.getHeight()), p);
     }
 
     public static boolean persistable(@NonNull Bitmap mono) {

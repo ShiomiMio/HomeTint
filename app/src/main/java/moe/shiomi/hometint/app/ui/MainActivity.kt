@@ -62,6 +62,7 @@ import moe.shiomi.hometint.app.AppUpdates
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
+import moe.shiomi.hometint.app.LauncherControl
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.LogExport
 import moe.shiomi.hometint.app.MoveSettings
@@ -178,9 +179,12 @@ private sealed interface Guide {
             // (In either edition, however the pack was first applied: the home app shows its update only once it is
             // chosen again.)
             UiPrefs.repick(ctx)?.let { pkg ->
+                // (Whether the module draws the update by itself shows once LSPosed has connected.)
+                if (Edition.MODULE && Xposed.waiting()) return null
                 val record = moe.shiomi.hometint.app.data.IconPackExport.records(ctx).firstOrNull { it.pkg == pkg }
                 if (launcher != null && launcher.pkg == home && record != null &&
-                    moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, pkg) != null) return Repick(launcher, record.name)
+                    moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, pkg) != null &&
+                    !moe.shiomi.hometint.app.Launchers.redrawsPacks(ctx, launcher.pkg)) return Repick(launcher, record.name)
                 UiPrefs.setRepick(ctx, null)
             }
             if (Edition.MODULE) return null
@@ -198,7 +202,10 @@ private sealed interface Guide {
 }
 
 /** [more]: a second, lesser action beside [action] (a text button). */
-private class Status(val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null)
+private class Status(val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null) {
+    /** The module is in the launcher: whatever else it says, not that LSPosed or the launcher's tick in it is missing. */
+    val loaded get() = tone != Tone.CHECKING && tone != Tone.HIDDEN && action != StatusAction.SCOPE && more != StatusAction.NOT_AGAIN
+}
 
 /**
  * How HomeTint is doing and what needs doing, then this phone's icons and how they look; beside a page (large screens),
@@ -329,7 +336,7 @@ internal fun HomeScreen(nav: Nav) {
         }
     }
     var guideTick by remember { mutableIntStateOf(0) }
-    val guide by produceState<Guide?>(null, resumed, packTick, guideTick) {
+    val guide by produceState<Guide?>(null, resumed, packTick, guideTick, xTick) {
         value = withContext(Dispatchers.IO) { runCatching { Guide.of(ctx) }.getOrNull() }
     }
 
@@ -402,10 +409,10 @@ internal fun HomeScreen(nav: Nav) {
     Page(
         title = stringResource(R.string.app_name), onBack = null, large = true, snackbar = snackbar, failures = Failures.START,
         actions = {
-            // (Restarting the launcher: here while nothing asks for it, else on the card, with why. HyperOS' launcher
-            // isn't the module's.)
-            val asked = status?.let { StatusAction.RESTART == it.action || StatusAction.RESTART == it.more } == true
-            if (Edition.MODULE && !asked && (status?.tone == Tone.GOOD && !hyperOnly(ctx) || c.systemIcons)) RestartButton(Failures.START, held)
+            // (Restarting the launcher: here while nothing asks for it, else on the card, with why.)
+            val s = status
+            val asked = s != null && (s.action == StatusAction.RESTART || s.more == StatusAction.RESTART)
+            if (Edition.MODULE && LauncherControl.offered(s?.loaded == true, asked, hyperOnly(ctx), c.systemIcons)) RestartButton(Failures.START, held)
             TooltipIconButton(R.drawable.ic_settings, stringResource(R.string.settings), TooltipAnchorPosition.Below) { nav.open(Dest.Settings) }
         },
     ) {
@@ -749,7 +756,7 @@ private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
 
 private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
     // Live answer from the module inside the launcher (null if it isn't loaded there, or predates the bridge).
-    val live = LauncherBridge.query(ctx, ctx.resources.getDimensionPixelSize(R.dimen.list_icon))
+    val live = LauncherBridge.query(ctx)
     val target = s.target
     return when {
         !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE)

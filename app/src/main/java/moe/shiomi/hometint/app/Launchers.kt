@@ -5,7 +5,10 @@ package moe.shiomi.hometint.app
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.annotation.WorkerThread
+import io.github.libxposed.service.HookedTarget
 import moe.shiomi.hometint.app.data.HyperOsIcons
+import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Keys
 
 /**
@@ -42,7 +45,7 @@ object Launchers {
         return home?.takeIf { it in hooked } ?: hooked.firstOrNull(installed) ?: Keys.LAUNCHER
     }
 
-    private fun installed(ctx: Context, pkg: String): Boolean = try {
+    internal fun installed(ctx: Context, pkg: String): Boolean = try {
         ctx.packageManager.getApplicationInfo(pkg, 0)
         true
     } catch (_: Exception) {
@@ -125,6 +128,21 @@ object Launchers {
         val chosen = runCatching { chosenPack(ctx, home) ?: return false }.getOrNull()
         return (chosen == null || chosen == pack) && readsPacks(ctx, home)
     }
+
+    /**
+     * Whether the module in home app [home] draws an updated pack's icons again by itself, which the home app alone
+     * wouldn't ([keepsOldPack]).
+     */
+    @WorkerThread
+    fun redrawsPacks(ctx: Context, home: String): Boolean {
+        if (!Edition.MODULE || current(ctx) != home) return false
+        // (Loaded, this version of it, and not paused.)
+        val loaded = Xposed.status()?.target?.state == HookedTarget.State.UP_TO_DATE && LauncherBridge.query(ctx)?.installed != false
+        return redrawsPacks(home, loaded, Store.config.launcherPack.isNotEmpty())
+    }
+
+    /** ([loaded]: the module works there.) One UI: only the pack chosen in HomeTint ([chosen]), not a Theme Park theme made of one. */
+    internal fun redrawsPacks(home: String, loaded: Boolean, chosen: Boolean): Boolean = loaded && (home != SAMSUNG || chosen)
 
     /**
      * Whether [pack] is the icon pack ColorOS' theme editor has chosen. ColorOS doesn't forget the choice when the pack

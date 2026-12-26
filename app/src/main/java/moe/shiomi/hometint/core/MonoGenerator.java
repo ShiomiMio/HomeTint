@@ -42,7 +42,6 @@ public final class MonoGenerator {
         final float[] value = new float[SIZE * SIZE];
         final Paint filter = new Paint(Paint.FILTER_BITMAP_FLAG);
         final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-        final Rect whole = new Rect(0, 0, SIZE, SIZE);
     }
 
     private static final int POOL = 4;
@@ -85,7 +84,7 @@ public final class MonoGenerator {
             } finally {
                 s.canvas.restoreToCount(saved);
             }
-            Bitmap out = fromPixels(s, mode);
+            Bitmap out = fromPixels(s, mode, fitted(SIZE, SIZE));
             ok = true;
             return out;
         } finally {
@@ -93,7 +92,7 @@ public final class MonoGenerator {
         }
     }
 
-    /** Any bitmap of an icon (visible area, any size). */
+    /** Any bitmap of an icon (visible area, any size); one that isn't square is centred with its proportions kept. */
     @Nullable
     public static Bitmap fromBitmap(@Nullable Bitmap icon, @NonNull GenMode mode) {
         if (icon == null) return null;
@@ -101,8 +100,9 @@ public final class MonoGenerator {
         boolean ok = false;
         try {
             Bitmap src = icon.getConfig() == Bitmap.Config.HARDWARE ? icon.copy(Bitmap.Config.ARGB_8888, false) : icon;
-            s.canvas.drawBitmap(src, null, s.whole, s.filter);
-            Bitmap out = fromPixels(s, mode);
+            int[] at = fitted(src.getWidth(), src.getHeight());
+            s.canvas.drawBitmap(src, null, new Rect(at[0], at[1], at[2], at[3]), s.filter);
+            Bitmap out = fromPixels(s, mode, at);
             ok = true;
             return out;
         } finally {
@@ -110,7 +110,38 @@ public final class MonoGenerator {
         }
     }
 
-    private static Bitmap fromPixels(Scratch s, GenMode mode) {
+    /** A large picture someone picked, as {@link #fromBitmap} takes an icon: halved first, so its thin lines stay whole. */
+    @Nullable
+    public static Bitmap fromPicture(@Nullable Bitmap picture, @NonNull GenMode mode) {
+        return picture == null ? null : fromBitmap(halved(picture, SIZE), mode);
+    }
+
+    /** Where a picture [w] × [h] px goes in the analysis square: its longer side as wide as the square (left, top, right, bottom). */
+    @NonNull
+    static int[] fitted(int w, int h) {
+        int big = Math.max(w, h);
+        int dw = Math.max(1, Math.round((float) SIZE * w / big));
+        int dh = Math.max(1, Math.round((float) SIZE * h / big));
+        int left = (SIZE - dw) / 2;
+        int top = (SIZE - dh) / 2;
+        return new int[]{left, top, left + dw, top + dh};
+    }
+
+    /**
+     * [b] halved until its longer side is at most twice [side], for a draw at [side]: a draw that makes a picture much
+     * smaller at once skips most of its pixels, which breaks up thin lines.
+     */
+    @NonNull
+    public static Bitmap halved(@NonNull Bitmap b, int side) {
+        Bitmap out = b;
+        while (Math.max(out.getWidth(), out.getHeight()) > 2 * side) {
+            out = Bitmap.createScaledBitmap(out, (out.getWidth() + 1) / 2, (out.getHeight() + 1) / 2, true);
+        }
+        return out;
+    }
+
+    /** [at]: the part of the square the icon is drawn in ({@link #fitted}). */
+    private static Bitmap fromPixels(Scratch s, GenMode mode, int[] at) {
         int[] px = s.px;
         s.argb.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE);
         float[] value = s.value;
@@ -118,7 +149,7 @@ public final class MonoGenerator {
             case SILHOUETTE: silhouette(px, value); break;
             case LUMA: luma(px, value, false); break;
             case LUMA_INVERSE: luma(px, value, true); break;
-            default: auto(px, value); break;
+            default: auto(px, at, value); break;
         }
         // px isn't needed once value[] is known: it becomes the mask (fewer temporary arrays per icon, which matters
         // inside the launcher during a full rebuild).
@@ -156,8 +187,8 @@ public final class MonoGenerator {
         return glyph;
     }
 
-    private static void auto(int[] px, float[] out) {
-        int plate = plateColor(px);
+    static void auto(int[] px, int[] at, float[] out) {
+        int plate = plateColor(px, at);
         for (int i = 0; i < px.length; i++) {
             int c = px[i];
             int alpha = c >>> 24;
@@ -194,17 +225,18 @@ public final class MonoGenerator {
     }
 
     /**
-     * Median colour of the opaque band just inside the icon edge, i.e. the plate; 0 when the icon has no plate
-     * there (logo on a transparent background).
+     * Median colour of the opaque band just inside the edge of the icon (at [at]), i.e. the plate; 0 when the icon has
+     * no plate there (logo on a transparent background).
      */
-    private static int plateColor(int[] px) {
+    private static int plateColor(int[] px, int[] at) {
         int[] hr = new int[256], hg = new int[256], hb = new int[256];
         int n = 0;
-        int inner = SIZE * 12 / 100;
-        int outer = SIZE * 20 / 100;
-        for (int y = inner; y < SIZE - inner; y++) {
-            for (int x = inner; x < SIZE - inner; x++) {
-                boolean band = x < outer || y < outer || x >= SIZE - outer || y >= SIZE - outer;
+        int w = at[2] - at[0], h = at[3] - at[1];
+        int innerX = w * 12 / 100, innerY = h * 12 / 100;
+        int outerX = w * 20 / 100, outerY = h * 20 / 100;
+        for (int y = at[1] + innerY; y < at[3] - innerY; y++) {
+            for (int x = at[0] + innerX; x < at[2] - innerX; x++) {
+                boolean band = x < at[0] + outerX || y < at[1] + outerY || x >= at[2] - outerX || y >= at[3] - outerY;
                 if (!band) continue;
                 int c = px[y * SIZE + x];
                 if ((c >>> 24) < 230) continue;
@@ -214,8 +246,8 @@ public final class MonoGenerator {
                 n++;
             }
         }
-        int bandSize = (SIZE - 2 * inner) * (SIZE - 2 * inner) - (SIZE - 2 * outer) * (SIZE - 2 * outer);
-        if (n < bandSize / 2) return 0;
+        int bandSize = (w - 2 * innerX) * (h - 2 * innerY) - (w - 2 * outerX) * (h - 2 * outerY);
+        if (n == 0 || n < bandSize / 2) return 0;
         return 0xFF000000 | median(hr, n) << 16 | median(hg, n) << 8 | median(hb, n);
     }
 
