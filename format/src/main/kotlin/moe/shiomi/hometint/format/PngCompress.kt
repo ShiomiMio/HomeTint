@@ -79,23 +79,33 @@ object PngCompress {
      * colour type encode would choose, at zlib's best level. Writing such a picture again takes most of an export's time
      * and gives the same size (a library that was made with HomeTint's tools: every picture of it).
      */
-    fun isPacked(png: ByteArray, argb: IntArray): Boolean {
-        if (png.size < 26 || !png.copyOf(8).contentEquals(SIGNATURE)) return false
+    fun isPacked(png: ByteArray, argb: IntArray): Boolean =
+        plainLevel(png) == 3 && hasBestType(png[24].toInt(), png[25].toInt(), argb)
+
+    /**
+     * Whether PNG [png] is a whole file with nothing in it but its pixels, of 8 bits a channel at most (what [encode]
+     * writes): one that can be kept as it is where a picture of our own is wanted.
+     */
+    fun isPlain(png: ByteArray): Boolean = plainLevel(png) >= 0 && png[24] <= 8
+
+    /** How hard the writer of plain PNG [png] tried (zlib's 0 to 3); -1 when it has other chunks, or isn't whole. */
+    private fun plainLevel(png: ByteArray): Int {
+        if (png.size < 26 || !png.copyOf(8).contentEquals(SIGNATURE)) return -1
         var i = 8
         var level = -1
         while (i + 8 <= png.size) {
             val length = intAt(png, i)
-            if (length < 0 || length > png.size - i - 12) return false
+            if (length < 0 || length > png.size - i - 12) return -1
             when (String(png, i + 4, 4, Charsets.ISO_8859_1)) {
                 "IHDR", "PLTE", "tRNS" -> Unit
                 // (The two top bits of a zlib stream's second byte: how hard its writer tried, 3 the most.)
                 "IDAT" -> if (level < 0 && length >= 2) level = (png[i + 9].toInt() and 0xFF) ushr 6
-                "IEND" -> return level == 3 && i + 12 == png.size && hasBestType(png[24].toInt(), png[25].toInt(), argb)
-                else -> return false
+                "IEND" -> return if (i + 12 == png.size) level else -1
+                else -> return -1
             }
             i += 12 + length
         }
-        return false
+        return -1
     }
 
     /**

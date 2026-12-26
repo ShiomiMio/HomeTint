@@ -12,6 +12,7 @@
     <string name="rearm">重新啟用</string>
     <string name="status_incompatible">不支援此版本的桌面</string>
     <string name="status_incompatible_body">桌面 %1$s：%2$s</string>
+    <string name="status_unsupported">不支援此桌面</string>
     <string name="status_broken">HomeTint 無法在桌面中啟動</string>
     <string name="status_broken_body">這是 HomeTint 本身的問題，不是桌面的問題。請將記錄傳送給開發者。（%1$s）</string>
     <string name="status_no_scope">範圍中未剔選「系統桌面」</string>
@@ -851,6 +852,7 @@
     <string name="guide_library_summary">為應用程式提供設計好的 Monet 圖示和彩色圖示，取代自動產生的圖示</string>
     <string name="browse_community">瀏覽社群</string>
     <string name="rearm_failed">無法重新啟用</string>
+    <string name="publish_failed">無法將圖示傳送到桌面</string>
     <string name="undo_failed">無法復原</string>
     <string name="page_open_failed">無法開啟此頁面</string>
     <string name="background_failed">圖示包自動更新失敗</string>

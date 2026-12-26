@@ -25,6 +25,14 @@ class LaunchersTest {
     }
 
     @Test
+    fun aHomeAppTheModuleDoesntWorkInTakesIconPacks() {
+        (Keys.LAUNCHERS + Keys.PACK_LAUNCHERS).forEach { assertTrue(it, Launchers.hooksHome(it)) }
+        assertFalse(Launchers.hooksHome("com.teslacoilsw.launcher"))
+        // (The system asks which home app to use: no word on it yet.)
+        assertTrue(Launchers.hooksHome(null))
+    }
+
+    @Test
     fun theBridgeAnswersOnAProviderAppsMayCall() {
         assertEquals("com.android.launcher.settings", Keys.bridgeAuthority(Keys.LAUNCHER))
         assertEquals(Keys.PIXEL_LAUNCHER + ".grid_control", Keys.bridgeAuthority(Keys.PIXEL_LAUNCHER))

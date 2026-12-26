@@ -229,19 +229,20 @@ internal fun ActionsMenu(actions: List<Triple<Int, Int, () -> Unit>>, enabled: B
 /**
  * Rating a library: recommend it or not (a connected button group, nothing chosen at first), a few words if the user
  * wants (a counter, the limits the server gave), and whether it is posted anonymously (what that means said under the
- * switch). Only its buttons close it once something is typed.
+ * switch). Only its buttons close it once something is typed. [draft]: what was typed before and couldn't be sent (whether
+ * it recommends the library, its words, anonymous), in place of the review there is ([initial]).
  */
 @Composable
 private fun ReviewDialog(
-    name: String, initial: Community.Review?, maxLength: Int, maxLines: Int,
+    name: String, initial: Community.Review?, draft: Triple<Boolean, String, Boolean>?, maxLength: Int, maxLines: Int,
     onDismiss: () -> Unit, onPost: (up: Boolean, text: String, anonymous: Boolean) -> Unit,
 ) {
-    var up by rememberSaveable { mutableStateOf(initial?.up) }
-    var anonymous by rememberSaveable { mutableStateOf(initial?.anonymous == true) }
+    var up by rememberSaveable { mutableStateOf(draft?.first ?: initial?.up) }
+    var anonymous by rememberSaveable { mutableStateOf(draft?.third ?: (initial?.anonymous == true)) }
     val field = rememberTextFieldState()
     var filled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!filled) field.setTextAndPlaceCursorAtEnd(initial?.text.orEmpty())
+        if (!filled) field.setTextAndPlaceCursorAtEnd(draft?.second ?: initial?.text.orEmpty())
         filled = true
     }
     val raw = field.text.toString()
@@ -305,6 +306,10 @@ private class ReviewActions(
     var dialog by mutableStateOf<String?>(null)
     var target by mutableStateOf<Community.Review?>(null)
 
+    /** Answers that couldn't be sent, by review, and the last report that couldn't (its reason and details): not lost. */
+    private val answers = HashMap<String, String>()
+    private var report: Pair<String, String>? = null
+
     fun message(text: String) = scope.launch {
         snackbar.currentSnackbarData?.dismiss()
         snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -331,6 +336,7 @@ private class ReviewActions(
     }
 
     fun open(what: String, r: Community.Review) {
+        report = null
         target = r
         dialog = what
     }
@@ -357,18 +363,28 @@ private class ReviewActions(
         when (dialog) {
             "reply" -> TextInputDialog(
                 title = stringResource(R.string.review_reply_title, r.who ?: stringResource(R.string.review_anonymous)),
-                initial = r.reply?.text.orEmpty(),
+                initial = answers[r.id] ?: r.reply?.text.orEmpty(),
                 confirm = stringResource(R.string.review_reply_send),
                 invalid = stringResource(R.string.review_too_long, maxLength, maxLines),
                 multiline = true,
                 sticky = true,
                 check = { replyText(it, maxLength, maxLines) },
-                onDismiss = { dialog = null },
+                onDismiss = {
+                    dialog = null
+                    answers.remove(r.id)
+                },
                 onConfirm = { text ->
                     dialog = null
                     scope.launch {
                         withContext(Dispatchers.IO) { runCatching { Community.reply(ctx, source, r.id, text) } }
-                            .onSuccess { reload() }.onFailure(::failed)
+                            .onSuccess {
+                                answers.remove(r.id)
+                                reload()
+                            }.onFailure {
+                                answers[r.id] = text
+                                failed(it)
+                                if (mayStillWork(it) && dialog == null) open("reply", r)
+                            }
                     }
                 },
             )
@@ -377,12 +393,20 @@ private class ReviewActions(
                 ReportDialog(
                     title = stringResource(if (reply) R.string.review_report_reply_title else R.string.review_report_title),
                     reasons = REVIEW_REASONS,
+                    draft = report,
                     onDismiss = { dialog = null },
                     onReport = { reason, note ->
+                        val what = dialog ?: return@ReportDialog
                         dialog = null
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { Community.reportReview(ctx, source, r.id, reason, note, reply) } }
-                                .onSuccess { message(res.getString(R.string.community_reported)) }.onFailure(::failed)
+                                .onSuccess { message(res.getString(R.string.community_reported)) }.onFailure {
+                                    failed(it)
+                                    if (mayStillWork(it) && dialog == null) {
+                                        open(what, r)
+                                        report = reason to note
+                                    }
+                                }
                         }
                     },
                 )
@@ -433,30 +457,45 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
     var entry by remember { mutableStateOf<Community.Entry?>(null) }
     var page by remember { mutableStateOf<Community.Reviews?>(null) }
     var items by remember { mutableStateOf(emptyList<Community.Review>()) }
-    var failedLoad by remember { mutableStateOf(false) }
+    // The filter [items] were read with.
+    var shownFilter by remember { mutableStateOf(filter) }
+    var failedLoad by remember { mutableStateOf<Throwable?>(null) }
     var more by remember { mutableStateOf(false) }
     LaunchedEffect(reload, filter, resumed, login) {
-        failedLoad = false
+        failedLoad = null
         withContext(Dispatchers.IO) { runCatching { Community.library(ctx, source, id) } }.onSuccess { entry = it }
         withContext(Dispatchers.IO) { runCatching { Community.reviews(ctx, source, id, 0, filter) } }
             .onSuccess {
                 page = it
                 items = it.items
+                shownFilter = filter
             }
-            .onFailure { failedLoad = page == null }
+            .onFailure {
+                if (page == null) failedLoad = it
+                // (The list is still the earlier filter's: so is the chip.)
+                else if (filter != shownFilter) {
+                    filter = shownFilter
+                    actions.failed(it)
+                }
+            }
     }
     fun loadMore() {
         if (more) return
         more = true
+        val before = items
         scope.launch {
-            withContext(Dispatchers.IO) { runCatching { Community.reviews(ctx, source, id, items.size, filter) } }
-                .onSuccess { p -> items = (items + p.items).distinctBy { it.id } }.onFailure(actions::failed)
+            withContext(Dispatchers.IO) { runCatching { Community.reviews(ctx, source, id, before.size, shownFilter) } }
+                // (Read anew meanwhile, with another filter perhaps: these don't follow what is shown now.)
+                .onSuccess { p -> if (items === before) items = (before + p.items).distinctBy { it.id } }.onFailure(actions::failed)
             more = false
         }
     }
     // Installed here (from this catalog): the server may not know yet that the user has it (installed before it kept that).
-    val installed = remember(Store.tick.intValue) { Store.config.libraries.any { it.community == id } }
+    val installed = remember(Store.tick.intValue) { Store.config.libraries.any { it.community == id && Community.cameFrom(ctx, it) == source } }
     var composing by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf<Triple<Boolean, String, Boolean>?>(null) }
+    // Telling the server that the user has the library (it is downloaded again for that).
+    var registering by remember { mutableStateOf(false) }
     var composeAsked by rememberSaveable { mutableStateOf(composeFirst) }
     val title = entry?.title(locale) ?: name ?: stringResource(R.string.review_page)
 
@@ -467,13 +506,16 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
             composing = true
             return
         }
-        val e = entry ?: return
-        if (p.why == "not_downloaded" && installed) scope.launch {
-            withContext(Dispatchers.IO) { runCatching { Community.register(ctx, source, e) } }
+        if (p.why != "not_downloaded" || !installed || registering) return
+        registering = true
+        scope.launch {
+            // (The library itself first, when it couldn't be read before.)
+            withContext(Dispatchers.IO) { runCatching { Community.register(ctx, source, entry ?: Community.library(ctx, source, id)) } }
                 .onSuccess {
                     reload++
                     composing = true
                 }.onFailure(actions::failed)
+            registering = false
         }
     }
     LaunchedEffect(page) {
@@ -488,10 +530,16 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { Community.writeReview(ctx, source, id, up, text, anonymous) } }
                 .onSuccess {
+                    draft = null
                     RatingPrompt.done(ctx, id)
                     reload++
                     actions.message(res.getString(R.string.review_posted))
-                }.onFailure(actions::failed)
+                }.onFailure {
+                    // (Not sent, and it may still be: back to what was typed.)
+                    draft = Triple(up, text, anonymous)
+                    actions.failed(it)
+                    if (mayStillWork(it)) composing = true
+                }
         }
     }
 
@@ -516,7 +564,8 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
         val e = entry
         if (p == null) {
             item(contentType = "loading") {
-                if (failedLoad) EmptyState(stringResource(R.string.community_unavailable), R.drawable.ic_error, error = true) {
+                val why = failedLoad
+                if (why != null) EmptyState(communityError(res, why), R.drawable.ic_error, error = true) {
                     androidx.compose.material3.FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
                 } else {
                     val loading = stringResource(R.string.loading)
@@ -560,8 +609,15 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
                     if (!mine.removed) add(Triple(R.string.edit, R.drawable.ic_edit) { composing = true })
                     add(Triple(R.string.delete, R.drawable.ic_delete) { deleteMine(mine) })
                 })
-                p.canReview || (p.why == "not_downloaded" && installed) ->
-                    NavItem(R.drawable.ic_rate_review, stringResource(R.string.review_write), null, shapes) { compose() }
+                p.canReview || (p.why == "not_downloaded" && installed) -> SegmentedListItem(
+                    verticalAlignment = listItemAlignment(),
+                    onClick = { compose() },
+                    enabled = !registering,
+                    shapes = shapes,
+                    colors = segmentedColors(),
+                    leadingContent = { ListIcon(R.drawable.ic_rate_review) },
+                    trailingContent = { if (registering) LoadingIndicator(Modifier.size(Spacing.Space300)) },
+                ) { Text(stringResource(R.string.review_write)) }
                 p.why == "signed_out" -> NavItem(R.drawable.ic_account_circle, stringResource(R.string.review_sign_in), null, shapes) { CommunityFeature.signIn(ctx) }
                 else -> NavItem(R.drawable.ic_rate_review, stringResource(R.string.review_write), stringResource(R.string.err_not_downloaded), shapes,
                     enabled = false) {}
@@ -599,7 +655,10 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
     }
 
     val p = page
-    if (composing && p != null) ReviewDialog(title, p.mine, p.maxLength, p.maxLines, onDismiss = { composing = false }, onPost = ::post)
+    if (composing && p != null) ReviewDialog(title, p.mine, draft, p.maxLength, p.maxLines, onDismiss = {
+        composing = false
+        draft = null
+    }, onPost = ::post)
     actions.Dialogs(p?.maxLength ?: Community.REVIEW_MAX, p?.maxLines ?: Community.REVIEW_LINES)
 }
 
@@ -619,10 +678,10 @@ internal fun ReviewListScreen(nav: Nav, received: Boolean) {
     val actions = remember { ReviewActions(ctx, res, source, snackbar, scope) { reload++ } }
     var items by remember { mutableStateOf<List<Community.Review>?>(null) }
     var total by remember { mutableIntStateOf(0) }
-    var failedLoad by remember { mutableStateOf(false) }
+    var failedLoad by remember { mutableStateOf<Throwable?>(null) }
     var more by remember { mutableStateOf(false) }
     LaunchedEffect(reload) {
-        failedLoad = false
+        failedLoad = null
         withContext(Dispatchers.IO) {
             runCatching {
                 if (received) Community.receivedReviews(ctx, source).let { it.items to it.total }
@@ -633,7 +692,7 @@ internal fun ReviewListScreen(nav: Nav, received: Boolean) {
             total = n
             // Read: none of them is new any more (marked so on this page until it is read again).
             withContext(Dispatchers.IO) { bestEffort { if (received) Community.reviewsSeen(ctx, source) else Community.repliesSeen(ctx, source) } }
-        }.onFailure { if (items == null) failedLoad = true else actions.failed(it) }
+        }.onFailure { if (items == null) failedLoad = it else actions.failed(it) }
     }
     fun loadMore() {
         val list = items ?: return
@@ -649,7 +708,8 @@ internal fun ReviewListScreen(nav: Nav, received: Boolean) {
         val list = items
         when {
             list == null -> item(contentType = "loading") {
-                if (failedLoad) EmptyState(stringResource(R.string.community_unavailable), R.drawable.ic_error, error = true) {
+                val why = failedLoad
+                if (why != null) EmptyState(communityError(res, why), R.drawable.ic_error, error = true) {
                     androidx.compose.material3.FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
                 } else {
                     val loading = stringResource(R.string.loading)

@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import moe.shiomi.hometint.BuildConfig
+import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.LibraryMaker.Content
 import moe.shiomi.hometint.app.data.LibraryMaker.NewLibrary
 import moe.shiomi.hometint.app.data.LibraryMaker.PackOptions
@@ -41,6 +44,7 @@ import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.ImageHeader
 import moe.shiomi.hometint.format.LibraryInfo
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.PngCompress
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.SystemApps
 import moe.shiomi.hometint.format.bestEffort
@@ -96,19 +100,34 @@ object Libraries {
         var replacing by mutableStateOf<String?>(null)
             private set
 
+        /** The page that says how the running job went ([Finished.owner]). */
+        var owner by mutableStateOf<String?>(null)
+            private set
+
         /**
          * A job's outcome: [kind], the library it updated ([replace]) and the page that says how it went ([owner]:
-         * [OWNER_START] for an update started on the start page, else null: the libraries page, which says it for every
-         * other job; both can be on screen side by side).
+         * [OWNER_START] for an update started on the start page, [OWNER_PACKS] for a library installed to be made into an
+         * icon pack, else null: the libraries page, which says it for every other job; both can be on screen side by side).
          */
         class Finished(val result: Result<LibraryRef>, val kind: Kind, val owner: String?, val replace: String?)
 
         var finished by mutableStateOf<Finished?>(null)
         const val OWNER_START = "start"
+        const val OWNER_PACKS = "packs"
 
         /** What the last update changed, for its Undo. */
         @Volatile
         var undo: UpdateUndo? = null
+            set(value) {
+                field = value
+                undoAt = SystemClock.elapsedRealtime()
+            }
+
+        @Volatile
+        private var undoAt = 0L
+
+        /** [undo] while the files it brings back are surely still there (UiTasks.UNDO_MS): the outcome may be said hours later. */
+        fun freshUndo(): UpdateUndo? = undo?.takeIf { SystemClock.elapsedRealtime() - undoAt <= UiTasks.UNDO_MS }
 
         private val main = Handler(Looper.getMainLooper())
 
@@ -124,7 +143,7 @@ object Libraries {
             val app = ctx.applicationContext
             val id = Safe.communityId(community)
             val then: ((LibraryRef) -> Unit)? = if (asPack) ({ ref -> LibraryPacks.install(app, ref.id) }) else null
-            run(app, inspection.title(app.resources.configuration.locales[0]), if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
+            run(app, inspection.title(app.resources.configuration.locales[0]), if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, if (asPack) OWNER_PACKS else from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
         }
 
         /**
@@ -172,6 +191,15 @@ object Libraries {
             }
         }
 
+        /** The job for library [name] failed: said on [page] until it is closed, or tried again. */
+        private fun failed(page: String, name: String, e: Throwable) = Failures.show(Failures.Failure(page, "job:$name", {
+            it.getString(when (e) {
+                is NoIconsException -> R.string.import_no_icons
+                is TooLargeException -> R.string.import_too_large
+                else -> R.string.import_failed
+            })
+        }, e.said()))
+
         private fun nameOf(ctx: Context, id: String) =
             Store.config.libraries.firstOrNull { it.id == id }?.title(ctx.resources.configuration.locales[0]).orEmpty()
 
@@ -184,7 +212,11 @@ object Libraries {
             running = true
             kind = what
             replacing = replace
+            owner = from
             finished = null
+            // (Tried again: what is said of it now is how it goes this time.)
+            Failures.clear(Failures.LIBRARIES, "job:$name")
+            Failures.clear(Failures.MAKE, "job:$name")
             progress = Progress(0)
             Thread({
                 // (One library job at a time, also against an update installed in the background: LibraryUpdates.)
@@ -203,7 +235,9 @@ object Libraries {
                                 made.keep?.let { k -> bestEffort { k(ref.id) } }
                                 // (A theme that couldn't be kept: the one before stays.)
                                 if (made.keep != null && aside != null && Store.themeOriginal(ref.id) == null) Store.putThemeBack(ref.id, aside)
-                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras)
+                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras, u.after)
+                                // (An earlier update installed by itself: its Undo would now take this one back too.)
+                                LibraryUpdates.forget(app, ref.id)
                                 ref
                             }
                             else {
@@ -221,6 +255,8 @@ object Libraries {
                     running = false
                     replacing = null
                     finished = Finished(r, what, from, replace)
+                    // (Kept here rather than by the libraries page, which may be opened only after another job.)
+                    if (from != OWNER_START) r.exceptionOrNull()?.let { e -> failed(if (from == null) Failures.LIBRARIES else Failures.MAKE, name, e) }
                     r.getOrNull()?.let { ref -> then?.invoke(ref) }
                 }
             }, "HomeTintLibrary").start()
@@ -327,6 +363,8 @@ object Libraries {
         val theme: File? = null,
         /** What it kept of an icon pack before. */
         val extras: PackExtras? = null,
+        /** The entry as the update left it: what differs from it at the Undo, the user changed since ([restored]). */
+        val after: LibraryRef? = null,
     )
 
     /**
@@ -347,7 +385,7 @@ object Libraries {
             val old = c.libraries.firstOrNull { it.id == id } ?: return@update c
             val r = merged(old, made.entry(id, old), made.zip, made.edited)
             val m = remap(c, id, oldIcons, made.icons)
-            done = r to UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras)
+            done = r to UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras, after = r)
             m.copy(libraries = c.libraries.map { if (it.id == id) r else it })
         }
         // The icons changed even when the entry didn't: previews and the launcher read them again.
@@ -358,7 +396,10 @@ object Libraries {
     private fun <V> diff(before: Map<String, V>, after: Map<String, V>): Map<String, Pair<V?, V?>> =
         (before.keys + after.keys).filter { before[it] != after[it] }.associateWith { before[it] to after[it] }
 
-    /** Puts back what update [u] changed; per-app settings changed again since stay as they are now. */
+    /**
+     * Puts back what update [u] changed; per-app settings changed again since, and what the user chose for the library
+     * since, stay as they are now.
+     */
     @WorkerThread
     fun undo(u: UpdateUndo) {
         Store.keepFilesForUndo()
@@ -371,9 +412,24 @@ object Libraries {
             for ((k, v) in u.rules) if (rules[k] == v.second) { val before = v.first; if (before == null) rules.remove(k) else rules[k] = before }
             val colors = LinkedHashMap(c.colorRules)
             for ((k, v) in u.colorRules) if (colors[k] == v.second) { val before = v.first; if (before == null) colors.remove(k) else colors[k] = before }
-            c.copy(libraries = c.libraries.map { if (it.id == u.lib.id) u.lib else it }, rules = rules, colorRules = colors)
+            c.copy(libraries = c.libraries.map { if (it.id == u.lib.id) restored(it, u.lib, u.after) else it }, rules = rules, colorRules = colors)
         }
         Store.touched()
+    }
+
+    /**
+     * The entry [before] an update, back in place of the one [now]: what belongs to the user (its switch, shape, name,
+     * updating by itself, versions ignored) as they changed it since the update left it as [after] (null: recorded by an
+     * earlier HomeTint, unknown).
+     */
+    internal fun restored(now: LibraryRef, before: LibraryRef, after: LibraryRef?): LibraryRef {
+        if (after == null) return before
+        fun <V> pick(of: (LibraryRef) -> V): V = if (of(now) == of(after)) of(before) else of(now)
+        val kept = before.copy(enabled = pick { it.enabled }, saved = pick { it.saved }, shape = pick { it.shape },
+            autoUpdate = pick { it.autoUpdate }, ignored = pick { it.ignored }, skip = pick { it.skip })
+        if (now.name == after.name && now.renamed == after.renamed) return kept
+        return kept.copy(name = now.name, renamed = now.renamed,
+            translations = before.translations.mapValues { (_, t) -> t.copy(name = null) }.filterValues { it.description != null })
     }
 
     /**
@@ -394,6 +450,7 @@ object Libraries {
             translations = if (keepName) new.translations.mapValues { (_, t) -> t.copy(name = null) }.filterValues { it.description != null }
             else new.translations,
             community = new.community ?: old.community,
+            communitySource = if (new.community != null) new.communitySource else old.communitySource,
             libId = new.libId ?: old.libId,
             source = if (zip) null else new.source ?: old.source,
             autoUpdate = old.autoUpdate,
@@ -435,17 +492,19 @@ object Libraries {
     /**
      * The installed library [meta] (a zip being imported) is a version of: the same id, else the one from the same
      * community entry; null when none. [sure] is false for a guess (same name and author, no id), offered but not chosen.
+     * [sameSource]: whether a library with that entry's id came from the same source as the zip (any source can list an id).
      */
-    fun existing(meta: Meta, name: String, community: String?, uploadedFrom: String? = null): Pair<LibraryRef, Boolean>? {
+    fun existing(meta: Meta, name: String, community: String?, uploadedFrom: String? = null,
+                 sameSource: (LibraryRef) -> Boolean = { true }): Pair<LibraryRef, Boolean>? {
         val libs = Store.config.libraries.filter { !it.saved }
         // The same community entry: the server lets only its uploader replace it. ([uploadedFrom]: the library here this
         // phone uploaded as that entry: the very same.)
-        community?.let { c -> libs.firstOrNull { it.community == c || it.id == uploadedFrom }?.let { return it to true } }
+        community?.let { c -> libs.firstOrNull { (it.community == c && sameSource(it)) || it.id == uploadedFrom }?.let { return it to true } }
         meta.id?.let { id ->
             libs.firstOrNull { it.libId == id }?.let { lib ->
                 // Anyone can write an id: another author, or another community entry, makes it a guess.
                 val sameAuthor = lib.author.isEmpty() || meta.author.isEmpty() || lib.author.equals(meta.author, ignoreCase = true)
-                val sameEntry = community == null || lib.community == null || lib.community == community
+                val sameEntry = community == null || lib.community == null || (lib.community == community && sameSource(lib))
                 return lib to (sameAuthor && sameEntry)
             }
         }
@@ -551,7 +610,7 @@ object Libraries {
                         val n = i.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_TOTAL_BYTES) throw IllegalArgumentException("too big")
+                        if (total > MAX_TOTAL_BYTES) throw TooLargeException("file")
                         o.write(buf, 0, n)
                     }
                 }
@@ -874,7 +933,7 @@ object Libraries {
                 author = s.meta.author, description = s.meta.description, version = s.meta.version,
                 color = icons.count { it.color }, cover = cover, shape = s.meta.shape,
                 translations = s.meta.translations, license = s.meta.license, homepage = s.meta.homepage, designer = s.meta.designer,
-                community = community, libId = s.meta.id,
+                community = community, communitySource = community?.let { c -> CommunityFeature.downloadedFrom(ctx, c) }, libId = s.meta.id,
             )
         }
     }
@@ -1316,18 +1375,21 @@ object Libraries {
 
     /**
      * A Monet icon as a PNG of our own: transparent square icons are drawn again as they are (at most MASK_MAX), opaque
-     * images become a generated mask. Null if not an image. (Never the original bytes: whatever else the file carried
-     * stays out.)
+     * images become a generated mask. Null if not an image. (The original bytes only when they are nothing but pixels:
+     * whatever else a file carried stays out. Drawn again, a library's packed picture would be larger, and packed once
+     * more for every export.)
      */
     internal fun normalize(bytes: ByteArray): ByteArray? {
         val b = decodeSampled(bytes, Keys.MASK_MAX) ?: return null
         if (b.width < 16 || b.height < 16) return null
-        if (b.width == b.height && b.width <= Keys.MASK_MAX && MonoGenerator.hasTransparency(b)) return Store.png(b)
+        if (b.width == b.height && b.width <= Keys.MASK_MAX && MonoGenerator.hasTransparency(b)) return if (PngCompress.isPlain(bytes)) bytes else Store.png(b)
         return MonoGenerator.fromImportedMono(b)?.let(Store::png)
     }
 
     /** A colour icon as a square PNG of our own, at most [COLOR_MAX] px (centred on transparency when it isn't square). */
-    internal fun normalizeColor(bytes: ByteArray): ByteArray? = decodeSampled(bytes, COLOR_MAX)?.let(::normalizeColor)
+    internal fun normalizeColor(bytes: ByteArray): ByteArray? = decodeSampled(bytes, COLOR_MAX)?.let { b ->
+        if (b.width == b.height && b.width in 16..COLOR_MAX && PngCompress.isPlain(bytes)) bytes else normalizeColor(b)
+    }
 
     /** [b] as [normalizeColor] makes a colour icon of a file's picture. */
     internal fun normalizeColor(b: Bitmap): ByteArray? {

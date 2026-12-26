@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import android.content.Intent
 import android.content.res.Resources
 import android.os.SystemClock
 import androidx.compose.runtime.mutableStateMapOf
@@ -56,6 +57,12 @@ object UiTasks {
 
     /** How far a job is: its [step] (what it is doing) and [fraction] done (negative: not measured). */
     data class Progress(val step: Int = 0, val fraction: Float = -1f)
+
+    /**
+     * The screen a job ended in, by the job's id: a page that starts such jobs opens it once it shows (ui/Held.kt's
+     * OpenHeld), as an app in the background may open none.
+     */
+    val opens = mutableStateMapOf<String, Intent>()
 
     /** The jobs running, by id ("settings", "upload:<library>"). */
     val running = mutableStateMapOf<String, Progress>()

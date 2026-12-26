@@ -131,12 +131,26 @@ object Store {
 
     /** The user has seen [Problem.FROM_PREVIOUS]. */
     fun dismissProblem() {
-        if (problem == Problem.FROM_PREVIOUS) problem = null
+        if (problem != Problem.FROM_PREVIOUS) return
+        problem = null
+        // (config.json is written again: missing at the next start, the same would be said once more.)
+        io.execute { save(config) }
     }
 
     /** The last save of the configuration failed (storage full or such); the next one that goes through clears it. */
     var saveFailed by mutableStateOf(false)
         private set
+
+    /**
+     * Why the icons couldn't be handed to the launcher the last time (storage full, the framework refused), in the
+     * system's words; null when they were, or nothing was tried. Compose reads it.
+     */
+    var publishProblem by mutableStateOf<String?>(null)
+        private set
+
+    fun dismissPublishProblem() {
+        publishProblem = null
+    }
 
     private fun markSaveFailed(v: Boolean) {
         if (saveFailed != v) saveFailed = v
@@ -162,6 +176,7 @@ object Store {
         }
         gcHoldUntil = 0L
         saveFailed = false
+        publishProblem = null
         oldPngMinGone = false
         when (val r = Durable.read(configFile) { Config.fromJson(JSONObject(String(it, Charsets.UTF_8))) }) {
             is Durable.Read.Ok -> {
@@ -469,6 +484,8 @@ object Store {
             Durable.Read.Unreadable -> {
                 Log.e(TAG, "library $id can't be read")
                 unreadable += id
+                // (Read after the page was drawn, as on a cold start: it looks again, and says so.)
+                main.post { tick.intValue++ }
                 emptyList()
             }
         }
@@ -711,12 +728,9 @@ object Store {
     internal fun liveIcons(c: Config, installed: Set<String>?): LiveIcons {
         fun here(t: String) = installed == null || t.substringBefore('/') in installed
         val monet = LinkedHashMap<String, IconPackBuild.LiveSource>()
-        for ((t, owner) in libraryOwners(c, installed)) monet[t] = IconPackBuild.LiveSource(owner.first, t)
+        // (An app with a rule of its own: only the library its icon was picked from, below, not the first one with an icon.)
+        for ((t, owner) in libraryOwners(c, installed)) if (!ownMonet(c, t)) monet[t] = IconPackBuild.LiveSource(owner.first, t)
         for ((t, src) in IconPackBuild.liveSources(c, false)) if (here(t)) monet[t] = src
-        // (A rule other than a library icon picked by hand: the app's Monet icon isn't the library's.)
-        fun ruled(t: String) = listOfNotNull(c.rules[t], c.rules[t.substringBefore('/')]).firstOrNull()?.let { r ->
-            r.kind != Rules.Kind.AUTO && !(r.kind == Rules.Kind.FILE && r.origin?.kind == Origin.KIND_LIBRARY)
-        } ?: false
         val color = LinkedHashMap<String, IconPackBuild.LiveSource>()
         for ((t, lib) in IconPackBuild.colorOwners(c)) if (here(t)) color[t] = IconPackBuild.LiveSource(lib, t)
         for ((t, src) in IconPackBuild.liveSources(c, true)) if (here(t)) color[t] = src
@@ -735,7 +749,6 @@ object Store {
             lines += "$t=$kind|" + days.joinToString(";")
         }
         for ((t, src) in monet) {
-            if (ruled(t)) continue
             val x = packExtras(src.lib) ?: continue
             lookup(x.clocks, src.target)?.let { clockLine(t, 'k', it, it.monoLayers, masks) }
             lookup(x.monoCalendars, src.target)?.let { daysLine(t, 'd', it, masks) }
@@ -747,6 +760,10 @@ object Store {
         }
         return LiveIcons(lines.sorted().joinToString("\n"), masks, colors)
     }
+
+    /** Whether app or entry point [t] has a rule that says where its Monet icon comes from (as Rules.find: its package's too). */
+    internal fun ownMonet(c: Config, t: String): Boolean =
+        (c.rules[t] ?: c.rules[t.substringBefore('/')])?.let { it.kind != Rules.Kind.AUTO } ?: false
 
     private fun colorFiles(c: Config, installed: Set<String>?): LinkedHashMap<String, String> {
         val out = LinkedHashMap<String, String>()
@@ -828,10 +845,24 @@ object Store {
         }
     }
 
-    /** Republishes with a new stamp, so the launcher rebuilds its icons even if nothing changed. */
-    fun refreshLauncher() = io.execute {
+    /**
+     * Republishes with a new stamp, so the launcher rebuilds its icons even if nothing changed; [done] (main thread) gets
+     * null, or why they couldn't be handed over ([publishProblem]).
+     */
+    fun refreshLauncher(done: (String?) -> Unit = {}) = io.execute {
         if (!Edition.MODULE) return@execute
-        if (Xposed.service == null) pendingRefresh = true else publish(force = true)
+        var problem: String? = null
+        if (Xposed.service == null) pendingRefresh = true else {
+            publish(force = true)
+            problem = publishProblem
+        }
+        main.post { done(problem) }
+    }
+
+    /** Hands the icons over once more after [publishProblem]. */
+    fun retryPublish() {
+        publishProblem = null
+        io.execute { publish(force = false) }
     }
 
     /** Turns HomeTint back on after it paused itself; [done] (main thread) gets null, or why the framework refused. */
@@ -891,7 +922,10 @@ object Store {
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val published = st.getString("digest", null) == digest && prefs.getLong(Keys.STAMP, 0) == st.getLong("stamp", -1)
-            if (published && !force) return true
+            if (published && !force) {
+                publishProblem = null
+                return true
+            }
 
             val remote = s.listRemoteFiles().toHashSet()
             upload(s, files - remote, iconsDir)
@@ -927,9 +961,11 @@ object Store {
                     if (Keys.isFileId(id) && id !in files || Config.isColorId(id) && id !in colorFiles) s.deleteRemoteFile(id)
                 }
             }
+            publishProblem = null
             true
         } catch (t: Throwable) {
             Log.w(TAG, "publish failed", t)
+            publishProblem = t.said()
             false
         }
     }

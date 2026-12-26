@@ -250,6 +250,7 @@ class PngCompressTest {
         for (px in pictures) {
             val png = PngCompress.encode(64, 64, px)
             assertTrue(PngCompress.isPacked(png, px))
+            assertTrue(PngCompress.isPlain(png))
             // (Cut, or followed by something: to be written again.)
             assertTrue(!PngCompress.isPacked(png.copyOf(png.size - 1), px))
             assertTrue(!PngCompress.isPacked(png + 0, px))

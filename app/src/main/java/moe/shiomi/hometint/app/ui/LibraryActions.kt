@@ -119,19 +119,31 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
     fun say(text: (android.content.res.Resources) -> String) = UiTasks.say(held, UiTasks.Message(text, long = false))
     fun failed(tag: String, text: Int, e: Throwable?) = Failures.show(Failures.Failure(page, tag, { it.getString(text) }, e?.said()))
     /** Shares a library as a zip through the system share sheet. */
-    fun share(lib: LibraryRef) = Exports.start(ctx, lib.id, { c, progress -> Libraries.shareFile(c, lib) { n, all -> progress(n.toFloat() / all) } }) { r ->
-        val uri = r.getOrNull()
-        if (uri == null) {
-            failed("share", R.string.export_failed, r.exceptionOrNull())
-            return@start
+    fun share(lib: LibraryRef) {
+        Failures.clear(page, "share")
+        Exports.start(ctx, lib.id, { c, progress -> Libraries.shareFile(c, lib) { n, all -> progress(n.toFloat() / all) } }) { r ->
+            val uri = r.getOrNull()
+            if (uri == null) {
+                failed("share", R.string.export_failed, r.exceptionOrNull())
+                return@start
+            }
+            val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = android.content.ClipData.newRawUri(lib.name, uri)
+            openOrSay(ctx, page, Intent.createChooser(send, lib.name))
         }
-        val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = android.content.ClipData.newRawUri(lib.name, uri)
-        openOrSay(ctx, page, Intent.createChooser(send, lib.name))
     }
     // Export: the library being saved while the file picker is open (by id, kept across rotation).
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Asks where to save library [id] with [launch]: a phone may have no file picker. */
+    fun export(id: String, launch: () -> Unit) {
+        Failures.clear(page, "export")
+        exporting = id
+        runCatching(launch).onFailure {
+            exporting = null
+            failed("open", R.string.page_open_failed, it)
+        }
+    }
     val exportZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val lib = Store.config.libraries.firstOrNull { it.id == exporting }
         exporting = null
@@ -257,12 +269,10 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
                 // A Huawei / Honor theme in the folder the theme app reads (on those phones, or once a folder was chosen).
                 if (themesOffered && lib.count + lib.color > 0 && HwtThemes.Job.running == null) add(Triple(R.string.install_hwt, R.drawable.ic_file_open) { installAsTheme(lib) })
                 add(Triple(R.string.export, R.drawable.ic_download) {
-                    exporting = lib.id
-                    exportZip.launch(Libraries.fileName(lib.title(locale)))
+                    export(lib.id) { exportZip.launch(Libraries.fileName(lib.title(locale))) }
                 })
                 if (lib.count + lib.color > 0) add(Triple(R.string.export_hwt, R.drawable.ic_download) {
-                    exporting = lib.id
-                    exportHwt.launch(HwtExport.fileName(lib))
+                    export(lib.id) { exportHwt.launch(HwtExport.fileName(lib)) }
                 })
             }
         },
@@ -322,15 +332,16 @@ internal fun rememberLibraryOpener(page: String, snackbar: SnackbarHostState): (
         val readable = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use { } ?: error("no stream") } }
         if (readable.isFailure) return@launch unreadable(readable.exceptionOrNull())
         // An icon pack's APK file: made into a library from there (nothing installed).
-        val name = withContext(Dispatchers.IO) { displayName(ctx, uri) }
+        val file = withContext(Dispatchers.IO) { displayName(ctx, uri) }
+        val name = file?.substringBeforeLast('.')
         val apk = withContext(Dispatchers.IO) {
-            runCatching { ctx.contentResolver.getType(uri) }.getOrNull() == Convert.APK_TYPE || name?.endsWith(".apk", ignoreCase = true) == true
+            runCatching { ctx.contentResolver.getType(uri) }.getOrNull() == Convert.APK_TYPE || file?.endsWith(".apk", ignoreCase = true) == true
         }
         if (apk) {
             // One UI's theme or icon package: read as a theme (its icons drawn), not as an icon pack.
             val theme = withContext(Dispatchers.IO) { runCatching { moe.shiomi.hometint.app.data.SystemThemes.oneUiApk(ctx.applicationContext, uri) }.getOrNull() }
             if (theme != null) {
-                val opened = runCatching { ImportPreviewActivity.open(ctx, theme, name?.substringBeforeLast('.').orEmpty()) }
+                val opened = runCatching { ImportPreviewActivity.open(ctx, theme, name.orEmpty()) }
                 if (opened.isFailure) return@launch unreadable(opened.exceptionOrNull())
                 handled()
                 return@launch
@@ -361,4 +372,4 @@ private fun displayName(ctx: Context, uri: Uri): String? = runCatching {
     ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
     }
-}.getOrNull()?.substringBeforeLast('.')
+}.getOrNull()

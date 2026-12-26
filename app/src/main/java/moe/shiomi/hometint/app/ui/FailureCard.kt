@@ -90,6 +90,7 @@ private fun FailureItem(f: Failures.Failure, shapes: ListItemShapes) {
 
 /** Opens [intent]; when nothing can, says so on [page] (with the system's reason). */
 internal fun openOrSay(ctx: Context, page: String, intent: Intent) {
+    Failures.clear(page, "open")
     runCatching { ctx.startActivity(intent) }.onFailure { e ->
         Failures.show(Failures.Failure(page, "open", { it.getString(R.string.page_open_failed) }, e.said()))
     }
@@ -143,7 +144,7 @@ private fun FailureSheet(title: String, detail: String, onDismiss: () -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         UiTasks.scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { app.contentResolver.openOutputStream(uri)?.use { LogExport.write(app, it) } ?: error("no stream") }.isSuccess
+                runCatching { app.contentResolver.openOutputStream(uri, "wt")?.use { LogExport.write(app, it) } ?: error("no stream") }.isSuccess
             }
             Toast.makeText(app, if (ok) R.string.log_exported else R.string.export_failed, Toast.LENGTH_SHORT).show()
         }

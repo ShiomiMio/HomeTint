@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +24,6 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import moe.shiomi.hometint.app.data.Failures
-import moe.shiomi.hometint.app.data.said
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -121,7 +121,7 @@ class LibraryActivity : ComposeActivity() {
 internal data class Incoming(val uri: Uri, val at: Long)
 
 /** The libraries page's failures (data/Failures.kt), and its held messages (UiTasks). */
-private const val LIBRARIES = "libraries"
+private const val LIBRARIES = Failures.LIBRARIES
 
 @Composable
 internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
@@ -130,7 +130,6 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     val tick = Store.tick.intValue
     val libs = remember(tick) { Store.config.libraries }
     val importing = Libraries.Task.running
-    val imported = Libraries.Task.progress
     val snackbar = remember { SnackbarHostState() }
     // Messages with an Undo (a library removed, settings replaced, an update ignored): held outside the page, so a
     // rotation keeps them (UiTasks).
@@ -185,12 +184,12 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 // Updated in place: Undo brings back the library and the settings as they were.
                 Libraries.Task.Kind.UPDATE -> {
                     // (Cleared once the message is gone: shown again after a rotation, Undo is still there.)
-                    val before = Libraries.Task.undo
+                    val before = Libraries.Task.freshUndo()
                     val text = if (ref.version.isNotEmpty()) resources.getString(R.string.library_updated_to, title, ref.version)
                     else resources.getString(R.string.library_updated, title)
                     val r = snackbar.showSnackbar(text, actionLabel = if (before != null) resources.getString(R.string.undo) else null, duration = SnackbarDuration.Long)
-                    if (Libraries.Task.undo === before) Libraries.Task.undo = null
-                    if (r == SnackbarResult.ActionPerformed && before != null) withContext(Dispatchers.IO) { Libraries.undo(before) }
+                    if (before == null || Libraries.Task.undo === before) Libraries.Task.undo = null
+                    if (r == SnackbarResult.ActionPerformed && before != null) undoUpdate(held, before)
                     return@onSuccess
                 }
                 Libraries.Task.Kind.INSTALL -> Unit
@@ -199,20 +198,12 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             val r = snackbar.showSnackbar(resources.getString(R.string.library_installed, title), actionLabel = applyText,
                 duration = SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) Store.config.libraries.firstOrNull { it.id == ref.id }?.let { actions.apply(it) }
-        }.onFailure { e ->
-            Failures.show(Failures.Failure(LIBRARIES, "job", {
-                it.getString(when (e) {
-                    is Libraries.NoIconsException -> R.string.import_no_icons
-                    is Libraries.TooLargeException -> R.string.import_too_large
-                    else -> R.string.import_failed
-                })
-            }, e.said()))
         }
         if (Libraries.Task.finished === done) Libraries.Task.finished = null
     }
 
     // Library updates, as on the start page (outcomes of jobs started here are said here).
-    val notices = rememberLibraryNotices(snackbar, null, held)
+    val notices = rememberLibraryNotices(null, held)
     val listing = LocalPane.current == Embedding.Pane.LIST
     val task = LocalTaskId.current
     // Drag and drop: a zip dropped on the page is imported like a picked one.
@@ -236,19 +227,7 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 }
             },
         ) {
-            if (importing) {
-                group(null, 1, id = "importing") { _, shapes ->
-                    SegmentedListItem(
-                        verticalAlignment = listItemAlignment(),
-                        shapes = shapes,
-                        colors = segmentedColors(),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        // (The loading indicator only until there is a share to show: one indicator at a time.)
-                        leadingContent = { if (imported.all > 0) ListIcon(R.drawable.ic_file_open) else ListLoading() },
-                        supportingContent = { MakingProgress(imported.done, imported.all, null) },
-                    ) { Text(stringResource(if (Libraries.Task.kind != Libraries.Task.Kind.INSTALL) R.string.creating else R.string.importing)) }
-                }
-            }
+            if (importing) libraryJob()
             exports()
             libraryNotices(notices, resources)
             if (!importing && libs.isEmpty()) {
@@ -292,6 +271,20 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             }
         }
     }
+}
+
+/** The library job running (Libraries.Task), as a row: what it does and how far it is. */
+internal fun LazyListScope.libraryJob() = group(null, 1, id = "importing") { _, shapes ->
+    val imported = Libraries.Task.progress
+    SegmentedListItem(
+        verticalAlignment = listItemAlignment(),
+        shapes = shapes,
+        colors = segmentedColors(),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        // (The loading indicator only until there is a share to show: one indicator at a time.)
+                leadingContent = { if (imported.all > 0) ListIcon(R.drawable.ic_file_open) else ListLoading() },
+        supportingContent = { MakingProgress(imported.done, imported.all, null) },
+    ) { Text(stringResource(if (Libraries.Task.kind != Libraries.Task.Kind.INSTALL) R.string.creating else R.string.importing)) }
 }
 
 /** One library: its picture, who made it and how many apps here it has icons for, and its switch. [selected]: see [NavItem]. */

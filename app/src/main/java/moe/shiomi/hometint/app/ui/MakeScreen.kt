@@ -37,10 +37,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Convert
+import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HwtThemes
 
 /** The Make page's failures (data/Failures.kt) and held messages (UiTasks). */
-private const val MAKE = "make"
+private const val MAKE = Failures.MAKE
 
 /**
  * What the icons here are made into: icon packs, Huawei / Honor themes (on those phones, or once a folder was chosen),

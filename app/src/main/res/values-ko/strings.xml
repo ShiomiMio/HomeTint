@@ -12,6 +12,7 @@
     <string name="rearm">다시 켜기</string>
     <string name="status_incompatible">이 런처 버전은 지원되지 않습니다</string>
     <string name="status_incompatible_body">런처 %1$s: %2$s</string>
+    <string name="status_unsupported">이 런처는 지원되지 않습니다</string>
     <string name="status_broken">런처에서 HomeTint를 시작할 수 없습니다</string>
     <string name="status_broken_body">런처가 아니라 HomeTint의 문제입니다. 로그를 개발자에게 보내 주세요. (%1$s)</string>
     <string name="status_no_scope">‘시스템 런처’가 적용 범위에 없습니다</string>
@@ -851,6 +852,7 @@
     <string name="guide_library_summary">자동으로 만든 아이콘 대신 디자인된 Monet 아이콘과 컬러 아이콘을 앱에 사용합니다</string>
     <string name="browse_community">커뮤니티 둘러보기</string>
     <string name="rearm_failed">다시 켤 수 없습니다</string>
+    <string name="publish_failed">아이콘을 런처로 보낼 수 없습니다</string>
     <string name="undo_failed">실행 취소할 수 없습니다</string>
     <string name="page_open_failed">이 페이지를 열 수 없습니다</string>
     <string name="background_failed">아이콘 팩을 자동으로 업데이트할 수 없습니다</string>

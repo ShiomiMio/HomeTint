@@ -136,7 +136,14 @@
         <activity
             android:name=".app.ui.MainActivity"
             android:configChanges="locale|layoutDirection"
-            android:exported="true" />
+            android:exported="true">
+            <!-- "Open" in the system's app info and installer, also while the launcher icon is hidden and LSPosed is
+                 gone (getLaunchIntentForPackage asks for INFO first; no launcher lists it). -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
+        </activity>
 
         <!-- Launcher entry; the "hide launcher icon" setting disables this alias. -->
         <activity-alias
