@@ -137,11 +137,11 @@ object HwtTheme {
         }
     }
 
-    /** UTF-8 (with or without its BOM) or UTF-16 with a BOM. */
+    /** UTF-16 with a BOM, or what the XML declaration says (GBK, say), or UTF-8 (with or without its BOM), whatever isn't text replaced. */
     internal fun decode(b: ByteArray): String {
         if (b.size >= 2 && b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte()) return String(b, 2, b.size - 2, Charsets.UTF_16BE)
         if (b.size >= 2 && b[0] == 0xFF.toByte() && b[1] == 0xFE.toByte()) return String(b, 2, b.size - 2, Charsets.UTF_16LE)
-        return String(b, Charsets.UTF_8).removePrefix("\uFEFF")
+        return strictText(b) ?: String(b, Charsets.UTF_8).removePrefix("\uFEFF")
     }
 
     /** [b] as text in the charset its byte order mark or XML declaration says (UTF-8 if none); null if it isn't. */
@@ -149,7 +149,9 @@ object HwtTheme {
         if (b.size >= 2 && (b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte() || b[0] == 0xFF.toByte() && b[1] == 0xFE.toByte())) return decode(b)
         val head = String(b, 0, minOf(b.size, 256), Charsets.ISO_8859_1)
         val declared = Regex("^(?:\uFEFF|\u00EF\u00BB\u00BF)?\\s*<\\?xml[^>]*encoding\\s*=\\s*[\"']([A-Za-z0-9._:-]+)[\"']").find(head)?.groupValues?.get(1)
-        val charset = declared?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() ?: return null } ?: Charsets.UTF_8
+        val charset = declared?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() ?: return null }
+            // (A declaration that could be read a byte a letter isn't in UTF-16 or UTF-32, whatever it says.)
+            ?.takeIf { !it.name().startsWith("UTF-16") && !it.name().startsWith("UTF-32") } ?: Charsets.UTF_8
         return runCatching {
             charset.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                 .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(b)).toString().removePrefix("\uFEFF")

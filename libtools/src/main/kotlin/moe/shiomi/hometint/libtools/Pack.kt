@@ -328,7 +328,13 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         if (given == null) {
             val name = o.name ?: lib.source.canonicalFile.let { if (lib.isZip) it.nameWithoutExtension else it.name }
             m["name"] = name
-        } else if (o.name != null) m["name"] = o.name
+        } else if (o.name != null) {
+            m["name"] = o.name
+            // (A translated name is the old one's: with it left, a phone in that language would go on showing that.)
+            val translations = (m["translations"] as? Map<*, *>)?.mapValues { (_, t) -> if (t is Map<*, *>) t - "name" else t }
+                ?.filterValues { it !is Map<*, *> || it.isNotEmpty() }
+            if (translations != null) if (translations.isEmpty()) m.remove("translations") else m["translations"] = translations
+        }
         // ("format" first, as people read it.)
         val ordered = LinkedHashMap<String, Any?>()
         ordered["format"] = m.remove("format")

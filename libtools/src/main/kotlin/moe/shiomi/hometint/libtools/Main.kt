@@ -10,6 +10,7 @@ import kotlin.system.exitProcess
 import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Limits
+import moe.shiomi.hometint.format.SystemApps
 import moe.shiomi.hometint.format.Versions
 
 fun main(args: Array<String>) {
@@ -194,7 +195,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         out.println(t("Library: ", "图标库：") + lib.source.path)
         val head = ArrayList<String>()
         head += info.name ?: lib.source.canonicalFile.let { if (lib.isZip) it.nameWithoutExtension else it.name }
-        head += if (lib.infoBytes == null) t("System redraw zip (no info file)", "System redraw 压缩包（没有信息文件）") else t("format ${info.format}", "格式 ${info.format}")
+        head += if (!lib.described) t("System redraw zip (no info file)", "System redraw 压缩包（没有信息文件）") else t("format ${info.format}", "格式 ${info.format}")
         if (info.version.isNotEmpty()) head += t("version ${info.version}", "版本 ${info.version}")
         info.id?.let { head += "id $it" }
         out.println("  " + head.joinToString(" · "))
@@ -261,7 +262,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         m["notes"] = c.findings.size - c.errors - c.warnings
         m["library"] = linkedMapOf(
             "name" to info.name, "id" to info.id, "version" to info.version.ifEmpty { null },
-            "author" to info.author.ifEmpty { null }, "format" to if (lib.infoBytes == null) null else info.format,
+            "author" to info.author.ifEmpty { null }, "format" to if (!lib.described) null else info.format,
         )
         m["stats"] = linkedMapOf(
             "apps" to c.apps().size, "monetApps" to c.monoByApp.size, "colorApps" to c.colorByApp.size,
@@ -292,6 +293,9 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             printFindings(blocking, true, true)
             err.println(t("Nothing written: fix these first (`$TOOL check` shows everything).", "没有写入任何文件：请先修正这些问题（`$TOOL check` 会列出全部）。"))
             return 1
+        }
+        a.values["--name"]?.let {
+            if (it.isBlank() || it.length > Limits.NAME_MAX) throw UserError(t("--name takes 1 to ${Limits.NAME_MAX} characters", "--name 须为 1 到 ${Limits.NAME_MAX} 个字符"))
         }
         val dest = a.values["-o"]?.let(::File) ?: defaultPackOut(lib)
         if (dest.canonicalFile == lib.source.canonicalFile) throw UserError(t("The output can't replace the input: choose another name with -o", "输出不能覆盖输入：请用 -o 指定另一个文件名"))
@@ -335,6 +339,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (r.webp > 0) counts += t("${n(r.webp, "WebP image")} kept as they are", "${r.webp} 张 WebP 图片保持原样")
         if (r.sideFiles > 0) counts += t("${n(r.sideFiles, "README or licence file")} kept", "保留了 ${r.sideFiles} 个说明或许可文件")
         out.println("  " + counts.joinToString(" · "))
+        if (o.name != null && (lib.infoJson?.get("translations") as? Map<*, *>)?.values.orEmpty().any { (it as? Map<*, *>)?.containsKey("name") == true })
+            out.println("  " + t("The old name's translations are left out: every language shows the new name.", "原名称的翻译已去掉：所有语言都显示新名称。"))
         out.println("  " + t("Checked: read back as HomeTint reads it, every app gets its icons, none missing or extra.", "已核对：按 HomeTint 的方式重新读取，每个应用都得到了对应的图标，没有遗漏或多出。"))
         printSkipped(r.skipped, "--all" in a.flags)
         if (!clean(dest)) return 1
@@ -473,7 +479,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (dest.exists() && "--force" !in a.flags) throw UserError(t("$dest exists (use --force to replace it)", "$dest 已存在（加 --force 覆盖）"))
         if (a.values["--version"] != null && "--keep-version" in a.flags) throw UsageError(t("--version and --keep-version can't go together", "--version 和 --keep-version 不能同时使用"))
         a.values["--version"]?.let { v ->
-            val old = if (lib.infoBytes == null) "" else lib.info.version
+            val old = if (!lib.described) "" else lib.info.version
             if (v.isBlank() || v.length > Limits.VERSION_MAX) throw UserError(t("--version takes 1 to ${Limits.VERSION_MAX} characters", "--version 须为 1 到 ${Limits.VERSION_MAX} 个字符"))
             if (old.isNotEmpty() && Versions.compare(v, old)?.let { it > 0 } == false)
                 throw UserError(t("--version $v is not newer than $old: HomeTint wouldn't offer it as an update", "--version $v 不比 $old 新：HomeTint 不会把它当作更新"))
@@ -490,7 +496,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         else if (r.oldFormat < LibraryZip.FORMAT) out.println("  " + t("format ${r.oldFormat} → ${LibraryZip.FORMAT}", "格式 ${r.oldFormat} → ${LibraryZip.FORMAT}"))
         if (r.newVersion != r.oldVersion) out.println("  " + t("Version ${r.oldVersion.ifEmpty { "(none)" }} → ${r.newVersion}", "版本 ${r.oldVersion.ifEmpty { "（无）" }} → ${r.newVersion}"))
         if (r.unusedLayers > 0) out.println("  " + t("${n(r.unusedLayers, "unused layer")} left out", "省去了 ${r.unusedLayers} 个没有用到的图层"))
-        if (r.copied.isNotEmpty()) out.println("  " + t("Other phones' system apps: ${n(r.copied.size, "package")} added, as aliases", "其他手机的系统应用：新增 ${r.copied.size} 个包名（写成别名）"))
+        if (r.copied.isNotEmpty()) out.println("  " + t("Other phones' system apps: ${n(r.copied.size, "package")} added, as aliases (", "其他手机的系统应用：新增 ${r.copied.size} 个包名，写成别名（") +
+            r.copied.mapNotNull { SystemApps.roleOf(it)?.key }.distinct().joinToString(t(", ", "、")) + t(")", "）"))
         out.println("  " + t("Apps: ${r.appsBefore} → ${r.appsAfter}, none left out", "应用：${r.appsBefore} → ${r.appsAfter}，没有遗漏") +
             "  ·  " + t("Size: ${size(r.inputBytes)} → ${size(r.pack.outputBytes)}", "大小：${size(r.inputBytes)} → ${size(r.pack.outputBytes)}"))
         printSkipped(r.skipped, all = false)
@@ -698,9 +705,9 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |Turns a theme into a library as HomeTint does: a Huawei/Honor theme (.hwt, .hnt), a HyperOS / MIUI theme
             |(.mtz), an OriginOS theme (.itz) or a ColorOS / OxygenOS theme (free themes; a paid theme's icons are
             |encrypted). Its icons become colour icons with their layers, clocks, calendar backgrounds and text colours,
-            |the weather icon's pictures, and its look for apps without an icon. Icons keep the theme's package names;
-            |PNG pictures only (the JDK reads no WebP). One UI's theme packages are read by the app only (their icons
-            |are Android resources).
+            |the weather icon's pictures, and its look for apps without an icon. Icons keep the theme's package names.
+            |WebP icons are kept as they are; the look for apps without an icon needs PNG pictures (the JDK reads no
+            |WebP). One UI's theme packages are read by the app only (their icons are Android resources).
             |
             |  -o, --out FILE     The library zip (default: the theme's name, .zip)
             |  --force            Replace an existing file
@@ -711,7 +718,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |按 HomeTint 的方式把主题转换成图标库：华为/荣耀主题（.hwt、.hnt）、HyperOS / MIUI 主题（.mtz）、
             |OriginOS 主题（.itz）或 ColorOS / OxygenOS 主题（免费主题；付费主题的图标已加密）。图标作为彩色图标
             |（含分层）、时钟、日历背景和日历文字颜色、天气图标的各张图片，以及没有图标的应用的样式。图标保留主题中的
-            |包名；只读取 PNG 图片（JDK 无法读取 WebP）。One UI 的主题包只能在应用中读取（其图标是 Android 资源）。
+            |包名。WebP 图标原样保留；没有图标的应用的样式只能由 PNG 图片生成（JDK 无法读取 WebP）。One UI 的主题包只能在应用中读取（其图标是 Android 资源）。
             |
             |  -o, --out 文件     输出的图标库 zip（默认：主题文件名，扩展名 .zip）
             |  --force            覆盖已有文件

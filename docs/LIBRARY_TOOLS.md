@@ -193,7 +193,7 @@ In one step `pack`:
 3. **Scales to what HomeTint keeps**: Monet icons larger than 432 px become 432 px; colour icons larger than 512 px or
    not square are scaled and made square, as HomeTint does on import.
 4. **Removes duplicates**: an app whose icons are all the same as another app's, and whose calendars, clock, calendar
-   background, dynamic pictures and layers are too, keeps no copy of its own and becomes an alias (see the next section).
+   background, dynamic pictures, layers and dark pictures are too, keeps no copy of its own and becomes an alias (see the next section).
 5. **Tidies up**: adds an information file when there is none, and moves pictures named after a package (such as
    `com.example.png`) into package folders.
 6. **Checks the result**: reads the new zip as HomeTint does and compares what every app gets: its icons, layers,
@@ -213,8 +213,8 @@ too; so are the entry points of packages that have no icon in the library, since
 
 Further rules:
 
-- `pack` goes on when `check` reports `zip_size`, `too_many` or `picture_bytes`, which packing fixes; with
-  `too_many`, the pictures past the limits are left out. Other errors stop it.
+- `pack` goes on when `check` reports `zip_size`, `too_many` or `picture_bytes`, which packing can fix. A
+  library still over the limits of `too_many` with its duplicates removed is not written: split it. Other errors stop it.
 - README, LICENSE, NOTICE, CHANGELOG and COPYING files (up to 1 MB each) go into the zip as they are, in their folders.
 - WebP pictures go into the zip unchanged.
 - Warnings, such as Monet icons without transparency or wrong package names, are not fixed. When the original has
@@ -320,6 +320,9 @@ Pixel; without a library it lists them all.
 
 Android's Contacts package (`com.android.contacts`) is left out: on many phones it is the Phone app too.
 
+Apps with a logo of their own are left out too, as neither their icon nor another app's suits the other: Chrome, Gmail,
+Google Keep, Google Photos, YouTube Music, Google Fit and Fitbit, and each brand's app store, shop, community and wallet.
+
 ## from-theme: start from a theme
 
 ```
@@ -336,8 +339,8 @@ for apps without an icon. Icons keep the theme's package names; `system-apps --c
 icon named by an activity class is kept as an entry point when the theme has an icon for its package (as
 `com.android.stk.StkLauncherActivity2` for `com.android.stk`), and the Phone icon (`…DialtactsActivity`) as Android
 Contacts' (`com.android.contacts`); other icons named by an activity alone are left out, and the tool says how many.
-A theme without app icons makes no library. The JDK reads no WebP: a theme's WebP pictures are left out (HomeTint on a
-phone keeps them). Only convert themes you may share.
+A theme without app icons makes no library. A theme's WebP icons are kept as they are. The JDK reads no WebP, so the
+look for apps without an icon takes PNG pictures only (HomeTint on a phone takes both). Only convert themes you may share.
 
 | Option | |
 |---|---|

@@ -22,32 +22,53 @@ object SystemAppKinds {
      */
     private val SHARED = setOf("com.android.contacts")
 
+    /**
+     * Products with a logo of their own, which a phone maker's app of the same kind doesn't share and which are often on
+     * one phone with it (Chrome and Samsung Internet, Google Play and Galaxy Store): they neither give another package
+     * their icon nor take one.
+     */
+    private val PRODUCTS = setOf("com.android.chrome", "com.google.android.gm", "com.google.android.keep", "com.google.android.apps.photos",
+        "com.google.android.apps.youtube.music", "com.google.android.apps.fitness", "com.fitbit.FitbitMobile")
+
+    /** Kinds that are nothing but such products: each brand's app store, shop, community and wallet. */
+    private val PRODUCT_KINDS = setOf("store", "mall", "club", "wallet")
+
     /** [role]'s packages: Huawei's and Honor's names for it, then the other phones' apps (no entry points). */
     fun packages(role: SystemApps.Role): List<String> =
         (role.theme + role.apps).filter { Safe.target(it) == it && '/' !in it && !it.substringAfterLast('.').endsWith("Activity") }.distinct()
 
-    /** A kind the library covers: the package whose folder it has ([from], the first in [packages] order), the packages without one. */
-    class Gap(val role: SystemApps.Role, val from: String, val missing: List<String>)
+    /**
+     * A kind the library covers: the package whose icons the others can take ([from]: the most complete, the first in
+     * [packages] order of those), the packages the library has nothing for. [source]: the package whose images they are
+     * ([from], or the app it is an alias of); [flat]: its Monet icon when that isn't in its folder ("com.example.png").
+     */
+    class Gap(val role: SystemApps.Role, val from: String, val missing: List<String>, internal val source: String, internal val flat: String?)
 
-    /** The apps [lib] has a folder of images for, and those its aliases give one. */
-    private fun apps(lib: Library): Pair<Set<String>, Set<String>> {
-        val own = HashSet<String>()
+    fun gaps(lib: Library): List<Gap> {
+        val folders = HashSet<String>()
+        val mono = HashMap<String, String>()
+        val color = HashSet<String>()
         for (img in lib.images) {
             if (img.kind == LibraryZip.Kind.COVER) continue
             val top = img.path.substringBefore('/', "")
-            if (top.isNotEmpty() && Safe.target(top) == top) own += top
+            if (top.isNotEmpty() && Safe.target(top) == top) folders += top
+            val app = LibraryZip.appOf(img.item) ?: continue
+            if (img.kind == LibraryZip.Kind.COLOR) color += app else mono.putIfAbsent(app, img.path)
         }
-        return own to lib.info.aliases.keys.map { it.substringBefore('/') }.toSet()
-    }
-
-    fun gaps(lib: Library): List<Gap> {
-        val (own, aliased) = apps(lib)
+        val aliases = lib.info.aliases
+        val aliased = aliases.keys.mapTo(HashSet()) { it.substringBefore('/') }
+        // (As readers take them: an app with an icon of its own keeps it, whatever its alias says.)
+        fun source(pkg: String) = if (pkg in mono || pkg in color) pkg else aliases[pkg] ?: pkg
+        fun icons(pkg: String) = source(pkg).let { (if (it in color) 2 else 0) + (if (it in mono) 1 else 0) }
         val out = ArrayList<Gap>()
         for (role in SystemApps.ROLES) {
-            val pkgs = packages(role)
-            val from = pkgs.firstOrNull { it in own } ?: continue
-            val missing = pkgs.filter { it !in own && it !in aliased && it !in SHARED }
-            if (missing.isNotEmpty()) out += Gap(role, from, missing)
+            if (role.key in PRODUCT_KINDS) continue
+            val pkgs = packages(role).filter { it !in PRODUCTS }
+            // (Only an entry point's icon, say, is nothing another package could take.)
+            val from = pkgs.maxByOrNull(::icons)?.takeIf { icons(it) > 0 && '/' !in source(it) } ?: continue
+            val missing = pkgs.filter { it !in folders && it !in mono && it !in aliased && it !in SHARED }
+            val source = source(from)
+            if (missing.isNotEmpty()) out += Gap(role, from, missing, source, mono[source]?.takeIf { it.substringBeforeLast('/', "") != source })
         }
         return out
     }
@@ -66,16 +87,17 @@ object SystemAppKinds {
         val data = dataFile.takeIf { it.isFile && it.length() <= LibraryZip.MAX_PACK_DATA_BYTES }?.let { LibraryZip.packData(it.readBytes()) } ?: LibraryZip.PackData()
         val clocks = LinkedHashMap(data.clocks)
         for (g in gaps) {
-            val src = File(top, g.from)
-            val files = src.listFiles()?.filter { it.isFile && !forEntryPoint(it.name) }?.sortedBy { it.name } ?: continue
+            val files = File(top, g.source).listFiles().orEmpty().filter { it.isFile && !forEntryPoint(it.name) }.sortedBy { it.name }
+                .associateByTo(LinkedHashMap()) { it.name }
+            g.flat?.let { File(top, it) }?.takeIf { it.isFile }?.let { files.putIfAbsent("monochrome." + it.extension.lowercase(), it) }
             if (files.isEmpty()) continue
             for (pkg in g.missing) {
                 val dest = File(top, pkg)
                 if (dest.exists()) continue
                 dest.mkdirs()
-                val clock = clocks[g.from]
+                val clock = clocks[g.source]
                 val room = pkg in clocks || clocks.size < LibraryZip.MAX_CLOCKS
-                for (f in files) if (room || clock == null || LibraryZip.clockOf("$pkg/${f.name}") == null) f.copyTo(File(dest, f.name))
+                for ((name, f) in files) if (room || clock == null || LibraryZip.clockOf("$pkg/$name") == null) f.copyTo(File(dest, name))
                 if (room && clock != null) clocks.putIfAbsent(pkg, clock)
                 made += pkg
             }

@@ -7,7 +7,7 @@
 社群圖示庫預設開啟，可以在「設定 › 社群圖示庫」中關閉。
 
 - 關閉後不顯示社群入口，也不會連線至社群伺服器檢查更新；從社群安裝的圖示庫照常使用。
-- 社群之外，應用程式只在開啟「關於」頁面時從 GitHub 讀取貢獻者清單及其頭像（每週最多一次），見[隱私權政策](PRIVACY.zh-Hant.md)。
+- 社群之外，應用程式在開啟「關於」頁面時從 GitHub 讀取貢獻者清單及其頭像（每週最多一次），並向 GitHub 查詢應用程式本身是否有新版本：開啟應用程式時（每天最多一次，可在設定中關閉）和手動檢查時。更新紀錄來自 shiomi.moe，只有選擇安裝時才從 GitHub 下載新版本。見[隱私權政策](PRIVACY.zh-Hant.md)。
 - 自 Android 10 起，申請了權限的應用程式在隱藏桌面入口後，系統會在桌面補上一個「應用程式資訊」圖示，除非系統設定 `show_hidden_icon_apps_enabled` 為 0（LSPosed 管理器中有對應開關）。
 - 建構：`gradlew distApk` 產生 `dist/HomeTint-v<版本>.apk`。預設連線的伺服器由 `gradle.properties` 中的 `hometint.communityServer` 決定；留空時，使用者需要自行新增來源。
 
@@ -20,7 +20,7 @@
 - **登入**：上傳、刪除和檢舉需要用 GitHub 帳號登入。應用程式會開啟瀏覽器，你在 GitHub 頁面上確認後，瀏覽器會把你帶回應用程式完成登入。
 - **上傳**：在「圖示庫」頁面輕觸圖示庫 →「上傳至社群」。必須填寫授權條款，上傳後立即公開。再次上傳同一個圖示庫會更新社群中的版本。
 - **檢舉和刪除**：可以檢舉別人的圖示庫（侵犯著作權、不當內容、無法使用、其他），也可以刪除自己上傳的圖示庫。被足夠多的不同使用者檢舉後，圖示庫會先隱藏，等待管理員處理。
-- **按讚和收藏**：登入後可以為別人的圖示庫按讚（只公開總數，不能為自己按讚），也可以收藏（只有自己看得到）。目錄可以依最新、讚數或名稱排序，也可以只看收藏。
+- **按讚和收藏**：登入後可以為別人的圖示庫按讚（只公開總數，不能為自己按讚），也可以收藏（只有自己看得到）。目錄可以依最新、讚數、下載量、評價或名稱排序，也可以只看收藏。
 - **搜尋**：頂端搜尋列依名稱、簡介（各語言）、作者、上傳者和授權條款搜尋，名稱符合的排在前面。搜尋在裝置上針對已下載的目錄進行，搜尋內容不會傳送至伺服器；只當作一般文字比對（不當作規則運算式或查詢語法），最多看前 100 個字元、8 個詞，忽略大小寫、全形半形和不可見字元。
 - **贊助**：作者可以在帳號中填寫贊助方式（https 網頁如愛發電、Ko-fi、GitHub Sponsors，區塊鏈位址，或收款碼），顯示在其圖示庫旁和作者頁面上。新增收款碼圖片時，應用程式先在手機上辨識其中的標準 QR 碼：辨識到時只上傳 QR 碼中的文字（例如付款連結），不上傳圖片，應用程式和網頁據此繪製 QR 碼；辨識不到時上傳圖片。HomeTint 不經手任何款項。
 - **頭像**：圖示庫旁、作者頁面和作者清單顯示使用者的頭像。預設是 GitHub 頭像；也可以在帳號中上傳一張圖片（應用程式先裁切成正方形並縮小，不超過 1 MB），或不顯示頭像（顯示名稱的第一個字）。
@@ -62,13 +62,13 @@
 |---|---|---|
 | `GET /api/v1/catalog` | 否 | 目錄（見第 5 節），支援 `ETag` / `If-None-Match` |
 | `GET /api/v1/info` | 否 | 登入前顯示的伺服器資訊：`name`、`operator`、`contact`、`location`、`privacy` 和 `rules`（政策頁面的網址）、`policies`（政策版本）、`available`（所在地區是否可用） |
-| `GET /files/<sha256>.zip`、`/files/<sha256>-<n>.png`、`/files/code-<sha256>.png`、`/files/avatar-<sha256>.png` | 否 | 圖示庫、預覽圖、收款碼圖片和頭像，永久快取；僅限自己的圖示庫和審核期間不顯示的收款碼、頭像只提供給本人和管理員（`private, no-store`）；下載限額見第 3 節 |
+| `GET /files/<sha256>.zip`、`/files/<sha256>-<n>.png`、`/files/code-<sha256>.png`、`/files/avatar-<sha256>.png` | 否 | 圖示庫、預覽圖、收款碼圖片和頭像；圖示庫永久快取，圖片快取一天；僅限自己的圖示庫和審核期間不顯示的收款碼、頭像只提供給本人和管理員（`private, no-store`）；下載限額見第 3 節 |
 | `POST /api/v1/login` | 否 | 開始登入，請求主體 `{"challenge": base64url(SHA-256(驗證字串)), "app": 應用程式的連結配置}`：傳回 `request`、`url`（在瀏覽器中開啟）、`interval`、`expires`；缺少 `challenge` 或 `app`（或格式不正確）時傳回 `update_required` |
 | `POST /api/v1/login/<request>` | 否 | 查詢進度：202 `{"pending": true}`，GitHub 已確認時加上 `"confirmed": true`；從不傳回登入憑證 |
 | `POST /api/v1/login/<request>/redeem` | 否 | 瀏覽器帶回的 `code` 和開始時的 `verifier`：都正確才傳回 `session`、`login`、`expires`（只傳回一次，錯 5 次作廢） |
 | `POST /api/v1/logout` | 是 | 登出目前的工作階段 |
 | `GET /api/v1/me` | 是 | 自己的圖示庫（含已隱藏和僅限自己的，帶 `private`、`expires`）、已用空間、限額、`liked`、`favorites`、`support`、`deleteAt`、`deleteDays`、`privateDays`；頭像：`avatar`（顯示的頭像網址，不顯示時為 `null`）、`avatarChoice`（`github`、`custom` 或 `none`）、`githubAvatar` 和 `customAvatar`（GitHub 頭像和上傳的頭像的網址，沒有時為 `null`）、`avatarLocked`（被管理員禁止顯示頭像） |
-| `PUT /api/v1/me/profile` | 是 | 每個鍵只在傳送時修改：`{"name": "…"}` 設定顯示的暱稱（最多 40 個字元，空：顯示 GitHub 使用者名稱）；`{"bio": "…"}` 個人簡介（最多 300 個字元、6 行）；`{"contacts": [{"kind": "email\|link", "label": "…", "value": "…"}]}` 聯絡方式（最多 4 個；`link` 須為 https，`email` 為一般 ASCII 地址），都公開顯示在作者頁面上；`{"avatar": "github\|custom\|none"}` 選擇顯示的頭像：GitHub 頭像、上傳的頭像或不顯示；`{"support": [{"kind": "code\|qr\|address\|page", "label": "…", "value": "…"}]}` 依序設定贊助方式（空清單刪除全部）；`code` 的 `value` 是 `/me/codes` 傳回的編號，`qr` 的 `value` 是 QR 碼中的文字（最多 1024 個字元，一行，可含空格，不含其他空白和控制字元）。 |
+| `PUT /api/v1/me/profile` | 是 | 每個鍵只在傳送時修改：`{"name": "…"}` 設定顯示的暱稱（最多 40 個字元，空：顯示 GitHub 使用者名稱）；`{"bio": "…"}` 個人簡介（最多 300 個字元、6 行）；`{"contacts": [{"kind": "telegram\|x\|wechat\|qq\|coolapk\|email\|link\|text", "label": "…", "value": "…"}]}` 聯絡方式（最多 8 個；`coolapk` 為使用者編號，`link` 須為 https，`email` 為一般 ASCII 地址），都公開顯示在作者頁面上；`{"avatar": "github\|custom\|none"}` 選擇顯示的頭像：GitHub 頭像、上傳的頭像或不顯示；`{"support": [{"kind": "code\|qr\|address\|page", "label": "…", "value": "…"}]}` 依序設定贊助方式（空清單刪除全部）；`code` 的 `value` 是 `/me/codes` 傳回的編號，`qr` 的 `value` 是 QR 碼中的文字（最多 1024 個字元，一行，可含空格，不含其他空白和控制字元）。 |
 | `POST /api/v1/me/codes` | 是 | 上傳一張收款碼（請求主體為 PNG）；傳回 `id`（重新繪製後的 SHA-256）和 `url` |
 | `POST /api/v1/me/avatar` | 是 | 上傳頭像（請求主體為 PNG，正方形，邊長 64–512 px，不超過 1 MB，每天 10 次）；被管理員禁止顯示頭像時傳回 403 `avatar_locked` |
 | `DELETE /api/v1/me/avatar` | 是 | 刪除上傳的頭像 |
@@ -90,6 +90,16 @@
 | `POST /api/v1/repos` | 是 | `{"repo": "owner/name", "private": false}`：從本人的公開 GitHub 存放庫最新發行版發布一個新圖示庫，之後自動更新（見 6.5.5） |
 | `PUT` / `DELETE /api/v1/libraries/<id>/repo` | 是 | `{"repo": "owner/name"}` 把自己的圖示庫連結到存放庫（立即取得一次最新發行版）/ 取消連結 |
 | `POST /api/v1/libraries/<id>/repo/sync` | 是 | 立即檢查新發行版；傳回 `library` 和 `updated` |
+| `GET /api/v1/libraries/<id>` | 否 | 一個圖示庫，內容與目錄中的相同（見第 5 節）；未公開的只提供給上傳者和管理員 |
+| `GET /api/v1/libraries/<id>/reviews?filter=up\|down&offset=` | 否 | 有文字的評論，新的在前：`ratings`、`total`、`counts`、`reviews`、自己的評論（`mine`），以及能否撰寫 |
+| `PUT` / `DELETE /api/v1/libraries/<id>/review` | 是 | `{"up": true, "text": "…", "anonymous": false}` 評價圖示庫，文字可省略（最多 500 個字元、10 行），再次傳送則修改 / 刪除自己的評論 |
+| `POST /api/v1/reviews/<id>/report` | 是 | 檢舉評論，帶 `"part": "reply"` 時檢舉它的回覆：`{"reason": "spam\|inappropriate\|other", "note": "…"}`（`other` 須寫 `note`） |
+| `PUT` / `DELETE /api/v1/reviews/<id>/reply` | 是 | `{"text": "…"}` 回覆自己圖示庫的評論（只有一則回覆，可以修改）/ 刪除回覆 |
+| `GET /api/v1/me/reviews?offset=`、`POST /api/v1/me/reviews/seen` | 是 | 自己圖示庫收到的評論，標出新的 / 全部標為已讀 |
+| `GET /api/v1/me/written`、`POST /api/v1/me/replies/seen` | 是 | 自己寫的評論，標出新的回覆 / 全部標為已讀 |
+| `GET /api/v1/me/stats` | 是 | 自己圖示庫最近 30 天每天的下載、按讚和新增追蹤，以及總數和評價 |
+| `POST /api/v1/decisions/<id>/appeal` | 是 | `{"text": "…"}` 對關於自己的決定提出申訴：30 天內，只能一次（最多 2000 個字元） |
+| `POST /api/v1/me/admin` | 是 | `{"action": "accept\|decline\|resign"}`：答覆站長的管理員邀請，或辭去管理員 |
 | `GET /api/v1/admin/reports` | 管理員 | 檢舉清單 |
 | `POST /api/v1/admin/libraries/<id>` | 管理員 | `{"action": "hide\|show\|ban", "rule": "…", "note": "…"}`：暫時隱藏 / 恢復（同時撤銷下架決定）/ 下架。`ban` 須寫 `rule`（`copyright\|inappropriate\|broken\|other`，`other` 須寫 `note`），形成上傳者可以申訴的決定（已下架時傳回 409 `already_banned`）。`delete` 視同 `ban`，不會刪除圖示庫 |
 | `POST /api/v1/admin/users/<使用者編號>` | 管理員 | `{"action": "ban\|unban\|sign-out\|remove-name\|show-name\|remove-avatar\|show-avatar\|allow-avatar", "rule": "…", "note": "…"}`：停權帳號（不需要有人檢舉）/ 解除停權（撤銷停權決定，`note` 作為答覆；未停權時傳回 409 `not_banned`）/ 使其所有工作階段失效；移除資料文字 / 恢復被檢舉隱藏的資料；移除頭像並禁止顯示 / 恢復被檢舉隱藏的頭像 / 重新允許顯示頭像。`rule`（違反的類別）和 `note` 用於 `ban` 和 `remove-name` |
@@ -99,6 +109,10 @@
 | `GET /api/v1/admin/libraries/<id>` | 管理員 | 圖示庫概況：`state`（`public\|hidden\|taken-down\|private\|owner-banned\|owner-leaving`）、檢舉（不含檢舉人）、決定、按讚 / 收藏 / 下載（總數、近 7 天、近 30 天）、連結的 GitHub 存放庫、內容相同的其他圖示庫、上傳者的風險因素 |
 | `GET /api/v1/admin/audit?limit=50&offset=0&action=…&target=…&admin=…` | 管理員 | 稽核紀錄，新的在前；`action` 依開頭篩選（如 `user:ban`），`target` 依包含篩選；`next` 為下一頁的 `offset` |
 | `GET /api/v1/admin/kept`、`GET /api/v1/admin/kept/<sha256>.zip` | 管理員 | 已刪除圖示庫的檔案副本，新的在前（`sha256`、`library`、`name`、`ownerId`、`why`：`deleted`、`replaced`、`expired` 或 `account`，`at`、`until`、`size`、`url`）；某一份副本的 zip（不快取，作為 `kept:download` 記入操作紀錄） |
+| `GET /api/v1/admin/queue` | 管理員 | 等待管理員處理的全部內容：被檢舉的圖示庫、申訴、帳號、暱稱、頭像和評論 |
+| `GET /api/v1/admin/reviews`、`POST /api/v1/admin/reviews/<id>` | 管理員 | 被檢舉或隱藏的評論 / `{"action": "remove\|show\|remove-reply\|show-reply", "rule": "…", "note": "…"}` |
+| `POST /api/v1/admin/decisions/<id>` | 管理員 | `{"action": "uphold\|overturn", "answer": "…"}`：答覆申訴（`uphold` 須寫 `answer`）或撤銷決定 |
+| `GET` / `POST /api/v1/admin/admins` | 管理員 | 管理員名單 / `{"login": "…", "action": "invite\|revoke"}`：站長邀請管理員或撤銷任命 |
 
 登入憑證放在請求標頭 `Authorization: Bearer <session>` 中。
 
@@ -108,7 +122,7 @@
 
 同一個伺服器也為瀏覽器提供網頁，只載入本伺服器的樣式表、圖片和（僅「我的上傳」頁面的）指令碼，依瀏覽器的語言（或語言頁面的選擇）顯示：
 
-- `/`：目錄，`?q=` 搜尋（與應用程式相同的規則），`?sort=new|likes|downloads|name` 排序，`?kind=mono|color` 只看 Monet 圖示或彩色圖示，`?n=` 顯示的數量（每次多 48 個，「顯示更多」）；
+- `/`：目錄，`?q=` 搜尋（與應用程式相同的規則），`?sort=new|likes|downloads|rating|name` 排序，`?kind=mono|color` 只看 Monet 圖示或彩色圖示，`?n=` 顯示的數量（每次多 48 個，「顯示更多」）；
 - `/authors`：作者清單，`?q=` 搜尋，`?sort=popular|likes|downloads|followers|libraries|new` 排序，`?n=` 同上；
 - `/library/<id>`：圖示庫的圖片、資訊、下載按鈕和上傳者的贊助方式；
 - `/user/<GitHub 使用者名稱>`：作者的頭像、暱稱、簡介、統計、聯絡方式、GitHub 帳號、贊助方式和公開的圖示庫；登入後可追蹤。
@@ -121,7 +135,7 @@
 
 圖示庫頁面和作者頁面可以分享（有系統分享時用系統分享，否則複製連結）。不存在的頁面顯示「找不到這個頁面」（介面和檔案仍傳回 JSON 錯誤）。網頁上的修改都用表單送出，須帶有工作階段的表單權杖，並來自本站（`Origin`）。網頁登入的 Cookie 在 `publicUrl` 為 https 時名為 `__Host-ht_session`（Secure、`Path=/`、不帶 Domain，其他網站和子網域都不能設定或覆寫它），本機 http 測試時為 `ht_session`。登入過程中的 `ht_login` 同樣在 https 時名為 `__Host-ht_login`。登入後看到的網頁帶有 `Cache-Control: private, no-cache`（只留在本人的瀏覽器中）。圖示庫頁面和作者頁面帶有連結預覽資訊（`og:title`、`og:description`、`og:image`）。
 
-錯誤代碼：`bad_link`、`bad_address`、`bad_image`、`too_many`、`signed_out`、`not_a_zip`、`unsafe_paths`、`no_info`、`no_name`、`no_license`、`no_icons`、`too_large`、`quota`、`rate_limited`、`duplicate`、`not_owner`、`own_library`、`not_found`、`not_admin`、`bad_request`、`expired`、`login_denied`、`login_github`、`login_mismatch`、`update_required`、`server_error`；作者與存放庫：`bad_email`、`own_profile`、`repo_not_found`、`repo_not_yours`、`repo_private`、`repo_linked`、`no_release`、`no_library_asset`、`github_unavailable`；地區：`region_unsupported`（HTTP 451）；頭像：`avatar_locked`（HTTP 403）；下架：`taken_down`（HTTP 403：已下架的內容，或為被下架的圖示庫上傳新版本）；負載：`busy`（HTTP 503，同時的請求或下載過多，帶 `Retry-After`），`rate_limited` 也用於當天的下載位元組數用完（HTTP 429）。
+錯誤代碼：`bad_link`、`bad_address`、`bad_image`、`too_many`、`signed_out`、`not_a_zip`、`unsafe_paths`、`no_info`、`no_name`、`no_license`、`no_icons`、`too_large`、`quota`、`rate_limited`、`duplicate`、`not_owner`、`own_library`、`not_found`、`not_admin`、`bad_request`、`expired`、`login_denied`、`login_github`、`login_mismatch`、`update_required`、`server_error`、`account_deleting`、`already_admin`、`already_appealed`、`appeal_closed`、`bad_contact`、`bad_origin`、`bad_token`、`not_pending`、`note_required`、`server_full`、`too_long`、`unknown_app`、`version_not_higher`；作者與存放庫：`bad_email`、`own_profile`、`repo_not_found`、`repo_not_yours`、`repo_private`、`repo_linked`、`no_release`、`no_library_asset`、`github_unavailable`；地區：`region_unsupported`（HTTP 451）；頭像：`avatar_locked`（HTTP 403）；下架：`taken_down`（HTTP 403：已下架的內容，或為被下架的圖示庫上傳新版本）；負載：`busy`（HTTP 503，同時的請求或下載過多，帶 `Retry-After`），`rate_limited` 也用於當天的下載位元組數用完（HTTP 429）。
 
 ## 5. 目錄格式
 
@@ -188,11 +202,11 @@ java -jar server/build/libs/hometint-community.jar --config community.properties
 在伺服器停止時直接修改資料目錄：
 
 ```
-java -jar hometint-community.jar --config community.properties add <zip> <使用者名稱> <使用者編號> [--private]
-java -jar hometint-community.jar --config community.properties profile <使用者編號> <使用者名稱> [--name 暱稱] [--page 名稱=https://…] [--address 名稱=位址] [--code 名稱=圖片.png]
+java -jar hometint-community.jar --config community.properties add <zip> <使用者名稱> <使用者編號> [--private] [--replace <id>]
+java -jar hometint-community.jar --config community.properties profile <使用者編號> <使用者名稱> [--name 暱稱] [--page 名稱=https://…] [--address 名稱=位址] [--code 名稱=圖片.png] [--qr 名稱=文字]
 ```
 
-`add` 以指定帳號發布一個圖示庫（與上傳相同的檢查）；`profile` 設定該帳號的暱稱和贊助方式。使用者編號為負數時是本地帳號，不對應任何 GitHub 使用者（例如測試用的圖示庫）；使用者名稱最好含有 `--`，GitHub 不允許這樣的使用者名稱，不會與真實使用者重名。
+`add` 以指定帳號發布一個圖示庫（與上傳相同的檢查），加 `--replace` 時作為該帳號這個圖示庫的新版本；`profile` 設定該帳號的暱稱和贊助方式。使用者編號為負數時是本地帳號，不對應任何 GitHub 使用者（例如測試用的圖示庫）；使用者名稱最好含有 `--`，GitHub 不允許這樣的使用者名稱，不會與真實使用者重名。
 
 ### 6.4 HTTPS
 
@@ -251,6 +265,7 @@ icons.example.org {
 
 1. 在 `dataDir` 中放一個 `geoip.csv`：每行 `起始位址,結束位址,國家代碼`（IPv4 和 IPv6 均可，例如 DB-IP 免費的「IP to Country Lite」CSV，CC BY 4.0，須註明來源；伺服器在拒絕存取的頁面上寫有「IP Geolocation by DB-IP」）。檔案更新後一分鐘內自動重新讀取。
 2. 在設定中寫 `blockedCountries=XX,YY`（ISO 3166-1 兩位代碼），重新啟動伺服器。
+   也可以寫 `allowedCountries=XX,YY`，只在這些國家或地區提供服務（`blockedCountries` 中的仍被排除）。
 
 來自這些地區的存取只能開啟 `/privacy`、`/rules`、`/regions`（「可用地區」頁面）、`/language` 和 `GET /api/v1/info`（其中 `available` 為 `false`，應用程式據此提示），以及登入和登出，查看、匯出和刪除自己的資料（包括刪除圖示庫、頭像和帳號），在網頁上更正作者資料，解除與 GitHub 存放庫的連結，提出申訴；其他介面傳回 451 `region_unsupported`，網頁顯示「社群在你所在的國家或地區無法使用」。IP 位址只在記憶體中查詢，查詢結果不儲存。沒有 `geoip.csv`、或位址不在表中時不攔截任何人。`server-setup/update-geoip.sh` 可以下載並替換這個檔案（需要時由經營者手動執行或加入排程工作）。
 

@@ -8,8 +8,10 @@ Community libraries are on by default and can be switched off under Settings ›
 
 - When they are off, the community entry is not shown and the app does not connect to community servers to check for
   updates; libraries installed from the community keep working.
-- Apart from the community, the app connects to GitHub only when the About page is opened, for the list of
-  contributors and their avatars (at most once a week); see the [privacy policy](PRIVACY.md).
+- Apart from the community, the app connects to GitHub when the About page is opened, for the list of contributors and
+  their avatars (at most once a week), and to check for a new version of itself: when the app is opened, at most once a
+  day, unless that is turned off in Settings, and when you check. The changelog comes from shiomi.moe, and a new version
+  is downloaded from GitHub only when you install it; see the [privacy policy](PRIVACY.md).
 - From Android 10, when an app that requests permissions hides its launcher entry, the system adds an "App info" icon
   to the launcher, unless the system setting `show_hidden_icon_apps_enabled` is 0 (the LSPosed manager has a switch for
   it).
@@ -32,7 +34,7 @@ On the Icon libraries page, tap + → Community libraries.
   until an administrator deals with it.
 - **Likes and bookmarks**: once signed in, you can like other people's libraries (only the total is public, and you
   cannot like your own) and bookmark them (only you can see your bookmarks). The catalogue can be sorted by Newest,
-  Most liked or Name, or show bookmarked libraries only.
+  Most liked, Most downloaded, Best rated or Name, or show bookmarked libraries only.
 - **Search**: the search bar at the top searches names, descriptions (in every language), authors, uploaders and
   licences, with name matches first. The search runs on the device over the downloaded catalogue, and search terms are
   not sent to the server; they are compared as plain text only (not as regular expressions or query syntax), using at
@@ -175,13 +177,13 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 |---|---|---|
 | `GET /api/v1/catalog` | No | Catalogue (see section 5); supports `ETag` / `If-None-Match` |
 | `GET /api/v1/info` | No | Server information shown before sign-in: `name`, `operator`, `contact`, `location`, `privacy` and `rules` (addresses of the policy pages), `policies` (policy versions), `available` (whether the service is available in the requester's region) |
-| `GET /files/<sha256>.zip`, `/files/<sha256>-<n>.png`, `/files/code-<sha256>.png`, `/files/avatar-<sha256>.png` | No | Libraries, previews, payment code images and profile pictures, cached permanently; "Only you" libraries, and payment codes and profile pictures not shown during moderation, are served only to their owner and administrators (`private, no-store`); for download limits see section 3 |
+| `GET /files/<sha256>.zip`, `/files/<sha256>-<n>.png`, `/files/code-<sha256>.png`, `/files/avatar-<sha256>.png` | No | Libraries, previews, payment code images and profile pictures; a library is cached permanently, a picture for a day; "Only you" libraries, and payment codes and profile pictures not shown during moderation, are served only to their owner and administrators (`private, no-store`); for download limits see section 3 |
 | `POST /api/v1/login` | No | Starts a sign-in; request body `{"challenge": base64url(SHA-256(verifier)), "app": app's link scheme}`: returns `request`, `url` (to open in the browser), `interval`, `expires`; returns `update_required` when `challenge` or `app` is missing (or malformed) |
 | `POST /api/v1/login/<request>` | No | Polls progress: 202 `{"pending": true}`, with `"confirmed": true` added once GitHub has confirmed; never returns the sign-in credential |
 | `POST /api/v1/login/<request>/redeem` | No | The `code` brought back by the browser and the `verifier` from the start: only if both are right, returns `session`, `login`, `expires` (returned only once; void after 5 wrong attempts) |
 | `POST /api/v1/logout` | Yes | Ends the current session |
 | `GET /api/v1/me` | Yes | Your own libraries (including hidden and "Only you" ones, with `private`, `expires`), space used, limits, `liked`, `favorites`, `support`, `deleteAt`, `deleteDays`, `privateDays`; profile pictures: `avatar` (address of the profile picture shown, `null` when none is shown), `avatarChoice` (`github`, `custom` or `none`), `githubAvatar` and `customAvatar` (addresses of the GitHub profile picture and of the uploaded one, `null` when there is none), `avatarLocked` (an administrator has stopped the user from showing a profile picture) |
-| `PUT /api/v1/me/profile` | Yes | Each key is changed only when it is sent: `{"name": "…"}` sets the display name (up to 40 characters; empty: the GitHub user name is shown); `{"bio": "…"}` the about text (up to 300 characters, 6 lines); `{"contacts": [{"kind": "email\|link", "label": "…", "value": "…"}]}` the contacts (up to 4; `link` must be https, `email` a plain ASCII address), all shown publicly on the author page; `{"avatar": "github\|custom\|none"}` chooses the profile picture shown: the GitHub one, the uploaded one or none; `{"support": [{"kind": "code\|qr\|address\|page", "label": "…", "value": "…"}]}` sets the ways to support, in order (an empty list deletes them all); for `code`, the `value` is an id returned by `/me/codes`; for `qr`, the `value` is the text in the QR code (up to 1024 characters, one line, spaces allowed, no other whitespace or control characters). |
+| `PUT /api/v1/me/profile` | Yes | Each key is changed only when it is sent: `{"name": "…"}` sets the display name (up to 40 characters; empty: the GitHub user name is shown); `{"bio": "…"}` the about text (up to 300 characters, 6 lines); `{"contacts": [{"kind": "telegram\|x\|wechat\|qq\|coolapk\|email\|link\|text", "label": "…", "value": "…"}]}` the contacts (up to 8; `coolapk` is a user number, `link` must be https, `email` a plain ASCII address), all shown publicly on the author page; `{"avatar": "github\|custom\|none"}` chooses the profile picture shown: the GitHub one, the uploaded one or none; `{"support": [{"kind": "code\|qr\|address\|page", "label": "…", "value": "…"}]}` sets the ways to support, in order (an empty list deletes them all); for `code`, the `value` is an id returned by `/me/codes`; for `qr`, the `value` is the text in the QR code (up to 1024 characters, one line, spaces allowed, no other whitespace or control characters). |
 | `POST /api/v1/me/codes` | Yes | Uploads a payment code (request body is a PNG); returns `id` (the SHA-256 after redrawing) and `url` |
 | `POST /api/v1/me/avatar` | Yes | Uploads a profile picture (request body is a PNG, square, 64–512 px per side, at most 1 MB, 10 times a day); returns 403 `avatar_locked` when an administrator has stopped the user from showing a profile picture |
 | `DELETE /api/v1/me/avatar` | Yes | Deletes the uploaded profile picture |
@@ -203,6 +205,16 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `POST /api/v1/repos` | Yes | `{"repo": "owner/name", "private": false}`: publishes a new library from the latest release of one of your public GitHub repositories, then updates it automatically (see 6.5.5) |
 | `PUT` / `DELETE /api/v1/libraries/<id>/repo` | Yes | `{"repo": "owner/name"}` links your own library to a repository (the latest release is taken once, right away) / unlinks it |
 | `POST /api/v1/libraries/<id>/repo/sync` | Yes | Checks for a new release now; returns `library` and `updated` |
+| `GET /api/v1/libraries/<id>` | No | One library, as the catalogue has it (section 5); its uploader and administrators also get one that isn't public |
+| `GET /api/v1/libraries/<id>/reviews?filter=up\|down&offset=` | No | Reviews with words, newest first: `ratings`, `total`, `counts`, `reviews`, your own (`mine`), and whether you can write one |
+| `PUT` / `DELETE /api/v1/libraries/<id>/review` | Yes | `{"up": true, "text": "…", "anonymous": false}` rates a library, with or without words (up to 500 characters, 10 lines), or changes your review / deletes it |
+| `POST /api/v1/reviews/<id>/report` | Yes | Reports a review, or with `"part": "reply"` the answer to it: `{"reason": "spam\|inappropriate\|other", "note": "…"}` (`other` requires `note`) |
+| `PUT` / `DELETE /api/v1/reviews/<id>/reply` | Yes | `{"text": "…"}` answers a review of your own library (one answer, which you can change) / deletes the answer |
+| `GET /api/v1/me/reviews?offset=`, `POST /api/v1/me/reviews/seen` | Yes | Reviews of your libraries, new ones marked / marks them as read |
+| `GET /api/v1/me/written`, `POST /api/v1/me/replies/seen` | Yes | The reviews you wrote, new answers marked / marks the answers as read |
+| `GET /api/v1/me/stats` | Yes | Downloads, likes and new followers of your libraries for each of the last 30 days, with totals and ratings |
+| `POST /api/v1/decisions/<id>/appeal` | Yes | `{"text": "…"}` appeals a decision about you: once, within 30 days (up to 2000 characters) |
+| `POST /api/v1/me/admin` | Yes | `{"action": "accept\|decline\|resign"}`: answers the site owner's invitation to be an administrator, or steps down |
 | `GET /api/v1/admin/reports` | Admin | List of reports |
 | `POST /api/v1/admin/libraries/<id>` | Admin | `{"action": "hide\|show\|ban", "rule": "…", "note": "…"}`: hide for the time being / put back (also reverses a take-down decision) / take down. `ban` requires `rule` (`copyright\|inappropriate\|broken\|other`; `other` requires `note`) and makes a decision the uploader can appeal (409 `already_banned` if already taken down). `delete` is treated as `ban` and does not delete the library |
 | `POST /api/v1/admin/users/<user number>` | Admin | `{"action": "ban\|unban\|sign-out\|remove-name\|show-name\|remove-avatar\|show-avatar\|allow-avatar", "rule": "…", "note": "…"}`: ban the account (no report needed) / lift the ban (reverses the ban decision, with `note` as the reply; 409 `not_banned` if not banned) / end all its sessions; remove the profile text / restore a profile hidden after reports; remove the profile picture and stop it from being shown / restore a profile picture hidden after reports / allow showing a profile picture again. `rule` (the category broken) and `note` are used for `ban` and `remove-name` |
@@ -212,6 +224,10 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `GET /api/v1/admin/libraries/<id>` | Admin | Library record: `state` (`public\|hidden\|taken-down\|private\|owner-banned\|owner-leaving`), reports (without reporters), decisions, likes / bookmarks / downloads (total, last 7 days, last 30 days), linked GitHub repository, other libraries with the same content, the uploader's risk signals |
 | `GET /api/v1/admin/audit?limit=50&offset=0&action=…&target=…&admin=…` | Admin | Audit log, newest first; `action` filters by prefix (such as `user:ban`), `target` by substring; `next` is the `offset` of the next page |
 | `GET /api/v1/admin/kept`, `GET /api/v1/admin/kept/<sha256>.zip` | Admin | Copies of deleted library files, newest first (`sha256`, `library`, `name`, `ownerId`, `why`: `deleted`, `replaced`, `expired` or `account`, `at`, `until`, `size`, `url`); one copy's zip (not cached, recorded in the audit log as `kept:download`) |
+| `GET /api/v1/admin/queue` | Admin | Everything waiting for an administrator: reported libraries, appeals, accounts, names, profile pictures and reviews |
+| `GET /api/v1/admin/reviews`, `POST /api/v1/admin/reviews/<id>` | Admin | Reviews reported or hidden / `{"action": "remove\|show\|remove-reply\|show-reply", "rule": "…", "note": "…"}` |
+| `POST /api/v1/admin/decisions/<id>` | Admin | `{"action": "uphold\|overturn", "answer": "…"}`: answers an appeal (`uphold` requires `answer`) or reverses a decision |
+| `GET` / `POST /api/v1/admin/admins` | Admin | The administrators / `{"login": "…", "action": "invite\|revoke"}`: the site owner invites someone or ends their appointment |
 
 The sign-in credential goes in the request header `Authorization: Bearer <session>`.
 
@@ -226,7 +242,7 @@ local account added by the operator, with no corresponding GitHub user).
 The same server also serves web pages to browsers. They load only this server's style sheet, images and (on the My
 uploads page only) script, and are shown in the browser's language (or the one chosen on the language page):
 
-- `/`: the catalogue; `?q=` searches (with the same rules as the app), `?sort=new|likes|downloads|name` sorts,
+- `/`: the catalogue; `?q=` searches (with the same rules as the app), `?sort=new|likes|downloads|rating|name` sorts,
   `?kind=mono|color` shows only Monet icons or only colour icons, `?n=` sets the number shown (48 more each time, Show
   more);
 - `/authors`: the author list; `?q=` searches, `?sort=popular|likes|downloads|followers|libraries|new` sorts, `?n=` as
@@ -264,7 +280,10 @@ link preview information (`og:title`, `og:description`, `og:image`).
 Error codes: `bad_link`, `bad_address`, `bad_image`, `too_many`, `signed_out`, `not_a_zip`, `unsafe_paths`, `no_info`,
 `no_name`, `no_license`, `no_icons`, `too_large`, `quota`, `rate_limited`, `duplicate`, `not_owner`, `own_library`,
 `not_found`, `not_admin`, `bad_request`, `expired`, `login_denied`, `login_github`, `login_mismatch`,
-`update_required`, `server_error`; authors and repositories: `bad_email`, `own_profile`, `repo_not_found`,
+`update_required`, `server_error`,
+`account_deleting`, `already_admin`, `already_appealed`, `appeal_closed`, `bad_contact`, `bad_origin`,
+`bad_token`, `not_pending`, `note_required`, `server_full`, `too_long`,
+`unknown_app`, `version_not_higher`; authors and repositories: `bad_email`, `own_profile`, `repo_not_found`,
 `repo_not_yours`, `repo_private`, `repo_linked`, `no_release`, `no_library_asset`, `github_unavailable`; regions:
 `region_unsupported` (HTTP 451); profile pictures: `avatar_locked` (HTTP 403); take-downs: `taken_down` (HTTP 403:
 content that was taken down, or a new version uploaded for a library that was taken down); load: `busy` (HTTP 503, too
@@ -345,11 +364,11 @@ account registration time, and then revokes the token at once. GitHub profile pi
 These change the data directory directly while the server is stopped:
 
 ```
-java -jar hometint-community.jar --config community.properties add <zip> <user name> <user number> [--private]
-java -jar hometint-community.jar --config community.properties profile <user number> <user name> [--name display-name] [--page label=https://…] [--address label=address] [--code label=image.png]
+java -jar hometint-community.jar --config community.properties add <zip> <user name> <user number> [--private] [--replace <id>]
+java -jar hometint-community.jar --config community.properties profile <user number> <user name> [--name display-name] [--page label=https://…] [--address label=address] [--code label=image.png] [--qr label=text]
 ```
 
-`add` publishes a library under the given account (with the same checks as an upload); `profile` sets that account's
+`add` publishes a library under the given account (with the same checks as an upload), or as a new version of that account's library `--replace` names; `profile` sets that account's
 display name and ways to support. A negative user number means a local account that corresponds to no GitHub user (for
 example for test libraries); the user name should preferably contain `--`, which GitHub does not allow in user names,
 so it cannot clash with a real user.
@@ -464,6 +483,7 @@ To stop offering the service in certain countries or regions:
    Geolocation by DB-IP" on the page that refuses access). The file is read again automatically within a minute of
    being updated.
 2. Set `blockedCountries=XX,YY` (ISO 3166-1 two-letter codes) in the configuration and restart the server.
+   `allowedCountries=XX,YY` instead offers the service only there (those in `blockedCountries` stay excluded).
 
 Visitors from these regions can open only `/privacy`, `/rules`, `/regions` (the "Available regions" page), `/language`
 and `GET /api/v1/info` (in which `available` is `false`, and the app tells the user so), and can sign in and out; view,

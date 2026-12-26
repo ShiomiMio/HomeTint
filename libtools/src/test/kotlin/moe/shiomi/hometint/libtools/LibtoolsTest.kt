@@ -13,6 +13,7 @@ import javax.imageio.ImageIO
 import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.LibraryZip
 import moe.shiomi.hometint.format.Safe
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -649,6 +650,48 @@ class LibtoolsTest {
         Msg.zh = false; Msg.ja = true  // (a Japanese system: what Msg starts with there)
         assertTrue(guide().contains("docs/LIBRARY_TOOLS.ja.md"))
         assertTrue(guide("--lang", "en").contains("docs/LIBRARY_TOOLS.md"))
+    }
+
+    @Test
+    fun systemAppsTakesTheMostCompleteIconAlsoOutsideAFolderOrThroughAnAlias() {
+        val dir = folder(info("""{"format":2,"name":"T","aliases":{"com.android.calculator2":"com.example.calc"}}"""),
+            // (An entry point's icon only: nothing for another package to take.)
+            "com.huawei.deskclock/com.huawei.deskclock.AlarmsMainActivity_icon.png" to opaque(),
+            "com.sec.android.app.clockpackage/icon.png" to opaque(), "com.sec.android.app.clockpackage/monochrome.png" to shape(),
+            "icons/com.android.calendar.png" to shape(seed = 3),
+            "com.example.calc/icon.png" to opaque(32))
+        val gaps = SystemAppKinds.gaps(Library.open(dir)).associateBy { it.role.key }
+        assertEquals(setOf("clock", "calendar", "calculator"), gaps.keys)
+        assertEquals("com.sec.android.app.clockpackage", gaps.getValue("clock").from)
+        assertFalse("com.huawei.deskclock" in gaps.getValue("clock").missing)
+        assertEquals(0, cli(ByteArrayOutputStream(), "system-apps", "--copy", dir.path))
+        assertEquals(setOf("icon.png", "monochrome.png"), File(dir, "com.google.android.deskclock").list()!!.toSet())
+        assertArrayEquals(File(dir, "icons/com.android.calendar.png").readBytes(), File(dir, "com.google.android.calendar/monochrome.png").readBytes())
+        assertArrayEquals(File(dir, "com.example.calc/icon.png").readBytes(), File(dir, "com.google.android.calculator/icon.png").readBytes())
+        assertTrue(SystemAppKinds.gaps(Library.open(dir)).isEmpty())
+    }
+
+    /** Chrome's icon isn't Samsung Internet's, nor Google Play's Galaxy Store's: products with their own logo keep to themselves. */
+    @Test
+    fun productsNeitherGiveNorTakeAnotherAppsIcon() {
+        val products = listOf("com.android.chrome", "com.google.android.gm", "com.google.android.keep", "com.android.vending", "com.google.android.apps.photos")
+        val dir = folder(info("""{"format":2,"name":"T"}"""), *products.map { "$it/icon.png" to opaque() }.toTypedArray())
+        assertTrue(SystemAppKinds.gaps(Library.open(dir)).isEmpty())
+        val browser = folder(info("""{"format":2,"name":"T"}"""), "com.huawei.browser/icon.png" to opaque(), "com.huawei.appmarket/icon.png" to opaque(32))
+        val gap = SystemAppKinds.gaps(Library.open(browser)).single()
+        assertTrue("com.sec.android.app.sbrowser" in gap.missing && "com.android.chrome" !in gap.missing)
+    }
+
+    @Test
+    fun packWithANewNameLeavesNoTranslationOfTheOldOne() {
+        val dir = folder(info("""{"format":2,"name":"Old","translations":{"zh":{"name":"旧名","description":"说明"},"ja":{"name":"旧"}}}"""), "com.a/icon.png" to opaque())
+        val out = File(dir.parentFile, "renamed.zip")
+        assertEquals(1, said("pack", dir.path, "-o", out.path, "--name", "n".repeat(81)).first)
+        assertEquals(1, said("pack", dir.path, "-o", out.path, "--name", "").first)
+        assertEquals(0, said("pack", dir.path, "-o", out.path, "--name", "New").first)
+        val info = infoOf(out)
+        assertEquals("New", info["name"])
+        assertEquals(mapOf("zh" to mapOf("description" to "说明")), info["translations"])
     }
 
     @Test
