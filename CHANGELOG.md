@@ -37,6 +37,10 @@
 
 ### Community
 
+- Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps. HomeTint says when the
+  library has it already, and when your wish came true. Only you see your wishes; authors see which apps are wished for
+  and how often, never by whom. After an update they are asked which wishes came true, and can mark or delete wishes, or
+  take none.
 - A library only you can see stays that way in every update.
 - Updates come only from a library's own source.
 - A review, an answer or a report that couldn't be sent opens again with what you typed. Downloads go on when the phone is
