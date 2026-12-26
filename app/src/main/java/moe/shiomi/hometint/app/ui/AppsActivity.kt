@@ -8,7 +8,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -295,18 +294,9 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
             }
         },
     ) { padding ->
-        // List and grid swap with a fade through (Material motion: the old view fades out, the new one fades in from
-        // 92 % scale), on the theme's expressive springs.
-        val motion = androidx.compose.material3.MaterialTheme.motionScheme
-        androidx.compose.animation.AnimatedContent(
-            targetState = grid,
-            transitionSpec = {
-                (androidx.compose.animation.fadeIn(motion.defaultEffectsSpec()) +
-                    androidx.compose.animation.scaleIn(motion.defaultSpatialSpec(), initialScale = 0.92f)) togetherWith
-                    androidx.compose.animation.fadeOut(motion.fastEffectsSpec())
-            },
-            label = "appsView",
-        ) { showGrid ->
+        // List and grid swap with a fade through (Material motion: the old view fades out, then the new one fades in from
+        // 92 % scale): what AnimatedContent does by itself.
+        androidx.compose.animation.AnimatedContent(targetState = grid, label = "appsView") { showGrid ->
         val listState = rememberLazyListState()
         val columns = gridColumns()
         LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState)) {

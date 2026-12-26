@@ -29,8 +29,6 @@ import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -205,9 +203,7 @@ private fun ReviewItem(
 internal fun ActionsMenu(actions: List<Triple<Int, Int, () -> Unit>>, enabled: Boolean = true) {
     Box {
         var menu by remember { mutableStateOf(false) }
-        IconButton(shapes = IconButtonDefaults.shapes(), enabled = enabled, onClick = { menu = true }) {
-            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.more_choices))
-        }
+        TooltipIconButton(R.drawable.ic_more_vert, stringResource(R.string.more_choices), enabled = enabled) { menu = true }
         DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 actions.forEachIndexed { index, (label, icon, run) ->

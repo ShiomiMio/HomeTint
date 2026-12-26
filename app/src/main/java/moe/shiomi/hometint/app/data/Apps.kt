@@ -22,6 +22,8 @@ import java.text.Collator
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.LauncherShape
+import moe.shiomi.hometint.app.NightMode
+import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.core.AdaptiveDraw
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Keys
@@ -84,8 +86,15 @@ object Previews {
     fun dark(ctx: Context) =
         ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
+    /** Whether this app shows itself dark (its own Theme setting, else the phone's mode): what its previews are drawn in. */
+    fun shownDark(ctx: Context) = when (UiPrefs.night) {
+        NightMode.SYSTEM -> dark(ctx)
+        NightMode.LIGHT -> false
+        NightMode.DARK -> true
+    }
+
     /** Background / foreground of themed icons in light or [dark] mode, as the launcher picks them from the system palette. */
-    fun colors(ctx: Context, dark: Boolean = dark(ctx)): Pair<Int, Int> = if (dark) {
+    fun colors(ctx: Context, dark: Boolean): Pair<Int, Int> = if (dark) {
         ctx.getColor(android.R.color.system_neutral1_800) to ctx.getColor(android.R.color.system_accent1_100)
     } else {
         ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_neutral2_700)
@@ -121,7 +130,7 @@ object Previews {
 
     /** A glyph drawn on the themed plate. */
     @WorkerThread
-    fun themed(ctx: Context, glyph: Drawable?, size: Int, dark: Boolean = dark(ctx)): Bitmap? {
+    fun themed(ctx: Context, glyph: Drawable?, size: Int, dark: Boolean = shownDark(ctx)): Bitmap? {
         if (glyph == null) return null
         LauncherShape.plate(ctx) // loads the reported glyph scale before the first render
         val mask = IconRender.toAlpha8(IconRender.render(ctx, glyph, size)) ?: return null
@@ -131,7 +140,7 @@ object Previews {
     }
 
     @WorkerThread
-    fun forApp(ctx: Context, entry: AppEntry, rules: Rules, size: Int, dark: Boolean = dark(ctx), launcher: Boolean = true): Result {
+    fun forApp(ctx: Context, entry: AppEntry, rules: Rules, size: Int, dark: Boolean = shownDark(ctx), launcher: Boolean = true): Result {
         val r = Resolver.resolve(ctx, entry.component, entry.info, rules, Store.localFiles)
         // (On this launcher ([launcher]): its icon pack's monochrome layer, where the module puts it before a generated
         // glyph. Not for what is made of the glyph: libraries, other systems' themes.)
@@ -150,7 +159,7 @@ object Previews {
      * cut to the system shape, or kept as made in the square an icon covers); else its own icon.
      */
     @WorkerThread
-    fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = dark(ctx)): Bitmap? {
+    fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = shownDark(ctx)): Bitmap? {
         val spec = (colors[entry.activityTarget] ?: colors[entry.pkg])?.takeIf { it != "-" }?.split(':') ?: return drawerIcon(ctx, entry, size)
         // (A picture for dark mode that can't be read: the icon, as the launcher draws it then.)
         val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return drawerIcon(ctx, entry, size)
@@ -233,7 +242,7 @@ object Previews {
 
     /** Drops renders made with other themed colours (dark mode or the wallpaper changed); called as a page opens. */
     fun sync(ctx: Context) {
-        val now = runCatching { colors(ctx) }.getOrNull() ?: return
+        val now = runCatching { colors(ctx, dark(ctx)) }.getOrNull() ?: return
         val before = lastColors
         lastColors = now
         if (before != null && before != now) cache.evictAll()

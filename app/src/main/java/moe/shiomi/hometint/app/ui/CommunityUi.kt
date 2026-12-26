@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package moe.shiomi.hometint.app.ui
 
 import android.content.Intent
@@ -23,8 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -374,9 +374,7 @@ fun SourceDialog(sources: List<String>, selected: String?, builtIn: String?, onD
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (s != builtIn) {
-                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { onRemove(s) }) {
-                                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
-                            }
+                            TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.delete)) { onRemove(s) }
                         }
                     }
                 }

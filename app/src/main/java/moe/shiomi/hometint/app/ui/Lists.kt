@@ -271,14 +271,16 @@ fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, onChange: (Fl
 
 /**
  * A preview bitmap rendered off the main thread and cached by [key]. Decorative by default: the row it sits in
- * names it.
+ * names it. Kept apart for light and dark: a Monet icon is drawn in the mode the app shows itself in (Previews.shownDark),
+ * and a page still open behind the settings has to follow a change there.
  */
 @Composable
 fun PreviewImage(key: String, size: Dp, fallback: (() -> Bitmap?)? = null, description: String? = null, task: () -> Bitmap?) {
-    val image by produceState<ImageBitmap?>(Previews.cached(key)?.asImageBitmap(), key) {
+    val shown = if (isDark()) "$key:shown-dark" else key
+    val image by produceState<ImageBitmap?>(Previews.cached(shown)?.asImageBitmap(), shown) {
         // The fallback runs outside Previews.load's error handling: an exception here would end the app.
         value = withContext(Dispatchers.IO) {
-            (Previews.load(key, task) ?: runCatching { fallback?.invoke() }.getOrNull()?.also { it.prepareToDraw() })?.asImageBitmap()
+            (Previews.load(shown, task) ?: runCatching { fallback?.invoke() }.getOrNull()?.also { it.prepareToDraw() })?.asImageBitmap()
         }
     }
     val img = image

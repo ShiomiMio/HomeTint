@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -27,11 +29,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,7 +143,12 @@ internal fun SystemThemesScreen(nav: Nav) {
         }
         val list = groups
         if (list == null) {
-            item(contentType = "loading") { Box(Modifier.size(Spacing.Space700)) { LoadingIndicator() } }
+            item(contentType = "loading") {
+                val loading = stringResource(R.string.loading)
+                Box(Modifier.fillMaxWidth().padding(top = Spacing.Space700), contentAlignment = Alignment.Center) {
+                    LoadingIndicator(Modifier.semantics { contentDescription = loading })
+                }
+            }
             return@Page
         }
         if (list.isEmpty()) item(contentType = "empty") { EmptyState(stringResource(R.string.system_themes_empty), R.drawable.ic_file_open) }
