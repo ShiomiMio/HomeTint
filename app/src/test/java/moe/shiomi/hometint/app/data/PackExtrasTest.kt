@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import moe.shiomi.hometint.format.LibraryZip
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -191,6 +192,23 @@ class PackExtrasTest {
         assertEquals(full.dynamic, full.only(mono = false, color = true, targets = setOf("com.w/com.w.Main"), files = emptySet())!!.dynamic)
         assertEquals(full.layers, full.only(mono = false, color = true, files = setOf(color(7)))!!.layers)
         assertNull(full.copy(fallback = null).only(mono = false, color = true, targets = setOf("com.none/com.none.Main"), files = emptySet()))
+    }
+
+    @Test
+    fun darkPicturesOfClocksAndCalendars() {
+        val clock = full.clocks.getValue("com.clock/com.clock.Main")
+        val hour = clock.layers.first { it.role == LibraryZip.ClockRole.HOUR }.file
+        val days = full.calendars.getValue("com.cal/com.cal.Main")
+        val text = LibraryZip.CalendarText(1, 2, null, LibraryZip.CalendarText(3, null, null))
+        val x = full.copy(darks = mapOf(hour to color(70), color(19) to color(20)) + days.associateWith { color(71) }, calendarText = text)
+        assertEquals(x, PackExtras.fromJson(x.toJson()))
+        // A layer without a dark picture is the same in dark mode; a calendar needs all of its days.
+        assertEquals(clock.layers.map { if (it.file == hour) color(70) else it.file }, x.darkLayers(clock.layers)!!.map { it.file })
+        assertNull(full.darkLayers(clock.layers))
+        assertEquals(PackExtras.DAYS, x.darkDays(days)!!.size)
+        assertNull(x.copy(darks = x.darks - days[4]).darkDays(days))
+        // With one app of a library, its calendar's go; the clock's of another app don't.
+        assertEquals(days.toSet(), x.only(mono = true, color = true, targets = setOf("com.cal/com.cal.Main"), files = emptySet())!!.darks.keys)
     }
 
     @Test

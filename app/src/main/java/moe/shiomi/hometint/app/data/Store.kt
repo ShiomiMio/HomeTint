@@ -722,8 +722,6 @@ object Store {
         val lines = ArrayList<String>()
         val masks = HashSet<String>()
         val colors = HashSet<String>()
-        // (Several libraries may have the same picture, or an icon picked by hand be of one of them: the first's dark one.)
-        val dark = c.libraries.mapNotNull { packExtras(it.id)?.takeIf { x -> x.darks.isNotEmpty() } }
         fun darkLine(t: String, kind: Char, files: List<String>?) {
             if (files == null) return
             colors += files
@@ -747,14 +745,15 @@ object Store {
         }
         for ((t, src) in color) {
             val x = packExtras(src.lib) ?: continue
-            // (Their pictures for dark mode, §2.12, on lines of their own.)
+            // (Their pictures for dark mode, §2.12, on lines of their own: this library's, as another may have the same hands on
+            // another face.)
             lookup(x.clocks, src.target)?.let { k ->
                 clockLine(t, 'K', k, k.layers, colors)
-                darkLine(t, 'N', dark.firstNotNullOfOrNull { it.darkLayers(k.layers) }?.map { it.file })
+                darkLine(t, 'N', x.darkLayers(k.layers)?.map { it.file })
             }
             lookup(x.calendars, src.target)?.let { days ->
                 daysLine(t, 'D', days, colors)
-                darkLine(t, 'E', dark.firstNotNullOfOrNull { it.darkDays(days) })
+                darkLine(t, 'E', x.darkDays(days))
             }
         }
         return LiveIcons(lines.sorted().joinToString("\n"), masks, colors)

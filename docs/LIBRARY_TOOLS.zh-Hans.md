@@ -337,7 +337,7 @@ hometint-libtools upgrade SeaSalt.zip
 hometint-libtools preview SeaSalt
 ```
 
-在图标库旁生成 `SeaSalt-preview.html`（`preview .` 在文件夹旁生成 `<文件夹名>-preview.html`）。这是一个单独的文件，任何浏览器都能在不联网的情况下打开。页面按应用依次显示浅色和深色主题图标底板上的莫奈图标、彩色图标，以及深色方块上的彩色图标深色模式图片（图标库格式第 2.12 节，如有）；别名会标出所指向的应用。底板颜色与 AOSP Launcher3 一致，按示例壁纸颜色计算，可在页面顶部切换。页面还列出图标库信息和 `check` 发现的错误与警告，并可按包名筛选应用。
+在图标库旁生成 `SeaSalt-preview.html`（`preview .` 在文件夹旁生成 `<文件夹名>-preview.html`）。这是一个单独的文件，任何浏览器都能在不联网的情况下打开。页面按应用依次显示浅色和深色主题图标底板上的莫奈图标、彩色图标，深色方块上的彩色图标深色模式图片（图标库格式第 2.12 节，如有），以及应用的时钟、日历和它们的深色版本；别名会标出所指向的应用。底板颜色与 AOSP Launcher3 一致，按示例壁纸颜色计算，可在页面顶部切换。页面还列出图标库信息和 `check` 发现的错误与警告，并可按包名筛选应用。
 
 | 选项 | |
 |---|---|
@@ -385,7 +385,7 @@ jobs:
 | `ok` | 是否通过（与退出码一致） |
 | `errors`、`warnings`、`notes` | 各级结果的数量 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages`、`calendars`（完整的日历数）、`fallbackPictures`、`entryPoints`（读取到的 Activity 名称数）、`extraColorIcons`、`layeredIcons`、`darkIcons`（有深色版本的彩色图标）、`clocks`、`calendarBackgrounds`、`dynamicApps`（含动态图的应用）、`categories`、`launcherKeywords` |
+| `stats` | `apps`（覆盖的应用数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` 可写成别名的应用数）、`oversizedImages`、`calendars`（完整的日历数）、`fallbackPictures`、`entryPoints`（读取到的 Activity 名称数）、`extraColorIcons`、`layeredIcons`、`darkIcons`（有深色版本的彩色图标）、`clocks`、`calendarBackgrounds`、`darkClocks`、`darkCalendars`、`darkCalendarBackgrounds`（各自有深色版本的数量）、`dynamicApps`（含动态图的应用）、`categories`、`launcherKeywords` |
 | `findings` | 每条结果：`level`（`error` / `warning` / `note`）、`code`、`path`（可能为 `null`）、`message` |
 | `apps` | 覆盖的应用列表（仅在加 `--list` 时） |
 
@@ -443,7 +443,8 @@ jobs:
 | `entry_points` | 入口文件不会被读取（没有信息文件，或不是 JSON 对象），或其中部分条目被忽略 | 按 `"包名": ["完整 Activity 类名"]` 的格式编写，放在信息文件旁边 |
 | `entry_points_size` | 入口文件超过 4 MB，不会被读取 | 只保留图标库需要的包名 |
 | `layer_icon` | 图层（`.<主名>_foreground.png`）旁边没有彩色图标，不会被使用 | 在旁边放上图标 `<主名>.png` |
-| `dark_icon` | 深色图片（`.<主名>_dark.png`）旁边没有彩色图标，不会被使用 | 在旁边放上图标 `<主名>.png` |
+| `dark_icon` | 深色图片（`.<主名>_dark.png`）旁边没有它对应的图片，不会被使用 | 在旁边放上对应的图标、日期图标、时钟图层或日历背景 |
+| `calendar_dark_days` | 某个日历的 31 个日期图标只有一部分有深色版本，因此一个都不会使用 | 补上缺少的日期（`.icon_1_dark.png` 到 `.icon_31_dark.png`） |
 | `pack_data` | `hometint-icon-pack.json` 不会被读取（没有信息文件，或不是 JSON 对象） | 按[格式规范 §2.10](LIBRARY_FORMAT.zh-Hans.md#210-hometint-icon-packjson) 的写法编写 |
 | `pack_data_size` | `hometint-icon-pack.json` 超过 4 MB，不会被读取 | 精简内容 |
 | `pack_data_paths` | `hometint-icon-pack.json` 中有路径没有对应的图标，会被忽略 | 改正路径，或补上图标 |
@@ -474,6 +475,8 @@ jobs:
 | `png16` | 每通道 16 位的 PNG，读取时按 8 位处理（`pack` 会转换） |
 | `mono_size`、`color_size` | 图片大于 HomeTint 保存的尺寸（`pack` 会提前缩小） |
 | `color_square` | 彩色图标不是正方形，HomeTint 会居中放到透明的正方形上（`pack` 会提前处理） |
+| `clock_dark`、`calendar_dark` | 应用的图标有深色版本，时钟或日历没有，在深色模式下仍是浅色 |
+| `calendar_text_dark` | 日历背景有深色版本，但 `calendarText` 中没有 `dark` 颜色：上面的日期使用浅色模式的颜色 |
 | `calendar_icon` | 图标库中没有某种图标的应用带有这种日历（彩色或莫奈）：只有该应用的这种图标来自这个图标库时，才会使用它的日期图标 |
 | `fallback_files` | 写了 `fallback`，但没有后备样式的图片（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`），因此不起作用 |
 | `clock_icon` | 时钟所属的应用在图标库中没有图标（自己的和通过别名的都没有）：不会转动指针的启动器不会为它显示图标 |
