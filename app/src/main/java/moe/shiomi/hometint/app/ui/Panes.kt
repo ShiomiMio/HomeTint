@@ -111,3 +111,7 @@ fun contentMargins(): Pair<Dp, Dp> {
         Embedding.Pane.DETAIL -> inner to outer
     }
 }
+
+/** The width a page's content has: the window's (in a split, the pane's) without its [contentMargins]. */
+@Composable
+internal fun contentWidth(): Dp = contentMargins().let { (start, end) -> windowWidthDp() - start - end }

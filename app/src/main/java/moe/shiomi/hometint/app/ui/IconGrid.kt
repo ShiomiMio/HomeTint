@@ -47,7 +47,7 @@ import moe.shiomi.hometint.core.Resolver
 
 /** Cells a row of [iconGrid] has. */
 @Composable
-internal fun gridColumns(): Int = maxOf(4, ((windowWidthDp() - windowMargin() * 2) / CELL).toInt())
+internal fun gridColumns(): Int = maxOf(4, (contentWidth() / CELL).toInt())
 
 /**
  * [apps]' icons at once, as HomeTint draws them now: Monet icons as the launcher colours them in light or [dark], or

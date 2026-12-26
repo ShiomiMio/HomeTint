@@ -6,9 +6,12 @@
 package moe.shiomi.hometint.app.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,9 +21,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -43,8 +46,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
 import moe.shiomi.hometint.R
 
 /** A top-level page. */
@@ -63,6 +68,15 @@ internal val LocalTabReselected = staticCompositionLocalOf<SharedFlow<Unit>?> { 
 internal fun ReselectEffect(toTop: suspend () -> Unit) {
     val taps = LocalTabReselected.current ?: return
     LaunchedEffect(taps) { taps.collect { toTop() } }
+}
+
+/**
+ * [list] back at its top with the bar above it whole again: [offset] is how far that is scrolled away, [set] moves it (a
+ * list scrolled by the app doesn't tell its bar).
+ */
+internal suspend fun backToTop(list: LazyListState, offset: Float, set: (Float) -> Unit) = coroutineScope {
+    if (offset != 0f) launch { animate(offset, 0f) { v, _ -> set(v) } }
+    list.animateScrollToItem(0)
 }
 
 /** Whether the tabs are on the rail here (m3 rail: from expanded windows on, in the list pane too; the bar below that). */
@@ -89,10 +103,9 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
 
     @Composable
     fun Pages(modifier: Modifier) {
-        // (Top-level pages have no place in relation to each other: they fade, in the scheme's own effects springs.)
-        val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-        val leave = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-        AnimatedContent(tab, modifier, transitionSpec = { fadeIn(enter) togetherWith fadeOut(leave) }, label = "tab") { t ->
+        // (Top-level pages have no place in relation to each other: the old one fades out, then the new one in (m3
+        // Transitions, Top level), in the times of AnimatedContent's own fade through. Springs can't wait for each other.)
+        AnimatedContent(tab, modifier, transitionSpec = { fadeIn(tween(220, delayMillis = 90)) togetherWith fadeOut(tween(90)) }, label = "tab") { t ->
             holder.SaveableStateProvider(t) {
                 CompositionLocalProvider(LocalTabReselected provides if (t == tab) reselected else null) { content(t) }
             }
@@ -101,7 +114,8 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
 
     if (rail) {
         Row(Modifier.fillMaxSize()) {
-            WideNavigationRail {
+            // (m3 Navigation rail: in the middle on tablets, where hands hold them; the rail shows on nothing smaller.)
+            WideNavigationRail(arrangement = Arrangement.Center) {
                 tabs.forEach { t ->
                     WideNavigationRailItem(
                         selected = t == tab,

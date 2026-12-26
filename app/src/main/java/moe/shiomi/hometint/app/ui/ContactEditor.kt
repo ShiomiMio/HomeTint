@@ -19,9 +19,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
@@ -35,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -109,11 +105,7 @@ internal fun LazyListScope.contactGroup(
                 verticalAlignment = listItemAlignment(),
                 leadingContent = { ListIcon(contactIcon(c.kind)) },
                 supportingContent = { Text(c.shown, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                trailingContent = {
-                    IconButton(shapes = IconButtonDefaults.shapes(), enabled = enabled, onClick = { onRemove(i) }) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.remove))
-                    }
-                },
+                trailingContent = { TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.remove), enabled = enabled) { onRemove(i) } },
             ) { Text(contactTitle(c)) }
         } else {
             NavItem(R.drawable.ic_add, stringResource(R.string.contact_add), null, shapes, enabled = enabled, onClick = onAdd)

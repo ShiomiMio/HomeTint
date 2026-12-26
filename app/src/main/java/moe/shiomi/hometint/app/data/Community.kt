@@ -69,6 +69,9 @@ object Community {
     private val SHA256 = Regex("[0-9a-f]{64}")
     /** Longest name shown for a user. */
     const val NAME_MAX = 40
+
+    /** How long an upload may be "Only you" in all, in days, where the server hasn't said (its own default, docs/COMMUNITY.md). */
+    const val PRIVATE_DAYS = 30
     /** Longest support page taken from a server. */
     private const val LINK_MAX = 300
     /** A payment code's picture: at most this many bytes downloaded, this many px a side sent. */
@@ -238,7 +241,7 @@ object Community {
     class Me(
         val login: String, val admin: Boolean, val used: Long, val quota: Long, val maxSize: Long, val libraries: List<Entry>,
         val liked: Set<String> = emptySet(), val favorites: Set<String> = emptySet(), val support: List<PackSupport.Entry> = emptyList(),
-        val deleteAt: Long = 0, val deleteDays: Int = 14, val privateDays: Int = 7,
+        val deleteAt: Long = 0, val deleteDays: Int = 14, val privateDays: Int = PRIVATE_DAYS,
         /** The name they chose to be shown by ("" when none: their GitHub user name is shown). */
         val name: String = "",
         val decisions: List<Decision> = emptyList(), val banned: Boolean = false, val warned: Boolean = false,
@@ -969,7 +972,7 @@ object Community {
             favorites = o.list("favorites").filterIsInstance<String>().filter(::isId).toSet(),
             support = support(o), deleteAt = o.long("deleteAt").coerceAtLeast(0),
             deleteDays = o.int("deleteDays").takeIf { it in 1..365 } ?: 14,
-            privateDays = o.int("privateDays").takeIf { it in 1..365 } ?: 7,
+            privateDays = o.int("privateDays").takeIf { it in 1..365 } ?: PRIVATE_DAYS,
             name = Safe.text(o.str("name"), NAME_MAX),
             decisions = o.list("decisions").take(200).mapNotNull { decision(it.asObject()) }.distinctBy { it.id },
             banned = o.bool("banned"), warned = o.bool("warned"), nameHidden = o.bool("nameHidden"), policies = version(o.str("policies")),

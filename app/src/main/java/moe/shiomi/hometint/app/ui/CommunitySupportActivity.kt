@@ -130,7 +130,7 @@ internal fun CommunitySupportScreen(nav: Nav) {
                 )
                 item(contentType = "footer") {
                     Text(stringResource(R.string.community_support_where), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.Space300))
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.Space300).padding(horizontal = Spacing.Space200))
                 }
             }
             failed -> item(contentType = "empty") {

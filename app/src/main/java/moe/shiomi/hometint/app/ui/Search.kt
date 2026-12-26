@@ -214,7 +214,11 @@ fun SearchPage(
             // (Kept with the page: also while another top-level page shows, and over a rotation.)
             rememberSaveableStateHolder().SaveableStateProvider(listKey ?: "") {
                 val listState = rememberLazyListState()
-                ReselectEffect { listState.animateScrollToItem(0) }
+                ReselectEffect {
+                    val bar = scrollBehavior.scrollState
+                    bar.contentOffset = 0f
+                    backToTop(listState, bar.scrollOffset) { bar.scrollOffset = it }
+                }
                 LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState), content = content)
             }
         }
