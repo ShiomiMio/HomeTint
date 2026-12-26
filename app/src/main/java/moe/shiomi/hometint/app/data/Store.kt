@@ -353,8 +353,10 @@ object Store {
             val b = BitmapFactory.decodeByteArray(original, 0, original.size, o) ?: return original
             val px = IntArray(b.width * b.height)
             b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
-            val small = runCatching { moe.shiomi.hometint.format.PngCompress.encode(b.width, b.height, px) }.getOrNull()
             b.recycle()
+            // (Already so small: not kept in the cache either, the file itself is as quick to read.)
+            if (!own && !deep && moe.shiomi.hometint.format.PngCompress.isPacked(original, px)) return original
+            val small = runCatching { moe.shiomi.hometint.format.PngCompress.encode(o.outWidth, o.outHeight, px) }.getOrNull()
             if (small != null && (small.size < original.size || deep || own)) small else original
         }
         bestEffort { writeAtomic(cache, best) }

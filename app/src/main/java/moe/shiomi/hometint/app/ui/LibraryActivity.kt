@@ -243,7 +243,8 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                         shapes = shapes,
                         colors = segmentedColors(),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        leadingContent = { ListLoading() },
+                        // (The loading indicator only until there is a share to show: one indicator at a time.)
+                        leadingContent = { if (imported.all > 0) ListIcon(R.drawable.ic_file_open) else ListLoading() },
                         supportingContent = { MakingProgress(imported.done, imported.all, null) },
                     ) { Text(stringResource(if (Libraries.Task.kind != Libraries.Task.Kind.INSTALL) R.string.creating else R.string.importing)) }
                 }

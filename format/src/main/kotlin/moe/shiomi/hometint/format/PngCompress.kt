@@ -74,6 +74,57 @@ object PngCompress {
         return null
     }
 
+    /**
+     * Whether PNG [png], whose pixels are [argb], is already as [encode] writes one: nothing in it but its pixels, in the
+     * colour type encode would choose, at zlib's best level. Writing such a picture again takes most of an export's time
+     * and gives the same size (a library that was made with HomeTint's tools: every picture of it).
+     */
+    fun isPacked(png: ByteArray, argb: IntArray): Boolean {
+        if (png.size < 26 || !png.copyOf(8).contentEquals(SIGNATURE)) return false
+        var i = 8
+        var level = -1
+        while (i + 8 <= png.size) {
+            val length = intAt(png, i)
+            if (length < 0 || length > png.size - i - 12) return false
+            when (String(png, i + 4, 4, Charsets.ISO_8859_1)) {
+                "IHDR", "PLTE", "tRNS" -> Unit
+                // (The two top bits of a zlib stream's second byte: how hard its writer tried, 3 the most.)
+                "IDAT" -> if (level < 0 && length >= 2) level = (png[i + 9].toInt() and 0xFF) ushr 6
+                "IEND" -> return level == 3 && i + 12 == png.size && hasBestType(png[24].toInt(), png[25].toInt(), argb)
+                else -> return false
+            }
+            i += 12 + length
+        }
+        return false
+    }
+
+    /**
+     * Whether [depth] and colour [type] are the smallest that hold [argb]: a palette's, or that of [truecolor]. (Of 256
+     * colours or fewer without a palette, only trying says which is smaller: no.)
+     */
+    private fun hasBestType(depth: Int, type: Int, argb: IntArray): Boolean {
+        if (type == 3) return true
+        if (depth != 8) return false
+        val colors = HashSet<Int>()
+        var opaque = true
+        var gray = true
+        for (p in argb) {
+            if (p ushr 24 != 0xFF) opaque = false
+            if (p ushr 24 == 0) {
+                if (colors.size <= 256) colors += 0
+                continue
+            }
+            val r = p shr 16 and 0xFF
+            if (r != (p shr 8 and 0xFF) || r != (p and 0xFF)) gray = false
+            if (colors.size <= 256) colors += p
+            // (Nothing smaller than RGBA holds it any more.)
+            if (!opaque && !gray && colors.size > 256) return type == 6
+        }
+        return colors.size > 256 && type == truecolorType(opaque, gray)
+    }
+
+    private fun truecolorType(opaque: Boolean, gray: Boolean): Int = if (gray) (if (opaque) 0 else 4) else if (opaque) 2 else 6
+
     private fun intAt(b: ByteArray, i: Int) = ((b[i].toInt() and 0xff) shl 24) or ((b[i + 1].toInt() and 0xff) shl 16) or
         ((b[i + 2].toInt() and 0xff) shl 8) or (b[i + 3].toInt() and 0xff)
 
@@ -145,11 +196,12 @@ object PngCompress {
     }
 
     private fun truecolor(width: Int, height: Int, px: IntArray, opaque: Boolean, gray: Boolean): Raw {
-        val (type, bpp) = when {
-            gray && opaque -> 0 to 1
-            gray -> 4 to 2
-            opaque -> 2 to 3
-            else -> 6 to 4
+        val type = truecolorType(opaque, gray)
+        val bpp = when (type) {
+            0 -> 1
+            4 -> 2
+            2 -> 3
+            else -> 4
         }
         val rows = Array(height) { y ->
             val row = ByteArray(width * bpp)
