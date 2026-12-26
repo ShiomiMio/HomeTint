@@ -21,6 +21,7 @@
 - **上传**：在“图标库”页点按图标库 →“上传到社区”。必须填写许可协议，上传后立即公开。再次上传同一个图标库会更新社区中的版本。
 - **举报和删除**：可以举报别人的图标库（侵犯版权、不当内容、无法使用、其他），也可以删除自己上传的图标库。被足够多的不同用户举报后，图标库会先隐藏，等待管理员处理。
 - **点赞和收藏**：登录后可以给别人的图标库点赞（只公开总数，不能给自己点），也可以收藏（只有自己看得到）。目录可以按最新、赞数、下载量、评价或名称排序，也可以只看收藏。
+- **许愿池**：登录后可以在别人图标库的页面，或社区里的“许愿池”，许愿让图标库加入某个应用的图标。可以输入应用名，也可以选择已安装的应用。图标库已有这个应用时会提示，仍可继续许愿。愿望只有自己看得到；作者只能看到哪些应用被许愿、各有多少人，看不到是谁。新版本加入了被许愿的应用时，系统会询问作者愿望是否实现，只有作者确认后状态才会改变。作者也可以把愿望标记为计划中、已实现或暂无计划，删除或举报愿望，或让图标库不再接受许愿。
 - **搜索**：顶部搜索栏按名称、简介（各语言）、作者、上传者和许可协议查找，名称命中的排在前面。搜索在设备上对已下载的目录进行，搜索内容不会发给服务器；只当作普通文字比较（不当作正则表达式或查询语句），最多看前 100 个字符、8 个词，忽略大小写、全半角和不可见字符。
 - **打赏**：作者可以在账户中填写打赏方式（https 网页如爱发电、Ko-fi、GitHub Sponsors，区块链地址，或收款码），显示在他的图标库旁和作者页上。添加收款码图片时，应用先在手机上识别其中的标准二维码：识别到时只上传二维码中的文字（例如付款链接），不上传图片，应用和网页据此画出二维码；识别不到时上传图片。HomeTint 不经手任何款项。
 - **头像**：图标库旁、作者页和作者列表显示用户的头像。默认是 GitHub 头像；也可以在账户中上传一张图片（应用先裁剪成正方形并缩小，不超过 1 MB），或不显示头像（显示名称的第一个字）。
@@ -53,6 +54,7 @@
 - 服务器不记录访问者的 IP 地址（频率限制只保存在内存中；`traffic.json` 只有全站当天的下载字节合计）。
 - 文件先写入磁盘（fsync）再移入 `files/`，状态文件同样；停机中途留下的临时文件（`upload*.zip`、`repo*.zip`、`add*.zip`、`*.tmp` 等服务器自己的临时文件名，超过一小时的）在启动时清理。点赞、收藏、关注和下载计数最多延迟 2 秒、合并写入 `state.json`，停止服务器时立即写入。
 - 点赞只保存用户编号，只公开总数；收藏和导出的数据只有本人能取得。删除账户到期后，库、文件、赞、收藏和资料全部删除，举报保留但去掉账户名（见 [PRIVACY.zh-Hans.md](PRIVACY.zh-Hans.md) 第八条）。
+- 愿望保存用户编号、输入的应用名（最多 60 个字符，一行）、选择已安装应用时的包名、时间和作者的答复。作者看到的是每个应用一行，只有人数和日期（精确到天），行编号不透露任何人的信息。同一个人对同一应用只能有一个未实现的愿望，在一个图标库最多 20 个未实现的愿望，每天最多许愿 20 次。未答复的愿望保留到撤回、图标库被删除或账号被删除为止；已答复的在答复一年后删除。撤回的愿望 10 分钟内可以恢复（只存在内存中）；撤回前已被举报的，保留到管理员查看为止，最多 30 天。
 
 ## 4. 服务器接口（v1）
 
@@ -97,6 +99,14 @@
 | `PUT` / `DELETE /api/v1/reviews/<id>/reply` | 是 | `{"text": "…"}` 回复自己图标库的评论（只有一条回复，可以修改）/ 删除回复 |
 | `GET /api/v1/me/reviews?offset=`、`POST /api/v1/me/reviews/seen` | 是 | 自己图标库收到的评论，标出新的 / 全部标为已读 |
 | `GET /api/v1/me/written`、`POST /api/v1/me/replies/seen` | 是 | 自己写的评论，标出新的回复 / 全部标为已读 |
+| `GET /api/v1/me/wishes`、`POST /api/v1/me/wishes/seen` | 是 | 自己的愿望，新的在前（`id`、`library`、`libraryName`、`name`、`package`、`status`：`waiting`、`planned`、`granted`、`declined` 或 `removed`、`version` 和日期），标出上次查看后实现的 / 标为已看 |
+| `DELETE` / `PUT /api/v1/me/wishes/<id>` | 是 | 撤回愿望 / 恢复 10 分钟内撤回的愿望 |
+| `POST /api/v1/libraries/<id>/wishes/check` | 是 | `{"name": "…", "package": "…"}`（`package` 可省略），许愿前查询：图标库里这个应用的图标（`has`，按名称匹配到的 `exact` 为 `false`）、自己未实现的同一愿望（`mine`）、作者是否已表示暂无计划（`declined`），以及有这个应用的其他公开图标库（`others`，只列几个） |
+| `POST /api/v1/libraries/<id>/wishes` | 是 | 请求内容同上：许愿（201）。错误：403 `own_library`、403 `wishes_off`、409 `already_wished`、409 `too_many_wishes`、429 `rate_limited` |
+| `GET` / `PUT /api/v1/libraries/<id>/wishes` | 是 | 图标库作者用：统计（`open`、`granted`、`recent`、`apps`、`new`、`confirm`）和每个应用一行的愿望及人数，`maybe` 是可能实现了它的版本 / `{"on": false}` 不再接受许愿 |
+| `POST /api/v1/libraries/<id>/wishes/answer` | 是 | 作者用：`{"changes": [{"app": "<行编号>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}`（`keep`：这个版本没有实现，不再就它询问），返回 `undo`；`{"undo": "…"}` 撤销该次操作 |
+| `POST /api/v1/libraries/<id>/wishes/report` | 是 | 作者用：举报愿望的文字：`{"app": "<行编号>", "reason": "spam\|inappropriate\|other", "note": "…"}` |
+| `GET /api/v1/me/pools`、`POST /api/v1/me/pools/seen` | 是 | 自己的图标库及其愿望统计 / 把收到的愿望标为已看 |
 | `GET /api/v1/me/stats` | 是 | 自己图标库最近 30 天每天的下载、点赞和新增关注，以及总数和评价 |
 | `POST /api/v1/decisions/<id>/appeal` | 是 | `{"text": "…"}` 对关于自己的决定提出申诉：30 天内，只能一次（最多 2000 个字符） |
 | `POST /api/v1/me/admin` | 是 | `{"action": "accept\|decline\|resign"}`：答复站长的管理员邀请，或辞去管理员 |
@@ -109,14 +119,15 @@
 | `GET /api/v1/admin/libraries/<id>` | 管理员 | 图标库档案：`state`（`public\|hidden\|taken-down\|private\|owner-banned\|owner-leaving`）、举报（不含举报者）、决定、点赞 / 收藏 / 下载（总数、近 7 天、近 30 天）、关联的 GitHub 仓库、内容相同的其他图标库、上传者的风险因素 |
 | `GET /api/v1/admin/audit?limit=50&offset=0&action=…&target=…&admin=…` | 管理员 | 审计日志，新的在前；`action` 按开头筛选（如 `user:ban`），`target` 按包含筛选；`next` 为下一页的 `offset` |
 | `GET /api/v1/admin/kept`、`GET /api/v1/admin/kept/<sha256>.zip` | 管理员 | 已删除图标库的文件副本，新的在前（`sha256`、`library`、`name`、`ownerId`、`why`：`deleted`、`replaced`、`expired` 或 `account`，`at`、`until`、`size`、`url`）；某一份副本的 zip（不缓存，作为 `kept:download` 记入操作记录） |
-| `GET /api/v1/admin/queue` | 管理员 | 等待管理员处理的全部内容：被举报的图标库、申诉、账号、昵称、头像和评论 |
+| `GET /api/v1/admin/queue` | 管理员 | 等待管理员处理的全部内容：被举报的图标库、申诉、账号、昵称、头像、评论和愿望 |
 | `GET /api/v1/admin/reviews`、`POST /api/v1/admin/reviews/<id>` | 管理员 | 被举报或隐藏的评论 / `{"action": "remove\|show\|remove-reply\|show-reply", "rule": "…", "note": "…"}` |
+| `POST /api/v1/admin/wishes/<id>` | 管理员 | `{"action": "done"}`：处理完被举报的愿望；作者的许愿池里不再显示它 |
 | `POST /api/v1/admin/decisions/<id>` | 管理员 | `{"action": "uphold\|overturn", "answer": "…"}`：答复申诉（`uphold` 须写 `answer`）或撤销决定 |
 | `GET` / `POST /api/v1/admin/admins` | 管理员 | 管理员名单 / `{"login": "…", "action": "invite\|revoke"}`：站长邀请管理员或撤销任命 |
 
 登录凭证放在请求头 `Authorization: Bearer <session>` 中。
 
-目录条目还带有：`downloads`（下载总数，同一人一天只计一次，不计上传者本人）、`previewKinds`（与 `previews` 一一对应：`cover`、`color` 或 `mono`，莫奈图标是透明底上的白色图形，应按主题着色）、`ownerName`（上传者设置的昵称）、`ownerAvatar`（上传者显示的头像地址，不显示时为 `null`）、`github`（为 `false` 时是运营者添加的本地账户，没有对应的 GitHub 用户）。
+目录条目还带有：`downloads`（下载总数，同一人一天只计一次，不计上传者本人）、`previewKinds`（与 `previews` 一一对应：`cover`、`color` 或 `mono`，莫奈图标是透明底上的白色图形，应按主题着色）、`ownerName`（上传者设置的昵称）、`ownerAvatar`（上传者显示的头像地址，不显示时为 `null`）、`github`（为 `false` 时是运营者添加的本地账户，没有对应的 GitHub 用户）、`wishes`（图标库是否接受许愿；没有这一项的服务器不支持许愿）。
 
 ### 4.1 网页
 

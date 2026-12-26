@@ -1085,7 +1085,52 @@
   "change_icon": "アイコンを変更",
   "in_use": "使用中",
   "use_library": "このライブラリを使用",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "願いの泉",
+  "wish_make": "願いごとをする",
+  "wish_send": "願う",
+  "wish_app": "アプリ名",
+  "wish_choose_library": "アイコンライブラリを選択",
+  "wish_installed": "インストール済みのアプリ",
+  "wish_has": "「%s」はこのライブラリにもうあります",
+  "wish_has_guess": "「%s」はこのライブラリにもうあるかもしれません",
+  "wish_anyway": "それでも願う",
+  "wish_declined": "作者は「%s」を作る予定がありません",
+  "wish_mine": "「%s」はもうお願いしています",
+  "wish_others": "「%s」はほかのライブラリにあります",
+  "wish_made": "「%s」をお願いしました",
+  "wishes_mine": "自分の願いごと",
+  "wishes_received": "自分のライブラリへの願いごと",
+  "wishes_none": "願いごとはまだありません",
+  "wishes_sign_in": "ログインすると自分の願いごとが表示されます",
+  "wish_waiting": "待機中",
+  "wish_planned": "予定あり",
+  "wish_granted": "かないました",
+  "wish_not_planned": "予定なし",
+  "wish_removed": "作者が削除しました",
+  "wish_on": "%s にお願い",
+  "wish_withdraw": "願いごとを取り消す",
+  "wish_withdrawn": "願いごとを取り消しました",
+  "wish_came_true": "「%s」の願いがかないました",
+  "wishes_take": "願いごとを受け付ける",
+  "wishes_open": "かなえる前の願いごと",
+  "wishes_apps": "対象のアプリ",
+  "wishes_confirm_header": "これらの願いはかないましたか？",
+  "wishes_confirm": "確定",
+  "wish_guess": "名前から %s と推定",
+  "wish_in_library": "ライブラリにあります",
+  "wish_mark_planned": "「予定あり」にする",
+  "wish_mark_granted": "「かないました」にする",
+  "wish_mark_declined": "「予定なし」にする",
+  "wish_reopen": "「待機中」に戻す",
+  "wishes_pool_none": "まだ願いごとは届いていません",
+  "wishes_no_library": "いま願いごとを受け付けているライブラリはありません",
+  "wish_report": "この願いごとを報告",
+  "err_wishes_off": "このライブラリは願いごとを受け付けていません",
+  "err_already_wished": "このアプリはもうお願いしています",
+  "err_too_many_wishes": "このライブラリへの願いごとが多すぎます。かなうのを待つか、どれかを取り消してください",
+  "srv_admin_wishes": "報告された願いごと",
+  "srv_admin_wish_done": "対応済みにする"
  },
  "plurals": {
   "diff_added": {
@@ -1195,6 +1240,24 @@
   },
   "theme_icons_left_out": {
    "other": "%d 個のアイコンはテーマに入りきりませんでした"
+  },
+  "wishes_came_true": {
+   "other": "願いごとが %d 件かないました"
+  },
+  "wishes_count": {
+   "other": "%d 件の願いごと"
+  },
+  "wishes_new": {
+   "other": "新着 %d 件"
+  },
+  "wishes_to_confirm": {
+   "other": "確認待ち %d 件"
+  },
+  "wishes_changed": {
+   "other": "%d 件の願いごとを更新しました"
+  },
+  "wishes_deleted": {
+   "other": "%d 件の願いごとを削除しました"
   }
  }
 }

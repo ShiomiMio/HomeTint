@@ -487,6 +487,8 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             val mine = login != null && e.owner.equals(login, ignoreCase = true)
             // Its page: figures, ratings and reviews (one's own too: answering them).
             if (!e.private || own) add(Triple(R.string.review_page, R.drawable.ic_reviews) { CommunityLibraryActivity.open(ctx, e.id, src, e.title(locale)) })
+            if (e.wishes != null && mine && (own || !e.private)) add(Triple(R.string.wishes, R.drawable.ic_wand_stars) { WishPoolActivity.open(ctx, e.id) })
+            else if (e.wishes == true && !mine && !banned) add(Triple(R.string.wish_make, R.drawable.ic_wand_stars) { WishActivity.open(ctx, src, e.id) })
             val down = me?.decisions.orEmpty().lastOrNull { it.kind == "library" && it.standing && it.library == e.id }
             if (own) {
                 if (down != null) add(Triple(R.string.mod_view_reason, R.drawable.ic_error) {
@@ -692,6 +694,12 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             item(contentType = "empty") { EmptyState(stringResource(R.string.community_empty), R.drawable.ic_collections) }
             return
         }
+        // The wishing well; a wish that came true since the user last looked is said there, once.
+        if (c.entries.any { it.wishes != null } && !(banned && me?.wishes == null)) {
+            val news = me?.wishes
+            if (news != null && news.granted > 0) item(contentType = "notice", key = "wish_granted") { WishGranted(news) { WishesActivity.open(ctx) } }
+            else group(null, 1, id = "wishes") { _, shapes -> NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wishes), wishNews(news), shapes) { WishesActivity.open(ctx) } }
+        }
         // Newest, most liked, most downloaded or by name; the kept ones alone (once there are some), those of the authors
         // followed (once there are some). The chips wrap rather than scroll, so none is cut off at the margin.
         item(contentType = "chips", key = "sort") {
@@ -817,6 +825,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                         add("stats")
                     }
                     add("written")
+                    if (account.wishes != null) add("wishes")
                     if (account.role != null && !account.banned) add("admins")
                     add("export")
                 }
@@ -853,6 +862,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                         NavItem(R.drawable.ic_rate_review, stringResource(R.string.me_reviews_written),
                             if (n > 0) pluralStringResource(R.plurals.me_replies_new, n, n) else null, shapes) { ReviewListActivity.open(ctx, received = false) }
                     }
+                    "wishes" -> NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wishes), wishNews(account?.wishes), shapes) { WishesActivity.open(ctx) }
                     "stats" -> NavItem(R.drawable.ic_insights, stringResource(R.string.me_stats), null, shapes) { CreatorStatsActivity.open(ctx) }
                     "admins" -> NavItem(R.drawable.ic_manage_accounts, stringResource(R.string.me_admins),
                         stringResource(if (account?.role == "owner") R.string.role_owner else R.string.role_admin), shapes) { CommunityAdminsActivity.open(ctx) }

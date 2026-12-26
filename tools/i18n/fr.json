@@ -1085,7 +1085,52 @@
   "change_icon": "Changer l’icône",
   "in_use": "Utilisé",
   "use_library": "Utiliser cette bibliothèque",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "Puits à souhaits",
+  "wish_make": "Faire un vœu",
+  "wish_send": "Faire le vœu",
+  "wish_app": "Nom de l’appli",
+  "wish_choose_library": "Choisir une bibliothèque d’icônes",
+  "wish_installed": "Applis installées",
+  "wish_has": "« %s » est déjà dans cette bibliothèque",
+  "wish_has_guess": "« %s » est peut-être déjà dans cette bibliothèque",
+  "wish_anyway": "Faire le vœu quand même",
+  "wish_declined": "L’auteur ne prévoit pas « %s »",
+  "wish_mine": "Vous avez déjà fait un vœu pour « %s »",
+  "wish_others": "« %s » est dans d’autres bibliothèques",
+  "wish_made": "Vœu fait pour « %s »",
+  "wishes_mine": "Mes vœux",
+  "wishes_received": "Vœux pour mes bibliothèques",
+  "wishes_none": "Aucun vœu pour le moment",
+  "wishes_sign_in": "Connectez-vous pour voir vos vœux",
+  "wish_waiting": "En attente",
+  "wish_planned": "Prévu",
+  "wish_granted": "Exaucé",
+  "wish_not_planned": "Non prévu",
+  "wish_removed": "Supprimé par l’auteur",
+  "wish_on": "Fait le %s",
+  "wish_withdraw": "Retirer le vœu",
+  "wish_withdrawn": "Vœu retiré",
+  "wish_came_true": "Votre vœu pour « %s » est exaucé",
+  "wishes_take": "Accepter les vœux",
+  "wishes_open": "Vœux en attente",
+  "wishes_apps": "Applis demandées",
+  "wishes_confirm_header": "Ces vœux sont-ils exaucés ?",
+  "wishes_confirm": "Confirmer",
+  "wish_guess": "D’après le nom : %s",
+  "wish_in_library": "Déjà dans la bibliothèque",
+  "wish_mark_planned": "Marquer comme prévu",
+  "wish_mark_granted": "Marquer comme exaucé",
+  "wish_mark_declined": "Marquer comme non prévu",
+  "wish_reopen": "Marquer comme en attente",
+  "wishes_pool_none": "Personne n’a encore fait de vœu",
+  "wishes_no_library": "Aucune bibliothèque n’accepte de vœux pour le moment",
+  "wish_report": "Signaler ce vœu",
+  "err_wishes_off": "Cette bibliothèque n’accepte pas de vœux",
+  "err_already_wished": "Vous avez déjà fait un vœu pour cette appli",
+  "err_too_many_wishes": "Vous avez trop de vœux en attente pour cette bibliothèque. Attendez que certains soient exaucés ou retirez-en un.",
+  "srv_admin_wishes": "Vœux signalés",
+  "srv_admin_wish_done": "Traité"
  },
  "plurals": {
   "diff_added": {
@@ -1267,6 +1312,36 @@
    "one": "%d icône n’a pas tenu dans le thème",
    "many": "%d icônes n’ont pas tenu dans le thème",
    "other": "%d icônes n’ont pas tenu dans le thème"
+  },
+  "wishes_came_true": {
+   "one": "%d vœu exaucé",
+   "many": "%d de vœux exaucés",
+   "other": "%d vœux exaucés"
+  },
+  "wishes_count": {
+   "one": "%d vœu",
+   "many": "%d de vœux",
+   "other": "%d vœux"
+  },
+  "wishes_new": {
+   "one": "%d nouveau",
+   "many": "%d de nouveaux",
+   "other": "%d nouveaux"
+  },
+  "wishes_to_confirm": {
+   "one": "%d à confirmer",
+   "many": "%d à confirmer",
+   "other": "%d à confirmer"
+  },
+  "wishes_changed": {
+   "one": "%d vœu mis à jour",
+   "many": "%d de vœux mis à jour",
+   "other": "%d vœux mis à jour"
+  },
+  "wishes_deleted": {
+   "one": "%d vœu supprimé",
+   "many": "%d de vœux supprimés",
+   "other": "%d vœux supprimés"
   }
  }
 }

@@ -35,6 +35,12 @@ On the Icon libraries page, tap + → Community libraries.
 - **Likes and bookmarks**: once signed in, you can like other people's libraries (only the total is public, and you
   cannot like your own) and bookmark them (only you can see your bookmarks). The catalogue can be sorted by Newest,
   Most liked, Most downloaded, Best rated or Name, or show bookmarked libraries only.
+- **Wishing well**: once signed in, you can wish for an app's icon in someone else's library, from the library's page
+  or from the wishing well in the community. Type the app's name or choose an installed app. If the library already
+  has the app, you are told so and can still wish. Only you see your wishes; the author sees which apps were wished
+  for and by how many people, never by whom. When a new version brings a wished-for app, the author is asked whether
+  the wish came true, and only their answer changes its status. Authors can also mark wishes as planned, came true or
+  not planned, delete them, report one, or stop taking wishes for a library.
 - **Search**: the search bar at the top searches names, descriptions (in every language), authors, uploaders and
   licences, with name matches first. The search runs on the device over the downloaded catalogue, and search terms are
   not sent to the server; they are compared as plain text only (not as regular expressions or query syntax), using at
@@ -168,6 +174,13 @@ On the Icon libraries page, tap + → Community libraries.
 - Likes store only user numbers, and only totals are public; bookmarks and exported data are available only to the
   user themselves. When an account deletion is due, its libraries, files, likes, bookmarks and profile are all deleted;
   reports are kept but without the account name (see section 8 of [PRIVACY.md](PRIVACY.md)).
+- Wishes store the user number, the app's name as typed (up to 60 characters, one line), its package name if an
+  installed app was chosen, the day and time, and the author's answer. Authors get one row for each app with a count
+  and whole days only, under an id that says nothing about the people. One person can have one open wish per app and
+  20 open wishes in a library, and make 20 wishes a day. An open wish stays until it is withdrawn or the library or
+  the account is deleted; an answered one is removed a year after the answer. A withdrawn wish can be restored for 10
+  minutes (kept in memory only); if it had been reported, the server keeps it until an administrator has looked at it,
+  for at most 30 days.
 
 ## 4. Server API (v1)
 
@@ -212,6 +225,14 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `PUT` / `DELETE /api/v1/reviews/<id>/reply` | Yes | `{"text": "…"}` answers a review of your own library (one answer, which you can change) / deletes the answer |
 | `GET /api/v1/me/reviews?offset=`, `POST /api/v1/me/reviews/seen` | Yes | Reviews of your libraries, new ones marked / marks them as read |
 | `GET /api/v1/me/written`, `POST /api/v1/me/replies/seen` | Yes | The reviews you wrote, new answers marked / marks the answers as read |
+| `GET /api/v1/me/wishes`, `POST /api/v1/me/wishes/seen` | Yes | Your own wishes, newest first (`id`, `library`, `libraryName`, `name`, `package`, `status`: `waiting`, `planned`, `granted`, `declined` or `removed`, `version`, dates), those granted since you last looked marked / marks them as seen |
+| `DELETE` / `PUT /api/v1/me/wishes/<id>` | Yes | Withdraws a wish / restores one withdrawn in the last 10 minutes |
+| `POST /api/v1/libraries/<id>/wishes/check` | Yes | `{"name": "…", "package": "…"}` (`package` optional), before wishing: the library's own icon for the app (`has`; `exact` is `false` when it was matched by name), your own open wish for it (`mine`), whether the author said no to it (`declined`), and up to a few other public libraries that have it (`others`) |
+| `POST /api/v1/libraries/<id>/wishes` | Yes | The same body: makes the wish (201). Errors: 403 `own_library`, 403 `wishes_off`, 409 `already_wished`, 409 `too_many_wishes`, 429 `rate_limited` |
+| `GET` / `PUT /api/v1/libraries/<id>/wishes` | Yes | For the library's author: figures (`open`, `granted`, `recent`, `apps`, `new`, `confirm`) and one row for each app with its count; `maybe` names the version that may have granted it / `{"on": false}` stops taking wishes |
+| `POST /api/v1/libraries/<id>/wishes/answer` | Yes | For the author: `{"changes": [{"app": "<row id>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}` (`keep`: not granted by this version, don't ask again for it), answered with `undo`; `{"undo": "…"}` takes that back |
+| `POST /api/v1/libraries/<id>/wishes/report` | Yes | For the author: reports a wish's text: `{"app": "<row id>", "reason": "spam\|inappropriate\|other", "note": "…"}` |
+| `GET /api/v1/me/pools`, `POST /api/v1/me/pools/seen` | Yes | Your libraries with the figures of their wishes / marks the wishes received as seen |
 | `GET /api/v1/me/stats` | Yes | Downloads, likes and new followers of your libraries for each of the last 30 days, with totals and ratings |
 | `POST /api/v1/decisions/<id>/appeal` | Yes | `{"text": "…"}` appeals a decision about you: once, within 30 days (up to 2000 characters) |
 | `POST /api/v1/me/admin` | Yes | `{"action": "accept\|decline\|resign"}`: answers the site owner's invitation to be an administrator, or steps down |
@@ -224,8 +245,9 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `GET /api/v1/admin/libraries/<id>` | Admin | Library record: `state` (`public\|hidden\|taken-down\|private\|owner-banned\|owner-leaving`), reports (without reporters), decisions, likes / bookmarks / downloads (total, last 7 days, last 30 days), linked GitHub repository, other libraries with the same content, the uploader's risk signals |
 | `GET /api/v1/admin/audit?limit=50&offset=0&action=…&target=…&admin=…` | Admin | Audit log, newest first; `action` filters by prefix (such as `user:ban`), `target` by substring; `next` is the `offset` of the next page |
 | `GET /api/v1/admin/kept`, `GET /api/v1/admin/kept/<sha256>.zip` | Admin | Copies of deleted library files, newest first (`sha256`, `library`, `name`, `ownerId`, `why`: `deleted`, `replaced`, `expired` or `account`, `at`, `until`, `size`, `url`); one copy's zip (not cached, recorded in the audit log as `kept:download`) |
-| `GET /api/v1/admin/queue` | Admin | Everything waiting for an administrator: reported libraries, appeals, accounts, names, profile pictures and reviews |
+| `GET /api/v1/admin/queue` | Admin | Everything waiting for an administrator: reported libraries, appeals, accounts, names, profile pictures, reviews and wishes |
 | `GET /api/v1/admin/reviews`, `POST /api/v1/admin/reviews/<id>` | Admin | Reviews reported or hidden / `{"action": "remove\|show\|remove-reply\|show-reply", "rule": "…", "note": "…"}` |
+| `POST /api/v1/admin/wishes/<id>` | Admin | `{"action": "done"}`: settles a reported wish; its author no longer sees it in the wishing well |
 | `POST /api/v1/admin/decisions/<id>` | Admin | `{"action": "uphold\|overturn", "answer": "…"}`: answers an appeal (`uphold` requires `answer`) or reverses a decision |
 | `GET` / `POST /api/v1/admin/admins` | Admin | The administrators / `{"login": "…", "action": "invite\|revoke"}`: the site owner invites someone or ends their appointment |
 
@@ -235,7 +257,8 @@ Catalogue entries also carry: `downloads` (total downloads; one person counts on
 counted), `previewKinds` (one for each item of `previews`: `cover`, `color` or `mono`; Monet icons are white glyphs on
 a transparent background and should be tinted with the theme), `ownerName` (the display name the uploader set),
 `ownerAvatar` (address of the uploader's profile picture shown, `null` when none is shown), `github` (`false` means a
-local account added by the operator, with no corresponding GitHub user).
+local account added by the operator, with no corresponding GitHub user), `wishes` (whether the library takes wishes; a
+server without this field has no wishes).
 
 ### 4.1 Web pages
 

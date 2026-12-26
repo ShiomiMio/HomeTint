@@ -1085,7 +1085,52 @@
   "change_icon": "Change icon",
   "in_use": "In use",
   "use_library": "Use this library",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "Wishing well",
+  "wish_make": "Make a wish",
+  "wish_send": "Wish",
+  "wish_app": "App name",
+  "wish_choose_library": "Choose an icon library",
+  "wish_installed": "Installed apps",
+  "wish_has": "“%s” is already in this library",
+  "wish_has_guess": "“%s” may already be in this library",
+  "wish_anyway": "Wish anyway",
+  "wish_declined": "The author isn’t planning “%s”",
+  "wish_mine": "You already wished for “%s”",
+  "wish_others": "“%s” is in other libraries",
+  "wish_made": "Wished for “%s”",
+  "wishes_mine": "My wishes",
+  "wishes_received": "Wishes for my libraries",
+  "wishes_none": "No wishes yet",
+  "wishes_sign_in": "Sign in to see your wishes",
+  "wish_waiting": "Waiting",
+  "wish_planned": "Planned",
+  "wish_granted": "Came true",
+  "wish_not_planned": "Not planned",
+  "wish_removed": "Removed by the author",
+  "wish_on": "Wished on %s",
+  "wish_withdraw": "Withdraw wish",
+  "wish_withdrawn": "Wish withdrawn",
+  "wish_came_true": "Your wish for “%s” came true",
+  "wishes_take": "Take wishes",
+  "wishes_open": "Open wishes",
+  "wishes_apps": "Apps wished for",
+  "wishes_confirm_header": "Did these wishes come true?",
+  "wishes_confirm": "Confirm",
+  "wish_guess": "Matched by name to %s",
+  "wish_in_library": "Already in the library",
+  "wish_mark_planned": "Mark as planned",
+  "wish_mark_granted": "Mark as came true",
+  "wish_mark_declined": "Mark as not planned",
+  "wish_reopen": "Mark as waiting",
+  "wishes_pool_none": "No one has made a wish yet",
+  "wishes_no_library": "No library is taking wishes right now",
+  "wish_report": "Report this wish",
+  "err_wishes_off": "This library isn’t taking wishes",
+  "err_already_wished": "You already wished for this app",
+  "err_too_many_wishes": "You have too many open wishes for this library. Wait for some to come true, or withdraw one.",
+  "srv_admin_wishes": "Reported wishes",
+  "srv_admin_wish_done": "Done"
  },
  "plurals": {
   "diff_added": {
@@ -1231,6 +1276,30 @@
   "theme_icons_left_out": {
    "one": "%d icon didn’t fit in the theme",
    "other": "%d icons didn’t fit in the theme"
+  },
+  "wishes_came_true": {
+   "one": "%d wish came true",
+   "other": "%d wishes came true"
+  },
+  "wishes_count": {
+   "one": "%d wish",
+   "other": "%d wishes"
+  },
+  "wishes_new": {
+   "one": "%d new",
+   "other": "%d new"
+  },
+  "wishes_to_confirm": {
+   "one": "%d to confirm",
+   "other": "%d to confirm"
+  },
+  "wishes_changed": {
+   "one": "%d wish updated",
+   "other": "%d wishes updated"
+  },
+  "wishes_deleted": {
+   "one": "%d wish deleted",
+   "other": "%d wishes deleted"
   }
  }
 }

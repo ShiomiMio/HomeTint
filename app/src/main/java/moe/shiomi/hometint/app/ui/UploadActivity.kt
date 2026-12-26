@@ -128,6 +128,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
     val job = "upload:" + lib.id
     val held = heldKey(job)
     HeldMessages(held, snackbar)
+    OpenHeld(held) { }
     val running = UiTasks.running[job]
     val stage = running?.let { Community.UploadStage.entries.getOrNull(it.step) }
     val progress = running?.fraction?.coerceAtLeast(0f) ?: 0f
@@ -191,6 +192,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
             // (Whole percents: the bar doesn't need more, and the page isn't drawn again for less.)
             Community.upload(app, s, current, replace, asPrivate, maxSize) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
         }) { r ->
+            // (It has icons that were wished for: the author says which wishes came true.)
+            r.getOrNull()?.takeIf { it.toConfirm > 0 }?.let { UiTasks.opens[into] = WishPoolActivity.intent(app, it.id) }
             UiTasks.say(into, UiTasks.Message({ res ->
                 r.fold(
                     { e ->

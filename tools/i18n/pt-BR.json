@@ -1085,7 +1085,52 @@
   "change_icon": "Alterar ícone",
   "in_use": "Em uso",
   "use_library": "Usar esta biblioteca",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "Poço dos desejos",
+  "wish_make": "Fazer um pedido",
+  "wish_send": "Pedir",
+  "wish_app": "Nome do app",
+  "wish_choose_library": "Escolher uma biblioteca de ícones",
+  "wish_installed": "Apps instalados",
+  "wish_has": "“%s” já está nesta biblioteca",
+  "wish_has_guess": "“%s” talvez já esteja nesta biblioteca",
+  "wish_anyway": "Pedir mesmo assim",
+  "wish_declined": "O autor não planeja “%s”",
+  "wish_mine": "Você já pediu “%s”",
+  "wish_others": "“%s” está em outras bibliotecas",
+  "wish_made": "Você pediu “%s”",
+  "wishes_mine": "Meus pedidos",
+  "wishes_received": "Pedidos para minhas bibliotecas",
+  "wishes_none": "Nenhum pedido ainda",
+  "wishes_sign_in": "Entre para ver seus pedidos",
+  "wish_waiting": "Aguardando",
+  "wish_planned": "Planejado",
+  "wish_granted": "Realizado",
+  "wish_not_planned": "Não planejado",
+  "wish_removed": "Removido pelo autor",
+  "wish_on": "Pedido em %s",
+  "wish_withdraw": "Retirar pedido",
+  "wish_withdrawn": "Pedido retirado",
+  "wish_came_true": "Seu pedido “%s” se realizou",
+  "wishes_take": "Aceitar pedidos",
+  "wishes_open": "Pedidos em aberto",
+  "wishes_apps": "Apps pedidos",
+  "wishes_confirm_header": "Estes pedidos se realizaram?",
+  "wishes_confirm": "Confirmar",
+  "wish_guess": "Pelo nome: %s",
+  "wish_in_library": "Já está na biblioteca",
+  "wish_mark_planned": "Marcar como planejado",
+  "wish_mark_granted": "Marcar como realizado",
+  "wish_mark_declined": "Marcar como não planejado",
+  "wish_reopen": "Marcar como aguardando",
+  "wishes_pool_none": "Ninguém fez um pedido ainda",
+  "wishes_no_library": "Nenhuma biblioteca está aceitando pedidos agora",
+  "wish_report": "Denunciar este pedido",
+  "err_wishes_off": "Esta biblioteca não aceita pedidos",
+  "err_already_wished": "Você já pediu este app",
+  "err_too_many_wishes": "Você tem pedidos demais em aberto nesta biblioteca. Espere algum se realizar ou retire um.",
+  "srv_admin_wishes": "Pedidos denunciados",
+  "srv_admin_wish_done": "Concluído"
  },
  "plurals": {
   "diff_added": {
@@ -1267,6 +1312,36 @@
    "one": "%d ícone não coube no tema",
    "many": "%d ícones não couberam no tema",
    "other": "%d ícones não couberam no tema"
+  },
+  "wishes_came_true": {
+   "one": "%d pedido se realizou",
+   "many": "%d de pedidos se realizaram",
+   "other": "%d pedidos se realizaram"
+  },
+  "wishes_count": {
+   "one": "%d pedido",
+   "many": "%d de pedidos",
+   "other": "%d pedidos"
+  },
+  "wishes_new": {
+   "one": "%d novo",
+   "many": "%d de novos",
+   "other": "%d novos"
+  },
+  "wishes_to_confirm": {
+   "one": "%d a confirmar",
+   "many": "%d a confirmar",
+   "other": "%d a confirmar"
+  },
+  "wishes_changed": {
+   "one": "%d pedido atualizado",
+   "many": "%d de pedidos atualizados",
+   "other": "%d pedidos atualizados"
+  },
+  "wishes_deleted": {
+   "one": "%d pedido excluído",
+   "many": "%d de pedidos excluídos",
+   "other": "%d pedidos excluídos"
   }
  }
 }

@@ -54,6 +54,8 @@ data class Library(
     val privateUsed: Long = 0,
     /** Its icons' fingerprint ([Validator.print]): the same pictures in another zip are the same content to moderation. */
     val print: String = "",
+    /** Its uploader takes no wishes for it ([Wish]). */
+    val wishesOff: Boolean = false,
 ) {
     /** What preview [i] is; for libraries from before that was kept, what the library holds (a guess the server fills in at start). */
     fun kind(i: Int): String = previewKinds.getOrNull(i) ?: if (color == 0) "mono" else "color"
@@ -296,6 +298,11 @@ class Store(private val dir: File) {
     private val repliesSeen = HashMap<Long, Long>()
     /** User id -> their appointment as an admin by the site owner ([Appointment]). */
     private val appointments = LinkedHashMap<Long, Appointment>()
+    /** Wish id -> wish ([Wish]), in the order they were made. */
+    private val wishes = LinkedHashMap<String, Wish>()
+    /** Wisher's user id -> when they last looked at their wishes; author's -> when they last looked at those they received. */
+    private val wishesSeen = HashMap<Long, Long>()
+    private val poolSeen = HashMap<Long, Long>()
     /** Library id -> the GitHub repository it comes from. */
     private val repos = HashMap<String, RepoLink>()
     /**
@@ -466,6 +473,7 @@ class Store(private val dir: File) {
         reviews.keys.removeAll(gone)
         deletedReviews.keys.removeAll(gone)
         reports.removeAll { reviewOf(it.library) in gone }
+        dropWishes { it.library == id }
         repos.remove(id)
         favorites.values.forEach { it.remove(id) }
         save()
@@ -500,7 +508,7 @@ class Store(private val dir: File) {
             drop()
             throw e
         }
-        val kept = next.copy(hidden = next.hidden || current.hidden)
+        val kept = next.copy(hidden = next.hidden || current.hidden, wishesOff = current.wishesOff)
         libraries[kept.id] = kept
         // (A hidden library's reports stay for the admin who decides on it.)
         if (!kept.hidden) reports.removeAll { it.library == kept.id }
@@ -944,6 +952,177 @@ class Store(private val dir: File) {
     fun reviewStrikes(userId: Long, since: Long): Int =
         if (userId == 0L) 0 else decisions.count { (it.kind == "review" || it.kind == "reply") && it.userId == userId && it.standing && it.at >= since }
 
+    // ---- wishes ----------------------------------------------------------------------------------------------------
+
+    @Synchronized
+    fun wish(id: String): Wish? = wishes[id]
+
+    /** User [userId]'s wishes, newest first (not those they withdrew). */
+    @Synchronized
+    fun wishesBy(userId: Long): List<Wish> = wishes.values.filter { it.userId == userId && it.state.status != "withdrawn" }.sortedByDescending { it.at }
+
+    /** All of library [library]'s wishes, whoever they are from. */
+    @Synchronized
+    fun wishesFor(library: String): List<Wish> = wishes.values.filter { it.library == library }
+
+    /** Library [library]'s wishes as its author sees them ([WishPool.rows]): those of people banned or leaving don't count. */
+    @Synchronized
+    internal fun wishRows(library: String): List<WishPool.Row> {
+        val out = HashMap<Long, Boolean>()
+        return WishPool.rows(library, wishesFor(library)) { w -> !out.getOrPut(w.userId) { banned(w.userId) || (profiles[w.userId]?.deleteAt ?: 0L) != 0L } }
+    }
+
+    /** The packages people gave with an app's name, by the name ([WishMatch.key]): what a wish by name alone may mean. */
+    @Synchronized
+    fun wishedNames(): Map<String, Set<String>> {
+        val m = HashMap<String, MutableSet<String>>()
+        for (w in wishes.values) if (w.app.isNotEmpty()) m.getOrPut(WishMatch.key(w.name)) { HashSet() } += w.app
+        return m
+    }
+
+    /**
+     * Adds what [make] makes of the library's and the wisher's wishes as they are at this moment (it may refuse by throwing),
+     * in place of the wisher's earlier one for the same app that was turned down or removed.
+     */
+    @Synchronized
+    fun addWish(library: String, userId: Long, make: (all: List<Wish>, mine: List<Wish>) -> Wish): Wish {
+        if (library !in libraries) throw Rejected("not_found", 404)
+        val w = make(wishesFor(library), wishesBy(userId))
+        val again = wishes.values.filter { it.library == library && it.userId == userId && (it.state.status == "declined" || it.state.status == "removed") && sameApp(it, w) }
+        for (old in again) forgetWish(old)
+        wishes[w.id] = w
+        write()
+        return w
+    }
+
+    /** [a] and [b] are for the same app, as far as can be told. */
+    fun sameApp(a: Wish, b: Wish): Boolean =
+        if (a.app.isNotEmpty() && b.app.isNotEmpty()) a.app == b.app else WishMatch.key(a.name) == WishMatch.key(b.name)
+
+    /**
+     * User [userId] takes back their wish [id]: gone, or, reported, kept for the admins who look at the report ([Wish.state]).
+     * The wish as it was, or null when they have none such.
+     */
+    @Synchronized
+    fun withdrawWish(id: String, userId: Long): Wish? {
+        val w = wishes[id]?.takeIf { it.userId == userId && it.state.status != "withdrawn" } ?: return null
+        forgetWish(w)
+        write()
+        return w
+    }
+
+    /** Wish [w], taken back a moment ago, is there again (not when they have wished for the same again meanwhile). */
+    @Synchronized
+    fun restoreWish(w: Wish) {
+        if (w.library !in libraries || w.userId in deleted) throw Rejected("not_found", 404)
+        if (w.state.open && wishes.values.any { it.id != w.id && it.library == w.library && it.userId == w.userId && it.state.open && sameApp(it, w) }) throw Rejected("already_wished", 409)
+        wishes[w.id] = w
+        write()
+    }
+
+    private fun forgetWish(w: Wish, now: Long = System.currentTimeMillis()) {
+        if (reports.any { it.library == wishKey(w.id) }) wishes[w.id] = w.copy(state = WishState("withdrawn", changed = now), batch = "", before = null)
+        else wishes.remove(w.id)
+    }
+
+    /** Changes the wishes [ids] as [change] says, in one step named [batch] ([undoWishes] takes it back); how many changed. */
+    @Synchronized
+    fun answerWishes(ids: Collection<String>, batch: String, change: (Wish) -> WishState?): Int {
+        var n = 0
+        for (id in ids) {
+            val w = wishes[id]?.takeIf { it.state.status != "withdrawn" } ?: continue
+            val s = change(w)?.takeIf { it != w.state } ?: continue
+            wishes[id] = w.copy(state = s, batch = batch, before = w.state)
+            n++
+        }
+        if (n > 0) write()
+        return n
+    }
+
+    /** The wishes of library [library] answered last by [batch] are as they were before it; how many. */
+    @Synchronized
+    fun undoWishes(library: String, batch: String): Int {
+        if (batch.isEmpty()) return 0
+        val undone = wishes.values.filter { it.library == library && it.batch == batch && it.before != null && it.state.status != "withdrawn" }
+        for (w in undone) wishes[w.id] = w.copy(state = w.before ?: w.state, batch = "", before = null)
+        if (undone.isNotEmpty()) write()
+        return undone.size
+    }
+
+    /** Whether a new version of library [library] could grant a wish. */
+    @Synchronized
+    fun hasOpenWishes(library: String): Boolean = wishes.values.any { it.library == library && it.state.open }
+
+    /**
+     * Version [version] of library [library] has icons for [after] (an app -> what its icons are), the one before had those for
+     * [before]: open wishes for an app that is new, or whose icons are others now, may be granted by it ([WishState.maybe]);
+     * nothing is granted until the author says so. How many.
+     */
+    @Synchronized
+    fun detectWishes(library: String, version: String, before: Map<String, Long>, after: Map<String, Long>, now: Long = System.currentTimeMillis()): Int {
+        val new = after.filter { (app, icons) -> before[app] != icons }.keys
+        val known = wishedNames()
+        var n = 0
+        var changed = false
+        for (w in wishes.values.filter { it.library == library && it.state.open }) {
+            val found = WishMatch.find(w.name, w.app, new, known)
+            val maybe = when {
+                found != null -> MaybeGranted(version, found.app, now).also { n++ }
+                // (Asked about an earlier version, and its icon is gone again: nothing to ask any more.)
+                w.state.maybe != null && w.state.maybe.app !in after -> null
+                else -> w.state.maybe
+            }
+            if (maybe == w.state.maybe) continue
+            wishes[w.id] = w.copy(state = w.state.copy(maybe = maybe), batch = "", before = null)
+            changed = true
+        }
+        if (changed) write()
+        return n
+    }
+
+    @Synchronized
+    fun wishesSeen(userId: Long): Long = wishesSeen[userId] ?: 0L
+
+    @Synchronized
+    fun poolSeen(userId: Long): Long = poolSeen[userId] ?: 0L
+
+    @Synchronized
+    fun setWishesSeen(userId: Long, at: Long) = seen(wishesSeen, userId, at)
+
+    @Synchronized
+    fun setPoolSeen(userId: Long, at: Long) = seen(poolSeen, userId, at)
+
+    private fun seen(map: HashMap<Long, Long>, userId: Long, at: Long) {
+        if ((map[userId] ?: 0L) >= at) return
+        map[userId] = at
+        saveSoon(catalog = false)
+    }
+
+    /** The wishes [which] says, gone, and what was reported of them (saved by the caller). */
+    private fun dropWishes(which: (Wish) -> Boolean): Boolean {
+        val gone = wishes.values.filter(which).map { it.id }
+        if (gone.isEmpty()) return false
+        wishes.keys.removeAll(gone.toSet())
+        val keys = gone.map(::wishKey).toSet()
+        reports.removeAll { it.library in keys }
+        return true
+    }
+
+    /** An admin has looked at the reports of wish [id]: they are done, and a wish withdrawn meanwhile goes. False: none. */
+    @Synchronized
+    fun wishReviewed(id: String): Boolean {
+        if (!reports.removeAll { it.library == wishKey(id) }) return false
+        if (wishes[id]?.state?.status == "withdrawn") wishes.remove(id)
+        write()
+        return true
+    }
+
+    /** Forgets wishes answered before [answeredBefore], and withdrawn ones kept for a report since before [withdrawnBefore]. */
+    @Synchronized
+    fun pruneWishes(answeredBefore: Long, withdrawnBefore: Long) {
+        if (dropWishes { w -> if (w.state.status == "withdrawn") w.state.changed < withdrawnBefore else !w.state.open && w.state.changed < answeredBefore }) write()
+    }
+
     /** Notes that user [userId] downloaded library [library] signed in: they may review it. */
     @Synchronized
     fun addDownloader(library: String, userId: Long) {
@@ -1080,6 +1259,7 @@ class Store(private val dir: File) {
         libraries.values.forEach { add(it.ownerId, it.owner) }
         profiles.values.forEach { add(it.userId, it.login) }
         reviews.values.forEach { add(it.userId, it.login) }
+        wishes.values.forEach { add(it.userId) }
         appointments.values.forEach { add(it.userId, it.login) }
         return m
     }
@@ -1306,6 +1486,9 @@ class Store(private val dir: File) {
         downloaders.values.removeIf { it.isEmpty() }
         reviewsSeen.remove(userId)
         repliesSeen.remove(userId)
+        dropWishes { it.userId == userId }
+        wishesSeen.remove(userId)
+        poolSeen.remove(userId)
         appointments.remove(userId)
         followDays.remove(userId)
         follows.remove(userId)
@@ -1471,6 +1654,9 @@ class Store(private val dir: File) {
             "followDays" to followDays.map { (user, days) -> mapOf("user" to user, "days" to days.toSortedMap().map { (day, n) -> listOf(day, n) }) },
             "reviewsSeen" to reviewsSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
             "repliesSeen" to repliesSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
+            "wishes" to wishes.values.map(::wishJson),
+            "wishesSeen" to wishesSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
+            "poolSeen" to poolSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
             "appointments" to appointments.values.map { mapOf("user" to it.userId, "login" to it.login, "invited" to it.invited, "accepted" to it.accepted) },
             "repos" to repos.values.map { r ->
                 mapOf("library" to r.library, "user" to r.userId, "repoId" to r.repoId, "repo" to r.repo, "release" to r.release,
@@ -1534,7 +1720,7 @@ class Store(private val dir: File) {
                 created = m.long("created"),
                 updated = m.long("updated"), hidden = m.bool("hidden"), private = m.bool("private"), expires = m.long("expires"),
                 privateSince = m.long("privateSince"), privateUsed = m.long("privateUsed"),
-                print = m.str("print"),
+                print = m.str("print"), wishesOff = m.bool("wishesOff"),
             )
             if (l.id.isNotEmpty()) libraries[l.id] = l
         }
@@ -1665,6 +1851,14 @@ class Store(private val dir: File) {
             val m = v.asObject() ?: continue
             if (m.long("user") != 0L) repliesSeen[m.long("user")] = m.long("at")
         }
+        for (v in o.list("wishes")) {
+            val w = readWish(v.asObject() ?: continue)
+            if (w.id.isNotEmpty() && w.name.isNotEmpty() && w.library in libraries && w.userId != 0L) wishes[w.id] = w
+        }
+        for ((key, map) in listOf("wishesSeen" to wishesSeen, "poolSeen" to poolSeen)) for (v in o.list(key)) {
+            val m = v.asObject() ?: continue
+            if (m.long("user") != 0L) map[m.long("user")] = m.long("at")
+        }
         for (v in o.list("appointments")) {
             val m = v.asObject() ?: continue
             val a = Appointment(m.long("user"), m.str("login"), m.long("invited"), m.long("accepted"))
@@ -1731,6 +1925,30 @@ class Store(private val dir: File) {
             else -> null
         }
 
+        /** What reports of wish [id] are filed under. */
+        fun wishKey(id: String) = "wish:$id"
+
+        private fun stateJson(s: WishState): Map<String, Any?> = linkedMapOf<String, Any?>().apply {
+            if (s.status.isNotEmpty()) put("status", s.status)
+            if (s.version.isNotEmpty()) put("version", s.version)
+            if (s.changed > 0) put("changed", s.changed)
+            s.maybe?.let { put("maybe", mapOf("version" to it.version, "app" to it.app, "at" to it.at)) }
+        }
+
+        private fun readState(m: Map<String, Any?>): WishState = WishState(m.str("status").takeIf { it in WishState.STATUSES }.orEmpty(), m.str("version"), m.long("changed"),
+            m.obj("maybe")?.let { MaybeGranted(it.str("version"), it.str("app"), it.long("at")) })
+
+        private fun wishJson(w: Wish): Map<String, Any?> =
+            linkedMapOf<String, Any?>("id" to w.id, "library" to w.library, "user" to w.userId, "name" to w.name, "at" to w.at).apply {
+                if (w.app.isNotEmpty()) put("app", w.app)
+                putAll(stateJson(w.state))
+                if (w.batch.isNotEmpty()) put("batch", w.batch)
+                w.before?.let { put("before", stateJson(it)) }
+            }
+
+        private fun readWish(m: Map<String, Any?>): Wish = Wish(m.str("id"), m.str("library"), m.long("user"), m.str("name"), m.str("app"), m.long("at"),
+            readState(m), m.str("batch"), m.obj("before")?.let(::readState))
+
         internal fun reviewJson(r: Review): Map<String, Any?> =
             linkedMapOf<String, Any?>("id" to r.id, "library" to r.library, "user" to r.userId, "login" to r.login, "up" to r.up,
                 "text" to r.text, "at" to r.at).apply {
@@ -1761,7 +1979,7 @@ class Store(private val dir: File) {
             "size" to l.size, "sha256" to l.sha256, "previews" to l.previews, "previewKinds" to l.previewKinds,
             "created" to l.created, "updated" to l.updated,
             "hidden" to l.hidden, "private" to l.private, "expires" to l.expires, "privateSince" to l.privateSince,
-            "privateUsed" to l.privateUsed, "print" to l.print,
+            "privateUsed" to l.privateUsed, "print" to l.print, "wishesOff" to l.wishesOff,
         )
     }
 }

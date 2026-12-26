@@ -166,6 +166,8 @@ fun Page(
     actions: @Composable RowScope.() -> Unit = {},
     /** The page's failures (Failures) shown above everything else: the name they are kept under. */
     failures: String? = null,
+    /** In the app bar's place while there is one: the contextual bar of a page whose items are being selected (m3 App bars). */
+    contextBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     ActivityTitle(title)
@@ -191,6 +193,10 @@ fun Page(
         containerColor = page,
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         topBar = {
+            if (contextBar != null) {
+                contextBar()
+                return@Scaffold
+            }
             val back = showsBack()
             val titleShift = titleShift()
             val smallTitle = MaterialTheme.typography.titleLarge.fontSize

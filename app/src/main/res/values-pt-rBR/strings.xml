@@ -868,6 +868,49 @@
     <string name="in_use">Em uso</string>
     <string name="use_library">Usar esta biblioteca</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">Poço dos desejos</string>
+    <string name="wish_make">Fazer um pedido</string>
+    <string name="wish_send">Pedir</string>
+    <string name="wish_app">Nome do app</string>
+    <string name="wish_choose_library">Escolher uma biblioteca de ícones</string>
+    <string name="wish_installed">Apps instalados</string>
+    <string name="wish_has">“%s” já está nesta biblioteca</string>
+    <string name="wish_has_guess">“%s” talvez já esteja nesta biblioteca</string>
+    <string name="wish_anyway">Pedir mesmo assim</string>
+    <string name="wish_declined">O autor não planeja “%s”</string>
+    <string name="wish_mine">Você já pediu “%s”</string>
+    <string name="wish_others">“%s” está em outras bibliotecas</string>
+    <string name="wish_made">Você pediu “%s”</string>
+    <string name="wishes_mine">Meus pedidos</string>
+    <string name="wishes_received">Pedidos para minhas bibliotecas</string>
+    <string name="wishes_none">Nenhum pedido ainda</string>
+    <string name="wishes_sign_in">Entre para ver seus pedidos</string>
+    <string name="wish_waiting">Aguardando</string>
+    <string name="wish_planned">Planejado</string>
+    <string name="wish_granted">Realizado</string>
+    <string name="wish_not_planned">Não planejado</string>
+    <string name="wish_removed">Removido pelo autor</string>
+    <string name="wish_on">Pedido em %s</string>
+    <string name="wish_withdraw">Retirar pedido</string>
+    <string name="wish_withdrawn">Pedido retirado</string>
+    <string name="wish_came_true">Seu pedido “%s” se realizou</string>
+    <string name="wishes_take">Aceitar pedidos</string>
+    <string name="wishes_open">Pedidos em aberto</string>
+    <string name="wishes_apps">Apps pedidos</string>
+    <string name="wishes_confirm_header">Estes pedidos se realizaram?</string>
+    <string name="wishes_confirm">Confirmar</string>
+    <string name="wish_guess">Pelo nome: %s</string>
+    <string name="wish_in_library">Já está na biblioteca</string>
+    <string name="wish_mark_planned">Marcar como planejado</string>
+    <string name="wish_mark_granted">Marcar como realizado</string>
+    <string name="wish_mark_declined">Marcar como não planejado</string>
+    <string name="wish_reopen">Marcar como aguardando</string>
+    <string name="wishes_pool_none">Ninguém fez um pedido ainda</string>
+    <string name="wishes_no_library">Nenhuma biblioteca está aceitando pedidos agora</string>
+    <string name="wish_report">Denunciar este pedido</string>
+    <string name="err_wishes_off">Esta biblioteca não aceita pedidos</string>
+    <string name="err_already_wished">Você já pediu este app</string>
+    <string name="err_too_many_wishes">Você tem pedidos demais em aberto nesta biblioteca. Espere algum se realizar ou retire um.</string>
     <plurals name="diff_added">
         <item quantity="one">%d ícone novo</item>
         <item quantity="many">%d ícones novos</item>
@@ -1012,5 +1055,35 @@
         <item quantity="one">%d ícone não coube no tema</item>
         <item quantity="many">%d ícones não couberam no tema</item>
         <item quantity="other">%d ícones não couberam no tema</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="one">%d pedido se realizou</item>
+        <item quantity="many">%d de pedidos se realizaram</item>
+        <item quantity="other">%d pedidos se realizaram</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="one">%d pedido</item>
+        <item quantity="many">%d de pedidos</item>
+        <item quantity="other">%d pedidos</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="one">%d novo</item>
+        <item quantity="many">%d de novos</item>
+        <item quantity="other">%d novos</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="one">%d a confirmar</item>
+        <item quantity="many">%d a confirmar</item>
+        <item quantity="other">%d a confirmar</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="one">%d pedido atualizado</item>
+        <item quantity="many">%d de pedidos atualizados</item>
+        <item quantity="other">%d pedidos atualizados</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="one">%d pedido excluído</item>
+        <item quantity="many">%d de pedidos excluídos</item>
+        <item quantity="other">%d pedidos excluídos</item>
     </plurals>
 </resources>

@@ -868,6 +868,49 @@
     <string name="in_use">Используется</string>
     <string name="use_library">Использовать эту библиотеку</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">Колодец желаний</string>
+    <string name="wish_make">Загадать желание</string>
+    <string name="wish_send">Загадать</string>
+    <string name="wish_app">Название приложения</string>
+    <string name="wish_choose_library">Выберите библиотеку значков</string>
+    <string name="wish_installed">Установленные приложения</string>
+    <string name="wish_has">«%s» уже есть в этой библиотеке</string>
+    <string name="wish_has_guess">«%s», возможно, уже есть в этой библиотеке</string>
+    <string name="wish_anyway">Всё равно загадать</string>
+    <string name="wish_declined">Автор не планирует «%s»</string>
+    <string name="wish_mine">Вы уже загадали «%s»</string>
+    <string name="wish_others">«%s» есть в других библиотеках</string>
+    <string name="wish_made">Вы загадали «%s»</string>
+    <string name="wishes_mine">Мои желания</string>
+    <string name="wishes_received">Желания для моих библиотек</string>
+    <string name="wishes_none">Пока нет желаний</string>
+    <string name="wishes_sign_in">Войдите, чтобы увидеть свои желания</string>
+    <string name="wish_waiting">В ожидании</string>
+    <string name="wish_planned">В планах</string>
+    <string name="wish_granted">Исполнено</string>
+    <string name="wish_not_planned">Не планируется</string>
+    <string name="wish_removed">Удалено автором</string>
+    <string name="wish_on">Загадано %s</string>
+    <string name="wish_withdraw">Отозвать желание</string>
+    <string name="wish_withdrawn">Желание отозвано</string>
+    <string name="wish_came_true">Ваше желание «%s» исполнилось</string>
+    <string name="wishes_take">Принимать желания</string>
+    <string name="wishes_open">Открытые желания</string>
+    <string name="wishes_apps">Желаемые приложения</string>
+    <string name="wishes_confirm_header">Эти желания исполнились?</string>
+    <string name="wishes_confirm">Подтвердить</string>
+    <string name="wish_guess">По названию: %s</string>
+    <string name="wish_in_library">Уже в библиотеке</string>
+    <string name="wish_mark_planned">Отметить: в планах</string>
+    <string name="wish_mark_granted">Отметить: исполнено</string>
+    <string name="wish_mark_declined">Отметить: не планируется</string>
+    <string name="wish_reopen">Отметить: в ожидании</string>
+    <string name="wishes_pool_none">Пока никто ничего не загадал</string>
+    <string name="wishes_no_library">Сейчас ни одна библиотека не принимает желания</string>
+    <string name="wish_report">Жалоба на желание</string>
+    <string name="err_wishes_off">Эта библиотека не принимает желания</string>
+    <string name="err_already_wished">Вы уже загадали это приложение</string>
+    <string name="err_too_many_wishes">У вас слишком много открытых желаний для этой библиотеки. Подождите, пока какие-то исполнятся, или отзовите одно.</string>
     <plurals name="diff_added">
         <item quantity="one">%d новый значок</item>
         <item quantity="few">%d новых значка</item>
@@ -1041,5 +1084,41 @@
         <item quantity="few">%d значка не поместились в тему</item>
         <item quantity="many">%d значков не поместились в тему</item>
         <item quantity="other">%d значка не поместились в тему</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="one">Исполнилось %d желание</item>
+        <item quantity="few">Исполнилось %d желания</item>
+        <item quantity="many">Исполнилось %d желаний</item>
+        <item quantity="other">Исполнилось %d желания</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="one">%d желание</item>
+        <item quantity="few">%d желания</item>
+        <item quantity="many">%d желаний</item>
+        <item quantity="other">%d желания</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="one">%d новое</item>
+        <item quantity="few">%d новых</item>
+        <item quantity="many">%d новых</item>
+        <item quantity="other">%d нового</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="one">%d ждёт подтверждения</item>
+        <item quantity="few">%d ждут подтверждения</item>
+        <item quantity="many">%d ждут подтверждения</item>
+        <item quantity="other">%d ждут подтверждения</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="one">Обновлено %d желание</item>
+        <item quantity="few">Обновлено %d желания</item>
+        <item quantity="many">Обновлено %d желаний</item>
+        <item quantity="other">Обновлено %d желания</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="one">Удалено %d желание</item>
+        <item quantity="few">Удалено %d желания</item>
+        <item quantity="many">Удалено %d желаний</item>
+        <item quantity="other">Удалено %d желания</item>
     </plurals>
 </resources>

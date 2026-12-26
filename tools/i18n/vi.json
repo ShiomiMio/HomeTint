@@ -1085,7 +1085,52 @@
   "change_icon": "Đổi biểu tượng",
   "in_use": "Đang dùng",
   "use_library": "Dùng thư viện này",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "Giếng ước",
+  "wish_make": "Ước một điều",
+  "wish_send": "Ước",
+  "wish_app": "Tên ứng dụng",
+  "wish_choose_library": "Chọn thư viện biểu tượng",
+  "wish_installed": "Ứng dụng đã cài",
+  "wish_has": "“%s” đã có trong thư viện này",
+  "wish_has_guess": "Có thể “%s” đã có trong thư viện này",
+  "wish_anyway": "Vẫn ước",
+  "wish_declined": "Tác giả chưa định làm “%s”",
+  "wish_mine": "Bạn đã ước “%s” rồi",
+  "wish_others": "“%s” có trong thư viện khác",
+  "wish_made": "Đã ước “%s”",
+  "wishes_mine": "Điều ước của tôi",
+  "wishes_received": "Điều ước cho thư viện của tôi",
+  "wishes_none": "Chưa có điều ước nào",
+  "wishes_sign_in": "Đăng nhập để xem điều ước của bạn",
+  "wish_waiting": "Đang chờ",
+  "wish_planned": "Đã lên kế hoạch",
+  "wish_granted": "Đã thành hiện thực",
+  "wish_not_planned": "Không có kế hoạch",
+  "wish_removed": "Đã bị tác giả gỡ",
+  "wish_on": "Ước ngày %s",
+  "wish_withdraw": "Rút lại điều ước",
+  "wish_withdrawn": "Đã rút lại điều ước",
+  "wish_came_true": "Điều ước “%s” của bạn đã thành hiện thực",
+  "wishes_take": "Nhận điều ước",
+  "wishes_open": "Điều ước đang chờ",
+  "wishes_apps": "Ứng dụng được ước",
+  "wishes_confirm_header": "Những điều ước này đã thành hiện thực chưa?",
+  "wishes_confirm": "Xác nhận",
+  "wish_guess": "Khớp theo tên: %s",
+  "wish_in_library": "Đã có trong thư viện",
+  "wish_mark_planned": "Đánh dấu là đã lên kế hoạch",
+  "wish_mark_granted": "Đánh dấu là đã thành hiện thực",
+  "wish_mark_declined": "Đánh dấu là không có kế hoạch",
+  "wish_reopen": "Đánh dấu là đang chờ",
+  "wishes_pool_none": "Chưa có ai ước",
+  "wishes_no_library": "Hiện không có thư viện nào nhận điều ước",
+  "wish_report": "Báo cáo điều ước này",
+  "err_wishes_off": "Thư viện này không nhận điều ước",
+  "err_already_wished": "Bạn đã ước ứng dụng này rồi",
+  "err_too_many_wishes": "Bạn có quá nhiều điều ước đang chờ ở thư viện này. Hãy chờ một số thành hiện thực hoặc rút lại một điều.",
+  "srv_admin_wishes": "Điều ước bị báo cáo",
+  "srv_admin_wish_done": "Đã xử lý"
  },
  "plurals": {
   "diff_added": {
@@ -1195,6 +1240,24 @@
   },
   "theme_icons_left_out": {
    "other": "%d biểu tượng không vừa trong chủ đề"
+  },
+  "wishes_came_true": {
+   "other": "%d điều ước đã thành hiện thực"
+  },
+  "wishes_count": {
+   "other": "%d điều ước"
+  },
+  "wishes_new": {
+   "other": "%d điều ước mới"
+  },
+  "wishes_to_confirm": {
+   "other": "%d cần xác nhận"
+  },
+  "wishes_changed": {
+   "other": "Đã cập nhật %d điều ước"
+  },
+  "wishes_deleted": {
+   "other": "Đã xóa %d điều ước"
   }
  }
 }
