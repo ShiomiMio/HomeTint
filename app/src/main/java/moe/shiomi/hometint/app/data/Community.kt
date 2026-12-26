@@ -1176,13 +1176,16 @@ object Community {
      * [progress] follows it: the zip made (0..1 over its pictures), sent (0..1 over its bytes), then the server's checks.
      */
     @WorkerThread
-    fun upload(ctx: Context, source: String, lib: LibraryRef, replace: String?, private: Boolean, maxSize: Long, progress: (UploadStage, Float) -> Unit): Entry {
+    fun upload(
+        ctx: Context, source: String, lib: LibraryRef, replace: String?, private: Boolean?, maxSize: Long,
+        progress: (UploadStage, Float) -> Unit,
+    ): Entry {
         // (A file of its own: two uploads at once don't write into one another's.)
         val f = File.createTempFile("upload", ".zip", dir(ctx))
         try {
             progress(UploadStage.PREPARING, 0f)
             f.outputStream().use { out -> Libraries.writeZip(lib, out) { done, total -> progress(UploadStage.PREPARING, done.toFloat() / total) } }
-            val query = listOfNotNull(replace?.takeIf(::isId)?.let { "replace=$it" }, "private=1".takeIf { private })
+            val query = listOfNotNull(replace?.takeIf(::isId)?.let { "replace=$it" }, private?.let { if (it) "private=1" else "private=0" })
             val path = "api/v1/libraries" + if (query.isEmpty()) "" else query.joinToString("&", "?")
             if (maxSize > 0 && f.length() > maxSize) throw ApiException("too_large", 413)
             progress(UploadStage.SENDING, 0f)
@@ -1518,8 +1521,10 @@ object Community {
     private fun answer(c: HttpURLConnection): Map<String, Any?> {
         val code = c.responseCode
         val stream = if (code >= 400) c.errorStream else c.inputStream
-        // (One larger than that is an error, not an empty answer: a page would show nothing where there is something.)
-        val bytes = stream?.use { LibraryZip.readLimited(it, MAX_RESPONSE_BYTES) ?: throw IOException("answer too large") } ?: ByteArray(0)
+        val bytes = stream?.use {
+            // (Too long is not empty: a list would look like nothing there. An error says what it is by its status.)
+            LibraryZip.readLimited(it, MAX_RESPONSE_BYTES) ?: if (code >= 400) null else throw IOException("answer too large")
+        } ?: ByteArray(0)
         val o = if (bytes.isEmpty()) emptyMap() else Json.obj(bytes) ?: throw IOException("not JSON")
         if (code >= 400) {
             val err = o.str("error").takeIf { it.length <= 40 && it.all { ch -> ch.isLetterOrDigit() || ch == '_' } } ?: "server_error"

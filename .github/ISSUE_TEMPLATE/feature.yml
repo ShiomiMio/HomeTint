@@ -39,14 +39,14 @@ body:
       value: |
         **Launcher support / 适配桌面**
 
-        Requests for another launcher must include its APK. The package name is listed under `Launcher` in the log exported from Settings › Advanced › Export logs.
+        Requests for another launcher must include its APK. The package name is listed under `Launcher` in the log exported from Settings › Troubleshooting › Export logs.
 
         - With adb: run `adb shell pm path <package>`, then `adb pull` each path it returns.
         - Without a computer: use a file manager that can extract installed apps.
 
         GitHub does not accept `.apk` files. Compress all of the APK files into one `.zip` (25 MB at most) and attach it below, or provide a download link. This page is public; to share the APK privately, send the link to mio@shiomi.moe.
 
-        申请适配其他桌面时，请附上该桌面的安装包。包名见 设置 › 高级 › 导出日志 所导出日志中的 `Launcher` 一节。
+        申请适配其他桌面时，请附上该桌面的安装包。包名见 设置 › 故障排查 › 导出日志 所导出日志中的 `Launcher` 一节。
 
         - 使用 adb：运行 `adb shell pm path <包名>`，再用 `adb pull` 拉取返回的每个路径。
         - 不使用电脑：使用可提取已安装应用的文件管理器。

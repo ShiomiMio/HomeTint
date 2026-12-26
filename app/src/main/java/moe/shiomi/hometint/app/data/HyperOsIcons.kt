@@ -141,6 +141,7 @@ object HyperOsIcons {
     /** Brings the theme's icons in line with [c] (after a publish, a package change, a new day or colours). */
     fun request(ctx: Context, c: Config) {
         if (!Edition.MODULE || !supported) return
+        if (keepAsIs(c)) return
         val app = ctx.applicationContext
         pending.set(c)
         exec.execute {
@@ -152,10 +153,17 @@ object HyperOsIcons {
         }
     }
 
+    /** Settings or libraries that can't be read name no icons: the theme keeps the ones it has until they can be again. */
+    private fun keepAsIs(c: Config) = Store.configUnreadable || c.systemIcons && Store.cannotRead()
+
+    /** Whether the theme has HomeTint's icons. */
+    internal fun written(ctx: Context): Boolean = prefs(ctx).getBoolean("written", false)
+
     /** [request] on the calling thread (background jobs), with the settings as they are now. */
     @WorkerThread
     fun syncNow(ctx: Context) {
-        if (!Edition.MODULE || !supported || !Store.config.systemIcons && !prefs(ctx).getBoolean("written", false)) return
+        if (!Edition.MODULE || !supported || !Store.config.systemIcons && !written(ctx)) return
+        if (keepAsIs(Store.config)) return
         // (A job may start the process: LSPosed's service binds within its first seconds, and tells whether ThemeGuard runs.)
         while (Xposed.waiting()) Thread.sleep(100)
         runCatching { sync(ctx.applicationContext, Store.config) }.onFailure {

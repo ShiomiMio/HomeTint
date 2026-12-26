@@ -136,8 +136,9 @@ private fun replaceIcon(lib: String, icon: LibIcon, picture: Bitmap, how: Replac
     Store.keepFilesForUndo()
     val before = Store.editLibrary(lib) { icons ->
         val i = icons.indexOfFirst { it.file == icon.file && it.name == icon.name && it.target == icon.target && it.color == icon.color }
-        // (The stored entry, with everything it holds: [icon] may only name it, as kept across a rotation.)
-        if (i < 0) null else icons.toMutableList().also { it[i] = icons[i].copy(file = id) }
+        // (The stored entry, with everything it holds: [icon] may only name it, as kept across a rotation. The picture is
+        // the user's own now: changes of the library the icon was made from no longer concern it.)
+        if (i < 0) null else icons.toMutableList().also { it[i] = icons[i].copy(file = id, from = null) }
     } ?: return null
     Store.touched()
     return before

@@ -5,6 +5,7 @@
 // The activities' common base: theme, panes, keyboard shortcuts (Ctrl+F, Ctrl+Z) and snackbar hosts.
 package moe.shiomi.hometint.app.ui
 
+import android.content.res.Resources
 import android.graphics.Color as AColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,7 +23,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.NightMode
+import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.Previews
+import moe.shiomi.hometint.format.bestEffort
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
@@ -83,12 +87,16 @@ abstract class ComposeActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // (The page's colour behind it before its first frame: the manifest's theme goes by the phone's own mode.)
+        windowTheme(UiPrefs.night)?.let(::setTheme)
         super.onCreate(savedInstanceState)
         val page = dest
         moe.shiomi.hometint.app.data.Previews.sync(this)
         openKey = page?.key?.let { Embedding.openKey(taskId, it) }?.also { Embedding.open.add(it) }
         setContent {
             val dark = isDark()
+            val night = UiPrefs.night
+            LaunchedEffect(night) { splashFollows(night) }
             DisposableEffect(dark) {
                 val style = SystemBarStyle.auto(AColor.TRANSPARENT, AColor.TRANSPARENT) { dark }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
@@ -106,6 +114,28 @@ abstract class ComposeActivity : ComponentActivity() {
                     LocalSearchRequests provides searchRequests,
                 ) { Content() }
             }
+        }
+    }
+
+    /**
+     * The system draws the start screen, before the app runs, with the manifest's theme, so by the phone's own mode:
+     * with Light or Dark chosen here it is told which theme to use from the next start on (it remembers it).
+     */
+    private fun splashFollows(night: NightMode) {
+        if (splashNight == night) return
+        splashNight = night
+        bestEffort { splashScreen.setSplashScreenTheme(windowTheme(night) ?: Resources.ID_NULL) }
+    }
+
+    private companion object {
+        /** What the system was last told in this process ([splashFollows]). */
+        var splashNight: NightMode? = null
+
+        /** The window theme for a mode chosen in Settings; null: the manifest's. */
+        fun windowTheme(night: NightMode): Int? = when (night) {
+            NightMode.SYSTEM -> null
+            NightMode.LIGHT -> R.style.Theme_HomeTint_Light
+            NightMode.DARK -> R.style.Theme_HomeTint_Dark
         }
     }
 

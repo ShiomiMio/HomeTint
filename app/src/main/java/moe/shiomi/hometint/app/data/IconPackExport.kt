@@ -602,13 +602,15 @@ object IconPackExport {
 
     /**
      * The first pack that updates by itself whose icons no longer match HomeTint's (or its library's), as its next
-     * version; or null. (A pack whose library was removed stays as it is.)
+     * version; or null. (A pack whose library was removed stays as it is, as does one made of settings or libraries that
+     * can't be read now: made again, it would lose their icons.)
      */
     @WorkerThread
     private fun nextStale(ctx: Context): Record? = runCatching {
         records(ctx).firstNotNullOfOrNull { r ->
             if (!r.auto || Task.states[r.pkg].let { it != null && it !is State.Done && it !is State.Failed }) return@firstNotNullOfOrNull null
             if (r.library != null && Store.config.libraries.none { it.id == r.library }) return@firstNotNullOfOrNull null
+            if (Store.cannotRead(r.library)) return@firstNotNullOfOrNull null
             val inst = installed(ctx, r.pkg) ?: return@firstNotNullOfOrNull null
             if (!inst.ours || !installedByUs(ctx, r.pkg) || stamp(ctx, r.style, r.library, r.shape) == r.stamp) null
             else r.copy(versionCode = maxOf(r.versionCode, inst.versionCode) + 1)

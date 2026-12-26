@@ -655,6 +655,7 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     fun rule(): AppRule? = Apps.ruleFor(Store.config, entry).second
 
     fun setRule(r: AppRule?) {
+        Store.keepFilesForUndo()
         // An activity rule replaces a package rule for this entry; resetting drops both.
         if (target != entry.pkg && r == null && Store.config.rules[entry.pkg] != null) Store.setRule(entry.pkg, null)
         Store.setRule(target, r)

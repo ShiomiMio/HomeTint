@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.os.LocaleList
 import android.os.Process
 import android.util.LruCache
 import androidx.annotation.WorkerThread
@@ -37,6 +38,10 @@ object Apps {
     @Volatile
     private var cache: List<AppEntry>? = null
 
+    /** The languages the cached list's names are in. */
+    @Volatile
+    private var locales: LocaleList? = null
+
     /** Package-change sequence the cached list was made at. */
     @Volatile
     private var sequence = -1
@@ -46,13 +51,16 @@ object Apps {
         // Apps installed or removed since: getChangedPackages is cheap and null when nothing changed.
         val changed = runCatching { ctx.packageManager.getChangedPackages(maxOf(sequence, 0)) }.getOrNull()
         if (changed != null) sequence = changed.sequenceNumber
-        cache?.let { if (!refresh && changed == null) return it }
+        // (Another language chosen, for the phone or in Settings: other names, in another order.)
+        val now = ctx.resources.configuration.locales
+        cache?.let { if (!refresh && changed == null && locales == now) return it }
         val la = ctx.getSystemService(LauncherApps::class.java)
         val collator = Collator.getInstance()
         val list = la.getActivityList(null, Process.myUserHandle())
             .map { AppEntry(it.componentName, it.label.toString(), it.activityInfo, it) }
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
         cache = list
+        locales = now
         return list
     }
 

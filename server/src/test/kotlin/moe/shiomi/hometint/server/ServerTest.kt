@@ -813,7 +813,10 @@ class ServerTest {
         assertEquals(401, send("GET", "api/v1/me", session = again).statusCode())
         val admin = signIn("admin")
         val reports = json(send("GET", "api/v1/admin/reports", session = admin)).list("reports").map { it as Map<*, *> }
-        assertEquals(listOf(""), reports.map { it["by"] })
+        // (Who reported is never said to admins either.)
+        assertEquals(listOf(false), reports.map { it.containsKey("by") })
+        val kept = Json.obj(File(dir, "state.json").readBytes())!!.list("reports").map { it as Map<*, *> }
+        assertEquals(listOf(""), kept.map { it["by"] })
         // A new sign-in starts a new, empty account.
         val fresh = signIn("alice")
         val me = json(send("GET", "api/v1/me", session = fresh))
@@ -1357,6 +1360,9 @@ class ServerTest {
         assertEquals(200, withSession("1.2.3.4", "GET", "api/v1/me").statusCode())
         assertEquals(200, withSession("1.2.3.4", "GET", "api/v1/me/export").statusCode())
         assertEquals(451, withSession("1.2.3.4", "PUT", "api/v1/authors/bob/follow").statusCode())
+        // (What one wrote too: here there is no such review.)
+        assertEquals(200, withSession("1.2.3.4", "GET", "api/v1/me/written").statusCode())
+        assertEquals(404, withSession("1.2.3.4", "DELETE", "api/v1/libraries/none/review").statusCode())
         assertEquals("2001:db8:1:2::/64", Server.clientOf("2001:db8:1:2:aaaa::1"))
         assertEquals("1.2.3.4", Server.clientOf("1.2.3.4"))
     }
@@ -1457,6 +1463,12 @@ class ServerTest {
         assertEquals(200, send("PUT", "api/v1/me/profile", body("contacts" to app), signIn("alice")).statusCode())
         assertEquals(303, post("web/profile", mapOf("token" to token, "contacts" to "alice_wx\n@alice:matrix.org\n@alice_icons"), alice).statusCode())
         assertEquals(app.map { it["kind"] to it["value"] },
+            json(send("GET", "api/v1/me", session = signIn("alice"))).list("contacts").map { it as Map<*, *> }.map { it["kind"] to it["value"] })
+        // Two that look the same (one name on Telegram and X), sent back as shown: both stay.
+        val same = listOf(mapOf("kind" to "telegram", "value" to "alice_a"), mapOf("kind" to "x", "value" to "alice_a"))
+        assertEquals(200, send("PUT", "api/v1/me/profile", body("contacts" to same), signIn("alice")).statusCode())
+        assertEquals(303, post("web/profile", mapOf("token" to token, "bio" to "Icons", "contacts" to "@alice_a\n@alice_a"), alice).statusCode())
+        assertEquals(same.map { it["kind"] to it["value"] },
             json(send("GET", "api/v1/me", session = signIn("alice"))).list("contacts").map { it as Map<*, *> }.map { it["kind"] to it["value"] })
         // Not an address, or too many: refused, nothing changed.
         assertEquals(400, post("web/profile", mapOf("token" to token, "contacts" to "not an address"), alice).statusCode())
@@ -2967,6 +2979,8 @@ class ServerTest {
         val decision = json(send("GET", "api/v1/me", session = alice)).list("decisions").map { it as Map<*, *> }.single { it["kind"] == "reply" }
         assertEquals("taken_down", json(reply(alice, carols, "Sorry")).str("error"))
         assertEquals(false, carolsShown(alice)["canReply"])
+        // (Also after the server was started again.)
+        restart()
         assertEquals(204, send("POST", "api/v1/admin/decisions/${decision["id"]}", body("action" to "overturn", "answer" to ""), admin).statusCode())
         assertEquals("Try the light one", (carolsShown()["reply"] as Map<*, *>)["text"])
         // Deleted by its author: gone.
@@ -3040,6 +3054,131 @@ class ServerTest {
         assertEquals(204, send("POST", "api/v1/admin/admins", body("login" to "bob", "action" to "invite"), owner).statusCode())
         assertEquals(204, send("POST", "api/v1/admin/admins", body("login" to "bob", "action" to "revoke"), owner).statusCode())
         assertEquals(404, send("POST", "api/v1/me/admin", body("action" to "accept"), bob).statusCode())
+    }
+
+    @Test
+    fun aBannedAdminHasNoPowers() {
+        val owner = signIn("admin")
+        val bob = signIn("bob")
+        val lib = json(send("POST", "api/v1/libraries", library("Alice's"), signIn("alice"), "application/zip")).obj("library")!!.str("id")
+        assertEquals(204, send("POST", "api/v1/admin/admins", body("login" to "bob", "action" to "invite"), owner).statusCode())
+        assertEquals(204, send("POST", "api/v1/me/admin", body("action" to "accept"), bob).statusCode())
+        fun hide() = send("POST", "api/v1/admin/libraries/$lib", body("action" to "hide"), bob).statusCode()
+        assertEquals(204, hide())
+        val bobId = userIdOf(bob)
+        assertEquals(204, send("POST", "api/v1/admin/users/$bobId", body("action" to "ban", "rule" to "repeated"), owner).statusCode())
+        assertEquals(403, hide())
+        assertEquals(403, send("GET", "api/v1/admin/queue", session = bob).statusCode())
+        assertEquals(204, send("POST", "api/v1/admin/users/$bobId", body("action" to "unban"), owner).statusCode())
+        assertEquals(204, hide())
+    }
+
+    @Test
+    fun aNewVersionIsSeenByWhoeverSeesTheLibrary() {
+        val alice = signIn("alice")
+        fun put(query: String, name: String) = json(send("POST", "api/v1/libraries?$query", library(name), alice, "application/zip")).obj("library")!!
+        val id = put("private=1", "One").str("id")
+        // An app that doesn't know says nothing: it stays the uploader's alone. Said, it is as said.
+        assertEquals(true, put("replace=$id", "Two")["private"])
+        assertNull(entryOf(id))
+        assertEquals(false, put("replace=$id&private=0", "Three")["private"])
+        assertEquals(false, put("replace=$id", "Four")["private"])
+        assertTrue(entryOf(id) != null)
+
+        // Made private while a new version was on its way (a release being fetched).
+        val store = Store(File(dir, "race"))
+        val config = ServerConfig(port = 1, dataDir = File(dir, "race"), publicUrl = base, mockGithub = true)
+        fun place(name: String, replace: Library?): Library {
+            val f = File.createTempFile("upload", ".zip", store.files).apply { writeBytes(library(name)) }
+            return publish(store, config, f, sha(f.readBytes()), f.length(), "alice", 7, replace, null)
+        }
+        val first = place("One", null)
+        assertFalse(first.private)
+        store.publish(emptyList(), first.copy(private = true), null)
+        assertTrue(place("Two", first).private)
+        assertTrue(store.get(first.id)!!.private)
+    }
+
+    @Test
+    fun whatWasHiddenStaysHiddenWrittenAgainAndNewTextStartsAnew() {
+        val alice = signIn("alice")
+        val lib = json(send("POST", "api/v1/libraries", library("Reviewed"), alice, "application/zip")).obj("library")!!
+        val id = lib.str("id")
+        val (bob, carol, dave) = listOf("bob", "carol", "dave").map { signIn(it) }
+        val erin = signIn("erin")
+        assertEquals(200, send("GET", lib.str("url"), session = bob).statusCode())
+        fun review() = json(send("PUT", "api/v1/libraries/$id/review", body("up" to true, "text" to "Buy this"), bob)).obj("review")!!.str("id")
+        fun shown() = json(send("GET", "api/v1/libraries/$id/reviews", session = erin)).list("reviews").map { it as Map<*, *> }
+        fun report(path: String, who: String, vararg more: Pair<String, Any?>) =
+            assertEquals(204, send("POST", "api/v1/$path/report", body("reason" to "inappropriate", "note" to "", *more), who).statusCode())
+
+        // The author's answer, hidden for reports: deleted and written again, it waits for the admin all the same.
+        val first = review()
+        fun reply() = assertEquals(200, send("PUT", "api/v1/reviews/$first/reply", body("text" to "Visit my shop"), alice).statusCode())
+        reply()
+        assertTrue(shown().single()["reply"] is Map<*, *>)
+        report("reviews/$first", carol, "part" to "reply")
+        report("reviews/$first", dave, "part" to "reply")
+        assertNull(shown().single()["reply"])
+        assertEquals(204, send("DELETE", "api/v1/reviews/$first/reply", session = alice).statusCode())
+        reply()
+        assertNull(shown().single()["reply"])
+
+        // The review itself the same way.
+        report("reviews/$first", carol)
+        report("reviews/$first", dave)
+        assertTrue(shown().isEmpty())
+        assertEquals(204, send("DELETE", "api/v1/libraries/$id/review", session = bob).statusCode())
+        review()
+        assertTrue(shown().isEmpty())
+
+        // A name hidden for reports, then another: one report of it doesn't hide it; the first one again is hidden.
+        fun name(new: String): Any? {
+            assertEquals(200, send("PUT", "api/v1/me/profile", body("name" to new), alice).statusCode())
+            return json(send("GET", "api/v1/authors/alice"))["name"]
+        }
+        assertEquals("Bad Name", name("Bad Name"))
+        report("users/alice", bob)
+        report("users/alice", carol)
+        assertNull(json(send("GET", "api/v1/authors/alice"))["name"])
+        assertEquals("Good Name", name("Good Name"))
+        report("users/alice", dave)
+        assertEquals("Good Name", json(send("GET", "api/v1/authors/alice"))["name"])
+        assertNull(name("Bad Name"))
+        assertEquals("Good Name", name("Good Name"))
+        // (Those who reported the first one can report this one.)
+        report("users/alice", bob)
+        assertNull(json(send("GET", "api/v1/authors/alice"))["name"])
+    }
+
+    @Test
+    fun aRenamedUserIsFoundByTheNewName() {
+        val store = Store(File(dir, "names"))
+        fun lib(id: String, owner: String, uid: Long) = Library(id, owner, uid, "L$id", "", "", emptyMap(), "CC0 1.0", null, "1", 1, 0, 10, id.repeat(64), emptyList(), created = 1, updated = 1)
+        store.publish(emptyList(), lib("a", "old", 7), null)
+        store.changeProfile(7, "old") { it.copy(name = "Seven") }
+        store.renameOwner(7, "new")
+        assertEquals("new", store.get("a")!!.owner)
+        assertEquals("new", store.profile(7)!!.login)
+        assertEquals(7L, store.holder("New"))
+        assertNull(store.holder("old"))
+        // The old name is someone else's now.
+        store.publish(emptyList(), lib("b", "old", 8), null)
+        assertEquals(8L, store.holder("old"))
+    }
+
+    @Test
+    fun aDownloadIsNamedAfterTheLibraryAndKeptCopiesDontFillTheDisk() {
+        restart({ port, url -> ServerConfig(port = port, dataDir = dir, publicUrl = url, mockGithub = true, admins = setOf("admin"), uploadsPerDay = 50, quotaBytes = library("Größe 0").size + 50L) })
+        val alice = signIn("alice")
+        val lib = json(send("POST", "api/v1/libraries", library("Größe 0"), alice, "application/zip")).obj("library")!!
+        val file = send("GET", lib.str("url"))
+        assertEquals("attachment; filename*=UTF-8''Gr%C3%B6%C3%9Fe%200.zip", file.headers().firstValue("Content-Disposition").get())
+        assertFalse(String(send("GET", "library/${lib.str("id")}").body()).contains(" download=\""))
+        // Replaced over and over: each copy is kept for a while, up to a few quotas.
+        val codes = (1..6).map { send("POST", "api/v1/libraries?replace=${lib.str("id")}", library("Größe $it"), alice, "application/zip").statusCode() }
+        assertEquals(201, codes.first())
+        assertEquals(413, codes.last())
     }
 
     @Test

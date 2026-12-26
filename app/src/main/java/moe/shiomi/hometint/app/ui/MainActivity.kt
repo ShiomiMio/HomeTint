@@ -64,7 +64,6 @@ import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.LogExport
-import moe.shiomi.hometint.app.MoveSettings
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.app.data.Failures
@@ -217,6 +216,7 @@ internal fun HomeScreen(nav: Nav) {
     // Until the service answers: the last active state (cached), else "checking"; never a red "inactive" first.
     val cached = remember { UiPrefs.lastActive(ctx)?.let { Status(Tone.GOOD, R.string.status_active, it, null) } }
     var hintTick by remember { mutableIntStateOf(0) }
+    OpensOtherEdition()
     var askRestart by rememberSaveable { mutableStateOf(false) }
     // (HyperOS: the icons are written after the page shows, which takes seconds; how that went changes the card.)
     val systemProblem = HyperOsIcons.problem
@@ -283,7 +283,9 @@ internal fun HomeScreen(nav: Nav) {
             StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { openOrSay(ctx, Failures.START, it) }
             StatusAction.EXPORT_LOG -> exportLog.launch(LogExport.fileName())
             StatusAction.THEMED_ON -> themedOn(ctx.applicationContext)
-            StatusAction.MOVE -> {
+            // Settings move over to the no-root edition as a backup it restores (with Undo there).
+            // (The button is a loading indicator while the backup is written, as an update's is.)
+            StatusAction.MOVE -> if (!MoveOver.running) {
                 snackbar.currentSnackbarData?.dismiss()
                 moveSettings(ctx.applicationContext)
             }
@@ -297,7 +299,6 @@ internal fun HomeScreen(nav: Nav) {
         }
     }
 
-    OpenHeld(JOB_MOVE) { e -> moveFailed(ctx.applicationContext, e) }
     val oplus = remember { moe.shiomi.hometint.app.Launchers.isOplus(ctx) }
     val stageNames = c.chain.filter { it.enabled && (oplus || it.stage != moe.shiomi.hometint.core.Rules.Stage.SYSTEM) }.map { Labels.stage(ctx, it.stage) }
     val iconsHeader = stringResource(R.string.section_icons)
@@ -371,7 +372,7 @@ internal fun HomeScreen(nav: Nav) {
     }
 
     // Asks GitHub for a newer version once a day, when the start page shows (switched off in Settings).
-    LaunchedEffect(resumed) { if (AppUpdates.due()) AppUpdates.checkNow(ctx) }
+    LaunchedEffect(resumed) { AppUpdates.checkIfDue(ctx) }
     val guideHeader = stringResource(if (guide is Guide.Repick) R.string.icon_packs else R.string.guide_header)
     // What failed in the background since HomeTint was last open: said until it is closed, or works.
     val failTick = Failures.tick.intValue
@@ -420,7 +421,7 @@ internal fun HomeScreen(nav: Nav) {
         if (Edition.MODULE && status?.tone != Tone.HIDDEN) {
             group(null, 1) { _, shapes ->
                 StatusItem(status ?: Status(Tone.CHECKING, R.string.status_checking, null, null), shapes,
-                    busy = if (UiTasks.running.containsKey(JOB_MOVE)) StatusAction.MOVE else if (launcherRestarting) StatusAction.RESTART else null) { act(it) }
+                    busy = if (MoveOver.running) StatusAction.MOVE else if (launcherRestarting) StatusAction.RESTART else null) { act(it) }
             }
         }
         movedFrom?.let { packs ->
@@ -534,21 +535,14 @@ private fun themedOn(app: Context) {
     }
 }
 
-private const val JOB_MOVE = "move"
 
-/**
- * Settings move over to the no-root edition as a backup it restores (with Undo there). (Writing the backup takes a few
- * seconds with many libraries: the button turns into a loading indicator meanwhile, as an update's does.)
- */
+/** Settings move over to the no-root edition ([MoveOver]); a failure is said here, with Retry. */
 private fun moveSettings(app: Context) {
-    Failures.clear(Failures.START, JOB_MOVE)
-    UiTasks.start(JOB_MOVE, { WorkJob.during(app) { MoveSettings.intent(app) } }) { r ->
-        r.onSuccess { UiTasks.opens[JOB_MOVE] = it }.onFailure { moveFailed(app, it) }
+    Failures.clear(Failures.START, "move")
+    MoveOver.start(app) { e ->
+        Failures.show(Failures.Failure(Failures.START, "move", { it.getString(R.string.backup_failed) }, e.said(), R.string.retry) { moveSettings(app) })
     }
 }
-
-private fun moveFailed(app: Context, e: Throwable) =
-    Failures.show(Failures.Failure(Failures.START, JOB_MOVE, { it.getString(R.string.backup_failed) }, e.said(), R.string.retry) { moveSettings(app) })
 
 /** Once, before any library is here: what one is for, and the ways to one. */
 @Composable

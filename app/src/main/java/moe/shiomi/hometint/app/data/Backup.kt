@@ -55,7 +55,7 @@ object Backup {
     /** A library's PackExtras: room for [PackExtras.MAX_COMPONENTS] entry points (~100 bytes each) and its files' ids. */
     private const val EXTRAS_MAX = 8 shl 20
 
-    /** ui.json holds four short values (a larger one is ignored: it is the settings app's look, not the configuration). */
+    /** ui.json holds a few short values (a larger one is ignored: it is the settings app's look, not the configuration). */
     private const val UI_MAX = 4096
     private val SOURCE_ID = Regex("s[0-9a-f]{40}")
 
@@ -275,15 +275,25 @@ object Backup {
             val arg = if (r.kind == Rules.Kind.FILE) id(r.arg) ?: return@forEach else r.arg
             rules[target] = r.copy(arg = arg, origin = r.origin?.let { o -> o.copy(src = id(o.src)) })
         }
-        libraries.forEach { (lib, icons) -> Store.writeLibrary(lib, icons.mapNotNull { i -> id(i.file)?.let { i.copy(file = it) } }) }
-        libraries.keys.forEach { lib -> Store.writePackExtras(lib, extras[lib]?.mapFiles(::id)) }
         val kept = c.libraries.filter { it.id in libraries }.map { it.copy(cover = id(it.cover)) }
         val colorRules = LinkedHashMap<String, ColorRule>()
         c.colorRules.forEach { (target, r) ->
             if (r.file == null) colorRules[target] = r else id(r.file)?.let { colorRules[target] = r.copy(file = it) }
         }
         // (System icon files need root and write outside the app: only the user turns them on, never a restore.)
-        Store.replaceAll(c.copy(rules = rules, libraries = kept, colorRules = colorRules, systemIcons = Store.config.systemIcons))
+        val restored = c.copy(rules = rules, libraries = kept, colorRules = colorRules, systemIcons = Store.systemIconsOn)
+        val before = Store.snapshot(libraries.keys)
+        try {
+            libraries.forEach { (lib, icons) -> Store.writeLibrary(lib, icons.mapNotNull { i -> id(i.file)?.let { i.copy(file = it) } }) }
+            libraries.keys.forEach { lib -> Store.writePackExtras(lib, extras[lib]?.mapFiles(::id)) }
+            Store.replaceAll(restored)
+        } catch (t: Throwable) {
+            // (Storage full, say: the settings stay as they are, so the libraries written so far go back to theirs.)
+            Store.putBack(before)
+            throw t
+        }
+        // (An Undo is offered from now on, however long the pictures took.)
+        Store.keepFilesForUndo()
         uiJson?.let(ui)
         return rules.size + kept.size
     }

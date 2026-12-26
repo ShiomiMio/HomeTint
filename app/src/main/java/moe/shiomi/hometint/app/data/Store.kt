@@ -10,6 +10,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
@@ -159,8 +160,15 @@ object Store {
     /** Libraries whose icon list is there but can't be read (see [libraryIcons]). */
     private val unreadable: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** Libraries of the configuration whose icon list can't be read: they show no icons; nothing is cleaned up meanwhile. */
-    val unreadableLibraries: Set<String> get() = config.libraries.mapNotNullTo(LinkedHashSet()) { lib -> lib.id.takeIf { it in unreadable } }
+    /** Libraries whose [PackExtras] file is there but can't be read (see [packExtras]). */
+    private val unreadableExtras: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Libraries of the configuration whose icon list can't be read (they show no icons) or what they keep beside it (their
+     * dark icons, clocks and calendars don't show); nothing is cleaned up meanwhile.
+     */
+    val unreadableLibraries: Set<String>
+        get() = config.libraries.mapNotNullTo(LinkedHashSet()) { lib -> lib.id.takeIf { it in unreadable || it in unreadableExtras } }
 
     /**
      * Something the configuration needs can't be read: nothing is cleaned up or deleted from the launcher, and no
@@ -168,13 +176,35 @@ object Store {
      */
     val damaged: Boolean get() = configUnreadable || unreadableLibraries.isNotEmpty()
 
+    /**
+     * Whether the settings or library [id] (null: an applied one) can't be read, each read here first: what was made of
+     * them before (icon packs, system icon files) then stays as it is, rather than be made again from what is left.
+     */
+    @WorkerThread
+    fun cannotRead(id: String? = null): Boolean {
+        if (configUnreadable) return true
+        val ids = config.libraries.mapNotNull { lib -> lib.id.takeIf { if (id == null) lib.enabled else it == id } }
+        ids.forEach {
+            libraryIcons(it)
+            packExtras(it)
+        }
+        return ids.any { it in unreadable || it in unreadableExtras }
+    }
+
+    /**
+     * Whether HomeTint's icons are to be in the system's own places; while the settings can't be read, whether they are
+     * there (a restored backup then leaves them on instead of taking them away).
+     */
+    internal val systemIconsOn: Boolean
+        get() = if (configUnreadable) SystemIcons.written(app) || HyperOsIcons.written(app) else config.systemIcons
+
     fun init(ctx: Context) {
         app = ctx.applicationContext
         synchronized(libraryLock) {
-            libIndex.clear()
-            unreadable.clear()
+            forgetLibraries()
         }
         gcHoldUntil = 0L
+        pngMinSwept = false
         saveFailed = false
         publishProblem = null
         oldPngMinGone = false
@@ -241,7 +271,10 @@ object Store {
         c.copy(rules = m)
     }
 
-    /** A configuration with its libraries' icon lists, taken before a reset or a restored backup so it can be undone. */
+    /**
+     * A configuration with its libraries' icon lists, taken before a reset or a restored backup so it can be undone. A
+     * library that couldn't be read isn't among them: an Undo leaves its file as it is, rather than empty it.
+     */
     class Snapshot internal constructor(
         internal val config: Config, internal val libraries: Map<String, List<LibIcon>>, internal val extras: Map<String, PackExtras?> = emptyMap(),
     )
@@ -251,15 +284,19 @@ object Store {
 
     /** Keeps files the configuration no longer refers to for a while, so an Undo can bring them back. */
     fun keepFilesForUndo() {
-        gcHoldUntil = System.currentTimeMillis() + UNDO_HOLD_MS
+        // (Not the wall clock: set right by the network, it could jump past the end at once.)
+        gcHoldUntil = SystemClock.elapsedRealtime() + UNDO_HOLD_MS
     }
 
-    /** The current configuration, for [restore]; keeps the files it refers to for a while. */
+    /** The current configuration, for [restore]; keeps the files it refers to for a while. [also]: libraries it doesn't name. */
     @WorkerThread
-    fun snapshot(): Snapshot {
+    fun snapshot(also: Set<String> = emptySet()): Snapshot {
         keepFilesForUndo()
         val c = config
-        return Snapshot(c, c.libraries.associate { it.id to libraryIcons(it.id) }, c.libraries.associate { it.id to packExtras(it.id) })
+        val ids = c.libraries.mapTo(LinkedHashSet()) { it.id } + also
+        val icons = ids.associateWith(::libraryIcons)
+        val extras = ids.associateWith(::packExtras)
+        return Snapshot(c, icons.filterKeys { it !in unreadable }, extras.filterKeys { it !in unreadableExtras })
     }
 
     @WorkerThread
@@ -270,9 +307,19 @@ object Store {
         replaceAll(s.config)
     }
 
+    /** The libraries of [s] as they were, as far as that goes: a restore stopped halfway (the configuration is still [s]'s). */
+    @WorkerThread
+    internal fun putBack(s: Snapshot) {
+        s.libraries.forEach { (id, icons) -> if (libIndex[id] !== icons) bestEffort { writeLibrary(id, icons) } }
+        s.extras.forEach { (id, x) -> if (extrasIndex[id] !== x) bestEffort { writePackExtras(id, x) } }
+    }
+
     /** Undoable reset: returns what was replaced. */
     @WorkerThread
-    fun reset(): Snapshot = snapshot().also { replaceAll(Config()) }
+    fun reset(): Snapshot = snapshot().also {
+        replaceAll(Config())
+        keepFilesForUndo()
+    }
 
     /**
      * Replaces the whole configuration (a restored backup, a reset, an Undo of those): saved first, so when that fails
@@ -295,10 +342,7 @@ object Store {
         synchronized(this) { config = c }
         problem = null
         markSaveFailed(false)
-        synchronized(libraryLock) {
-            libIndex.clear()
-            unreadable.clear()
-        }
+        synchronized(libraryLock) { forgetLibraries() }
         changed()
         main.post { schedulePublish() }
     }
@@ -342,7 +386,11 @@ object Store {
     /** Where [smallest] keeps what it made ("png-min" before 1.0.5 made pictures with a colour profile sRGB's). */
     private const val PNG_MIN = "png-min-2"
 
+    /** A picture in [PNG_MIN] not used for this long goes: it can be made again. */
+    private const val PNG_MIN_KEEP_MS = 30 * 86_400_000L
+
     @Volatile private var oldPngMinGone = false
+    @Volatile private var pngMinSwept = false
 
     private fun smallest(name: String, read: () -> ByteArray): ByteArray {
         if (!oldPngMinGone) {
@@ -350,7 +398,12 @@ object Store {
             bestEffort { File(app.cacheDir, "png-min").deleteRecursively() }
         }
         val cache = File(File(app.cacheDir, PNG_MIN).apply { mkdirs() }, name)
-        if (cache.isFile && cache.length() > 0) return cache.readBytes()
+        if (cache.isFile && cache.length() > 0) {
+            // (When it was last of use: see [collectGarbage].)
+            val now = System.currentTimeMillis()
+            if (now - cache.lastModified() > PNG_MIN_KEEP_MS / 10) cache.setLastModified(now)
+            return cache.readBytes()
+        }
         val original = read()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
@@ -491,6 +544,14 @@ object Store {
         }
     }
 
+    /** What was read of the libraries, forgotten: read again when next needed ([libraryLock] held). */
+    private fun forgetLibraries() {
+        libIndex.clear()
+        extrasIndex.clear()
+        unreadable.clear()
+        unreadableExtras.clear()
+    }
+
     /** Library [id]'s file gone, and what was read of it: a library that was never added (Convert's). */
     @WorkerThread
     internal fun dropLibrary(id: String) = synchronized(libraryLock) {
@@ -503,11 +564,24 @@ object Store {
 
     @WorkerThread
     fun writeLibrary(id: String, icons: List<LibIcon>) = synchronized(libraryLock) {
-        val f = File(librariesDir, "$id.json")
-        // (A file that couldn't be read is kept aside, not written over: it may still be recovered by hand.)
-        if (unreadable.remove(id)) Durable.setAside(f)
-        Durable.write(f, Config.libIconsToJson(icons).toString().toByteArray())
+        writeOver(File(librariesDir, "$id.json"), id in unreadable, Config.libIconsToJson(icons).toString().toByteArray())
+        unreadable -= id
         libIndex[id] = icons
+    }
+
+    /**
+     * [bytes] into a library's file [f]. One that couldn't be read ([damaged]) is kept aside, not written over: it may
+     * still be recovered by hand. When the write fails it is put back, so the library doesn't pass for an empty one, whose
+     * pictures would be cleaned up.
+     */
+    private fun writeOver(f: File, damaged: Boolean, bytes: ByteArray) {
+        val aside = if (damaged) Durable.setAside(f) else null
+        try {
+            Durable.write(f, bytes)
+        } catch (t: Throwable) {
+            aside?.renameTo(f)
+            throw t
+        }
     }
 
     /**
@@ -523,18 +597,33 @@ object Store {
         before
     }
 
-    /** What library [id] keeps of the icon pack it was converted from (PackExtras); null when nothing (or unreadable). */
+    /**
+     * What library [id] keeps of the icon pack it was converted from (PackExtras); null when nothing, or when its file is
+     * there but can't be read: the library then counts as unreadable ([unreadableLibraries]), as with its icon list.
+     */
     fun packExtras(id: String): PackExtras? = synchronized(libraryLock) {
         if (id in extrasIndex) return extrasIndex[id]
-        val r = Durable.read(File(librariesDir, "$id$EXTRAS")) { PackExtras.fromJson(JSONObject(String(it, Charsets.UTF_8))) }
-        (r as? Durable.Read.Ok)?.value?.takeIf { !it.isEmpty }.also { extrasIndex[id] = it }
+        if (id in unreadableExtras) return null
+        when (val r = Durable.read(File(librariesDir, "$id$EXTRAS")) { PackExtras.fromJson(JSONObject(String(it, Charsets.UTF_8))) }) {
+            is Durable.Read.Ok -> r.value.takeIf { !it.isEmpty }.also { extrasIndex[id] = it }
+            Durable.Read.Missing -> null.also { extrasIndex[id] = null }
+            Durable.Read.Unreadable -> {
+                Log.e(TAG, "what library $id keeps beside its icons can't be read")
+                unreadableExtras += id
+                null
+            }
+        }
     }
 
     /** Library [id]'s [PackExtras] written (none: its file goes). */
     @WorkerThread
     fun writePackExtras(id: String, extras: PackExtras?) = synchronized(libraryLock) {
         val f = File(librariesDir, "$id$EXTRAS")
-        if (extras == null || extras.isEmpty) bestEffort { f.delete() } else Durable.write(f, extras.toJson().toString().toByteArray())
+        val damaged = id in unreadableExtras
+        if (extras != null && !extras.isEmpty) writeOver(f, damaged, extras.toJson().toString().toByteArray())
+        else if (damaged) Durable.setAside(f)
+        else bestEffort { f.delete() }
+        unreadableExtras -= id
         extrasIndex[id] = extras?.takeIf { !it.isEmpty }
     }
 
@@ -956,7 +1045,7 @@ object Store {
                 putLong("rebuild", rebuild)
             }
             // Masks the launcher no longer needs (none while an applied library can't be read: its masks would look unneeded).
-            if (c.libraries.none { it.enabled && it.id in unreadable }) {
+            if (c.libraries.none { it.enabled && (it.id in unreadable || it.id in unreadableExtras) }) {
                 for (id in remote) {
                     if (Keys.isFileId(id) && id !in files || Config.isColorId(id) && id !in colorFiles) s.deleteRemoteFile(id)
                 }
@@ -1005,7 +1094,7 @@ object Store {
      */
     @WorkerThread
     internal fun collectGarbage(c: Config) {
-        if (System.currentTimeMillis() < gcHoldUntil) return
+        if (SystemClock.elapsedRealtime() < gcHoldUntil) return
         if (configUnreadable || filesHeld.get() > 0) return
         val keepIcons = HashSet<String>()
         val keepSources = HashSet<String>()
@@ -1020,15 +1109,25 @@ object Store {
             packExtras(lib.id)?.files?.forEach { if (Config.isColorId(it)) keepColors += it else keepIcons += it }
         }
         c.colorRules.values.forEach { r -> r.file?.let(keepColors::add) }
-        if (c.libraries.any { it.id in unreadable }) return
+        if (c.libraries.any { it.id in unreadable || it.id in unreadableExtras }) return
         // Versions before updates installed by themselves, while those can still be looked at and undone (when that
         // list can't be read, what it holds is unknown: nothing is deleted).
         val (heldMasks, heldColors) = runCatching { LibraryUpdates.heldFiles(app) }.getOrNull() ?: return
         keepIcons += heldMasks
         keepColors += heldColors
         val now = System.currentTimeMillis()
+        val small = File(app.cacheDir, PNG_MIN)
+        // (Once a start: there may be tens of thousands.)
+        if (!pngMinSwept) {
+            pngMinSwept = true
+            small.listFiles()?.forEach { if (now - it.lastModified() > PNG_MIN_KEEP_MS) it.delete() }
+        }
         fun sweep(dir: File, suffix: String, keep: Set<String>) = dir.listFiles()?.forEach { f ->
-            if (!Durable.isSetAside(f.name) && f.name.removeSuffix(suffix) !in keep && now - f.lastModified() > GC_MIN_AGE_MS) f.delete()
+            if (!Durable.isSetAside(f.name) && f.name.removeSuffix(suffix) !in keep && now - f.lastModified() > GC_MIN_AGE_MS) {
+                f.delete()
+                // (With the smaller copy an export made of it.)
+                if (suffix == ".png") File(small, f.name).delete()
+            }
         }
         sweep(iconsDir, ".png", keepIcons)
         sweep(sourcesDir, ".png", keepSources)

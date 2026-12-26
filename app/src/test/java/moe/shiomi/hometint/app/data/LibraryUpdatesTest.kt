@@ -121,5 +121,8 @@ class LibraryUpdatesTest {
         LibraryUpdates.add(ctx, LibraryUpdates.Record("La", "1.0", "1.1", System.currentTimeMillis() - LibraryUpdates.KEEP_MS - 1, undo))
         assertTrue(LibraryUpdates.records(ctx).isEmpty())
         assertTrue(File(ctx.filesDir, "library_updates.json").isFile)
+        // (Added today, looked at with the clock set back: kept, its Undo still needs its icons.)
+        LibraryUpdates.add(ctx, LibraryUpdates.Record("La", "1.0", "1.1", System.currentTimeMillis() + 86_400_000L, undo))
+        assertEquals(1, LibraryUpdates.records(ctx).size)
     }
 }

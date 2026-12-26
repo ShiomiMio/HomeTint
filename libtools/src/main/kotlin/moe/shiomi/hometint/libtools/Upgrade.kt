@@ -4,6 +4,7 @@ package moe.shiomi.hometint.libtools
 
 import moe.shiomi.hometint.format.Json
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.Limits
 import java.io.File
 
 /**
@@ -33,6 +34,10 @@ object Upgrade {
         val copied: List<String>,
         val appsBefore: Int,
         val appsAfter: Int,
+        /** Bytes of the library given (a zip's, or its files' in all). */
+        val inputBytes: Long,
+        /** Pictures no reader can use, and why. */
+        val skipped: List<Pair<String, String>>,
         val pack: Pack.Result,
     )
 
@@ -52,7 +57,7 @@ object Upgrade {
         return if (moe.shiomi.hometint.format.Versions.compare(b, v)?.let { it <= 0 } == true) moe.shiomi.hometint.format.Versions.next(v) else b
     }
 
-    fun run(src: File, o: Options, work: File): Result = Library.open(src).use { lib0 -> run(lib0, o, work) }
+    fun run(src: File, o: Options, work: File): Result = Library.open(src, limits = false).use { lib0 -> run(lib0, o, work) }
 
     private fun run(lib0: Library, o: Options, work: File): Result {
         val pre = Check(lib0, decodeImages = false).run()
@@ -61,19 +66,23 @@ object Upgrade {
             "The library has errors to fix first (`${Cli.TOOL} check` lists them): " + blocking.first().message,
             "图标库有需要先修正的错误（`${Cli.TOOL} check` 会列出）：" + blocking.first().message,
         ))
-        val before = pre.apps()
         val oldFormat = if (lib0.infoBytes == null) null else lib0.info.format
         val oldVersion = if (lib0.infoBytes == null) "" else lib0.info.version
 
         // Today's layout first (pack moves System redraw's names and adds an info file), then a folder with every
         // alias written out, so what follows sees each app's own files.
         val normal = File(work, "normal.zip")
-        Pack(lib0, Pack.Options(normal, lossless = true, aliases = false, force = true)).run()
+        // (Aliases already here only for a library that keeps to the readers' limits with them.)
+        val first = Pack(lib0, Pack.Options(normal, lossless = o.lossless, aliases = lib0.images.count { it.kind.extra } > LibraryZip.MAX_EXTRA_ENTRIES, force = true)).run()
         val dir = File(work, "library")
-        Library.open(normal).use { Unpack.run(it, dir, expandAliases = true, force = true) }
+        // (The apps to keep: those of the pictures that can be read. A damaged one gave its app no icon before either.)
+        val before = Library.open(normal).use {
+            Unpack.run(it, dir, expandAliases = true, force = true)
+            Check(it, decodeImages = false).run().apps()
+        }
 
         var unused = 0
-        for (f in Check(Library.open(dir), decodeImages = false).run().findings) {
+        for (f in Check(Library.open(dir, limits = false), decodeImages = false).run().findings) {
             if (f.code != "layer_icon" || f.path == null) continue
             if (File(dir, f.path).delete()) unused++
         }
@@ -87,18 +96,22 @@ object Upgrade {
             o.keepVersion -> (info["version"] as? String).orEmpty()
             else -> bump((info["version"] as? String).orEmpty())
         }
+        // (Readers cut a longer one, which could make it an older version.)
+        if (newVersion.length > Limits.VERSION_MAX && !o.keepVersion)
+            throw UserError(Msg.t("The next version, $newVersion, is longer than ${Limits.VERSION_MAX} characters: give one with --version", "下一个版本号 $newVersion 超过 ${Limits.VERSION_MAX} 个字符：请用 --version 指定"))
         if (newVersion.isNotEmpty()) info["version"] = newVersion
         infoFile.writeText(Unpack.pretty(info) + "\n")
 
-        val copied = if (o.systemApps) SystemAppKinds.copy(dir, "", SystemAppKinds.gaps(Library.open(dir))) else emptyList()
+        val copied = if (o.systemApps) SystemAppKinds.copy(dir, "", SystemAppKinds.gaps(Library.open(dir, limits = false))) else emptyList()
 
-        val packed = Pack(Library.open(dir), Pack.Options(o.out, lossless = o.lossless, aliases = true, force = o.force)).run()
+        val packed = Pack(Library.open(dir, limits = false), Pack.Options(o.out, lossless = o.lossless, aliases = true, force = o.force)).run()
         val after = Library.open(o.out).use { Check(it, decodeImages = false).run().apps() }
         val lost = before - after
         if (lost.isNotEmpty()) {
             o.out.delete()
             throw IllegalStateException("upgrade would leave out ${lost.size} apps: " + lost.take(5).joinToString())
         }
-        return Result(oldVersion, newVersion, oldFormat, unused, copied, before.size, after.size, packed)
+        return Result(oldVersion, newVersion, oldFormat, unused, copied, before.size, after.size,
+            if (lib0.isZip) lib0.source.length() else lib0.entries.sumOf { it.size }, first.skipped, packed)
     }
 }

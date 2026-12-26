@@ -118,11 +118,16 @@ data class Decision(
     val sha: String = "",
     /** And its icons' fingerprint ([Library.print]): the same pictures in another zip are not accepted either. */
     val print: String = "",
-    /** Kind "review": the review removed ([Review.id]); [library] is the library it was about. */
+    /** Kinds "review" and "reply": the review removed ([Review.id]), or whose answer was; [library] is the library it was about. */
     val review: String = "",
 ) {
     /** Not reversed: a library stays taken down, an account banned. */
     val standing get() = status != "overturned"
+
+    companion object {
+        /** What decisions are about: anything else in a state file is not one. */
+        val KINDS = setOf("library", "account", "name", "review", "reply")
+    }
 }
 
 /**
@@ -326,17 +331,44 @@ class Store(private val dir: File) {
     fun byOwnerId(userId: Long, login: String): List<Library> =
         libraries.values.filter { it.ownerId == userId || (it.ownerId == 0L && it.owner.equals(login, ignoreCase = true)) }
 
-    /** A user's GitHub name changed (seen at sign-in): their libraries show the new one. */
+    /**
+     * A user's GitHub name changed (seen at sign-in): everything that names them has the new one, so they are found by it
+     * (followed, asked to be an admin) and not by the old one, which someone else may have by now.
+     */
     @Synchronized
     fun renameOwner(userId: Long, login: String) {
+        if (userId == 0L) return
         var changed = false
-        for (l in libraries.values.toList()) {
-            if (l.ownerId == userId && l.owner != login) {
-                libraries[l.id] = l.copy(owner = login)
-                changed = true
+        fun <K, V> rename(map: MutableMap<K, V>, whose: (V) -> Long, name: (V) -> String, renamed: (V) -> V) {
+            for (e in map.entries) {
+                if (whose(e.value) == userId && name(e.value) != login) {
+                    e.setValue(renamed(e.value))
+                    changed = true
+                }
             }
         }
+        rename(libraries, { it.ownerId }, { it.owner }) { it.copy(owner = login) }
+        rename(profiles, { it.userId }, { it.login }) { it.copy(login = login) }
+        rename(reviews, { it.userId }, { it.login }) { it.copy(login = login) }
+        rename(appointments, { it.userId }, { it.login }) { it.copy(login = login) }
+        // (Their other phones and browsers, signed in under the old name: they would write it into the profile again.)
+        rename(sessions, { it.userId }, { it.login }) { it.copy(login = login) }
+        decisions.replaceAll {
+            // (Without a name: an account that was deleted.)
+            if (it.userId != userId || it.login.isEmpty() || it.login == login) it else it.copy(login = login).also { changed = true }
+        }
         if (changed) save()
+    }
+
+    /**
+     * Who goes by GitHub user name [login] now, of those the server knows ([people]): a name given up and taken by someone
+     * else is with whoever signed in under it last. Null when nobody has it, or that can't be told.
+     */
+    @Synchronized
+    fun holder(login: String): Long? {
+        val named = people().filterValues { it.isNotEmpty() && it.equals(login, ignoreCase = true) }.keys
+        if (named.size < 2) return named.firstOrNull()
+        return sessions.values.filter { it.userId in named }.maxByOrNull { it.created }?.userId
     }
 
     @Synchronized
@@ -398,17 +430,17 @@ class Store(private val dir: File) {
     /**
      * Moves [files] (temporary file -> name, each already on the disk: [sync]) into files/ and puts [lib] in, replacing
      * [replace] ([Store.replace]) when given, in one step: a file another library holds at that moment, and so isn't
-     * moved in again, can't be deleted with that library before this one holds it too. The library as kept, or null when
-     * [replace] went meanwhile.
+     * moved in again, can't be deleted with that library before this one holds it too. [onto]: as for [Store.replace].
+     * The library as kept, or null when [replace] went meanwhile.
      */
     @Synchronized
-    fun publish(files: List<Pair<File, String>>, lib: Library, replace: Library?): Library? {
+    fun publish(files: List<Pair<File, String>>, lib: Library, replace: Library?, onto: (Library) -> Library = { lib }): Library? {
         for ((tmp, name) in files) {
             val f = File(this.files, name)
             if (f.exists()) tmp.delete() else Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE)
         }
         sync(this.files)
-        if (replace != null) return replace(replace, lib)
+        if (replace != null) return replace(replace, lib, onto)
         libraries[lib.id] = lib
         save()
         return lib
@@ -422,6 +454,8 @@ class Store(private val dir: File) {
     fun remove(id: String, why: String = "deleted"): Library? {
         val l = libraries.remove(id) ?: return null
         keep(l, why)
+        // (Hidden and not decided yet: remembered, however it went, so sending it again doesn't clear the case.)
+        if (l.hidden && libraryBan(id) == null) noteWithdrawn(l.sha256, l.print, l.ownerId)
         reports.removeAll { it.library == id }
         likes.remove(id)
         downloads.remove(id)
@@ -443,24 +477,39 @@ class Store(private val dir: File) {
     /**
      * A new version [new] of [old] (same id): its likes and places in favourites stay, its reports go (they were about
      * the old content), and the old files no other library uses are deleted. A library taken down gets no new version
-     * ([Rejected] "taken_down"): its decision stays with the content it was about.
+     * ([Rejected] "taken_down"): its decision stays with the content it was about. [onto]: [new] made from the library as
+     * it is at this moment (who sees it may have changed since [old] was read; it may refuse by throwing).
      */
     @Synchronized
-    fun replace(old: Library, new: Library): Library? {
+    fun replace(old: Library, new: Library, onto: (Library) -> Library = { new }): Library? {
         // (The library as it is at this moment, not as it was when the new version began to arrive: hidden meanwhile, it
         // stays so; deleted or taken down meanwhile, the new version is not kept.)
         val current = libraries[new.id]
-        if (current == null || decisions.any { it.kind == "library" && it.library == new.id && it.standing }) {
+        fun drop() {
             val used = libraries.values.flatMap { listOf("${it.sha256}.zip") + it.previews }.toSet()
             (listOf("${new.sha256}.zip") + new.previews).filter { it !in used }.forEach { File(files, it).delete() }
+        }
+        if (current == null || decisions.any { it.kind == "library" && it.library == new.id && it.standing }) {
+            drop()
             if (current == null) return null
             throw Rejected("taken_down", 403)
         }
-        val kept = new.copy(hidden = new.hidden || current.hidden)
+        val next = try {
+            onto(current)
+        } catch (e: Rejected) {
+            drop()
+            throw e
+        }
+        val kept = next.copy(hidden = next.hidden || current.hidden)
         libraries[kept.id] = kept
         // (A hidden library's reports stay for the admin who decides on it.)
         if (!kept.hidden) reports.removeAll { it.library == kept.id }
         listOf(old, current).distinctBy { it.sha256 }.filter { it.sha256 != kept.sha256 }.forEach { keep(it, "replaced") }
+        // (Other icons than those hidden and not decided yet: the hidden ones are known if they come again, in this library
+        // or another. Not as withdrawn by the uploader, whose case stays open with this library.)
+        if (current.hidden && current.sha256 != kept.sha256 && (current.print.isEmpty() || current.print != kept.print)) {
+            noteWithdrawn(current.sha256, current.print, 0)
+        }
         save()
         val used = libraries.values.flatMap { listOf("${it.sha256}.zip") + it.previews }.toSet()
         (listOf("${old.sha256}.zip", "${current.sha256}.zip") + old.previews + current.previews).distinct().filter { it !in used }.forEach { File(files, it).delete() }
@@ -479,6 +528,10 @@ class Store(private val dir: File) {
         }
         keptCopies += KeptCopy(l.sha256, l.id, l.name, l.ownerId, why, now, l.size)
     }
+
+    /** What the copies kept of user [userId]'s libraries take. */
+    @Synchronized
+    fun keptBytes(userId: Long): Long = keptCopies.filter { it.ownerId == userId }.distinctBy { it.sha }.sumOf { it.size }
 
     /** The kept copies, newest first. */
     @Synchronized
@@ -503,9 +556,13 @@ class Store(private val dir: File) {
      */
     @Synchronized
     fun withdraw(sha: String, print: String = "", userId: Long = 0, now: Long = System.currentTimeMillis()) {
+        noteWithdrawn(sha, print, userId, now)
+        save()
+    }
+
+    private fun noteWithdrawn(sha: String, print: String, userId: Long, now: Long = System.currentTimeMillis()) {
         withdrawn.removeAll { it.sha == sha }
         withdrawn += Withdrawn(sha, print, userId, now)
-        save()
     }
 
     /**
@@ -546,15 +603,17 @@ class Store(private val dir: File) {
     fun reports(): List<Report> = reports.toList()
 
     /**
-     * Adds [r] unless that user already reported that library; returns the number of different reporters whose reports
-     * count. [content]: what is reported as it is now (a library's hash, a profile's text): a reporter an admin overruled
-     * on that same content ([dismissReports]) is kept for the admin, but no longer counts towards hiding it.
+     * Adds [r] unless that user already reported that library (or that text of a profile: written anew, it is another);
+     * returns the number of different reporters whose reports of it count. [content]: what is reported as it is now (a
+     * library's hash, a profile's text): a reporter an admin overruled on that same content ([dismissReports]) is kept for
+     * the admin, but no longer counts towards hiding it.
      */
     @Synchronized
     fun report(r: Report, content: String = ""): Int {
         val overruledBefore = overruled[overruleKey(r.library, content)]?.reporters?.contains(reporterKey(r.byId, r.by)) == true
         val add = if (overruledBefore) r.copy(counts = false) else r
-        val i = reports.indexOfFirst { it.library == r.library && sameReporter(it, r.byId, r.by) }
+        val subject = r.subject.takeIf { ofProfile(r.library) }
+        val i = reports.indexOfFirst { it.library == r.library && (subject == null || it.subject == subject) && sameReporter(it, r.byId, r.by) }
         if (i < 0) {
             reports += add
             save()
@@ -563,18 +622,24 @@ class Store(private val dir: File) {
             reports[i] = add
             save()
         }
-        return reporters(r.library)
+        return reporters(r.library, subject)
     }
+
+    /** Whether [key] is a user's profile: its reports are each about the text as it was then ([Report.subject]). */
+    private fun ofProfile(key: String) = key.startsWith("user:")
 
     /**
      * An admin found nothing wrong with [key] (a library, a profile's text, a picture) as it is now ([content]): its reports
      * are done, and their reporters are remembered as overruled on that content, so reporting it again changes nothing.
+     * (Those who reported a profile's text as it was before are overruled on that one.)
      */
     @Synchronized
     fun dismissReports(key: String, content: String, now: Long = System.currentTimeMillis()) {
-        val by = reports.filter { it.library == key }.map { reporterKey(it.byId, it.by) }.filter { it.isNotEmpty() }.toSet()
-        if (by.isNotEmpty()) {
-            val k = overruleKey(key, content)
+        val about = reports.filter { it.library == key }.groupBy { if (!ofProfile(key) || it.subject == subject(content)) content else it.subject }
+        for ((text, of) in about) {
+            val by = of.map { reporterKey(it.byId, it.by) }.filter { it.isNotEmpty() }.toSet()
+            if (by.isEmpty()) continue
+            val k = overruleKey(key, text)
             overruled[k] = Overruled((overruled[k]?.reporters.orEmpty() + by), now)
         }
         reports.removeAll { it.library == key }
@@ -598,10 +663,13 @@ class Store(private val dir: File) {
 
     private fun reporterKey(userId: Long, login: String) = if (userId > 0) "#$userId" else login.lowercase()
 
-    /** The different users whose reports of [key] count towards hiding it (a renamed user is still one). */
+    /**
+     * The different users whose reports of [key] count towards hiding it (a renamed user is still one); with [subject],
+     * only the reports of that text.
+     */
     @Synchronized
-    fun reporters(key: String): Int =
-        reports.filter { it.library == key && it.counts }.map { reporterKey(it.byId, it.by) }.distinct().size
+    fun reporters(key: String, subject: String? = null): Int =
+        reports.filter { it.library == key && it.counts && (subject == null || it.subject == subject) }.map { reporterKey(it.byId, it.by) }.distinct().size
 
     private fun sameReporter(r: Report, userId: Long, login: String) =
         (userId > 0 && r.byId == userId) || (r.byId == 0L && login.isNotEmpty() && r.by.equals(login, ignoreCase = true))
@@ -1553,7 +1621,7 @@ class Store(private val dir: File) {
             val m = v.asObject() ?: continue
             val dd = Decision(m.str("id"), m.str("kind"), m.long("user"), m.str("login"), m.str("library"), m.str("name"), m.str("rule"),
                 m.str("note"), m.long("at"), m.str("appeal"), m.long("appealedAt"), m.str("status"), m.str("answer"), m.long("answeredAt"), m.long("gone"), m.str("sha"), m.str("print"), m.str("review"))
-            if (dd.id.isNotEmpty() && dd.kind in setOf("library", "account", "name", "review")) decisions += dd
+            if (dd.id.isNotEmpty() && dd.kind in Decision.KINDS) decisions += dd
         }
         for (v in o.list("reviews")) {
             val m = v.asObject() ?: continue
@@ -1610,6 +1678,12 @@ class Store(private val dir: File) {
 
         /** How many days of likes and follows are kept by day (for the figures authors see). */
         private const val STATS_DAYS = 90L
+
+        /** Longest report subject kept ([subject]). */
+        private const val SUBJECT_MAX = 800
+
+        /** [text] (a profile's, a review's) as a report of it keeps it ([Report.subject]). */
+        fun subject(text: String): String = text.take(SUBJECT_MAX)
 
         /** How long a change that only counts waits to be saved ([saveSoon]). */
         private const val SOON_MS = 2_000L
