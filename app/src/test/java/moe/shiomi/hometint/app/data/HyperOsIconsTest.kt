@@ -127,6 +127,66 @@ class HyperOsIconsTest {
         }
     }
 
+    /** With layered icons off the system draws none of the theme's: each goes in as one picture. */
+    @Test
+    fun theThemesLayeredIconsBecomePictures() {
+        val dir = createTempDir()
+        try {
+            val dir3 = "res/drawable-xxhdpi/"
+            fun merged(on: String, name: String): Map<String, String> {
+                val base = File(dir, "base")
+                ZipOutputStream(base.outputStream()).use { z ->
+                    for ((path, text) in listOf(
+                        "transform_config.xml" to "<IconTransform>$on</IconTransform>",
+                        // (Its layers come before its flat pictures.)
+                        "${dir3}com.l/0.png" to "a", "${dir3}com.l/1.png" to "b", "${dir3}com.l/2.png" to "c", "${dir3}com.l/4.png" to "e",
+                        "res/drawable-hdpi/com.l/1.png" to "small", "res/drawable-xhdpi/com.l.png" to "flat", "nightmode/${dir3}com.l.png" to "flat",
+                        "res/drawable-sw720dp-xxhdpi/com.n/0.png" to "tablet", "${dir3}com.n/0.png" to "d", "${dir3}com.n/1.png" to "e",
+                        "nightmode/${dir3}com.n/1.png" to "E",
+                        // (HomeTint's own picture, a single layer, one that can't be read.)
+                        "${dir3}com.x/0.png" to "x", "${dir3}com.x/1.png" to "y",
+                        "${dir3}com.one/0.png" to "o", "${dir3}com.one.png" to "one",
+                        "${dir3}com.bad/0.png" to "!", "${dir3}com.bad/1.png" to "b", "${dir3}com.bad.png" to "bad",
+                    )) {
+                        z.putNextEntry(ZipEntry(path))
+                        z.write(text.toByteArray())
+                        z.closeEntry()
+                    }
+                }
+                val out = File(dir, name)
+                HyperOsIcons.merge(base, HyperOsIcons.Icons(mapOf("com.x" to a), setOf("com.x"), setOf("com.x")), out) { layers ->
+                    layers.joinToString("+") { String(it) }.takeIf { "!" !in it }?.toByteArray()
+                }
+                return ZipFile(out).use { zip -> zip.entries().toList().associate { it.name to String(zip.getInputStream(it).readBytes()) } }
+            }
+            val on = merged("<Config name=\"SupportLayerIcon\" value=\"true\" />", "on")
+            assertEquals("a+b+c", on["${dir3}com.l.png"])
+            assertFalse("res/drawable-xhdpi/com.l.png" in on || "nightmode/${dir3}com.l.png" in on)
+            assertEquals("d+e", on["${dir3}com.n.png"])
+            assertEquals("d+E", on["nightmode/${dir3}com.n.png"])
+            assertEquals(String(a), on["${dir3}com.x.png"])
+            assertEquals("one", on["${dir3}com.one.png"])
+            assertEquals("bad", on["${dir3}com.bad.png"])
+            assertEquals("a", on["${dir3}com.l/0.png"])
+            // (A theme that has them off shows its flat pictures.)
+            for (config in listOf("", "<Config name=\"SupportLayerIcon\" value=\"false\" />")) {
+                val off = merged(config, "off")
+                assertFalse("${dir3}com.l.png" in off || "${dir3}com.n.png" in off)
+                assertEquals("flat", off["res/drawable-xhdpi/com.l.png"])
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun layeredIconsAreOnWhereTheLastWordIs() {
+        assertTrue(HyperOsIcons.layersOn("<IconTransform><Config name=\"SupportLayerIcon\" value=\"true\"/></IconTransform>"))
+        assertTrue(HyperOsIcons.layersOn("<config name='supportlayericon' value='TRUE'></config>"))
+        assertFalse(HyperOsIcons.layersOn("<Config name=\"SupportLayerIcon\" value=\"true\"/><Config name=\"SupportLayerIcon\" value=\"false\"/>"))
+        assertFalse(HyperOsIcons.layersOn("<Config name=\"UseModIcon\" value=\"true\"/>"))
+    }
+
     @Test
     fun settingsTurnLayeredIconsOffAndLiveOnesOn() {
         val config = """
@@ -237,6 +297,63 @@ class HyperOsIconsTest {
         assertEquals(hash(1, dark = false, dayIcons = false, modeIcons = false), hash(2, dark = true, dayIcons = false, modeIcons = false))
         assertTrue(hash(1, dark = false, dayIcons = true, modeIcons = true) != hash(2, dark = false, dayIcons = true, modeIcons = true))
         assertTrue(hash(1, dark = false, dayIcons = true, modeIcons = true) != hash(1, dark = true, dayIcons = true, modeIcons = true))
+    }
+
+    @Test
+    fun onlyTheAppsOnTheHomeScreenAndTheirVersionsCount() {
+        val versions = mapOf("com.x" to "1 100", "com.y" to "7 200")
+        fun text(vararg entries: Pair<String, String>, v: Map<String, String> = versions) = HyperOsIcons.appsText(entries.toList()) { v[it].orEmpty() }
+        val now = text("com.x" to "com.x.A", "com.x" to "com.x.B", "com.y" to "com.y.Main")
+        // (The order the system lists them in, by name in the phone's language, changes nothing.)
+        assertEquals(now, text("com.y" to "com.y.Main", "com.x" to "com.x.B", "com.x" to "com.x.A"))
+        assertTrue(now != text("com.x" to "com.x.A", "com.y" to "com.y.Main"))
+        assertTrue(now != text("com.x" to "com.x.A", "com.x" to "com.x.B"))
+        assertTrue(now != text("com.x" to "com.x.A", "com.x" to "com.x.B", "com.y" to "com.y.Main", v = versions + ("com.y" to "7 201")))
+        assertTrue(now != text("com.x" to "com.x.A", "com.x" to "com.x.B", "com.y" to "com.y.Main", v = versions + ("com.x" to "2 100")))
+    }
+
+    @Test
+    fun theSameIconsGiveTheSameFile() {
+        val dir = createTempDir()
+        val zone = java.util.TimeZone.getDefault()
+        try {
+            val base = File(dir, "base")
+            ZipOutputStream(base.outputStream()).use { z ->
+                for (name in listOf("res/", "res/drawable-xxhdpi/com.keep.png", "fancy_icons/com.a/manifest.xml")) {
+                    z.putNextEntry(ZipEntry(name))
+                    if (!name.endsWith("/")) z.write(a)
+                    z.closeEntry()
+                }
+            }
+            val pictures = mapOf("com.b" to b, "com.a" to a, "com.c" to b)
+            val still = HyperOsLive.Live.Still(a)
+            fun made(name: String, names: List<String>, zoneId: String): ByteArray {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zoneId))
+                val out = File(dir, name)
+                fun <V> inOrder(m: Map<String, V>) = LinkedHashMap<String, V>().also { for (n in names) it[n] = m.getValue(n) }
+                HyperOsIcons.merge(
+                    base, HyperOsIcons.Icons(inOrder(pictures), names.toSet(), names.toSet(), inOrder(pictures), inOrder(pictures.mapValues { still }), inOrder(pictures.mapValues { still })),
+                    out, fit = ::fit,
+                )
+                return out.readBytes()
+            }
+            val first = made("1", listOf("com.a", "com.b", "com.c"), "Asia/Tokyo")
+            assertArrayEquals(first, made("2", listOf("com.c", "com.a", "com.b"), "America/New_York"))
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun packRefreshJobLeavesJobsForDarkMode() {
+        val hour = 3600_000L
+        // (UsageStatsManager's buckets: active 10, working set 20, frequent 30, rare 40.)
+        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 10))
+        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 20))
+        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 30))
+        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 40))
+        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = false, bucket = 40))
     }
 
     @Test

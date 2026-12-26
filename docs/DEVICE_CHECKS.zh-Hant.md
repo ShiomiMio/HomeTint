@@ -51,6 +51,8 @@ adb shell su -c "grep -h 'moe.shiomi.hometint' /data/adb/lspd/log/modules_*.log 
 1. LSPosed：HomeTint 的範圍包含「系統框架」（開啟開關時會申請）；重新啟動後 logcat 有 `theme guard: N check(s) in system_server`，N ≥ 1。
 2. 圖示效果 › 在系統介面使用彩色圖示：說明行沒有提示問題；`/data/system/theme/icons` 中有 `META-INF/hometint.properties` 和 `res/drawable-xxhdpi/<套件名稱>.png`；桌面和設定顯示這些圖示。
 3. 等過主題校驗（開機 30 分鐘後，之後每 8 小時）：圖示保持不變。
-4. 更換桌布：圖示在一分鐘內跟著變化。切換深色模式：圖示重新寫入後幾秒內變化（HyperOS 4 的桌面本身沒有深色圖示）。
+4. 更換桌布：圖示在一分鐘內跟著變化。切換深色模式：圖示重新寫入後幾秒內變化（HyperOS 4 的桌面本身沒有深色圖示）。正在使用其他應用程式時，圖示在離開該應用程式後 15 秒內變化（最晚一小時後），該應用程式不會被重建。
 5. 使用帶時鐘或日曆的圖示庫或桌面圖示包：圖示隨時間走動（圖示檔案中的 `layer_animating_icons/<套件名稱>/`）；HomeTint 沒有接管的應用程式保留主題的動態圖示。
-6. 關閉開關：還原原本的圖示，`/data/system/theme/.runtime/hometint` 被刪除。
+6. 圖示為分層圖片的主題（`res/drawable-xxhdpi/<套件名稱>/0.png`、`1.png`）：HomeTint 沒有繪製圖示的應用程式保留主題的圖示。
+7. 重新啟動手機且不開啟 HomeTint：圖示仍跟隨深色模式。中國大陸版系統上，開關開啟期間 HomeTint 的「自啟動」權限為開啟狀態。
+8. 關閉開關：還原原本的圖示，`/data/system/theme/.runtime/hometint` 被刪除。
