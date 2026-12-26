@@ -138,7 +138,7 @@ internal fun RecordChangesScreen(nav: Nav, libId: String, at: Long, done: () -> 
                         if (ok) {
                             LibraryUpdates.undone.value = r.lib
                             done()
-                        } else snackbar.showSnackbar(resources.getString(R.string.library_update_failed, title.orEmpty()), withDismissAction = true, duration = SnackbarDuration.Long)
+                        } else snackbar.showSnackbar(resources.getString(R.string.undo_failed), withDismissAction = true, duration = SnackbarDuration.Long)
                     }
                 },
             )

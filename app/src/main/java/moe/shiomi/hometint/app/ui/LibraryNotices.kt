@@ -59,7 +59,7 @@ private const val JOB_UPDATE = "library_update:"
 /** A newer version of [lib]: [version], from its community catalog ([community]) or the icon pack it was made from. */
 class LibraryOffer(val lib: LibraryRef, val version: String, val community: Boolean)
 
-/** That [lib]'s update didn't work, or its Undo. */
+/** That [lib]'s update didn't work. */
 private fun notUpdated(lib: LibraryRef) =
     UiTasks.Message({ it.getString(R.string.library_update_failed, lib.title(it.configuration.locales[0])) }, dismissible = true)
 
@@ -69,7 +69,7 @@ internal fun undoUpdate(held: String, u: Libraries.UpdateUndo) {
         val r = withContext(Dispatchers.IO) { runCatching { synchronized(Libraries.lock) { Libraries.undo(u) } } }
         r.onFailure {
             Log.w("HomeTint", "update not undone", it)
-            UiTasks.say(held, notUpdated(u.lib))
+            UiTasks.say(held, UiTasks.Message({ r -> r.getString(R.string.undo_failed) }, dismissible = true))
         }
     }
 }
@@ -198,7 +198,7 @@ fun rememberLibraryNotices(owner: String?, held: String): LibraryNotices {
 
     val (offers, prompts, done) = data
     return LibraryNotices(
-        offers, prompts, done, UpdateDownload.running,
+        offers, prompts, done, downloading,
         update = ::update, ignore = ::ignore,
         changes = { r -> LibraryChangesActivity.openRecord(ctx, r) },
         undo = { undo(it) },
