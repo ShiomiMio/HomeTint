@@ -74,11 +74,11 @@ object AutoBackup {
         bestEffort { c.contentResolver.takePersistableUriPermission(tree, flags) }
         folder(c)?.takeIf { it != tree }?.let { old -> bestEffort { c.contentResolver.releasePersistableUriPermission(old, flags) } }
         val name = runCatching { displayName(c, DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))) }.getOrNull()
-        prefs(c).edit { putString("tree", tree.toString()); putString("name", name); putBoolean("failed", false) }
+        prefs(c).edit { putString("tree", tree.toString()); putString("name", name); putBoolean("failed", false); putBoolean("due", true) }
         folderName = name
         failed = false
-        main.removeCallbacks(task)
-        io.execute { write(c) }
+        synchronized(this) { changes++ }
+        later(c, 0)
     }
 
     fun disable(ctx: Context) {
@@ -89,7 +89,26 @@ object AutoBackup {
         failed = false
     }
 
-    private val task = Runnable { app?.let { c -> io.execute { write(c) } } }
+    private val task = Runnable {
+        app?.let { c ->
+            io.execute {
+                try {
+                    write(c)
+                } finally {
+                    WorkJob.end(c)
+                }
+            }
+        }
+    }
+
+    /** Writes a backup in [delay] ms, in place of one still waiting; HomeTint is kept running until it is written. */
+    private fun later(c: Context, delay: Long) {
+        // (On the main thread, as the task: each one posted holds WorkJob once.)
+        main.post {
+            if (main.hasCallbacks(task)) main.removeCallbacks(task) else WorkJob.begin(c)
+            main.postDelayed(task, delay)
+        }
+    }
 
     private fun schedule() {
         val c = app ?: return
@@ -98,12 +117,14 @@ object AutoBackup {
             changes++
             if (!prefs(c).getBoolean("due", false)) prefs(c).edit { putBoolean("due", true) }
         }
-        main.removeCallbacks(task)
-        main.postDelayed(task, delayAfter(took))
+        later(c, delayAfter(took))
     }
 
     /** Counts what [schedule] was told of, so a backup knows whether there was more meanwhile ("due" is kept until there wasn't). */
     private var changes = 0
+
+    /** [changes] as they were when the last backup that went through began. */
+    private var written = -1
 
     /** How long the last backup took to write (ms). */
     @Volatile private var took = 0L
@@ -117,8 +138,9 @@ object AutoBackup {
     @WorkerThread
     private fun write(ctx: Context) {
         val tree = folder(ctx) ?: return
+        // (Nothing new since: a change made while the last one waited for its turn is in that one.)
+        val change = synchronized(this) { changes.also { if (it == written) return } }
         // (Every library read first, so one that can't be read is known before anything is written.)
-        val change = synchronized(this) { changes }
         val start = SystemClock.elapsedRealtime()
         Store.config.libraries.forEach {
             Store.libraryIcons(it.id)
@@ -132,7 +154,10 @@ object AutoBackup {
             .onFailure { Log.w(TAG, "auto backup failed", it) }.isSuccess
         if (ok) Log.i(TAG, "auto backup written")
         took = SystemClock.elapsedRealtime() - start
-        synchronized(this) { if (ok && changes == change) prefs(ctx).edit { remove("due") } }
+        if (ok) synchronized(this) {
+            written = change
+            if (changes == change) prefs(ctx).edit { remove("due") }
+        }
         prefs(ctx).edit { putBoolean("failed", !ok) }
         main.post { failed = !ok }
     }

@@ -190,6 +190,7 @@ object Store {
             forgetLibraries()
         }
         gcHoldUntil = 0L
+        pngMinSwept = false
         saveFailed = false
         oldPngMinGone = false
         when (val r = Durable.read(configFile) { Config.fromJson(JSONObject(String(it, Charsets.UTF_8))) }) {
@@ -370,7 +371,11 @@ object Store {
     /** Where [smallest] keeps what it made ("png-min" before 1.0.5 made pictures with a colour profile sRGB's). */
     private const val PNG_MIN = "png-min-2"
 
+    /** A picture in [PNG_MIN] not used for this long goes: it can be made again. */
+    private const val PNG_MIN_KEEP_MS = 30 * 86_400_000L
+
     @Volatile private var oldPngMinGone = false
+    @Volatile private var pngMinSwept = false
 
     private fun smallest(name: String, read: () -> ByteArray): ByteArray {
         if (!oldPngMinGone) {
@@ -378,7 +383,12 @@ object Store {
             bestEffort { File(app.cacheDir, "png-min").deleteRecursively() }
         }
         val cache = File(File(app.cacheDir, PNG_MIN).apply { mkdirs() }, name)
-        if (cache.isFile && cache.length() > 0) return cache.readBytes()
+        if (cache.isFile && cache.length() > 0) {
+            // (When it was last of use: see [collectGarbage].)
+            val now = System.currentTimeMillis()
+            if (now - cache.lastModified() > PNG_MIN_KEEP_MS / 10) cache.setLastModified(now)
+            return cache.readBytes()
+        }
         val original = read()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
@@ -1068,8 +1078,18 @@ object Store {
         keepIcons += heldMasks
         keepColors += heldColors
         val now = System.currentTimeMillis()
+        val small = File(app.cacheDir, PNG_MIN)
+        // (Once a start: there may be tens of thousands.)
+        if (!pngMinSwept) {
+            pngMinSwept = true
+            small.listFiles()?.forEach { if (now - it.lastModified() > PNG_MIN_KEEP_MS) it.delete() }
+        }
         fun sweep(dir: File, suffix: String, keep: Set<String>) = dir.listFiles()?.forEach { f ->
-            if (!Durable.isSetAside(f.name) && f.name.removeSuffix(suffix) !in keep && now - f.lastModified() > GC_MIN_AGE_MS) f.delete()
+            if (!Durable.isSetAside(f.name) && f.name.removeSuffix(suffix) !in keep && now - f.lastModified() > GC_MIN_AGE_MS) {
+                f.delete()
+                // (With the smaller copy an export made of it.)
+                if (suffix == ".png") File(small, f.name).delete()
+            }
         }
         sweep(iconsDir, ".png", keepIcons)
         sweep(sourcesDir, ".png", keepSources)

@@ -6,6 +6,7 @@
 // removed. Used by the import preview (an update before it is installed) and the changes page (after).
 package moe.shiomi.hometint.app.ui
 
+import android.util.LruCache
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,8 +17,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -30,6 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Diff
 import moe.shiomi.hometint.app.data.DiffIcon
@@ -55,13 +64,21 @@ internal fun iconGridCells(): Pair<Int, Dp> {
 @Composable
 internal fun iconLabel(icon: DiffIcon): String {
     val ctx = LocalContext.current
-    val pkg = icon.target?.substringBefore('/')
-    return androidx.compose.runtime.remember(pkg, icon.name) {
-        pkg?.let { p ->
-            runCatching { ctx.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() } }.getOrNull()
-        }?.takeIf { it.isNotBlank() } ?: shownName(icon.name)
+    val pkg = icon.target?.substringBefore('/') ?: return shownName(icon.name)
+    val key = pkg + "|" + LocalConfiguration.current.locales.toLanguageTags()
+    // (Asking for it may open the app's APK: not while the list is drawn. It comes after the icon, once.)
+    var label by remember(key, icon.name) { mutableStateOf(appLabels[key]) }
+    LaunchedEffect(key, icon.name) {
+        if (label == null) label = withContext(Dispatchers.IO) {
+            runCatching { ctx.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } }.getOrNull()
+                ?.takeIf { it.isNotBlank() }?.also { appLabels.put(key, it) } ?: shownName(icon.name)
+        }
     }
+    return label ?: ""
 }
+
+/** App names [iconLabel] has read, by package and language. */
+private val appLabels = LruCache<String, String>(1000)
 
 /** An icon's [name] as it is said: of one named after its file in an app's folder ("com.app/icon"), the app's part. */
 internal fun shownName(name: String): String =

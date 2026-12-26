@@ -197,7 +197,13 @@ class StoreTest {
         val young = File(Store.iconsDir, "i" + "3".repeat(40) + ".png").apply { writeBytes(byteArrayOf(1)) }
         val aside = old(Store.librariesDir, "L9", ".json.broken-1")
         val gone = old(Store.librariesDir, "L9")
+        // (The smaller copies exports made: with their picture, or when not used for a month.)
+        val small = File(ctx.cacheDir, "png-min-2").apply { mkdirs() }
+        val copies = listOf(used, unused).map { File(small, it.name).apply { writeBytes(byteArrayOf(1)) } }
+        val drawn = listOf(29, 31).map { days -> File(small, "x$days.png").apply { writeBytes(byteArrayOf(1)); setLastModified(System.currentTimeMillis() - days * 24 * hour) } }
+        Store.init(ctx)
         Store.collectGarbage(Store.config)
+        assertEquals(listOf(true, false, true, false), (copies + drawn).map(File::exists))
         assertTrue(used.exists())
         assertFalse(unused.exists())
         assertTrue(young.exists())
