@@ -547,7 +547,7 @@ final class PackLayer {
             c.drawPath(b.getIconMask(), p);
         } else {
             // (The shape first, as IconRender.cutToShape: an alpha picture drawn with DST_IN cuts nothing.)
-            c.drawBitmap(shape, 0f, 0f, null);
+            IconRender.drawAt(c, shape, 0, 0, null);
             Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
             p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
             c.drawBitmap(fill, box.left, box.top, p);

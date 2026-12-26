@@ -40,6 +40,7 @@ final class Bridge {
     // Hooks the launcher's provider transport (framework internal) to answer the settings app; that is the module's job.
     @SuppressLint("PrivateApi")
     static void install(XposedInterface x) {
+        StatusReport.listen(Bridge::answer);
         try {
             Class<?> transport = Class.forName("android.content.ContentProvider$Transport");
             List<Method> calls = new ArrayList<>();
@@ -236,7 +237,7 @@ final class Bridge {
         Bitmap argb = Bitmap.createBitmap(alpha.getWidth(), alpha.getHeight(), Bitmap.Config.ARGB_8888);
         Paint p = new Paint();
         p.setColor(0xFFFFFFFF);
-        new Canvas(argb).drawBitmap(alpha, 0, 0, p);
+        IconRender.drawAt(new Canvas(argb), alpha, 0, 0, p);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         argb.compress(Bitmap.CompressFormat.PNG, 100, out);
         return out.toByteArray();

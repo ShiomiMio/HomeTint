@@ -42,7 +42,7 @@ class PackRefreshJob : JobService() {
             } finally {
                 val packs = IconPackExport.records(applicationContext) + IconPackExport.pending(applicationContext)
                 // (HyperOS: the theme's icons may still have to be put back after the switch went off.)
-                val left = Edition.MODULE && HyperOsIcons.problem != null
+                val left = Edition.MODULE && (HyperOsIcons.problem != null || HyperOsIcons.leftOver)
                 if (!left && !needed(Store.config, packs.any { it.auto })) {
                     getSystemService(JobScheduler::class.java)?.cancel(ID)
                 }
@@ -71,10 +71,12 @@ class PackRefreshJob : JobService() {
          */
         fun schedule(ctx: Context) {
             val js = ctx.getSystemService(JobScheduler::class.java) ?: return
-            if (js.getPendingJob(ID) != null) return
+            // (HyperOS: fewer, or they leave none for the jobs that follow dark mode.)
+            val period = HyperOsIconsJob.refreshPeriod(ctx)
+            if (js.getPendingJob(ID)?.intervalMillis == period) return
             js.schedule(
                 JobInfo.Builder(ID, ComponentName(ctx, PackRefreshJob::class.java))
-                    .setPeriodic(TimeUnit.HOURS.toMillis(1), TimeUnit.MINUTES.toMillis(30))
+                    .setPeriodic(period, TimeUnit.MINUTES.toMillis(30))
                     .setRequiresBatteryNotLow(true)
                     .setPersisted(true)
                     .build(),

@@ -15,7 +15,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +59,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
 import java.io.File
@@ -284,12 +282,7 @@ class IconPickerActivity : ComposeActivity() {
                     val key = ri.activityInfo.packageName + "/" + ri.activityInfo.name
                     return labels.getOrPut(key) { ri.loadLabel(pm).toString() }
                 }
-                fun picture(drawable: String) = IconPacks.drawable(ctx, pkg, drawable)?.let { d ->
-                    createBitmap(size, size).also { b ->
-                        d.setBounds(0, 0, size, size)
-                        d.draw(Canvas(b))
-                    }
-                }
+                fun picture(drawable: String) = IconPacks.drawable(ctx, pkg, drawable)?.let { IconPacks.drawn(it, size) }
                 val items = runCatching { IconPacks.items(ctx, pkg) }.getOrElse { emptyList() }
                 val cells = items.mapTo(ArrayList()) { item ->
                     val label = appLabel(item) ?: item.drawable

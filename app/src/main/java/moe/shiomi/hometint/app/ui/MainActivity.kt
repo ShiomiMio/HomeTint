@@ -770,12 +770,11 @@ private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
             Status(Tone.BAD, R.string.status_failed, ctx.getString(R.string.status_failed_body), StatusAction.RESTART)
         target?.state == HookedTarget.State.STALE || (live != null && live.version < BuildConfig.VERSION_CODE) ->
             Status(Tone.WARN, R.string.status_restart, ctx.getString(R.string.status_stale_body), StatusAction.RESTART)
-        // (A launcher whose settings provider the app may not call, such as Launcher3's: LSPosed's word that the
-        // current build is loaded there is enough.)
+        // (A launcher that didn't answer: LSPosed's word that the current build is loaded there is enough.)
         live == null && target?.state != HookedTarget.State.UP_TO_DATE ->
             Status(Tone.WARN, R.string.status_restart, ctx.getString(R.string.status_waiting_body), StatusAction.RESTART)
         // Launcher3-based launchers show the Monet icons only with their own themed icons on (the native path); the
-        // module there tells (their provider needs a permission apps can't hold).
+        // module there tells.
         live?.themed == false -> Status(Tone.WARN, R.string.status_themed_off,
             ctx.getString(if (Launchers.stylePicker(ctx) == null) R.string.status_themed_off_body_older
                 else if (android.os.Build.VERSION.SDK_INT >= 37) R.string.status_themed_off_body else R.string.status_themed_off_body_older),

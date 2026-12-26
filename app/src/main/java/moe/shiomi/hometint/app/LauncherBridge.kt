@@ -2,13 +2,24 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app
 
+import android.app.Activity
+import android.app.BroadcastOptions
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.os.Bundle
 import android.os.DeadObjectException
+import android.os.Handler
+import android.os.HandlerThread
+import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.core.BridgeBroadcast
 import moe.shiomi.hometint.core.Keys
 
 /**
@@ -33,20 +44,50 @@ object LauncherBridge {
 
     /**
      * Calls [method] on the provider of the launcher HomeTint works with that the bridge answers on (see
-     * Keys.bridgeAuthority); null when there is no such provider in that launcher, or no answer.
+     * Keys.bridgeAuthority), or by broadcast where it lets no app ask ([ask]); null when there is no such provider in
+     * that launcher, or no answer.
      */
     private fun call(ctx: Context, method: String, arg: String?): Bundle? {
         val launcher = Launchers.current(ctx)
         val authority = Keys.bridgeAuthority(launcher)
         // (Whatever else claims the authority, such as an app installed before the launcher: not asked, not believed.)
-        val owner = runCatching { ctx.packageManager.resolveContentProvider(authority, 0)?.packageName }.getOrNull()
-        if (owner != launcher) return null
+        val provider = runCatching { ctx.packageManager.resolveContentProvider(authority, 0) }.getOrNull()
+        if (provider?.packageName != launcher) return null
+        if (Build.VERSION.SDK_INT >= 34 && BridgeBroadcast.needed(provider)) return runCatching { ask(ctx, launcher, method, arg) }.getOrNull()
         return try {
             ctx.contentResolver.acquireUnstableContentProviderClient(authority)?.use { it.call(method, arg, null) }
         } catch (_: DeadObjectException) {
             null
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /** How long the module in the launcher has to answer a broadcast. */
+    private const val ANSWER_MS = 3_000L
+
+    /**
+     * Asks the module in [launcher] by an ordered broadcast to that package alone (hook/StatusReport), which HomeTint lets
+     * see who asks; null without an answer in [ANSWER_MS].
+     */
+    @RequiresApi(34)
+    private fun ask(ctx: Context, launcher: String, method: String, arg: String?): Bundle? {
+        val answer = CompletableFuture<Bundle?>()
+        // (On a thread of its own: the caller's waits here.)
+        val thread = HandlerThread("HomeTint-ask").apply { start() }
+        try {
+            val end = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    answer.complete(getResultExtras(false).takeIf { resultCode == Activity.RESULT_OK })
+                }
+            }
+            val intent = Intent(BridgeBroadcast.ACTION).setPackage(launcher).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra(BridgeBroadcast.METHOD, method).putExtra(BridgeBroadcast.ARG, arg)
+            ctx.sendOrderedBroadcast(intent, null, BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle(), end,
+                Handler(thread.looper), Activity.RESULT_CANCELED, null, null)
+            return answer.get(ANSWER_MS, TimeUnit.MILLISECONDS)
+        } finally {
+            thread.quitSafely()
         }
     }
 
@@ -60,7 +101,7 @@ object LauncherBridge {
 
     /**
      * Whether the launcher's touch-and-hold menu can take HomeTint's entry (Keys.LAUNCHER_MENU), as [query] last heard;
-     * null when it had no answer (Launcher3 from Android 16 lets no app ask).
+     * null when it had no answer (a launcher of an older version, or without the module).
      */
     @Volatile
     var menu: Boolean? = null
