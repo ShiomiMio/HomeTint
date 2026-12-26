@@ -64,6 +64,8 @@
     <string name="clear">محو</string>
     <string name="move_up">نقل لأعلى</string>
     <string name="move_down">نقل لأسفل</string>
+    <string name="move_left">نقل لليسار</string>
+    <string name="move_right">نقل لليمين</string>
     <string name="section_icons">الأيقونات</string>
     <string name="restart_launcher">إعادة تشغيل المشغّل</string>
     <string name="restarting">جارٍ إعادة تشغيل المشغّل</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">إزالة الخلفية</string>
     <string name="crop_fill">ملء</string>
     <string name="crop_centre">توسيط</string>
+    <string name="crop_smaller">تصغير المنطقة</string>
+    <string name="crop_larger">تكبير المنطقة</string>
+    <string name="crop_square">العرض %1$s، من اليسار %2$s، من الأعلى %3$s</string>
     <string name="done">تم</string>
     <string name="preview_home">الشاشة الرئيسية</string>
     <string name="preview_drawer">درج التطبيقات</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">لا توجد حزم أيقونات بعد</string>
     <string name="default_library_name">مكتبة أيقوناتي</string>
     <string name="no_glyph_apps">لا يوجد بعد أي تطبيق له أيقونة Monet</string>
+    <string name="update_kept">أيقونات محفوظة لتطبيقات غير مدرجة هنا: %s</string>
     <string name="import_title">استيراد مكتبة أيقونات</string>
     <string name="install">تثبيت</string>
     <string name="library_author">المؤلف</string>

@@ -64,6 +64,8 @@
     <string name="clear">Temizle</string>
     <string name="move_up">Yukarı taşı</string>
     <string name="move_down">Aşağı taşı</string>
+    <string name="move_left">Sola taşı</string>
+    <string name="move_right">Sağa taşı</string>
     <string name="section_icons">Simgeler</string>
     <string name="restart_launcher">Başlatıcıyı yeniden başlat</string>
     <string name="restarting">Başlatıcı yeniden başlatılıyor</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">Dekupe</string>
     <string name="crop_fill">Doldur</string>
     <string name="crop_centre">Ortala</string>
+    <string name="crop_smaller">Alanı küçült</string>
+    <string name="crop_larger">Alanı büyüt</string>
+    <string name="crop_square">Genişlik %1$s, soldan %2$s, üstten %3$s</string>
     <string name="done">Bitti</string>
     <string name="preview_home">Ana ekran</string>
     <string name="preview_drawer">Uygulama çekmecesi</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">Henüz simge paketi yok</string>
     <string name="default_library_name">Simge kitaplığım</string>
     <string name="no_glyph_apps">Henüz Monet simgesi olan uygulama yok</string>
+    <string name="update_kept">Burada olmayan uygulamaların korunan simgeleri: %s</string>
     <string name="import_title">Simge kitaplığını içe aktar</string>
     <string name="install">Yükle</string>
     <string name="library_author">Yazar</string>

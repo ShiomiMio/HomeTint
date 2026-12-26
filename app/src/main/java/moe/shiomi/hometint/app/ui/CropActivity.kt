@@ -18,6 +18,8 @@ import androidx.annotation.WorkerThread
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -63,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -75,22 +78,32 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import java.io.File
+import java.text.NumberFormat
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -398,6 +411,26 @@ internal fun CropScreen(
         if (g.sy != 0) cy = fy + g.sy * side / 2
     }
 
+    /** Moves the square by [dx], [dy] of the bounding square's side; false when it is at the edge already. */
+    fun moveBy(dx: Float, dy: Float): Boolean {
+        val x = (cx + dx * big).coerceIn(side / 2, big - side / 2)
+        val y = (cy + dy * big).coerceIn(side / 2, big - side / 2)
+        if (x == cx && y == cy) return false
+        cx = x
+        cy = y
+        return true
+    }
+
+    /** Sizes the square by [d] of the bounding square's side around its centre, within the picture; false when it can't. */
+    fun sizeBy(d: Float): Boolean {
+        val s = (side + d * big).coerceIn(minSide(), big)
+        if (s == side) return false
+        side = s
+        cx = cx.coerceIn(s / 2, big - s / 2)
+        cy = cy.coerceIn(s / 2, big - s / 2)
+        return true
+    }
+
     fun done() {
         if (working) return
         working = true
@@ -471,12 +504,39 @@ internal fun CropScreen(
     ) { padding ->
         // The picture over the controls; in a window wider than tall, beside them in a fixed pane (M3 adaptive
         // layout: 360 dp, a fixed pane's width), so the picture keeps the window's height.
+        val locale = LocalConfiguration.current.locales[0]
+        val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }
+        // Without touch: where the square is, and what moves and sizes it, for TalkBack and Switch Access.
+        val square = stringResource(R.string.crop_square, percent.format(side / big), percent.format((cx - side / 2) / big), percent.format((cy - side / 2) / big))
+        val sized = listOf(stringResource(R.string.crop_smaller) to -ACTION_STEP, stringResource(R.string.crop_larger) to ACTION_STEP)
+        val moved = listOf(
+            stringResource(R.string.move_left) to Offset(-ACTION_STEP, 0f), stringResource(R.string.move_right) to Offset(ACTION_STEP, 0f),
+            stringResource(R.string.move_up) to Offset(0f, -ACTION_STEP), stringResource(R.string.move_down) to Offset(0f, ACTION_STEP),
+        )
+        var focused by remember { mutableStateOf(false) }
         val pictureArea: @Composable (Modifier) -> Unit = { modifier ->
                 Box(
                     modifier
                         // The picture on its own rounded surface, the square's outside dimmed on it.
                         .clip(MaterialTheme.shapes.extraLarge)
                         .background(colors.surfaceContainerHighest)
+                        .then(if (focused) Modifier.border(FOCUS_RING, colors.secondary, MaterialTheme.shapes.extraLarge) else Modifier)
+                        // Keyboard: the arrows move the square, + and - size it. (Where it can't move further an arrow
+                        // takes the focus on, as from any other element.)
+                        .onFocusChanged { focused = it.isFocused }
+                        .onKeyEvent { e ->
+                            if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            when (e.key) {
+                                Key.DirectionLeft -> moveBy(-KEY_STEP, 0f)
+                                Key.DirectionRight -> moveBy(KEY_STEP, 0f)
+                                Key.DirectionUp -> moveBy(0f, -KEY_STEP)
+                                Key.DirectionDown -> moveBy(0f, KEY_STEP)
+                                Key.Plus, Key.Equals, Key.NumPadAdd -> true.also { sizeBy(KEY_STEP) }
+                                Key.Minus, Key.NumPadSubtract -> true.also { sizeBy(-KEY_STEP) }
+                                else -> false
+                            }
+                        }
+                        .focusable()
                         // (In another size, as after a rotation, a zoomed view would otherwise sit beside the page.)
                         .onSizeChanged {
                             area = it
@@ -484,7 +544,12 @@ internal fun CropScreen(
                         }
                         // (The square's sides can sit in the back gesture's edges.)
                         .systemGestureExclusion()
-                        .semantics { contentDescription = title }
+                        .semantics {
+                            contentDescription = title
+                            stateDescription = square
+                            customActions = sized.map { (name, d) -> CustomAccessibilityAction(name) { sizeBy(d) } } +
+                                moved.map { (name, d) -> CustomAccessibilityAction(name) { moveBy(d.x, d.y) } }
+                        }
                         .pointerInput(big) {
                             awaitEachGesture {
                                 val down = awaitFirstDown()
@@ -689,6 +754,15 @@ private val FIXED_PANE = 360.dp
 
 /** The most the crop page's view zooms in. */
 private const val MAX_ZOOM = 8f
+
+/** How far a key press moves or sizes the square, of the picture's longer side. */
+private const val KEY_STEP = 0.02f
+
+/** The same for an accessibility action: each takes a menu to reach. */
+private const val ACTION_STEP = 0.1f
+
+/** m3's focus indicator. */
+private val FOCUS_RING = 3.dp
 
 /** How much one mouse wheel step zooms. */
 private const val WHEEL_STEP = 0.1f

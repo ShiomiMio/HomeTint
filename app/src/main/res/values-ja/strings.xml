@@ -64,6 +64,8 @@
     <string name="clear">クリア</string>
     <string name="move_up">上へ移動</string>
     <string name="move_down">下へ移動</string>
+    <string name="move_left">左へ移動</string>
+    <string name="move_right">右へ移動</string>
     <string name="section_icons">アイコン</string>
     <string name="restart_launcher">ランチャーを再起動</string>
     <string name="restarting">ランチャーを再起動しています</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">背景を削除</string>
     <string name="crop_fill">全体</string>
     <string name="crop_centre">中央</string>
+    <string name="crop_smaller">範囲を縮小</string>
+    <string name="crop_larger">範囲を拡大</string>
+    <string name="crop_square">幅 %1$s、左から %2$s、上から %3$s</string>
     <string name="done">完了</string>
     <string name="preview_home">ホーム画面</string>
     <string name="preview_drawer">アプリドロワー</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">アイコンパックはまだありません</string>
     <string name="default_library_name">マイアイコンライブラリ</string>
     <string name="no_glyph_apps">Monet アイコンのあるアプリはまだありません</string>
+    <string name="update_kept">ここにないアプリの保持されるアイコン: %s 個</string>
     <string name="import_title">アイコンライブラリをインポート</string>
     <string name="install">インストール</string>
     <string name="library_author">作者</string>

@@ -64,6 +64,8 @@
     <string name="clear">清除</string>
     <string name="move_up">上移</string>
     <string name="move_down">下移</string>
+    <string name="move_left">左移</string>
+    <string name="move_right">右移</string>
     <string name="section_icons">圖示</string>
     <string name="restart_launcher">重新啟動桌面</string>
     <string name="restarting">正在重新啟動桌面</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">去背</string>
     <string name="crop_fill">填滿</string>
     <string name="crop_centre">置中</string>
+    <string name="crop_smaller">縮小選取範圍</string>
+    <string name="crop_larger">放大選取範圍</string>
+    <string name="crop_square">邊長 %1$s，距左側 %2$s，距頂端 %3$s</string>
     <string name="done">完成</string>
     <string name="preview_home">主畫面</string>
     <string name="preview_drawer">應用程式匣</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">尚無圖示包</string>
     <string name="default_library_name">我的圖示庫</string>
     <string name="no_glyph_apps">目前沒有帶 Monet 圖示的應用程式</string>
+    <string name="update_kept">保留未在此列出的應用程式的圖示：%s 個</string>
     <string name="import_title">匯入圖示庫</string>
     <string name="install">安裝</string>
     <string name="library_author">作者</string>

@@ -64,6 +64,8 @@
     <string name="clear">Xóa</string>
     <string name="move_up">Di chuyển lên</string>
     <string name="move_down">Di chuyển xuống</string>
+    <string name="move_left">Di chuyển sang trái</string>
+    <string name="move_right">Di chuyển sang phải</string>
     <string name="section_icons">Biểu tượng</string>
     <string name="restart_launcher">Khởi động lại trình khởi chạy</string>
     <string name="restarting">Đang khởi động lại trình khởi chạy</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">Tách nền</string>
     <string name="crop_fill">Lấp đầy</string>
     <string name="crop_centre">Căn giữa</string>
+    <string name="crop_smaller">Thu nhỏ vùng cắt</string>
+    <string name="crop_larger">Mở rộng vùng cắt</string>
+    <string name="crop_square">Rộng %1$s, cách trái %2$s, cách trên %3$s</string>
     <string name="done">Xong</string>
     <string name="preview_home">Màn hình chính</string>
     <string name="preview_drawer">Ngăn ứng dụng</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">Chưa có gói biểu tượng</string>
     <string name="default_library_name">Thư viện biểu tượng của tôi</string>
     <string name="no_glyph_apps">Chưa có ứng dụng nào có biểu tượng Monet</string>
+    <string name="update_kept">Biểu tượng được giữ lại của ứng dụng không có ở đây: %s</string>
     <string name="import_title">Nhập thư viện biểu tượng</string>
     <string name="install">Cài đặt</string>
     <string name="library_author">Tác giả</string>

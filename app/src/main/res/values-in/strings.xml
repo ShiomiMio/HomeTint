@@ -64,6 +64,8 @@
     <string name="clear">Hapus</string>
     <string name="move_up">Pindahkan ke atas</string>
     <string name="move_down">Pindahkan ke bawah</string>
+    <string name="move_left">Pindahkan ke kiri</string>
+    <string name="move_right">Pindahkan ke kanan</string>
     <string name="section_icons">Ikon</string>
     <string name="restart_launcher">Mulai ulang peluncur</string>
     <string name="restarting">Memulai ulang peluncur</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">Hapus latar</string>
     <string name="crop_fill">Penuhi</string>
     <string name="crop_centre">Tengahkan</string>
+    <string name="crop_smaller">Perkecil area</string>
+    <string name="crop_larger">Perbesar area</string>
+    <string name="crop_square">Lebar %1$s, %2$s dari kiri, %3$s dari atas</string>
     <string name="done">Selesai</string>
     <string name="preview_home">Layar utama</string>
     <string name="preview_drawer">Laci aplikasi</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">Belum ada paket ikon</string>
     <string name="default_library_name">Pustaka ikon saya</string>
     <string name="no_glyph_apps">Belum ada aplikasi yang memiliki ikon Monet</string>
+    <string name="update_kept">Ikon yang dipertahankan dari aplikasi yang tidak ada di sini: %s</string>
     <string name="import_title">Impor pustaka ikon</string>
     <string name="install">Instal</string>
     <string name="library_author">Pembuat</string>
