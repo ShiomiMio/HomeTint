@@ -71,7 +71,7 @@ fun rememberConverter(page: String, held: String): () -> Unit {
         val date = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
         val opened = runCatching {
             when (t) {
-                Convert.Target.THEME -> saveTheme.launch(HwtTheme.fileName(s.name, date, HwtThemes.extension()))
+                Convert.Target.THEME -> saveTheme.launch(HwtTheme.fileName(s.name, date, HwtThemes.extension(app)))
                 Convert.Target.PACK -> savePack.launch(IconPackExport.apkName(s.name, s.version.ifEmpty { "1.0" }))
             }
         }

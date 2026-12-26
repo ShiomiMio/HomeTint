@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package moe.shiomi.hometint.app.ui
 
@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -36,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -283,9 +279,7 @@ internal fun CommunityProfileScreen(nav: Nav) {
                                     val busy = stringResource(R.string.loading)
                                     LoadingIndicator(Modifier.size(Spacing.Space300).semantics { contentDescription = busy })
                                 } else if (a.custom != null) {
-                                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = ::removeAvatar) {
-                                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
-                                    }
+                                    TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.delete), onClick = ::removeAvatar)
                                 }
                             },
                         ) { Text(stringResource(R.string.support_change_image)) }

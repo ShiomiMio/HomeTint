@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
@@ -294,6 +293,12 @@ object IconPackExport {
     internal fun savedVersion(ctx: Context, pkg: String): Long =
         (records(ctx) + pending(ctx)).filter { it.pkg == pkg }.maxOfOrNull { it.savedVersion } ?: 0
 
+    /** Keeps [r] (PackAdoption) as the record of an installed pack that has none; throws when it can't be saved. */
+    @Synchronized
+    internal fun adopt(ctx: Context, r: Record) {
+        if (records(ctx).none { it.pkg == r.pkg }) save(ctx, records(ctx) + r, pending(ctx))
+    }
+
     /** False when that couldn't be saved. */
     @Synchronized
     fun forget(ctx: Context, pkg: String): Boolean =
@@ -367,11 +372,16 @@ object IconPackExport {
          */
         val interrupted: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-        /** New packs whose install an earlier run of HomeTint left unfinished: pending, and nothing here works on them. */
+        /**
+         * New packs whose install an earlier run of HomeTint left unfinished: pending, and nothing here works on them. One
+         * that was installed after all (HomeTint was gone when the system answered) only gets its record.
+         */
         @WorkerThread
         fun orphans(ctx: Context): List<Record> {
             val made = records(ctx).map { it.pkg }.toSet()
-            return pending(ctx).filter { it.pkg !in made }
+            return pending(ctx).filter { it.pkg !in made }.filterNot { p ->
+                installed(ctx, p.pkg)?.let { it.ours && it.versionCode == p.versionCode } == true && commitPending(ctx, p.pkg)
+            }
         }
 
         /**
@@ -440,7 +450,7 @@ object IconPackExport {
                     val known = runCatching { (records(app) + pending(app)).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
                         running = null
-                        states[r.pkg] = State.Failed(message, false)
+                        states[r.pkg] = State.Failed(message, false, version = r.versionCode)
                         drafts.remove(r.pkg)
                         if (!known) failed = Failure(r.pkg, message)
                     }
@@ -452,7 +462,7 @@ object IconPackExport {
                     drafts.remove(r.pkg)
                 }
                 try {
-                    Installer.install(app, apk, r.pkg)
+                    Installer.install(app, apk, r.pkg, r.versionCode)
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: install failed", e)
                     if (byItself.remove(r.pkg)) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
@@ -460,7 +470,7 @@ object IconPackExport {
                     dropPending(app, r.pkg)
                     val known = runCatching { records(app).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
-                        states[r.pkg] = State.Failed(message, false)
+                        states[r.pkg] = State.Failed(message, false, version = r.versionCode)
                         if (!known) failed = Failure(r.pkg, message)
                     }
                 }
@@ -471,9 +481,10 @@ object IconPackExport {
         var saved by mutableStateOf<Boolean?>(null)
 
         /**
-         * Makes pack [r] into document [uri] (just made by the system's file picker) without installing it, as its next
+         * Makes pack [r] into document [uri] (picked in the system's file picker) without installing it, as its next
          * version: above every version made here, installed, being installed or saved. Waits while another pack is being
-         * made. When it can't be made the row says so (as for [export]); the document goes again when the pack isn't in it.
+         * made. When it can't be made the row says so (as for [export]); a document just made goes again when the pack
+         * isn't in it, an existing file chosen to be written over stays.
          */
         fun save(ctx: Context, r: Record, uri: Uri) {
             val app = ctx.applicationContext
@@ -488,7 +499,7 @@ object IconPackExport {
                     val floor = (known + r.versionCode + (installed(app, r.pkg)?.versionCode ?: 0)).max()
                     build(app, r.copy(versionCode = floor + 1)) { n, all -> step(n, all) }
                 } catch (_: CancellationException) {
-                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    Convert.deleteIfEmpty(app, uri)
                     main.post {
                         running = null
                         states.remove(r.pkg)
@@ -496,7 +507,7 @@ object IconPackExport {
                     return@Thread
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
-                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    Convert.deleteIfEmpty(app, uri)
                     main.post {
                         running = null
                         states[r.pkg] = State.Failed(e.message ?: e.toString(), false)
@@ -505,12 +516,12 @@ object IconPackExport {
                 }
                 val (file, record) = made
                 val ok = try {
-                    app.contentResolver.openOutputStream(uri, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("no stream")
+                    // (Written to in part, the document is gone when this fails.)
+                    Exports.document(app, uri, file.length()) { out -> file.inputStream().use { it.copyTo(out) } }
                     noteSaved(app, r.pkg, record.versionCode)
                     true
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: save failed", e)
-                    bestEffort { DocumentsContract.deleteDocument(app.contentResolver, uri) }
                     false
                 } finally {
                     file.parentFile?.deleteRecursively()
@@ -530,8 +541,11 @@ object IconPackExport {
         /** The system asks the user first: [intent] is its confirmation, shown when the page is in front. */
         data class Confirm(val intent: Intent) : State
         data object Done : State
-        /** [conflict]: a package of that name signed with another key is installed (it must be removed first). */
-        data class Failed(val message: String, val conflict: Boolean, val autoBlocker: Boolean = false) : State
+        /**
+         * [conflict]: a package of that name signed with another key is installed (it must be removed first). [version]: the
+         * version that failed; once it is installed after all, the failure no longer counts.
+         */
+        data class Failed(val message: String, val conflict: Boolean, val autoBlocker: Boolean = false, val version: Long = Long.MAX_VALUE) : State
     }
 
     // ---- automatic updates ------------------------------------------------------------------------------------------
@@ -715,8 +729,11 @@ object IconPackExport {
         try {
             PackGuard.check(ctx, file, pkg)
         } catch (e: Throwable) {
-            dir.deleteRecursively()
-            throw e
+            // (One HomeTint signed here is what HomeTint made, with the template of the version that made it.)
+            if (e !is PackGuard.Refused || !e.template || installed(ctx, pkg)?.ours != true) {
+                dir.deleteRecursively()
+                throw e
+            }
         }
         return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
     }
@@ -728,20 +745,21 @@ object IconPackExport {
     }
 
     /**
-     * Applied libraries whose icons may not be shared or sold as they are: no licence given, or one that forbids commercial
-     * use or changes (CC NC / ND). Said before a pack is shared; the author decides.
+     * Libraries whose icons may not be shared or sold as they are: no licence given, or one that forbids commercial use or
+     * changes (CC NC / ND). Of those pack [r] holds icons of: the applied ones, and those icons were picked from app by
+     * app. Said before a pack is shared; the author decides.
      */
-    fun licenceWarnings(r: Record? = null): List<String> = Store.config.libraries
-        .filter { if (r?.library != null) it.id == r.library else it.enabled }
+    fun licenceWarnings(r: Record? = null): List<String> = (r?.let(::configFor) ?: Store.config)
+        .let { c -> if (r?.library != null) c.libraries.filter { it.id == r.library } else Store.creditedLibraries(c, null) }
         .filter { lib ->
             val l = lib.license.uppercase()
             l.isBlank() || Regex("(^|[^A-Z])(NC|ND)([^A-Z]|$)").containsMatchIn(l)
         }.map { it.name }
 
-    /** Packs from HomeTint installed here that it has no record of (made before its data was cleared, or elsewhere). */
+    /** Packs from HomeTint installed here that it has no record of, nor a pending one (made before its data was cleared, or elsewhere). */
     @WorkerThread
     fun unmanaged(ctx: Context): List<String> {
-        val known = records(ctx).mapTo(HashSet()) { it.pkg }
+        val known = (records(ctx) + pending(ctx)).mapTo(HashSet()) { it.pkg }
         // (Whatever their names: a HomeTint pack is one with the template's page or dialog.)
         return ctx.packageManager.queryIntentActivities(Intent("org.adw.launcher.THEMES"), 0)
             .filter { it.activityInfo.name == ACTIVITY || it.activityInfo.name == DIALOG_ACTIVITY }
@@ -865,6 +883,7 @@ object IconPackExport {
 
     object Installer {
         const val EXTRA_PACKAGE = "moe.shiomi.hometint.extra.PACK"
+        const val EXTRA_VERSION = "moe.shiomi.hometint.extra.PACK_VERSION"
 
         /** The system asks for every install (see [install]). Xiaomi, Redmi and POCO phones all name Xiaomi. */
         private val confirmsEach = android.os.Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
@@ -876,7 +895,7 @@ object IconPackExport {
          * (HyperOS 4's PackageManagerServiceImpl.assertValidApkAndInstaller): there each one asks.
          */
         @WorkerThread
-        fun install(ctx: Context, apk: File, pkg: String) {
+        fun install(ctx: Context, apk: File, pkg: String, version: Long) {
             val installer = ctx.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(pkg)
@@ -892,7 +911,7 @@ object IconPackExport {
                         s.fsync(out)
                     }
                     // (Mutable: the installer adds the result; the target is our own receiver.)
-                    val intent = Intent(ctx, PackInstallReceiver::class.java).putExtra(EXTRA_PACKAGE, pkg)
+                    val intent = Intent(ctx, PackInstallReceiver::class.java).putExtra(EXTRA_PACKAGE, pkg).putExtra(EXTRA_VERSION, version)
                     val pi = PendingIntent.getBroadcast(ctx, id, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     s.commit(pi.intentSender)
                     lastCommit = android.os.SystemClock.uptimeMillis()

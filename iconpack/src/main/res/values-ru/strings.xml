@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Цвета меняются вместе с обоями и тёмной темой. Некоторые лаунчеры показывают новые цвета после перезапуска.</string>
     <string name="hometint_guide_made_title">Обновления</string>
     <string name="hometint_guide_made">Создан из значков, заданных в HomeTint на этом устройстве. Если они изменятся, обновите набор в HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home показывает наборы значков через Theme Park из Good Lock.</string>
+    <string name="hometint_guide_monet_samsung">Цвета остаются такими, какими были при создании темы значков в Theme Park. После смены обоев создайте её заново.</string>
+    <string name="hometint_guide_made_samsung">Создайте тему значков в Theme Park заново из этого набора, чтобы на главном экране появилось обновление.</string>
     <string name="hometint_icons">Значки</string>
     <string name="hometint_use_in">Использовать в лаунчере</string>
     <string name="hometint_current_launcher">Текущий лаунчер</string>

@@ -49,6 +49,10 @@ object LogExport {
         runCatching { ctx.packageManager.getPackageInfo(Launchers.current(ctx), 0) }.getOrNull()?.let {
             append(Launchers.current(ctx)).append(' ').append(it.versionName).append(" (").append(it.longVersionCode).append(")\n")
         } ?: append("not found\n")
+        // (The home app, where it isn't that one: with icon packs it may be any launcher.)
+        Launchers.home(ctx)?.takeIf { it != Launchers.current(ctx) }?.let { home ->
+            append("home app ").append(home).append(' ').append(runCatching { ctx.packageManager.getPackageInfo(home, 0).versionName }.getOrNull()).append('\n')
+        }
 
         section("Edition")
         append(ctx.packageName).append(if (Edition.MODULE) " (LSPosed)\n" else " (no root)\n")

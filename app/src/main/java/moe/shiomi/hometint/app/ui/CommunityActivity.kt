@@ -17,7 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -25,8 +25,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -598,20 +596,22 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             trailingContent = {
                 if (busy) {
                     val label = stringResource(R.string.downloading)
-                    CircularWavyProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.size(Spacing.Space300).semantics {
-                            contentDescription = label
-                            liveRegion = LiveRegionMode.Polite
-                        },
-                    )
+                    // (As wide as the button it stands in for, so the row's text stays put. Flat: m3 Progress indicators
+                    // keeps the wave for sizes where it is seen.)
+                    Box(Modifier.size(Spacing.Space600), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.size(Spacing.Space300).semantics {
+                                contentDescription = label
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                        )
+                    }
                 } else {
                     // Expressive menu, as on the library page.
                     Box {
                         var menu by remember { mutableStateOf(false) }
-                        IconButton(shapes = IconButtonDefaults.shapes(), enabled = downloading == null, onClick = { menu = true }) {
-                            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.more_choices))
-                        }
+                        TooltipIconButton(R.drawable.ic_more_vert, stringResource(R.string.more_choices), enabled = downloading == null) { menu = true }
                         DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                                 actions.forEachIndexed { index, (label, icon, run) ->

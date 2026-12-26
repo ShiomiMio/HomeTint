@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Launchers
+import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Exports
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.IconPackExport
@@ -70,12 +71,13 @@ import moe.shiomi.hometint.app.data.IconPackExport.State
 import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.IconPackProject
 import moe.shiomi.hometint.app.data.Libraries
+import moe.shiomi.hometint.app.data.PackAdoption
+import moe.shiomi.hometint.app.data.PackGuard
 import moe.shiomi.hometint.app.data.PackKeys
 import moe.shiomi.hometint.app.data.PendingKeyExport
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.said
-import moe.shiomi.hometint.format.bestEffort
 
 /**
  * One row: a pack this phone made (with its record), or one installed without a record here. [libraryGone]: a pack of
@@ -83,6 +85,9 @@ import moe.shiomi.hometint.format.bestEffort
  */
 private class PackRow(val pkg: String, val record: Record?, val installed: IconPackExport.Installed?, val changed: Boolean,
                       val libraryGone: Boolean = false)
+
+/** How a pack leaves this phone: its APK shared or saved, or its Android project. */
+private enum class PassOn { SHARE, SAVE, PROJECT }
 
 /**
  * The icon packs made here (app/data/IconPackExport.kt, IconPackBuild.kt), as groups of the Make page: each an app of its
@@ -112,27 +117,34 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                     stamps.getOrPut(Triple(r.style, r.library, r.shape)) { IconPackExport.stamp(ctx, r.style, r.library, r.shape) } != r.stamp,
                     r.library != null && Store.config.libraries.none { it.id == r.library })
             } +
-                // A new pack still being installed.
-                IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }.map { PackRow(it.pkg, it, null, false) }.let { pending ->
+                // A new pack still being installed (or installed, its record not there yet).
+                IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }
+                    .map { PackRow(it.pkg, it, IconPackExport.installed(ctx, it.pkg), false) }.let { pending ->
                     // (And one still being made, before it is pending.)
                     pending + drafts.filter { d -> records.none { it.pkg == d.pkg } && pending.none { it.pkg == d.pkg } }.map { PackRow(it.pkg, it, null, false) }
                 } +
                 IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it), false) }
-        }
+        }.distinctBy { it.pkg }
     }
     val packsHeader = stringResource(R.string.icon_packs)
     val keyHeader = stringResource(R.string.pack_key)
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val app = ctx.applicationContext
     // Sharing or saving a pack's APK: first a word about applied libraries whose licence may not allow passing it on (the
-    // author decides). Third: true when it is to be saved.
-    var licenceWarning by remember { mutableStateOf<Triple<String, List<String>, Boolean>?>(null) }
+    // author decides). Third: what is to be done with it.
+    var licenceWarning by remember { mutableStateOf<Triple<String, List<String>, PassOn>?>(null) }
     // Uninstalling the pack ColorOS' icon style is set to (its package and name): change the style first?
     var uninstallChosen by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun failed(tag: String, text: Int, e: Throwable?) = Failures.show(Failures.Failure(page, tag, { it.getString(text) }, e?.said()))
     fun shareNow(pkg: String) = scope.launch {
         val uri = withContext(Dispatchers.IO) { runCatching { IconPackExport.shareFile(ctx, pkg) } }.getOrElse {
-            failed("share", R.string.export_failed, it)
+            // (Not a pack as this HomeTint makes them, and why: as "Verify" says it.)
+            when {
+                it !is PackGuard.Refused -> failed("share", R.string.export_failed, it)
+                it.template -> failed("share", R.string.pack_verify_template, null)
+                else -> Failures.show(Failures.Failure(page, "share", { r -> r.getString(R.string.pack_verify_bad, it.why) }))
+            }
             return@launch
         }
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
@@ -155,7 +167,12 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
     fun share(pkg: String) = scope.launch {
         val record = rows?.firstOrNull { it.pkg == pkg }?.record
         val risky = withContext(Dispatchers.IO) { IconPackExport.licenceWarnings(record) }
-        if (risky.isEmpty()) shareNow(pkg) else licenceWarning = Triple(pkg, risky, false)
+        if (risky.isEmpty()) shareNow(pkg) else licenceWarning = Triple(pkg, risky, PassOn.SHARE)
+    }
+    // The record of the pack a file was picked for, read again: a page made anew while the file picker was open (the phone
+    // turned, dark mode switched) is given the file before it has its rows.
+    suspend fun pickedFor(pkg: String?): Record? = IconPackExport.Task.drafts[pkg] ?: withContext(Dispatchers.IO) {
+        (IconPackExport.records(app) + IconPackExport.pending(app)).firstOrNull { it.pkg == pkg }
     }
     // A pack's APK saved where the user picks, without installing it: made from the icons as they are now, as its next
     // version (IconPackExport.Task.save), so the pack HomeTint makes after it can update it.
@@ -164,8 +181,12 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         val pkg = apkOf
         apkOf = null
         if (uri == null) return@rememberLauncherForActivityResult
-        val r = rows?.firstOrNull { it.pkg == pkg }?.record
-        if (r == null) IconPackProject.discard(ctx, uri) else IconPackExport.Task.save(ctx, r, uri)
+        UiTasks.scope.launch {
+            val r = pickedFor(pkg)
+            if (r != null) return@launch IconPackExport.Task.save(app, r, uri)
+            withContext(Dispatchers.IO) { Convert.deleteIfEmpty(app, uri) }
+            failed("save", R.string.export_failed, null)
+        }
     }
     fun saveNow(pkg: String) {
         val row = rows?.firstOrNull { it.pkg == pkg } ?: return
@@ -177,7 +198,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
     fun save(pkg: String) = scope.launch {
         val record = rows?.firstOrNull { it.pkg == pkg }?.record
         val risky = withContext(Dispatchers.IO) { IconPackExport.licenceWarnings(record) }
-        if (risky.isEmpty()) saveNow(pkg) else licenceWarning = Triple(pkg, risky, true)
+        if (risky.isEmpty()) saveNow(pkg) else licenceWarning = Triple(pkg, risky, PassOn.SAVE)
     }
     // A pack as an Android project (for app bundles): made from the icons as they are now, saved where the user picks;
     // the export runs on its own (IconPackProject), so turning the phone or leaving the page doesn't stop or repeat it.
@@ -188,14 +209,24 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         val pkg = projectOf
         projectOf = null
         if (uri == null) return@rememberLauncherForActivityResult
-        val row = rows?.firstOrNull { it.pkg == pkg }
-        val r = row?.record
-        if (r == null) IconPackProject.discard(ctx, uri)
-        else IconPackProject.start(ctx, r.copy(versionCode = maxOf(r.versionCode, row.installed?.versionCode ?: 0)), uri)
+        UiTasks.scope.launch {
+            val r = pickedFor(pkg)
+            if (r != null) {
+                val installed = withContext(Dispatchers.IO) { IconPackExport.installed(app, r.pkg) }
+                return@launch IconPackProject.start(app, r.copy(versionCode = maxOf(r.versionCode, r.savedVersion, installed?.versionCode ?: 0)), uri)
+            }
+            withContext(Dispatchers.IO) { Convert.deleteIfEmpty(app, uri) }
+            failed("project", R.string.export_failed, null)
+        }
     }
-    fun exportProject(r: Record) {
-        projectOf = r.pkg
-        saveProject.launch(r.pkg + "-" + (r.versionName ?: r.versionCode.toString()) + "-project.zip")
+    fun exportNow(pkg: String) {
+        val r = rows?.firstOrNull { it.pkg == pkg }?.record ?: return
+        projectOf = pkg
+        saveProject.launch(pkg + "-" + (r.versionName ?: r.versionCode.toString()) + "-project.zip")
+    }
+    fun exportProject(r: Record) = scope.launch {
+        val risky = withContext(Dispatchers.IO) { IconPackExport.licenceWarnings(r) }
+        if (risky.isEmpty()) exportNow(r.pkg) else licenceWarning = Triple(r.pkg, risky, PassOn.PROJECT)
     }
     // The author's signing key (PackKeys): made here, imported from or exported to a .p12 file, removed; each change
     // can be undone from its snackbar.
@@ -204,7 +235,6 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
     var keyDialog by rememberSaveable { mutableStateOf<String?>(null) }
     // (The file picked to import, kept while its password is asked: also across a rotation.)
     var importUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
-    val app = ctx.applicationContext
     fun say(text: Int, before: ByteArray?, undo: Boolean) = UiTasks.say(held, UiTasks.Message(
         text = { it.getString(text) },
         action = if (undo) R.string.undo else null,
@@ -231,7 +261,8 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         }
     }
     // Exporting the key: the password waits outside the page while the picker is open (PendingKeyExport). A file
-    // made without it (the app was closed meanwhile) is deleted again: an empty file must not pass for a backup.
+    // made without it (the app was closed meanwhile) is deleted again: an empty file must not pass for a backup. (An
+    // earlier backup chosen to be written over stays then.)
     val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-pkcs12")) { uri ->
         val password = PendingKeyExport.take()
         if (uri == null) {
@@ -241,13 +272,11 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         UiTasks.scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 val written = try {
-                    password != null && runCatching {
-                        app.contentResolver.openOutputStream(uri, "wt")?.use { PackKeys.export(app, it, password) } ?: error("no stream")
-                    }.isSuccess
+                    password != null && runCatching { Exports.document(app, uri, 0) { PackKeys.export(app, it, password) } }.isSuccess
                 } finally {
                     password?.fill('\u0000')
                 }
-                if (!written) bestEffort { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                if (!written) Convert.deleteIfEmpty(app, uri)
                 written
             }
             if (ok) say(R.string.pack_key_exported, null, false) else failed("key", R.string.export_failed, null)
@@ -314,7 +343,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         )
     }
 
-    licenceWarning?.let { (pkg, libs, saving) ->
+    licenceWarning?.let { (pkg, libs, what) ->
         AlertDialog(
             onDismissRequest = { licenceWarning = null },
             title = { Text(stringResource(R.string.pack_licence_title)) },
@@ -323,8 +352,12 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
             confirmButton = {
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                     licenceWarning = null
-                    if (saving) saveNow(pkg) else shareNow(pkg)
-                }) { Text(stringResource(if (saving) R.string.pack_save_anyway else R.string.pack_share_anyway)) }
+                    when (what) {
+                        PassOn.SHARE -> shareNow(pkg)
+                        PassOn.SAVE -> saveNow(pkg)
+                        PassOn.PROJECT -> exportNow(pkg)
+                    }
+                }) { Text(stringResource(if (what == PassOn.SHARE) R.string.pack_share_anyway else R.string.pack_save_anyway)) }
             },
             dismissButton = {
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = { licenceWarning = null }) { Text(stringResource(android.R.string.cancel)) }
@@ -382,7 +415,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
             val inst = row.installed
             var menu by remember { mutableStateOf(false) }
             // (A failure from before no longer counts once that version is installed, by HomeTint or otherwise.)
-            val state = states[row.pkg]?.takeUnless { it is State.Failed && r != null && inst != null && inst.versionCode >= r.versionCode }
+            val state = states[row.pkg]?.takeUnless { it is State.Failed && inst != null && inst.versionCode >= it.version }
             Box {
                 SegmentedListItem(
                     onClick = { menu = true },
@@ -413,11 +446,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                             when (state) {
                                 State.Building -> add(stringResource(R.string.creating))
                                 State.Installing, is State.Confirm -> add(stringResource(R.string.pack_installing))
-                                is State.Failed -> add(when {
-                                    state.conflict -> stringResource(R.string.pack_conflict)
-                                    state.autoBlocker -> stringResource(R.string.pack_auto_blocker)
-                                    else -> stringResource(R.string.pack_failed, state.message.ifEmpty { "—" })
-                                })
+                                is State.Failed -> add(failedText(state))
                                 else -> {
                                     if (r != null) add(stringResource(R.string.value_detail, stringResource(R.string.pack_version, r.versionCode.toInt()),
                                         pluralStringResource(R.plurals.icon_count, r.icons, r.icons)))
@@ -452,6 +481,15 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                             IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, inst?.versionCode ?: 0) + 1))
                         })
                         add(Triple(R.string.edit, R.drawable.ic_edit) { PackEditActivity.open(ctx, r.pkg) })
+                    }
+                    // (The author's own pack from another phone, their key imported here: its record is made from the pack.)
+                    if (r == null && !busy && !unreadable && inst != null && inst.ours && inst.installer != moe.shiomi.hometint.app.Edition.OTHER) {
+                        add(Triple(R.string.edit, R.drawable.ic_edit) {
+                            scope.launch {
+                                val got = withContext(Dispatchers.IO) { runCatching { PackAdoption.adopt(app, row.pkg) } }
+                                got.onSuccess { PackEditActivity.open(ctx, row.pkg) }.onFailure { failed("adopt", R.string.page_open_failed, it) }
+                            }
+                        })
                     }
                     if (inst != null) {
                         add(Triple(R.string.open, R.drawable.ic_grid_view) { IconPackExport.Installer.open(ctx, row.pkg) })
@@ -568,12 +606,12 @@ private fun KeyNameDialog(onDismiss: () -> Unit, onDone: (String) -> Unit) {
     )
 }
 
-/** A key file's password (twice when it is being set), at least PackKeys.PASSWORD_MIN characters. */
+/** A key file's password: twice and at least PackKeys.PASSWORD_MIN characters when it is being set, else whatever the file has. */
 @Composable
 private fun PasswordDialog(title: String, twice: Boolean, onDismiss: () -> Unit, onDone: (CharArray) -> Unit) {
     val first = rememberTextFieldState()
     val second = rememberTextFieldState()
-    val ok = first.text.length >= PackKeys.PASSWORD_MIN && (!twice || second.text.toString() == first.text.toString())
+    val ok = if (twice) first.text.length >= PackKeys.PASSWORD_MIN && second.text.toString() == first.text.toString() else first.text.isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -704,6 +742,14 @@ internal fun rememberCurrentPack(resumed: Int): CurrentPack? {
     return pack
 }
 
+/** Why a pack wasn't made or installed. */
+@Composable
+private fun failedText(f: State.Failed): String = when {
+    f.conflict -> stringResource(R.string.pack_conflict)
+    f.autoBlocker -> stringResource(R.string.pack_auto_blocker)
+    else -> stringResource(R.string.pack_failed, f.message.ifEmpty { "—" })
+}
+
 /** [applies]: the way to choosing it in the launcher is offered (no guide on the page does). */
 @Composable
 internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Boolean, onMissing: () -> Unit, onOpen: () -> Unit) {
@@ -736,7 +782,8 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
                 val facts = lines(
                     if (busy) stringResource(R.string.pack_installing) else null,
                     if (p.inUse) stringResource(R.string.in_use) else null,
-                    if (p.changed && !busy) stringResource(R.string.pack_changed) else null,
+                    if (state is State.Failed && p.icon < state.version) failedText(state)
+                    else if (p.changed && !busy) stringResource(R.string.pack_changed) else null,
                 )
                 if (facts.isNotEmpty()) {
                     Text(facts)
@@ -747,8 +794,8 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
                     if (p.changed && !busy) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                         IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
                     }) { Text(stringResource(R.string.update)) }
-                    if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open) }) {
-                        Text(stringResource(R.string.guide_apply, launcher.label))
+                    if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open(r.pkg)) }) {
+                        Text(stringResource(R.string.guide_apply, launcher.appLabel))
                     }
                     if (r.missing > 0 && r.style == Style.MONET && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
                         Text(pluralStringResource(R.plurals.pack_missing_apps, r.missing, r.missing))

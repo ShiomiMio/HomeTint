@@ -94,7 +94,7 @@
     <string name="labelled_choice">%1$s: %2$s</string>
     <string name="system_theme_dark">Sistem menggunakan tema gelap</string>
     <string name="system_theme_light">Sistem menggunakan tema terang</string>
-    <string name="system_uses">Tema sistem: %s</string>
+    <string name="system_uses">Sistem menggunakan %s</string>
     <string name="more_choices">Pilihan lainnya</string>
     <string name="color_system">Sistem</string>
     <string name="scheme_style">Gaya palet</string>
@@ -131,7 +131,7 @@
     <string name="app_update_changes_failed">Tidak dapat memuat perubahan versi ini</string>
     <string name="app_update_download_failed">Tidak dapat mengunduh pembaruan</string>
     <string name="app_update_not_update">File yang diunduh bukan pembaruan aplikasi ini</string>
-    <string name="app_update_install_failed">Tidak dapat memasang pembaruan: %1$s</string>
+    <string name="app_update_install_failed">Tidak dapat menginstal pembaruan: %1$s</string>
     <string name="export_backup">Cadangkan setelan</string>
     <string name="auto_backup">Cadangkan otomatis</string>
     <string name="auto_backup_to">Ke %1$s setelah setiap perubahan</string>
@@ -174,7 +174,7 @@
     <string name="community_delete_account">Hapus akun komunitas</string>
     <string name="community_deleting">Akun akan dihapus pada %1$s</string>
     <string name="community_consent_title">Sebelum Anda masuk</string>
-    <string name="community_consent_body">Saat Anda masuk, server ini memproses nama pengguna dan nomor pengguna GitHub Anda, foto profil Anda (dari GitHub atau gambar yang Anda unggah), serta pustaka yang Anda unggah, sukai, simpan, dan laporkan, untuk menyediakan fitur komunitas. Nama pengguna, nama tampilan, foto profil, dan pustaka publik Anda ditampilkan secara publik. Data dapat disimpan di luar negara atau wilayah Anda. Anda dapat mengekspor data atau menghapus akun kapan saja, dan menggunakan hak lainnya melalui kontak di bawah.</string>
+    <string name="community_consent_body">Saat Anda masuk, server ini memproses nama pengguna dan nomor pengguna GitHub Anda, foto profil Anda (dari GitHub atau gambar yang Anda unggah), serta pustaka yang Anda unggah, sukai, tandai, dan laporkan, untuk menyediakan fitur komunitas. Nama pengguna, nama tampilan, foto profil, dan pustaka publik Anda ditampilkan secara publik. Data dapat disimpan di luar negara atau wilayah Anda. Anda dapat mengekspor data atau menghapus akun kapan saja, dan menggunakan hak lainnya melalui kontak di bawah.</string>
     <string name="community_consent_agree">Setuju dan masuk</string>
     <string name="select_all">Pilih semua</string>
     <string name="section_other">Aplikasi lain</string>
@@ -208,7 +208,7 @@
     <string name="origin_shapes">Bentuk ikon OriginOS</string>
     <string name="origin_shapes_summary">Tawarkan bentuk ikon OriginOS saat membuat dan mengedit paket ikon</string>
     <string name="conversion">Konversi</string>
-    <string name="conversion_full">Simpan semuanya</string>
+    <string name="conversion_full">Pertahankan semuanya</string>
     <string name="conversion_effective">Hanya yang berlaku</string>
     <string name="conversion_full_summary">Tema dan paket ikon juga menyimpan pustaka ikon, jadi tidak ada yang hilang saat dikonversi kembali</string>
     <string name="conversion_effective_summary">Tema dan paket ikon hanya berisi yang digunakan sistem</string>
@@ -288,7 +288,7 @@
     <string name="pack_installing">Menginstal…</string>
     <string name="pack_conflict">Paket ikon dengan nama ini dan tanda tangan lain sudah terinstal. Uninstal paket tersebut terlebih dahulu.</string>
     <string name="pack_failed">Tidak dapat menginstal (%1$s)</string>
-    <string name="pack_auto_blocker">Pemblokir Otomatis Samsung menghentikan pemasangan. Matikan di Setelan › Keamanan dan privasi › Pemblokir Otomatis, lalu coba lagi.</string>
+    <string name="pack_auto_blocker">Pemblokir Otomatis Samsung menghentikan penginstalan. Matikan di Pengaturan › Keamanan dan privasi › Pemblokir Otomatis, lalu coba lagi.</string>
     <string name="pack_uninstall_chosen">“%1$s” adalah gaya ikon yang sedang dipakai. Ganti dulu?</string>
     <string name="pack_change_style">Ganti gaya</string>
     <string name="pack_uninstall_anyway">Tetap uninstal</string>
@@ -360,7 +360,7 @@
     <string name="system_icons">Gunakan ikon berwarna di layar sistem</string>
     <string name="system_icons_summary">Berlaku untuk Setelan, menu berbagi, dan layar sistem lainnya. Ikon dipangkas ke bentuk ikon sistem.</string>
     <string name="same_kind">Ikon sama untuk aplikasi sistem sejenis</string>
-    <string name="same_kind_summary">Jika pustaka ikon tidak punya ikon untuk Kontak, Kamera, Jam, atau aplikasi sistem lain di ponsel ini, ikonnya untuk aplikasi sejenis di ponsel lain akan digunakan.</string>
+    <string name="same_kind_summary">Jika pustaka ikon tidak punya ikon untuk Kontak, Kamera, Jam, atau aplikasi sistem lain di perangkat ini, ikonnya untuk aplikasi sejenis di perangkat lain akan digunakan.</string>
     <string name="fill_shape">Penuhi bentuk ikon</string>
     <string name="fill_shape_summary">Ikon berwarna dengan latar sendiri memenuhi bentuk, yang lain ditaruh di atas latar putih</string>
     <string name="launcher_pack">Paket ikon peluncur</string>
@@ -434,7 +434,7 @@
     <string name="community_signed_in_as">Masuk sebagai @%s</string>
     <string name="community_sign_in_failed">Tidak dapat masuk. Coba lagi.</string>
     <string name="community_mine">Unggahan saya</string>
-    <string name="community_hidden">Disembunyikan karena laporan; menunggu pengelola</string>
+    <string name="community_hidden">Disembunyikan karena laporan; menunggu admin</string>
     <string name="community_report">Laporkan</string>
     <string name="community_report_reason">Alasan laporan</string>
     <string name="community_reported">Laporan dikirim</string>
@@ -452,7 +452,7 @@
     <string name="upload_update">Perbarui versi di komunitas</string>
     <string name="uploading">Mengunggah</string>
     <string name="uploaded">“%s” diunggah</string>
-    <string name="upload_rules">Pustaka yang diunggah langsung menjadi publik. Unggah hanya ikon yang berhak Anda bagikan. Pustaka yang dilaporkan oleh beberapa pengguna akan disembunyikan hingga ditinjau oleh pengelola.</string>
+    <string name="upload_rules">Pustaka yang diunggah langsung menjadi publik. Unggah hanya ikon yang berhak Anda bagikan. Pustaka yang dilaporkan oleh beberapa pengguna akan disembunyikan hingga ditinjau oleh admin.</string>
     <string name="err_signed_out">Sesi masuk Anda telah berakhir. Masuk lagi.</string>
     <string name="err_no_license">Setel lisensi pustaka terlebih dahulu</string>
     <string name="err_incomplete">Informasi pustaka tidak lengkap</string>
@@ -477,7 +477,7 @@
     <string name="import_too_large">Pustaka ini terlalu besar untuk diimpor</string>
     <string name="import_left_out">Ikon yang dilewati: %1$s. Satu pustaka memuat paling banyak %2$s ikon.</string>
     <string name="backup_too_large">Cadangan ini terlalu besar untuk dipulihkan</string>
-    <string name="packs_records_unreadable">Daftar paket ikon yang dibuat di sini tidak dapat dibaca. Sampai saat itu, membuat, memperbarui, atau menghapus paket akan gagal.</string>
+    <string name="packs_records_unreadable">Daftar paket ikon yang dibuat di sini tidak dapat dibaca. Membuat, memperbarui, atau menghapus paket akan gagal sampai daftar itu bisa dibaca.</string>
     <string name="settings_unreadable_title">Setelan tidak dapat dibaca</string>
     <string name="settings_unreadable_body">Perubahan tidak disimpan dan tidak ada yang dibersihkan sampai Anda memulihkan cadangan atau menyetel ulang setelan.</string>
     <string name="settings_previous_title">Setelan rusak</string>
@@ -492,7 +492,7 @@
     <string name="edition_noroot">Edisi tanpa root</string>
     <string name="export_log_summary_noroot">Info perangkat dan setelan</string>
     <string name="status_inactive_noroot">Tidak punya framework Xposed? Beralihlah ke edisi tanpa root: ikon Anda tampil di layar utama sebagai paket ikon.</string>
-    <string name="move_to_noroot">Pindahkan setelan</string>
+    <string name="move_to_noroot">Pindahkan setelan ke edisi tanpa root</string>
     <string name="get_noroot">Dapatkan edisi tanpa root</string>
     <string name="dont_show_again">Jangan tampilkan lagi</string>
     <string name="hint_hidden">Petunjuk disembunyikan</string>
@@ -508,7 +508,7 @@
     <string name="support_kind_code">Kode pembayaran</string>
     <string name="pay_alipay">Alipay</string>
     <string name="pay_wechat">WeChat Pay</string>
-    <string name="support_kind_address">Alamat di jaringan</string>
+    <string name="support_kind_address">Alamat blockchain</string>
     <string name="support_kind_page">Halaman dukungan</string>
     <string name="support_name">Nama</string>
     <string name="support_name_hint">Misalnya GoPay, USDT (TRC20), Saweria</string>
@@ -534,9 +534,9 @@
     <string name="pack_apk_saved">Penginstal disimpan</string>
     <string name="pack_save_anyway">Tetap simpan</string>
     <string name="pack_key">Kunci penandatanganan</string>
-    <string name="pack_key_device">Kunci ponsel ini: paket hanya bisa diperbarui dari sini</string>
+    <string name="pack_key_device">Kunci perangkat ini: paket hanya bisa diperbarui dari sini</string>
     <string name="pack_key_author">Kunci saya · %1$s</string>
-    <string name="pack_key_author_hint">Paket baru ditandatangani dengannya. Ekspor sebelum ganti ponsel agar paket yang dibagikan tetap bisa diperbarui.</string>
+    <string name="pack_key_author_hint">Paket baru ditandatangani dengannya. Ekspor sebelum ganti perangkat agar paket yang dibagikan tetap bisa diperbarui.</string>
     <string name="pack_key_generate">Buat kunci</string>
     <string name="pack_key_import">Impor kunci</string>
     <string name="pack_key_export">Ekspor kunci</string>
@@ -550,7 +550,7 @@
     <string name="pack_key_imported">Kunci diimpor</string>
     <string name="pack_key_exported">Kunci diekspor</string>
     <string name="pack_key_removed">Kunci dihapus</string>
-    <string name="pack_key_missing">Kunci penandatanganan paket ini tidak ada di ponsel ini. Impor untuk memperbarui paket.</string>
+    <string name="pack_key_missing">Kunci penandatanganan paket ini tidak ada di perangkat ini. Impor untuk memperbarui paket.</string>
     <string name="view_grid">Tampilan petak</string>
     <string name="view_list">Tampilan daftar</string>
     <string name="pack_verify">Verifikasi</string>
@@ -562,7 +562,7 @@
     <string name="pack_project_exported">Proyek Android diekspor</string>
     <string name="pack_managed_by">Dikelola oleh: %1$s</string>
     <string name="guide_header">Mulai</string>
-    <string name="guide_launcher">Pasang peluncur yang mendukung paket ikon</string>
+    <string name="guide_launcher">Instal peluncur yang mendukung paket ikon</string>
     <string name="guide_launcher_summary">Peluncur saat ini tidak memakai paket ikon; Lawnchair, Nova, dan Kvaesitso memakainya.</string>
     <string name="guide_launcher_summary_samsung">One UI Home menampilkan paket ikon melalui Theme Park dari Good Lock.</string>
     <string name="guide_make">Buat paket ikon</string>
@@ -574,9 +574,9 @@
     <string name="guide_repick_summary_samsung">Buat ulang tema ikon di Theme Park dengan paket ini agar layar utama menampilkan pembaruannya.</string>
     <string name="move_to_lsposed">Pindahkan setelan ke edisi LSPosed</string>
     <string name="move_summary">Setelan dan pustaka ikon; paket ikon tetap dikelola edisi yang membuatnya</string>
-    <string name="moved_other_installed">Masih terpasang: %1$s</string>
+    <string name="moved_other_installed">Masih terinstal: %1$s</string>
     <string name="moved_other_summary">Setelan Anda sudah dipindahkan ke sini.</string>
-    <string name="keep">Simpan</string>
+    <string name="keep">Biarkan</string>
     <string name="guide_home">Jadikan %1$s aplikasi layar utama</string>
     <string name="guide_home_summary">Paket ikon hanya tampil di aplikasi layar utama default</string>
     <string name="community_sign_in_elsewhere">Proses masuk ini tidak dimulai di perangkat ini, jadi diabaikan</string>
@@ -616,7 +616,7 @@
     <string name="community_name">Nama tampilan</string>
     <string name="community_uploader">Diunggah oleh</string>
     <string name="community_sign_out_title">Keluar?</string>
-    <string name="community_sign_out_body">Anda perlu masuk lagi dengan GitHub untuk mengunggah, menyukai, dan menyimpan pustaka.</string>
+    <string name="community_sign_out_body">Anda perlu masuk lagi dengan GitHub untuk mengunggah, menyukai, dan menandai pustaka.</string>
     <string name="community_report_note">Detail</string>
     <string name="community_report_note_needed">Jelaskan masalahnya</string>
     <string name="mine_newer_here">Lebih baru di sini</string>
@@ -627,7 +627,7 @@
     <string name="community_sign_in_short">Masuk</string>
     <string name="mod_library_banned">“%s” telah diturunkan</string>
     <string name="mod_account_banned">Akun komunitas Anda telah diblokir</string>
-    <string name="mod_note">Catatan administrator</string>
+    <string name="mod_note">Catatan admin</string>
     <string name="mod_your_appeal">Banding Anda</string>
     <string name="mod_answer">Jawaban</string>
     <string name="mod_appeal">Ajukan banding</string>
@@ -698,7 +698,7 @@
     <string name="community_avatar_custom">Gambar sendiri</string>
     <string name="community_avatar_none">Tidak ada</string>
     <string name="community_avatar_removed">Gambar dihapus</string>
-    <string name="community_avatar_locked">Dihapus oleh pengelola</string>
+    <string name="community_avatar_locked">Dihapus oleh admin</string>
     <string name="err_avatar_locked">Pengelola telah menghapus foto profil Anda</string>
     <string name="community_report_profile">Laporkan profil</string>
     <string name="err_bad_email">Masukkan alamat email</string>
@@ -739,7 +739,7 @@
     <string name="review_page">Penilaian dan ulasan</string>
     <string name="library_view_community">Lihat di komunitas</string>
     <string name="review_yours">Ulasan Anda</string>
-    <string name="review_write">Nilai pustaka ini</string>
+    <string name="review_write">Beri nilai pustaka ini</string>
     <string name="review_sign_in">Masuk untuk menilai</string>
     <string name="err_not_downloaded">Unduh pustaka ini saat sudah masuk untuk menilainya</string>
     <string name="review_list">Ulasan</string>
@@ -775,7 +775,7 @@
     <string name="review_report_reply">Laporkan balasan</string>
     <string name="review_report_title">Laporkan ulasan ini</string>
     <string name="review_report_reply_title">Laporkan balasan ini</string>
-    <string name="review_compose_title">Nilai “%s”</string>
+    <string name="review_compose_title">Beri nilai “%s”</string>
     <string name="review_choice">Penilaian</string>
     <string name="review_text_label">Ulasan (opsional)</string>
     <string name="review_counter">%1$d/%2$d</string>

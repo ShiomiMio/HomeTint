@@ -288,6 +288,7 @@
   "pack_guide_apply": "在支持图标包的桌面（如 Lawnchair、Nova、Kvaesitso）的设置中选择。",
   "pack_guide_monet_title": "颜色",
   "pack_guide_monet": "跟随壁纸颜色和深色模式；有些桌面重新启动后才显示新颜色。",
+  "pack_guide_monet_samsung": "颜色停留在 Theme Park 中制作图标主题时的样子；更换壁纸后需重新制作。",
   "pack_guide_made_title": "更新",
   "pack_guide_made": "根据本机 HomeTint 的图标设置生成；图标有变化时，可在 HomeTint 中更新。",
   "pack_use_in": "在桌面中使用",

@@ -485,6 +485,49 @@ class LibtoolsTest {
     }
 
     /**
+     * Dark pictures of clocks and calendars (§2.12) stay beside what they are for through pack and unpack, an alias's
+     * too; apps whose clocks are alike only in light mode are no aliases; what is missing in dark mode is said.
+     */
+    @Test
+    fun darkClocksAndCalendars() {
+        val clock = """{"layers":["background","hour"],"default":[10,10,30]}"""
+        fun app(pkg: String, dial: Int) = listOf("$pkg/icon.png" to opaque(), "$pkg/.icon_dark.png" to shape(seed = 5), "$pkg/.clock_1.png" to opaque(50),
+            "$pkg/.clock_1_dark.png" to opaque(dial), "$pkg/.clock_2.png" to shape(seed = 4), "$pkg/.calendar_background.png" to opaque(40),
+            "$pkg/.calendar_background_dark.png" to opaque(41)) +
+            (1..31).flatMap { listOf("$pkg/.icon_$it.png" to opaque(64 + it, 60), "$pkg/.icon_${it}_dark.png" to opaque(64 + it, 61)) }
+        val dir = folder(
+            info("""{"format":2,"name":"T"}"""), *app("com.a", 51).toTypedArray(), *app("com.b", 51).toTypedArray(), *app("com.c", 52).toTypedArray(),
+            LibraryZip.PACK_DATA to """{"clocks":{"com.a":$clock,"com.b":$clock,"com.c":$clock},"calendarText":{"date":"#000","dark":{"date":"#FFF"}}}""".toByteArray(),
+        )
+        val (r, out) = packed(dir)
+        assertEquals(mapOf("com.b" to "com.a"), infoOf(out)["aliases"])
+        assertEquals(1 + 2 + 1 + 2 + 62, r.aliasExtras)
+        val c = Check(Library.open(out)).run()
+        assertEquals(listOf(2, 3, 3, 3), listOf(c.darks, c.darkClocks, c.darkCalendars, c.darkDateBackgrounds))
+        assertTrue(c.findings.joinToString { it.code }, c.findings.none { "dark" in it.code || it.code == "calendar_text" })
+        assertEquals(0xFFFFFFFF.toInt(), c.packDataRead.calendarText?.dark?.date)
+        val back = File(tmp.root, "back-dark-clock")
+        Unpack.run(Library.open(out), back, expandAliases = true, force = false)
+        for ((f, _) in app("com.b", 51)) assertTrue(f, File(back, f).isFile)
+        // The page shows the clock and the calendar, each with its dark version.
+        val page = File(tmp.root, "dark-clock.html")
+        Library.open(out).use { Preview.write(it, c, page) }
+        assertEquals(3 * 4, Regex("<span class=\"c s").findAll(page.readText()).count())
+        assertEquals(3 * 2, Regex("<span class=\"c s k\"").findAll(page.readText()).count())
+
+        // One dark day missing, a clock without dark layers beside a dark icon, no dark text, a dark picture of nothing.
+        val bad = folder(
+            info("""{"format":2,"name":"T"}"""), *app("com.a", 51).filter { it.first != "com.a/.icon_7_dark.png" && it.first != "com.a/.clock_1_dark.png" }.toTypedArray(),
+            "com.a/.clock_3_dark.png" to opaque(), LibraryZip.PACK_DATA to """{"clocks":{"com.a":$clock}}""".toByteArray(),
+        )
+        val f = Check(Library.open(bad)).run().also { assertEquals(listOf(0, 0, 1), listOf(it.darkClocks, it.darkCalendars, it.darkDateBackgrounds)) }.findings
+        assertEquals(listOf("com.a/.icon_<day>_dark.png"), f.filter { it.code == "calendar_dark_days" }.map { it.path })
+        assertEquals(listOf("com.a/.clock_<n>_dark.png"), f.filter { it.code == "clock_dark" }.map { it.path })
+        assertEquals(listOf("com.a/.clock_3_dark.png"), f.filter { it.code == "dark_icon" }.map { it.path })
+        assertTrue(f.any { it.code == "calendar_text_dark" })
+    }
+
+    /**
      * An alias of an entry point gives its package the app's dynamic pictures when written out (§2.11, §4.3); a package's
      * own alias comes first, whatever the order of the aliases.
      */

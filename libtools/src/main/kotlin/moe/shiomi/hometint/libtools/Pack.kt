@@ -381,15 +381,26 @@ class Pack(private val lib: Library, private val o: Options, private val progres
             l.foreground?.let { add("foreground:$a", key(it)) }
             l.background?.let { add("background:$a", key(it)) }
         }
+        // (Dark pictures go with what they are for, §2.12: an icon, a day, a clock's layer, a calendar's background.)
         val darks = LibraryZip.darks(scan)
-        for ((a, item) in icons) darks[item]?.let { add("dark:$a", key(it)) }
-        for (mono in listOf(false, true)) for (c in LibraryZip.calendars(scan, mono)) c.days.forEachIndexed { i, d -> add("day:$mono:${c.target}:${i + 1}", key(d)) }
+        fun dark(k: String, item: LibraryZip.Item) { darks[item]?.let { add("dark:$k", key(it)) } }
+        for ((a, item) in icons) dark(a, item)
+        for (mono in listOf(false, true)) for (c in LibraryZip.calendars(scan, mono)) c.days.forEachIndexed { i, d ->
+            add("day:$mono:${c.target}:${i + 1}", key(d))
+            dark("day:${c.target}:${i + 1}", d)
+        }
         for (c in LibraryZip.clocks(scan)) {
             add("clock:${c.target}", "${c.clock.hour}:${c.clock.minute}:${c.clock.second}")
-            c.layers.forEachIndexed { i, (role, item) -> add("clock:${c.target}:$i", "$role:" + key(item)) }
+            c.layers.forEachIndexed { i, (role, item) ->
+                add("clock:${c.target}:$i", "$role:" + key(item))
+                dark("clock:${c.target}:$i", item)
+            }
             c.monoLayers.forEachIndexed { i, (role, item) -> add("clock_mono:${c.target}:$i", "$role:" + key(item)) }
         }
-        for ((t, item) in LibraryZip.dateBackgrounds(scan)) add("date:$t", key(item))
+        for ((t, item) in LibraryZip.dateBackgrounds(scan)) {
+            add("date:$t", key(item))
+            dark("date:$t", item)
+        }
         for ((t, pictures) in LibraryZip.dynamicPictures(scan)) for ((name, item) in pictures) add("dynamic:$t:$name", key(item))
         return m
     }

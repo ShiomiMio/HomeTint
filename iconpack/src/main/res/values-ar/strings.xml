@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">تتبع ألوانها الخلفية والمظهر الداكن. وتعرض بعض مشغّلات التطبيقات الألوان الجديدة بعد إعادة تشغيلها.</string>
     <string name="hometint_guide_made_title">التحديثات</string>
     <string name="hometint_guide_made">تم إنشاؤها من الأيقونات المضبوطة في HomeTint على هذا الجهاز. وعند تغيّرها، حدّث الحزمة من HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">تعرض One UI Home حزم الأيقونات عبر Theme Park من Good Lock.</string>
+    <string name="hometint_guide_monet_samsung">تبقى كما كانت عند إنشاء سمة الأيقونات في Theme Park. بعد تغيير الخلفية، أعد إنشاءها.</string>
+    <string name="hometint_guide_made_samsung">أعد إنشاء سمة الأيقونات في Theme Park بهذه الحزمة لتظهر التحديثات على الشاشة الرئيسية.</string>
     <string name="hometint_icons">الأيقونات</string>
     <string name="hometint_use_in">الاستخدام في مشغّل تطبيقات</string>
     <string name="hometint_current_launcher">مشغّل التطبيقات الحالي</string>

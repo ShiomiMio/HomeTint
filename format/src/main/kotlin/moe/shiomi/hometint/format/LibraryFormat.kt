@@ -211,7 +211,7 @@ object LibraryZip {
         MONO, COLOR, COVER, DAY, MONO_DAY, FALLBACK,
         /** A layer of an adaptive colour icon (§2.7): its foreground or background, beside the icon. */
         LAYER,
-        /** A colour icon's picture for dark mode (§2.12), beside the icon. */
+        /** The picture for dark mode of a colour icon, a calendar's day, a clock's colour layer or a calendar's background (§2.12), beside it. */
         DARK,
         /** A layer of a clock's colour or Monet icon (§2.8). */
         CLOCK, MONO_CLOCK,
@@ -348,8 +348,9 @@ object LibraryZip {
 
     /**
      * The app an image of what a library keeps of an icon pack belongs to (§2.4, §2.7–§2.9): a calendar's day icon's, a
-     * clock layer's, a calendar background's, an adaptive icon's layer's (its colour icon's app); null for the fallback's
-     * pictures, layers of icons not tied to an app and anything that isn't such an image.
+     * clock layer's, a calendar background's, an adaptive icon's layer's (its colour icon's app), a dark picture's (that of
+     * the picture it is for); null for the fallback's pictures, layers of icons not tied to an app and anything that isn't
+     * such an image.
      */
     fun extraAppOf(item: Item): String? = when (item.kind) {
         Kind.DAY -> dayOf(item.path)?.first
@@ -358,7 +359,7 @@ object LibraryZip {
         Kind.DATE_BACKGROUND -> dateBackgroundOf(item.path)
         Kind.DYNAMIC -> dynamicOf(item.path)?.target
         Kind.LAYER -> layerOf(item.path)?.icons?.firstNotNullOfOrNull { colorTarget(it) }
-        Kind.DARK -> darkOf(item.path)?.firstNotNullOfOrNull { colorTarget(it) }
+        Kind.DARK -> darkOf(item.path)?.firstNotNullOfOrNull { colorTarget(it) ?: dayOf(it)?.first ?: clockOf(it)?.target ?: dateBackgroundOf(it) }
         Kind.MONO, Kind.COLOR, Kind.COVER, Kind.FALLBACK -> null
     }
 
@@ -436,28 +437,37 @@ object LibraryZip {
     private val DARK_STEM = Regex("^\\.([^._][^/]{0,199}_icon|icon)_dark$")
 
     /**
-     * A colour icon's picture for dark mode (§2.12): "<folder>/.<stem>_dark.png", where the icon is "<folder>/<stem>.png"
-     * (an app's: "icon", "<Activity>_icon") or "<folder>/.<stem>.png" (one not tied to an app). The icon's two possible
-     * paths with each extension; null for any other path.
+     * A picture for dark mode (§2.12): "<folder>/.<stem>_dark.png", where the colour icon is "<folder>/<stem>.png" (an
+     * app's: "icon", "<Activity>_icon") or "<folder>/.<stem>.png" (one not tied to an app), or the calendar's day, the
+     * clock's colour layer or the calendar's background is "<package>/.<stem>.png" ("icon_<day>", "clock_<n>",
+     * "calendar_background"). The possible paths of the picture it is for, with each extension; null for any other path.
      */
     fun darkOf(path: String): List<String>? {
-        val file = path.substringAfterLast('/')
-        val m = DARK_STEM.find(file.substringBeforeLast('.')) ?: return null
+        val name = path.substringAfterLast('/').substringBeforeLast('.')
         val dir = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
-        val stem = m.groupValues[1]
-        return listOf("png", "webp").flatMap { ext -> listOf("$dir$stem.$ext", "$dir.$stem.$ext") }
+        val stem = DARK_STEM.find(name)?.groupValues?.get(1)
+        if (stem != null) return listOf("png", "webp").flatMap { ext -> listOf("$dir$stem.$ext", "$dir.$stem.$ext") }
+        val of = dir + name.removeSuffix("_dark")
+        if (!name.endsWith("_dark") || (dayOf("$of.png") == null && clockOf("$of.png")?.mono != false && dateBackgroundOf("$of.png") == null)) return null
+        return listOf("$of.png", "$of.webp")
     }
 
-    /** The path of colour icon [icon]'s dark picture (§2.12), with [ext]. */
+    /** The path of the dark picture (§2.12) of [icon] (a colour icon, a calendar's day, a clock's layer, a calendar's background), with [ext]. */
     fun darkPath(icon: String, ext: String = "png"): String {
         val dir = icon.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
         val stem = icon.substringAfterLast('/').substringBeforeLast('.').removePrefix(".")
         return "$dir.${stem}_dark.$ext"
     }
 
-    /** [scan]'s colour icons with a dark picture beside them (§2.12): icon -> its dark picture, in the zip's order. */
+    /** What may have a dark picture (§2.12). */
+    private val DARKABLE = setOf(Kind.COLOR, Kind.DAY, Kind.CLOCK, Kind.DATE_BACKGROUND)
+
+    /**
+     * [scan]'s pictures with a dark one beside them (§2.12: colour icons, calendars' days, clocks' colour layers, calendars'
+     * backgrounds): picture -> its dark picture, in the zip's order. An alias's are its app's, as the pictures are.
+     */
     fun darks(scan: Scan): Map<Item, Item> {
-        val byPath = scan.items.filter { it.kind == Kind.COLOR }.associateBy { it.path.substringBeforeLast('.') + "." + it.path.substringAfterLast('.').lowercase() }
+        val byPath = scan.items.filter { it.kind in DARKABLE }.associateBy { it.path.substringBeforeLast('.') + "." + it.path.substringAfterLast('.').lowercase() }
         val out = LinkedHashMap<Item, Item>()
         for (item in scan.items) {
             if (item.kind != Kind.DARK) continue
@@ -466,6 +476,20 @@ object LibraryZip {
         }
         return out
     }
+
+    /**
+     * [calendar]'s days in dark mode, of [darks] ([LibraryZip.darks]): all [DAYS] of them, or none (null) when one is
+     * missing (as its days in light mode: a calendar dark on some days only would change its look with the date).
+     */
+    fun darkDays(calendar: Calendar, darks: Map<Item, Item>): List<Item>? =
+        calendar.days.mapNotNull { darks[it] }.takeIf { it.size == calendar.days.size }
+
+    /**
+     * Clock [clock]'s colour layers in dark mode, of [darks] ([LibraryZip.darks]): each layer's dark picture, or the layer
+     * itself where it has none (a hand that is the same in both); null when no layer has one.
+     */
+    fun darkLayers(clock: ClockIcon, darks: Map<Item, Item>): List<Pair<ClockRole, Item>>? =
+        if (clock.layers.none { it.second in darks }) null else clock.layers.map { (role, item) -> role to (darks[item] ?: item) }
 
     /** Most layers a clock's icon may have (§2.8). */
     const val MAX_CLOCK_LAYERS = 16
@@ -548,10 +572,14 @@ object LibraryZip {
 
     /**
      * The colours (ARGB) a Huawei/Honor theme gives the text its launcher draws on calendars (§2.10): the day of the
-     * week, the date and their shadow; each may be missing.
+     * week, the date and their shadow; each may be missing. [dark]: those in dark mode, on calendars' dark backgrounds
+     * (§2.12; one it hasn't is the same as in light mode), itself without any.
      */
-    data class CalendarText(val weekday: Int?, val date: Int?, val shadow: Int?) {
-        val isEmpty: Boolean get() = weekday == null && date == null && shadow == null
+    data class CalendarText(val weekday: Int?, val date: Int?, val shadow: Int?, val dark: CalendarText? = null) {
+        val isEmpty: Boolean get() = weekday == null && date == null && shadow == null && dark == null
+
+        /** The colours in dark mode. */
+        val inDark: CalendarText get() = CalendarText(dark?.weekday ?: weekday, dark?.date ?: date, dark?.shadow ?: shadow)
     }
 
     /**
@@ -621,10 +649,13 @@ object LibraryZip {
             val time = (m["default"] as? List<*>).orEmpty().map { (it as? Number)?.toInt() ?: 0 }
             clocks[t] = Clock(layers, mono, Math.floorMod(time.getOrElse(0) { 0 }, 12), Math.floorMod(time.getOrElse(1) { 0 }, 60), Math.floorMod(time.getOrElse(2) { 0 }, 60))
         }
-        val text = o.obj("calendarText")?.let { m ->
-            CalendarText(color(m["weekday"] as? String), color(m["date"] as? String), color(m["shadow"] as? String)).takeIf { !it.isEmpty }
-        }
-        return PackData(categories, special, clocks, text)
+        return PackData(categories, special, clocks, o.obj("calendarText")?.let(::calendarText))
+    }
+
+    /** A "calendarText" object (§2.10) as read, what isn't a colour left out; null when nothing is left. */
+    private fun calendarText(m: Map<String, Any?>): CalendarText? {
+        fun colors(o: Map<String, Any?>, dark: CalendarText?) = CalendarText(color(o["weekday"] as? String), color(o["date"] as? String), color(o["shadow"] as? String), dark)
+        return colors(m, m.obj("dark")?.let { colors(it, null) }?.takeIf { !it.isEmpty }).takeIf { !it.isEmpty }
     }
 
     private val ClockRole.turns: Boolean get() = this == ClockRole.HOUR || this == ClockRole.MINUTE || this == ClockRole.SECOND
@@ -758,14 +789,16 @@ object LibraryZip {
                 put("default", listOf(c.hour, c.minute, c.second))
             }
         }
-        d.calendarText?.let { t ->
-            o["calendarText"] = LinkedHashMap<String, Any?>().apply {
-                t.weekday?.let { put("weekday", colorText(it)) }
-                t.date?.let { put("date", colorText(it)) }
-                t.shadow?.let { put("shadow", colorText(it)) }
-            }
-        }
+        d.calendarText?.let { o["calendarText"] = calendarTextJson(it) }
         return Json.write(o)
+    }
+
+    /** [t] as a pack data file writes it (§2.10): the colours it has, and those of dark mode in "dark". */
+    fun calendarTextJson(t: CalendarText): Map<String, Any?> = LinkedHashMap<String, Any?>().apply {
+        t.weekday?.let { put("weekday", colorText(it)) }
+        t.date?.let { put("date", colorText(it)) }
+        t.shadow?.let { put("shadow", colorText(it)) }
+        t.dark?.let { put("dark", calendarTextJson(it)) }
     }
 
     /**

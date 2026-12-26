@@ -49,10 +49,10 @@ import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.format.Safe
 
-/** Cells per row and their size in a grid of icons filling the page's width (at least 64 dp each, 8 dp between). */
+/** Cells per row and their size in a grid of icons filling the page's content width (at least 64 dp each, 8 dp between). */
 @Composable
 internal fun iconGridCells(): Pair<Int, Dp> {
-    val width = (windowWidthDp() - windowMargin() * 2).value.toInt()
+    val width = contentWidth().value.toInt()
     val columns = maxOf(4, (width + 8) / 72)
     return columns to ((width - 8 * (columns - 1)) / columns).coerceAtLeast(48).dp
 }

@@ -68,15 +68,17 @@ HomeTint 是類原生 Android（Pixel 及其他以 AOSP 為基礎的系統）的
 
 - **逐一設定應用程式**：選擇來源（應用程式內建、系統重繪、四種產生方式、圖示庫、圖示包中的圖示、圖片、借用其他應用程式的圖層、原始圖示）和大小（30%–150%）。
 - **ColorOS 和 OxygenOS**（LSPosed 版）：Monet 圖示只用於主畫面、主畫面資料夾和 Dock 列，應用程式匣、搜尋和最近使用的應用程式保留 ART+ 圖示。開啟、關閉應用程式的動畫也使用主題圖示。選用：設定、分享選單等系統介面也使用彩色圖示。圖示庫裡附帶的彩色時鐘和日曆會隨時間變化，Monet 日曆也是。
-- **HyperOS**（LSPosed 版，需 root；實驗性）：「在系統介面使用彩色圖示」會把 HomeTint 的圖示寫入正在使用的主題，桌面、設定和其他應用程式都會顯示；主題的其餘內容不變，關閉後還原原本的圖示。模組範圍中的「系統框架」用於阻止 HyperOS 把圖示改回預設。深色模式的圖示也一併寫入。「桌面圖示包」以同樣方式套用已安裝的圖示包。圖示包和圖示庫中的時鐘、日曆會隨時間走動；其他應用程式沿用主題本身的動態圖示。尚未在小米手機上測試。
+- **HyperOS**（LSPosed 版，需 root；實驗性）：「在系統介面使用彩色圖示」會把 HomeTint 的圖示寫入正在使用的主題，桌面、設定和其他應用程式都會顯示；主題的其餘內容不變，關閉後還原原本的圖示。模組範圍中的「系統框架」用於阻止 HyperOS 把圖示改回預設。深色模式的圖示也一併寫入。開啟後，「桌面圖示包」以同樣方式套用已安裝的圖示包。圖示包和圖示庫中的時鐘、日曆會隨時間走動；其他應用程式沿用主題本身的動態圖示。尚未在小米手機上測試。
 - **Pixel Launcher 和 AOSP Launcher3（Android 13–17）**（LSPosed 版）：Monet 圖示在哪裡顯示由系統的主題圖示開關決定。圖示庫裡附帶的時鐘和日曆（彩色和 Monet）會隨時間變化。變更立即生效，不必重新啟動桌面；桌面連續當機時，模組會自動停用。
-- **遷移**：Lawnchair（及 Neo Launcher）和 Kvaesitso 中逐一為應用程式設定的圖示可以遷移到 HomeTint。
+- **遷移**（LSPosed 版，需 root）：Lawnchair（及 Neo Launcher）和 Kvaesitso 中逐一為應用程式設定的圖示可以遷移到 HomeTint。
 - **應用程式本身**：Material 3 Expressive，跟隨桌布配色；平板和展開的折疊手機上分為兩欄；支援鍵盤、滑鼠、拖放和 TalkBack。所有設定和自訂圖示備份為一個 zip，可以手動備份，也可以在每次變更後自動備份。
 - **語言**：English（US / UK）、简体中文、繁體中文（台灣 / 香港）、日本語、한국어、Deutsch、Español、Français、Português (Brasil)、Русский、Türkçe、العربية、Tiếng Việt、Bahasa Indonesia；圖示包頁面使用相同的語言。
 
 ## 下載
 
 [GitHub Releases](https://github.com/ShiomiMio/HomeTint/releases)。兩個版本可以同時安裝。
+
+本頁介紹的是正在測試的 1.1.0：它的測試版在該頁面上標為「Pre-release」。最新的正式版是 1.0.7。
 
 | | 免 root 版 | LSPosed 版 |
 |---|---|---|
@@ -90,8 +92,8 @@ LSPosed 版也在 LSPosed 模組儲存庫中（`moe.shiomi.hometint`）。安裝
 
 1. 安裝 LSPosed 或 Vector（API 102 或更新版本）。
 2. 安裝 `HomeTint-v*.apk`。
-3. LSPosed → 模組 → 啟用 HomeTint，範圍勾選正在使用的桌面（ColorOS 的「系統桌面」，或 Pixel Launcher / Launcher3）。
-4. 系統圖示風格保持 ART+，然後在 HomeTint 首頁輕觸「重新啟動桌面」，或重新啟動手機。
+3. LSPosed → 模組 → 啟用 HomeTint，範圍勾選正在使用的桌面（ColorOS 的「系統桌面」、Pixel Launcher、Launcher3、One UI 首頁或 vivo 的桌面）；HyperOS 上改為勾選「系統框架」。
+4. 在 HomeTint 首頁輕觸「重新啟動桌面」，或重新啟動手機（HyperOS 上需重新啟動手機）。在 ColorOS / OxygenOS 上，系統圖示風格保持 ART+。
 
 解除安裝：如果開啟過「在系統介面使用彩色圖示」，請先關閉它，再解除安裝應用程式，然後重新啟動桌面或手機。
 
@@ -114,11 +116,11 @@ LSPosed 版也在 LSPosed 模組儲存庫中（`moe.shiomi.hometint`）。安裝
 ```
 
 產出的檔案在 `dist/`：`HomeTint-v<版本>.apk`（LSPosed 版）和 `HomeTint-v<版本>-noroot.apk`（免 root 版），由同一份程式碼分別以 Gradle flavor `lsposed` 和 `noroot` 建構。
-`./gradlew verify` 執行 CI 的所有檢查：所有模組的單元測試和 Android Lint。編譯器和 Lint 的警告都會使建構失敗（在本機試驗時可加上 `-Phometint.allowWarnings` 放行）。`./gradlew :libtools:libtoolsJar` 建構圖示庫工具，`./gradlew :server:serverJar` 建構社群伺服器；沒有 Android SDK 時，兩者都加上 `-Phometint.serverOnly=true`。
+`./gradlew verify` 執行所有模組的單元測試和 Android Lint，與 CI 相同。編譯器和 Lint 的警告都會使建構失敗（在本機試驗時可加上 `-Phometint.allowWarnings` 放行）。`./gradlew :libtools:libtoolsJar` 建構圖示庫工具，`./gradlew :server:serverJar` 建構社群伺服器；沒有 Android SDK 時，兩者都加上 `-Phometint.serverOnly=true`。
 
-介面文字：每種語言一個檔案，位於 `tools/i18n/<語言>.json`（`en.json` 是原文，`NOTES.md` 寫給譯者，共用詞彙在 `tools/i18n/GLOSSARY.md`）。修改後執行 `python tools/strings_gen.py`：它會檢查缺少的項目、預留位置和複數形式，再產生 `strings.xml`（包括圖示包範本和社群伺服器的頁面文字）。請不要直接修改這些產生的檔案。
+介面文字：每種語言一個檔案，位於 `tools/i18n/<語言>.json`（`en.json` 是原文，`NOTES.md` 寫給譯者，共用詞彙在 `tools/i18n/GLOSSARY.md`）。修改後執行 `python tools/strings_gen.py`：它會檢查缺少的項目、預留位置和複數形式，再產生 `strings.xml`（包括圖示包範本和社群伺服器的頁面文字）。`python tools/glossary_check.py` 檢查共用詞彙。CI 也會執行這兩個指令碼。請不要直接修改這些產生的檔案。
 
-發布簽署：在專案根目錄放置 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`），或設定環境變數 `HOMETINT_STORE_FILE`、`HOMETINT_STORE_PASSWORD`、`HOMETINT_KEY_ALIAS`、`HOMETINT_KEY_PASSWORD`。兩者都沒有時使用偵錯簽署。
+發布簽署：在專案根目錄放置 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`），或設定環境變數 `HOMETINT_STORE_FILE`、`HOMETINT_STORE_PASSWORD`、`HOMETINT_KEY_ALIAS`、`HOMETINT_KEY_PASSWORD`。兩者都沒有時，產生的 APK 未簽署（`HomeTint-v<版本>-unsigned.apk`），無法安裝；想試用建構結果，請執行 `./gradlew :app:assembleNorootDebug` 或 `:app:assembleLsposedDebug`，它們以你的偵錯金鑰簽署。
 
 ### 運作原理
 

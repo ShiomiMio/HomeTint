@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Sie richten sich nach dem Hintergrund und dem dunklen Design. Manche Launcher zeigen neue Farben erst nach einem Neustart.</string>
     <string name="hometint_guide_made_title">Updates</string>
     <string name="hometint_guide_made">Aus den Symbolen erstellt, die in HomeTint auf diesem Gerät festgelegt sind. Wenn sie sich ändern, aktualisiere das Paket in HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home zeigt Symbolpakete über Theme Park aus Good Lock an.</string>
+    <string name="hometint_guide_monet_samsung">Sie bleiben so, wie sie beim Erstellen des Designs in Theme Park waren. Nach einem neuen Hintergrund das Design neu erstellen.</string>
+    <string name="hometint_guide_made_samsung">In Theme Park mit diesem Paket das Design neu erstellen, damit der Startbildschirm das Update zeigt.</string>
     <string name="hometint_icons">Symbole</string>
     <string name="hometint_use_in">In einem Launcher verwenden</string>
     <string name="hometint_current_launcher">Aktueller Launcher</string>

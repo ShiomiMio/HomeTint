@@ -108,7 +108,7 @@ internal fun rememberThemeGroup(page: String, held: String): ThemeGroup {
         if (tree != null) HwtThemes.setFolder(ctx, tree)
     }
     fun chooseFolder() {
-        runCatching { pick.launch(HwtThemes.initialUri()) }.onFailure { failed(R.string.page_open_failed, it) }
+        runCatching { pick.launch(HwtThemes.initialUri(ctx)) }.onFailure { failed(R.string.page_open_failed, it) }
     }
 
     // How a write went: handed to the held messages, which outlive this effect (clearing it changes this effect's key);
@@ -230,10 +230,10 @@ internal fun rememberThemeGroup(page: String, held: String): ThemeGroup {
                 supportingContent = {
                     when {
                         lost -> Text(stringResource(R.string.themes_folder_lost), color = MaterialTheme.colorScheme.error)
-                        folder == null -> Text(stringResource(R.string.themes_folder_choose, HwtThemes.defaultFolder()))
+                        folder == null -> Text(stringResource(R.string.themes_folder_choose, HwtThemes.defaultFolder(ctx)))
                         // (Another folder than the one the theme app reads: said, as themes there don't show up.)
                         !folderRead ->
-                            Text(lines(folder, stringResource(R.string.themes_folder_other, HwtThemes.defaultFolder())))
+                            Text(lines(folder, stringResource(R.string.themes_folder_other, HwtThemes.defaultFolder(ctx))))
                         else -> Text(folder)
                     }
                 },

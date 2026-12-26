@@ -14,7 +14,8 @@
    the last `baseline` (taken at the previous release); inspect each listed page's PNG in build/ui-regress/check.
 4. Check the hooks against the launchers before restarting one with the new build (and after a launcher update):
    pull the launcher APK (`adb shell pm path com.android.launcher`, then `adb pull`; Pixel:
-   `com.google.android.apps.nexuslauncher`) and run `python -I tools/hook_precheck.py <apk>`. It reads the APK's dex
+   `com.google.android.apps.nexuslauncher`, One UI: `com.sec.android.app.launcher`, vivo: `com.bbk.launcher2`; check each)
+   and run `python -I tools/hook_precheck.py <apk>`. It reads the APK's dex
    files with the SDK's dexdump and reports every class, method and field the hook code looks up: `MISSING` (a
    required one: the module would not start), `ABSTRACT` (LSPosed refuses to hook it) or `missing-optional` (skipped
    and logged). The exit status is 1 if either of the first two occurs. When the hook code looks up something new, add it to
@@ -35,7 +36,7 @@
    nothing; delete them with `git update-ref -d`, then `git gc --prune=now`).
 3. Tag `v<version>` and push; the workflow builds and creates a draft release with the APKs, the community server jar
    and the library tool (`hometint-libtools.jar`, always under that name: the tool's guide links to it).
-   Without the signing secrets the workflow attaches nothing (its APKs carry the debug key): create the release with
+   Without the signing secrets the workflow attaches nothing (its APKs are unsigned): create the release with
    `gh release create` and the same files built locally with `keystore.properties`.
 
 ## LSPosed module repository (modules.lsposed.org)

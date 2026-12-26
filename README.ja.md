@@ -68,15 +68,17 @@ HomeTint は、Pixel や AOSP ベースの Android 向けのアイコンテー�
 
 - **アプリごとの設定**：取得元（アプリ内蔵、システムの再描画、4 つの生成方式、アイコンライブラリ、アイコンパックのアイコン、画像、別のアプリのレイヤー、元のアイコン）とサイズ（30〜150%）を選べます。
 - **ColorOS と OxygenOS**（LSPosed 版）：Monet アイコンはホーム画面、ホーム画面のフォルダ、ドックだけに表示され、アプリドロワー、検索、履歴は ART+ のアイコンのままです。アプリを開く・閉じるアニメーションもテーマアイコンを使います。任意で、設定や共有メニューなどのシステム画面でもカラーアイコンを使えます。アイコンライブラリにあるカラーの時計とカレンダー、Monet のカレンダーは時間とともに変わります。
-- **HyperOS**（LSPosed 版、root が必要、試験運用）：「システム画面でもカラーアイコンを使用」で HomeTint のアイコンを使用中のテーマに書き込み、ホーム画面、設定、ほかのアプリに表示します。テーマのほかの内容はそのままで、オフにすると元のアイコンに戻ります。モジュールの適用範囲の「システムフレームワーク」が、HyperOS がアイコンを既定に戻すのを防ぎます。ダークモード用のアイコンも書き込みます。「ランチャーのアイコンパック」では、インストール済みのアイコンパックを同じ方法で適用します。アイコンパックやアイコンライブラリの時計とカレンダーは時刻に合わせて動き、ほかのアプリはテーマ自身の動くアイコンのままです。Xiaomi の端末では未検証です。
+- **HyperOS**（LSPosed 版、root が必要、試験運用）：「システム画面でもカラーアイコンを使用」で HomeTint のアイコンを使用中のテーマに書き込み、ホーム画面、設定、ほかのアプリに表示します。テーマのほかの内容はそのままで、オフにすると元のアイコンに戻ります。モジュールの適用範囲の「システムフレームワーク」が、HyperOS がアイコンを既定に戻すのを防ぎます。ダークモード用のアイコンも書き込みます。オンにすると、「ランチャーのアイコンパック」で、インストール済みのアイコンパックを同じ方法で適用します。アイコンパックやアイコンライブラリの時計とカレンダーは時刻に合わせて動き、ほかのアプリはテーマ自身の動くアイコンのままです。Xiaomi の端末では未検証です。
 - **Pixel Launcher と AOSP Launcher3（Android 13–17）**（LSPosed 版）：Monet アイコンをどこに表示するかはシステムのテーマアイコンのスイッチで決まります。アイコンライブラリにある時計とカレンダー（カラーと Monet）は時間とともに変わります。変更はランチャーを再起動せずにその場で反映され、ランチャーがクラッシュを繰り返すとモジュールは自動で無効になります。
-- **移行**：Lawnchair（と Neo Launcher）や Kvaesitso でアプリごとに設定したアイコンを HomeTint に移行できます。
+- **移行**（LSPosed 版、root が必要）：Lawnchair（と Neo Launcher）や Kvaesitso でアプリごとに設定したアイコンを HomeTint に移行できます。
 - **アプリ**：Material 3 Expressive で、壁紙の色に合わせて表示されます。タブレットや開いた折りたたみ端末では 2 ペイン表示になり、キーボード、マウス、ドラッグ＆ドロップ、TalkBack に対応しています。すべての設定とカスタムアイコンを 1 つの zip に、手動または変更のたびに自動でバックアップします。
 - **言語**：English（US / UK）、简体中文、繁體中文（台灣 / 香港）、日本語、한국어、Deutsch、Español、Français、Português (Brasil)、Русский、Türkçe、العربية、Tiếng Việt、Bahasa Indonesia。アイコンパックのページも同じ言語で表示されます。
 
 ## ダウンロード
 
 [GitHub Releases](https://github.com/ShiomiMio/HomeTint/releases)。2 つの版は同時にインストールできます。
+
+このページは、テスト中の 1.1.0 を説明しています。テスト版には、リンク先で「Pre-release」と表示されています。最新の安定版は 1.0.7 です。
 
 | | root 不要版 | LSPosed 版 |
 |---|---|---|
@@ -90,8 +92,8 @@ LSPosed 版は LSPosed モジュールリポジトリ（`moe.shiomi.hometint`）
 
 1. LSPosed または Vector（API 102 以降）をインストールします。
 2. `HomeTint-v*.apk` をインストールします。
-3. LSPosed → モジュール → HomeTint を有効にし、適用範囲で使っているランチャー（ColorOS の「システムランチャー」、または Pixel Launcher / Launcher3）を選びます。
-4. システムのアイコンスタイルを ART+ のままにして、HomeTint のスタートページで「ランチャーを再起動」をタップするか、端末を再起動します。
+3. LSPosed → モジュール → HomeTint を有効にし、適用範囲で使っているランチャー（ColorOS の「システムランチャー」、Pixel Launcher、Launcher3、One UI ホーム、vivo のランチャー）を選びます。HyperOS では代わりに「システムフレームワーク」を選びます。
+4. HomeTint のスタートページで「ランチャーを再起動」をタップするか、端末を再起動します（HyperOS では端末の再起動が必要です）。ColorOS / OxygenOS では、システムのアイコンスタイルを ART+ のままにします。
 
 アンインストール：「システム画面でもカラーアイコンを使用」をオンにしている場合は先にオフにし、アプリをアンインストールしてから、ランチャーまたは端末を再起動します。
 
@@ -114,11 +116,11 @@ JDK 17 以降と Android SDK（compileSdk 37.2、SDK の `platforms/android-37.2
 ```
 
 APK は `dist/` に出力されます：`HomeTint-v<バージョン>.apk`（LSPosed 版）と `HomeTint-v<バージョン>-noroot.apk`（root 不要版）。どちらも同じコードから Gradle のフレーバー `lsposed` と `noroot` としてビルドされます。
-`./gradlew verify` で CI と同じチェック（全モジュールの単体テストと Android Lint）を実行します。コンパイラと Lint の警告はビルドを失敗させます（ローカルで試すときは `-Phometint.allowWarnings` で通せます）。`./gradlew :libtools:libtoolsJar` でライブラリツールを、`./gradlew :server:serverJar` でコミュニティサーバーをビルドします。Android SDK がない環境では、どちらも `-Phometint.serverOnly=true` を付けます。
+`./gradlew verify` で、CI と同じく全モジュールの単体テストと Android Lint を実行します。コンパイラと Lint の警告はビルドを失敗させます（ローカルで試すときは `-Phometint.allowWarnings` で通せます）。`./gradlew :libtools:libtoolsJar` でライブラリツールを、`./gradlew :server:serverJar` でコミュニティサーバーをビルドします。Android SDK がない環境では、どちらも `-Phometint.serverOnly=true` を付けます。
 
-UI のテキスト：言語ごとに `tools/i18n/<言語>.json` の 1 ファイルです（`en.json` が原文、`NOTES.md` は翻訳者向け、共通の用語は `tools/i18n/GLOSSARY.md`）。編集したら `python tools/strings_gen.py` を実行してください。抜けている項目、プレースホルダー、複数形をチェックしてから `strings.xml`（アイコンパックのテンプレートとコミュニティサーバーのページのテキストを含む）を生成します。生成されたファイルは直接編集しないでください。
+UI のテキスト：言語ごとに `tools/i18n/<言語>.json` の 1 ファイルです（`en.json` が原文、`NOTES.md` は翻訳者向け、共通の用語は `tools/i18n/GLOSSARY.md`）。編集したら `python tools/strings_gen.py` を実行してください。抜けている項目、プレースホルダー、複数形をチェックしてから `strings.xml`（アイコンパックのテンプレートとコミュニティサーバーのページのテキストを含む）を生成します。`python tools/glossary_check.py` は共通の用語を確認します。CI もこの 2 つを実行します。生成されたファイルは直接編集しないでください。
 
-リリース署名：プロジェクトのルートに `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）を置くか、環境変数 `HOMETINT_STORE_FILE`、`HOMETINT_STORE_PASSWORD`、`HOMETINT_KEY_ALIAS`、`HOMETINT_KEY_PASSWORD` を設定します。どちらもない場合はデバッグ鍵で署名されます。
+リリース署名：プロジェクトのルートに `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）を置くか、環境変数 `HOMETINT_STORE_FILE`、`HOMETINT_STORE_PASSWORD`、`HOMETINT_KEY_ALIAS`、`HOMETINT_KEY_PASSWORD` を設定します。どちらもない場合、APK は署名されず（`HomeTint-v<バージョン>-unsigned.apk`）、インストールできません。ビルドを試すときは、デバッグ鍵で署名される `./gradlew :app:assembleNorootDebug` か `:app:assembleLsposedDebug` を使ってください。
 
 ### 仕組み
 

@@ -206,10 +206,12 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
         if (c.darks > 0) out.println("  " + t("${n(c.darks, "colour icon")} with a dark version", "${c.darks} 个彩色图标有深色版本"))
         if (c.calendars > 0 || c.fallbackPictures > 0 || c.entryPoints > 0 || c.layered > 0 || c.clocks > 0 || c.dateBackgrounds > 0 || c.dynamicApps > 0 || c.categories > 0 || c.special > 0) {
             val parts = ArrayList<String>()
-            if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历")
-            if (c.dateBackgrounds > 0) parts += t(n(c.dateBackgrounds, "calendar background"), "${c.dateBackgrounds} 个日历底图")
+            // (How many of them have a dark version, §2.12.)
+            fun dark(n: Int) = if (n > 0) t(" ($n with a dark version)", "（$n 个有深色版本）") else ""
+            if (c.calendars > 0) parts += t(n(c.calendars, "calendar"), "${c.calendars} 个日历") + dark(c.darkCalendars)
+            if (c.dateBackgrounds > 0) parts += t(n(c.dateBackgrounds, "calendar background"), "${c.dateBackgrounds} 个日历底图") + dark(c.darkDateBackgrounds)
             if (c.dynamicApps > 0) parts += t(n(c.dynamicApps, "app") + " with dynamic pictures", "${c.dynamicApps} 个应用的动态图")
-            if (c.clocks > 0) parts += t(n(c.clocks, "clock"), "${c.clocks} 个时钟")
+            if (c.clocks > 0) parts += t(n(c.clocks, "clock"), "${c.clocks} 个时钟") + dark(c.darkClocks)
             if (c.layered > 0) parts += t(n(c.layered, "adaptive icon"), "${c.layered} 个分层图标")
             if (c.categories > 0) parts += t(n(c.categories, "category", "categories"), "${c.categories} 个分类")
             if (c.special > 0) parts += t(n(c.special, "launcher keyword"), "${c.special} 个启动器关键字")
@@ -271,6 +273,7 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             "cover" to c.cover, "dedupableApps" to c.dedupable, "oversizedImages" to c.oversized,
             "calendars" to c.calendars, "fallbackPictures" to c.fallbackPictures, "entryPoints" to c.entryPoints,
             "layeredIcons" to c.layered, "darkIcons" to c.darks, "clocks" to c.clocks, "calendarBackgrounds" to c.dateBackgrounds, "dynamicApps" to c.dynamicApps,
+            "darkClocks" to c.darkClocks, "darkCalendars" to c.darkCalendars, "darkCalendarBackgrounds" to c.darkDateBackgrounds,
             "categories" to c.categories, "launcherKeywords" to c.special,
         )
         m["findings"] = c.findings.map { linkedMapOf("level" to it.level.name.lowercase(), "code" to it.code, "path" to it.path, "message" to it.message) }
@@ -730,7 +733,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |
             |Writes one HTML file that any browser opens without a network: every app's Monet icon on the
             |light and dark themed-icon plates (AOSP Launcher3 colours, from a choice of sample wallpaper
-            |colours), its colour icon, the check's errors and warnings, and the library's information.
+            |colours), its colour icon, clock and calendar with their dark versions, the check's errors and
+            |warnings, and the library's information.
             |
             |  -o, --out <file>     Where to write it (default: <name>-preview.html beside the library)
             |  --force              Replace the file if it exists
@@ -741,7 +745,8 @@ class Cli(private val out: PrintStream, private val err: PrintStream, private va
             |用法：$TOOL preview <文件夹|zip> [-o 页面.html] [--force]
             |
             |生成一个无需联网、可用任何浏览器打开的 HTML 文件：每个应用的莫奈图标分别放在浅色和深色主题图标底板上
-            |（AOSP Launcher3 配色，可切换几种示例壁纸颜色），以及彩色图标、检查发现的错误和警告、图标库信息。
+            |（AOSP Launcher3 配色，可切换几种示例壁纸颜色），以及彩色图标、时钟、日历和它们的深色版本、检查发现的错误
+            |和警告、图标库信息。
             |
             |  -o, --out <文件>     输出位置（默认：图标库旁的 <名称>-preview.html）
             |  --force              文件已存在时覆盖

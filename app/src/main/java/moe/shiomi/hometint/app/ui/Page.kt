@@ -132,13 +132,13 @@ private val BACK_CONTAINER_INSET = 8.dp
  * Placement).
  */
 @Composable
-fun TooltipIconButton(icon: Int, label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, onClick: () -> Unit) {
+fun TooltipIconButton(icon: Int, label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, enabled: Boolean = true, onClick: () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+        IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), enabled = enabled) {
             Icon(painterResource(icon), contentDescription = label)
         }
     }
@@ -174,12 +174,16 @@ fun Page(
     val barColors = TopAppBarDefaults.topAppBarColors(containerColor = page, scrolledContainerColor = page)
     val barInsets = TopAppBarDefaults.windowInsets
     snackbar?.let { UndoShortcutEffect(it) }
-    ReselectEffect { listState.animateScrollToItem(0) }
+    suspend fun toTop() {
+        scroll.state.contentOffset = 0f
+        backToTop(listState, scroll.state.heightOffset) { scroll.state.heightOffset = it }
+    }
+    ReselectEffect(::toTop)
     // (A new failure is seen: the list goes to its top, where the card is.)
     val failed = failures?.let { p -> Failures.shown.firstOrNull { it.page == p } }
     var seen by remember { mutableStateOf(failed) }
     LaunchedEffect(failed) {
-        if (failed != null && failed !== seen) listState.animateScrollToItem(0)
+        if (failed != null && failed !== seen) toTop()
         seen = failed
     }
     Scaffold(
@@ -201,7 +205,8 @@ fun Page(
                     titleShift > 0.dp -> Modifier.padding(start = titleShift)
                     else -> Modifier.offset(x = titleShift)
                 }
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = edge,
+                // (m3 App bars: a flexible bar's headline wraps to a second line rather than being cut.)
+                Text(title, maxLines = if (expanded) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = edge,
                     onTextLayout = TextCuts.watch(title, if (expanded) "title expanded" else "title collapsed"))
             }
             val nav = @Composable { if (onBack != null && back) BackButton(onBack) }

@@ -47,12 +47,37 @@ object UiTasks {
 
     /**
      * The message waiting for each page (by key, ui/Held.kt's heldKey): kept until it was answered or timed out, or the
-     * page was closed for good; a newer one replaces it.
+     * page was closed for good; a newer one replaces it, but for one without an action when this one has one ([say]).
      */
     val messages = mutableStateMapOf<String, Message>()
 
+    /** What each page says once its message with an action is over. */
+    private val next = HashMap<String, Message>()
+
+    /**
+     * Has the page [key] say [m]: at once, or, when it only tells something and the message there offers an action
+     * (an Undo), after that one: work that ends meanwhile must not take the offer away. On the main thread.
+     */
     fun say(key: String, m: Message) {
-        messages[key] = m
+        if (m.action == null && messages[key]?.action != null) {
+            next[key] = m
+        } else {
+            next.remove(key)
+            messages[key] = m
+        }
+    }
+
+    /** Message [m] of the page [key] is over: the one waiting for it follows. */
+    fun said(key: String, m: Message) {
+        if (messages[key] !== m) return
+        val n = next.remove(key)
+        if (n != null) messages[key] = n else messages.remove(key)
+    }
+
+    /** The page [key] was closed for good: nothing is left to say there. */
+    fun forget(key: String) {
+        next.remove(key)
+        messages.remove(key)
     }
 
     /** How far a job is: its [step] (what it is doing) and [fraction] done (negative: not measured). */

@@ -4,7 +4,7 @@
     <string name="apps">Значки приложений</string>
     <string name="libraries">Библиотеки значков</string>
     <string name="settings">Настройки</string>
-    <string name="about">О модуле</string>
+    <string name="about">О приложении</string>
     <string name="status_inactive">Модуль HomeTint не загружен</string>
     <string name="status_inactive_body">Включите модуль в LSPosed, Vector или другом фреймворке Xposed и выберите «System Launcher» в области действия.</string>
     <string name="status_guard">Приостановлен автоматически</string>
@@ -94,7 +94,7 @@
     <string name="labelled_choice">%1$s: %2$s</string>
     <string name="system_theme_dark">В системе тёмная тема</string>
     <string name="system_theme_light">В системе светлая тема</string>
-    <string name="system_uses">Тема системы: %s</string>
+    <string name="system_uses">В системе: %s</string>
     <string name="more_choices">Другие варианты</string>
     <string name="color_system">Системная</string>
     <string name="scheme_style">Стиль палитры</string>
@@ -165,7 +165,7 @@
     <string name="community_unfavorite">Удалить из закладок</string>
     <string name="community_tip">Поддержать автора</string>
     <string name="community_sort_new">Новые</string>
-    <string name="community_sort_likes">Популярные</string>
+    <string name="community_sort_likes">Больше всего «Нравится»</string>
     <string name="community_sort_name">По названию</string>
     <string name="community_kept">Закладки</string>
     <string name="community_export">Экспортировать мои данные</string>
@@ -288,7 +288,7 @@
     <string name="pack_installing">Установка…</string>
     <string name="pack_conflict">Установлен набор значков с таким же названием, но другой подписью. Сначала удалите его.</string>
     <string name="pack_failed">Не удалось установить (%1$s)</string>
-    <string name="pack_auto_blocker">Автоблокировщик Samsung не дал установить пакет. Отключите его в «Настройки › Безопасность и конфиденциальность › Автоблокировщик» и повторите попытку.</string>
+    <string name="pack_auto_blocker">«Автоблокировка» Samsung не дала установить пакет. Отключите её в разделе «Настройки › Безопасность и конфиденциальность › Автоблокировка» и повторите попытку.</string>
     <string name="pack_uninstall_chosen">«%1$s» — текущий стиль значков. Сначала сменить его?</string>
     <string name="pack_change_style">Сменить стиль</string>
     <string name="pack_uninstall_anyway">Всё равно удалить</string>
@@ -407,7 +407,7 @@
     <string name="open_source">Лицензии открытого ПО</string>
     <string name="loading">Загрузка</string>
     <string name="community">Библиотеки сообщества</string>
-    <string name="community_setting_summary">Подключается к серверам сообщества, чтобы просматривать, загружать и проверять обновления библиотек</string>
+    <string name="community_setting_summary">Подключается к серверам сообщества, чтобы просматривать и загружать библиотеки и проверять обновления</string>
     <string name="community_unavailable">Не удалось подключиться к библиотекам сообщества</string>
     <string name="community_offline">Нет подключения. Показан список с прошлого посещения.</string>
     <string name="community_newer">Список в более новом формате. Обновите HomeTint, чтобы увидеть его полностью.</string>
@@ -434,7 +434,7 @@
     <string name="community_signed_in_as">Вы вошли как @%s</string>
     <string name="community_sign_in_failed">Не удалось войти. Повторите попытку.</string>
     <string name="community_mine">Загруженные мной</string>
-    <string name="community_hidden">Скрыто из-за жалоб, ждёт модератора</string>
+    <string name="community_hidden">Скрыто из-за жалоб, ждёт администратора</string>
     <string name="community_report">Пожаловаться</string>
     <string name="community_report_reason">Причина жалобы</string>
     <string name="community_reported">Жалоба отправлена</string>
@@ -477,7 +477,7 @@
     <string name="import_too_large">Эта библиотека слишком большая для импорта</string>
     <string name="import_left_out">Пропущено значков: %1$s. В библиотеке может быть не больше %2$s.</string>
     <string name="backup_too_large">Эта резервная копия слишком большая для восстановления</string>
-    <string name="packs_records_unreadable">Не удаётся прочитать список созданных здесь наборов значков. До тех пор создать, обновить или удалить набор не получится.</string>
+    <string name="packs_records_unreadable">Не удаётся прочитать список созданных здесь наборов значков. Пока это так, создать, обновить или удалить набор не получится.</string>
     <string name="settings_unreadable_title">Не удалось прочитать настройки</string>
     <string name="settings_unreadable_body">Изменения не сохраняются и ничего не очищается, пока вы не восстановите резервную копию или не сбросите настройки.</string>
     <string name="settings_previous_title">Настройки были повреждены</string>
@@ -492,7 +492,7 @@
     <string name="edition_noroot">Версия без root</string>
     <string name="export_log_summary_noroot">Сведения об устройстве и настройки</string>
     <string name="status_inactive_noroot">Нет фреймворка Xposed? Перейдите на версию без root: значки попадут на главный экран в виде набора значков.</string>
-    <string name="move_to_noroot">Перенести настройки</string>
+    <string name="move_to_noroot">Перенести настройки в версию без root</string>
     <string name="get_noroot">Скачать версию без root</string>
     <string name="dont_show_again">Больше не показывать</string>
     <string name="hint_hidden">Подсказка скрыта</string>
@@ -599,7 +599,7 @@
     <string name="cover_removed">Обложка удалена</string>
     <string name="mine_update">Изменить и обновить</string>
     <string name="mine_make_private">Сделать личной</string>
-    <string name="mine_make_public">Сделать общей</string>
+    <string name="mine_make_public">Открыть для всех</string>
     <string name="mine_made_private">«%1$s» теперь видна только вам; будет удалена %2$s</string>
     <string name="mine_made_public">«%s» теперь видна всем</string>
     <string name="mine_private_until">Личная до %s</string>
@@ -653,7 +653,7 @@
     <string name="err_version_not_higher">Номер новой версии должен быть больше, чем в сообществе.</string>
     <string name="err_private_used_up">Эта библиотека уже была личной максимально допустимое время и больше не может стать личной.</string>
     <string name="mod_policy_violation">После проверки мы установили, что это нарушает наши правила использования.</string>
-    <string name="community_consent_terms">Нажимая «Принять и войти», вы подтверждаете, что прочитали и принимаете %1$s и %2$s.</string>
+    <string name="community_consent_terms">Нажимая «Принять и войти», вы подтверждаете, что прочитали и принимаете следующие документы: %1$s и %2$s.</string>
     <string name="community_policies_updated">Правила обновлены</string>
     <string name="community_policies_updated_body">%1$s и %2$s этого сервера обновлены. Чтобы продолжить пользоваться функциями сообщества, прочитайте и примите их.</string>
     <string name="community_policies_agree">Принять</string>

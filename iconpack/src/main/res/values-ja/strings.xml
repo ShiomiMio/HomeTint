@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">壁紙の色とダークモードに合わせて変わります。ランチャーによっては再起動後に反映されます。</string>
     <string name="hometint_guide_made_title">更新</string>
     <string name="hometint_guide_made">この端末の HomeTint のアイコン設定から作成されています。アイコンが変わったら HomeTint で更新できます。</string>
+    <string name="hometint_guide_apply_samsung">One UI ホームでは Good Lock の Theme Park を使ってアイコンパックを表示します。</string>
+    <string name="hometint_guide_monet_samsung">Theme Park でアイコンテーマを作成した時点の色のままです。壁紙を変えたら作り直してください。</string>
+    <string name="hometint_guide_made_samsung">Theme Park でこのパックからアイコンテーマを作り直すと、ホーム画面に更新が反映されます。</string>
     <string name="hometint_icons">アイコン</string>
     <string name="hometint_use_in">ランチャーで使う</string>
     <string name="hometint_current_launcher">現在のランチャー</string>

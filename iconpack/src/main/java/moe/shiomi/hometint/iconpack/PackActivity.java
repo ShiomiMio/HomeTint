@@ -64,7 +64,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -89,10 +88,10 @@ public final class PackActivity extends AppCompatActivity {
     /**
      * Launchers that read no icon packs, not offered (as HomeTint's Launchers.packScreen): Pixel's and AOSP's
      * (core/Keys.NO_ICON_PACKS), Huawei's and Honor's (they take themes: format/HwtTheme.LAUNCHERS), Xiaomi's (it reads
-     * Xiaomi themes only).
+     * Xiaomi themes only), Fossify's.
      */
     private static final List<String> NO_ICON_PACKS = List.of("com.google.android.apps.nexuslauncher", "com.android.launcher3",
-            "com.huawei.android.launcher", "com.hihonor.android.launcher", "com.miui.home");
+            "com.huawei.android.launcher", "com.hihonor.android.launcher", "com.miui.home", "org.fossify.home");
     /** vivo's launcher: it lists icon packs since its December 2026 update (version code), in Icon style (an action). */
     private static final String VIVO_LAUNCHER = "com.bbk.launcher2";
     private static final long VIVO_LISTS_PACKS = 170000454L;
@@ -221,6 +220,19 @@ public final class PackActivity extends AppCompatActivity {
             show(list, all);
         }
         if (!packCells.isEmpty()) setUpSearch();
+
+        // On its side, the camera or the navigation buttons are beside the page: the app bar and what is below it (both
+        // panes) keep clear of them. (The search bar's own page does by itself, its results: see setUpSearch.)
+        View bar = findViewById(R.id.app_bar);
+        View content = side == null ? list : (View) list.getParent();
+        int left = content.getPaddingLeft();
+        int right = content.getPaddingRight();
+        ViewCompat.setOnApplyWindowInsetsListener((View) bar.getParent(), (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            bar.setPadding(bars.left, bar.getPaddingTop(), bars.right, bar.getPaddingBottom());
+            content.setPadding(left + bars.left, content.getPaddingTop(), right + bars.right, content.getPaddingBottom());
+            return insets;
+        });
     }
 
     SearchView search;
@@ -259,10 +271,14 @@ public final class PackActivity extends AppCompatActivity {
         // (Results change with each letter typed: no item animations.)
         list.setItemAnimator(null);
         int bottom = list.getPaddingBottom();
+        // (The same on both sides.)
+        int side = list.getPaddingLeft();
+        int text = noResults.getPaddingLeft();
         ViewCompat.setOnApplyWindowInsetsListener(list, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                     | WindowInsetsCompat.Type.ime());
-            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), bottom + bars.bottom);
+            v.setPadding(side + bars.left, v.getPaddingTop(), side + bars.right, bottom + bars.bottom);
+            noResults.setPadding(text + bars.left, noResults.getPaddingTop(), text + bars.right, noResults.getPaddingBottom());
             return insets;
         });
         resultsAdapter = new Adapter(results);
@@ -306,7 +322,7 @@ public final class PackActivity extends AppCompatActivity {
      * otherwise "go" would find every com.google app): the pack's, then the others.
      */
     void filter(String query) {
-        String q = query.trim().toLowerCase(Locale.getDefault());
+        String q = query.trim();
         int before = results.size();
         results.clear();
         resultsAdapter.notifyItemRangeRemoved(0, before);
@@ -322,10 +338,18 @@ public final class PackActivity extends AppCompatActivity {
         noResults.setVisibility(!q.isEmpty() && results.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    /**
+     * Whether [text] holds [q] in either case, letter by letter: in lower case by the phone's language, "Instagram" is
+     * "ınstagram" in Turkish, which "instagram" doesn't find.
+     */
+    static boolean holds(String text, String q) {
+        for (int i = 0; i + q.length() <= text.length(); i++) if (text.regionMatches(true, i, q, 0, q.length())) return true;
+        return false;
+    }
+
     private boolean matches(Item cell, String q) {
-        return label(cell).toString().toLowerCase(Locale.getDefault()).contains(q)
-                || (cell.name != null && cell.name.toLowerCase(Locale.getDefault()).contains(q))
-                || (q.indexOf('.') >= 0 && cell.component.getPackageName().toLowerCase(Locale.ROOT).contains(q));
+        return holds(label(cell).toString(), q) || (cell.name != null && holds(cell.name, q))
+                || (q.indexOf('.') >= 0 && holds(cell.component.getPackageName(), q));
     }
 
     private Item result(Item cell) {
@@ -530,9 +554,12 @@ public final class PackActivity extends AppCompatActivity {
             // How to use it, and what the pack is (written by the template, in each language HomeTint has): one list
             // item each, with no more than m3's three lines of supporting text.
             List<Item> g = new ArrayList<>();
-            g.add(row(getString(R.string.hometint_guide_apply_title), getString(R.string.hometint_guide_apply)));
-            if (monet) g.add(row(getString(R.string.hometint_guide_monet_title), getString(R.string.hometint_guide_monet)));
-            g.add(row(getString(R.string.hometint_guide_made_title), getString(R.string.hometint_guide_made)));
+            // (One UI Home shows a pack through Theme Park, which makes pictures of its icons once.)
+            boolean park = SAMSUNG_LAUNCHER.equals(currentLauncher(getPackageManager()));
+            g.add(row(getString(R.string.hometint_guide_apply_title), getString(park ? R.string.hometint_guide_apply_samsung : R.string.hometint_guide_apply)));
+            if (monet) g.add(row(getString(R.string.hometint_guide_monet_title), getString(park ? R.string.hometint_guide_monet_samsung : R.string.hometint_guide_monet)));
+            g.add(row(getString(R.string.hometint_guide_made_title), park ? getString(R.string.hometint_guide_made) + "\n" + getString(R.string.hometint_guide_made_samsung)
+                    : getString(R.string.hometint_guide_made)));
             group(info, getString(R.string.hometint_guide_header), g);
         }
 
@@ -604,8 +631,7 @@ public final class PackActivity extends AppCompatActivity {
     private List<Item> launchers() {
         PackageManager pm = getPackageManager();
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        ResolveInfo current = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
-        String currentPackage = current != null ? current.activityInfo.packageName : null;
+        String currentPackage = currentLauncher(pm);
         List<Item> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (ResolveInfo r : pm.queryIntentActivities(home, 0)) {
@@ -637,21 +663,53 @@ public final class PackActivity extends AppCompatActivity {
                 if (park == null) continue;
                 open = park.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             } else {
-                Intent settings = new Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(p);
-                ResolveInfo s = pm.resolveActivity(settings, 0);
-                if (s == null) continue;
-                open = new Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClassName(p, s.activityInfo.name)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                // (Asked for all of them: with several, as Microsoft Launcher has, "the" one is the system's own chooser.)
+                List<ResolveInfo> screens = pm.queryIntentActivities(new Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(p), 0);
+                if (screens.isEmpty()) continue;
+                ResolveInfo s = screens.get(0);
+                for (ResolveInfo i : screens) if (i.activityInfo.exported) { s = i; break; }
+                Intent apply = applying(p);
+                ResolveInfo a = apply == null ? null : pm.resolveActivity(apply, 0);
+                // (Screens only the launcher itself may open are found all the same: Niagara's and Action Launcher's
+                // settings. Then the launcher, whose menu has them.)
+                if (a != null && a.activityInfo.exported) open = apply.setClassName(p, a.activityInfo.name);
+                else if (s.activityInfo.exported) open = new Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClassName(p, s.activityInfo.name);
+                else open = pm.getLaunchIntentForPackage(p);
+                if (open == null) continue;
+                open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             }
             Item item = row(chooser == r.activityInfo.applicationInfo ? r.loadLabel(pm) : chooser.loadLabel(pm),
-                    p.equals(currentPackage) ? getString(R.string.hometint_current_launcher) : null);
+                    // (Another app's name above: whose home screen it is for.)
+                    chooser != r.activityInfo.applicationInfo ? r.loadLabel(pm).toString()
+                            : p.equals(currentPackage) ? getString(R.string.hometint_current_launcher) : null);
             item.image = chooser.loadIcon(pm);
             item.appImage = true;
-            item.click = v -> start(open);
+            Intent there = open;
+            item.click = v -> start(there);
             if (p.equals(currentPackage)) out.add(0, item);
             else out.add(item);
         }
         return out;
+    }
+
+    /** The home app's package; null when the system asks which one. */
+    @Nullable
+    private static String currentLauncher(PackageManager pm) {
+        ResolveInfo current = pm.resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        return current != null ? current.activityInfo.packageName : null;
+    }
+
+    /** Asks launcher [p] to apply this pack, when it can be asked (HomeTint's Launchers.applying); null when not. */
+    @Nullable
+    private Intent applying(String p) {
+        if (p.equals("bitpit.launcher")) return new Intent("bitpit.launcher.APPLY_ICONS").setPackage(p).putExtra("packageName", getPackageName());
+        if (p.startsWith("app.lawnchair")) return new Intent("app.lawnchair.APPLY_ICONS").setPackage(p).putExtra("packageName", getPackageName());
+        if (p.equals("com.teslacoilsw.launcher")) return new Intent("com.teslacoilsw.launcher.APPLY_ICON_THEME").setPackage(p)
+                .putExtra("com.teslacoilsw.launcher.extra.ICON_THEME_TYPE", "GO")
+                .putExtra("com.teslacoilsw.launcher.extra.ICON_THEME_PACKAGE", getPackageName());
+        if (p.equals("com.ss.squarehome2")) return new Intent("com.ss.squarehome2.ACTION_APPLY_ICONPACK").setPackage(p)
+                .putExtra("com.ss.squarehome2.EXTRA_ICONPACK", getPackageName());
+        return null;
     }
 
     /** Whether vivo's launcher lists icon packs: the framework draws them, and the launcher is new enough to list them. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package moe.shiomi.hometint.app.ui
 
@@ -18,8 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +110,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
             value = r.getOrNull() ?: value
         }
     }
+    val privateDays = me?.privateDays ?: Community.PRIVATE_DAYS
     // The upload this library becomes again: the one it was uploaded as, or the user's own one it was installed from.
     // (One no longer there is uploaded anew.)
     val remembered = remember(reload, source, lib.id) { source?.let { Community.uploaded(ctx, lib.id, it) } }
@@ -252,7 +252,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                 "visibility" -> Triple(
                     R.string.upload_visibility,
                     if (unknown) (if (unknownWhy == null) stringResource(R.string.loading) else communityError(resources, unknownWhy))
-                    else if (private) lines(stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, me?.privateDays ?: 30, me?.privateDays ?: 30))
+                    else if (private) lines(stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, privateDays, privateDays))
                     else stringResource(R.string.upload_public),
                     unknownWhy != null,
                 )
@@ -292,7 +292,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                     supportingContent = { Text(stringResource(if (lib.cover != null) R.string.cover_picked else R.string.cover_auto)) },
                     trailingContent = {
                         val cover = lib.cover
-                        if (cover != null) IconButton(shapes = IconButtonDefaults.shapes(), enabled = !busy, onClick = {
+                        if (cover != null) TooltipIconButton(R.drawable.ic_delete, removeText, enabled = !busy) {
                             // (The picture is kept a while for Undo: nothing refers to it any more.)
                             Store.keepFilesForUndo()
                             update { it.copy(cover = null) }
@@ -301,7 +301,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                                 Store.keepFilesForUndo()
                                 Store.update { c -> c.copy(libraries = c.libraries.map { l -> if (l.id == id && l.cover == null) l.copy(cover = cover) else l }) }
                             }))
-                        }) { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeText) }
+                        }
                     },
                 ) { Text(stringResource(R.string.cover)) }
                 return@group
@@ -332,7 +332,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         item(contentType = "upload") {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.Space300), verticalArrangement = Arrangement.spacedBy(Spacing.Space200)) {
                 // (What a public library goes through; one for the user alone is not shown to anyone.)
-                if (!private) Text(stringResource(R.string.upload_rules), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!private) Text(stringResource(R.string.upload_rules), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.Space200))
                 val st = stage
                 if (st != null) {
                     // Each step as far as it can be measured: the zip (its pictures), sending (bytes that have left
@@ -354,7 +355,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                     shapes = ButtonDefaults.shapes(),
                     enabled = !busy && !unknown && source != null && login != null && lib.license.isNotEmpty(),
                     onClick = { upload() },
-                    modifier = Modifier.fillMaxWidth(),
+                    // (Full width on phones only: m3 Buttons keep from long, flat ones in larger windows.)
+                    modifier = if (windowWidthDp() < MEDIUM_WIDTH) Modifier.fillMaxWidth() else Modifier.align(Alignment.End),
                 ) {
                     Icon(painterResource(R.drawable.ic_backup), contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
@@ -420,9 +422,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
             dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { dialog = null }) { Text(stringResource(R.string.close)) } },
         )
         "visibility" -> {
-            val days = me?.privateDays ?: 7
             val publicSummary = stringResource(R.string.upload_public_summary)
-            val privateSummary = pluralStringResource(R.plurals.upload_private_summary, days, days)
+            val privateSummary = pluralStringResource(R.plurals.upload_private_summary, privateDays, privateDays)
             ChoiceDialog(
                 title = stringResource(R.string.upload_visibility),
                 options = listOf(false to stringResource(R.string.upload_public), true to stringResource(R.string.upload_private)),

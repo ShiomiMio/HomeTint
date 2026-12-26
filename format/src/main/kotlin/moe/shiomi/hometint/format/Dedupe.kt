@@ -71,7 +71,11 @@ object Dedupe {
                 LibraryZip.Kind.DAY, LibraryZip.Kind.MONO_DAY -> LibraryZip.dayOf(item.path, item.kind == LibraryZip.Kind.MONO_DAY)?.second?.toString()
                 LibraryZip.Kind.CLOCK, LibraryZip.Kind.MONO_CLOCK -> LibraryZip.clockOf(item.path)?.number?.toString()
                 LibraryZip.Kind.LAYER -> LibraryZip.layerOf(item.path)?.foreground?.toString()
-                LibraryZip.Kind.DARK -> "dark"
+                // (Which picture it is the dark one of: the icon, a day, a clock's layer or the calendar's background.)
+                LibraryZip.Kind.DARK -> LibraryZip.darkOf(item.path)?.first()?.let { p ->
+                    LibraryZip.dayOf(p)?.second?.let { "day$it" } ?: LibraryZip.clockOf(p)?.number?.let { "clock$it" }
+                        ?: LibraryZip.dateBackgroundOf(p)?.let { "background" } ?: "icon"
+                }
                 LibraryZip.Kind.DYNAMIC -> LibraryZip.dynamicOf(item.path)?.name
                 else -> ""
             }

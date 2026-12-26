@@ -13,8 +13,11 @@ An icon pack made with HomeTint, as an Android project: build it as an app bundl
 ## Signing
 
 Signed with the key HomeTint signs the pack with, a build updates the pack people installed from HomeTint's APK.
-HomeTint › Icon packs › Signing key › Export saves that key as a .p12 file (key alias `hometint`, its key password is
+HomeTint › Make › Signing key › Export saves that key as a .p12 file (key alias `hometint`, its key password is
 the file's password).
+
+A pack made before there was a signing key is signed with the phone's own key, which never leaves it: only HomeTint on
+that phone can update such a pack.
 
 To sign from the command line, put the .p12 and a `signing.properties` next to `settings.gradle.kts`:
 

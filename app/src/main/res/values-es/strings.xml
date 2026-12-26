@@ -75,7 +75,7 @@
     <string name="image_unusable">No se puede usar esta imagen</string>
     <string name="crop">Recortar imagen</string>
     <string name="crop_fit">Imagen</string>
-    <string name="crop_cutout">Recortar</string>
+    <string name="crop_cutout">Sin fondo</string>
     <string name="crop_fill">Llenar</string>
     <string name="crop_centre">Centrar</string>
     <string name="done">Listo</string>
@@ -94,7 +94,7 @@
     <string name="labelled_choice">%1$s: %2$s</string>
     <string name="system_theme_dark">El sistema usa el tema oscuro</string>
     <string name="system_theme_light">El sistema usa el tema claro</string>
-    <string name="system_uses">Tema del sistema: %s</string>
+    <string name="system_uses">El sistema usa %s</string>
     <string name="more_choices">Más opciones</string>
     <string name="color_system">Sistema</string>
     <string name="scheme_style">Estilo de paleta</string>
@@ -407,7 +407,7 @@
     <string name="open_source">Licencias de código abierto</string>
     <string name="loading">Cargando</string>
     <string name="community">Bibliotecas de la comunidad</string>
-    <string name="community_setting_summary">Se conecta a servidores de la comunidad para explorar, subir y buscar actualizaciones de bibliotecas</string>
+    <string name="community_setting_summary">Se conecta a servidores de la comunidad para explorar y subir bibliotecas y buscar actualizaciones</string>
     <string name="community_unavailable">No se pudo conectar con las bibliotecas de la comunidad</string>
     <string name="community_offline">Sin conexión. Se muestra la lista de tu última visita.</string>
     <string name="community_newer">La lista usa un formato más reciente. Actualiza HomeTint para verla completa.</string>
@@ -477,7 +477,7 @@
     <string name="import_too_large">Esta biblioteca es demasiado grande para importarla</string>
     <string name="import_left_out">Iconos omitidos: %1$s. Una biblioteca admite como máximo %2$s.</string>
     <string name="backup_too_large">Esta copia de seguridad es demasiado grande para restaurarla</string>
-    <string name="packs_records_unreadable">No se puede leer la lista de paquetes de iconos creados aquí. Hasta entonces, crear, actualizar o quitar un paquete fallará.</string>
+    <string name="packs_records_unreadable">No se puede leer la lista de paquetes de iconos creados aquí. Crear, actualizar o quitar un paquete fallará hasta que se pueda leer.</string>
     <string name="settings_unreadable_title">No se pudieron leer los ajustes</string>
     <string name="settings_unreadable_body">Los cambios no se guardan y no se limpia nada hasta que restaures una copia de seguridad o restablezcas los ajustes.</string>
     <string name="settings_previous_title">Los ajustes estaban dañados</string>
@@ -492,7 +492,7 @@
     <string name="edition_noroot">Edición sin root</string>
     <string name="export_log_summary_noroot">Información del dispositivo y ajustes</string>
     <string name="status_inactive_noroot">¿No tienes un framework de Xposed? Usa la edición sin root: tus iconos llegan a la pantalla de inicio como paquete de iconos.</string>
-    <string name="move_to_noroot">Transferir los ajustes</string>
+    <string name="move_to_noroot">Mover los ajustes a la edición sin root</string>
     <string name="get_noroot">Obtener la edición sin root</string>
     <string name="dont_show_again">No volver a mostrar</string>
     <string name="hint_hidden">Aviso ocultado</string>
@@ -508,7 +508,7 @@
     <string name="support_kind_code">Código de pago</string>
     <string name="pay_alipay">Alipay</string>
     <string name="pay_wechat">WeChat Pay</string>
-    <string name="support_kind_address">Dirección en una cadena</string>
+    <string name="support_kind_address">Dirección de blockchain</string>
     <string name="support_kind_page">Página de patrocinio</string>
     <string name="support_name">Nombre</string>
     <string name="support_name_hint">Por ejemplo PayPal, USDT (TRC20), Ko-fi</string>
@@ -568,8 +568,8 @@
     <string name="guide_make">Crea tu paquete de iconos</string>
     <string name="guide_make_summary">Los iconos de HomeTint como paquete de iconos, instalado en este dispositivo</string>
     <string name="guide_apply">Aplícalo en %1$s</string>
-    <string name="guide_apply_summary">Elige allí el paquete de iconos «%1$s»</string>
-    <string name="guide_repick">Vuelve a elegir «%1$s»</string>
+    <string name="guide_apply_summary">Elige allí el paquete de iconos “%1$s”</string>
+    <string name="guide_repick">Vuelve a elegir “%1$s”</string>
     <string name="guide_repick_summary">Elige allí otro estilo y luego de nuevo este paquete para que el launcher muestre la actualización.</string>
     <string name="guide_repick_summary_samsung">Vuelve a crear el tema de iconos en Theme Park con este paquete para que la pantalla de inicio muestre la actualización.</string>
     <string name="move_to_lsposed">Mover los ajustes a la edición LSPosed</string>
@@ -625,7 +625,7 @@
     <string name="admin_hidden">Se ocultó “%s”</string>
     <string name="community_sign_in_to_download">Inicia sesión en la comunidad para descargar bibliotecas</string>
     <string name="community_sign_in_short">Iniciar sesión</string>
-    <string name="mod_library_banned">Se retiró «%s»</string>
+    <string name="mod_library_banned">Se retiró “%s”</string>
     <string name="mod_account_banned">Tu cuenta de la comunidad ha sido suspendida</string>
     <string name="mod_note">Nota del administrador</string>
     <string name="mod_your_appeal">Tu apelación</string>
@@ -646,14 +646,14 @@
     <string name="community_consent_who">Responsable y contacto: %s</string>
     <string name="community_consent_where">Datos guardados en: %s</string>
     <string name="community_age_confirm">Tengo 14 años o más (o la edad mayor que exija mi país), o mi padre, madre o tutor lo ha aceptado</string>
-    <string name="mod_name_removed">Se eliminó tu nombre visible «%s»</string>
+    <string name="mod_name_removed">Se eliminó tu nombre visible “%s”</string>
     <string name="err_taken_down">Este contenido fue retirado y no se puede volver a subir</string>
     <string name="mod_view_reason">Ver el motivo</string>
     <string name="err_account_deleting">Tu cuenta se está eliminando; restáurala en HomeTint para subir.</string>
     <string name="err_version_not_higher">Una versión nueva necesita un número mayor que el de la comunidad.</string>
     <string name="err_private_used_up">Esta biblioteca ya estuvo privada todo el tiempo permitido en total y no puede volver a hacerse privada.</string>
     <string name="mod_policy_violation">Tras una revisión, hemos determinado que esto incumple nuestra política de uso.</string>
-    <string name="community_consent_terms">Al tocar «Aceptar e iniciar sesión», confirmas que has leído y aceptas la %1$s y la %2$s.</string>
+    <string name="community_consent_terms">Al tocar “Aceptar e iniciar sesión”, confirmas que has leído y aceptas la %1$s y la %2$s.</string>
     <string name="community_policies_updated">Políticas actualizadas</string>
     <string name="community_policies_updated_body">La %1$s y la %2$s de este servidor se han actualizado. Para seguir usando las funciones de la comunidad, léelas y acéptalas.</string>
     <string name="community_policies_agree">Aceptar</string>
@@ -665,7 +665,7 @@
     <string name="community_authors_search">Buscar autores</string>
     <string name="no_matching_authors">No hay autores que coincidan</string>
     <string name="community_sort_popular">Populares esta semana</string>
-    <string name="community_sort_downloads">Más descargados</string>
+    <string name="community_sort_downloads">Más descargadas</string>
     <string name="community_sort_followers">Más seguidos</string>
     <string name="community_sort_libraries">Más bibliotecas</string>
     <string name="community_following">Siguiendo</string>
@@ -849,14 +849,14 @@
     <string name="restart_phone_body">El teléfono se reinicia de inmediato. Se perderá lo que no hayas guardado en otras aplicaciones.</string>
     <string name="restart_phone_failed">No se pudo reiniciar el teléfono. Reinícialo manualmente.</string>
     <string name="guide_library">Añade una biblioteca de iconos</string>
-    <string name="guide_library_summary">Usa en las aplicaciones iconos Monet y de color diseñados en lugar de generados</string>
+    <string name="guide_library_summary">Usa en las aplicaciones iconos Monet y a color diseñados en lugar de generados</string>
     <string name="browse_community">Explorar la comunidad</string>
     <string name="rearm_failed">No se pudo volver a activar HomeTint</string>
     <string name="publish_failed">No se pudieron enviar los iconos al launcher</string>
     <string name="undo_failed">No se pudo deshacer</string>
     <string name="page_open_failed">No se pudo abrir esta página</string>
     <string name="background_failed">Error al actualizar automáticamente los paquetes de iconos</string>
-    <string name="batch_color">Cambiar iconos de color</string>
+    <string name="batch_color">Cambiar iconos a color</string>
     <string name="batch_scale">Cambiar tamaño</string>
     <string name="pack_for_others">Para compartir con otras personas</string>
     <string name="picture_failed">No se puede usar “%1$s”</string>

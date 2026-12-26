@@ -37,18 +37,23 @@ import moe.shiomi.hometint.core.Rules;
 final class LibraryLive {
     private LibraryLive() {}
 
-    /** A clock's layers (roles as LibraryZip.ClockRole ids, files) first to last, and the time ([hour] 0–11) they show. */
+    /**
+     * A clock's layers (roles as LibraryZip.ClockRole ids, files, and their files in dark mode: null for none) first to
+     * last, and the time ([hour] 0–11) they show.
+     */
     static final class Clock {
         final int hour;
         final int minute;
         final String[] roles;
         final String[] files;
+        final String[] dark;
 
-        Clock(int hour, int minute, String[] roles, String[] files) {
+        Clock(int hour, int minute, String[] roles, String[] files, String[] dark) {
             this.hour = hour;
             this.minute = minute;
             this.roles = roles;
             this.files = files;
+            this.dark = dark;
         }
     }
 
@@ -63,6 +68,10 @@ final class LibraryLive {
     private static volatile Map<String, Clock> monoClocks = Collections.emptyMap();
     private static volatile Map<String, String[]> colorDays = Collections.emptyMap();
     private static volatile Map<String, String[]> monoDays = Collections.emptyMap();
+    /** Colour calendars' days in dark mode, for those that have them. */
+    private static volatile Map<String, String[]> darkDays = Collections.emptyMap();
+    /** The packages with a colour clock or calendar that looks different in dark mode (LiveConfig.darkPackages). */
+    private static volatile Set<String> darkPackages = Collections.emptySet();
     /** What each package's icon state adds for its lines (a change draws its icon again). */
     private static volatile Map<String, String> parts = Collections.emptyMap();
     /** Packages with a calendar (their icon state has the day). */
@@ -76,6 +85,8 @@ final class LibraryLive {
         Map<String, Clock> mc = new HashMap<>();
         Map<String, String[]> cd = new HashMap<>();
         Map<String, String[]> md = new HashMap<>();
+        Map<String, String[]> clocksDark = new HashMap<>();
+        Map<String, String[]> daysDark = new HashMap<>();
         Map<String, List<String>> lines = new HashMap<>();
         Set<String> cal = new HashSet<>();
         Set<String> col = new HashSet<>();
@@ -95,6 +106,10 @@ final class LibraryLive {
                 String[] days = body.split(";");
                 read = days.length == 31 && allFiles(days, color);
                 if (read) (color ? cd : md).put(target, days);
+            } else if (kind == 'N' || kind == 'E') {
+                String[] files = body.split(";");
+                read = allFiles(files, true) && (kind == 'N' || files.length == 31);
+                if (read) (kind == 'N' ? clocksDark : daysDark).put(target, files);
             } else {
                 read = false;
             }
@@ -104,6 +119,13 @@ final class LibraryLive {
             if (kind == 'D' || kind == 'd') cal.add(pkg);
             if (color) col.add(pkg);
         }
+        // (Dark pictures of a clock or calendar that is here, a clock's as many as it has layers.)
+        clocksDark.forEach((t, files) -> cc.computeIfPresent(t, (k, c) ->
+                files.length == c.files.length ? new Clock(c.hour, c.minute, c.roles, c.files, files) : c));
+        daysDark.keySet().retainAll(cd.keySet());
+        Set<String> dark = new HashSet<>();
+        for (Map.Entry<String, Clock> e : cc.entrySet()) if (e.getValue().dark != null) dark.add(packageOf(e.getKey()));
+        for (String t : daysDark.keySet()) dark.add(packageOf(t));
         Map<String, String> ps = new HashMap<>();
         for (Map.Entry<String, List<String>> e : lines.entrySet()) {
             List<String> l = e.getValue();
@@ -114,6 +136,8 @@ final class LibraryLive {
         monoClocks = mc;
         colorDays = cd;
         monoDays = md;
+        darkDays = daysDark;
+        darkPackages = dark;
         parts = ps;
         calendarPackages = cal;
         colorPackages = col;
@@ -140,7 +164,7 @@ final class LibraryLive {
             int hour = Integer.parseInt(time[0].trim());
             int minute = Integer.parseInt(time[1].trim());
             if (hour < 0 || hour > 11 || minute < 0 || minute > 59) return null;
-            return new Clock(hour, minute, roles, files);
+            return new Clock(hour, minute, roles, files, null);
         } catch (NumberFormatException e) {
             return null;
         }
@@ -184,6 +208,11 @@ final class LibraryLive {
         return calendarPackages.contains(pkg) ? s + "d" + Resolver.day() : s;
     }
 
+    /** The packages with a colour clock or calendar that looks different in dark mode. */
+    static Set<String> darkPackages() {
+        return darkPackages;
+    }
+
     /** Whether a library calendar is in use (a new day draws it again). */
     static boolean anyCalendars() {
         return !calendarPackages.isEmpty();
@@ -199,6 +228,14 @@ final class LibraryLive {
     /** Today's colour file of the library calendar for [pkg] / [act]; null when it has none. */
     static String colorDay(String pkg, String act) {
         String[] days = find(colorDays, pkg, act);
+        return days == null ? null : days[Resolver.day() - 1];
+    }
+
+    /** Its colour file for today in dark mode; null when that calendar has none (it stays as it is). */
+    static String darkDay(String pkg, String act) {
+        // (Of the calendar colorDay takes: an entry point's own without dark days doesn't take the package's.)
+        String target = colorDays.containsKey(pkg + "/" + act) ? pkg + "/" + act : pkg;
+        String[] days = darkDays.get(target);
         return days == null ? null : days[Resolver.day() - 1];
     }
 
@@ -447,16 +484,24 @@ final class LibraryLive {
         return PackLayer.liveClock("library clock for " + pkg, 1, id -> clock, k);
     }
 
-    /** A library colour clock's face: its layers' pictures filling the icon's visible part; null when one can't be read. */
+    /**
+     * A library colour clock's face: its layers' pictures filling the icon's visible part, in dark mode those for it
+     * where the clock has them and they can be read; null when one can't be read.
+     */
     private static Face colorFace(Context ctx, Clock k, int px) {
+        Face dark = k.dark != null && LiveConfig.night ? colorFace(ctx, k, k.dark, px) : null;
+        return dark != null ? dark : colorFace(ctx, k, k.files, px);
+    }
+
+    private static Face colorFace(Context ctx, Clock k, String[] files, int px) {
         Face f = new Face();
         f.defaultHour = k.hour;
         f.defaultMinute = k.minute;
-        for (int i = 0; i < k.files.length; i++) {
+        for (int i = 0; i < files.length; i++) {
             String role = k.roles[i];
             // (Launcher3 turns no second hand.)
             if (SECOND.equals(role)) continue;
-            Bitmap b = LiveConfig.colorFile(k.files[i], px);
+            Bitmap b = LiveConfig.colorFile(files[i], px);
             if (b == null) return null;
             Drawable picture = new BitmapDrawable(ctx.getResources(), b);
             if (BACKGROUND.equals(role) && f.back == null) {

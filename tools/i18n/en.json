@@ -288,6 +288,7 @@
   "pack_guide_apply": "In the settings of a launcher with icon pack support, such as Lawnchair, Nova or Kvaesitso.",
   "pack_guide_monet_title": "Colors",
   "pack_guide_monet": "They follow the wallpaper and dark mode. Some launchers show new colors after a restart.",
+  "pack_guide_monet_samsung": "They stay as they were when the icon theme was made in Theme Park. After a new wallpaper, make it again.",
   "pack_guide_made_title": "Updates",
   "pack_guide_made": "Made from the icons set in HomeTint on this device. When they change, update it in HomeTint.",
   "pack_use_in": "Use in a launcher",

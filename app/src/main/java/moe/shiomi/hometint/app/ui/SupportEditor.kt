@@ -38,9 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
@@ -69,7 +66,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -148,7 +144,6 @@ internal fun LazyListScope.supportGroup(
     group(header, support.size + if (canAdd) 1 else 0, id = id) { i, shapes ->
         if (i < support.size) {
             val e = support[i]
-            val removeText = stringResource(R.string.remove)
             SegmentedListItem(
                 onClick = { onEdit(i) },
                 enabled = enabled,
@@ -160,11 +155,7 @@ internal fun LazyListScope.supportGroup(
                     // (A code kept as text: its text, as an address shows its address; plain text, not a link.)
                     Text(if (e.kind == PackSupport.Kind.CODE) supportKindName(e.kind) else e.value, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
-                trailingContent = {
-                    IconButton(shapes = IconButtonDefaults.shapes(), enabled = enabled, onClick = { onRemove(i) }) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = removeText)
-                    }
-                },
+                trailingContent = { TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.remove), enabled = enabled) { onRemove(i) } },
             ) { Text(e.label) }
         } else {
             NavItem(R.drawable.ic_add, stringResource(R.string.support_add), null, shapes, enabled = enabled, onClick = onAdd)

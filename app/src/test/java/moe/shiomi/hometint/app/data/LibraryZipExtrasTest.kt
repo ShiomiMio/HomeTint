@@ -64,6 +64,31 @@ class LibraryZipExtrasTest {
         assertTrue(LibraryZip.darks(LibraryZip.Scan("", LibraryInfo(2, "T"), listOf(item("com.b/.icon_dark.png")))).isEmpty())
     }
 
+    /** A clock's, a calendar's and a calendar background's pictures for dark mode (§2.12), written beside theirs and read back. */
+    @Test
+    fun darkClocksAndCalendarsGoBesideTheirs() {
+        val clock = PackExtras.Clock(listOf(PackExtras.ClockLayer(LibraryZip.ClockRole.BACKGROUND, color(1)), PackExtras.ClockLayer(LibraryZip.ClockRole.HOUR, color(2))),
+            emptyList(), 10, 10, 30)
+        val dayDarks = days.associateWith { color(it.takeLast(3).toInt(16) + 500) }
+        val x = PackExtras(calendars = mapOf("com.cal" to days), clocks = mapOf("com.k/com.k.Main" to clock), dateBackgrounds = mapOf("com.d" to color(3)),
+            darks = dayDarks + mapOf(color(1) to color(11), color(3) to color(13)))
+        val files = Libraries.extrasFiles(x) { id -> File("/colors/$id.png") }
+        val byPath = files.associate { (p, f) -> p to f.name.removeSuffix(".png") }
+        assertEquals(files.size, byPath.size)
+        assertEquals(2 * LibraryZip.DAYS + 3 + 2, files.size)
+        assertEquals(dayDarks.getValue(days[30]), byPath["com.cal/.icon_31_dark.png"])
+        assertEquals(color(11), byPath["com.k/.com.k.Main_clock_1_dark.png"])
+        assertEquals(color(13), byPath["com.d/.calendar_background_dark.png"])
+        val scan = LibraryZip.Scan("", LibraryInfo(2, "T"), byPath.keys.map(::item), packData = Libraries.packData(x, emptyMap(), byPath.keys))
+        val read = Libraries.packExtras(Libraries.ZipExtras(LibraryZip.calendars(scan), null, 1f, emptyMap(), clocks = LibraryZip.clocks(scan),
+            dateBackgrounds = LibraryZip.dateBackgrounds(scan), darks = LibraryZip.darks(scan))) { raw, _ -> byPath[raw] }
+        assertEquals(x, read)
+        // A calendar with one dark day missing is written without any.
+        val some = Libraries.extrasFiles(x.copy(darks = x.darks - days[6])) { id -> File("/colors/$id.png") }.map { it.first }
+        assertTrue(some.none { it.startsWith("com.cal/") && it.endsWith("_dark.png") })
+        assertTrue("com.k/.com.k.Main_clock_1_dark.png" in some)
+    }
+
     @Test
     fun whatCantBeReadIsLeftOut() {
         // A day icon that can't be used drops its calendar; a back plate that can't drops alone.

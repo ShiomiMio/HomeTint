@@ -42,8 +42,8 @@ object LibraryPacks {
     )
 
     /**
-     * Makes and installs the pack of library [libId] (nothing when it has one already): once the pack being made, if any,
-     * is done. The icon pack page shows how it goes and asks the system to install it the first time.
+     * Makes and installs the pack of library [libId] (nothing when it has one already), after the pack being made, if
+     * any. The icon pack page shows how it goes and asks the system to install it the first time.
      */
     fun install(ctx: Context, libId: String) {
         val app = ctx.applicationContext
@@ -51,23 +51,15 @@ object LibraryPacks {
             try {
                 if (of(app, libId) != null) return@Thread
                 val lib = Store.config.libraries.firstOrNull { it.id == libId } ?: return@Thread
-                val r = record(lib, IconPackExport.newPackage(), PackKeys.forNewPack(app))
-                // (One pack is made at a time: waits for one being made, up to a few minutes.)
-                val until = android.os.SystemClock.uptimeMillis() + 5 * 60_000L
-                while (true) {
-                    val started = java.util.concurrent.CountDownLatch(1)
-                    var ok = false
-                    main.post {
-                        if (IconPackExport.Task.running == null) {
-                            IconPackExport.Task.export(app, r)
-                            ok = true
-                        }
-                        started.countDown()
-                    }
-                    started.await()
-                    if (ok || android.os.SystemClock.uptimeMillis() > until) break
-                    Thread.sleep(1000)
+                val pkg = IconPackExport.newPackage()
+                val r = try {
+                    record(lib, pkg, PackKeys.forNewPack(app))
+                } catch (t: Throwable) {
+                    main.post { IconPackExport.Task.failed = IconPackExport.Task.Failure(pkg, t.said()) }
+                    throw t
                 }
+                // (While another pack is being made it waits, with its row there already.)
+                main.post { IconPackExport.Task.export(app, r) }
             } catch (t: Throwable) {
                 Log.w("HomeTint", "library pack not made", t)
             }

@@ -85,7 +85,7 @@
     <string name="section_global_scale">Kích thước</string>
     <string name="section_gen_mode">Cách tạo</string>
     <string name="reset_chain">Đặt lại</string>
-    <string name="theme">Chủ đề</string>
+    <string name="theme">Giao diện</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
     <string name="follow_system">Theo hệ thống</string>
@@ -174,7 +174,7 @@
     <string name="community_delete_account">Xóa tài khoản cộng đồng</string>
     <string name="community_deleting">Tài khoản sẽ bị xóa vào %1$s</string>
     <string name="community_consent_title">Trước khi đăng nhập</string>
-    <string name="community_consent_body">Khi bạn đăng nhập, máy chủ này xử lý tên người dùng và số người dùng GitHub của bạn, ảnh hồ sơ (ảnh trên GitHub hoặc ảnh bạn tải lên) cùng các thư viện bạn tải lên, thích, lưu và báo cáo, để cung cấp các tính năng cộng đồng. Tên người dùng, tên hiển thị, ảnh hồ sơ và các thư viện công khai của bạn được hiển thị công khai. Dữ liệu có thể được lưu trữ bên ngoài quốc gia hoặc khu vực của bạn. Bạn có thể xuất dữ liệu hoặc xóa tài khoản bất cứ lúc nào và thực hiện các quyền khác qua liên hệ bên dưới.</string>
+    <string name="community_consent_body">Khi bạn đăng nhập, máy chủ này xử lý tên người dùng và mã số người dùng GitHub của bạn, ảnh hồ sơ (ảnh trên GitHub hoặc ảnh bạn tải lên) cùng các thư viện bạn tải lên, thích, đánh dấu và báo cáo, để cung cấp các tính năng cộng đồng. Tên người dùng, tên hiển thị, ảnh hồ sơ và các thư viện công khai của bạn được hiển thị công khai. Dữ liệu có thể được lưu trữ bên ngoài quốc gia hoặc khu vực của bạn. Bạn có thể xuất dữ liệu hoặc xóa tài khoản bất cứ lúc nào và thực hiện các quyền khác qua liên hệ bên dưới.</string>
     <string name="community_consent_agree">Đồng ý và đăng nhập</string>
     <string name="select_all">Chọn tất cả</string>
     <string name="section_other">Ứng dụng khác</string>
@@ -288,7 +288,7 @@
     <string name="pack_installing">Đang cài đặt…</string>
     <string name="pack_conflict">Đã cài đặt một gói biểu tượng cùng tên nhưng khác chữ ký. Hãy gỡ cài đặt gói đó trước.</string>
     <string name="pack_failed">Không cài đặt được (%1$s)</string>
-    <string name="pack_auto_blocker">Trình chặn tự động của Samsung đã chặn việc cài đặt. Hãy tắt trong Cài đặt › Bảo mật và quyền riêng tư › Trình chặn tự động rồi thử lại.</string>
+    <string name="pack_auto_blocker">Tính năng Tự động chặn của Samsung đã chặn việc cài đặt. Hãy tắt trong Cài đặt › Bảo mật và riêng tư › Tự động chặn rồi thử lại.</string>
     <string name="pack_uninstall_chosen">“%1$s” là kiểu biểu tượng đang dùng. Đổi trước?</string>
     <string name="pack_change_style">Đổi kiểu</string>
     <string name="pack_uninstall_anyway">Vẫn gỡ cài đặt</string>
@@ -360,7 +360,7 @@
     <string name="system_icons">Dùng biểu tượng màu trong màn hình hệ thống</string>
     <string name="system_icons_summary">Áp dụng cho Cài đặt, bảng chia sẻ và các màn hình hệ thống khác. Biểu tượng được cắt theo hình dạng biểu tượng hệ thống.</string>
     <string name="same_kind">Dùng cùng biểu tượng cho ứng dụng hệ thống cùng loại</string>
-    <string name="same_kind_summary">Khi thư viện biểu tượng không có biểu tượng cho Danh bạ, Máy ảnh, Đồng hồ hoặc ứng dụng hệ thống khác của điện thoại này, thư viện sẽ dùng biểu tượng của ứng dụng cùng loại trên điện thoại khác.</string>
+    <string name="same_kind_summary">Khi thư viện biểu tượng không có biểu tượng cho Danh bạ, Máy ảnh, Đồng hồ hoặc ứng dụng hệ thống khác của thiết bị này, thư viện sẽ dùng biểu tượng của ứng dụng cùng loại trên thiết bị khác.</string>
     <string name="fill_shape">Lấp đầy hình dạng biểu tượng</string>
     <string name="fill_shape_summary">Biểu tượng màu có nền riêng lấp đầy hình dạng, các biểu tượng khác nằm trên nền trắng</string>
     <string name="launcher_pack">Gói biểu tượng cho trình khởi chạy</string>
@@ -434,7 +434,7 @@
     <string name="community_signed_in_as">Đã đăng nhập với tư cách @%s</string>
     <string name="community_sign_in_failed">Không đăng nhập được. Hãy thử lại.</string>
     <string name="community_mine">Bản tải lên của tôi</string>
-    <string name="community_hidden">Đã ẩn do bị báo cáo; đang chờ người quản lý xem xét</string>
+    <string name="community_hidden">Đã ẩn do bị báo cáo; đang chờ quản trị viên xem xét</string>
     <string name="community_report">Báo cáo</string>
     <string name="community_report_reason">Lý do báo cáo</string>
     <string name="community_reported">Đã gửi báo cáo</string>
@@ -452,7 +452,7 @@
     <string name="upload_update">Cập nhật phiên bản trên cộng đồng</string>
     <string name="uploading">Đang tải lên</string>
     <string name="uploaded">Đã tải lên “%s”</string>
-    <string name="upload_rules">Thư viện được tải lên sẽ công khai ngay lập tức. Chỉ tải lên những biểu tượng mà bạn có quyền chia sẻ. Thư viện bị nhiều người dùng báo cáo sẽ bị ẩn cho đến khi người quản lý xem xét.</string>
+    <string name="upload_rules">Thư viện được tải lên sẽ công khai ngay lập tức. Chỉ tải lên những biểu tượng mà bạn có quyền chia sẻ. Thư viện bị nhiều người dùng báo cáo sẽ bị ẩn cho đến khi quản trị viên xem xét.</string>
     <string name="err_signed_out">Phiên đăng nhập của bạn đã hết hạn. Hãy đăng nhập lại.</string>
     <string name="err_no_license">Hãy đặt giấy phép cho thư viện trước</string>
     <string name="err_incomplete">Thông tin của thư viện chưa đầy đủ</string>
@@ -477,7 +477,7 @@
     <string name="import_too_large">Thư viện này quá lớn để nhập</string>
     <string name="import_left_out">Đã bỏ qua %1$s biểu tượng. Mỗi thư viện chứa tối đa %2$s biểu tượng.</string>
     <string name="backup_too_large">Bản sao lưu này quá lớn để khôi phục</string>
-    <string name="packs_records_unreadable">Không đọc được danh sách gói biểu tượng tạo trên thiết bị này. Trong lúc đó, việc tạo, cập nhật hoặc xóa gói sẽ thất bại.</string>
+    <string name="packs_records_unreadable">Không đọc được danh sách gói biểu tượng tạo trên thiết bị này. Việc tạo, cập nhật hoặc xóa gói sẽ thất bại cho đến khi đọc được danh sách.</string>
     <string name="settings_unreadable_title">Không đọc được cài đặt</string>
     <string name="settings_unreadable_body">Các thay đổi sẽ không được lưu và không có gì được dọn dẹp cho đến khi bạn khôi phục bản sao lưu hoặc đặt lại cài đặt.</string>
     <string name="settings_previous_title">Cài đặt đã bị hỏng</string>
@@ -492,7 +492,7 @@
     <string name="edition_noroot">Bản không cần root</string>
     <string name="export_log_summary_noroot">Thông tin thiết bị và cài đặt</string>
     <string name="status_inactive_noroot">Không có framework Xposed? Hãy dùng bản không cần root: biểu tượng sẽ lên màn hình chính dưới dạng gói biểu tượng.</string>
-    <string name="move_to_noroot">Chuyển cài đặt</string>
+    <string name="move_to_noroot">Chuyển cài đặt sang bản không cần root</string>
     <string name="get_noroot">Tải bản không cần root</string>
     <string name="dont_show_again">Không hiện lại</string>
     <string name="hint_hidden">Đã ẩn gợi ý</string>
@@ -508,7 +508,7 @@
     <string name="support_kind_code">Mã thanh toán</string>
     <string name="pay_alipay">Alipay</string>
     <string name="pay_wechat">WeChat Pay</string>
-    <string name="support_kind_address">Địa chỉ trên chuỗi</string>
+    <string name="support_kind_address">Địa chỉ blockchain</string>
     <string name="support_kind_page">Trang tài trợ</string>
     <string name="support_name">Tên</string>
     <string name="support_name_hint">Ví dụ MoMo, USDT (TRC20), Ko-fi</string>
@@ -534,9 +534,9 @@
     <string name="pack_apk_saved">Đã lưu tệp cài đặt</string>
     <string name="pack_save_anyway">Vẫn lưu</string>
     <string name="pack_key">Khóa ký</string>
-    <string name="pack_key_device">Khóa của điện thoại này: chỉ cập nhật được gói từ máy này</string>
+    <string name="pack_key_device">Khóa của thiết bị này: chỉ cập nhật được gói từ thiết bị này</string>
     <string name="pack_key_author">Khóa của tôi · %1$s</string>
-    <string name="pack_key_author_hint">Gói mới được ký bằng khóa này. Hãy xuất nó trước khi đổi điện thoại để tiếp tục cập nhật các gói đã chia sẻ.</string>
+    <string name="pack_key_author_hint">Gói mới được ký bằng khóa này. Hãy xuất nó trước khi đổi thiết bị để tiếp tục cập nhật các gói đã chia sẻ.</string>
     <string name="pack_key_generate">Tạo khóa</string>
     <string name="pack_key_import">Nhập khóa</string>
     <string name="pack_key_export">Xuất khóa</string>
@@ -550,7 +550,7 @@
     <string name="pack_key_imported">Đã nhập khóa</string>
     <string name="pack_key_exported">Đã xuất khóa</string>
     <string name="pack_key_removed">Đã xóa khóa</string>
-    <string name="pack_key_missing">Khóa ký của gói này không có trên điện thoại. Hãy nhập khóa để cập nhật gói.</string>
+    <string name="pack_key_missing">Khóa ký của gói này không có trên thiết bị này. Hãy nhập khóa để cập nhật gói.</string>
     <string name="view_grid">Dạng lưới</string>
     <string name="view_list">Dạng danh sách</string>
     <string name="pack_verify">Kiểm tra</string>
@@ -570,7 +570,7 @@
     <string name="guide_apply">Áp dụng trong %1$s</string>
     <string name="guide_apply_summary">Chọn gói biểu tượng “%1$s” ở đó</string>
     <string name="guide_repick">Chọn lại “%1$s”</string>
-    <string name="guide_repick_summary">Hãy chọn kiểu khác ở đó rồi chọn lại gói này để trình chạy hiển thị bản cập nhật.</string>
+    <string name="guide_repick_summary">Hãy chọn kiểu khác ở đó rồi chọn lại gói này để trình khởi chạy hiển thị bản cập nhật.</string>
     <string name="guide_repick_summary_samsung">Hãy tạo lại chủ đề biểu tượng trong Theme Park bằng gói này để màn hình chính hiển thị bản cập nhật.</string>
     <string name="move_to_lsposed">Chuyển cài đặt sang bản LSPosed</string>
     <string name="move_summary">Cài đặt và thư viện biểu tượng; gói biểu tượng vẫn do bản đã tạo ra quản lý</string>
@@ -610,7 +610,7 @@
     <string name="license_cc_by_nc_sa">Ghi công, phi thương mại; bản sửa đổi dùng cùng giấy phép</string>
     <string name="license_apache">Ghi công và nêu thay đổi; kèm quyền dùng bằng sáng chế</string>
     <string name="license_mit">Dùng tự do, giữ lại thông báo bản quyền</string>
-    <string name="save_image">Lưu vào thư viện</string>
+    <string name="save_image">Lưu vào thư viện ảnh</string>
     <string name="image_saved">Đã lưu vào Pictures</string>
     <string name="community_author_page">Trang tác giả</string>
     <string name="community_name">Tên hiển thị</string>
@@ -629,7 +629,7 @@
     <string name="mod_account_banned">Tài khoản cộng đồng của bạn đã bị khóa</string>
     <string name="mod_note">Ghi chú của quản trị viên</string>
     <string name="mod_your_appeal">Kháng nghị của bạn</string>
-    <string name="mod_answer">Phản hồi</string>
+    <string name="mod_answer">Phản hồi của quản trị viên</string>
     <string name="mod_appeal">Kháng nghị</string>
     <string name="mod_appeal_hint">Mỗi quyết định chỉ được kháng nghị một lần và phản hồi là quyết định cuối cùng. Hãy nêu lý do; với bản quyền, bạn có thể thêm liên kết đến bằng chứng được cấp phép.</string>
     <string name="mod_appeal_until">Nếu bạn cho rằng đây là nhầm lẫn, bạn có thể kháng nghị một lần, đến %s</string>
@@ -698,7 +698,7 @@
     <string name="community_avatar_custom">Ảnh của tôi</string>
     <string name="community_avatar_none">Không có</string>
     <string name="community_avatar_removed">Đã xóa ảnh</string>
-    <string name="community_avatar_locked">Đã bị người quản lý gỡ bỏ</string>
+    <string name="community_avatar_locked">Đã bị quản trị viên gỡ bỏ</string>
     <string name="err_avatar_locked">Người quản lý đã gỡ ảnh hồ sơ của bạn</string>
     <string name="community_report_profile">Báo cáo hồ sơ</string>
     <string name="err_bad_email">Hãy nhập địa chỉ email</string>
