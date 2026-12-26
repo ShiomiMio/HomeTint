@@ -152,7 +152,7 @@ class ThemeCorpusTest {
                 if (hasText != null && !hasText.isEmpty && data?.calendarText == null) problems += "$name/$phone: calendar text lost"
                 // Every app with dynamic icons in the theme comes back as a clock, a calendar or dynamic pictures,
                 // unless no app of this phone or name could be told for it.
-                val got = c.clocks + c.dateBackgrounds + c.dynamicApps
+                val got = c.clocks + c.calendars + c.dateBackgrounds + c.dynamicApps
                 if (dynamicApps.isNotEmpty() && got == 0) problems += "$name/$phone: none of ${dynamicApps.size} apps' dynamic icons kept"
             }
             // Written over with nothing of the library: every file as it was.

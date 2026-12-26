@@ -34,6 +34,16 @@ object HwtTheme {
     /** Size of the icons in a theme written here (the size Huawei's own themes use). */
     const val ICON_SIDE = 192
 
+    /**
+     * Room Huawei's own themes leave on each side of an [ICON_SIDE] icon: icons, calendars' backgrounds, clocks' dials
+     * and icon_mask.png fill the middle 172 (Honor's the middle 196 of 218). Launchers draw a theme's icon over the whole
+     * icon size, so the room has to be in the picture.
+     */
+    private const val ICON_ROOM = 10
+
+    /** Side of the middle square an icon's plate fills on a canvas [side] a side ([ICON_ROOM]). */
+    fun plateSide(side: Int): Int = side - 2 * Math.round(side * ICON_ROOM / ICON_SIDE.toFloat())
+
     /** Most bytes read from the description. */
     private const val MAX_DESCRIPTION_BYTES = 64 shl 10
 
@@ -390,7 +400,7 @@ object HwtTheme {
 
     /**
      * The library a theme HomeTint wrote of one is made of, as it is (a library zip, stored), in its icons module: what
-     * a Huawei theme can't say (Monet icons, a calendar's days, a clock's layers above its hands, categories, its info…)
+     * a Huawei theme can't say (Monet icons, a second calendar's days, a clock's layers above its hands, categories, its info…)
      * comes back with it. [LIBRARY_SUM] says what the rest of the module was: a module changed since is read as a theme.
      */
     internal const val LIBRARY = OWN + "library.zip"
@@ -400,6 +410,29 @@ object HwtTheme {
 
     /** Most bytes of [LIBRARY_SUM]. */
     private const val MAX_LIBRARY_SUM = 1024
+
+    /**
+     * Beside an icon_mask.png that is only the phone's icon shape ([shapeMask]): `{"format": 1, "sum": SHA-256 of that
+     * icon_mask.png}`. A mask changed since is the theme's own.
+     */
+    internal const val SHAPE_MASK = OWN + "icon_mask.json"
+
+    private val SUM = Regex("\"sum\"\\s*:\\s*\"([0-9a-f]{64})\"")
+
+    /**
+     * The files of [mask] (a PNG: the phone's icon shape) as icon_mask.png in a theme of a library that has no look for
+     * apps without an icon, marked as that ([SHAPE_MASK]): read back, it is no fallback of the library's.
+     */
+    fun shapeMask(mask: ByteArray): List<Pair<String, ByteArray>> =
+        listOf("icon_mask.png" to mask, SHAPE_MASK to "{\"format\": 1, \"sum\": \"${digest(mask)}\"}".toByteArray())
+
+    /**
+     * Whether launchers show an icon's layers as they are in a theme with this look for apps without an icon, which they
+     * put layers through too: no back plates ([plates]) behind them, nothing on top ([border]: icon_border.png shows
+     * something), and a mask about as wide as the makers' own (172 or 178 of 192, 196 of 218), which layers are fitted to
+     * ([covered] px of its [side]). With no mask (0) they are sharp-cornered squares.
+     */
+    fun layersShow(plates: Boolean, covered: Int, side: Int, border: Boolean): Boolean = !plates && !border && covered > 0 && covered * 100L >= side * 88L
 
     /** The SHA-256 (hex) of [crcs] (an icons module's files by name), [LIBRARY] and [LIBRARY_SUM] left out. */
     internal fun moduleSum(crcs: Map<String, Long>): String {
@@ -456,7 +489,7 @@ object HwtTheme {
             }
             val f = file ?: return null
             val text = sum?.let { String(it, Charsets.UTF_8) }
-            val given = text?.let { Regex("\"sum\"\\s*:\\s*\"([0-9a-f]{64})\"").find(it)?.groupValues?.get(1) }
+            val given = text?.let { SUM.find(it)?.groupValues?.get(1) }
             val format = text?.let { Regex("\"format\"\\s*:\\s*(\\d{1,3})").find(it)?.groupValues?.get(1) }
             if (given == null || format != "1" || given != moduleSum(crcs)) return null.also { f.delete() }
             // (A library zip HomeTint can read: one that isn't is read as a theme.)
@@ -582,6 +615,11 @@ object HwtTheme {
     private const val CALENDAR_PLATE = "ic_calendar_background"
     private const val CLOCK_PLATE = "ic_deskclock_background"
 
+    private val CALENDAR_DAY = Regex("^calendar([1-9]|[12][0-9]|3[01])$")
+
+    /** A calendar's picture for a day of the month ("calendar1" to "calendar31"): the day. */
+    private fun dayOf(file: String): Int? = CALENDAR_DAY.find(file)?.groupValues?.get(1)?.toInt()
+
     /**
      * A dynamic icon's picture other than a calendar's or a clock's, kept as it is (§2.11): a weather icon's
      * ("sunny", "ic_weather_background"…), which Huawei's and Honor's launchers draw where the weather app says.
@@ -615,8 +653,8 @@ object HwtTheme {
      * of the app [target] gives it ("<package>/icon.png", "<package>/<Activity>_icon.png"), the first for a target
      * counting, a layered icon's layers beside it (§2.7; a layered icon alone made into one by [pictures]), its dynamic
      * icons (a clock's dial and hands as a clock that shows 12:00, §2.8 and §2.10; a calendar's background, §2.9; with
-     * [pictures], MagicOS's plates under them cut to the theme's mask; any other picture, as a weather icon's, as it is,
-     * §2.11), its
+     * [pictures], MagicOS's plates under them cut to the theme's mask; a picture for each day of the month as a calendar's
+     * day icons, §2.4; any other picture, as a weather icon's, as it is, §2.11), its
      * icons for launchers' keywords (§2.6, §2.10), and with [pictures] its look for apps it has no icon for (§2.4).
      * [installed] as [target] takes it; [budget] as [icons] takes it. The module is read twice (the names first, then
      * the pictures kept), so few pictures are held at a time.
@@ -656,13 +694,24 @@ object HwtTheme {
         val digests = HashMap<String, String>()
         // (A layered icon's layers too: one without a flat picture is the same as another when both its layers are.)
         val layerDigests = HashMap<String, Array<String?>>()
+        // (The days calendars have a picture for: they are day icons only with all of them, and not of a calendar with a
+        // background, which launchers take first.)
+        val days = HashMap<String, HashSet<Int>>()
+        val dated = HashSet<String>()
         walk(zip, budget, { n ->
             val layer = layerOf(n)?.also { layered += it.first }
-            dynamicOf(n)?.let { dynamic += it.first }
+            val picture = dynamicOf(n)?.also { (named, file) ->
+                dynamic += named
+                if (file == CALENDAR_BACKGROUND || file == CALENDAR_PLATE) dated += named
+            }
             ownOf(n)?.let { dynamic += it.first }
-            stemOf(n)?.let { it !in flats } == true || layer != null
+            stemOf(n)?.let { it !in flats } == true || layer != null || picture?.second?.let(::dayOf) != null
         }) { n, bytes ->
             if (!ImageHeader.usable(bytes.inputStream())) return@walk
+            dynamicOf(n)?.let { (named, file) ->
+                dayOf(file)?.let { days.getOrPut(named) { HashSet() } += it }
+                return@walk
+            }
             val layer = layerOf(n)
             if (layer != null) {
                 layerDigests.getOrPut(layer.first) { arrayOfNulls(2) }[if (layer.second) 0 else 1] = digest(bytes)
@@ -723,6 +772,7 @@ object HwtTheme {
         val backs = ArrayList<ByteArray>()
         var mask: ByteArray? = null
         var border: ByteArray? = null
+        var shape: String? = null
         var held = 0L
         fun hold(bytes: ByteArray): Boolean {
             if (held + bytes.size > MAX_HELD_BYTES) return false
@@ -749,12 +799,16 @@ object HwtTheme {
                     return@walk file in CLOCK_PARTS || file == CALENDAR_BACKGROUND || (pictures != null && (file == CALENDAR_PLATE || file == CLOCK_PLATE)) ||
                         isOtherDynamic(file)
                 }
-                if (n == OWN + LibraryZip.PACK_DATA) return@walk true
+                if (n == OWN + LibraryZip.PACK_DATA || n == SHAPE_MASK) return@walk true
                 ownOf(n)?.let { return@walk it.first in dynamicTargets }
                 keywordOf(n) != null
             }) { n, bytes ->
                 if (n == OWN + LibraryZip.PACK_DATA) {
                     LibraryZip.packData(bytes)?.clocks?.forEach { (named, c) -> dynamicTargets[named]?.let { ownClocks.putIfAbsent(it, c) } }
+                    return@walk
+                }
+                if (n == SHAPE_MASK) {
+                    shape = SUM.find(String(bytes, Charsets.UTF_8))?.groupValues?.get(1)
                     return@walk
                 }
                 // (A clock's hand is a strip as tall as the clock, narrower than any picture a library takes: it is
@@ -800,7 +854,9 @@ object HwtTheme {
                 dynamicOf(n)?.let { (named, file) ->
                     val pkg = dynamicTargets[named] ?: return@walk
                     val role = CLOCK_PARTS[file]
+                    val day = dayOf(file)?.takeIf { days[named]?.size == LibraryZip.DAYS && named !in dated }
                     when {
+                        day != null -> LibraryZip.appExtraPath(pkg, "icon_$day.png")?.let { putOnce(it, bytes) }
                         file == CALENDAR_BACKGROUND -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[0] == null && hold(bytes)) it[0] = bytes }
                         file == CALENDAR_PLATE -> calendars.getOrPut(pkg) { arrayOfNulls(2) }.let { if (it[1] == null && hold(bytes)) it[1] = bytes }
                         // (The plate is drawn with the dial once the mask is known: after the module.)
@@ -859,8 +915,9 @@ object HwtTheme {
                 roles.forEachIndexed { i, r -> putOnce(files[i], parts.getValue(r)) }
                 clockData[pkg] = LibraryZip.Clock(roles, emptyList(), 0, 0, 0)
             }
-            // What it draws for apps it has no icon for (its back plates only with a border, as Huawei's launcher does).
-            val f = if (backs.isEmpty() && mask == null && border == null) null
+            // What it draws for apps it has no icon for (its back plates only with a border, as Huawei's launcher does);
+            // not the phone's icon shape alone, which HomeTint gives a library that has no such look.
+            val f = if (backs.isEmpty() && border == null && mask?.let { digest(it) == shape } != false) null
             else pictures?.fallback(if (border != null) backs else emptyList(), mask, border)
             f?.backs?.take(LibraryZip.MAX_BACKS)?.forEachIndexed { i, b -> putOnce(".iconback_${i + 1}.png", b) }
             f?.mask?.let { putOnce(".iconmask.png", it) }
@@ -1090,6 +1147,9 @@ object HwtTheme {
     /** What a theme has for an icon: its picture and its layers (EMUI 11's "<name>/foreground.png"), each null when it has none. */
     class ThemeIcon(val picture: ByteArray?, val foreground: ByteArray?, val background: ByteArray?)
 
+    /** A theme's look for apps without an icon: whether it has back plates, its icon_mask and its icon_border (null: none). */
+    class Look(val plates: Boolean, val mask: ByteArray?, val border: ByteArray?)
+
     /**
      * What [survey] found in a theme: the icons [kept] as they are (the same as a library's), those of them under a name
      * Huawei's or Honor's themes give a kind of system app as the theme has them ([keptSystem], SystemApps), and the
@@ -1158,10 +1218,11 @@ object HwtTheme {
      * [source]'s icons that would stay as they are: of those [candidates] says a library has, each whose picture and
      * layers [unchanged] finds the same as the library's (what it would write in their place), and the packages with
      * a calendar background of their own. [rewrite] then writes the theme's own files for those, not the library's.
+     * [look] is given the theme's look for apps without an icon, which [rewrite] keeps, before [unchanged] is asked.
      * [unchanged] is asked for a package's icon before its entry points' (names that start with the package's).
      * More than [budget] bytes read refuse it ([TooLargeException]).
      */
-    fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, unchanged: (String, ThemeIcon) -> Boolean): Survey {
+    fun survey(source: ZipFile, budget: Long, candidates: (String) -> Boolean, look: (Look) -> Unit = {}, unchanged: (String, ThemeIcon) -> Boolean): Survey {
         val found = HashMap<String, Array<ByteArray?>>()
         val tooLarge = HashSet<String>()
         val calendars = HashSet<String>()
@@ -1170,8 +1231,16 @@ object HwtTheme {
             tooLarge += key
             found.remove(key)?.let { f -> held -= f.sumOf { it?.size ?: 0 } }
         }
+        var plates = false
+        var mask: ByteArray? = null
+        var border: ByteArray? = null
         moduleFiles(source, budget) { name, input ->
             dynamicOf(name)?.let { (pkg, file) -> if (file == CALENDAR_BACKGROUND || file == CALENDAR_PLATE) calendars += pkg }
+            when (fallbackOf(name)) {
+                "back" -> plates = true
+                "mask" -> if (mask == null) mask = LibraryZip.readLimited(input, LibraryZip.MAX_ENTRY_BYTES)
+                "border" -> if (border == null) border = LibraryZip.readLimited(input, LibraryZip.MAX_ENTRY_BYTES)
+            }
             val stem = stemOf(name)
             val layer = if (stem == null) layerOf(name) else null
             val key = stem ?: layer?.first ?: return@moduleFiles
@@ -1185,6 +1254,7 @@ object HwtTheme {
             held += change
             f[slot] = bytes
         }
+        look(Look(plates, mask, border))
         val keptSystem = HashMap<String, ThemeIcon>()
         val kept = HashSet<String>()
         // (Shorter names first: a package's icon is decided before those of its entry points, whose names start with it.)

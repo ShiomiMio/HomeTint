@@ -636,6 +636,111 @@ class HwtThemeTest {
     }
 
     @Test
+    fun anIconsPlateHasTheMakersRoomAroundIt() {
+        assertEquals(172, HwtTheme.plateSide(HwtTheme.ICON_SIDE))
+        // (The same share of any side, the room on both sides whole pixels.)
+        for (side in listOf(192, 256, 320, 512)) {
+            assertEquals(side * 172 / 192f, HwtTheme.plateSide(side).toFloat(), 1f)
+            assertEquals(0, (side - HwtTheme.plateSide(side)) % 2)
+        }
+    }
+
+    @Test
+    fun layersShowOnlyUnderALookThatLeavesThemAsTheyAre() {
+        // The makers' own masks (Huawei's of three years, Honor's) and the phone's shape as HomeTint writes it.
+        for ((covered, side) in listOf(172 to 192, 176 to 192, 178 to 192, 196 to 218, HwtTheme.plateSide(192) to 192))
+            assertTrue("$covered of $side", HwtTheme.layersShow(plates = false, covered = covered, side = side, border = false))
+        // An icon pack's: the icon made smaller on a plate, or a picture on top.
+        assertFalse(HwtTheme.layersShow(plates = true, covered = 172, side = 192, border = false))
+        assertFalse(HwtTheme.layersShow(plates = false, covered = 172, side = 192, border = true))
+        assertFalse(HwtTheme.layersShow(plates = false, covered = 143, side = 192, border = false))
+        // No mask: sharp-cornered squares.
+        assertFalse(HwtTheme.layersShow(plates = false, covered = 0, side = 0, border = false))
+    }
+
+    @Test
+    fun theLookForOtherAppsIsFoundBeforeIconsAreCompared() {
+        fun looked(vararg files: Pair<String, ByteArray>): HwtTheme.Look {
+            val seen = ArrayList<String>()
+            var look: HwtTheme.Look? = null
+            ZipFile(theme(listOf("com.a.png" to png()) + files)).use { z ->
+                HwtTheme.survey(z, 64L shl 20, { true }, { look = it; seen += "look" }) { name, _ -> seen += name; true }
+            }
+            assertEquals(listOf("look", "com.a"), seen)
+            return look!!
+        }
+        val plain = looked("icon_mask.png" to png(side = 207), "icon_shortcut.png" to png())
+        assertFalse(plain.plates)
+        assertArrayEquals(png(side = 207), plain.mask)
+        assertNull(plain.border)
+        val plated = looked("icon_background_01.png" to png(), "icon_border.png" to png(side = 208))
+        assertTrue(plated.plates)
+        assertNull(plated.mask)
+        assertArrayEquals(png(side = 208), plated.border)
+    }
+
+    @Test
+    fun thePhonesIconShapeAsAThemesMaskIsNoFallback() {
+        val shape = HwtTheme.shapeMask(png(side = 207))
+        fun written(files: List<Pair<String, ByteArray>>): File {
+            val f = File.createTempFile("written", ".hwt", dir)
+            f.outputStream().use { o ->
+                HwtTheme.write(o, HwtTheme.Description(title = "T"), { put ->
+                    assertTrue(put.all(files))
+                    val _ = put("com.a.png", png())
+                }, null) { null }
+            }
+            return f
+        }
+        fun read(f: File): LibraryZip.Scan = ZipFile(f).use { z ->
+            val out = File.createTempFile("lib", ".zip", dir)
+            out.outputStream().use { HwtTheme.toLibrary(z, it, 64L shl 20, { null }, pictures) }
+            scan(out)
+        }
+        val f = written(shape)
+        ZipFile(f).use { z -> assertArrayEquals(png(side = 207), moduleOf(z)["icon_mask.png"]) }
+        assertNull(LibraryZip.fallback(read(f)))
+        assertEquals(emptyList<String>(), pictures.asked)
+        // Written over with other icons: still none.
+        val over = File(dir, "over.hwt")
+        ZipFile(f).use { z -> over.outputStream().use { o -> HwtTheme.rewrite(z, o, 64L shl 20, { png(side = 64) }) { } } }
+        assertNull(LibraryZip.fallback(read(over)))
+        // Another mask put in its place, or a look added to it: the theme's.
+        assertEquals(".iconmask.png", LibraryZip.fallback(read(written(listOf("icon_mask.png" to png(side = 206), shape[1]))))?.mask?.path)
+        assertEquals(".iconupon.png", LibraryZip.fallback(read(written(shape + ("icon_border.png" to png()))))?.upon?.path)
+        // A theme's mask without the mark, as before.
+        assertEquals(".iconmask.png", LibraryZip.fallback(read(written(shape.take(1))))?.mask?.path)
+    }
+
+    @Test
+    fun aCalendarsPictureForEachDayIsItsDayIcons() {
+        fun days(range: IntRange) = range.map { "dynamic_icons/com.android.calendar/calendar$it.png" to png(side = 100 + it) }
+        val all = theme(listOf("com.android.calendar.png" to png()) + days(1..31) + ("dynamic_icons/com.android.calendar/day1_ch.png" to png()))
+        val (_, lib) = libraryOf(all)
+        val s = scan(lib)
+        val calendar = LibraryZip.calendars(s).single()
+        assertEquals("com.android.calendar", calendar.target)
+        assertArrayEquals(png(side = 131), ZipFile(lib).use { z -> bytesOf(z, "com.android.calendar/.icon_31.png") })
+        // (What the launcher draws on them stays a dynamic picture.)
+        assertEquals(setOf("day1_ch"), LibraryZip.dynamicPictures(s).getValue("com.android.calendar").keys)
+        // On a phone with another calendar: that one's.
+        assertEquals("com.google.android.calendar",
+            LibraryZip.calendars(scan(libraryOf(all) { p -> p.takeIf { it == "com.google.android.calendar" } }.second)).single().target)
+        // Beside a background, which launchers take first: dynamic pictures, as a theme made of the library has them again.
+        val both = scan(libraryOf(theme(listOf("com.android.calendar.png" to png(), "dynamic_icons/com.android.calendar/calendar_background.png" to png()) +
+            days(1..31))).second)
+        assertTrue(LibraryZip.calendars(both).isEmpty())
+        assertEquals(31, LibraryZip.dynamicPictures(both).getValue("com.android.calendar").size)
+        assertEquals(setOf("com.android.calendar"), LibraryZip.dateBackgrounds(both).keys)
+        // A day missing, or a picture that can't be used: dynamic pictures as they are, no calendar.
+        for (short in listOf(days(1..30), days(1..30) + ("dynamic_icons/com.android.calendar/calendar31.png" to png(side = 8)))) {
+            val x = scan(libraryOf(theme(listOf("com.android.calendar.png" to png()) + short)).second)
+            assertTrue(LibraryZip.calendars(x).isEmpty())
+            assertEquals(30, LibraryZip.dynamicPictures(x).getValue("com.android.calendar").size)
+        }
+    }
+
+    @Test
     fun withoutPicturesOnlyWhatNeedsNoneIsKept() {
         val (c, lib) = libraryOf(theme(listOf(
             "com.a/foreground.png" to png(), "com.a/background.png" to png(),

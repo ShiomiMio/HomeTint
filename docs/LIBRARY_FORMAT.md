@@ -100,7 +100,8 @@ also ignore section 2.11 and `calendarText` (section 2.10). Versions up to 1.0.7
 launchers that show calendar icons show the day's one. All 31 are needed, otherwise none is used. They are used where
 the app's colour icon in an icon pack comes from this library, and follow the image requirements of colour icons.
 `<package>/.monochrome_1.png` to `.monochrome_31.png` are the same as Monet icons (an icon pack's themed calendar), with
-the image requirements of Monet icons, used where the app's Monet icon comes from this library. At most 256 calendars of each kind are used, those aliases take (section 4.3)
+the image requirements of Monet icons, used where the app's Monet icon comes from this library. Huawei/Honor themes get
+those of one calendar (section 10). At most 256 calendars of each kind are used, those aliases take (section 4.3)
 after the library's own.
 
 **Fallback.** What colour icon packs draw for an app they have no icon for:
@@ -149,7 +150,7 @@ Icon packs keep such icons for no app in their list of icons to pick (drawable.x
 missing. The colour icon itself stays the flat picture every reader uses. Icon packs made from the library draw the icon
 as an `<adaptive-icon>` of the layers, so launchers give it their icon shape; so does the module on Pixel Launcher and
 AOSP Launcher3 for icons cut to that shape. Huawei/Honor themes get them as `<name>/foreground.png` and
-`<name>/background.png`.
+`<name>/background.png`, unless the theme's fallback would alter them (section 10).
 
 For example, `com.example/.icon_foreground.png` and `com.example/.icon_background.png` are the layers of
 `com.example/icon.png`, and `icons/.star_icon_foreground.png` those of `icons/.star_icon.png` (one leading dot, never
@@ -223,7 +224,7 @@ What a library keeps of an icon pack besides pictures. A JSON object encoded in 
 them to, under the name the app gives it, as themes have it (`dynamic_icons/<package>/<name>.png`): the weather app's
 `sunny`, `most-cloudy-night`, `ic_weather_background` and so on. `<name>` is a lower-case letter or digit followed by
 at most 63 lower-case letters, digits, `_` and `-`, and does not end in `_icon`, `_icon_foreground` or
-`_icon_background` (those are colour icons not tied to any app and their layers, sections 2.6 and 2.7). Clocks and calendars have sections of their own (2.8, 2.9); their
+`_icon_background` (those are colour icons not tied to any app and their layers, sections 2.6 and 2.7). Clocks and calendars have sections of their own (2.4, 2.8, 2.9); their
 pictures are not written this way. Only themes made from the library use these pictures; they follow the image
 requirements of colour icons. At most 64 pictures of an app and the pictures of 64 apps are used, those aliases take
 after the library's own.
@@ -492,9 +493,9 @@ part of a library becomes:
 | Colour icon of a package | appfilter item for each entry point known (section 2.5) | `<package>.png` |
 | Monet icon | grayscale_icon_map, and `<monochrome>` of an adaptive icon | Drawn in the wallpaper's colours where the app has no colour icon |
 | Icons not tied to any app, categories (2.6, 2.10) | drawable.xml | — |
-| Calendar day icons (2.4) | calendar items; Monet: calendar items of tinted icons in a Monet pack, a themed-icon map array in a colour pack | — |
-| Fallback (2.4, 4.5) | iconback, iconmask, iconupon, scale | icon_background_NN, icon_mask, icon_border |
-| Adaptive layers (2.7) | `<adaptive-icon>` | `<name>/foreground.png`, `background.png` |
+| Calendar day icons (2.4) | calendar items; Monet: calendar items of tinted icons in a Monet pack, a themed-icon map array in a colour pack | `dynamic_icons/com.android.calendar/calendar<d>.png` (below) |
+| Fallback (2.4, 4.5) | iconback, iconmask, iconupon, scale | icon_background_NN, icon_mask, icon_border (without a fallback: icon_mask, below) |
+| Adaptive layers (2.7) | `<adaptive-icon>` | `<name>/foreground.png`, `background.png` (below) |
 | Clocks (2.8) | `<dynamic-clock>`; Monet: themed clock | `dynamic_icons/<package>/ic_deskclock_*.png`; Monet: drawn in the wallpaper's colours |
 | Calendar backgrounds (2.9) | — | `dynamic_icons/<package>/calendar_background.png` |
 | Calendar text colours (2.10) | — | launcher modules `com.huawei.android.launcher`, `com.hihonor.android.launcher` (`theme.xml`) |
@@ -533,6 +534,22 @@ part of a library becomes:
 - Huawei's launcher draws an app's own icon in the fallback at the size that fills what `icon_mask.png` covers, not at
   `fallback.scale`: a library read from a theme gives `scale` that size (a library's 0.75 may come back as 0.66, for
   example), so icon packs made from it look as the theme does.
+- Huawei's and Honor's launchers draw a theme's icon over the whole icon size and give it no shape. So what HomeTint
+  draws in the phone's icon shape fills the middle 172 of 192 pixels, as the icons of their own themes do: Monet
+  icons, at the sizes set in HomeTint, and the colour icons of a library whose `shape` is `system`, with its calendar
+  pictures, clock dials and launcher keywords. Other colour icons go in as they are.
+- They cut apps' own adaptive icons, and a theme's layers, only to `icon_mask.png`. A library without a fallback gives a
+  theme the phone's icon shape as `icon_mask.png`, and `hometint/icon_mask.json` with that file's SHA-256: read back, that
+  mask is no fallback. A fallback without a mask gets that shape too, as large as the app's icon in it. Layers go
+  through the whole fallback, so they are written only where it leaves them as they are: no back plate, nothing on top,
+  and a mask that covers at least 88 % of its picture's width. Elsewhere, also in a theme written over, the icon is only
+  its flat picture, which is drawn as it is. A theme HomeTint wrote icons into before that has no such look at all
+  gets the shape when it is written again.
+- They show `dynamic_icons/com.android.calendar/calendar<d>.png` on day `<d>` of the month when that calendar has no
+  background. A theme gets the 31 day icons of one calendar there: one under a name Huawei's and Honor's themes give
+  calendars first, then one of an app on the phone; Monet ones only where the calendar has no colour icon. Reading a
+  theme, 31 such pictures become day icons (section 2.4); fewer, or beside a background, they stay dynamic pictures
+  (section 2.11).
 - Reading a HyperOS theme, its `nightmode/` icons become the icons' dark pictures (section 2.12); its icon shape
   (`ConfigIconMask` in the icons module's `transform_config.xml`, an SVG path) becomes the fallback's mask when it has
   no `icon_mask.png`. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
@@ -600,7 +617,7 @@ part of a library becomes:
   animated icons for it (`dynamic_icons/<package>/`, MagicOS's `sentience/<package>/`), which the launcher would
   show instead, and the theme's icons for its entry points (`<full activity class name>.png`), which the launcher looks
   up before the package's, give way to the library's icon for the package (not Phone's, which shares Contacts' package);
-  the app gets the library's clock, calendar background and dynamic pictures, if it has them. The launcher
+  the app gets the library's clock, calendar background or day icons and dynamic pictures, if it has them. The launcher
   modules get the library's calendar text colours (only those three colours) when no calendar background of the
   theme's own is left. The title changes only over the theme a library came from.
 - Not carried into a library: ADW's shader.xml, LG's theme_resources wallpapers, Nova's theme_patterns and wallpapers,
