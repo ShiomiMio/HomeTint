@@ -57,7 +57,8 @@ object Community {
     private const val MAX_CATALOG_BYTES = 4 shl 20
     private const val MAX_PREVIEW_BYTES = 512 shl 10
     private const val MAX_ZIP_BYTES = 64L shl 20
-    private const val MAX_RESPONSE_BYTES = 256 shl 10
+    /** (The user's own libraries, an author's page or the export hold every library entry, as the catalog does.) */
+    private const val MAX_RESPONSE_BYTES = MAX_CATALOG_BYTES
     private const val MAX_ENTRIES = 5000
     private const val MAX_SOURCES = 20
     private const val MAX_REDIRECTS = 5
@@ -993,7 +994,7 @@ object Community {
     /** A decision as the server sent it (its texts cleaned; unknown kinds left out). */
     private fun decision(d: Map<String, Any?>?): Decision? {
         if (d == null) return null
-        val kind = d.str("kind").takeIf { it == "library" || it == "account" || it == "name" || it == "review" } ?: return null
+        val kind = d.str("kind").takeIf { it == "library" || it == "account" || it == "name" || it == "review" || it == "reply" } ?: return null
         val id = d.str("id").takeIf(::isId) ?: return null
         return Decision(
             id = id, kind = kind, library = d.str("library").takeIf(::isId).orEmpty(), name = Safe.text(d.str("name"), Limits.NAME_MAX),
@@ -1115,13 +1116,13 @@ object Community {
      * [progress] follows it: the zip made (0..1 over its pictures), sent (0..1 over its bytes), then the server's checks.
      */
     @WorkerThread
-    fun upload(ctx: Context, source: String, lib: LibraryRef, replace: String?, private: Boolean, progress: (UploadStage, Float) -> Unit): Entry {
+    fun upload(ctx: Context, source: String, lib: LibraryRef, replace: String?, private: Boolean?, progress: (UploadStage, Float) -> Unit): Entry {
         // (A file of its own: two uploads at once don't write into one another's.)
         val f = File.createTempFile("upload", ".zip", dir(ctx))
         try {
             progress(UploadStage.PREPARING, 0f)
             f.outputStream().use { out -> Libraries.writeZip(lib, out) { done, total -> progress(UploadStage.PREPARING, done.toFloat() / total) } }
-            val query = listOfNotNull(replace?.takeIf(::isId)?.let { "replace=$it" }, "private=1".takeIf { private })
+            val query = listOfNotNull(replace?.takeIf(::isId)?.let { "replace=$it" }, private?.let { if (it) "private=1" else "private=0" })
             val path = "api/v1/libraries" + if (query.isEmpty()) "" else query.joinToString("&", "?")
             progress(UploadStage.SENDING, 0f)
             val o = authed(ctx, source, "POST", path, f) { p -> progress(if (p >= 1f) UploadStage.CHECKING else UploadStage.SENDING, p) }
@@ -1455,7 +1456,10 @@ object Community {
     private fun answer(c: HttpURLConnection): Map<String, Any?> {
         val code = c.responseCode
         val stream = if (code >= 400) c.errorStream else c.inputStream
-        val bytes = stream?.use { LibraryZip.readLimited(it, MAX_RESPONSE_BYTES) } ?: ByteArray(0)
+        val bytes = stream?.use {
+            // (Too long is not empty: a list would look like nothing there. An error says what it is by its status.)
+            LibraryZip.readLimited(it, MAX_RESPONSE_BYTES) ?: if (code >= 400) null else throw IOException("answer too large")
+        } ?: ByteArray(0)
         val o = if (bytes.isEmpty()) emptyMap() else Json.obj(bytes) ?: throw IOException("not JSON")
         if (code >= 400) {
             val err = o.str("error").takeIf { it.length <= 40 && it.all { ch -> ch.isLetterOrDigit() || ch == '_' } } ?: "server_error"

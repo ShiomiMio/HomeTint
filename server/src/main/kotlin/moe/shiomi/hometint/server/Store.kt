@@ -454,6 +454,8 @@ class Store(private val dir: File) {
     fun remove(id: String, why: String = "deleted"): Library? {
         val l = libraries.remove(id) ?: return null
         keep(l, why)
+        // (Hidden and not decided yet: remembered, however it went, so sending it again doesn't clear the case.)
+        if (l.hidden && libraryBan(id) == null) noteWithdrawn(l.sha256, l.print, l.ownerId)
         reports.removeAll { it.library == id }
         likes.remove(id)
         downloads.remove(id)
@@ -503,6 +505,11 @@ class Store(private val dir: File) {
         // (A hidden library's reports stay for the admin who decides on it.)
         if (!kept.hidden) reports.removeAll { it.library == kept.id }
         listOf(old, current).distinctBy { it.sha256 }.filter { it.sha256 != kept.sha256 }.forEach { keep(it, "replaced") }
+        // (Other icons than those hidden and not decided yet: the hidden ones are known if they come again, in this library
+        // or another. Not as withdrawn by the uploader, whose case stays open with this library.)
+        if (current.hidden && current.sha256 != kept.sha256 && (current.print.isEmpty() || current.print != kept.print)) {
+            noteWithdrawn(current.sha256, current.print, 0)
+        }
         save()
         val used = libraries.values.flatMap { listOf("${it.sha256}.zip") + it.previews }.toSet()
         (listOf("${old.sha256}.zip", "${current.sha256}.zip") + old.previews + current.previews).distinct().filter { it !in used }.forEach { File(files, it).delete() }
@@ -521,6 +528,10 @@ class Store(private val dir: File) {
         }
         keptCopies += KeptCopy(l.sha256, l.id, l.name, l.ownerId, why, now, l.size)
     }
+
+    /** What the copies kept of user [userId]'s libraries take. */
+    @Synchronized
+    fun keptBytes(userId: Long): Long = keptCopies.filter { it.ownerId == userId }.distinctBy { it.sha }.sumOf { it.size }
 
     /** The kept copies, newest first. */
     @Synchronized
@@ -545,9 +556,13 @@ class Store(private val dir: File) {
      */
     @Synchronized
     fun withdraw(sha: String, print: String = "", userId: Long = 0, now: Long = System.currentTimeMillis()) {
+        noteWithdrawn(sha, print, userId, now)
+        save()
+    }
+
+    private fun noteWithdrawn(sha: String, print: String, userId: Long, now: Long = System.currentTimeMillis()) {
         withdrawn.removeAll { it.sha == sha }
         withdrawn += Withdrawn(sha, print, userId, now)
-        save()
     }
 
     /**
@@ -588,15 +603,17 @@ class Store(private val dir: File) {
     fun reports(): List<Report> = reports.toList()
 
     /**
-     * Adds [r] unless that user already reported that library; returns the number of different reporters whose reports
-     * count. [content]: what is reported as it is now (a library's hash, a profile's text): a reporter an admin overruled
-     * on that same content ([dismissReports]) is kept for the admin, but no longer counts towards hiding it.
+     * Adds [r] unless that user already reported that library (or that text of a profile: written anew, it is another);
+     * returns the number of different reporters whose reports of it count. [content]: what is reported as it is now (a
+     * library's hash, a profile's text): a reporter an admin overruled on that same content ([dismissReports]) is kept for
+     * the admin, but no longer counts towards hiding it.
      */
     @Synchronized
     fun report(r: Report, content: String = ""): Int {
         val overruledBefore = overruled[overruleKey(r.library, content)]?.reporters?.contains(reporterKey(r.byId, r.by)) == true
         val add = if (overruledBefore) r.copy(counts = false) else r
-        val i = reports.indexOfFirst { it.library == r.library && sameReporter(it, r.byId, r.by) }
+        val subject = r.subject.takeIf { ofProfile(r.library) }
+        val i = reports.indexOfFirst { it.library == r.library && (subject == null || it.subject == subject) && sameReporter(it, r.byId, r.by) }
         if (i < 0) {
             reports += add
             save()
@@ -605,18 +622,24 @@ class Store(private val dir: File) {
             reports[i] = add
             save()
         }
-        return reporters(r.library)
+        return reporters(r.library, subject)
     }
+
+    /** Whether [key] is a user's profile: its reports are each about the text as it was then ([Report.subject]). */
+    private fun ofProfile(key: String) = key.startsWith("user:")
 
     /**
      * An admin found nothing wrong with [key] (a library, a profile's text, a picture) as it is now ([content]): its reports
      * are done, and their reporters are remembered as overruled on that content, so reporting it again changes nothing.
+     * (Those who reported a profile's text as it was before are overruled on that one.)
      */
     @Synchronized
     fun dismissReports(key: String, content: String, now: Long = System.currentTimeMillis()) {
-        val by = reports.filter { it.library == key }.map { reporterKey(it.byId, it.by) }.filter { it.isNotEmpty() }.toSet()
-        if (by.isNotEmpty()) {
-            val k = overruleKey(key, content)
+        val about = reports.filter { it.library == key }.groupBy { if (!ofProfile(key) || it.subject == subject(content)) content else it.subject }
+        for ((text, of) in about) {
+            val by = of.map { reporterKey(it.byId, it.by) }.filter { it.isNotEmpty() }.toSet()
+            if (by.isEmpty()) continue
+            val k = overruleKey(key, text)
             overruled[k] = Overruled((overruled[k]?.reporters.orEmpty() + by), now)
         }
         reports.removeAll { it.library == key }
@@ -640,10 +663,13 @@ class Store(private val dir: File) {
 
     private fun reporterKey(userId: Long, login: String) = if (userId > 0) "#$userId" else login.lowercase()
 
-    /** The different users whose reports of [key] count towards hiding it (a renamed user is still one). */
+    /**
+     * The different users whose reports of [key] count towards hiding it (a renamed user is still one); with [subject],
+     * only the reports of that text.
+     */
     @Synchronized
-    fun reporters(key: String): Int =
-        reports.filter { it.library == key && it.counts }.map { reporterKey(it.byId, it.by) }.distinct().size
+    fun reporters(key: String, subject: String? = null): Int =
+        reports.filter { it.library == key && it.counts && (subject == null || it.subject == subject) }.map { reporterKey(it.byId, it.by) }.distinct().size
 
     private fun sameReporter(r: Report, userId: Long, login: String) =
         (userId > 0 && r.byId == userId) || (r.byId == 0L && login.isNotEmpty() && r.by.equals(login, ignoreCase = true))
@@ -1652,6 +1678,12 @@ class Store(private val dir: File) {
 
         /** How many days of likes and follows are kept by day (for the figures authors see). */
         private const val STATS_DAYS = 90L
+
+        /** Longest report subject kept ([subject]). */
+        private const val SUBJECT_MAX = 800
+
+        /** [text] (a profile's, a review's) as a report of it keeps it ([Report.subject]). */
+        fun subject(text: String): String = text.take(SUBJECT_MAX)
 
         /** How long a change that only counts waits to be saved ([saveSoon]). */
         private const val SOON_MS = 2_000L

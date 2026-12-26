@@ -209,7 +209,14 @@ class Server(private val config: ServerConfig, private val store: Store) {
     /** Too much at once: come back in a moment (503 "busy"). */
     private fun busy(c: Call) {
         c.ex.responseHeaders.set("Retry-After", "10")
-        c.error(503, "busy")
+        refuse(c, 503, "busy")
+    }
+
+    /** [code] as an answer: to a browser that went to a file's address (a download's link), a page that says it. */
+    private fun refuse(c: Call, status: Int, code: String) {
+        if (!c.path.startsWith("/files/") || !c.header("Accept").orEmpty().contains("text/html")) return c.error(status, code)
+        val lang = webLang(c)
+        c.webHtml(status, web.page(lang, config.name, web.problem(lang, messages.text(lang.tag, Web.errorKey(code)), "/"), webViewer(c)), lang.tag)
     }
 
     /**
@@ -1086,12 +1093,12 @@ class Server(private val config: ServerConfig, private val store: Store) {
     @Volatile private var catalogCache: Triple<String, ByteArray, String>? = null
     private val catalogLock = Any()
 
-    private fun catalog(c: Call) {
-        limiter.check("catalog:" + c.client, 600, 60_000)
+    /** The catalog as it is now: the version it was made from, its bytes and their tag. */
+    private fun catalogNow(): Triple<String, ByteArray, String> {
         // (Made again after a change to the state or to the announcement, and each day: an announcement ends on its day.)
         val version = "${store.version}:${File(config.dataDir, "notice.json").lastModified()}:${System.currentTimeMillis() / 86_400_000}"
         // (Made by one request at a time: after a change, the others wait for it rather than each making their own.)
-        val cached = catalogCache?.takeIf { it.first == version } ?: synchronized(catalogLock) {
+        return catalogCache?.takeIf { it.first == version } ?: synchronized(catalogLock) {
             catalogCache?.takeIf { it.first == version } ?: run {
                 val list = store.all().filter(::listed).sortedByDescending { it.updated }
                 val bytes = Json.write(linkedMapOf<String, Any?>("format" to 1, "name" to config.name, "privacy" to config.publicUrl + "privacy",
@@ -1099,6 +1106,16 @@ class Server(private val config: ServerConfig, private val store: Store) {
                 Triple(version, bytes, "\"" + sha256(bytes).take(32) + "\"").also { catalogCache = it }
             }
         }
+    }
+
+    /** One more library in the catalog is refused near the size every app stops reading it at ([CATALOG_FULL]). */
+    private fun catalogHasRoom() {
+        if (catalogNow().second.size > CATALOG_FULL) throw Rejected("server_full", 507)
+    }
+
+    private fun catalog(c: Call) {
+        limiter.check("catalog:" + c.client, 600, 60_000)
+        val cached = catalogNow()
         // (Counted for the admins' overview, and by which version of the app.)
         stats.add("catalog")
         Stats.appVersion(c.header("User-Agent"))?.let { stats.add("app:$it") }
@@ -1163,7 +1180,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
             }
             c.ex.responseHeaders.add("Cache-Control", cacheControl(zip, restricted, shown != null))
             c.ex.responseHeaders.add("Content-Type", type)
-            if (zip) c.ex.responseHeaders.add("Content-Disposition", "attachment")
+            // (Named after the library here, not by the link: a link that says it is a download can't lead to the sign-in
+            // page when signed-out visitors' downloads are used up.)
+            if (zip) c.ex.responseHeaders.add("Content-Disposition", "attachment" + shown?.let { "; filename*=UTF-8''" +
+                java.net.URLEncoder.encode(Web.fileName(it), Charsets.UTF_8).replace("+", "%20") }.orEmpty())
             if (c.method == "HEAD") {
                 c.ex.responseHeaders.add("Content-Length", size.toString())
                 c.ex.sendResponseHeaders(200, -1)
@@ -1272,7 +1292,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         if (viewer == null && over != ALL) {
             if (c.header("Accept").orEmpty().contains("text/html")) redirect(c, "sign-in") else c.error(401, "signed_out")
         } else {
-            c.error(429, "rate_limited")
+            refuse(c, 429, "rate_limited")
         }
         return null
     }
@@ -1884,7 +1904,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val reviews: List<Review> = emptyList(),
     )
 
-    internal class NameCase(val userId: Long, val login: String, val text: String, val reports: List<Report>)
+    internal class NameCase(val userId: Long, val login: String, val text: String, val reports: List<Report>) {
+        /** The text report [r] is about, when they have written another since. */
+        fun before(r: Report): String? = r.subject.takeIf { it.isNotEmpty() && it != Store.subject(text) }
+    }
 
     /**
      * A picture of user [userId] reported: [sha] and its address [url] (kept while reports wait); [current], the one their
@@ -1923,7 +1946,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
                 p?.avatarLocked == true, rs)
         }
         val reviewed = reports.keys.mapNotNull { Store.reviewOf(it) }.toSet()
-        val reviews = (store.reviews().filter { (it.hidden && it.removedBy.isEmpty()) || (it.replyHidden && it.replyRemovedBy.isEmpty()) || it.id in reviewed } +
+        val reviews = (store.reviews().filter { (it.hidden && it.removedBy.isEmpty()) || (it.reply.isNotEmpty() && it.replyHidden && it.replyRemovedBy.isEmpty()) || it.id in reviewed } +
             store.deletedReviews().map { it.review }.filter { it.id in reviewed && it.removedBy.isEmpty() }).sortedByDescending { it.at }
         return Queue(review, appeals, reported, done, accounts, names, avatars, reviews)
     }
@@ -1936,7 +1959,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "done" to q.done.map { d -> decisionJson(d, full = true) + mapOf("user" to d.userId, "login" to d.login) },
             "appeals" to q.appeals.map { d -> decisionJson(d, full = true) + mapOf("user" to d.userId, "login" to d.login) },
             "accounts" to q.accounts.map { (uid, login, r) -> mapOf("user" to uid, "login" to login, "risk" to r.score, "reasons" to r.reasons.map { mapOf("key" to it.first, "count" to it.second) }) },
-            "names" to q.names.map { n -> mapOf("user" to n.userId, "login" to n.login, "text" to n.text, "reports" to n.reports.map { mapOf("reason" to it.reason, "note" to it.note, "at" to it.at) }) },
+            "names" to q.names.map { n -> mapOf("user" to n.userId, "login" to n.login, "text" to n.text, "reports" to n.reports.map { r ->
+                linkedMapOf<String, Any?>("reason" to r.reason, "note" to r.note, "at" to r.at).apply { n.before(r)?.let { put("subject", it) } } }) },
             "avatars" to q.avatars.map { a ->
                 mapOf("user" to a.userId, "login" to a.login, "avatar" to a.url, "current" to a.current, "hidden" to a.hidden, "locked" to a.locked,
                     "reports" to a.reports.map { mapOf("reason" to it.reason, "note" to it.note, "at" to it.at) })
@@ -2422,7 +2446,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val contacts = if (o.containsKey("contacts")) {
             val list = o.list("contacts")
             if (list.size > CONTACTS_MAX) throw Rejected("too_many")
-            list.map { contact(it.asObject() ?: throw Rejected("bad_request"), p.contacts) }.distinctBy { it.kind to it.value.lowercase() }
+            val was = p.contacts.toMutableList()
+            list.map { contact(it.asObject() ?: throw Rejected("bad_request"), was) }.distinctBy { it.kind to it.value.lowercase() }
         } else p.contacts
         // (Their picture: their GitHub one, the one they uploaded (while it is there), or none.)
         val avatar = if (!o.containsKey("avatar")) p.avatar else when (o.str("avatar")) {
@@ -2431,20 +2456,23 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "none" -> "none"
             else -> throw Rejected("bad_request")
         }
-        // (The text reported or removed, changed: shown again, and may be reported again. Unchanged, it stays as it was.)
+        // (The text reported or removed, changed: shown again, unless enough people reported the new one too
+        // ([changeProfile]). Unchanged, it stays as it was.)
         val next = p.copy(login = s.login, support = support, name = name, bio = bio, contacts = contacts, avatar = avatar)
-        val same = next.text == p.text
-        return next.copy(nameHidden = p.nameHidden && same, removedBy = if (same) p.removedBy else "")
+        return next.copy(removedBy = if (next.text == p.text) p.removedBy else "")
     }
 
     /**
      * A way to reach the user as they gave it, checked as the app checks it (Contacts). [FROM_LINE] (the web's form, one
      * line each): a contact the profile [was] has, by how it is shown or its value, stays as it is; else what the line is.
+     * Each is taken from [was] once: two that look the same (one name on Telegram and X) both stay.
      */
-    private fun contact(m: Map<String, Any?>, was: List<Contact> = emptyList()): Contact {
+    private fun contact(m: Map<String, Any?>, was: MutableList<Contact>): Contact {
         if (m[FROM_LINE] == true) {
             val line = m.str("value").trim()
-            was.firstOrNull { c -> c.entry?.let { it.shown.equals(line, ignoreCase = true) || it.value.equals(line, ignoreCase = true) } == true }?.let { return it }
+            val i = was.indexOfFirst { it.entry?.shown.equals(line, ignoreCase = true) }.takeIf { it >= 0 }
+                ?: was.indexOfFirst { it.entry?.value.equals(line, ignoreCase = true) }
+            if (i >= 0) return was.removeAt(i)
             val e = Contacts.guess(line) ?: throw Rejected("bad_contact")
             return Contact(e.kind.id, e.label, e.value)
         }
@@ -2804,13 +2832,17 @@ class Server(private val config: ServerConfig, private val store: Store) {
 
     /**
      * Changes user [userId]'s profile as [change] says, atomically ([Store.changeProfile]: made for [login] when there is
-     * none, none made when it is null). Another picture to show is hidden only if it is one enough people reported already
-     * (going back to a picture hidden for reports doesn't show it again).
+     * none, none made when it is null). Another picture or text to show is hidden only if it is one enough people reported
+     * already (going back to one hidden for reports doesn't show it again).
      */
     private fun changeProfile(userId: Long, login: String?, change: (Profile) -> Profile): Profile? = store.changeProfile(userId, login) { p ->
         val n = change(p)
-        if (n.picture == p.picture) n
-        else n.copy(avatarHidden = n.picture.isNotEmpty() && store.reporters(Store.avatarKey(userId, n.picture)) >= config.hideAfterReports)
+        n.copy(
+            avatarHidden = if (n.picture == p.picture) n.avatarHidden
+                else n.picture.isNotEmpty() && store.reporters(Store.avatarKey(userId, n.picture)) >= config.hideAfterReports,
+            nameHidden = if (n.text == p.text) n.nameHidden
+                else n.text.isNotEmpty() && store.reporters("user:$userId", Store.subject(n.text)) >= config.hideAfterReports,
+        )
     }
 
     private fun avatarFileUrl(sha: String): String? = sha.ifEmpty { null }?.let { config.publicUrl + "files/avatar-$it.png" }
@@ -3132,9 +3164,9 @@ class Server(private val config: ServerConfig, private val store: Store) {
     /**
      * Publishes zip [tmp] (received or fetched: SHA-256 [sha], [total] bytes) for [s]: the same zip again changes only
      * who sees it (as a new upload, or as a new version of the library holding it): [private], or as it is by then (null);
-     * content taken down, over the quota or failing the checks is refused. Hidden from the start for an admin: content its uploader withdrew while hidden,
-     * sent again, and anything from an uploader with a case open or just closed ([Store.underReview]). The answer's
-     * status and the library.
+     * content taken down, over the quota or failing the checks is refused. Hidden from the start for an admin: content its
+     * uploader withdrew while hidden, sent again, and anything from an uploader with a case open or just closed
+     * ([Store.underReview]). The answer's status and the library.
      */
     private fun place(s: Session, tmp: File, sha: String, total: Long, replace: Library?, private: Boolean?): Pair<Int, Library> {
             val same = store.withSha(sha)
@@ -3156,8 +3188,11 @@ class Server(private val config: ServerConfig, private val store: Store) {
             // no reason to refuse: saying so would tell this uploader what another keeps to themselves, so it is taken
             // (the file is shared; only one of them may be public).
             if (same.any { !it.private && !owns(s, it) }) throw Rejected("duplicate", 409)
+            if (replace == null && private != true) catalogHasRoom()
             val used = store.byOwnerId(s.userId, s.login).filter { it.id != replace?.id }.sumOf { it.size }
-            if (used + total > config.quotaBytes) throw Rejected("quota", 413)
+            // (Copies kept of what was deleted or replaced count too, against a larger sum: sending and deleting the same
+            // library over and over can't fill the disk for everyone.)
+            if (used + total > config.quotaBytes || used + total + store.keptBytes(s.userId) > KEPT_QUOTAS * config.quotaBytes) throw Rejected("quota", 413)
             // (Checking holds a zip's directory in memory: a few at once. Taken only now, with the whole body here:
             // uploads arriving slowly can't keep others out.)
             if (!uploadGate.tryAcquire(20, java.util.concurrent.TimeUnit.SECONDS)) throw Rejected("busy", 503)
@@ -3199,6 +3234,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         limiter.check("visibility:" + s.userId, 100, 86_400_000)
         val l = store.get(id) ?: throw Rejected("not_found", 404)
         if (!owns(s, l)) throw Rejected("not_owner", 403)
+        if (l.private && !private) catalogHasRoom()
         return changeVisibility(id, private) ?: throw Rejected("not_found", 404)
     }
 
@@ -3238,8 +3274,6 @@ class Server(private val config: ServerConfig, private val store: Store) {
             audited(s, "library:ban", id)
             return banLibrary(id, rule, note)
         }
-        // (Hidden and not decided yet, deleted by its uploader: remembered, so sending it again doesn't clear the case.)
-        if (l.hidden && store.libraryBan(id) == null) store.withdraw(l.sha256, l.print, s.userId)
         store.remove(id)
     }
 
@@ -3303,7 +3337,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         // (On the profile as it is now, in one step: a change made meanwhile is not written over.)
         val text = shownProfile(userId)?.text?.takeIf { it.isNotEmpty() } ?: throw Rejected("not_found", 404)
         stats.add("report")
-        val count = store.report(Report("user:$userId", s.login, reason, note, System.currentTimeMillis(), s.userId, counts(s), text.take(SUBJECT_MAX)), text)
+        val count = store.report(Report("user:$userId", s.login, reason, note, System.currentTimeMillis(), s.userId, counts(s), Store.subject(text)), text)
         if (count >= config.hideAfterReports) store.hideName(userId, text)
     }
 
@@ -3367,10 +3401,11 @@ class Server(private val config: ServerConfig, private val store: Store) {
         return Risk(parts.sumOf { (key, n, weight) -> (if (key == "srv_risk_reports") minOf(n, m.reportsCap) else n) * weight }, parts.map { it.first to it.second })
     }
 
+    /** (Not who reported: an admin's own library may be among them.) */
     private fun adminReports(c: Call) {
         admin(user(c))
         c.json(200, mapOf("reports" to store.reports().map {
-            linkedMapOf<String, Any?>("library" to it.library, "name" to store.get(it.library)?.name, "by" to it.by, "reason" to it.reason, "note" to it.note, "at" to it.at).apply {
+            linkedMapOf<String, Any?>("library" to it.library, "name" to store.get(it.library)?.name, "reason" to it.reason, "note" to it.note, "at" to it.at).apply {
                 if (it.library.startsWith("avatar:")) put("avatar", avatarFileUrl(it.library.substringAfterLast(':')))
             }
         }))
@@ -3517,7 +3552,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
     /**
      * [s]'s review of library [id]: a rating, words if they want ([REVIEW_MAX] characters, [REVIEW_LINES] lines), shown
      * under their name or anonymously. Written anew, it keeps its place and is marked edited; hidden for reports, it stays
-     * hidden until an admin looked at it; removed by an admin, it can't be written anew (deleted, it can).
+     * hidden until an admin looked at it, deleted and written again too; removed by an admin, it can't be written anew
+     * (deleted, it can).
      */
     private fun writeReview(s: Session, id: String, up: Boolean, said: String, anonymous: Boolean): Review {
         active(s)
@@ -3529,7 +3565,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val now = store.stamp()
         val old = store.reviewBy(id, s.userId)
         val r = old?.copy(login = s.login, up = up, text = text, anonymous = anonymous, edited = now, version = l.version)
-            ?: Review(store.newId(), id, s.userId, s.login, up, text, anonymous, now, version = l.version)
+            ?: Review(store.newId(), id, s.userId, s.login, up, text, anonymous, now, version = l.version,
+                hidden = store.deletedReviews().any { it.review.library == id && it.review.userId == s.userId && it.review.hidden })
         store.putReview(r)
         stats.add("review")
         return r
@@ -3571,22 +3608,24 @@ class Server(private val config: ServerConfig, private val store: Store) {
         stats.add("report")
         val now = System.currentTimeMillis()
         if (reply) {
-            val count = store.report(Report("reply:$id", s.login, reason, note, now, s.userId, counts(s), r.reply.take(SUBJECT_MAX)), r.reply)
+            val count = store.report(Report("reply:$id", s.login, reason, note, now, s.userId, counts(s), Store.subject(r.reply)), r.reply)
             if (count >= config.hideAfterReports) store.hideReply(id)
         } else {
             val content = (if (r.up) "+" else "-") + r.text
-            val count = store.report(Report("review:$id", s.login, reason, note, now, s.userId, counts(s), r.text.take(SUBJECT_MAX)), content)
+            val count = store.report(Report("review:$id", s.login, reason, note, now, s.userId, counts(s), Store.subject(r.text)), content)
             if (count >= config.hideAfterReports) store.hideReview(id)
         }
     }
 
     /** `PUT {"text"}` writes the author's answer to review [id], or writes it anew; `DELETE` deletes it. */
     private fun reply(c: Call, id: String, put: Boolean) {
-        val s = active(user(c))
+        val s = user(c)
         if (!put) {
+            // (Theirs to delete, banned too.)
             deleteReply(s, id)
             return c.send(204, null, ByteArray(0))
         }
+        active(s)
         val o = Json.obj(c.body(16 shl 10)) ?: throw Rejected("bad_request")
         c.json(200, mapOf("review" to reviewJson(writeReply(s, id, o.str("text")), s)))
     }
@@ -3610,18 +3649,21 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val now = store.stamp()
         stats.add("reply")
         return store.changeReview(id) {
-            if (it.reply.isEmpty()) it.copy(reply = text, repliedAt = now, replyEdited = 0, replyHidden = false) else it.copy(reply = text, replyEdited = now)
+            if (it.reply.isEmpty()) it.copy(reply = text, repliedAt = now, replyEdited = 0) else it.copy(reply = text, replyEdited = now)
         } ?: throw Rejected("not_found", 404)
     }
 
-    /** The author deletes their answer to review [id], and what was reported of it (not one an admin removed). */
+    /**
+     * The author deletes their answer to review [id], and what was reported of it (not one an admin removed). Hidden for
+     * reports, the next one is hidden too until an admin looked at it: deleting it and writing it again shows nothing.
+     */
     private fun deleteReply(s: Session, id: String) {
         val r = store.review(id) ?: throw Rejected("not_found", 404)
         val l = store.get(r.library) ?: throw Rejected("not_found", 404)
         if (!owns(s, l)) throw Rejected("not_owner", 403)
         if (r.reply.isEmpty()) throw Rejected("not_found", 404)
         if (r.replyRemovedBy.isNotEmpty()) throw Rejected("taken_down", 409)
-        store.changeReview(id) { it.copy(reply = "", repliedAt = 0, replyEdited = 0, replyHidden = false) }
+        store.changeReview(id) { it.copy(reply = "", repliedAt = 0, replyEdited = 0) }
         store.clearReports("reply:$id")
     }
 
@@ -3674,7 +3716,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
             }
             "show" -> {
                 audited(s, "review:show", id)
-                if (deleted == null) store.changeReview(id) { it.copy(hidden = false) }
+                if (deleted == null) store.changeReview(id) { it.copy(hidden = false) } else store.changeDeletedReview(id) { it.copy(hidden = false) }
                 store.dismissReports("review:$id", (if (r.up) "+" else "-") + r.text)
             }
             "remove-reply" -> {
@@ -4236,6 +4278,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
         private const val STRIKE_MS = 365L * 86_400_000
         /** How long the zips of deleted (replaced, expired) libraries are kept for admins ([KeptCopy]). */
         private const val KEPT_MS = 30L * 86_400_000
+        /** What a user's libraries and the copies kept of their deleted ones take at most, in quotas. */
+        private const val KEPT_QUOTAS = 5L
         /** What a display name is removed for. */
         private val NAME_REASONS = setOf("inappropriate", "other")
         /** What a review is reported for, and removed for. */
@@ -4303,8 +4347,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
         private const val BIO_LINES = 6
         /** Ways to reach a user at most. */
         const val CONTACTS_MAX = Contacts.MAX_ENTRIES
-        /** Longest report subject kept (a profile's text as it was). */
-        private const val SUBJECT_MAX = 800
+        /** The catalog's size from which no more libraries are added to it: apps read 4 MiB (the rest is for new versions). */
+        private const val CATALOG_FULL = (4 shl 20) - (256 shl 10)
         /** Authors one may follow. */
         private const val FOLLOW_MAX = 1000
         /** Authors in one answer at most. */
@@ -4318,18 +4362,20 @@ class Server(private val config: ServerConfig, private val store: Store) {
         /**
          * What a visitor from where the service is not offered can still open: the policies, how the server describes
          * itself, and what a user needs to exercise their rights over what is already here (signing in, their data and its
-         * export, deleting their account and libraries, unlinking a repository, appealing).
+         * export, deleting their account, libraries, reviews and anything else of theirs, unlinking a repository, appealing).
          */
         private val REGION_FREE = setOf("/privacy", "/rules", "/web.css", "/web.js", "/api/v1/info", "/language", "/sign-in", "/sign-out", "/me",
             "/login/callback", "/favicon.svg", "/account", "/me/export", "/me/delete-account", "/web/delete-account", "/web/restore-account", "/web/profile",
-            "/regions")
+            "/web/avatar-delete", "/me/written", "/regions")
 
         private fun regionFree(m: String, p: String): Boolean = p in REGION_FREE ||
-            (m == "GET" && p in setOf("/api/v1/me", "/api/v1/me/export")) ||
-            (m == "DELETE" && (p == "/api/v1/me" || p == "/api/v1/me/avatar" || (p.startsWith("/api/v1/libraries/") && (p.count { it == '/' } == 4 || p.endsWith("/repo"))))) ||
+            (m == "GET" && p in setOf("/api/v1/me", "/api/v1/me/export", "/api/v1/me/written")) ||
+            // (Every DELETE takes back something of the user's own.)
+            m == "DELETE" ||
             (m == "POST" && (p == "/api/v1/me/restore" || p == "/api/v1/logout" || p == "/api/v1/login" || p.startsWith("/api/v1/login/") ||
                 (p.startsWith("/api/v1/decisions/") && p.endsWith("/appeal")) || p.startsWith("/login/") ||
-                p.startsWith("/web/delete/") || p.startsWith("/web/appeal/") || p.startsWith("/web/repo-unlink/"))) ||
+                p.startsWith("/web/delete/") || p.startsWith("/web/appeal/") || p.startsWith("/web/repo-unlink/") ||
+                p.startsWith("/web/review-delete/") || p.startsWith("/web/review-reply-delete/"))) ||
             (m == "GET" && (p.startsWith("/login/") || p.startsWith("/me/delete/")))
 
         /** An address as one client: an IPv6 address by its first 64 bits, an IPv4 one as it is. */

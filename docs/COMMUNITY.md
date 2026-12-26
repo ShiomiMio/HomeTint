@@ -123,7 +123,7 @@ On the Icon libraries page, tap + → Community libraries.
 - When a library file is deleted (by its uploader, with their account, at the end of its "Only you" time, or replaced
   by a new version), the server keeps a copy in `kept/` (outside `files/`, never served) for 30 days, for
   administrators dealing with reports, appeals and requests from authorities; it does not count towards the space limit
-  and is deleted automatically (see section 8 of [PRIVACY.md](PRIVACY.md)).
+  (a person's libraries and copies together may take five times that; beyond it, 413 `quota`) and is deleted automatically (see section 8 of [PRIVACY.md](PRIVACY.md)).
 - Up to 8 ways to support, of which at most 4 payment code images (`qr` counts only towards the 8). Payment code
   images are accepted only as PNG, 64–1024 px per side: after reading the dimensions, the server redraws the image pixel
   by pixel as its own PNG, and all other data in the original file (text chunks, appended data) is discarded; files are
@@ -191,7 +191,7 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `PUT` / `DELETE /api/v1/libraries/<id>/like` | Yes | Like / unlike; returns `likes` (you cannot like your own libraries) |
 | `PUT` / `DELETE /api/v1/libraries/<id>/favorite` | Yes | Bookmark / remove bookmark |
 | `GET /privacy` | No | Privacy policy (filled in with this server's operator and contact details) |
-| `POST /api/v1/libraries[?replace=<id>][&private=1]` | Yes | Upload (request body is a zip); `replace` updates one of your own libraries (a library taken down cannot be updated: 403 `taken_down`); `private=1` makes it "Only you" |
+| `POST /api/v1/libraries[?replace=<id>][&private=0\|1]` | Yes | Upload (request body is a zip); `replace` updates one of your own libraries (a library taken down cannot be updated: 403 `taken_down`); `private=1` makes it "Only you", `private=0` public; without it, a new library is public and a new version is seen by whoever sees the library |
 | `PUT /api/v1/libraries/<id>/visibility` | Yes | `{"private": true\|false}` changes the visibility of your own library; returns `library` |
 | `DELETE /api/v1/libraries/<id>` | Yes | Deletes your own library. An administrator doing this to someone else's library does not delete it but takes it down, the same as `ban` below: request body `{"rule": "…", "note": "…"}`; 400 when `rule` is missing |
 | `POST /api/v1/libraries/<id>/report` | Yes | Report: `{"reason": "copyright\|inappropriate\|broken\|other", "note": "…"}` |
@@ -467,7 +467,7 @@ To stop offering the service in certain countries or regions:
 
 Visitors from these regions can open only `/privacy`, `/rules`, `/regions` (the "Available regions" page), `/language`
 and `GET /api/v1/info` (in which `available` is `false`, and the app tells the user so), and can sign in and out; view,
-export and delete their own data (including deleting libraries, the profile picture and the account); correct their
+export and delete their own data (including deleting libraries, reviews, the profile picture and the account); correct their
 author profile on the web pages; unlink GitHub repositories; and appeal. Other endpoints return 451
 `region_unsupported`, and the web pages show "The community isn't available in your country or region." IP addresses
 are looked up in memory only, and the results are not kept. Without `geoip.csv`, or when an address is not in the
