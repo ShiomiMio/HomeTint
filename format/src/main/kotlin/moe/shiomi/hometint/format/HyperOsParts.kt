@@ -317,12 +317,18 @@ internal object HyperOsParts {
     private class Drawn(val width: Int, val height: Int, val parts: List<Placed>, val angles: Map<Role, Pair<Double, Double>>,
                         val weekday: Int?, val date: Int?)
 
-    /** Elements a live icon's manifest may have for it to be read: pictures, date text, and commands that only set its frame rate. */
-    private val LIVE_TAGS = setOf("Icon", "Image", "Text", "ExternalCommands", "Trigger", "FrameRateCommand")
+    /**
+     * Elements a live icon's manifest may have for it to be read: pictures, date text, and commands that only set its frame
+     * rate, how often it is drawn, or a hidden picture's animation (HyperOS 4's clock shows its second hand with them when
+     * the launcher asks for it): [manifest] tells whether they are for a hidden one.
+     */
+    private val LIVE_TAGS = setOf("Icon", "Image", "Text", "ExternalCommands", "Trigger", "FrameRateCommand", "FolmeState", "FolmeConfig",
+        "FolmeCommand", "Function", "FunctionCommand", "VariableCommand", "ExternCommand", "IfCommand", "Consequent")
+    private val FOLME_COMMAND = Regex("<FolmeCommand\\b([^<>]*)>")
     private val TAG = Regex("<([A-Za-z][\\w.]*)")
-    private val ELEMENT = Regex("<(Image|Text)\\b([^>]*)>")
+    private val ELEMENT = Regex("<(Image|Text)\\b([^<>]*)>")
     private val ATTR = Regex("([A-Za-z]+)\\s*=\\s*\"([^\"]*)\"")
-    private val ICON = Regex("<Icon\\b([^>]*)>")
+    private val ICON = Regex("<Icon\\b([^<>]*)>")
     private val VARIABLE = Regex("<Variable\\s+name\\s*=\\s*\"(\\w{1,40})\"\\s+value\\s*=\\s*\"([^\"]{0,40})\"")
     private val LAYER = Regex("layer(\\d{1,2})")
     private val FOLDER = Regex("[A-Za-z0-9_]{1,40}")
@@ -335,13 +341,12 @@ internal object HyperOsParts {
      * What [manifest] (in [folder] of the tree) draws, each picture's size from [size] (its path -> width and height,
      * null when missing): pictures as they are; hands turning about the canvas's centre at the hour's, minute's or
      * second's pace (at whatever time they show); the picture of the day ("<name>.png" with srcid="#date": "<name>_1.png"
-     * to "_31.png"); the weekday's and the date's text, of which the colour is kept. Null for anything else: other
-     * elements (groups, variables, other text), pictures sized, faded or hidden, a hand turning about another point or
-     * at another pace.
+     * to "_31.png"); the weekday's and the date's text, of which the colour is kept; a hidden picture (alpha 0) not at all.
+     * Null for anything else: other elements (groups, variables, other text), pictures sized, faded or shown by an
+     * animation, a hand turning about another point or at another pace.
      */
     private fun manifest(manifest: ByteArray, folder: String, size: (String) -> Pair<Int, Int>?): Drawn? {
-        val text = String(manifest, Charsets.UTF_8).replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
-            .replace(Regex("<\\?.*?\\?>", RegexOption.DOT_MATCHES_ALL), "")
+        val text = without(without(String(manifest, Charsets.UTF_8), "<!--", "-->"), "<?", "?>")
         if (TAG.findAll(text).any { it.groupValues[1] !in LIVE_TAGS }) return null
         val icon = ICON.find(text)?.let { attrs(it.groupValues[1]) } ?: return null
         val w = icon["width"]?.let { eval(it) }?.toInt() ?: return null
@@ -351,6 +356,7 @@ internal object HyperOsParts {
         val angles = HashMap<Role, Pair<Double, Double>>()
         var weekday: Int? = null
         var date: Int? = null
+        val hidden = HashSet<String>()
         for (m in ELEMENT.findAll(text)) {
             val a = attrs(m.groupValues[2].removeSuffix("/"))
             if (m.groupValues[1] == "Text") {
@@ -364,7 +370,13 @@ internal object HyperOsParts {
                 }
                 continue
             }
-            if (a.keys.any { it !in IMAGE_ATTRS }) return null
+            if (a.keys.any { it !in IMAGE_ATTRS } || parts.size >= MAX_PARTS) return null
+            val alpha = a["alpha"]?.let { eval(it) ?: return null } ?: 255.0
+            if (alpha == 0.0) {
+                a["name"]?.let { hidden += it }
+                continue
+            }
+            if (alpha != 255.0) return null
             if ((a["cornerRadius"]?.let { eval(it) } ?: 0.0) != 0.0) return null
             val src = a["src"]?.takeIf { s -> s.isNotEmpty() && '/' !in s && '\\' !in s && !s.startsWith(".") } ?: return null
             val srcid = a["srcid"]?.replace(" ", "")
@@ -416,10 +428,27 @@ internal object HyperOsParts {
             if (angles.put(role, zero to (minute ?: 0.0)) != null) return null
             parts += Placed(first, left, top, role)
         }
+        if (FOLME_COMMAND.findAll(text).any { attrs(it.groupValues[1])["target"] !in hidden }) return null
         return Drawn(w, h, parts, angles, weekday, date)
     }
 
-    private val IMAGE_ATTRS = setOf("src", "srcid", "x", "y", "align", "alignV", "pivotX", "pivotY", "rotation", "name", "cornerRadius")
+    /** [text] without what is between [start] and [end], both gone with it (its comments). (No regex: with many unclosed ones it would take minutes.) */
+    private fun without(text: String, start: String, end: String): String {
+        val out = StringBuilder(text.length)
+        var at = 0
+        while (true) {
+            val i = text.indexOf(start, at)
+            val e = if (i < 0) -1 else text.indexOf(end, i + start.length)
+            if (e < 0) return out.append(text, at, text.length).toString()
+            out.append(text, at, i)
+            at = e + end.length
+        }
+    }
+
+    /** Most pictures of a manifest that are drawn (all are held in memory together). */
+    private const val MAX_PARTS = 64
+
+    private val IMAGE_ATTRS = setOf("src", "srcid", "x", "y", "align", "alignV", "pivotX", "pivotY", "rotation", "name", "cornerRadius", "alpha")
 
     /** Each time variable at 12:00:00. */
     private val TIME_ZERO = mapOf("hour12" to 0.0, "hour24" to 0.0, "minute" to 0.0, "second" to 0.0, "msec" to 0.0)
