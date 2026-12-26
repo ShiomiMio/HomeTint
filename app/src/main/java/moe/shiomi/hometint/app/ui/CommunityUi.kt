@@ -131,6 +131,9 @@ fun communityError(res: android.content.res.Resources, e: Throwable): String = r
     },
 )
 
+/** Sending the same again may still work after [e]: the connection, or a limit; not what the server refuses for good. */
+fun mayStillWork(e: Throwable): Boolean = e !is Community.ApiException || e.code in setOf("rate_limited", "server_error", "too_long")
+
 /**
  * Signing out at a source, asked first: [start] opens a dialog saying what signing out means; once confirmed the
  * page shows the user signed out ([pending]) while the session ends, then [done] runs. [now]: without asking (a
@@ -192,7 +195,7 @@ fun StatusLabel(text: String, container: androidx.compose.ui.graphics.Color, con
  * server keeps and where (its privacy policy; PIPL's separate consent to a transfer abroad).
  *
  * [waiting] from the click until it ends; [busy] only while its page isn't open yet. Come back from the browser without
- * having signed in, [start] opens the same page again.
+ * having signed in, [start] starts anew.
  */
 class SignIn(val waiting: Boolean, val busy: Boolean, val start: () -> Unit)
 
@@ -200,7 +203,8 @@ class SignIn(val waiting: Boolean, val busy: Boolean, val start: () -> Unit)
 fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (String) -> Unit): SignIn {
     val ctx = LocalContext.current
     var request by rememberSaveable { mutableStateOf<String?>(null) }
-    var address by rememberSaveable { mutableStateOf<String?>(null) }
+    // The sign-in this one took the place of: the browser may still come back with it.
+    var before by rememberSaveable { mutableStateOf<String?>(null) }
     var interval by rememberSaveable { mutableLongStateOf(2000L) }
     var until by rememberSaveable { mutableLongStateOf(0L) }
     var starting by remember { mutableStateOf(false) }
@@ -211,7 +215,7 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
         Community.loginResults.collect { r ->
             if (r == null || source == null || r.source != source) return@collect
             // (Another sign-in's result, while this one waits: left for its own page.)
-            if (request != null && r.request != request) return@collect
+            if (request != null && r.request != request && !(r.request == before && r.login != null)) return@collect
             Community.loginResults.value = null
             request = null
             if (r.login != null) signedIn(r.login) else if (r.error != null) onError(r.error)
@@ -258,7 +262,6 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
                     interval = s.interval
                     until = s.expiresAt
                     request = s.request
-                    address = s.url
                     page.get()?.let { p -> browse(p, s.url) }
                 }.onFailure(onError)
             }
@@ -271,9 +274,13 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
     }
     return SignIn(waiting = req != null || starting || asking, busy = starting || asking) {
         if (source == null || starting) return@SignIn
-        // (Under way: back from the browser without having signed in, its page is opened again.)
-        val again = address
-        if (request != null && again != null) return@SignIn browse(ctx, again)
+        // (Under way: back from the browser without having signed in. A new one, as the server lets only the browser that
+        // opened a sign-in's page first go on with it. Agreed to its policy already.)
+        if (request != null) {
+            before = request
+            request = null
+            return@SignIn begin()
+        }
         // (The dialog asks the server which version is in force; agreed to it already, the sign-in goes straight on.)
         asking = true
     }
@@ -432,17 +439,19 @@ val PROFILE_REPORT_REASONS = listOf(
 
 /**
  * Reporting a library: the reason (radio buttons, as a single-choice dialog), and details in the reporter's own words
- * (several lines; needed for "Other", which says nothing by itself).
+ * (several lines; needed for "Other", which says nothing by itself). [draft]: the reason and details of a report that
+ * couldn't be sent.
  */
 @Composable
 fun ReportDialog(
     title: String? = null,
     reasons: List<Pair<String, Int>> = REPORT_REASONS,
+    draft: Pair<String, String>? = null,
     onDismiss: () -> Unit,
     onReport: (reason: String, note: String) -> Unit,
 ) {
-    var reason by rememberSaveable { mutableStateOf<String?>(null) }
-    val note = rememberTextFieldState()
+    var reason by rememberSaveable { mutableStateOf(draft?.first) }
+    val note = rememberTextFieldState(draft?.second.orEmpty())
     val text = Safe.text(note.text.toString(), moe.shiomi.hometint.format.Limits.DESCRIPTION_MAX, multiline = true)
     val missing = reason == "other" && text.isEmpty()
     AlertDialog(

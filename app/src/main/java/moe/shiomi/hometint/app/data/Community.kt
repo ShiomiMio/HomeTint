@@ -992,13 +992,17 @@ object Community {
     /** How long to wait before each further try at trading the code (ms). */
     private val REDEEM_WAITS = listOf(1000L, 2000L, 4000L)
 
+    /** No further try once this much time has gone by (ns): each may take until its timeout, and the user is waiting. */
+    private const val RETRY_FOR = 15_000_000_000L
+
     /** [block], tried again after each of [waits] while the server isn't reached (what it answers is final). */
     internal fun <T> retrying(waits: List<Long>, block: () -> T): T {
+        val from = System.nanoTime()
         for (wait in waits) {
             try {
                 return block()
             } catch (e: IOException) {
-                if (e is ApiException) throw e
+                if (e is ApiException || System.nanoTime() - from > RETRY_FOR) throw e
                 Thread.sleep(wait)
             }
         }

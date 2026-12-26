@@ -75,6 +75,7 @@ import moe.shiomi.hometint.app.data.Community
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.format.RatingLevel
 import moe.shiomi.hometint.format.Search
 import moe.shiomi.hometint.format.Versions
@@ -106,6 +107,36 @@ private const val TAB_ME = 2
 
 /** A GitHub user name as the community uses them (also in the address of their GitHub page). */
 internal val LOGIN_NAME = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
+
+/** The id of a library's download in [UiTasks], before its entry's. */
+private const val DOWNLOAD = "download:"
+
+/**
+ * Downloads of the community pages, by page ([heldKey]): what was [asked] for last, and once it is [done] how it went,
+ * until the page has gone on with it (made anew meanwhile, turning the phone for example, it still does).
+ */
+private object Downloads {
+    class Done(val entry: Community.Entry, val result: Result<Pair<java.io.File, Libraries.Inspection?>>)
+
+    val asked = HashMap<String, String>()
+    val done = androidx.compose.runtime.mutableStateMapOf<String, Done>()
+
+    /** The page goes on with its download: it is over here. */
+    fun take(page: String) {
+        asked.remove(page)
+        done.remove(page)
+    }
+
+    /** The page was closed for good. (What was read for an icon pack and not installed: its copy goes.) */
+    fun forget(page: String) {
+        asked.remove(page)
+        done.remove(page)?.let(::drop)
+    }
+
+    fun drop(d: Done) {
+        d.result.getOrNull()?.second?.let(Libraries::discard)
+    }
+}
 
 @Composable
 internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boolean = false) {
@@ -145,10 +176,15 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
     var decisionId by rememberSaveable { mutableStateOf<String?>(null) }
     // (An appeal can be made once: what was typed is kept until it is sent.)
     var drafts by rememberSaveable { mutableStateOf<Map<String, String>>(HashMap()) }
-    var downloading by remember { mutableStateOf<String?>(null) }
+    // A report that couldn't be sent: its reason and details, for the dialog it is sent from again.
+    var reportDraft by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    // The download under way, outside the page (UiTasks): turning the phone doesn't lose it.
+    val downloads = heldKey("downloads:" + owner.orEmpty())
+    val download = UiTasks.running.entries.firstOrNull { it.key.startsWith(DOWNLOAD) }
+    val downloading = download?.key?.removePrefix(DOWNLOAD)
     // The library whose uploader's ways to support them are shown.
     var supporting by rememberSaveable { mutableStateOf<String?>(null) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    val progress = download?.value?.fraction?.coerceAtLeast(0f) ?: 0f
     val tick = Store.tick.intValue
     // The libraries here that are a catalog library: installed from it, or the one it was uploaded from.
     val locals = remember(tick, reload, resumed, source) {
@@ -308,40 +344,50 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         scope.launch {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    val json = Community.export(ctx, s)
-                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(json) } ?: error("no stream")
-                }.onFailure {
-                    // (The system made the empty file already: taken away again.)
-                    bestEffort { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+                    // (The file picker made the file already, empty: taken away again when there is nothing to put in it.)
+                    val json = runCatching { Community.export(ctx, s) }.onFailure { moe.shiomi.hometint.app.data.Convert.deleteIfEmpty(ctx, uri) }.getOrThrow()
+                    moe.shiomi.hometint.app.data.Exports.document(ctx, uri, json.size.toLong()) { it.write(json) }
                 }
             }.onSuccess { message(resources.getString(R.string.community_exported)) }.onFailure(::failed)
         }
     }
 
-    fun get(s: String, e: Community.Entry) {
+    /** Downloads [e]; then this page ([Downloads]) opens its preview, or installs it as an icon pack ([asPack]). */
+    fun fetch(s: String, e: Community.Entry, asPack: Boolean) {
         if (downloading != null) return
-        downloading = e.id
-        progress = 0f
-        scope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching {
-                    var shown = 0
-                    Community.download(ctx, s, e) { p ->
-                        val pct = (p * 100).toInt()
-                        if (pct != shown) {
-                            shown = pct
-                            progress = p
-                        }
-                    }
-                }
-            }
-            downloading = null
-            r.onSuccess { f -> ImportPreviewActivity.open(ctx, Community.uriOf(ctx, f), e.title(locale), e.id, e.owner, e.ownerName, e.ownerAvatar) }.onFailure {
-                // (Signed out beyond what the server gives without an account: signing in goes on.)
-                if (login == null && (it as? Community.ApiException)?.code == "signed_out") signInAsked() else failed(it)
-            }
+        val app = ctx.applicationContext
+        val title = e.title(locale)
+        Downloads.asked[downloads] = e.id
+        UiTasks.start(DOWNLOAD + e.id, { report ->
+            // (Whole percents, as an upload's.)
+            val f = Community.download(app, s, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
+            f to if (asPack) Libraries.inspectFile(app, f, title) else null
+        }) { r ->
+            val d = Downloads.Done(e, r)
+            if (Downloads.asked[downloads] == e.id) Downloads.done[downloads] = d else Downloads.drop(d)
         }
     }
+    val done = Downloads.done[downloads]
+    LaunchedEffect(done) {
+        if (done == null) return@LaunchedEffect
+        Downloads.take(downloads)
+        val e = done.entry
+        done.result.onSuccess { (f, inspection) ->
+            if (inspection != null) {
+                Libraries.Task.install(ctx, inspection, e.id, asPack = true)
+                nav.open(Dest.IconPacks)
+            } else ImportPreviewActivity.open(ctx, Community.uriOf(ctx, f), e.title(locale), e.id, e.owner, e.ownerName, e.ownerAvatar)
+        }.onFailure {
+            // (Signed out beyond what the server gives without an account: signing in goes on.)
+            if (login == null && (it as? Community.ApiException)?.code == "signed_out") signInAsked() else failed(it)
+        }
+    }
+    val activity = androidx.activity.compose.LocalActivity.current
+    androidx.compose.runtime.DisposableEffect(downloads) {
+        // (Closed for good: what is still being downloaded opens nothing any more.)
+        onDispose { if (activity?.isChangingConfigurations != true) Downloads.forget(downloads) }
+    }
+    fun get(s: String, e: Community.Entry) = fetch(s, e, asPack = false)
 
     /**
      * Library [e] as an icon pack of its own: the copy here if there is one, else downloaded (checked as every download
@@ -353,24 +399,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             nav.open(Dest.IconPacks)
             return
         }
-        if (downloading != null || Libraries.Task.running) return
-        downloading = e.id
-        progress = 0f
-        scope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching {
-                    val f = Community.download(ctx, s, e) { p -> progress = p }
-                    Libraries.inspectFile(ctx, f, e.title(locale))
-                }
-            }
-            downloading = null
-            r.onSuccess { inspection ->
-                Libraries.Task.install(ctx, inspection, e.id, asPack = true)
-                nav.open(Dest.IconPacks)
-            }.onFailure {
-                if (login == null && (it as? Community.ApiException)?.code == "signed_out") signInAsked() else failed(it)
-            }
-        }
+        if (!Libraries.Task.running) fetch(s, e, asPack = true)
     }
 
     // Opening the page checks for updates: libraries set to update by themselves install a newer version the catalog
@@ -909,6 +938,8 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         // (One's own page is read again on coming back: its bio and contacts may have been changed meanwhile. The last
         // answer stays shown while it is asked again.)
         val page by produceState<Result<Community.AuthorPage>?>(null, reload, source, login, resumed.takeIf { self }) {
+            // (Tried again: loading, not the failure from before.)
+            if (value?.isFailure == true) value = null
             val r = source?.let { s -> withContext(Dispatchers.IO) { runCatching { Community.author(ctx, s, owner) } } }
             value = if (r?.isFailure == true && value?.isSuccess == true) value else r
         }
@@ -948,8 +979,11 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     }
                 }
                 p == null || s == null -> item(contentType = "empty") {
-                    val gone = r.exceptionOrNull().let { it is Community.ApiException && it.code == "not_found" }
-                    EmptyState(stringResource(if (r.isFailure && !gone) R.string.community_unavailable else R.string.no_matching_libraries), R.drawable.ic_collections)
+                    val why = r.exceptionOrNull()?.takeUnless { it is Community.ApiException && it.code == "not_found" }
+                    if (why == null) EmptyState(stringResource(R.string.no_matching_libraries), R.drawable.ic_collections)
+                    else EmptyState(communityError(LocalResources.current, why), R.drawable.ic_error, error = true) {
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
+                    }
                 }
                 else -> {
                     val a = p.author
@@ -1278,23 +1312,49 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         "report_name" -> ReportDialog(
             title = stringResource(R.string.community_report_profile),
             reasons = PROFILE_REPORT_REASONS.filter { it.first != "avatar" || authorHasPicture },
-            onDismiss = { dialog = null },
+            draft = reportDraft,
+            onDismiss = {
+                dialog = null
+                reportDraft = null
+            },
         ) { reason, note ->
             dialog = null
+            reportDraft = null
             val s = source ?: return@ReportDialog
             val who = owner ?: return@ReportDialog
             scope.launch {
                 withContext(Dispatchers.IO) { runCatching { Community.reportUser(ctx, s, who, reason, note) } }
-                    .onSuccess { message(resources.getString(R.string.community_reported)) }.onFailure(::failed)
+                    .onSuccess { message(resources.getString(R.string.community_reported)) }.onFailure {
+                        failed(it)
+                        if (mayStillWork(it) && dialog == null) {
+                            reportDraft = reason to note
+                            dialog = "report_name"
+                        }
+                    }
             }
         }
-        "report" -> ReportDialog(title = entryName.ifEmpty { null }?.let { stringResource(R.string.community_report) + " · " + it }, onDismiss = { dialog = null }) { reason, note ->
+        "report" -> ReportDialog(
+            title = entryName.ifEmpty { null }?.let { stringResource(R.string.community_report) + " · " + it },
+            draft = reportDraft,
+            onDismiss = {
+                dialog = null
+                reportDraft = null
+            },
+        ) { reason, note ->
             dialog = null
+            reportDraft = null
             val s = source ?: return@ReportDialog
             val id = target ?: return@ReportDialog
             scope.launch {
                 withContext(Dispatchers.IO) { runCatching { Community.report(ctx, s, id, reason, note) } }
-                    .onSuccess { message(resources.getString(R.string.community_reported)) }.onFailure(::failed)
+                    .onSuccess { message(resources.getString(R.string.community_reported)) }.onFailure {
+                        failed(it)
+                        if (mayStillWork(it) && dialog == null) {
+                            reportDraft = reason to note
+                            target = id
+                            dialog = "report"
+                        }
+                    }
             }
         }
         "delete" -> AlertDialog(
