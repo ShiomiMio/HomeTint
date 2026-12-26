@@ -29,14 +29,19 @@ final class FilledIcon {
         if (far > 0) {
             // (In the 108 dp layer: the circle's radius is 36 dp, the picture's side W * 36 * 0.72 / far dp.)
             float side = picture.getWidth() * 36f * 0.72f / far;
-            return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE),
+            return adaptive(new ColorDrawable(Color.WHITE),
                     new InsetDrawable(new BitmapDrawable(ctx.getResources(), picture), (108f - side) / 2f / 108f), mono);
         }
         Rect c = plate ? ColorLayer.contentOf(picture) : null;
         Bitmap art = c == null ? picture : IconRender.whole(picture, c);
         // (Nothing painted: the picture in the circle the shapes share, on white.)
         float inset = c != null ? Launcher3Hooks.BLEED : Launcher3Hooks.OUTSIDE + (1 - 2 * Launcher3Hooks.OUTSIDE) * (1 - 0.7071f) / 2;
-        return new AdaptiveIconDrawable(new ColorDrawable(c != null ? IconRender.edgeColor(picture, c) : Color.WHITE),
+        return adaptive(new ColorDrawable(c != null ? IconRender.edgeColor(picture, c) : Color.WHITE),
                 new InsetDrawable(new BitmapDrawable(ctx.getResources(), art), inset), mono);
+    }
+
+    /** (Before Android 13 icons have no monochrome layer.) */
+    private static Drawable adaptive(Drawable back, Drawable front, Drawable mono) {
+        return android.os.Build.VERSION.SDK_INT < 33 ? new AdaptiveIconDrawable(back, front) : new AdaptiveIconDrawable(back, front, mono);
     }
 }

@@ -60,7 +60,7 @@ final class StatusReport {
     }
 
     @RequiresApi(34)
-    private static void register(Answers answers) {
+    static void register(Answers answers) {
         try {
             Context ctx = application();
             if (ctx == null) throw new IllegalStateException("no application");

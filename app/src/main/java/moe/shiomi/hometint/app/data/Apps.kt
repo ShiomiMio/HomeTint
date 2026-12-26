@@ -13,7 +13,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Process
@@ -21,6 +20,7 @@ import android.os.SystemClock
 import android.util.LruCache
 import androidx.annotation.WorkerThread
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import java.text.Collator
@@ -250,7 +250,7 @@ object Previews {
         val h = d.intrinsicHeight.coerceAtLeast(1)
         val across = (1 - PLATED * w / maxOf(w, h)) / 2
         val down = (1 - PLATED * h / maxOf(w, h)) / 2
-        return AdaptiveIconDrawable(ColorDrawable(Color.WHITE), InsetDrawable(d, across, down, across, down))
+        return AdaptiveIconDrawable(Color.WHITE.toDrawable(), InsetDrawable(d, across, down, across, down))
     }
 
     /**

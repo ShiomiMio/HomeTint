@@ -778,10 +778,10 @@ final class PackLayer {
      */
     private static Drawable atNow(Ready face) {
         Context ctx = context;
-        if (ctx == null || !(face.layers instanceof AdaptiveIconDrawable a) || !(a.getForeground() instanceof LayerDrawable fg)) return null;
+        if (ctx == null || !(face.layers() instanceof AdaptiveIconDrawable a) || !(a.getForeground() instanceof LayerDrawable fg)) return null;
         // (Kept from one minute to the next, and asked for by several threads.)
         synchronized (a) {
-            return atNow(ctx, a, fg, face.own, face.hands);
+            return atNow(ctx, a, fg, face.own(), face.hands());
         }
     }
 

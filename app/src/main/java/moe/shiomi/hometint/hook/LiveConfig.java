@@ -40,7 +40,7 @@ final class LiveConfig {
      * were read again). Ids are content hashes, so entries stay valid across config changes; only "missing" is
      * forgotten then (the file may have been uploaded since).
      */
-    private static final android.util.LruCache<String, Object> files = new android.util.LruCache<String, Object>(12 << 20) {
+    static final android.util.LruCache<String, Object> files = new android.util.LruCache<String, Object>(12 << 20) {
         @Override
         protected int sizeOf(String key, Object value) {
             return value instanceof Bitmap ? ((Bitmap) value).getAllocationByteCount() : 1;
@@ -389,7 +389,7 @@ final class LiveConfig {
      * Decoded colour icons by id (content hashes, valid across config changes), up to 8 MB; a missing file is
      * remembered until the next config change, so it isn't asked for (and logged) at every icon build.
      */
-    private static final android.util.LruCache<String, Object> colorFiles = new android.util.LruCache<String, Object>(8 << 20) {
+    static final android.util.LruCache<String, Object> colorFiles = new android.util.LruCache<String, Object>(8 << 20) {
         @Override
         protected int sizeOf(String key, Object value) {
             return value instanceof Bitmap ? ((Bitmap) value).getAllocationByteCount() : 1;
@@ -664,7 +664,7 @@ final class LiveConfig {
     }
 
     /** The day of the month the icons were last drawn for, once dates are watched. */
-    private static volatile int day;
+    static volatile int day;
 
     /** When the pack's keywords were last looked up. */
     private static volatile long keywordsAt;
@@ -673,7 +673,7 @@ final class LiveConfig {
      * Each minute while the launcher is shown, and when it comes back: a default app chosen since moves an icon pack's
      * keyword icon.
      */
-    private static void checkKeywords() {
+    static void checkKeywords() {
         long now = android.os.SystemClock.uptimeMillis();
         if (keywordsAt != 0 && now - keywordsAt < 30_000 || !PackLayer.packChosen()) return;
         keywordsAt = now;
@@ -681,10 +681,10 @@ final class LiveConfig {
         new Thread(PackLayer::checkKeywords, "HomeTint-keywords").start();
     }
 
-    private static volatile int palette;
+    static volatile int palette;
 
     /** The system's colours, from the wallpaper or chosen, as one number. */
-    private static int palette(Context ctx) {
+    static int palette(Context ctx) {
         int h = 0;
         for (int id : new int[]{android.R.color.system_accent1_500, android.R.color.system_accent2_500, android.R.color.system_accent3_500,
                 android.R.color.system_neutral1_500, android.R.color.system_neutral2_500}) h = 31 * h + ctx.getColor(id);
