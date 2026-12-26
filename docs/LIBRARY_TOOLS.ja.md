@@ -340,7 +340,7 @@ hometint-libtools upgrade SeaSalt.zip
 hometint-libtools preview SeaSalt
 ```
 
-アイコンライブラリの隣に `SeaSalt-preview.html` を生成します（`preview .` はフォルダの隣に `<フォルダ名>-preview.html` を生成します）。1 つのファイルで、どのブラウザでもネットワーク接続なしで開けます。アプリごとに、ライトとダークのテーマアイコンのプレート上の Monet アイコン、カラーアイコン、そしてダークの四角の上にカラーアイコンのダークモード画像（アイコンライブラリ形式の 2.12 節、ある場合）を表示します。エイリアスには参照先のアプリが示されます。プレートの色は AOSP Launcher3 と同じで、サンプルの壁紙の色から計算され、ページ上部で切り替えられます。ページにはアイコンライブラリの情報と `check` が報告するエラーと警告も表示され、パッケージ名でアプリを絞り込めます。
+アイコンライブラリの隣に `SeaSalt-preview.html` を生成します（`preview .` はフォルダの隣に `<フォルダ名>-preview.html` を生成します）。1 つのファイルで、どのブラウザでもネットワーク接続なしで開けます。アプリごとに、ライトとダークのテーマアイコンのプレート上の Monet アイコン、カラーアイコン、ダークの四角の上にカラーアイコンのダークモード画像（アイコンライブラリ形式の 2.12 節、ある場合）、そしてアプリの時計とカレンダーとそのダークモード版を表示します。エイリアスには参照先のアプリが示されます。プレートの色は AOSP Launcher3 と同じで、サンプルの壁紙の色から計算され、ページ上部で切り替えられます。ページにはアイコンライブラリの情報と `check` が報告するエラーと警告も表示され、パッケージ名でアプリを絞り込めます。
 
 | オプション | |
 |---|---|
@@ -388,7 +388,7 @@ jobs:
 | `ok` | 合格したかどうか（終了コードと一致） |
 | `errors`、`warnings`、`notes` | 各レベルの結果の件数 |
 | `library` | `name`、`id`、`version`、`author`、`format` |
-| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages`、`calendars`（完全なカレンダーの数）、`fallbackPictures`、`entryPoints`（読み取った Activity 名の数）、`extraColorIcons`、`layeredIcons`、`darkIcons`（ダークモード版のあるカラーアイコン）、`clocks`、`calendarBackgrounds`、`dynamicApps`（動的な画像のあるアプリ）、`categories`、`launcherKeywords` |
+| `stats` | `apps`（カバーするアプリ数）、`monetApps`、`colorApps`、`extraMonetIcons`、`aliases`、`aliasIcons`、`images`、`imageBytes`、`zipBytes`、`cover`、`dedupableApps`（`pack` がエイリアスにできるアプリ数）、`oversizedImages`、`calendars`（完全なカレンダーの数）、`fallbackPictures`、`entryPoints`（読み取った Activity 名の数）、`extraColorIcons`、`layeredIcons`、`darkIcons`（ダークモード版のあるカラーアイコン）、`clocks`、`calendarBackgrounds`、`darkClocks`、`darkCalendars`、`darkCalendarBackgrounds`（それぞれダークモード版のあるものの数）、`dynamicApps`（動的な画像のあるアプリ）、`categories`、`launcherKeywords` |
 | `findings` | 各結果：`level`（`error` / `warning` / `note`）、`code`、`path`（`null` の場合あり）、`message` |
 | `apps` | カバーするアプリの一覧（`--list` を付けた場合のみ） |
 
@@ -446,7 +446,8 @@ jobs:
 | `entry_points` | エントリファイルが読み取られない（情報ファイルがない、または JSON オブジェクトではない）か、その一部の項目が無視されます | 情報ファイルと同じ場所に `"パッケージ名": ["完全な Activity クラス名"]` の形で書きます |
 | `entry_points_size` | エントリファイルが 4 MB を超えており、読み取られません | アイコンライブラリに必要なパッケージだけを残します |
 | `layer_icon` | レイヤー（`.<基本名>_foreground.png`）の隣にカラーアイコンがないため、使われません | 隣にアイコン `<基本名>.png` を置きます |
-| `dark_icon` | ダークモードの画像（`.<基本名>_dark.png`）の隣にカラーアイコンがないため、使われません | 隣にアイコン `<基本名>.png` を置きます |
+| `dark_icon` | ダークモードの画像（`.<基本名>_dark.png`）の隣に対応する画像がないため、使われません | 隣に対応するアイコン、日付アイコン、時計のレイヤー、またはカレンダーの背景を置きます |
+| `calendar_dark_days` | カレンダーの 31 日分の日付アイコンのうち一部にしかダークモード版がないため、どれも使われません | 足りない日を追加します（`.icon_1_dark.png` から `.icon_31_dark.png` まで） |
 | `pack_data` | `hometint-icon-pack.json` が読み取られません（情報ファイルがない、または JSON オブジェクトではない） | [フォーマット仕様 §2.10](LIBRARY_FORMAT.ja.md#210-hometint-icon-packjson) のとおりに書きます |
 | `pack_data_size` | `hometint-icon-pack.json` が 4 MB を超えており、読み取られません | 小さくします |
 | `pack_data_paths` | `hometint-icon-pack.json` のパスがアイコンライブラリ内のどのアイコンも指しておらず、無視されます | パスを直すか、アイコンを追加します |
@@ -477,6 +478,8 @@ jobs:
 | `png16` | 1 チャンネルあたり 16 ビットの PNG で、読み取り時は 8 ビットとして扱われます（`pack` が変換します） |
 | `mono_size`、`color_size` | 画像が HomeTint の保存するサイズより大きくなっています（`pack` が事前に縮小します） |
 | `color_square` | カラーアイコンが正方形ではありません。HomeTint は透明な正方形の中央に配置します（`pack` が事前に処理します） |
+| `clock_dark`、`calendar_dark` | アプリのアイコンにはダークモード版がありますが、時計またはカレンダーにはないため、ダークモードでもライトのままです |
+| `calendar_text_dark` | カレンダーの背景にダークモード版がありますが、`calendarText` に `dark` の色がありません。その上の日付はライトモードの色になります |
 | `calendar_icon` | アイコンライブラリにその種類のアイコンがないアプリのカレンダー（カラーまたは Monet）です。その日付アイコンは、そのアプリのその種類のアイコンがこのアイコンライブラリのものである場合にだけ使われます |
 | `fallback_files` | `fallback` が書かれていますが、フォールバックの画像（`.iconback_<n>.png`、`.iconmask.png`、`.iconupon.png`）がないため、機能しません |
 | `clock_icon` | 時計のアプリにアイコンライブラリ内のアイコン（自分のものもエイリアス経由のものも）がありません。針を回さないランチャーでは何も表示されません |

@@ -61,6 +61,30 @@ object Preview {
         }
         val aliases = lib.info.aliases
         val apps = check.apps().sorted()
+        // Clocks and calendars (§2.8, §2.4, §2.9) as they look with no time or date told: their pictures as they are, the
+        // calendar's first day, else its background; each with its dark version (§2.12).
+        val scan = LibraryZip.Scan(lib.base, lib.info, lib.images.map { it.item }, packData = check.packDataRead)
+        val darks = LibraryZip.darks(scan)
+        val clocks = LibraryZip.clocks(scan).filter { it.layers.isNotEmpty() }.associateBy { it.target }
+        val calendars = LibraryZip.calendars(scan).associateBy { it.target }
+        val backgrounds = LibraryZip.dateBackgrounds(scan)
+        /** [pictures] drawn over each other, the first at the bottom; [dark]: on the dark square. */
+        fun stack(pictures: List<LibraryZip.Item>, dark: Boolean): String {
+            val layers = pictures.map { pic(it.path) ?: return "" }
+            return "<span class=\"c s${if (dark) " k" else ""}\">" + layers.joinToString("") { "<i class=\"$it\"></i>" } + "</span>"
+        }
+        fun live(app: String): String {
+            val out = StringBuilder()
+            clocks[app]?.let { c ->
+                out.append(stack(c.layers.map { it.second }, false))
+                LibraryZip.darkLayers(c, darks)?.let { l -> out.append(stack(l.map { it.second }, true)) }
+            }
+            val calendar = calendars[app]
+            val day = calendar?.days?.first() ?: backgrounds[app] ?: return out.toString()
+            out.append(stack(listOf(day), false))
+            (if (calendar != null) LibraryZip.darkDays(calendar, darks)?.first() else darks[day])?.let { out.append(stack(listOf(it), true)) }
+            return out.toString()
+        }
         val rows = StringBuilder()
         for (app in apps) {
             val of = aliases[app]
@@ -74,6 +98,7 @@ object Preview {
             else rows.append("<span class=\"none\"></span><span class=\"none\"></span>")
             if (color != null) rows.append("<span class=\"c $color\"></span>") else rows.append("<span class=\"none\"></span>")
             if (dark != null) rows.append("<span class=\"c k $dark\"></span>")
+            rows.append(live(app))
             rows.append("<div><code>").append(esc(app)).append("</code>")
             if (of != null) rows.append("<small>→ ").append(esc(of)).append("</small>")
             rows.append("</div></li>\n")
@@ -121,14 +146,14 @@ ul.apps small{display:block;opacity:.7;font-size:11px;overflow-wrap:anywhere}
 .m.l{background:var(--lb)}.m.d{background:var(--db)}
 .m::after{content:"";position:absolute;inset:0;-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
 .m.l::after{background:var(--lf)}.m.d::after{background:var(--df)}
-.c{border-radius:0;background:var(--u) center/contain no-repeat}.c.k{border-radius:8px;background-color:#1c1c1a}.none{border:1px dashed #8886}
+.c{border-radius:0;background:var(--u) center/contain no-repeat}.c.k{border-radius:8px;background-color:#1c1c1a}.s i{position:absolute;inset:0;background:var(--u) center/contain no-repeat}.none{border:1px dashed #8886}
 ul.findings{padding-left:20px}li.error b{color:#c5221f}li.warning b{color:#b06000}
 $css</style></head><body>
 <h1>$title</h1>
 <dl>$facts</dl>
 ${if (findings.isEmpty()) "<p>${t("The check found no errors or warnings.", "检查没有发现错误或警告。")}</p>" else "<ul class=\"findings\">$findings</ul>"}
 <div class="bar">$swatches<input type="search" placeholder="${t("Filter by package", "按包名筛选")}"></div>
-<p><small>${t("Each app: Monet icon on the light and dark themed-icon plates (AOSP Launcher3 colours from a sample wallpaper colour), then its colour icon and, on a dark square, its colour icon's dark mode picture when it has one.", "每个应用依次为：浅色和深色主题图标底板上的莫奈图标（按示例壁纸颜色计算的 AOSP Launcher3 配色）、彩色图标，以及深色方块上的彩色图标深色模式图片（如有）。")}</small></p>
+<p><small>${t("Each app: Monet icon on the light and dark themed-icon plates (AOSP Launcher3 colours from a sample wallpaper colour), then its colour icon and, on a dark square, its colour icon's dark mode picture when it has one; then its clock and its calendar (the first day, else its background), each followed by its dark version on a dark square.", "每个应用依次为：浅色和深色主题图标底板上的莫奈图标（按示例壁纸颜色计算的 AOSP Launcher3 配色）、彩色图标，以及深色方块上的彩色图标深色模式图片（如有）；然后是时钟和日历（第 1 天，没有时为日历底图），各自的深色版本（如有）排在后面的深色方块上。")}</small></p>
 <ul class="apps">
 $rows</ul>
 <script>

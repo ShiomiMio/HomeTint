@@ -288,7 +288,7 @@ final class LiveConfig {
 
     private static volatile java.util.Map<String, ColorIcon> colors = java.util.Collections.emptyMap();
 
-    /** Packages with a colour icon that has a picture for dark mode: their icons are drawn again when the mode changes. */
+    /** Packages with a colour icon, clock or calendar that has pictures for dark mode: their icons are drawn again when the mode changes. */
     static volatile java.util.Set<String> darkPackages = java.util.Collections.emptySet();
 
     /** Whether the launcher is in dark mode (watchDate keeps it current). */
@@ -302,9 +302,10 @@ final class LiveConfig {
         if (c == null) c = m.get(pkg);
         // (No file: the system's own icon, set for this entry point or package.)
         if (c == null || c.file == null) return null;
-        // (A library calendar: today's picture, in dark mode too: the icon's own picture for it shows one fixed date.)
+        // (A library calendar: today's picture, in dark mode today's dark one, or the same without: the icon's own
+        // picture for it shows one fixed date.)
         String day = LibraryLive.colorDay(pkg, act);
-        return day == null ? c : new ColorIcon(day, null, c.shaped);
+        return day == null ? c : new ColorIcon(day, LibraryLive.darkDay(pkg, act), c.shaped);
     }
 
     /**
@@ -643,7 +644,9 @@ final class LiveConfig {
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
             colors = parseColors(colorText);
             LibraryLive.load(p == null ? null : p.getString(Keys.LIVE, ""));
-            darkPackages = darkPackages(colors);
+            java.util.Set<String> dark = darkPackages(colors);
+            dark.addAll(LibraryLive.darkPackages());
+            darkPackages = dark;
             stamps = p == null ? moe.shiomi.hometint.core.IconStamps.EMPTY : moe.shiomi.hometint.core.IconStamps.of(
                     moe.shiomi.hometint.BuildConfig.VERSION_CODE, p.getString(Keys.RULES, ""), p.getString(Keys.LIBRARY, ""),
                     colorText, p.getString(Keys.CHAIN, Keys.DEFAULT_CHAIN), p.getFloat(Keys.SCALE, 1f),

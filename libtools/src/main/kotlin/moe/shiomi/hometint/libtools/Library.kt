@@ -83,7 +83,7 @@ class Library(
         private fun dotName(path: String, file: String): String {
             val stem = file.substringBeforeLast('.')
             val dir = path.split('/').let { it.getOrNull(it.size - 2) }
-            val day = Regex("(?:^\\.|_)(?:icon|monochrome)_(\\d+)$").find(stem)?.groupValues?.get(1)
+            val day = Regex("(?:^\\.|_)(?:icon_(\\d+)(?:_dark)?|monochrome_(\\d+))$").find(stem)?.groupValues?.get(1)
             return when {
                 stem == ".iconback" -> Msg.t("back plates are numbered: .iconback_1.png", "底板需要编号：.iconback_1.png")
                 day != null && day.startsWith("0") -> Msg.t("day numbers have no leading zero: .icon_1.png to .icon_31.png", "日期没有前导零：.icon_1.png 到 .icon_31.png")

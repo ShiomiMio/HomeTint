@@ -88,6 +88,16 @@ object Unpack {
             }
             val layered = LibraryZip.layered(scan).associateBy { it.icon }
             val darks = LibraryZip.darks(scan)
+            /** The dark picture of [from] (§2.12) beside its copy at [path]. */
+            fun copyDark(path: String, from: LibraryZip.Item) {
+                darks[from]?.let { d -> copy(LibraryZip.darkPath(path, d.path.substringAfterLast('.')), d) }
+            }
+            /** [from], a calendar's or a clock's picture, for [target] as [name], with its dark one. */
+            fun copyExtra(target: String, name: String, from: LibraryZip.Item) {
+                val path = LibraryZip.appExtraPath(target, name + "." + from.path.substringAfterLast('.')) ?: return
+                copy(path, from)
+                copyDark(path, from)
+            }
             for ((alias, item) in LibraryZip.aliased(scan)) {
                 val ext = item.path.substringAfterLast('.')
                 val suffix = if (item.kind == LibraryZip.Kind.COLOR) "icon" else "monochrome"
@@ -98,7 +108,7 @@ object Unpack {
                 write(path, byPath.getValue(item.path).read())
                 expanded++
                 // (Its dark picture and layers beside its copy, each keeping its own extension.)
-                darks[item]?.let { d -> copy(LibraryZip.darkPath(path, d.path.substringAfterLast('.')), d) }
+                copyDark(path, item)
                 val l = layered[item] ?: continue
                 val (fg, bg) = LibraryZip.layerPaths("$pkg/" + path.substringAfter('/').substringBeforeLast('.') + ".png") ?: continue
                 l.foreground?.let { copy(fg.removeSuffix(".png") + "." + it.path.substringAfterLast('.'), it) }
@@ -108,7 +118,7 @@ object Unpack {
             val aliases = lib.info.aliases.keys
             for (mono in listOf(false, true)) for (c in LibraryZip.calendars(scan, mono)) {
                 if (c.target !in aliases || LibraryZip.dayOf(c.days[0].path, mono)?.first == c.target) continue
-                c.days.forEachIndexed { i, d -> copy(LibraryZip.appExtraPath(c.target, (if (mono) "monochrome_" else "icon_") + "${i + 1}." + d.path.substringAfterLast('.')), d) }
+                c.days.forEachIndexed { i, d -> copyExtra(c.target, (if (mono) "monochrome_" else "icon_") + "${i + 1}", d) }
             }
             val clocks = LinkedHashMap(data.clocks)
             for (c in LibraryZip.clocks(scan)) {
@@ -117,14 +127,14 @@ object Unpack {
                 if (c.target !in aliases || LibraryZip.clockOf(first.path)?.target == c.target) continue
                 // (The pack data file names at most 64 clocks: the rest stay with their aliases' apps.)
                 if (c.target !in clocks && clocks.size >= LibraryZip.MAX_CLOCKS) { clocksLeft++; continue }
-                c.layers.forEachIndexed { i, (_, item) -> copy(LibraryZip.appExtraPath(c.target, "clock_${i + 1}." + item.path.substringAfterLast('.')), item) }
-                c.monoLayers.forEachIndexed { i, (_, item) -> copy(LibraryZip.appExtraPath(c.target, "clock_mono_${i + 1}." + item.path.substringAfterLast('.')), item) }
+                c.layers.forEachIndexed { i, (_, item) -> copyExtra(c.target, "clock_${i + 1}", item) }
+                c.monoLayers.forEachIndexed { i, (_, item) -> copyExtra(c.target, "clock_mono_${i + 1}", item) }
                 clocks[c.target] = c.clock
             }
             if (clocks.size > data.clocks.size) packData = pretty(Json.parse(LibraryZip.packDataJson(data.copy(clocks = clocks)).toByteArray())) + "\n"
             for ((t, item) in LibraryZip.dateBackgrounds(scan)) {
                 if (t !in aliases || LibraryZip.dateBackgroundOf(item.path) == t) continue
-                copy(LibraryZip.appExtraPath(t, "calendar_background." + item.path.substringAfterLast('.')), item)
+                copyExtra(t, "calendar_background", item)
             }
             for ((t, pictures) in LibraryZip.dynamicPictures(scan)) {
                 // (An alias of one of its entry points gives a package its app's dynamic pictures too: §2.11.)
