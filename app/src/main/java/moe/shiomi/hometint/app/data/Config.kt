@@ -104,6 +104,8 @@ data class LibraryRef(
     val homepage: String? = null,
     /** The community catalog entry it was installed from (docs/COMMUNITY.md), if any. */
     val community: String? = null,
+    /** The source [community] is an entry of (its address), when that isn't the build's own: only that one can update it. */
+    val communitySource: String? = null,
     /** The library's own id from its info (docs/LIBRARY_FORMAT.md §4.4): a newer version with the same id updates it. */
     val libId: String? = null,
     /** Where its icons came from on this phone, so it can be made again (an update); null: a zip or older. */
@@ -329,6 +331,7 @@ data class Config(
                         if (it.license.isNotEmpty()) put("license", it.license)
                         it.homepage?.let { h -> put("homepage", h) }
                         it.community?.let { id -> put("community", id) }
+                        it.communitySource?.let { s -> put("community_source", s) }
                         it.libId?.let { id -> put("lib_id", id) }
                         it.source?.let { s -> put("src", s.toJson()) }
                         if (it.renamed) put("renamed", true)
@@ -386,6 +389,7 @@ data class Config(
                         license = Safe.text(e.optString("license"), LibraryRef.LICENSE_MAX),
                         homepage = Safe.https(e.optString("homepage")),
                         community = Safe.communityId(e.optString("community")),
+                        communitySource = Safe.text(e.optString("community_source"), 200).ifEmpty { null },
                         libId = Safe.libraryId(e.optString("lib_id")),
                         source = LibSource.from(e.optJSONObject("src")),
                         renamed = e.optBoolean("renamed", false),

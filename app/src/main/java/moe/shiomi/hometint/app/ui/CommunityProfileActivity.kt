@@ -76,6 +76,8 @@ internal fun CommunityProfileScreen(nav: Nav) {
     var reload by remember { mutableIntStateOf(0) }
     // Null while loading; the server's answer once there.
     var bio by remember { mutableStateOf<String?>(null) }
+    // A bio that couldn't be saved yet, as it was typed.
+    var bioDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var contacts by remember { mutableStateOf<List<Contacts.Entry>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -121,6 +123,7 @@ internal fun CommunityProfileScreen(nav: Nav) {
             val r = withContext(Dispatchers.IO) { runCatching { Community.setProfile(ctx, source, newBio, newContacts) } }
             saving = false
             r.onSuccess { (b, c) ->
+                bioDraft = null
                 bio = b
                 contacts = c
                 if (removed != null) {
@@ -137,6 +140,11 @@ internal fun CommunityProfileScreen(nav: Nav) {
                 bio = beforeBio
                 contacts = before
                 if (it is Community.ApiException && it.code == "signed_out") nav.back?.invoke() else message(communityError(resources, it))
+                // (Not saved, and it may still be: back to what was typed.)
+                if (newBio != beforeBio) {
+                    bioDraft = newBio
+                    if (mayStillWork(it) && dialog == null) dialog = "bio"
+                }
             }
         }
     }
@@ -323,9 +331,13 @@ internal fun CommunityProfileScreen(nav: Nav) {
     val list = contacts.orEmpty()
     when (dialog) {
         "bio" -> TextInputDialog(
-            title = stringResource(R.string.community_bio), initial = b, confirm = stringResource(R.string.save), multiline = true,
+            title = stringResource(R.string.community_bio), initial = bioDraft ?: b, confirm = stringResource(R.string.save), multiline = true,
             // (Emptied: no bio.)
-            check = { Safe.text(it, Community.BIO_MAX, multiline = true).trim() }, onDismiss = { dialog = null },
+            check = { Safe.text(it, Community.BIO_MAX, multiline = true).trim() },
+            onDismiss = {
+                dialog = null
+                bioDraft = null
+            },
         ) { text ->
             dialog = null
             save(text, list)

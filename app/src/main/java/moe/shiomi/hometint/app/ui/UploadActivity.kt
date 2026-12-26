@@ -100,15 +100,26 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
     val source = remember(reload, resumed) { Community.current(ctx) }
     val signOut = rememberSignOut(source) { reload++ }
     val login = remember(reload, resumed, source) { source?.let { Community.login(ctx, it) } }.takeIf { !signOut.pending }
+    // Why the user's own list couldn't be had, when it couldn't.
+    var meFailed by remember { mutableStateOf<Throwable?>(null) }
     val me by produceState<Community.Me?>(null, reload, resumed, source, login) {
         if (source == null || login == null || !value?.login.equals(login, ignoreCase = true)) value = null
-        if (source != null && login != null) value = withContext(Dispatchers.IO) { runCatching { Community.me(ctx, source) }.getOrNull() } ?: value
+        meFailed = null
+        if (source != null && login != null) {
+            val r = withContext(Dispatchers.IO) { runCatching { Community.me(ctx, source) } }
+            meFailed = r.exceptionOrNull()
+            value = r.getOrNull() ?: value
+        }
     }
     // The upload this library becomes again: the one it was uploaded as, or the user's own one it was installed from.
-    // (Until the user's list is in, the remembered one; one no longer there is uploaded anew.)
+    // (One no longer there is uploaded anew.)
     val remembered = remember(reload, source, lib.id) { source?.let { Community.uploaded(ctx, lib.id, it) } }
     val online = me?.libraries?.let { mine -> mine.firstOrNull { it.id == remembered } ?: mine.firstOrNull { it.id == lib.community } }
     val replace = online?.id ?: remembered.takeIf { me == null }
+    // Uploaded before, but who sees that upload isn't known yet: nothing is sent until it is (one for the user alone
+    // would become public).
+    val unknown = login != null && me == null && (remembered != null || lib.community != null)
+    val unknownWhy = meFailed.takeIf { unknown }
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     // A source being added that HomeTint doesn't run: asked about first.
     var pendingSource by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,7 +176,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
 
     fun upload() {
         val s = source ?: return
-        if (busy) return
+        if (busy || unknown) return
         if (version != lib.version) update { it.copy(version = version) }
         // (A library made before ids gets one: later versions, here and on other phones, are known by it.)
         if (lib.libId == null) update { it.copy(libId = Libraries.newLibId()) }
@@ -174,9 +185,10 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         val app = ctx.applicationContext
         val into = held
         val asPrivate = private
+        val maxSize = me?.maxSize ?: 0
         UiTasks.start(job, { report ->
             // (Whole percents: the bar doesn't need more, and the page isn't drawn again for less.)
-            Community.upload(app, s, current, replace, asPrivate) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
+            Community.upload(app, s, current, replace, asPrivate, maxSize) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
         }) { r ->
             UiTasks.say(into, UiTasks.Message({ res ->
                 r.fold(
@@ -224,7 +236,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         }
         group(settingsHeader, settings.size, key = { settings[it] }, id = "settings") { i, shapes ->
             val key = settings[i]
-            val waiting = key == "account" && signIn.waiting
+            val waiting = (key == "account" && signIn.waiting) || (key == "visibility" && unknown && unknownWhy == null)
             val (title, value, error) = when (key) {
                 "source" -> Triple(R.string.community_source, source?.removePrefix("https://")?.removeSuffix("/") ?: stringResource(R.string.community_no_source), source == null)
                 "account" -> Triple(
@@ -238,9 +250,10 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                 )
                 "visibility" -> Triple(
                     R.string.upload_visibility,
-                    if (private) lines(stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, me?.privateDays ?: 30, me?.privateDays ?: 30))
+                    if (unknown) (if (unknownWhy == null) stringResource(R.string.loading) else communityError(resources, unknownWhy))
+                    else if (private) lines(stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, me?.privateDays ?: 30, me?.privateDays ?: 30))
                     else stringResource(R.string.upload_public),
-                    false,
+                    unknownWhy != null,
                 )
                 else -> Triple(R.string.community_support, listPhrase(me?.support.orEmpty().map { supportName(it) }).ifEmpty { stringResource(R.string.not_set) }, false)
             }
@@ -250,15 +263,19 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                     when (key) {
                         "source" -> dialog = if (sources.isEmpty()) "add" else "sources"
                         "account" -> if (login == null) signIn.start() else dialog = "account"
-                        "visibility" -> dialog = "visibility"
+                        // (Not known: asked for again.)
+                        "visibility" -> if (unknown) reload++ else dialog = "visibility"
                         else -> ctx.startActivity(Intent(ctx, CommunitySupportActivity::class.java))
                     }
                 },
-                enabled = !busy && !waiting,
+                enabled = !busy && !(if (key == "account") signIn.busy else waiting),
                 shapes = shapes,
                 colors = segmentedColors(),
                 supportingContent = { Text(value, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
-                trailingContent = { if (waiting) LoadingIndicator(Modifier.size(Spacing.Space300)) },
+                trailingContent = {
+                    if (waiting) LoadingIndicator(Modifier.size(Spacing.Space300))
+                    else if (key == "visibility" && unknown) TextButton(shapes = ButtonDefaults.shapes(), onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
+                },
             ) { Text(stringResource(title)) }
         }
         // What others see of it (written into the library here as well).
@@ -334,7 +351,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                 }
                 Button(
                     shapes = ButtonDefaults.shapes(),
-                    enabled = !busy && source != null && login != null && lib.license.isNotEmpty(),
+                    enabled = !busy && !unknown && source != null && login != null && lib.license.isNotEmpty(),
                     onClick = { upload() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {

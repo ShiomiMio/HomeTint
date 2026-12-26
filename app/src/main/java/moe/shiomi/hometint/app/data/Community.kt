@@ -57,7 +57,8 @@ object Community {
     private const val MAX_CATALOG_BYTES = 4 shl 20
     private const val MAX_PREVIEW_BYTES = 512 shl 10
     private const val MAX_ZIP_BYTES = 64L shl 20
-    private const val MAX_RESPONSE_BYTES = 256 shl 10
+    /** An answer of the server's (an account with many libraries, or its export, is a few hundred KB). */
+    private const val MAX_RESPONSE_BYTES = 4 shl 20
     private const val MAX_ENTRIES = 5000
     private const val MAX_SOURCES = 20
     private const val MAX_REDIRECTS = 5
@@ -183,11 +184,14 @@ object Community {
     )
 
     /**
-     * [stale]: the server could not be reached; this is the copy from the last visit. [newer]: a later format.
-     * [notice]: the server's announcement in this device's language (a change to its privacy policy told in advance,
-     * say).
+     * [stale]: the server could not be reached, or answered with an error ([refused]); this is the copy from the last
+     * visit. [newer]: a later format. [notice]: the server's announcement in this device's language (a change to its
+     * privacy policy told in advance, say).
      */
-    class Catalog(val name: String, val entries: List<Entry>, val stale: Boolean, val newer: Boolean, val privacy: String? = null, val notice: String? = null)
+    class Catalog(
+        val name: String, val entries: List<Entry>, val stale: Boolean, val newer: Boolean, val privacy: String? = null, val notice: String? = null,
+        val refused: ApiException? = null,
+    )
 
     /**
      * Who runs a server and where it keeps data (a country code), told before signing in. [policies]: the version of
@@ -217,9 +221,10 @@ object Community {
     }
 
     /**
-     * A moderation decision about the user: [kind] "library" ([library], named [name], taken down) or "account"
-     * (banned); [rule] the rule broken (a report reason, or "repeated"); [note] the admin's note; [appeal] and its
-     * [answer] with [status] ("" none yet, "pending", "upheld" (final) or "overturned"); [canAppeal] until [appealUntil].
+     * A moderation decision about the user: [kind] "library" ([library], named [name], taken down), "account" (banned),
+     * "name", "review" or "reply" (removed); [rule] the rule broken (a report reason, or "repeated"); [note] the admin's
+     * note; [appeal] and its [answer] with [status] ("" none yet, "pending", "upheld" (final) or "overturned");
+     * [canAppeal] until [appealUntil].
      */
     class Decision(
         val id: String, val kind: String, val library: String, val name: String, val rule: String, val note: String, val at: Long,
@@ -347,20 +352,26 @@ object Community {
                         if (etag != null) keep(tag, etag.toByteArray()) else tag.delete()
                         b
                     }
-                    else -> throw IOException("HTTP ${c.responseCode}")
+                    // (Reached, and refused: the server says why, "region_unsupported" for example.)
+                    else -> {
+                        answer(c)
+                        throw IOException("HTTP ${c.responseCode}")
+                    }
                 }
             } finally {
                 c.disconnect()
             }
         }
         fresh.getOrNull()?.let { return parse(source, it) }
-        if (cached.isFile) bestEffort { return parse(source, cached.readBytes(), stale = true) }
-        throw UnavailableException(fresh.exceptionOrNull() ?: IOException("unavailable"))
+        val why = fresh.exceptionOrNull()
+        if (cached.isFile) bestEffort { return parse(source, cached.readBytes(), stale = true, refused = why as? ApiException) }
+        throw why as? ApiException ?: UnavailableException(why ?: IOException("unavailable"))
     }
 
     /**
      * Libraries installed from a catalog whose copy from the last visit (nothing is fetched) lists a newer version:
-     * library id -> its source and catalog entry.
+     * library id -> its source and catalog entry. Only the source a library came from counts: an entry's id is public,
+     * so any other source could list it with files of its own.
      */
     @WorkerThread
     fun cachedUpdates(ctx: Context, libraries: List<LibraryRef>): Map<String, Pair<String, Entry>> {
@@ -373,7 +384,7 @@ object Community {
             for (e in catalog.entries) {
                 if (e.hidden) continue
                 for (lib in mine) {
-                    if (lib.community != e.id || lib.id in out) continue
+                    if (lib.community != e.id || lib.id in out || cameFrom(ctx, lib) != source) continue
                     val c = moe.shiomi.hometint.format.Versions.compare(e.version, lib.version)
                     if (if (c != null) c > 0 else e.version != lib.version) out[lib.id] = source to e
                 }
@@ -383,23 +394,44 @@ object Community {
     }
 
     /**
-     * The sources whose catalog libraries [ids] (community entries installed here) may come from: those whose last copy
-     * lists one of them, and those with no copy yet.
+     * The source community library [lib] was installed from: the build's own unless another was kept with it (the first
+     * one, in a build without its own).
      */
-    @WorkerThread
-    fun sourcesFor(ctx: Context, ids: Set<String>): List<String> = if (ids.isEmpty()) emptyList() else sources(ctx).filter { source ->
-        val file = File(dir(ctx, source), "catalog.json").takeIf { it.isFile } ?: return@filter true
-        runCatching { parse(source, file.readBytes(), stale = true).entries.any { it.id in ids } }.getOrDefault(true)
+    fun cameFrom(ctx: Context, lib: LibraryRef): String? = lib.communitySource ?: sources(ctx).firstOrNull()
+
+    /** The sources (of those still here) that [libraries] installed from a catalog came from. */
+    fun sourcesFor(ctx: Context, libraries: List<LibraryRef>): List<String> {
+        val from = libraries.filter { it.community != null }.mapNotNullTo(HashSet()) { cameFrom(ctx, it) }
+        return sources(ctx).filter { it in from }
     }
 
-    internal fun parse(source: String, bytes: ByteArray, stale: Boolean = false): Catalog {
+    /** The last zips downloaded, newest first: "<entry id> <source>" a line. */
+    private const val GOT = "got"
+    private const val GOT_MAX = 20
+
+    /** Entry [id]'s zip was got from [source]: the library installed from it keeps that ([downloadedFrom]). */
+    @Synchronized
+    private fun got(ctx: Context, id: String, source: String) {
+        val others = prefs(ctx).getString(GOT, "").orEmpty().split('\n').filter { it.isNotEmpty() && !it.startsWith("$id ") }
+        prefs(ctx).edit { putString(GOT, (listOf("$id $source") + others).take(GOT_MAX).joinToString("\n")) }
+    }
+
+    /**
+     * Where entry [id]'s zip was last downloaded from, as a library installed from it keeps it
+     * ([LibraryRef.communitySource]): null for the build's own source.
+     */
+    fun downloadedFrom(ctx: Context, id: String): String? =
+        prefs(ctx).getString(GOT, "").orEmpty().split('\n').firstOrNull { it.startsWith("$id ") }?.substringAfter(' ')
+            ?.takeIf { it != normalize(BuildConfig.COMMUNITY_SERVER) }
+
+    internal fun parse(source: String, bytes: ByteArray, stale: Boolean = false, refused: ApiException? = null): Catalog {
         val o = Json.obj(bytes) ?: throw IOException("not a catalog")
         val format = o.int("format")
         if (format < 1) throw IOException("not a HomeTint community catalog")
         val seen = HashSet<String>()
         val entries = o.list("libraries").take(MAX_ENTRIES).mapNotNull { entry(source, it.asObject()) }.filter { seen.add(it.id) }
         val name = Safe.text(o.str("name"), Limits.NAME_MAX).ifEmpty { URL(source).host }
-        return Catalog(name, entries, stale, format > FORMAT, fileUrl(source, o.str("privacy")), notice(o["notice"].asObject()))
+        return Catalog(name, entries, stale, format > FORMAT, fileUrl(source, o.str("privacy")), notice(o["notice"].asObject()), refused)
     }
 
     /** The announcement's text in this device's language (its own, its language, English, then any), while it lasts. */
@@ -763,7 +795,10 @@ object Community {
     fun download(ctx: Context, source: String, e: Entry, progress: (Float) -> Unit): File {
         val dir = dir(ctx)
         val f = File(dir, "${e.sha256}.zip")
-        if (f.isFile && f.length() == e.size && sha256(f) == e.sha256) return f.also { it.setLastModified(System.currentTimeMillis()) }
+        if (f.isFile && f.length() == e.size && sha256(f) == e.sha256) {
+            got(ctx, e.id, source)
+            return f.also { it.setLastModified(System.currentTimeMillis()) }
+        }
         // (A file of its own for each download: two at once of the same library each hash what they themselves wrote.)
         val part = File.createTempFile("${e.sha256}.", ".part", dir)
         try {
@@ -783,7 +818,11 @@ object Community {
                     throw ApiException("signed_out", 401)
                 }
                 if (c.responseCode == 429) throw ApiException("rate_limited", 429)
-                if (c.responseCode != HttpURLConnection.HTTP_OK) throw UnavailableException(IOException("HTTP ${c.responseCode}"))
+                if (c.responseCode != HttpURLConnection.HTTP_OK) {
+                    // (What the server says first: a library taken down meanwhile isn't a lost connection.)
+                    answer(c)
+                    throw UnavailableException(IOException("HTTP ${c.responseCode}"))
+                }
                 if (c.contentLengthLong > e.size) throw MismatchException()
                 val md = MessageDigest.getInstance("SHA-256")
                 var total = 0L
@@ -817,6 +856,7 @@ object Community {
             } catch (x: Exception) {
                 throw IOException("could not keep the download", x)
             }
+            got(ctx, e.id, source)
             return f
         } finally {
             part.delete()
@@ -931,8 +971,10 @@ object Community {
         if (pending == null || !ours) return LoginResult(source, request, null, ApiException("elsewhere", 0))
         val result = if (System.currentTimeMillis() > pending.long("until", 0)) LoginResult(source, request, null, ApiException("expired", 410))
         else try {
-            val o = call(source, "POST", "api/v1/login/$request/redeem",
-                Json.write(mapOf("code" to code, "verifier" to pending.str("verifier"))).toByteArray(), null)
+            val body = Json.write(mapOf("code" to code, "verifier" to pending.str("verifier"))).toByteArray()
+            // (Just back from the browser the app may still be cut off the network (ColorOS does that): tried a few times
+            // before the sign-in, which GitHub has confirmed already, is given up.)
+            val o = retrying(REDEEM_WAITS) { call(source, "POST", "api/v1/login/$request/redeem", body, null) }
             val login = o.str("login").takeIf { LOGIN.matches(it) } ?: throw IOException("bad answer")
             val session = o.str("session").takeIf { it.length in 16..200 } ?: throw IOException("bad answer")
             prefs(ctx).edit {
@@ -945,6 +987,26 @@ object Community {
         }
         loginResults.value = result
         return result
+    }
+
+    /** How long to wait before each further try at trading the code (ms). */
+    private val REDEEM_WAITS = listOf(1000L, 2000L, 4000L)
+
+    /** No further try once this much time has gone by (ns): each may take until its timeout, and the user is waiting. */
+    private const val RETRY_FOR = 15_000_000_000L
+
+    /** [block], tried again after each of [waits] while the server isn't reached (what it answers is final). */
+    internal fun <T> retrying(waits: List<Long>, block: () -> T): T {
+        val from = System.nanoTime()
+        for (wait in waits) {
+            try {
+                return block()
+            } catch (e: IOException) {
+                if (e is ApiException || System.nanoTime() - from > RETRY_FOR) throw e
+                Thread.sleep(wait)
+            }
+        }
+        return block()
     }
 
     @WorkerThread
@@ -989,11 +1051,12 @@ object Community {
 
     private val RULES = setOf("copyright", "inappropriate", "broken", "other", "repeated", "spam")
     private val STATUSES = setOf("", "pending", "upheld", "overturned")
+    private val DECISIONS = setOf("library", "account", "name", "review", "reply")
 
     /** A decision as the server sent it (its texts cleaned; unknown kinds left out). */
-    private fun decision(d: Map<String, Any?>?): Decision? {
+    internal fun decision(d: Map<String, Any?>?): Decision? {
         if (d == null) return null
-        val kind = d.str("kind").takeIf { it == "library" || it == "account" || it == "name" || it == "review" } ?: return null
+        val kind = d.str("kind").takeIf { it in DECISIONS } ?: return null
         val id = d.str("id").takeIf(::isId) ?: return null
         return Decision(
             id = id, kind = kind, library = d.str("library").takeIf(::isId).orEmpty(), name = Safe.text(d.str("name"), Limits.NAME_MAX),
@@ -1087,12 +1150,9 @@ object Community {
         authed(ctx, source, "POST", "api/v1/me/restore", ByteArray(0))
     }
 
-    /** Everything the server keeps about the user, as it sends it (JSON), written to [out]. */
+    /** Everything the server keeps about the user, as it sends it (JSON). */
     @WorkerThread
-    fun export(ctx: Context, source: String, out: java.io.OutputStream) {
-        val o = authed(ctx, source, "GET", "api/v1/me/export", null)
-        out.write(Json.write(o).toByteArray())
-    }
+    fun export(ctx: Context, source: String): ByteArray = Json.write(authed(ctx, source, "GET", "api/v1/me/export", null)).toByteArray()
 
     /**
      * Whether the user agreed at [source] to its policies in [version] ("" for servers before versions: agreed at all).
@@ -1112,10 +1172,11 @@ object Community {
 
     /**
      * Uploads [lib] (as the zip HomeTint exports) to [source], replacing the user's own library [replace] if given.
+     * [maxSize]: the largest zip the server takes ([Me.maxSize]; 0: not known); a larger one isn't sent at all.
      * [progress] follows it: the zip made (0..1 over its pictures), sent (0..1 over its bytes), then the server's checks.
      */
     @WorkerThread
-    fun upload(ctx: Context, source: String, lib: LibraryRef, replace: String?, private: Boolean, progress: (UploadStage, Float) -> Unit): Entry {
+    fun upload(ctx: Context, source: String, lib: LibraryRef, replace: String?, private: Boolean, maxSize: Long, progress: (UploadStage, Float) -> Unit): Entry {
         // (A file of its own: two uploads at once don't write into one another's.)
         val f = File.createTempFile("upload", ".zip", dir(ctx))
         try {
@@ -1123,6 +1184,7 @@ object Community {
             f.outputStream().use { out -> Libraries.writeZip(lib, out) { done, total -> progress(UploadStage.PREPARING, done.toFloat() / total) } }
             val query = listOfNotNull(replace?.takeIf(::isId)?.let { "replace=$it" }, "private=1".takeIf { private })
             val path = "api/v1/libraries" + if (query.isEmpty()) "" else query.joinToString("&", "?")
+            if (maxSize > 0 && f.length() > maxSize) throw ApiException("too_large", 413)
             progress(UploadStage.SENDING, 0f)
             val o = authed(ctx, source, "POST", path, f) { p -> progress(if (p >= 1f) UploadStage.CHECKING else UploadStage.SENDING, p) }
             val e = entry(source, o["library"].asObject()) ?: throw IOException("bad answer")
@@ -1279,9 +1341,10 @@ object Community {
         }
     }
 
-    /** The source a library installed from a community ([communityId]) most likely came from. */
+    /** The source community library [communityId], installed here, came from; the current one when that one is gone. */
     @WorkerThread
-    fun sourceOf(ctx: Context, communityId: String): String? = sourcesFor(ctx, setOf(communityId)).firstOrNull() ?: current(ctx)
+    fun sourceOf(ctx: Context, communityId: String): String? =
+        sourcesFor(ctx, Store.config.libraries.filter { it.community == communityId }).firstOrNull() ?: current(ctx)
 
     /**
      * Library [id]'s reviews from [offset], as the user (signed in or not) may see them; [up]: only those recommending it
@@ -1455,7 +1518,8 @@ object Community {
     private fun answer(c: HttpURLConnection): Map<String, Any?> {
         val code = c.responseCode
         val stream = if (code >= 400) c.errorStream else c.inputStream
-        val bytes = stream?.use { LibraryZip.readLimited(it, MAX_RESPONSE_BYTES) } ?: ByteArray(0)
+        // (One larger than that is an error, not an empty answer: a page would show nothing where there is something.)
+        val bytes = stream?.use { LibraryZip.readLimited(it, MAX_RESPONSE_BYTES) ?: throw IOException("answer too large") } ?: ByteArray(0)
         val o = if (bytes.isEmpty()) emptyMap() else Json.obj(bytes) ?: throw IOException("not JSON")
         if (code >= 400) {
             val err = o.str("error").takeIf { it.length <= 40 && it.all { ch -> ch.isLetterOrDigit() || ch == '_' } } ?: "server_error"
@@ -1501,7 +1565,7 @@ object Community {
                         c.doOutput = true
                         c.setRequestProperty("Content-Type", body.type)
                         c.setFixedLengthStreamingMode(body.bytes.size)
-                        c.outputStream.use { it.write(body.bytes) }
+                        sending(c) { c.outputStream.use { it.write(body.bytes) } }
                     }
                     is File -> {
                         c.doOutput = true
@@ -1511,16 +1575,18 @@ object Community {
                         if (c is HttpsURLConnection) c.sslSocketFactory = SmallSendBuffer(c.sslSocketFactory, SEND_BUFFER)
                         val total = body.length()
                         c.setFixedLengthStreamingMode(total)
-                        c.outputStream.use { out ->
-                            body.inputStream().use { input ->
-                                val buf = ByteArray(64 * 1024)
-                                var sent = 0L
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    out.write(buf, 0, n)
-                                    sent += n
-                                    progress(sent.toFloat() / total)
+                        sending(c) {
+                            c.outputStream.use { out ->
+                                body.inputStream().use { input ->
+                                    val buf = ByteArray(64 * 1024)
+                                    var sent = 0L
+                                    while (true) {
+                                        val n = input.read(buf)
+                                        if (n < 0) break
+                                        out.write(buf, 0, n)
+                                        sent += n
+                                        progress(sent.toFloat() / total)
+                                    }
                                 }
                             }
                         }
@@ -1540,6 +1606,18 @@ object Community {
             }
         }
         throw IOException("too many redirects")
+    }
+
+    /**
+     * Runs [write], which sends [c]'s body. A server that refuses an upload from its headers (too large, the day's limit)
+     * answers and closes before the body is through, so writing fails: its answer, if it came, is what went wrong.
+     */
+    private inline fun sending(c: HttpURLConnection, write: () -> Unit) {
+        try {
+            write()
+        } catch (e: IOException) {
+            if (runCatching { c.responseCode }.getOrDefault(0) < 400) throw e
+        }
     }
 
     /** TLS sockets as [base] makes them, their send buffer [bytes] at most. */

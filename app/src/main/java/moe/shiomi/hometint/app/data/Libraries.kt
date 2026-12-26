@@ -28,6 +28,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import moe.shiomi.hometint.BuildConfig
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.LibraryMaker.Content
 import moe.shiomi.hometint.app.data.LibraryMaker.NewLibrary
 import moe.shiomi.hometint.app.data.LibraryMaker.PackOptions
@@ -448,6 +449,7 @@ object Libraries {
             translations = if (keepName) new.translations.mapValues { (_, t) -> t.copy(name = null) }.filterValues { it.description != null }
             else new.translations,
             community = new.community ?: old.community,
+            communitySource = if (new.community != null) new.communitySource else old.communitySource,
             libId = new.libId ?: old.libId,
             source = if (zip) null else new.source ?: old.source,
             autoUpdate = old.autoUpdate,
@@ -489,17 +491,19 @@ object Libraries {
     /**
      * The installed library [meta] (a zip being imported) is a version of: the same id, else the one from the same
      * community entry; null when none. [sure] is false for a guess (same name and author, no id), offered but not chosen.
+     * [sameSource]: whether a library with that entry's id came from the same source as the zip (any source can list an id).
      */
-    fun existing(meta: Meta, name: String, community: String?, uploadedFrom: String? = null): Pair<LibraryRef, Boolean>? {
+    fun existing(meta: Meta, name: String, community: String?, uploadedFrom: String? = null,
+                 sameSource: (LibraryRef) -> Boolean = { true }): Pair<LibraryRef, Boolean>? {
         val libs = Store.config.libraries.filter { !it.saved }
         // The same community entry: the server lets only its uploader replace it. ([uploadedFrom]: the library here this
         // phone uploaded as that entry: the very same.)
-        community?.let { c -> libs.firstOrNull { it.community == c || it.id == uploadedFrom }?.let { return it to true } }
+        community?.let { c -> libs.firstOrNull { (it.community == c && sameSource(it)) || it.id == uploadedFrom }?.let { return it to true } }
         meta.id?.let { id ->
             libs.firstOrNull { it.libId == id }?.let { lib ->
                 // Anyone can write an id: another author, or another community entry, makes it a guess.
                 val sameAuthor = lib.author.isEmpty() || meta.author.isEmpty() || lib.author.equals(meta.author, ignoreCase = true)
-                val sameEntry = community == null || lib.community == null || lib.community == community
+                val sameEntry = community == null || lib.community == null || (lib.community == community && sameSource(lib))
                 return lib to (sameAuthor && sameEntry)
             }
         }
@@ -928,7 +932,7 @@ object Libraries {
                 author = s.meta.author, description = s.meta.description, version = s.meta.version,
                 color = icons.count { it.color }, cover = cover, shape = s.meta.shape,
                 translations = s.meta.translations, license = s.meta.license, homepage = s.meta.homepage, designer = s.meta.designer,
-                community = community, libId = s.meta.id,
+                community = community, communitySource = community?.let { c -> CommunityFeature.downloadedFrom(ctx, c) }, libId = s.meta.id,
             )
         }
     }

@@ -167,7 +167,7 @@ internal fun LazyListScope.supportGroup(
                 },
             ) { Text(e.label) }
         } else {
-            NavItem(R.drawable.ic_add, stringResource(R.string.support_add), null, shapes, onClick = onAdd)
+            NavItem(R.drawable.ic_add, stringResource(R.string.support_add), null, shapes, enabled = enabled, onClick = onAdd)
         }
     }
 }
@@ -343,8 +343,10 @@ internal fun SupportEntriesSheet(
         val scope = rememberCoroutineScope()
         val qr = e.kind == PackSupport.Kind.QR
         // (What is saved: a code kept as text drawn large enough to print.)
+        var unread by remember(e.value) { mutableStateOf(false) }
         val picture by produceState<Bitmap?>(null, e.value) {
             value = withContext(Dispatchers.IO) { runCatching { if (qr) QrPictures.bitmap(e.value, QR_SAVE_SIDE) else image(e.value) }.getOrNull() }
+            unread = value == null
         }
         val saved = stringResource(R.string.image_saved)
         val failed = stringResource(R.string.support_image_failed)
@@ -357,6 +359,7 @@ internal fun SupportEntriesSheet(
                     val p = picture
                     if (qr) QrImage(e.value, name, Modifier.fillMaxWidth())
                     else if (p != null) Image(p.asImageBitmap(), contentDescription = name, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+                    else if (unread) Text(failed, color = MaterialTheme.colorScheme.error)
                     else LoadingIndicator()
                 }
             },

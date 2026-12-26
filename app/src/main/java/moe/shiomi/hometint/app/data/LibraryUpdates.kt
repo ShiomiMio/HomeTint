@@ -235,10 +235,13 @@ object LibraryUpdates {
     private val checking = Any()
 
     private fun checkNow(ctx: Context, fetch: Boolean): Int {
-        if (!CommunityFeature.enabled) return 0
         val libs = Store.config.libraries
-        if (libs.none { it.community != null }) return 0
-        if (fetch) CommunityFeature.refreshCatalogs(ctx, libs.mapNotNullTo(HashSet()) { it.community })
+        // (Nothing to update any more, the community switched off or the libraries gone: no failure to tell of either.)
+        if (!CommunityFeature.enabled || libs.none { it.community != null }) {
+            solved(ctx, emptySet())
+            return 0
+        }
+        if (fetch) CommunityFeature.refreshCatalogs(ctx, libs)
         var n = 0
         val failed = HashSet<String>()
         for ((id, found) in CommunityFeature.newerVersions(ctx, Store.config.libraries)) {
@@ -252,17 +255,21 @@ object LibraryUpdates {
             }
         }
         // (Said on the start page until it works, or there is nothing to install any more.)
-        Failures.kept(ctx).filter { it.job == Failures.Job.LIBRARY && it.id !in failed }.forEach { Failures.solved(ctx, it.job, it.id) }
+        solved(ctx, failed)
         return n
     }
+
+    /** Takes back the failures told of before, but for the libraries in [failed]. */
+    private fun solved(ctx: Context, failed: Set<String>) =
+        Failures.kept(ctx).filter { it.job == Failures.Job.LIBRARY && it.id !in failed }.forEach { Failures.solved(ctx, it.job, it.id) }
 
     /** Downloads [e] (size and SHA-256 checked), reads it and installs it over [lib] when it is that library's next version. */
     @WorkerThread
     private fun install(ctx: Context, lib: LibraryRef, source: String, e: Community.Entry): Boolean {
         val zip = CommunityFeature.download(ctx, source, e) ?: error("download failed")
         val s = Libraries.inspectFile(ctx, zip, e.name)
-        // (The same catalog entry, which only its uploader can replace: as sure as an update gets.)
-        val same = Libraries.existing(s.meta, s.name, e.id)
+        // (The same catalog entry at the same source, which only its uploader can replace: as sure as an update gets.)
+        val same = Libraries.existing(s.meta, s.name, e.id) { CommunityFeature.sameSource(ctx, it, e.id) }
         if (same == null || !same.second || same.first.id != lib.id) {
             Libraries.discard(s)
             error("the file isn't this library's next version")
