@@ -1085,7 +1085,52 @@
   "change_icon": "Ubah ikon",
   "in_use": "Digunakan",
   "use_library": "Gunakan pustaka ini",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "Sumur harapan",
+  "wish_make": "Buat harapan",
+  "wish_send": "Harapkan",
+  "wish_app": "Ikon aplikasi mana yang Anda inginkan?",
+  "wish_choose_library": "Pilih pustaka ikon",
+  "wish_installed": "Aplikasi terinstal",
+  "wish_has": "“%s” sudah ada di pustaka ini",
+  "wish_has_guess": "“%s” mungkin sudah ada di pustaka ini",
+  "wish_anyway": "Tetap harapkan",
+  "wish_declined": "Pembuat tidak merencanakan “%s”",
+  "wish_mine": "Anda sudah mengharapkan “%s”",
+  "wish_others": "“%s” ada di pustaka lain",
+  "wish_made": "“%s” sudah diharapkan",
+  "wishes_mine": "Harapan saya",
+  "wishes_received": "Harapan untuk pustaka saya",
+  "wishes_none": "Belum ada harapan",
+  "wishes_sign_in": "Masuk untuk melihat harapan Anda",
+  "wish_waiting": "Menunggu",
+  "wish_planned": "Direncanakan",
+  "wish_granted": "Terkabul",
+  "wish_not_planned": "Tidak direncanakan",
+  "wish_removed": "Dihapus oleh pembuat",
+  "wish_on": "Diharapkan pada %s",
+  "wish_withdraw": "Tarik harapan",
+  "wish_withdrawn": "Harapan ditarik",
+  "wish_came_true": "Harapan Anda “%s” terkabul",
+  "wishes_take": "Terima harapan",
+  "wishes_open": "Harapan terbuka",
+  "wishes_apps": "Aplikasi yang diharapkan",
+  "wishes_confirm_header": "Apakah harapan ini terkabul?",
+  "wishes_confirm": "Konfirmasi",
+  "wish_guess": "Cocok menurut nama: %s",
+  "wish_in_library": "Sudah ada di pustaka",
+  "wish_mark_planned": "Tandai sebagai direncanakan",
+  "wish_mark_granted": "Tandai sebagai terkabul",
+  "wish_mark_declined": "Tandai sebagai tidak direncanakan",
+  "wish_reopen": "Tandai sebagai menunggu",
+  "wishes_pool_none": "Belum ada yang membuat harapan",
+  "wishes_no_library": "Saat ini tidak ada pustaka yang menerima harapan",
+  "wish_report": "Laporkan harapan ini",
+  "err_wishes_off": "Pustaka ini tidak menerima harapan",
+  "err_already_wished": "Anda sudah mengharapkan aplikasi ini",
+  "err_too_many_wishes": "Harapan Anda yang menunggu di pustaka ini terlalu banyak. Tunggu beberapa terkabul, atau tarik salah satu.",
+  "srv_admin_wishes": "Harapan yang dilaporkan",
+  "srv_admin_wish_done": "Selesai"
  },
  "plurals": {
   "diff_added": {
@@ -1195,6 +1240,24 @@
   },
   "theme_icons_left_out": {
    "other": "%d ikon tidak muat dalam tema"
+  },
+  "wishes_came_true": {
+   "other": "%d harapan terkabul"
+  },
+  "wishes_count": {
+   "other": "%d harapan"
+  },
+  "wishes_new": {
+   "other": "%d baru"
+  },
+  "wishes_to_confirm": {
+   "other": "%d perlu dikonfirmasi"
+  },
+  "wishes_changed": {
+   "other": "%d harapan diperbarui"
+  },
+  "wishes_deleted": {
+   "other": "%d harapan dihapus"
   }
  }
 }

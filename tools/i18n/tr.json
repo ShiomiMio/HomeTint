@@ -1085,7 +1085,52 @@
   "change_icon": "Simgeyi değiştir",
   "in_use": "Kullanılıyor",
   "use_library": "Bu kitaplığı kullan",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "Dilek kuyusu",
+  "wish_make": "Dilek tut",
+  "wish_send": "Dile",
+  "wish_app": "Hangi uygulamanın simgesini istersiniz?",
+  "wish_choose_library": "Simge kitaplığı seçin",
+  "wish_installed": "Yüklü uygulamalar",
+  "wish_has": "“%s” bu kitaplıkta zaten var",
+  "wish_has_guess": "“%s” bu kitaplıkta zaten olabilir",
+  "wish_anyway": "Yine de dile",
+  "wish_declined": "Yazar “%s” için bir simge planlamıyor",
+  "wish_mine": "“%s” için zaten dilek tuttunuz",
+  "wish_others": "“%s” başka kitaplıklarda var",
+  "wish_made": "“%s” için dilek tutuldu",
+  "wishes_mine": "Dileklerim",
+  "wishes_received": "Kitaplıklarım için dilekler",
+  "wishes_none": "Henüz dilek yok",
+  "wishes_sign_in": "Dileklerinizi görmek için oturum açın",
+  "wish_waiting": "Bekliyor",
+  "wish_planned": "Planlandı",
+  "wish_granted": "Gerçekleşti",
+  "wish_not_planned": "Planlanmıyor",
+  "wish_removed": "Yazar tarafından kaldırıldı",
+  "wish_on": "Dilek tarihi: %s",
+  "wish_withdraw": "Dileği geri çek",
+  "wish_withdrawn": "Dilek geri çekildi",
+  "wish_came_true": "“%s” dileğiniz gerçekleşti",
+  "wishes_take": "Dilekleri kabul et",
+  "wishes_open": "Bekleyen dilekler",
+  "wishes_apps": "İstenen uygulamalar",
+  "wishes_confirm_header": "Bu dilekler gerçekleşti mi?",
+  "wishes_confirm": "Onayla",
+  "wish_guess": "Ada göre eşleşen: %s",
+  "wish_in_library": "Kitaplıkta zaten var",
+  "wish_mark_planned": "Planlandı olarak işaretle",
+  "wish_mark_granted": "Gerçekleşti olarak işaretle",
+  "wish_mark_declined": "Planlanmıyor olarak işaretle",
+  "wish_reopen": "Bekliyor olarak işaretle",
+  "wishes_pool_none": "Henüz kimse dilek tutmadı",
+  "wishes_no_library": "Şu anda dilek kabul eden kitaplık yok",
+  "wish_report": "Bu dileği bildir",
+  "err_wishes_off": "Bu kitaplık dilek kabul etmiyor",
+  "err_already_wished": "Bu uygulama için zaten dilek tuttunuz",
+  "err_too_many_wishes": "Bu kitaplık için çok fazla bekleyen dileğiniz var. Bazılarının gerçekleşmesini bekleyin veya birini geri çekin.",
+  "srv_admin_wishes": "Bildirilen dilekler",
+  "srv_admin_wish_done": "Tamamlandı"
  },
  "plurals": {
   "diff_added": {
@@ -1231,6 +1276,30 @@
   "theme_icons_left_out": {
    "one": "%d simge temaya sığmadı",
    "other": "%d simge temaya sığmadı"
+  },
+  "wishes_came_true": {
+   "one": "%d dilek gerçekleşti",
+   "other": "%d dilek gerçekleşti"
+  },
+  "wishes_count": {
+   "one": "%d dilek",
+   "other": "%d dilek"
+  },
+  "wishes_new": {
+   "one": "%d yeni",
+   "other": "%d yeni"
+  },
+  "wishes_to_confirm": {
+   "one": "%d onay bekliyor",
+   "other": "%d onay bekliyor"
+  },
+  "wishes_changed": {
+   "one": "%d dilek güncellendi",
+   "other": "%d dilek güncellendi"
+  },
+  "wishes_deleted": {
+   "one": "%d dilek silindi",
+   "other": "%d dilek silindi"
   }
  }
 }

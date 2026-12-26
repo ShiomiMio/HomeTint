@@ -868,6 +868,49 @@
     <string name="in_use">使用中</string>
     <string name="use_library">このライブラリを使用</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">願いの泉</string>
+    <string name="wish_make">願いごとをする</string>
+    <string name="wish_send">願う</string>
+    <string name="wish_app">どのアプリのアイコンがほしいですか？</string>
+    <string name="wish_choose_library">アイコンライブラリを選択</string>
+    <string name="wish_installed">インストール済みのアプリ</string>
+    <string name="wish_has">「%s」はこのライブラリにもうあります</string>
+    <string name="wish_has_guess">「%s」はこのライブラリにもうあるかもしれません</string>
+    <string name="wish_anyway">それでも願う</string>
+    <string name="wish_declined">作者は「%s」を作る予定がありません</string>
+    <string name="wish_mine">「%s」はもうお願いしています</string>
+    <string name="wish_others">「%s」はほかのライブラリにあります</string>
+    <string name="wish_made">「%s」をお願いしました</string>
+    <string name="wishes_mine">自分の願いごと</string>
+    <string name="wishes_received">自分のライブラリへの願いごと</string>
+    <string name="wishes_none">願いごとはまだありません</string>
+    <string name="wishes_sign_in">ログインすると自分の願いごとが表示されます</string>
+    <string name="wish_waiting">待機中</string>
+    <string name="wish_planned">予定あり</string>
+    <string name="wish_granted">かないました</string>
+    <string name="wish_not_planned">予定なし</string>
+    <string name="wish_removed">作者が削除しました</string>
+    <string name="wish_on">%s にお願い</string>
+    <string name="wish_withdraw">願いごとを取り消す</string>
+    <string name="wish_withdrawn">願いごとを取り消しました</string>
+    <string name="wish_came_true">「%s」の願いがかないました</string>
+    <string name="wishes_take">願いごとを受け付ける</string>
+    <string name="wishes_open">かなえる前の願いごと</string>
+    <string name="wishes_apps">対象のアプリ</string>
+    <string name="wishes_confirm_header">これらの願いはかないましたか？</string>
+    <string name="wishes_confirm">確定</string>
+    <string name="wish_guess">名前から %s と推定</string>
+    <string name="wish_in_library">ライブラリにあります</string>
+    <string name="wish_mark_planned">「予定あり」にする</string>
+    <string name="wish_mark_granted">「かないました」にする</string>
+    <string name="wish_mark_declined">「予定なし」にする</string>
+    <string name="wish_reopen">「待機中」に戻す</string>
+    <string name="wishes_pool_none">まだ願いごとは届いていません</string>
+    <string name="wishes_no_library">いま願いごとを受け付けているライブラリはありません</string>
+    <string name="wish_report">この願いごとを報告</string>
+    <string name="err_wishes_off">このライブラリは願いごとを受け付けていません</string>
+    <string name="err_already_wished">このアプリはもうお願いしています</string>
+    <string name="err_too_many_wishes">このライブラリへの願いごとが多すぎます。かなうのを待つか、どれかを取り消してください</string>
     <plurals name="diff_added">
         <item quantity="other">新しいアイコン %d 個</item>
     </plurals>
@@ -954,5 +997,23 @@
     </plurals>
     <plurals name="theme_icons_left_out">
         <item quantity="other">%d 個のアイコンはテーマに入りきりませんでした</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="other">願いごとが %d 件かないました</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="other">%d 件の願いごと</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="other">新着 %d 件</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="other">確認待ち %d 件</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="other">%d 件の願いごとを更新しました</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="other">%d 件の願いごとを削除しました</item>
     </plurals>
 </resources>

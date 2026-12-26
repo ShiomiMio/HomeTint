@@ -868,6 +868,49 @@
     <string name="in_use">사용 중</string>
     <string name="use_library">이 라이브러리 사용</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">소원의 우물</string>
+    <string name="wish_make">소원 빌기</string>
+    <string name="wish_send">소원 빌기</string>
+    <string name="wish_app">어떤 앱의 아이콘을 원하세요?</string>
+    <string name="wish_choose_library">아이콘 라이브러리 선택</string>
+    <string name="wish_installed">설치된 앱</string>
+    <string name="wish_has">‘%s’은(는) 이미 이 라이브러리에 있습니다</string>
+    <string name="wish_has_guess">‘%s’은(는) 이미 이 라이브러리에 있을 수 있습니다</string>
+    <string name="wish_anyway">그래도 소원 빌기</string>
+    <string name="wish_declined">제작자가 ‘%s’을(를) 만들 계획이 없습니다</string>
+    <string name="wish_mine">‘%s’은(는) 이미 빌었습니다</string>
+    <string name="wish_others">‘%s’은(는) 다른 라이브러리에 있습니다</string>
+    <string name="wish_made">‘%s’ 소원을 빌었습니다</string>
+    <string name="wishes_mine">내 소원</string>
+    <string name="wishes_received">내 라이브러리에 온 소원</string>
+    <string name="wishes_none">아직 소원이 없습니다</string>
+    <string name="wishes_sign_in">로그인하면 내 소원을 볼 수 있습니다</string>
+    <string name="wish_waiting">대기 중</string>
+    <string name="wish_planned">예정됨</string>
+    <string name="wish_granted">이루어짐</string>
+    <string name="wish_not_planned">계획 없음</string>
+    <string name="wish_removed">제작자가 삭제함</string>
+    <string name="wish_on">%s에 빈 소원</string>
+    <string name="wish_withdraw">소원 취소</string>
+    <string name="wish_withdrawn">소원을 취소했습니다</string>
+    <string name="wish_came_true">‘%s’ 소원이 이루어졌습니다</string>
+    <string name="wishes_take">소원 받기</string>
+    <string name="wishes_open">열린 소원</string>
+    <string name="wishes_apps">요청된 앱</string>
+    <string name="wishes_confirm_header">이 소원들이 이루어졌나요?</string>
+    <string name="wishes_confirm">확인</string>
+    <string name="wish_guess">이름으로 찾음: %s</string>
+    <string name="wish_in_library">라이브러리에 있음</string>
+    <string name="wish_mark_planned">예정됨으로 표시</string>
+    <string name="wish_mark_granted">이루어짐으로 표시</string>
+    <string name="wish_mark_declined">계획 없음으로 표시</string>
+    <string name="wish_reopen">대기 중으로 표시</string>
+    <string name="wishes_pool_none">아직 소원을 빈 사람이 없습니다</string>
+    <string name="wishes_no_library">지금 소원을 받는 라이브러리가 없습니다</string>
+    <string name="wish_report">이 소원 신고</string>
+    <string name="err_wishes_off">이 라이브러리는 소원을 받지 않습니다</string>
+    <string name="err_already_wished">이 앱은 이미 소원을 빌었습니다</string>
+    <string name="err_too_many_wishes">이 라이브러리에 대기 중인 소원이 너무 많습니다. 이루어지기를 기다리거나 하나를 취소하세요</string>
     <plurals name="diff_added">
         <item quantity="other">새 아이콘 %d개</item>
     </plurals>
@@ -954,5 +997,23 @@
     </plurals>
     <plurals name="theme_icons_left_out">
         <item quantity="other">아이콘 %d개는 테마에 들어가지 않았습니다</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="other">소원 %d개가 이루어졌습니다</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="other">소원 %d개</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="other">새 소원 %d개</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="other">확인할 소원 %d개</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="other">소원 %d개를 업데이트했습니다</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="other">소원 %d개를 삭제했습니다</item>
     </plurals>
 </resources>

@@ -868,6 +868,49 @@
     <string name="in_use">Utilisé</string>
     <string name="use_library">Utiliser cette bibliothèque</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">Puits à souhaits</string>
+    <string name="wish_make">Faire un vœu</string>
+    <string name="wish_send">Faire le vœu</string>
+    <string name="wish_app">De quelle appli voulez-vous l’icône ?</string>
+    <string name="wish_choose_library">Choisir une bibliothèque d’icônes</string>
+    <string name="wish_installed">Applis installées</string>
+    <string name="wish_has">« %s » est déjà dans cette bibliothèque</string>
+    <string name="wish_has_guess">« %s » est peut-être déjà dans cette bibliothèque</string>
+    <string name="wish_anyway">Faire le vœu quand même</string>
+    <string name="wish_declined">L’auteur ne prévoit pas « %s »</string>
+    <string name="wish_mine">Vous avez déjà fait un vœu pour « %s »</string>
+    <string name="wish_others">« %s » est dans d’autres bibliothèques</string>
+    <string name="wish_made">Vœu fait pour « %s »</string>
+    <string name="wishes_mine">Mes vœux</string>
+    <string name="wishes_received">Vœux pour mes bibliothèques</string>
+    <string name="wishes_none">Aucun vœu pour le moment</string>
+    <string name="wishes_sign_in">Connectez-vous pour voir vos vœux</string>
+    <string name="wish_waiting">En attente</string>
+    <string name="wish_planned">Prévu</string>
+    <string name="wish_granted">Exaucé</string>
+    <string name="wish_not_planned">Non prévu</string>
+    <string name="wish_removed">Supprimé par l’auteur</string>
+    <string name="wish_on">Fait le %s</string>
+    <string name="wish_withdraw">Retirer le vœu</string>
+    <string name="wish_withdrawn">Vœu retiré</string>
+    <string name="wish_came_true">Votre vœu pour « %s » est exaucé</string>
+    <string name="wishes_take">Accepter les vœux</string>
+    <string name="wishes_open">Vœux en attente</string>
+    <string name="wishes_apps">Applis demandées</string>
+    <string name="wishes_confirm_header">Ces vœux sont-ils exaucés ?</string>
+    <string name="wishes_confirm">Confirmer</string>
+    <string name="wish_guess">D’après le nom : %s</string>
+    <string name="wish_in_library">Déjà dans la bibliothèque</string>
+    <string name="wish_mark_planned">Marquer comme prévu</string>
+    <string name="wish_mark_granted">Marquer comme exaucé</string>
+    <string name="wish_mark_declined">Marquer comme non prévu</string>
+    <string name="wish_reopen">Marquer comme en attente</string>
+    <string name="wishes_pool_none">Personne n’a encore fait de vœu</string>
+    <string name="wishes_no_library">Aucune bibliothèque n’accepte de vœux pour le moment</string>
+    <string name="wish_report">Signaler ce vœu</string>
+    <string name="err_wishes_off">Cette bibliothèque n’accepte pas de vœux</string>
+    <string name="err_already_wished">Vous avez déjà fait un vœu pour cette appli</string>
+    <string name="err_too_many_wishes">Vous avez trop de vœux en attente pour cette bibliothèque. Attendez que certains soient exaucés ou retirez-en un.</string>
     <plurals name="diff_added">
         <item quantity="one">%d nouvelle icône</item>
         <item quantity="many">%d nouvelles icônes</item>
@@ -1012,5 +1055,35 @@
         <item quantity="one">%d icône n’a pas tenu dans le thème</item>
         <item quantity="many">%d icônes n’ont pas tenu dans le thème</item>
         <item quantity="other">%d icônes n’ont pas tenu dans le thème</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="one">%d vœu exaucé</item>
+        <item quantity="many">%d de vœux exaucés</item>
+        <item quantity="other">%d vœux exaucés</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="one">%d vœu</item>
+        <item quantity="many">%d de vœux</item>
+        <item quantity="other">%d vœux</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="one">%d nouveau</item>
+        <item quantity="many">%d de nouveaux</item>
+        <item quantity="other">%d nouveaux</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="one">%d à confirmer</item>
+        <item quantity="many">%d à confirmer</item>
+        <item quantity="other">%d à confirmer</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="one">%d vœu mis à jour</item>
+        <item quantity="many">%d de vœux mis à jour</item>
+        <item quantity="other">%d vœux mis à jour</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="one">%d vœu supprimé</item>
+        <item quantity="many">%d de vœux supprimés</item>
+        <item quantity="other">%d vœux supprimés</item>
     </plurals>
 </resources>

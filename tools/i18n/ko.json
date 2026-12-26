@@ -1085,7 +1085,52 @@
   "change_icon": "아이콘 변경",
   "in_use": "사용 중",
   "use_library": "이 라이브러리 사용",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "소원의 우물",
+  "wish_make": "소원 빌기",
+  "wish_send": "소원 빌기",
+  "wish_app": "어떤 앱의 아이콘을 원하세요?",
+  "wish_choose_library": "아이콘 라이브러리 선택",
+  "wish_installed": "설치된 앱",
+  "wish_has": "‘%s’은(는) 이미 이 라이브러리에 있습니다",
+  "wish_has_guess": "‘%s’은(는) 이미 이 라이브러리에 있을 수 있습니다",
+  "wish_anyway": "그래도 소원 빌기",
+  "wish_declined": "제작자가 ‘%s’을(를) 만들 계획이 없습니다",
+  "wish_mine": "‘%s’은(는) 이미 빌었습니다",
+  "wish_others": "‘%s’은(는) 다른 라이브러리에 있습니다",
+  "wish_made": "‘%s’ 소원을 빌었습니다",
+  "wishes_mine": "내 소원",
+  "wishes_received": "내 라이브러리에 온 소원",
+  "wishes_none": "아직 소원이 없습니다",
+  "wishes_sign_in": "로그인하면 내 소원을 볼 수 있습니다",
+  "wish_waiting": "대기 중",
+  "wish_planned": "예정됨",
+  "wish_granted": "이루어짐",
+  "wish_not_planned": "계획 없음",
+  "wish_removed": "제작자가 삭제함",
+  "wish_on": "%s에 빈 소원",
+  "wish_withdraw": "소원 취소",
+  "wish_withdrawn": "소원을 취소했습니다",
+  "wish_came_true": "‘%s’ 소원이 이루어졌습니다",
+  "wishes_take": "소원 받기",
+  "wishes_open": "열린 소원",
+  "wishes_apps": "요청된 앱",
+  "wishes_confirm_header": "이 소원들이 이루어졌나요?",
+  "wishes_confirm": "확인",
+  "wish_guess": "이름으로 찾음: %s",
+  "wish_in_library": "라이브러리에 있음",
+  "wish_mark_planned": "예정됨으로 표시",
+  "wish_mark_granted": "이루어짐으로 표시",
+  "wish_mark_declined": "계획 없음으로 표시",
+  "wish_reopen": "대기 중으로 표시",
+  "wishes_pool_none": "아직 소원을 빈 사람이 없습니다",
+  "wishes_no_library": "지금 소원을 받는 라이브러리가 없습니다",
+  "wish_report": "이 소원 신고",
+  "err_wishes_off": "이 라이브러리는 소원을 받지 않습니다",
+  "err_already_wished": "이 앱은 이미 소원을 빌었습니다",
+  "err_too_many_wishes": "이 라이브러리에 대기 중인 소원이 너무 많습니다. 이루어지기를 기다리거나 하나를 취소하세요",
+  "srv_admin_wishes": "신고된 소원",
+  "srv_admin_wish_done": "처리 완료"
  },
  "plurals": {
   "diff_added": {
@@ -1195,6 +1240,24 @@
   },
   "theme_icons_left_out": {
    "other": "아이콘 %d개는 테마에 들어가지 않았습니다"
+  },
+  "wishes_came_true": {
+   "other": "소원 %d개가 이루어졌습니다"
+  },
+  "wishes_count": {
+   "other": "소원 %d개"
+  },
+  "wishes_new": {
+   "other": "새 소원 %d개"
+  },
+  "wishes_to_confirm": {
+   "other": "확인할 소원 %d개"
+  },
+  "wishes_changed": {
+   "other": "소원 %d개를 업데이트했습니다"
+  },
+  "wishes_deleted": {
+   "other": "소원 %d개를 삭제했습니다"
   }
  }
 }

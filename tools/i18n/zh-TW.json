@@ -1085,7 +1085,52 @@
   "change_icon": "更換圖示",
   "in_use": "使用中",
   "use_library": "使用此圖示庫",
-  "progress_count": "%1$d / %2$d"
+  "progress_count": "%1$d / %2$d",
+  "wishes": "許願池",
+  "wish_make": "許個願",
+  "wish_send": "許願",
+  "wish_app": "想要哪個應用程式的圖示？",
+  "wish_choose_library": "選擇圖示庫",
+  "wish_installed": "已安裝的應用程式",
+  "wish_has": "這個圖示庫已經有「%s」了",
+  "wish_has_guess": "這個圖示庫可能已經有「%s」了",
+  "wish_anyway": "仍然許願",
+  "wish_declined": "作者暫不打算做「%s」",
+  "wish_mine": "你已經許過「%s」的願了",
+  "wish_others": "其他圖示庫裡有「%s」",
+  "wish_made": "已許願「%s」",
+  "wishes_mine": "我的願望",
+  "wishes_received": "我的圖示庫收到的願望",
+  "wishes_none": "還沒有許過願",
+  "wishes_sign_in": "登入後查看你的願望",
+  "wish_waiting": "等待中",
+  "wish_planned": "計畫中",
+  "wish_granted": "已實現",
+  "wish_not_planned": "暫無計畫",
+  "wish_removed": "已被作者移除",
+  "wish_on": "許願於 %s",
+  "wish_withdraw": "撤回願望",
+  "wish_withdrawn": "已撤回願望",
+  "wish_came_true": "你許的「%s」實現了",
+  "wishes_take": "接受許願",
+  "wishes_open": "未實現的願望",
+  "wishes_apps": "涉及的應用程式",
+  "wishes_confirm_header": "這些願望實現了嗎？",
+  "wishes_confirm": "確認",
+  "wish_guess": "依名稱比對到 %s",
+  "wish_in_library": "圖示庫已有",
+  "wish_mark_planned": "標為計畫中",
+  "wish_mark_granted": "標為已實現",
+  "wish_mark_declined": "標為暫無計畫",
+  "wish_reopen": "標為等待中",
+  "wishes_pool_none": "還沒有人許願",
+  "wishes_no_library": "目前沒有圖示庫接受許願",
+  "wish_report": "檢舉這個願望",
+  "err_wishes_off": "這個圖示庫暫不接受許願",
+  "err_already_wished": "你已經許過這個應用程式的願了",
+  "err_too_many_wishes": "你在這個圖示庫裡等待中的願望太多了，等一些實現，或撤回一個",
+  "srv_admin_wishes": "被檢舉的願望",
+  "srv_admin_wish_done": "處理完畢"
  },
  "plurals": {
   "diff_added": {
@@ -1195,6 +1240,24 @@
   },
   "theme_icons_left_out": {
    "other": "主題放不下 %d 個圖示"
+  },
+  "wishes_came_true": {
+   "other": "你有 %d 個願望實現了"
+  },
+  "wishes_count": {
+   "other": "%d 人許願"
+  },
+  "wishes_new": {
+   "other": "%d 個新願望"
+  },
+  "wishes_to_confirm": {
+   "other": "%d 個待確認"
+  },
+  "wishes_changed": {
+   "other": "已更新 %d 個願望"
+  },
+  "wishes_deleted": {
+   "other": "已刪除 %d 個願望"
   }
  }
 }

@@ -872,6 +872,49 @@
     <string name="in_use">In use</string>
     <string name="use_library">Use this library</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">Wishing well</string>
+    <string name="wish_make">Make a wish</string>
+    <string name="wish_send">Wish</string>
+    <string name="wish_app">Which app’s icon would you like?</string>
+    <string name="wish_choose_library">Choose an icon library</string>
+    <string name="wish_installed">Installed apps</string>
+    <string name="wish_has">“%s” is already in this library</string>
+    <string name="wish_has_guess">“%s” may already be in this library</string>
+    <string name="wish_anyway">Wish anyway</string>
+    <string name="wish_declined">The author isn’t planning “%s”</string>
+    <string name="wish_mine">You already wished for “%s”</string>
+    <string name="wish_others">“%s” is in other libraries</string>
+    <string name="wish_made">Wished for “%s”</string>
+    <string name="wishes_mine">My wishes</string>
+    <string name="wishes_received">Wishes for my libraries</string>
+    <string name="wishes_none">No wishes yet</string>
+    <string name="wishes_sign_in">Sign in to see your wishes</string>
+    <string name="wish_waiting">Waiting</string>
+    <string name="wish_planned">Planned</string>
+    <string name="wish_granted">Came true</string>
+    <string name="wish_not_planned">Not planned</string>
+    <string name="wish_removed">Removed by the author</string>
+    <string name="wish_on">Wished on %s</string>
+    <string name="wish_withdraw">Withdraw wish</string>
+    <string name="wish_withdrawn">Wish withdrawn</string>
+    <string name="wish_came_true">Your wish for “%s” came true</string>
+    <string name="wishes_take">Take wishes</string>
+    <string name="wishes_open">Open wishes</string>
+    <string name="wishes_apps">Apps wished for</string>
+    <string name="wishes_confirm_header">Did these wishes come true?</string>
+    <string name="wishes_confirm">Confirm</string>
+    <string name="wish_guess">Matched by name to %s</string>
+    <string name="wish_in_library">Already in the library</string>
+    <string name="wish_mark_planned">Mark as planned</string>
+    <string name="wish_mark_granted">Mark as came true</string>
+    <string name="wish_mark_declined">Mark as not planned</string>
+    <string name="wish_reopen">Mark as waiting</string>
+    <string name="wishes_pool_none">No one has made a wish yet</string>
+    <string name="wishes_no_library">No library is taking wishes right now</string>
+    <string name="wish_report">Report this wish</string>
+    <string name="err_wishes_off">This library isn’t taking wishes</string>
+    <string name="err_already_wished">You already wished for this app</string>
+    <string name="err_too_many_wishes">You have too many open wishes for this library. Wait for some to come true, or withdraw one.</string>
     <plurals name="diff_added">
         <item quantity="one">%d new icon</item>
         <item quantity="other">%d new icons</item>
@@ -987,5 +1030,29 @@
     <plurals name="theme_icons_left_out">
         <item quantity="one">%d icon didn’t fit in the theme</item>
         <item quantity="other">%d icons didn’t fit in the theme</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="one">%d wish came true</item>
+        <item quantity="other">%d wishes came true</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="one">%d wish</item>
+        <item quantity="other">%d wishes</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="one">%d to confirm</item>
+        <item quantity="other">%d to confirm</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="one">%d wish updated</item>
+        <item quantity="other">%d wishes updated</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="one">%d wish deleted</item>
+        <item quantity="other">%d wishes deleted</item>
     </plurals>
 </resources>

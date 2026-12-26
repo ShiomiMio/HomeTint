@@ -868,6 +868,49 @@
     <string name="in_use">قيد الاستخدام</string>
     <string name="use_library">استخدام هذه المكتبة</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">بئر الأمنيات</string>
+    <string name="wish_make">تمنّ أمنية</string>
+    <string name="wish_send">تمنَّ</string>
+    <string name="wish_app">أيقونة أي تطبيق تتمنى؟</string>
+    <string name="wish_choose_library">اختر مكتبة أيقونات</string>
+    <string name="wish_installed">التطبيقات المثبّتة</string>
+    <string name="wish_has">التطبيق «%s» موجود بالفعل في هذه المكتبة</string>
+    <string name="wish_has_guess">قد يكون التطبيق «%s» موجودًا بالفعل في هذه المكتبة</string>
+    <string name="wish_anyway">تمنَّ على أي حال</string>
+    <string name="wish_declined">المؤلف لا يخطّط لإضافة «%s»</string>
+    <string name="wish_mine">سبق أن تمنّيت «%s»</string>
+    <string name="wish_others">التطبيق «%s» موجود في مكتبات أخرى</string>
+    <string name="wish_made">تمنّيت «%s»</string>
+    <string name="wishes_mine">أمنياتي</string>
+    <string name="wishes_received">أمنيات لمكتباتي</string>
+    <string name="wishes_none">لا توجد أمنيات بعد</string>
+    <string name="wishes_sign_in">سجّل الدخول لعرض أمنياتك</string>
+    <string name="wish_waiting">قيد الانتظار</string>
+    <string name="wish_planned">مُخطَّط لها</string>
+    <string name="wish_granted">تحقّقت</string>
+    <string name="wish_not_planned">غير مُخطَّط لها</string>
+    <string name="wish_removed">أزالها المؤلف</string>
+    <string name="wish_on">تاريخ الأمنية: %s</string>
+    <string name="wish_withdraw">سحب الأمنية</string>
+    <string name="wish_withdrawn">تم سحب الأمنية</string>
+    <string name="wish_came_true">تحقّقت أمنيتك «%s»</string>
+    <string name="wishes_take">استقبال الأمنيات</string>
+    <string name="wishes_open">أمنيات بانتظار التحقيق</string>
+    <string name="wishes_apps">التطبيقات المطلوبة</string>
+    <string name="wishes_confirm_header">هل تحقّقت هذه الأمنيات؟</string>
+    <string name="wishes_confirm">تأكيد</string>
+    <string name="wish_guess">مطابقة حسب الاسم: %s</string>
+    <string name="wish_in_library">موجود بالفعل في المكتبة</string>
+    <string name="wish_mark_planned">وضع علامة «مُخطَّط لها»</string>
+    <string name="wish_mark_granted">وضع علامة «تحقّقت»</string>
+    <string name="wish_mark_declined">وضع علامة «غير مُخطَّط لها»</string>
+    <string name="wish_reopen">وضع علامة «قيد الانتظار»</string>
+    <string name="wishes_pool_none">لم يتمنَّ أحد شيئًا بعد</string>
+    <string name="wishes_no_library">لا توجد مكتبة تستقبل الأمنيات حاليًا</string>
+    <string name="wish_report">الإبلاغ عن هذه الأمنية</string>
+    <string name="err_wishes_off">هذه المكتبة لا تستقبل الأمنيات</string>
+    <string name="err_already_wished">سبق أن تمنّيت هذا التطبيق</string>
+    <string name="err_too_many_wishes">لديك أمنيات كثيرة قيد الانتظار في هذه المكتبة. انتظر حتى تتحقّق بعضها أو اسحب واحدة.</string>
     <plurals name="diff_added">
         <item quantity="zero">لا توجد أيقونات جديدة</item>
         <item quantity="one">أيقونة جديدة واحدة</item>
@@ -1099,5 +1142,53 @@
         <item quantity="few">لم تتسع السمة لـ %d أيقونات</item>
         <item quantity="many">لم تتسع السمة لـ %d أيقونة</item>
         <item quantity="other">لم تتسع السمة لـ %d أيقونة</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="zero">لم تتحقّق أي أمنية</item>
+        <item quantity="one">تحقّقت أمنية واحدة</item>
+        <item quantity="two">تحقّقت أمنيتان</item>
+        <item quantity="few">تحقّقت %d أمنيات</item>
+        <item quantity="many">تحقّقت %d أمنية</item>
+        <item quantity="other">تحقّقت %d أمنية</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="zero">لا توجد أمنيات</item>
+        <item quantity="one">أمنية واحدة</item>
+        <item quantity="two">أمنيتان</item>
+        <item quantity="few">%d أمنيات</item>
+        <item quantity="many">%d أمنية</item>
+        <item quantity="other">%d أمنية</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="zero">لا توجد أمنيات جديدة</item>
+        <item quantity="one">أمنية جديدة واحدة</item>
+        <item quantity="two">أمنيتان جديدتان</item>
+        <item quantity="few">%d أمنيات جديدة</item>
+        <item quantity="many">%d أمنية جديدة</item>
+        <item quantity="other">%d أمنية جديدة</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="zero">لا يوجد ما يحتاج إلى تأكيد</item>
+        <item quantity="one">أمنية واحدة بانتظار التأكيد</item>
+        <item quantity="two">أمنيتان بانتظار التأكيد</item>
+        <item quantity="few">%d أمنيات بانتظار التأكيد</item>
+        <item quantity="many">%d أمنية بانتظار التأكيد</item>
+        <item quantity="other">%d أمنية بانتظار التأكيد</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="zero">لم يتم تعديل أي أمنية</item>
+        <item quantity="one">تم تعديل أمنية واحدة</item>
+        <item quantity="two">تم تعديل أمنيتين</item>
+        <item quantity="few">تم تعديل %d أمنيات</item>
+        <item quantity="many">تم تعديل %d أمنية</item>
+        <item quantity="other">تم تعديل %d أمنية</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="zero">لم يتم حذف أي أمنية</item>
+        <item quantity="one">تم حذف أمنية واحدة</item>
+        <item quantity="two">تم حذف أمنيتين</item>
+        <item quantity="few">تم حذف %d أمنيات</item>
+        <item quantity="many">تم حذف %d أمنية</item>
+        <item quantity="other">تم حذف %d أمنية</item>
     </plurals>
 </resources>

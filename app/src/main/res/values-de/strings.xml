@@ -868,6 +868,49 @@
     <string name="in_use">In Verwendung</string>
     <string name="use_library">Diese Bibliothek verwenden</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">Wunschbrunnen</string>
+    <string name="wish_make">Etwas wünschen</string>
+    <string name="wish_send">Wünschen</string>
+    <string name="wish_app">Welches App-Symbol wünschst du dir?</string>
+    <string name="wish_choose_library">Symbolbibliothek auswählen</string>
+    <string name="wish_installed">Installierte Apps</string>
+    <string name="wish_has">„%s“ gibt es in dieser Bibliothek schon</string>
+    <string name="wish_has_guess">„%s“ gibt es in dieser Bibliothek vielleicht schon</string>
+    <string name="wish_anyway">Trotzdem wünschen</string>
+    <string name="wish_declined">Der Autor plant „%s“ nicht</string>
+    <string name="wish_mine">„%s“ hast du dir schon gewünscht</string>
+    <string name="wish_others">„%s“ gibt es in anderen Bibliotheken</string>
+    <string name="wish_made">„%s“ gewünscht</string>
+    <string name="wishes_mine">Meine Wünsche</string>
+    <string name="wishes_received">Wünsche an meine Bibliotheken</string>
+    <string name="wishes_none">Noch keine Wünsche</string>
+    <string name="wishes_sign_in">Melde dich an, um deine Wünsche zu sehen</string>
+    <string name="wish_waiting">Offen</string>
+    <string name="wish_planned">Geplant</string>
+    <string name="wish_granted">Erfüllt</string>
+    <string name="wish_not_planned">Nicht geplant</string>
+    <string name="wish_removed">Vom Autor entfernt</string>
+    <string name="wish_on">Gewünscht am %s</string>
+    <string name="wish_withdraw">Wunsch zurückziehen</string>
+    <string name="wish_withdrawn">Wunsch zurückgezogen</string>
+    <string name="wish_came_true">Dein Wunsch „%s“ hat sich erfüllt</string>
+    <string name="wishes_take">Wünsche annehmen</string>
+    <string name="wishes_open">Offene Wünsche</string>
+    <string name="wishes_apps">Gewünschte Apps</string>
+    <string name="wishes_confirm_header">Sind diese Wünsche erfüllt?</string>
+    <string name="wishes_confirm">Bestätigen</string>
+    <string name="wish_guess">Dem Namen nach: %s</string>
+    <string name="wish_in_library">Schon in der Bibliothek</string>
+    <string name="wish_mark_planned">Als geplant markieren</string>
+    <string name="wish_mark_granted">Als erfüllt markieren</string>
+    <string name="wish_mark_declined">Als nicht geplant markieren</string>
+    <string name="wish_reopen">Als offen markieren</string>
+    <string name="wishes_pool_none">Noch hat sich niemand etwas gewünscht</string>
+    <string name="wishes_no_library">Zurzeit nimmt keine Bibliothek Wünsche an</string>
+    <string name="wish_report">Diesen Wunsch melden</string>
+    <string name="err_wishes_off">Diese Bibliothek nimmt keine Wünsche an</string>
+    <string name="err_already_wished">Diese App hast du dir schon gewünscht</string>
+    <string name="err_too_many_wishes">Du hast zu viele offene Wünsche an diese Bibliothek. Warte, bis sich einige erfüllen, oder zieh einen zurück.</string>
     <plurals name="diff_added">
         <item quantity="one">%d neues Symbol</item>
         <item quantity="other">%d neue Symbole</item>
@@ -983,5 +1026,29 @@
     <plurals name="theme_icons_left_out">
         <item quantity="one">%d Symbol passte nicht mehr in das Design</item>
         <item quantity="other">%d Symbole passten nicht mehr in das Design</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="one">%d Wunsch hat sich erfüllt</item>
+        <item quantity="other">%d Wünsche haben sich erfüllt</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="one">%d Wunsch</item>
+        <item quantity="other">%d Wünsche</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="one">%d neu</item>
+        <item quantity="other">%d neu</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="one">%d zu bestätigen</item>
+        <item quantity="other">%d zu bestätigen</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="one">%d Wunsch aktualisiert</item>
+        <item quantity="other">%d Wünsche aktualisiert</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="one">%d Wunsch gelöscht</item>
+        <item quantity="other">%d Wünsche gelöscht</item>
     </plurals>
 </resources>

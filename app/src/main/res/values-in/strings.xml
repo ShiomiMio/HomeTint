@@ -868,6 +868,49 @@
     <string name="in_use">Digunakan</string>
     <string name="use_library">Gunakan pustaka ini</string>
     <string name="progress_count">%1$d / %2$d</string>
+    <string name="wishes">Sumur harapan</string>
+    <string name="wish_make">Buat harapan</string>
+    <string name="wish_send">Harapkan</string>
+    <string name="wish_app">Ikon aplikasi mana yang Anda inginkan?</string>
+    <string name="wish_choose_library">Pilih pustaka ikon</string>
+    <string name="wish_installed">Aplikasi terinstal</string>
+    <string name="wish_has">“%s” sudah ada di pustaka ini</string>
+    <string name="wish_has_guess">“%s” mungkin sudah ada di pustaka ini</string>
+    <string name="wish_anyway">Tetap harapkan</string>
+    <string name="wish_declined">Pembuat tidak merencanakan “%s”</string>
+    <string name="wish_mine">Anda sudah mengharapkan “%s”</string>
+    <string name="wish_others">“%s” ada di pustaka lain</string>
+    <string name="wish_made">“%s” sudah diharapkan</string>
+    <string name="wishes_mine">Harapan saya</string>
+    <string name="wishes_received">Harapan untuk pustaka saya</string>
+    <string name="wishes_none">Belum ada harapan</string>
+    <string name="wishes_sign_in">Masuk untuk melihat harapan Anda</string>
+    <string name="wish_waiting">Menunggu</string>
+    <string name="wish_planned">Direncanakan</string>
+    <string name="wish_granted">Terkabul</string>
+    <string name="wish_not_planned">Tidak direncanakan</string>
+    <string name="wish_removed">Dihapus oleh pembuat</string>
+    <string name="wish_on">Diharapkan pada %s</string>
+    <string name="wish_withdraw">Tarik harapan</string>
+    <string name="wish_withdrawn">Harapan ditarik</string>
+    <string name="wish_came_true">Harapan Anda “%s” terkabul</string>
+    <string name="wishes_take">Terima harapan</string>
+    <string name="wishes_open">Harapan terbuka</string>
+    <string name="wishes_apps">Aplikasi yang diharapkan</string>
+    <string name="wishes_confirm_header">Apakah harapan ini terkabul?</string>
+    <string name="wishes_confirm">Konfirmasi</string>
+    <string name="wish_guess">Cocok menurut nama: %s</string>
+    <string name="wish_in_library">Sudah ada di pustaka</string>
+    <string name="wish_mark_planned">Tandai sebagai direncanakan</string>
+    <string name="wish_mark_granted">Tandai sebagai terkabul</string>
+    <string name="wish_mark_declined">Tandai sebagai tidak direncanakan</string>
+    <string name="wish_reopen">Tandai sebagai menunggu</string>
+    <string name="wishes_pool_none">Belum ada yang membuat harapan</string>
+    <string name="wishes_no_library">Saat ini tidak ada pustaka yang menerima harapan</string>
+    <string name="wish_report">Laporkan harapan ini</string>
+    <string name="err_wishes_off">Pustaka ini tidak menerima harapan</string>
+    <string name="err_already_wished">Anda sudah mengharapkan aplikasi ini</string>
+    <string name="err_too_many_wishes">Harapan Anda yang menunggu di pustaka ini terlalu banyak. Tunggu beberapa terkabul, atau tarik salah satu.</string>
     <plurals name="diff_added">
         <item quantity="other">%d ikon baru</item>
     </plurals>
@@ -954,5 +997,23 @@
     </plurals>
     <plurals name="theme_icons_left_out">
         <item quantity="other">%d ikon tidak muat dalam tema</item>
+    </plurals>
+    <plurals name="wishes_came_true">
+        <item quantity="other">%d harapan terkabul</item>
+    </plurals>
+    <plurals name="wishes_count">
+        <item quantity="other">%d harapan</item>
+    </plurals>
+    <plurals name="wishes_new">
+        <item quantity="other">%d baru</item>
+    </plurals>
+    <plurals name="wishes_to_confirm">
+        <item quantity="other">%d perlu dikonfirmasi</item>
+    </plurals>
+    <plurals name="wishes_changed">
+        <item quantity="other">%d harapan diperbarui</item>
+    </plurals>
+    <plurals name="wishes_deleted">
+        <item quantity="other">%d harapan dihapus</item>
     </plurals>
 </resources>

@@ -74,6 +74,8 @@ Words marked as another app's own come from that app's resources (aapt2 dump): P
 | Privacy policy | | 隐私政策 | 隱私權政策 | 私隱政策 | プライバシーポリシー | 개인정보처리방침 | Datenschutzerklärung | Política de privacidad | Politique de confidentialité | Política de privacidade | Политика конфиденциальности | Gizlilik politikası | سياسة الخصوصية | Chính sách quyền riêng tư | Kebijakan privasi |
 | Sign in / Sign out | | 登录 / 退出登录 | 登入 / 登出 | 登入 / 登出 | ログイン / ログアウト | 로그인 / 로그아웃 | Anmelden / Abmelden | Iniciar sesión / Cerrar sesión | Se connecter / Se déconnecter | Entrar / Sair | Войти / Выйти | Oturum aç / Oturumu kapat | تسجيل الدخول / تسجيل الخروج | Đăng nhập / Đăng xuất | Masuk / Keluar |
 | account | | 账号 | 帳號 | 帳戶 | アカウント | 계정 | Konto | cuenta | compte | conta | аккаунт | hesap | الحساب | tài khoản | akun |
+| Wishing well | the community page to wish for an app's icon in a library | 许愿池 | 許願池 | 許願池 | 願いの泉 | 소원의 우물 | Wunschbrunnen | Pozo de los deseos | Puits à souhaits | Poço dos desejos | Колодец желаний | Dilek kuyusu | بئر الأمنيات | Giếng ước | Sumur harapan |
+| wish | one app's icon wished for | 愿望 | 願望 | 願望 | 願いごと | 소원 | Wunsch | deseo | vœu | pedido | желание | dilek | أمنية | điều ước | harapan |
 | Report | flag content | 举报 | 檢舉 | 舉報 | 報告 | 신고 | Melden | Denunciar | Signaler | Denunciar | Пожаловаться | Bildir | إبلاغ | Báo cáo | Laporkan |
 | Upload / Download | | 上传 / 下载 | 上傳 / 下載 | 上載 / 下載 | アップロード / ダウンロード | 업로드 / 다운로드 | Hochladen / Herunterladen | Subir / Descargar | Publier / Télécharger | Enviar / Baixar | Загрузить / Скачать | Karşıya yükle / İndir | رفع / تنزيل | Tải lên / Tải xuống | Unggah / Unduh |
 | Apply | use a library or pack | 应用 | 套用 | 套用 | 適用 | 적용 | Anwenden | Aplicar | Appliquer | Aplicar | Применить | Uygula | تطبيق | Áp dụng | Terapkan |
