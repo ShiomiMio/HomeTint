@@ -65,7 +65,7 @@ object AppUpdates {
     /** Apps that install HomeTint and keep it up to date themselves. */
     private val STORES = setOf(
         "org.fdroid.fdroid", "org.fdroid.basic", "com.looker.droidify", "com.machiav3lli.fdroid", "eu.bubu1.fdroidclassic",
-        "dev.imranr.obtainium", "app.accrescent.client", "com.android.vending",
+        "dev.imranr.obtainium", "dev.imranr.obtainium.fdroid", "app.accrescent.client", "com.android.vending",
     )
 
     private val repo get() = Contributors.repoPath(BuildConfig.REPO_URL)
@@ -391,13 +391,15 @@ object AppUpdates {
 
     /**
      * What changed from this version up to [release], in [locale]'s language when there is a changelog in it with that
-     * version, else in English; null when neither could be read.
+     * version, else in English; null when neither could be read, or has anything since this version (the changelog can come
+     * online after the release).
      */
     @WorkerThread
     fun changes(release: Release, locale: Locale): List<Changes>? {
         val key = release.tag + "|" + changelogLanguage(locale)
         lastChanges?.let { (k, v) -> if (k == key) return v }
-        return readChanges(release, locale)?.also { lastChanges = key to it }
+        // (Without the release itself it is read again the next time.)
+        return readChanges(release, locale)?.also { c -> if (c.any { it.version == release.version }) lastChanges = key to c }
     }
 
     /** The last changelog read: the update page made again (turned, opened again) doesn't download it again. */
@@ -409,9 +411,13 @@ object AppUpdates {
                 ?.let { changes(it.toString(Charsets.UTF_8), BuildConfig.VERSION_NAME, release.version) }
         }.getOrNull()
         val language = changelogLanguage(locale)
-        val own = if (language != "en") read(language) else null
-        if (own != null && own.any { it.version == release.version }) return own
-        return read("en") ?: own
+        return newestOf(if (language != "en") read(language) else null, release.version) { read("en") }
+    }
+
+    /** [own] when it has [version], else [english], else [own] all the same; null when there is nothing in either. */
+    internal fun newestOf(own: List<Changes>?, version: String, english: () -> List<Changes>?): List<Changes>? {
+        if (own != null && own.any { it.version == version }) return own
+        return english()?.ifEmpty { null } ?: own?.ifEmpty { null }
     }
 
     // ---- downloading and installing ---------------------------------------------------------------------------------

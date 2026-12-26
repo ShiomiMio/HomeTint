@@ -95,6 +95,19 @@ class AppUpdatesTest {
         assertEquals(listOf("1.1.0-beta.10", "1.1.0-beta.9"), AppUpdates.changes(md, "1.1.0-beta.8", "1.1.0-beta.10").map { it.version })
     }
 
+    /** The changelog may come online after the release: nothing in it yet is no changelog, not an empty one. */
+    @Test
+    fun changelogWithoutTheVersion() {
+        val old = listOf(AppUpdates.Changes("1.0", listOf("a")))
+        val new = listOf(AppUpdates.Changes("1.1", listOf("b"))) + old
+        assertEquals(new, AppUpdates.newestOf(new, "1.1") { error("not asked") })
+        assertEquals(new, AppUpdates.newestOf(old, "1.1") { new })
+        assertEquals(old, AppUpdates.newestOf(old, "1.1") { emptyList() })
+        assertEquals(old, AppUpdates.newestOf(null, "1.1") { old })
+        assertNull(AppUpdates.newestOf(emptyList(), "1.1") { emptyList() })
+        assertNull(AppUpdates.newestOf(null, "1.1") { null })
+    }
+
     @Test
     fun changelogLanguages() {
         fun lang(tag: String) = AppUpdates.changelogLanguage(Locale.forLanguageTag(tag))
