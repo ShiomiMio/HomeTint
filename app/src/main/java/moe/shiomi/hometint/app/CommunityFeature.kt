@@ -35,7 +35,9 @@ object CommunityFeature {
     fun browse(ctx: Context) = ctx.startActivity(moe.shiomi.hometint.app.ui.MainActivity.tab(ctx, moe.shiomi.hometint.app.ui.Tab.COMMUNITY))
 
     /** The community page, signing in at once (asked first the first time: its privacy policy). */
-    fun signIn(ctx: Context) = ctx.startActivity(Intent(ctx, CommunityActivity::class.java).putExtra(CommunityActivity.EXTRA_SIGN_IN, true))
+    fun signIn(ctx: Context) = ctx.startActivity(signInIntent(ctx))
+
+    fun signInIntent(ctx: Context): Intent = Intent(ctx, CommunityActivity::class.java).putExtra(CommunityActivity.EXTRA_SIGN_IN, true)
 
     /** Signed in at the source community library [communityId] (installed here) most likely came from. */
     @WorkerThread

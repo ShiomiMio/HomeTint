@@ -69,6 +69,7 @@ import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.State
 import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.IconPackProject
+import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.PackKeys
 import moe.shiomi.hometint.app.data.PendingKeyExport
 import moe.shiomi.hometint.app.data.Store
@@ -241,7 +242,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
             val ok = withContext(Dispatchers.IO) {
                 val written = try {
                     password != null && runCatching {
-                        app.contentResolver.openOutputStream(uri)?.use { PackKeys.export(app, it, password) } ?: error("no stream")
+                        app.contentResolver.openOutputStream(uri, "wt")?.use { PackKeys.export(app, it, password) } ?: error("no stream")
                     }.isSuccess
                 } finally {
                     password?.fill('\u0000')
@@ -341,7 +342,10 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         // removing one fails until they can; said instead of "no packs yet", or above the packs installed.
         val unreadable = IconPackExport.recordsUnreadable
         item(contentType = "header", key = "h:packs") { GroupHeader(packsHeader) }
-        if (rows != null && list.isEmpty()) {
+        // (A library installed to be made into a pack: its row comes once that is done.)
+        val coming = Libraries.Task.running && Libraries.Task.owner == Libraries.Task.OWNER_PACKS
+        if (coming) libraryJob()
+        if (rows != null && list.isEmpty() && !coming) {
             item(contentType = "empty", key = "packs:empty") {
                 if (unreadable) EmptyState(stringResource(R.string.packs_records_unreadable), R.drawable.ic_error, error = true)
                 else EmptyState(

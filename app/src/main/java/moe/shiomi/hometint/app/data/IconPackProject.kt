@@ -60,7 +60,7 @@ internal object IconPackProject {
         total.intValue = 0
         Thread({
             val ok = runCatching {
-                app.contentResolver.openOutputStream(uri)?.use { out -> export(app, r, out) { n, all ->
+                app.contentResolver.openOutputStream(uri, "wt")?.use { out -> export(app, r, out) { n, all ->
                     progress.intValue = n
                     total.intValue = all
                 } } ?: error("no stream")

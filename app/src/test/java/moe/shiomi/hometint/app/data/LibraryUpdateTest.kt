@@ -40,6 +40,29 @@ class LibraryUpdateTest {
     }
 
     @Test
+    fun anUndoKeepsWhatTheUserChangedSince() {
+        val before = LibraryRef("L1", "Theirs", true, 3, 2, version = "1.0", shape = ColorShape.SYSTEM, autoUpdate = true,
+            translations = mapOf("en" to LocalText("Name", "About")))
+        // The update brought colour icons: switched off by it.
+        val after = before.copy(name = "Theirs, new", enabled = false, version = "1.1", color = 4)
+        // Nothing changed since: all as it was.
+        assertEquals(before, Libraries.restored(after, before, after))
+        // Updating by itself switched off, another shape and a name of the user's own since: these stay.
+        val now = after.copy(autoUpdate = false, shape = ColorShape.KEEP, name = "Mine", renamed = true)
+        val r = Libraries.restored(now, before, after)
+        assertFalse(r.autoUpdate)
+        assertEquals(ColorShape.KEEP, r.shape)
+        assertEquals("Mine", r.name)
+        assertTrue(r.renamed)
+        assertEquals(LocalText(null, "About"), r.translations["en"])
+        assertTrue(r.enabled)
+        assertEquals("1.0", r.version)
+        assertEquals(0, r.color)
+        // Recorded by an earlier HomeTint, without the entry after it.
+        assertEquals(before, Libraries.restored(now, before, null))
+    }
+
+    @Test
     fun mergeRules() {
         val old = LibraryRef("Lold", "Mine", true, 3, 2, renamed = true, shape = ColorShape.SYSTEM,
             source = LibSource(LibSource.PACK, pack = "com.pack"))
