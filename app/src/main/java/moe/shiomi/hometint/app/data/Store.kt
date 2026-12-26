@@ -405,6 +405,8 @@ object Store {
             return cache.readBytes()
         }
         val original = read()
+        // (Already so small: not kept in the cache either, the file itself is as quick to read.)
+        if (moe.shiomi.hometint.format.PngCompress.isPacked(original)) return original
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
         // (Android's own reading says what its colours are; an sRGB profile is sRGB's. Where it says nothing, its chunks.)
@@ -422,8 +424,6 @@ object Store {
             val px = IntArray(b.width * b.height)
             b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
             b.recycle()
-            // (Already so small: not kept in the cache either, the file itself is as quick to read.)
-            if (!own && !deep && moe.shiomi.hometint.format.PngCompress.isPacked(original, px)) return original
             val small = runCatching { moe.shiomi.hometint.format.PngCompress.encode(o.outWidth, o.outHeight, px) }.getOrNull()
             if (small != null && (small.size < original.size || deep || own)) small else original
         }

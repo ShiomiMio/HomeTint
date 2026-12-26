@@ -75,12 +75,11 @@ object PngCompress {
     }
 
     /**
-     * Whether PNG [png], whose pixels are [argb], is already as [encode] writes one: nothing in it but its pixels, in the
-     * colour type encode would choose, at zlib's best level. Writing such a picture again takes most of an export's time
-     * and gives the same size (a library that was made with HomeTint's tools: every picture of it).
+     * Whether PNG [png] is already as [encode] writes one: nothing in it but its pixels, of 8 bits a channel at most, at
+     * zlib's best level (Android writes at a lower one). Writing such a picture again took most of an export's time and
+     * gave the same size: a library made with HomeTint's tools is all such pictures.
      */
-    fun isPacked(png: ByteArray, argb: IntArray): Boolean =
-        plainLevel(png) == 3 && hasBestType(png[24].toInt(), png[25].toInt(), argb)
+    fun isPacked(png: ByteArray): Boolean = plainLevel(png) == 3 && png[24] <= 8
 
     /**
      * Whether PNG [png] is a whole file with nothing in it but its pixels, of 8 bits a channel at most (what [encode]
@@ -108,29 +107,28 @@ object PngCompress {
         return -1
     }
 
-    /**
-     * Whether [depth] and colour [type] are the smallest that hold [argb]: a palette's, or that of [truecolor]. (Of 256
-     * colours or fewer without a palette, only trying says which is smaller: no.)
-     */
-    private fun hasBestType(depth: Int, type: Int, argb: IntArray): Boolean {
-        if (type == 3) return true
-        if (depth != 8) return false
-        val colors = HashSet<Int>()
-        var opaque = true
-        var gray = true
-        for (p in argb) {
-            if (p ushr 24 != 0xFF) opaque = false
-            if (p ushr 24 == 0) {
-                if (colors.size <= 256) colors += 0
-                continue
+    /** The first 257 colours of a picture, without an object for every pixel. */
+    private class Colors {
+        private val table = IntArray(1024)
+        private val used = BooleanArray(1024)
+        private var last = 0
+        var size = 0
+            private set
+
+        fun add(p: Int) {
+            if (size > 256 || (size > 0 && p == last)) return
+            last = p
+            var i = (p * -0x61c88647) ushr 22
+            while (used[i]) {
+                if (table[i] == p) return
+                i = (i + 1) and 1023
             }
-            val r = p shr 16 and 0xFF
-            if (r != (p shr 8 and 0xFF) || r != (p and 0xFF)) gray = false
-            if (colors.size <= 256) colors += p
-            // (Nothing smaller than RGBA holds it any more.)
-            if (!opaque && !gray && colors.size > 256) return type == 6
+            used[i] = true
+            table[i] = p
+            size++
         }
-        return colors.size > 256 && type == truecolorType(opaque, gray)
+
+        fun toList(): List<Int> = table.indices.filter { used[it] }.map { table[it] }
     }
 
     private fun truecolorType(opaque: Boolean, gray: Boolean): Int = if (gray) (if (opaque) 0 else 4) else if (opaque) 2 else 6
@@ -167,14 +165,14 @@ object PngCompress {
     )
 
     private fun palette(width: Int, height: Int, px: IntArray): Raw? {
-        val counts = HashMap<Int, Int>()
+        val found = Colors()
         for (p in px) {
-            counts[p] = (counts[p] ?: 0) + 1
-            if (counts.size > 256) return null
+            found.add(p)
+            if (found.size > 256) return null
         }
         // Transparent entries first (tRNS then stops at the last of them), in order of alpha, then of colour: similar
         // indices for similar pixels.
-        val colors = counts.keys.sortedWith(compareBy<Int>({ it ushr 24 }, { it and 0xFFFFFF }))
+        val colors = found.toList().sortedWith(compareBy<Int>({ it ushr 24 }, { it and 0xFFFFFF }))
         val index = HashMap<Int, Int>(colors.size * 2)
         colors.forEachIndexed { i, c -> index[c] = i }
         val depth = when {
@@ -186,8 +184,14 @@ object PngCompress {
         val stride = (width * depth + 7) / 8
         val rows = Array(height) { y ->
             val row = ByteArray(stride)
+            var seen = colors[0]
+            var i = 0
             for (x in 0 until width) {
-                val i = index.getValue(px[y * width + x])
+                val p = px[y * width + x]
+                if (p != seen) {
+                    seen = p
+                    i = index.getValue(p)
+                }
                 val bit = x * depth
                 val shift = 8 - depth - (bit and 7)
                 row[bit ushr 3] = (row[bit ushr 3].toInt() or (i shl shift)).toByte()

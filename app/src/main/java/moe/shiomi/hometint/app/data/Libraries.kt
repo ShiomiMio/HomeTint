@@ -1096,7 +1096,7 @@ object Libraries {
         val extras = allExtras?.withoutTargets(aliases.keys)
         val iconPaths = HashMap<String, String>()
         for (e in kept) iconPaths.putIfAbsent(e.file, e.path)
-        files += extrasFiles(extras, iconPaths) { id -> File(if (Config.isColorId(id)) Store.colorsDir else Store.iconsDir, "$id.png").takeIf { it.isFile } }
+        files += extrasFiles(extras, kept.groupBy({ it.file }, { it.path })) { id -> File(if (Config.isColorId(id)) Store.colorsDir else Store.iconsDir, "$id.png").takeIf { it.isFile } }
         val packData = extras?.let { packData(it, iconPaths, files.mapTo(HashSet()) { f -> f.first }) }?.takeIf { !it.isEmpty }
         var written = 0
         ZipOutputStream(BufferedOutputStream(out)).use { z ->
@@ -1131,10 +1131,11 @@ object Libraries {
      * The pictures of [extras] as a library zip holds them (§2.4, §2.7–§2.9), with their files ([file]: a file's id, colour
      * or mask -> the file, null when it is gone): the fallback's (its order kept), each calendar's 31 day icons, colour and
      * Monet (a calendar missing one, or whose paths would be too long to be read, is left out), the layers of colour icons
-     * beside the icons ([icons]: an icon's file -> its path in the zip), clocks' layers (a set missing one is left out),
+     * beside the icons ([icons]: an icon's file -> its paths in the zip: every app it is of gets them), clocks' layers (a
+     * set missing one is left out),
      * calendars' backgrounds, and beside each colour picture of these its dark one (§2.12; a calendar's days all or none).
      */
-    internal fun extrasFiles(extras: PackExtras?, icons: Map<String, String> = emptyMap(), file: (String) -> File?): List<Pair<String, File>> {
+    internal fun extrasFiles(extras: PackExtras?, icons: Map<String, List<String>> = emptyMap(), file: (String) -> File?): List<Pair<String, File>> {
         if (extras == null) return emptyList()
         val out = ArrayList<Pair<String, File>>()
         /** The dark picture of [id], a colour picture at [path]. */
@@ -1158,12 +1159,12 @@ object Libraries {
             fs.forEachIndexed { i, f -> out += "$stem${i + 1}.png" to f }
             if (extras.darkDays(days)?.all { file(it) != null } == true) days.forEachIndexed { i, id -> dark(id, "$stem${i + 1}.png") }
         }
-        for ((icon, l) in extras.layers) {
-            val (fg, bg) = icons[icon]?.let(LibraryZip::layerPaths) ?: continue
+        for ((icon, l) in extras.layers) for (path in icons[icon].orEmpty()) {
+            val (fg, bg) = LibraryZip.layerPaths(path) ?: continue
             l.foreground?.let(file)?.let { out += fg to it }
             l.background?.let(file)?.let { out += bg to it }
         }
-        for (icon in extras.darks.keys) icons[icon]?.let { dark(icon, it) }
+        for (icon in extras.darks.keys) icons[icon]?.forEach { dark(icon, it) }
         for ((t, c) in extras.clocks) for ((layers, name) in listOf(c.layers to "clock_", c.monoLayers to "clock_mono_")) {
             val fs = layers.mapNotNull { file(it.file) }
             if (fs.size != layers.size) continue

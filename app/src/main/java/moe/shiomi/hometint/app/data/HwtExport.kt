@@ -175,7 +175,7 @@ object HwtExport {
     private fun writeTheme(ctx: Context, description: HwtTheme.Description, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, style: Style,
                            out: OutputStream, progress: (Int, Int) -> Unit = { _, _ -> }, leftOut: (Int) -> Unit = {}, library: File? = null): Int {
         val (from, to) = Previews.gradient(ctx)
-        // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
+        // Few icons held at a time (a library may have thousands); the first ones kept for the previews.
         val shown = ArrayList<Bitmap>()
         var written = 0
         var left = 0
@@ -194,19 +194,20 @@ object HwtExport {
             }
             var done = 0
             val all = named.size
-            for ((name, named) in named) {
+            // (Drawn on every core, written in turn: drawing is what takes long.)
+            InOrder.run(named.entries.asSequence(), work = { (_, n) -> n.icons.firstNotNullOfOrNull { i -> picture(ctx, i, style)?.let { i to it } } }) { (name, named), made ->
                 if (done++ % 10 == 0) progress(done, all)
-                val (icon, png) = named.icons.firstNotNullOfOrNull { i -> picture(ctx, i, style)?.let { i to it } } ?: continue
+                val (icon, png) = made ?: return@run
                 // (Names are each other's only once: one not put did not fit, HwtTheme.MODULE_ENTRIES and MODULE_BYTES.)
                 if (!put("$name.png", png)) {
                     if (named.app) left++
-                    continue
+                    return@run
                 }
                 // (Its layers only where the look for other apps, which launchers put them through too, leaves them as they
                 // are: the picture is drawn as it is.)
                 if (layers && icon.color && name !in flatPackages) putLayers(extras, icon.file, name, put)
                 // (An entry point's icon under its package's name too: the same app.)
-                if (!named.app) continue
+                if (!named.app) return@run
                 written++
                 if (shown.size < PREVIEW_ICONS) Libraries.decodeSampled(png, HwtTheme.ICON_SIDE)?.let { shown += it }
             }
