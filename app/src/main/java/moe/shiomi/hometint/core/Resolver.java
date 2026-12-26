@@ -65,7 +65,7 @@ public final class Resolver {
     private static final ConcurrentHashMap<String, Object> cache = new ConcurrentHashMap<>();
     private static volatile Field roundIconRes;
     private static volatile boolean roundFieldBlocked;
-    private static final ConcurrentHashMap<String, Integer> manifestRound = new ConcurrentHashMap<>();
+    private static final AppIds manifestRound = new AppIds();
 
     public static void clearCache() {
         cache.clear();
@@ -84,6 +84,18 @@ public final class Resolver {
     @NonNull
     public static Result resolve(@NonNull Context ctx, @NonNull ComponentName cn, @NonNull ActivityInfo info,
                                  @NonNull Rules rules, @Nullable Drawable preloaded, @NonNull Files files) {
+        return resolve(ctx, cn, info, rules, preloaded, false, files);
+    }
+
+    /** As the first one, for a glyph kept beyond today (an icon pack's): a calendar's is of its {@link #fixedIcon}. */
+    @NonNull
+    public static Result resolveFixed(@NonNull Context ctx, @NonNull ComponentName cn, @NonNull ActivityInfo info,
+                                      @NonNull Rules rules, @NonNull Files files) {
+        return resolve(ctx, cn, info, rules, null, true, files);
+    }
+
+    private static Result resolve(Context ctx, ComponentName cn, ActivityInfo info, Rules rules, Drawable preloaded,
+                                  boolean fixed, Files files) {
         String pkg = cn.getPackageName();
         String act = cn.getClassName();
         Rules.Rule rule = rules.find(pkg, act);
@@ -99,7 +111,7 @@ public final class Resolver {
                 case NONE:
                     return new Result(null, Source.ORIGINAL, rule, scale);
                 case NATIVE:
-                    raw = rawIcon(pm, info);
+                    raw = fixed ? fixedIcon(pm, info) : rawIcon(pm, info);
                     rawLoaded = true;
                     d = nativeMono(pm, info, raw);
                     src = Source.NATIVE;
@@ -109,7 +121,7 @@ public final class Resolver {
                     src = Source.SYSTEM;
                     break;
                 case GENERATED:
-                    raw = rawIcon(pm, info);
+                    raw = fixed ? fixedIcon(pm, info) : rawIcon(pm, info);
                     rawLoaded = true;
                     d = generated(res, raw, rule.mode != null ? rule.mode : rules.genMode);
                     src = Source.GENERATED;
@@ -149,7 +161,7 @@ public final class Resolver {
                 case NATIVE:
                     // The same icon feeds the generated stage if the app has no monochrome layer: load it once.
                     if (!rawLoaded) {
-                        raw = rawIcon(pm, info);
+                        raw = fixed ? fixedIcon(pm, info) : rawIcon(pm, info);
                         rawLoaded = true;
                     }
                     d = nativeMono(pm, info, raw);
@@ -159,7 +171,7 @@ public final class Resolver {
                     break;
                 default:
                     if (!rawLoaded) {
-                        raw = rawIcon(pm, info);
+                        raw = fixed ? fixedIcon(pm, info) : rawIcon(pm, info);
                         rawLoaded = true;
                     }
                     d = generated(res, raw, rules.genMode);
@@ -226,10 +238,52 @@ public final class Resolver {
     }
 
     /**
+     * Resource ids read from apps, by package. An update of an app can give its resources other ids while this process
+     * goes on (a launcher runs for weeks): one counts for the install it was read from only (ApplicationInfo.sourceDir).
+     */
+    static final class AppIds {
+        private static final class Id {
+            final String dir;
+            final int id;
+
+            Id(String dir, int id) {
+                this.dir = dir;
+                this.id = id;
+            }
+        }
+
+        private final ConcurrentHashMap<String, Id> ids = new ConcurrentHashMap<>();
+
+        /** Package [pkg]'s id, when it was read from the install at [dir]; else null. */
+        @Nullable
+        Integer of(@NonNull String pkg, @Nullable String dir) {
+            Id known = ids.get(pkg);
+            return known != null && java.util.Objects.equals(known.dir, dir) ? known.id : null;
+        }
+
+        /** The last id read for package [pkg], from whichever install; null when none was. */
+        @Nullable
+        Integer last(@NonNull String pkg) {
+            Id known = ids.get(pkg);
+            return known == null ? null : known.id;
+        }
+
+        void put(@NonNull String pkg, @Nullable String dir, int id) {
+            ids.put(pkg, new Id(dir, id));
+        }
+
+        /** Whether some app has one (0 is none). */
+        boolean any() {
+            for (Id v : ids.values()) if (v.id != 0) return true;
+            return false;
+        }
+    }
+
+    /**
      * Calendar apps with an icon per day of the month: package -> the array of the 31 icons (0: none). Launchers read
      * them from the meta-data "&lt;package&gt;.dynamic_icons" on the app's launcher activity (Google Calendar has it).
      */
-    private static final ConcurrentHashMap<String, Integer> dayIcons = new ConcurrentHashMap<>();
+    private static final AppIds dayIcons = new AppIds();
     private static volatile PackageManager lastPm;
 
     /** The package manager to ask about calendars before any icon was loaded (the launcher's). */
@@ -242,9 +296,10 @@ public final class Resolver {
         return java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH);
     }
 
-    /** App [info]'s array of icons per day, or 0 (read once per package; only packages named like a calendar are asked). */
+    /** App [info]'s array of icons per day, or 0 (read once per install; only packages named like a calendar are asked). */
     public static int dayIconsArray(@NonNull PackageManager pm, @NonNull ActivityInfo info) {
-        Integer known = dayIcons.get(info.packageName);
+        String dir = info.applicationInfo == null ? null : info.applicationInfo.sourceDir;
+        Integer known = dayIcons.of(info.packageName, dir);
         if (known != null) return known;
         int arr = 0;
         try {
@@ -255,7 +310,7 @@ public final class Resolver {
             if (md != null) arr = md.getInt(info.packageName + ".dynamic_icons", 0);
         } catch (Throwable ignored) {
         }
-        dayIcons.put(info.packageName, arr);
+        dayIcons.put(info.packageName, dir, arr);
         return arr;
     }
 
@@ -285,7 +340,7 @@ public final class Resolver {
     @NonNull
     public static String dayPart(@Nullable String pkg) {
         if (pkg == null) return "";
-        Integer known = dayIcons.get(pkg);
+        Integer known = dayIcons.last(pkg);
         if (known == null && pkg.contains("calendar")) {
             // (Asked before its icon was loaded in this process: its launcher activity's meta-data.)
             PackageManager pm = lastPm;
@@ -303,8 +358,7 @@ public final class Resolver {
 
     /** Whether some app's icon changes with the date (then a date change is worth a refresh). */
     public static boolean anyDayIcons() {
-        for (Integer v : dayIcons.values()) if (v != null && v != 0) return true;
-        return false;
+        return dayIcons.any();
     }
 
     /**
@@ -315,7 +369,23 @@ public final class Resolver {
     public static Drawable rawIcon(@NonNull PackageManager pm, @NonNull ActivityInfo info) {
         lastPm = pm;
         Drawable today = dayIcon(pm, info, day());
-        if (today != null) return today;
+        return today != null ? today : declaredIcon(pm, info);
+    }
+
+    /**
+     * As {@link #rawIcon}, the same every day: a calendar's icon as declared, not today's. One whose declared icon has no
+     * monochrome layer while its days have gives its last day's, so that its glyph is of the same kind as theirs.
+     */
+    @Nullable
+    public static Drawable fixedIcon(@NonNull PackageManager pm, @NonNull ActivityInfo info) {
+        Drawable declared = declaredIcon(pm, info);
+        if (dayIconsArray(pm, info) == 0 || nativeMono(pm, info, declared) != null) return declared;
+        Drawable last = dayIcon(pm, info, 31);
+        return last != null && (declared == null || mono(last) != null) ? last : declared;
+    }
+
+    @Nullable
+    private static Drawable declaredIcon(PackageManager pm, ActivityInfo info) {
         try {
             // (The fields, not getIconResource(): on Huawei/Honor that call marks the icon for theming.)
             int id = info.icon != 0 ? info.icon : info.applicationInfo.icon;
@@ -425,7 +495,7 @@ public final class Resolver {
                 roundFieldBlocked = true;
             }
         }
-        Integer cached = manifestRound.get(ai.packageName);
+        Integer cached = manifestRound.of(ai.packageName, ai.sourceDir);
         if (cached != null) return cached;
         int id = 0;
         try (XmlResourceParser p = pm.getResourcesForApplication(ai).getAssets().openXmlResourceParser("AndroidManifest.xml")) {
@@ -438,7 +508,7 @@ public final class Resolver {
             }
         } catch (Throwable ignored) {
         }
-        manifestRound.put(ai.packageName, id);
+        manifestRound.put(ai.packageName, ai.sourceDir, id);
         return id;
     }
 
