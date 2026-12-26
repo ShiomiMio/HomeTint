@@ -287,6 +287,7 @@
   "pack_guide_apply": "Trong phần cài đặt của trình khởi chạy có hỗ trợ gói biểu tượng, chẳng hạn như Lawnchair, Nova hoặc Kvaesitso.",
   "pack_guide_monet_title": "Màu sắc",
   "pack_guide_monet": "Màu thay đổi theo hình nền và giao diện tối. Một số trình khởi chạy chỉ hiển thị màu mới sau khi khởi động lại.",
+  "pack_guide_monet_samsung": "Màu giữ nguyên như lúc tạo chủ đề biểu tượng trong Theme Park. Sau khi đổi hình nền, hãy tạo lại chủ đề.",
   "pack_guide_made_title": "Cập nhật",
   "pack_guide_made": "Được tạo từ các biểu tượng đã đặt trong HomeTint trên thiết bị này. Khi các biểu tượng thay đổi, hãy cập nhật gói trong HomeTint.",
   "pack_use_in": "Dùng trong trình khởi chạy",

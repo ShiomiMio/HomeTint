@@ -790,8 +790,8 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
                     if (p.changed && !busy) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                         IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
                     }) { Text(stringResource(R.string.update)) }
-                    if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open) }) {
-                        Text(stringResource(R.string.guide_apply, launcher.label))
+                    if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open(r.pkg)) }) {
+                        Text(stringResource(R.string.guide_apply, launcher.appLabel))
                     }
                     if (r.missing > 0 && r.style == Style.MONET && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
                         Text(pluralStringResource(R.plurals.pack_missing_apps, r.missing, r.missing))

@@ -287,6 +287,7 @@
   "pack_guide_apply": "Nas configurações de um launcher compatível com pacotes de ícones, como Lawnchair, Nova ou Kvaesitso.",
   "pack_guide_monet_title": "Cores",
   "pack_guide_monet": "Seguem o plano de fundo e o tema escuro. Alguns launchers mostram as novas cores depois de reiniciar.",
+  "pack_guide_monet_samsung": "Ficam como estavam quando o tema de ícones foi criado no Theme Park. Depois de trocar o plano de fundo, crie-o de novo.",
   "pack_guide_made_title": "Atualizações",
   "pack_guide_made": "Criado a partir dos ícones definidos no HomeTint deste dispositivo. Quando eles mudarem, atualize o pacote no HomeTint.",
   "pack_use_in": "Usar em um launcher",

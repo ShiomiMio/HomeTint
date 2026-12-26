@@ -45,7 +45,8 @@ class PackInstallReceiver : BroadcastReceiver() {
                 if (status == PackageInstaller.STATUS_SUCCESS) Failures.solved(app, Failures.Job.PACK, pkg)
                 else if (byItself && (status != PackageInstaller.STATUS_FAILURE_ABORTED || blocked)) Failures.background(app, Failures.Job.PACK, pkg,
                     IconPackExport.records(app).firstOrNull { it.pkg == pkg }?.name ?: pkg, message.ifEmpty { "status $status" })
-                if (update && moe.shiomi.hometint.app.Launchers.keepsOldPack(app, pkg)) moe.shiomi.hometint.app.UiPrefs.setRepick(app, pkg)
+                if (update && moe.shiomi.hometint.app.Launchers.keepsOldPack(app, pkg, applied = moe.shiomi.hometint.app.Edition.MODULE || moe.shiomi.hometint.app.UiPrefs.guideDone(app)))
+                    moe.shiomi.hometint.app.UiPrefs.setRepick(app, pkg)
                 if (!saved && status == PackageInstaller.STATUS_SUCCESS) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         states[pkg] = IconPackExport.State.Failed("installed, but its record couldn't be saved", false)
