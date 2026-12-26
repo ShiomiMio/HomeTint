@@ -274,6 +274,8 @@ object IconPackExport {
         // (Payment codes no pack shows any more.)
         PackSupport.prune(ctx, (packs + pending).flatMap { it.support }.filter { it.kind == PackSupport.Kind.CODE }.mapTo(HashSet()) { it.value })
         PackState.prune(ctx, packs + pending)
+        // (The job ends itself while no pack updates by itself: PackRefreshJob.)
+        if ((packs + pending).any { it.auto }) PackRefreshJob.schedule(ctx)
         main.post { recordsTick.intValue++ }
     }
 

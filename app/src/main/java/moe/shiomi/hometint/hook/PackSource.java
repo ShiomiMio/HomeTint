@@ -391,7 +391,7 @@ final class PackSource {
 
     /**
      * Whether package [pkg]'s icon, its calendar and that of its role included, may look different in dark mode: the pack
-     * has another file for it, or it isn't a plain picture (its colours, or what it is put together from, may change).
+     * has another file for it, or what it is put together from is another in it.
      */
     boolean hasNight(Context ctx, String pkg) {
         java.util.Set<String> names = new java.util.HashSet<>(others.getOrDefault(pkg, Collections.emptySet()));
@@ -413,11 +413,41 @@ final class PackSource {
         int id = id(name);
         if (id == 0) return false;
         try {
-            String day = file(modes(ctx)[0], id);
-            return day.endsWith(".xml") || !day.equals(file(modes(ctx)[1], id));
+            return differs(modes(ctx), id, 0);
         } catch (Exception e) {
             return true;
         }
+    }
+
+    /** How deep the files of an icon that name each other are looked at. */
+    private static final int DEEP = 4;
+
+    /** Whether resource [id] is another in dark mode ([modes]' second), or names one that is. */
+    private static boolean differs(Resources[] modes, int id, int depth) throws Exception {
+        android.util.TypedValue day = new android.util.TypedValue();
+        android.util.TypedValue night = new android.util.TypedValue();
+        modes[0].getValue(id, day, true);
+        modes[1].getValue(id, night, true);
+        if (day.type != night.type) return true;
+        // (A string's number is its place in its own table.)
+        if (day.type != android.util.TypedValue.TYPE_STRING) return day.data != night.data;
+        String file = String.valueOf(day.string);
+        if (!file.equals(String.valueOf(night.string))) return true;
+        if (!file.endsWith(".xml")) return false;
+        if (depth == DEEP) return true;
+        try (android.content.res.XmlResourceParser x = modes[0].getXml(id)) {
+            for (int t = x.next(); t != XmlPullParser.END_DOCUMENT; t = x.next()) {
+                if (t != XmlPullParser.START_TAG) continue;
+                for (int i = 0; i < x.getAttributeCount(); i++) {
+                    String value = x.getAttributeValue(i);
+                    // (A theme's: which one it is drawn with isn't known.)
+                    if (value != null && value.startsWith("?")) return true;
+                    int named = x.getAttributeResourceValue(i, 0);
+                    if (named != 0 && differs(modes, named, depth + 1)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static String file(Resources res, int id) {
