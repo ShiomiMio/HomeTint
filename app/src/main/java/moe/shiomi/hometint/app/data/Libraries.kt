@@ -104,13 +104,14 @@ object Libraries {
 
         /**
          * A job's outcome: [kind], the library it updated ([replace]) and the page that says how it went ([owner]:
-         * [OWNER_START] for an update started on the start page, else null: the libraries page, which says it for every
-         * other job; both can be on screen side by side).
+         * [OWNER_START] for an update started on the start page, [OWNER_PACKS] for a library installed to be made into an
+         * icon pack, else null: the libraries page, which says it for every other job; both can be on screen side by side).
          */
         class Finished(val result: Result<LibraryRef>, val kind: Kind, val owner: String?, val replace: String?)
 
         var finished by mutableStateOf<Finished?>(null)
         const val OWNER_START = "start"
+        const val OWNER_PACKS = "packs"
 
         /** What the last update changed, for its Undo. */
         @Volatile
@@ -140,7 +141,7 @@ object Libraries {
             val app = ctx.applicationContext
             val id = Safe.communityId(community)
             val then: ((LibraryRef) -> Unit)? = if (asPack) ({ ref -> LibraryPacks.install(app, ref.id) }) else null
-            run(app, inspection.title(app.resources.configuration.locales[0]), if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
+            run(app, inspection.title(app.resources.configuration.locales[0]), if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, if (asPack) OWNER_PACKS else from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
         }
 
         /**
@@ -188,8 +189,8 @@ object Libraries {
             }
         }
 
-        /** The job for library [name] failed: said on the libraries page until it is closed, or tried again. */
-        private fun failed(name: String, e: Throwable) = Failures.show(Failures.Failure(Failures.LIBRARIES, "job:$name", {
+        /** The job for library [name] failed: said on [page] until it is closed, or tried again. */
+        private fun failed(page: String, name: String, e: Throwable) = Failures.show(Failures.Failure(page, "job:$name", {
             it.getString(when (e) {
                 is NoIconsException -> R.string.import_no_icons
                 is TooLargeException -> R.string.import_too_large
@@ -213,6 +214,7 @@ object Libraries {
             finished = null
             // (Tried again: what is said of it now is how it goes this time.)
             Failures.clear(Failures.LIBRARIES, "job:$name")
+            Failures.clear(Failures.MAKE, "job:$name")
             progress = Progress(0)
             Thread({
                 // (One library job at a time, also against an update installed in the background: LibraryUpdates.)
@@ -252,7 +254,7 @@ object Libraries {
                     replacing = null
                     finished = Finished(r, what, from, replace)
                     // (Kept here rather than by the libraries page, which may be opened only after another job.)
-                    if (from == null) r.exceptionOrNull()?.let { e -> failed(name, e) }
+                    if (from != OWNER_START) r.exceptionOrNull()?.let { e -> failed(if (from == null) Failures.LIBRARIES else Failures.MAKE, name, e) }
                     r.getOrNull()?.let { ref -> then?.invoke(ref) }
                 }
             }, "HomeTintLibrary").start()

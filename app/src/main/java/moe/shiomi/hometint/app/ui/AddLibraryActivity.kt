@@ -63,10 +63,11 @@ internal fun AddLibraryScreen(nav: Nav) {
     val snackbar = remember { SnackbarHostState() }
     val openFile = rememberLibraryOpener(ADD, snackbar)
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) openFile(uri) { } }
-    // A library being made or installed (this page, or one opened from it, started it): the libraries page shows how it goes.
+    // A library being made or installed (this page, or one opened from it, started it): the libraries page shows how it goes
+    // (one to be made into an icon pack: the Make page, already opened).
     // (A short one may be through before this page is in front again.)
     val earlier = remember { Libraries.Task.finished }
-    val importing = Libraries.Task.running || Libraries.Task.finished?.let { it !== earlier && it.owner == null } == true
+    val importing = Libraries.Task.running && Libraries.Task.owner == null || Libraries.Task.finished?.let { it !== earlier && it.owner == null } == true
     LaunchedEffect(importing) {
         if (!importing) return@LaunchedEffect
         nav.open(Dest.Libraries)

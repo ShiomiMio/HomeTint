@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -129,7 +130,6 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     val tick = Store.tick.intValue
     val libs = remember(tick) { Store.config.libraries }
     val importing = Libraries.Task.running
-    val imported = Libraries.Task.progress
     val snackbar = remember { SnackbarHostState() }
     // Messages with an Undo (a library removed, settings replaced, an update ignored): held outside the page, so a
     // rotation keeps them (UiTasks).
@@ -227,18 +227,7 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 }
             },
         ) {
-            if (importing) {
-                group(null, 1, id = "importing") { _, shapes ->
-                    SegmentedListItem(
-                        verticalAlignment = listItemAlignment(),
-                        shapes = shapes,
-                        colors = segmentedColors(),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        leadingContent = { ListLoading() },
-                        supportingContent = { MakingProgress(imported.done, imported.all, null) },
-                    ) { Text(stringResource(if (Libraries.Task.kind != Libraries.Task.Kind.INSTALL) R.string.creating else R.string.importing)) }
-                }
-            }
+            if (importing) libraryJob()
             exports()
             libraryNotices(notices, resources)
             if (!importing && libs.isEmpty()) {
@@ -282,6 +271,19 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
             }
         }
     }
+}
+
+/** The library job running (Libraries.Task), as a row: what it does and how far it is. */
+internal fun LazyListScope.libraryJob() = group(null, 1, id = "importing") { _, shapes ->
+    val imported = Libraries.Task.progress
+    SegmentedListItem(
+        verticalAlignment = listItemAlignment(),
+        shapes = shapes,
+        colors = segmentedColors(),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        leadingContent = { ListLoading() },
+        supportingContent = { MakingProgress(imported.done, imported.all, null) },
+    ) { Text(stringResource(if (Libraries.Task.kind != Libraries.Task.Kind.INSTALL) R.string.creating else R.string.importing)) }
 }
 
 /** One library: its picture, who made it and how many apps here it has icons for, and its switch. [selected]: see [NavItem]. */

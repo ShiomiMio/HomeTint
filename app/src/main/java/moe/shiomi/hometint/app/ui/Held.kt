@@ -5,6 +5,7 @@
 package moe.shiomi.hometint.app.ui
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -16,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.launch
+import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.UiTasks
 
 /** The key of [page]'s held messages: per task, so the same page in another window doesn't show them. */
@@ -43,7 +45,15 @@ fun HeldMessages(key: String, host: SnackbarHostState, onAction: ((UiTasks.Messa
         // (Cancelled while shown, the activity being made anew, it stays for the next one.)
         if (UiTasks.messages[key] === m) UiTasks.messages.remove(key)
         if (r == SnackbarResult.ActionPerformed && label != null) {
-            m.act?.let { act -> UiTasks.scope.launch { act() } }
+            m.act?.let { act ->
+                UiTasks.scope.launch {
+                    // (An Undo writes files: with the storage full it fails, which must not end the app.)
+                    runCatching { act() }.onFailure {
+                        Log.w("HomeTint", "action failed", it)
+                        if (m.action == R.string.undo) UiTasks.say(key, UiTasks.Message({ r -> r.getString(R.string.undo_failed) }, dismissible = true))
+                    }
+                }
+            }
             handler?.invoke(m)
         }
     }

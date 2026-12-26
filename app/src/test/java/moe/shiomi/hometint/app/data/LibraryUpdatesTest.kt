@@ -92,6 +92,30 @@ class LibraryUpdatesTest {
     }
 
     @Test
+    fun aRecordKnowsTheEntryItsUpdateLeft() {
+        fun undo(before: LibraryRef, after: LibraryRef) = Libraries.UpdateUndo(before, emptyList(), emptyMap(), emptyMap(), after = after)
+        val v2 = lib.copy(version = "1.1")
+        val now = System.currentTimeMillis()
+        LibraryUpdates.add(ctx, LibraryUpdates.Record("La", "1.0", "1.1", now, undo(lib, v2)))
+        assertEquals(v2, LibraryUpdates.records(ctx).single().undo.after)
+
+        // Switched off by the user before the next one: the Undo of both leaves it off.
+        val off = v2.copy(enabled = false)
+        val v3 = off.copy(version = "1.2")
+        LibraryUpdates.add(ctx, LibraryUpdates.Record("La", "1.1", "1.2", now + 1, undo(off, v3)))
+        val both = LibraryUpdates.records(ctx).single().undo
+        assertEquals("1.0", both.lib.version)
+        assertFalse(both.lib.enabled)
+        assertEquals(v3, both.after)
+
+        // Updated by hand since: no Undo to a version before both; other libraries' records stay.
+        val other = lib.copy(id = "Lb")
+        LibraryUpdates.add(ctx, LibraryUpdates.Record("Lb", "1.0", "1.1", now + 2, undo(other, other.copy(version = "1.1"))))
+        LibraryUpdates.forget(ctx, "La")
+        assertEquals(listOf("Lb"), LibraryUpdates.records(ctx).map { it.lib })
+    }
+
+    @Test
     fun oldRecordsGo() {
         val undo = Libraries.UpdateUndo(lib, emptyList(), emptyMap(), emptyMap())
         LibraryUpdates.add(ctx, LibraryUpdates.Record("La", "1.0", "1.1", System.currentTimeMillis() - LibraryUpdates.KEEP_MS - 1, undo))

@@ -38,6 +38,9 @@ object Failures {
     /** The libraries page's: also a library job's started elsewhere (Libraries.Task). */
     const val LIBRARIES = "libraries"
 
+    /** The Make page's: also a library's that couldn't be installed to be made into an icon pack. */
+    const val MAKE = "make"
+
     val shown = mutableStateListOf<Failure>()
 
     /** The newest first; one with the same tag on the page takes its place. */
