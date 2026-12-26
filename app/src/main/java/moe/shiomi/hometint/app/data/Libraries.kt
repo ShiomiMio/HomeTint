@@ -609,7 +609,7 @@ object Libraries {
                         val n = i.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_TOTAL_BYTES) throw IllegalArgumentException("too big")
+                        if (total > MAX_TOTAL_BYTES) throw TooLargeException("file")
                         o.write(buf, 0, n)
                     }
                 }
