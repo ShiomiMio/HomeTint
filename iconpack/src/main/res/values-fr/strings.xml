@@ -21,7 +21,7 @@
     <string name="hometint_current_launcher">Lanceur actuel</string>
     <string name="hometint_search">Rechercher des icônes</string>
     <string name="hometint_no_results">Aucune application correspondante</string>
-    <string name="hometint_not_in_pack">Absente de ce pack d’icônes</string>
+    <string name="hometint_not_in_pack">Hors de ce pack d’icônes</string>
     <string name="hometint_preview">Aperçu des icônes</string>
     <string name="hometint_light">Clair</string>
     <string name="hometint_dark">Sombre</string>
@@ -33,7 +33,7 @@
     <string name="hometint_support">Soutenir l’auteur</string>
     <string name="hometint_support_code">Code de paiement</string>
     <string name="hometint_request">Demander des icônes</string>
-    <string name="hometint_request_summary">Envoyer à l’auteur par e-mail la liste des applis de cet appareil sans icône</string>
+    <string name="hometint_request_summary">Envoyer à l’auteur par e-mail la liste des applis de cet appareil qui n’ont pas d’icône</string>
     <string name="hometint_request_none">Toutes les applis de cet appareil ont une icône</string>
     <string name="hometint_request_title">Applis à demander</string>
     <string name="hometint_request_send">Envoyer</string>

@@ -313,7 +313,7 @@
   "pack_unmanaged": "Nicht auf diesem Gerät erstellt",
   "pack_changed": "Symbole haben sich seitdem geändert",
   "packs_launcher_unsupported": "Der aktuelle Launcher nutzt keine Symbolpakete. Wende das Paket in einem Launcher an, der sie unterstützt, etwa Lawnchair oder Nova.",
-  "packs_launcher_unsupported_samsung": "One UI Home nutzt Symbolpakete nicht selbst. Installiere Theme Park aus Good Lock und erstelle dort aus dem Paket ein Symboldesign.",
+  "packs_launcher_unsupported_samsung": "One UI Home nutzt Symbolpakete nicht selbst. Installiere Theme Park aus Good Lock und erstelle dort aus dem Paket ein Design.",
   "pack_manage": "In HomeTint verwalten",
   "open": "Öffnen",
   "uninstall": "Deinstallieren",
@@ -611,7 +611,7 @@
   "guide_apply_summary": "Dort das Symbolpaket „%1$s“ wählen",
   "guide_repick": "„%1$s“ erneut wählen",
   "guide_repick_summary": "Dort erst einen anderen Stil und dann wieder dieses Paket wählen, damit der Launcher das Update zeigt.",
-  "guide_repick_summary_samsung": "In Theme Park mit diesem Paket das Symboldesign neu erstellen, damit der Startbildschirm das Update zeigt.",
+  "guide_repick_summary_samsung": "In Theme Park mit diesem Paket das Design neu erstellen, damit der Startbildschirm das Update zeigt.",
   "move_to_lsposed": "Einstellungen in die LSPosed-Version übertragen",
   "move_summary": "Einstellungen und Symbolbibliotheken; Symbolpakete bleiben bei der Version, die sie erstellt hat",
   "moved_other_installed": "Die %1$s ist noch installiert",
@@ -1190,8 +1190,8 @@
    "other": "%d Apps ohne Symbol"
   },
   "moved_other_packs": {
-   "one": "Deine Einstellungen sind jetzt hier. Sie aktualisiert weiterhin %d von ihr erstelltes Symbolpaket; nach ihrer Deinstallation lässt es sich nicht mehr aktualisieren.",
-   "other": "Deine Einstellungen sind jetzt hier. Sie aktualisiert weiterhin die %d von ihr erstellten Symbolpakete; nach ihrer Deinstallation lassen sie sich nicht mehr aktualisieren."
+   "one": "Deine Einstellungen sind jetzt hier. Die andere Version aktualisiert weiterhin %d von ihr erstelltes Symbolpaket; nach ihrer Deinstallation lässt es sich nicht mehr aktualisieren.",
+   "other": "Deine Einstellungen sind jetzt hier. Die andere Version aktualisiert weiterhin die %d von ihr erstellten Symbolpakete; nach ihrer Deinstallation lassen sie sich nicht mehr aktualisieren."
   },
   "community_delete_account_body": {
    "one": "Deine Bibliotheken verschwinden sofort aus der Community. Nach %d Tag werden Konto, Uploads, Likes, gemerkte Bibliotheken und Unterstützungswege endgültig gelöscht; bis dahin kannst du es rückgängig machen, und erneutes Anmelden stellt es wieder her.",

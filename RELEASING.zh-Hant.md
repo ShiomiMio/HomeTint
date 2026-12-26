@@ -7,7 +7,7 @@
 1. `gradle.properties`：設定 `hometint.versionName`，並提高 `hometint.versionCode`；版本代碼只增不減。
 2. `CHANGELOG.md` 和 `CHANGELOG.zh-Hans.md`（完整更新記錄）：為該版本標上日期。應用程式更新頁、GitHub 發布和 F-Droid 顯示的簡短說明寫在 `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`（en-US、zh-CN、zh-TW、ja-JP；最多 500 個字元，用幾行輕鬆的話說新內容）。`python -I tools/release_notes.py app <目錄>` 產生 https://shiomi.moe/hometint/changelog/ 所用的應用程式 `<語言>.md` 檔案，`python -I tools/release_notes.py release <版本>` 產生發布內文。
 3. 設定應用程式：在 HomeTint_API37 模擬器上執行 `tools/ui_regress.sh check`，它會列出與上次 `baseline`（在上一個版本發布時產生）顯示不同的頁面；逐一查看 build/ui-regress/check 中所列頁面的 PNG。
-4. 用新版本重新啟動桌面之前（以及桌面更新之後），對照桌面檢查掛鉤：取出桌面的 APK（`adb shell pm path com.android.launcher`，然後 `adb pull`；Pixel 為 `com.google.android.apps.nexuslauncher`），執行 `python -I tools/hook_precheck.py <apk>`。它用 SDK 的 dexdump 讀取 APK 中的 dex 檔案，回報掛鉤程式碼查找的每個類別、方法和欄位：`MISSING`（缺少必要項目：模組將無法啟動）、`ABSTRACT`（LSPosed 拒絕掛鉤）或 `missing-optional`（略過並記入記錄）。出現前兩種情況之一時，結束狀態為 1。掛鉤程式碼新增查找目標時，請在同一項變更中將其加入 `tools/hook_targets.json`；`--dump <class>` 可列出桌面在某個類別中宣告的內容。如果工具找不到 dexdump（從 Microsoft Store 安裝的 Python 看不到 AppData 下的 SDK），請將 `build-tools/<version>` 中的 `dexdump.exe` 及其旁邊的 DLL 複製到自己的資料夾，再以 `--dexdump` 指定。
+4. 用新版本重新啟動桌面之前（以及桌面更新之後），對照桌面檢查掛鉤：取出桌面的 APK（`adb shell pm path com.android.launcher`，然後 `adb pull`；Pixel 為 `com.google.android.apps.nexuslauncher`，One UI 為 `com.sec.android.app.launcher`，vivo 為 `com.bbk.launcher2`；每個都要檢查），執行 `python -I tools/hook_precheck.py <apk>`。它用 SDK 的 dexdump 讀取 APK 中的 dex 檔案，回報掛鉤程式碼查找的每個類別、方法和欄位：`MISSING`（缺少必要項目：模組將無法啟動）、`ABSTRACT`（LSPosed 拒絕掛鉤）或 `missing-optional`（略過並記入記錄）。出現前兩種情況之一時，結束狀態為 1。掛鉤程式碼新增查找目標時，請在同一項變更中將其加入 `tools/hook_targets.json`；`--dump <class>` 可列出桌面在某個類別中宣告的內容。如果工具找不到 dexdump（從 Microsoft Store 安裝的 Python 看不到 AppData 下的 SDK），請將 `build-tools/<version>` 中的 `dexdump.exe` 及其旁邊的 DLL 複製到自己的資料夾，再以 `--dexdump` 指定。
    重新啟動後的裝置檢查：[docs/DEVICE_CHECKS.zh-Hant.md](docs/DEVICE_CHECKS.zh-Hant.md)。
 
 ## GitHub（原始碼存放庫 `ShiomiMio/HomeTint`）
@@ -16,7 +16,7 @@
    發布金鑰為 `signing/hometint.p12`（別名 `hometint`，`CN=ShiomiMio`，憑證 SHA-256 `79:62:35:4C:C2:20:18:3E:08:C3:FA:4C:AA:A9:FE:EE:53:AD:0C:E8:4A:F0:F1:81:89:D9:0C:4A:95:58:1C:19`），密碼保存在存放庫之外。兩者都須在專案之外備份。
 2. 推送改寫過的歷史之前：不得留有改寫歷史的備份（`git for-each-ref refs/original` 沒有輸出；以 `git update-ref -d` 刪除，再執行 `git gc --prune=now`）。
 3. 建立標籤 `v<version>` 並推送；工作流程會建構並建立一個草稿發布，附上 APK、社群伺服器 jar 和圖示庫工具（`hometint-libtools.jar`，名稱固定不變：工具的指南連結到這個檔案）。
-   沒有簽署密鑰時，工作流程不附上任何檔案（其 APK 以偵錯金鑰簽署）：請以 `gh release create` 建立發布，並附上以 `keystore.properties` 在本機建構的相同檔案。
+   沒有簽署密鑰時，工作流程不附上任何檔案（其 APK 未簽署）：請以 `gh release create` 建立發布，並附上以 `keystore.properties` 在本機建構的相同檔案。
 
 ## LSPosed 模組存放庫（modules.lsposed.org）
 

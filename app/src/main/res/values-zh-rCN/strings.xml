@@ -296,7 +296,7 @@
     <string name="pack_unmanaged">不是在本机生成的</string>
     <string name="pack_changed">图标已有变化</string>
     <string name="packs_launcher_unsupported">当前桌面不支持图标包。请在支持图标包的桌面（例如 Lawnchair、Nova）中选用。</string>
-    <string name="packs_launcher_unsupported_samsung">One UI 主屏幕本身不支持图标包。请安装 Good Lock 的 Theme Park，在其中用这个图标包制作图标主题。</string>
+    <string name="packs_launcher_unsupported_samsung">One UI 桌面本身不支持图标包。请安装 Good Lock 的 Theme Park，在其中用这个图标包制作图标主题。</string>
     <string name="open">打开</string>
     <string name="uninstall">卸载</string>
     <string name="edit">编辑</string>
@@ -368,7 +368,7 @@
     <string name="pack_shape_default">圆角矩形</string>
     <string name="pack_shape_circle">圆形</string>
     <string name="pack_shape_square">方形</string>
-    <string name="pack_shape_cookie">饼干</string>
+    <string name="pack_shape_cookie">曲奇</string>
     <string name="pack_shape_arch">拱形</string>
     <string name="pack_shape_open">开放</string>
     <string name="pack_shape_open_summary">对 OriginOS 和 ColorOS 有效</string>
@@ -498,7 +498,7 @@
     <string name="is_backup">这是 HomeTint 的设置备份</string>
     <string name="restore">恢复</string>
     <string name="move_hint">未加载提示</string>
-    <string name="move_hint_summary">Xposed 框架未加载 HomeTint 时在主页显示</string>
+    <string name="move_hint_summary">Xposed 框架未加载 HomeTint 时在首页显示</string>
     <string name="restoring">正在恢复设置…</string>
     <string name="exporting">正在导出…</string>
     <string name="backing_up">正在备份设置…</string>
@@ -563,7 +563,7 @@
     <string name="guide_header">开始使用</string>
     <string name="guide_launcher">安装支持图标包的桌面</string>
     <string name="guide_launcher_summary">当前桌面不支持图标包；Lawnchair、Nova、Kvaesitso 等桌面支持。</string>
-    <string name="guide_launcher_summary_samsung">One UI 主屏幕需借助 Good Lock 的 Theme Park 使用图标包。</string>
+    <string name="guide_launcher_summary_samsung">One UI 桌面需借助 Good Lock 的 Theme Park 使用图标包。</string>
     <string name="guide_make">生成图标包</string>
     <string name="guide_make_summary">把 HomeTint 的图标做成图标包，安装到本机</string>
     <string name="guide_apply">在 %1$s 中应用</string>
@@ -722,7 +722,7 @@
     <string name="repo_linked">GitHub · %1$s</string>
     <string name="repo_authorize">授权并连接</string>
     <string name="repo_authorize_body">社区服务器将读取所选仓库的公开发行版，每有新发行版就作为新版本发布到社区。它不会向 GitHub 索取其他权限；你可以随时在图标库的菜单中断开。</string>
-    <string name="repo_none">你的 GitHub 账号下没有公开仓库</string>
+    <string name="repo_none">你的 GitHub 帐户下没有公开仓库</string>
     <string name="repo_already">已连接</string>
     <string name="community_sort_rating">好评优先</string>
     <string name="rating_level_overwhelmingly_positive">好评如潮</string>

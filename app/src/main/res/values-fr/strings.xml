@@ -721,7 +721,7 @@
     <string name="community_third_party_body">HomeTint ne gère pas cette source. Son exploitant décide de ce qu’elle conserve sur vous et de ce qu’elle affiche ; la politique de confidentialité et la politique d’utilisation de HomeTint ne s’y appliquent pas.</string>
     <string name="repo_linked">GitHub · %1$s</string>
     <string name="repo_authorize">Autoriser et associer</string>
-    <string name="repo_authorize_body">Le serveur de la communauté lira les versions publiques du dépôt choisi et publiera ici chacune d’elles comme nouvelle version. Il ne demande rien d’autre à GitHub, et vous pouvez le dissocier à tout moment depuis le menu de la bibliothèque.</string>
+    <string name="repo_authorize_body">Le serveur de la communauté lira les versions publiques du dépôt choisi et publiera ici chaque nouvelle version du dépôt comme nouvelle version de la bibliothèque. Il ne demande rien d’autre à GitHub, et vous pouvez le dissocier à tout moment depuis le menu de la bibliothèque.</string>
     <string name="repo_none">Votre compte GitHub n’a aucun dépôt public</string>
     <string name="repo_already">Déjà associé</string>
     <string name="community_sort_rating">Mieux évaluées</string>

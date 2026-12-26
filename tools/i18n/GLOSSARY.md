@@ -89,7 +89,7 @@ regular expressions; the language is a tag (`zh-CN`) or a language (`de`, which 
 |---|---|---|
 | en | `\bthis phone\b` | this device |
 | en | `app by app` | for individual apps |
-| zh-CN | `[账帐]户` | 账号 |
+| zh-CN | `账户` | 账号 |
 | zh-CN | `许可证` | 许可协议 |
 | zh-CN | `外形` | 形状 |
 | zh-TW | `帳戶` | 帳號 |

@@ -16,13 +16,15 @@ val versionName = providers.gradleProperty("hometint.versionName").get()
 val versionCode = providers.gradleProperty("hometint.versionCode").get()
 
 // The release, one APK per edition: dist/HomeTint-v<version>.apk is the LSPosed edition (a plain LSPosed module: the app
-// is all of it), dist/HomeTint-v<version>-noroot.apk the no-root edition.
+// is all of it), dist/HomeTint-v<version>-noroot.apk the no-root edition. Without the release key they are unsigned, which
+// their names then say.
 val distApk = tasks.register<Copy>("distApk") {
     group = "distribution"
     dependsOn(":app:assembleLsposedRelease", ":app:assembleNorootRelease")
     val apks = project(":app").layout.buildDirectory.dir("outputs/apk")
-    from(apks.map { it.file("lsposed/release/app-lsposed-release.apk") }) { rename { "HomeTint-v$versionName.apk" } }
-    from(apks.map { it.file("noroot/release/app-noroot-release.apk") }) { rename { "HomeTint-v$versionName-noroot.apk" } }
+    for ((edition, suffix) in listOf("lsposed" to "", "noroot" to "-noroot")) for (signed in listOf("", "-unsigned")) {
+        from(apks.map { it.file("$edition/release/app-$edition-release$signed.apk") }) { rename { "HomeTint-v$versionName$suffix$signed.apk" } }
+    }
     into(layout.projectDirectory.dir("dist"))
 }
 
