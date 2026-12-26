@@ -197,7 +197,13 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
     val loading = stringResource(R.string.loading)
     // A version of an installed library (same id or community entry): installing updates it; a guess (same name and
     // author, no id) is offered instead of chosen.
-    val existing = remember(s) { s?.let { Libraries.existing(it.meta, it.name, community, CommunityFeature.uploadedFrom(ctx, community)) } }
+    val existing = remember(s) {
+        s?.let {
+            Libraries.existing(it.meta, it.name, community, CommunityFeature.uploadedFrom(ctx, community)) { lib ->
+                community == null || CommunityFeature.sameSource(ctx, lib, community)
+            }
+        }
+    }
     val replaces = existing?.takeIf { it.second }?.first
     // This very version already installed: installing it again restores it (nothing newer to update to).
     val same = replaces != null && replaces.version.isNotEmpty() && s != null && s.meta.version.isNotEmpty() &&

@@ -176,12 +176,12 @@ object Libraries {
 
         /** A library of [apps]' icons: as HomeTint shows them now, or from icon pack [pack]; [replace]: updates that library. */
         fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, pack: PackOptions? = null, replace: String? = null,
-                   from: String? = null) {
+                   from: String? = null, offered: Set<String> = emptySet()) {
             val app = ctx.applicationContext
             val what = if (replace != null) Kind.UPDATE else if (pack == null) Kind.CREATE else Kind.CONVERT
             // (A new version made on the create page: its name and shape are what the user left there.)
-            if (pack == null) run(app, info.name, what, replace, from) { p -> create(app, info, content, apps, p, self = replace).copy(edited = true) }
-            else run(app, info.name, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p).copy(edited = true) }
+            if (pack == null) run(app, info.name, what, replace, from) { p -> create(app, info, content, apps, p, self = replace, offered = offered).copy(edited = true) }
+            else run(app, info.name, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p, self = replace).copy(edited = true) }
         }
 
         /**
@@ -192,7 +192,7 @@ object Libraries {
             val app = ctx.applicationContext
             run(app, nameOf(app, lib.id), Kind.UPDATE, lib.id, from) { p ->
                 val plan = packUpdate(app, lib) ?: throw NoIconsException()
-                createFromPack(app, plan.info, plan.content, plan.options, plan.apps, p).copy(edited = true)
+                createFromPack(app, plan.info, plan.content, plan.options, plan.apps, p, self = lib.id).copy(edited = true)
             }
         }
 
@@ -454,6 +454,9 @@ object Libraries {
             renamed = keepName,
             translations = if (keepName) new.translations.mapValues { (_, t) -> t.copy(name = null) }.filterValues { it.description != null }
             else new.translations,
+            // (Made here, the cover may be one chosen for it on the upload page, and nothing says who drew the icons.)
+            cover = if (zip) new.cover ?: old.cover else old.cover ?: new.cover,
+            designer = new.designer.ifEmpty { old.designer },
             community = new.community ?: old.community,
             communitySource = if (new.community != null) new.communitySource else old.communitySource,
             libId = new.libId ?: old.libId,

@@ -186,6 +186,8 @@ data class LibIcon(
     val color: Boolean = false,
     /** A Monet icon made from another library's icon (a library created here): which one, so its changes can be offered. */
     val from: LibFrom? = null,
+    /** Replaced by hand with a picture: a new version of a library made here keeps it. */
+    val edited: Boolean = false,
 )
 
 /**
@@ -516,6 +518,7 @@ data class Config(
                     it.source?.let { s -> put("s", s) }
                     if (it.color) put("k", "c")
                     it.from?.let { f -> put("o", f.toJson()) }
+                    if (it.edited) put("e", true)
                 })
             }
         })
@@ -530,7 +533,7 @@ data class Config(
                 if (if (color) isColorId(f) else Keys.isFileId(f)) {
                     // (An invalid target leaves the icon unmatched; it can still be picked by hand.)
                     out += LibIcon(Safe.text(e.optString("n"), 120), f, Safe.target(e.optString("t")), sourceOf(e.optString("s")), color,
-                        if (color) null else LibFrom.from(e.optJSONObject("o")))
+                        if (color) null else LibFrom.from(e.optJSONObject("o")), e.optBoolean("e"))
                 }
             }
             return out

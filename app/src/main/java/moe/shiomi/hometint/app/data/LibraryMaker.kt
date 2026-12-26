@@ -130,15 +130,17 @@ object LibraryMaker {
      * switched off, so nothing changes here). Monet icons: own masks are copied as they are, other glyphs are drawn
      * without the app's size setting (a per-app setting, as with every library). Colour icons: the app's own icon.
      * A Monet icon that comes from another library records which (LibIcon.from), so that library's later changes to it
-     * can be offered here (Provenance); [self]: the library this makes a new version of, whose own records carry over.
+     * can be offered here (Provenance); [self]: the library this makes a new version of, whose own records carry over,
+     * with its icons replaced by hand and those of packages not [offered] to choose from ([keptIcons]).
      */
     @WorkerThread
-    internal fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, progress: (Libraries.Progress) -> Unit, self: String? = null): Made {
+    internal fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, progress: (Libraries.Progress) -> Unit, self: String? = null,
+                        offered: Set<String> = emptySet()): Made {
         val c = Store.config
         val rules = Store.previewRules(c)
         val owners = Store.libraryOwners(c, null)
         val selfIcons = self?.let { Store.libraryIcons(it) }.orEmpty()
-        val icons = ArrayList<LibIcon>()
+        val made = ArrayList<LibIcon>()
         for ((n, e) in apps.withIndex()) {
             if (n % 10 == 0) progress(Libraries.Progress(n, apps.size))
             val target = Apps.targetOf(e)
@@ -151,19 +153,42 @@ object LibraryMaker {
                         else -> Gave.OTHER
                     }
                     val from = runCatching { origin(c, e.activityTarget, e.pkg, rule, gave, owners, self, selfIcons) }.getOrNull()
-                    icons += LibIcon(e.label, Store.saveMask(bytes), target, from = from)
+                    made += LibIcon(e.label, Store.saveMask(bytes), target, from = from)
                 }
             }
             if (content.color) {
-                runCatching { currentColor(ctx, e) }.getOrNull()?.let { icons += LibIcon(e.label, Store.saveColor(it), target, color = true) }
+                runCatching { currentColor(ctx, e) }.getOrNull()?.let { made += LibIcon(e.label, Store.saveColor(it), target, color = true) }
             }
         }
+        val icons = withEdited(made, selfIcons) + keptIcons(selfIcons, content, offered).take(maxOf(0, Config.MAX_LIBRARY_ICONS - made.size))
         val installed = launcherActivities(ctx).keys
         // (A new version keeps the cover chosen for the library, on the upload page.)
         return Made(icons) { id, old ->
             madeEntry(id, info, icons, LibSource(LibSource.CREATED, mono = content.mono, color = content.color), installed, old?.cover)
         }
     }
+
+    /** [made], a new version of a library with icons [old]: those replaced by hand stay the user's, for the apps it still has. */
+    internal fun withEdited(made: List<LibIcon>, old: List<LibIcon>): List<LibIcon> {
+        val own = old.filter { it.edited && it.target != null }
+        if (own.isEmpty()) return made
+        val targets = made.mapTo(HashSet()) { it.target to it.color }
+        return made.map { m ->
+            val t = m.target ?: return@map m
+            // (An app with one entry point has its package as the target, and its activity once it has more.)
+            val o = own.firstOrNull { it.color == m.color && it.target == t } ?: own.firstOrNull {
+                it.color == m.color && (it.target to it.color) !in targets && (it.target == t.substringBefore('/') || it.target?.substringBefore('/') == t)
+            }
+            if (o == null) m else m.copy(file = o.file, from = null, edited = true)
+        }
+    }
+
+    /**
+     * The icons of [old] a new version made from this phone's icons keeps as they are: those for no app and for packages
+     * that weren't [offered] to choose from (not installed any more, say), of the kinds it holds ([content]).
+     */
+    internal fun keptIcons(old: List<LibIcon>, content: Content, offered: Set<String>): List<LibIcon> =
+        old.filter { (if (it.color) content.color else content.mono) && it.target?.substringBefore('/') !in offered }
 
     /**
      * A library from an installed icon pack (or one opened from its file). A pack HomeTint made of one library holds that
@@ -178,11 +203,12 @@ object LibraryMaker {
      * icons as the pack draws such apps (its back plate and mask, [masked]), when it has that. Beside its icons the
      * library keeps what icon packs made from it need of the pack ([PackExtras]): its back plate, mask and picture on
      * top, calendars' icons for each day, clocks' layers, icons' pictures for dark mode, every entry point it names for the
-     * packages it covers.
+     * packages it covers. [self]: the library this makes a new version of, whose icons replaced by hand stay.
      */
     @WorkerThread
-    internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Libraries.Progress) -> Unit): Made {
+    internal fun createFromPack(ctx: Context, info: NewLibrary, content: Content, o: PackOptions, apps: List<AppEntry>, progress: (Libraries.Progress) -> Unit, self: String? = null): Made {
         val pack = o.pack
+        val selfIcons = self?.let { Store.libraryIcons(it) }.orEmpty()
         // (The version the icons are read from: a file's, when the pack was opened from one, not the installed app's.)
         val versionCode = IconPacks.meta(ctx, pack)?.versionCode ?: PackInfo.of(ctx, pack)?.versionCode ?: 0
         val source = LibSource(LibSource.PACK, pack, versionCode, content.mono, content.color, o.whole, o.direct)
@@ -193,7 +219,7 @@ object LibraryMaker {
         val hometint = IconPacks.meta(ctx, pack)?.hometint == true
         val direct = o.direct && !hometint
         exact(ctx, pack, content, o, apps)?.let { x ->
-            return Made(x.icons, extras = x.extras) { id, _ -> withInfo(madeEntry(id, info, x.icons, source, installed, x.cover), x.info, info) }
+            return Made(withEdited(x.icons, selfIcons), extras = x.extras) { id, _ -> withInfo(madeEntry(id, info, x.icons, source, installed, x.cover), x.info, info) }
         }
         val contents = IconPacks.contents(ctx, pack)
         val items = contents.items
@@ -420,7 +446,7 @@ object LibraryMaker {
             darks = darks,
         )
         val cover = IconPacks.appIcon(ctx, pack)?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
-        return Made(icons, extras = extras.takeIf { !it.isEmpty }) { id, _ -> madeEntry(id, info, icons, source, installed, cover) }
+        return Made(withEdited(icons, selfIcons), extras = extras.takeIf { !it.isEmpty }) { id, _ -> madeEntry(id, info, icons, source, installed, cover) }
     }
 
     /** A picture as a library's colour file (squared and at most its size, Libraries.normalizeColor). */

@@ -133,4 +133,37 @@ class LibraryUpdateTest {
         assertEquals("com.x", LibraryMaker.packTarget("ComponentInfo{com.x}"))
         assertEquals(null, LibraryMaker.packTarget("ComponentInfo{{bad/x}"))
     }
+
+    /** A version made here keeps the cover chosen for the library and who drew it; a zip's own cover counts first. */
+    @Test
+    fun coverAndDesignerStay() {
+        val chosen = "c" + "a".repeat(40)
+        val packs = "c" + "b".repeat(40)
+        val old = LibraryRef("L1", "Mine", false, 3, 2, cover = chosen, designer = "Someone")
+        val new = LibraryRef("Lnew", "Mine", false, 3, 2)
+        assertEquals(chosen, Libraries.merged(old, new.copy(cover = packs), edited = true).cover)
+        assertEquals(packs, Libraries.merged(old.copy(cover = null), new.copy(cover = packs)).cover)
+        assertEquals(packs, Libraries.merged(old, new.copy(cover = packs), zip = true).cover)
+        assertEquals(chosen, Libraries.merged(old, new, zip = true).cover)
+        assertEquals("Someone", Libraries.merged(old, new).designer)
+        assertEquals("Other", Libraries.merged(old, new.copy(designer = "Other")).designer)
+    }
+
+    /** Icons replaced by hand stay in a new version, for their own app and kind only; saved and read back so. */
+    @Test
+    fun replacedIconsStay() {
+        fun mono(target: String?, file: String, edited: Boolean = false) = LibIcon("n", "i" + file.repeat(40), target, edited = edited)
+        fun color(target: String?, file: String, edited: Boolean = false) = LibIcon("n", "c" + file.repeat(40), target, color = true, edited = edited)
+        val old = listOf(mono("com.a", "1", edited = true), color("com.a", "2"), mono("com.b", "3"), mono("com.c/.X", "4", edited = true), color("com.gone", "5"), mono(null, "6"))
+        val made = listOf(mono("com.a", "7"), color("com.a", "8"), mono("com.b", "9"), mono("com.c", "a"))
+        val now = LibraryMaker.withEdited(made, old)
+        assertEquals(listOf(old[0], made[1], made[2], made[3].copy(file = old[3].file, edited = true)), now)
+        // (Both entries there: the replaced one's own only.)
+        val two = listOf(mono("com.c", "a"), mono("com.c/.X", "b"))
+        assertEquals(listOf(two[0], two[1].copy(file = old[3].file, edited = true)), LibraryMaker.withEdited(two, old))
+        val offered = setOf("com.a", "com.b", "com.c")
+        assertEquals(listOf(old[4], old[5]), LibraryMaker.keptIcons(old, LibraryMaker.Content.BOTH, offered))
+        assertEquals(listOf(old[5]), LibraryMaker.keptIcons(old, LibraryMaker.Content.MONO, offered))
+        assertEquals(old.filter { it.edited }.map { it.file }, Config.libIconsFromJson(Config.libIconsToJson(old)).filter { it.edited }.map { it.file })
+    }
 }

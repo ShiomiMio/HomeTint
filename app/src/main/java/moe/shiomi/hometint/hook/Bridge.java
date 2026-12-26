@@ -117,8 +117,8 @@ final class Bridge {
     /**
      * Launcher3: whether it themes icons, from the launcher's own preferences (its grid provider, which the system's
      * style picker asks, needs BIND_WALLPAPER even from inside the launcher). Android 17 Pixel keeps the icon style as
-     * "icon_theme_id" ("mono-icons:…" for Minimal, empty for Default); earlier versions a "themed_icons" switch. Null
-     * when neither is there.
+     * "icon_theme_id" ("mono-icons:…" for Minimal, empty for Default); earlier versions a "themed_icons" switch. Neither is
+     * there until the user first chooses: off, Android 13 and later. Null when it can't be known.
      */
     private static Boolean themedIcons(Context ctx) {
         try {
@@ -128,6 +128,8 @@ final class Bridge {
                 return id != null && id.startsWith("mono-icons");
             }
             if (p.contains("themed_icons")) return p.getBoolean("themed_icons", false);
+            // (Nothing in the file at all: it couldn't be read, or isn't where this launcher keeps them.)
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !p.getAll().isEmpty()) return Boolean.FALSE;
         } catch (Throwable t) {
             ModuleMain.debug("themed icons unknown: " + t);
         }

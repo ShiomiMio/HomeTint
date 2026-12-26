@@ -151,7 +151,8 @@ preview warns when the imported version is older than the installed one. For a l
 same name and author, HomeTint offers to update it instead, but installs it as a new library by default.
 
 Libraries made in HomeTint (converted icon packs too) have Update in their menu: they are made again from the same source
-and apps, with the version raised by one, and the other details can be changed. A library converted from an icon pack
+and apps, with the version raised by one, and the other details can be changed. Icons you replaced by hand stay, and in
+a library made from this phone's icons so do those of apps no longer on the phone. A library converted from an icon pack
 shows Update available once that icon pack app has been updated.
 
 ## Advanced

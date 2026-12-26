@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.edit
 import java.io.File
 import java.io.FileNotFoundException
+import java.text.NumberFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -228,6 +229,17 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     var license by rememberSaveable { mutableStateOf(updating?.license ?: authorPrefs(ctx).getString("license", "").orEmpty()) }
     var choosingLicense by rememberSaveable { mutableStateOf(false) }
     val homepage = rememberTextFieldState(updating?.homepage.orEmpty())
+    // What the page itself filled in last (name, author, description, version, licence, homepage): what differs from it now
+    // was typed or chosen here, and stays when another source fills in its own.
+    val ownInfo = listOf(defaultName, authorPrefs(ctx).getString("author", "").orEmpty(), "", "1.0", authorPrefs(ctx).getString("license", "").orEmpty(), "")
+    var filled by rememberSaveable { mutableStateOf(ownInfo) }
+    fun fillIn(info: List<String>) {
+        listOf(name, author, description, version, null, homepage).forEachIndexed { i, field ->
+            if (field == null) { if (license == filled[i]) license = info[i] }
+            else if (field.text.toString() == filled[i]) field.setTextAndPlaceCursorAtEnd(info[i])
+        }
+        filled = info
+    }
     var shape by rememberSaveable { mutableStateOf(updating?.shape ?: ColorShape.KEEP) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
@@ -332,18 +344,21 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
             version.setTextAndPlaceCursorAtEnd(m.version)
         }
     }
+    fun packInfo(m: IconPacks.Meta) = listOf(
+        m.name.ifEmpty { packLabel ?: pack.orEmpty() },
+        // (A pack that names no author or version: the user's name and the first version, not the previous pack's.)
+        m.author.ifEmpty { ownInfo[1] },
+        m.description.ifEmpty { resources.getString(R.string.pack_description, m.name) },
+        m.version.ifEmpty { "1.0" },
+        m.license,
+        m.homepage.orEmpty(),
+    )
     // A pack just chosen: what it says about itself becomes the library's info (all of it can still be changed).
     LaunchedEffect(meta, fillFrom) {
         val m = meta ?: return@LaunchedEffect
         if (fillFrom != pack) return@LaunchedEffect
         fillFrom = null
-        name.setTextAndPlaceCursorAtEnd(m.name.ifEmpty { packLabel ?: pack.orEmpty() })
-        // (A pack that names no author or version: the user's name and the first version, not the previous pack's.)
-        author.setTextAndPlaceCursorAtEnd(m.author.ifEmpty { authorPrefs(ctx).getString("author", "").orEmpty() })
-        description.setTextAndPlaceCursorAtEnd(m.description.ifEmpty { resources.getString(R.string.pack_description, m.name) })
-        version.setTextAndPlaceCursorAtEnd(m.version.ifEmpty { "1.0" })
-        license = m.license
-        homepage.setTextAndPlaceCursorAtEnd(m.homepage.orEmpty())
+        if (source == IconSource.PACK) fillIn(packInfo(m))
         // A monochrome pack is a library of Monet icons.
         contentPack = if (m.mono) LibraryMaker.Content.MONO else LibraryMaker.Content.COLOR
     }
@@ -355,6 +370,12 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     // A pack's apps: with colour icons, also those it has no icon for, drawn with its mask (when it has one).
     val packApps = pd?.let { it.apps + if (content.color) it.masked else emptyList() }.orEmpty()
     val shownTargets = if (source == IconSource.PACK) packApps.map { it.activityTarget } else currentApps.map { it.entry.activityTarget }
+    // The packages the list below has, and how many icons of the version before a new one keeps beside those chosen of them.
+    val offered = remember(cur, content) { currentApps.mapTo(HashSet()) { it.entry.pkg } }
+    val keptCount by produceState(0, offered, cur == null, tick) {
+        value = if (updating == null || cur == null || made?.kind == LibSource.PACK) 0
+        else withContext(Dispatchers.IO) { LibraryMaker.keptIcons(Store.libraryIcons(updating.id), content, offered).size }
+    }
     val picked = if (source == IconSource.PACK) pickedPack else pickedCurrent
     val chosen = picked.orEmpty().toSet()
     val chosenShown = shownTargets.count { it in chosen }
@@ -401,7 +422,8 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                         val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = direct && content.mono)
                         Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id)
                     } else {
-                        Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id)
+                        Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id,
+                            offered = offered)
                     }
                     done()
                 },
@@ -485,7 +507,11 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                     stringResource(R.string.library_source), shapes,
                     listOf(IconSource.CURRENT to stringResource(R.string.source_current), IconSource.PACK to stringResource(R.string.source_pack)),
                     source,
-                ) { source = it }
+                ) {
+                    // (Its own info goes with a source: icons of this phone are the user's library, not the pack's author's.)
+                    if (it == IconSource.CURRENT) fillIn(ownInfo) else if (meta != null && fillFrom == null) fillIn(packInfo(meta))
+                    source = it
+                }
                 i == 1 && source == IconSource.PACK -> {
                     val none = packs?.isEmpty() == true
                     // (A new version is made from the same pack: its file can be opened again once the pack is gone.)
@@ -587,6 +613,14 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                 supportingContent = { Text(pluralStringResource(R.plurals.selected_count, chosenShown, chosenShown)) },
                 trailingContent = { TriStateCheckbox(state = state, onClick = null) },
             ) { Text(stringResource(R.string.select_all)) }
+        }
+        if (keptCount > 0) item(contentType = "notice", key = "kept") {
+            Text(
+                stringResource(R.string.update_kept, NumberFormat.getIntegerInstance(locale).format(keptCount)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.Space200),
+            )
         }
         val size = resources.getDimensionPixelSize(R.dimen.list_icon)
         if (source == IconSource.PACK && pd != null) {
