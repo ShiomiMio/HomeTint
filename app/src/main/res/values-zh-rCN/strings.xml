@@ -874,29 +874,29 @@
     <string name="wish_app">应用名称</string>
     <string name="wish_choose_library">选择图标库</string>
     <string name="wish_installed">已安装的应用</string>
-    <string name="wish_has">这个图标库已经有“%s”了</string>
-    <string name="wish_has_guess">这个图标库可能已经有“%s”了</string>
-    <string name="wish_anyway">仍然许愿</string>
-    <string name="wish_declined">作者暂不打算做“%s”</string>
-    <string name="wish_mine">你已经许过“%s”的愿了</string>
-    <string name="wish_others">其他图标库里有“%s”</string>
-    <string name="wish_made">已许愿“%s”</string>
+    <string name="wish_has">这个图标库已有“%s”的图标</string>
+    <string name="wish_has_guess">这个图标库可能已有“%s”的图标</string>
+    <string name="wish_anyway">继续许愿</string>
+    <string name="wish_declined">作者暂无计划制作“%s”的图标</string>
+    <string name="wish_mine">“%s”已在你的愿望中</string>
+    <string name="wish_others">其他图标库已有“%s”的图标</string>
+    <string name="wish_made">已为“%s”许愿</string>
     <string name="wishes_mine">我的愿望</string>
     <string name="wishes_received">我的图标库收到的愿望</string>
-    <string name="wishes_none">还没有许过愿</string>
+    <string name="wishes_none">还没有愿望</string>
     <string name="wishes_sign_in">登录后查看你的愿望</string>
     <string name="wish_waiting">等待中</string>
     <string name="wish_planned">计划中</string>
     <string name="wish_granted">已实现</string>
     <string name="wish_not_planned">暂无计划</string>
     <string name="wish_removed">已被作者移除</string>
-    <string name="wish_on">许愿于 %s</string>
+    <string name="wish_on">%s 许愿</string>
     <string name="wish_withdraw">撤回愿望</string>
     <string name="wish_withdrawn">已撤回愿望</string>
-    <string name="wish_came_true">你许的“%s”实现了</string>
+    <string name="wish_came_true">“%s”的愿望已实现</string>
     <string name="wishes_take">接受许愿</string>
     <string name="wishes_open">未实现的愿望</string>
-    <string name="wishes_apps">涉及的应用</string>
+    <string name="wishes_apps">许愿的应用</string>
     <string name="wishes_confirm_header">这些愿望实现了吗？</string>
     <string name="wishes_confirm">确认</string>
     <string name="wish_guess">按名称匹配到 %s</string>
@@ -905,12 +905,12 @@
     <string name="wish_mark_granted">标为已实现</string>
     <string name="wish_mark_declined">标为暂无计划</string>
     <string name="wish_reopen">标为等待中</string>
-    <string name="wishes_pool_none">还没有人许愿</string>
+    <string name="wishes_pool_none">还没有收到愿望</string>
     <string name="wishes_no_library">目前没有图标库接受许愿</string>
     <string name="wish_report">举报这个愿望</string>
     <string name="err_wishes_off">这个图标库暂不接受许愿</string>
-    <string name="err_already_wished">你已经许过这个应用的愿了</string>
-    <string name="err_too_many_wishes">你在这个图标库里等待中的愿望太多了，等一些实现，或撤回一个</string>
+    <string name="err_already_wished">这个应用已在你的愿望中</string>
+    <string name="err_too_many_wishes">你在这个图标库中未实现的愿望已达上限。请等待愿望实现，或撤回部分愿望。</string>
     <plurals name="diff_added">
         <item quantity="other">%d 个新增图标</item>
     </plurals>
@@ -999,7 +999,7 @@
         <item quantity="other">主题放不下 %d 个图标</item>
     </plurals>
     <plurals name="wishes_came_true">
-        <item quantity="other">你有 %d 个愿望实现了</item>
+        <item quantity="other">你的 %d 个愿望已实现</item>
     </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d 人许愿</item>
