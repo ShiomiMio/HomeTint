@@ -305,7 +305,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri)?.use { Community.export(ctx, s, it) } ?: error("no stream") }
+                runCatching { ctx.contentResolver.openOutputStream(uri, "wt")?.use { Community.export(ctx, s, it) } ?: error("no stream") }
             }.onSuccess { message(resources.getString(R.string.community_exported)) }.onFailure(::failed)
         }
     }

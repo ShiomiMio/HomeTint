@@ -85,11 +85,17 @@ object Previews {
         ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     /** Background / foreground of themed icons in light or [dark] mode, as the launcher picks them from the system palette. */
-    fun colors(ctx: Context, dark: Boolean = dark(ctx)): Pair<Int, Int> = if (dark) {
+    fun colors(ctx: Context, dark: Boolean = dark(ctx)): Pair<Int, Int> = moe.shiomi.hometint.app.Theming.wallpaperPalette(ctx)?.let {
+        if (dark) it.neutral1_800 to it.accent1_100 else it.accent1_100 to it.neutral2_700
+    } ?: if (dark) {
         ctx.getColor(android.R.color.system_neutral1_800) to ctx.getColor(android.R.color.system_accent1_100)
     } else {
         ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_neutral2_700)
     }
+
+    /** The colours of a theme's own pictures (its wallpaper and covers), from one corner to the other. */
+    fun gradient(ctx: Context): Pair<Int, Int> = moe.shiomi.hometint.app.Theming.wallpaperPalette(ctx)?.let { it.accent1_100 to it.accent3_200 }
+        ?: (ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200))
 
     @WorkerThread
     fun plate(ctx: Context, size: Int): Bitmap? {

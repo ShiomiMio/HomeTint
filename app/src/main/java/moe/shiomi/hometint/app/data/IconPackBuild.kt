@@ -113,7 +113,8 @@ internal object IconPackBuild {
 
     /**
      * Builds pack [r] as a signed APK in the cache; returns it and the record with what it holds. With [project], the
-     * APK is left unsigned (only checked) and the pack's own files go into [project] as source too. [config]: what it is
+     * APK is left unsigned (only checked), the pack's own files go into [project] as source too, and the record comes back
+     * with what the pack says where it leaves something empty (its library's version, languages). [config]: what it is
      * made from, when not IconPackExport.configFor (a library that was never added: Convert). [progress] gets how many of
      * the pack's icons were looked at, and of how many; what it throws ends the build.
      */
@@ -582,7 +583,7 @@ internal object IconPackBuild {
         val packageWide = HashSet<ComponentName>()
         for ((n, o) in outside.withIndex()) {
             if (n % 50 == 0) progress(apps.size + n, total)
-            if (table.count("drawable") > OUTSIDE_DRAWABLES) {
+            if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) {
                 outsideLeftOut++
                 continue
             }
@@ -974,7 +975,8 @@ internal object IconPackBuild {
         fun pick(file: String): String? = fileNames[file] ?: run {
             val key = (ownNames[file] ?: "icon").replace('/', '_').take(100)
             val name = drawableName("p_", key, usedNames)
-            iconDrawable(name, file)?.also { fileNames[file] = it }
+            // (Full: icons to pick by hand alone are what a pack of many libraries can do without.)
+            if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file)?.also { fileNames[file] = it }
         }
         val picks = ArrayList<Pair<String?, List<Pair<String, String>>>>()
         val listed = packLibs.filter { extras[it]?.categories?.isNotEmpty() == true }
@@ -1157,7 +1159,8 @@ internal object IconPackBuild {
         }
         if (project != null) {
             sources(ctx, project, r.pkg, table, files, docs, manifest, assetText, asset, ninePatchSources)
-            return unsigned to input
+            // (As the pack says it, a library's version and languages with it: the project's build scripts say the same.)
+            return unsigned to r
         }
         // The key it was signed with before (a pack never changes signer); missing here, it can't be made.
         val (key, cert) = PackKeys.signerFor(ctx, r) ?: error(ctx.getString(moe.shiomi.hometint.R.string.pack_key_missing))
@@ -1291,8 +1294,11 @@ internal object IconPackBuild {
     /** What the name of a drawable's whole picture (wholePicture) has after "ht_", before the drawable's own. */
     internal const val WHOLE = "w_"
 
-    /** Drawables past which no icon for an app not here is added (each takes up to three, and as many files). */
+    /** Drawables past which no icon for an app not here, nor one only to pick by hand, is added (each takes up to three). */
     private const val OUTSIDE_DRAWABLES = 60_000
+
+    /** Files past which none is either: a drawable for dark mode is a file more, and an APK holds 65,535 with the template's. */
+    private const val MAX_FILES = 60_000
 
     /** A layer list's android:paddingMode "stack" (LayerDrawable.PADDING_MODE_STACK). */
     private const val PADDING_STACK = 1

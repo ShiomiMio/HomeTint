@@ -201,7 +201,7 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
             return
         }
         themeOf = lib.id
-        runCatching { pickThemeFolder.launch(HwtThemes.initialUri()) }.onFailure {
+        runCatching { pickThemeFolder.launch(HwtThemes.initialUri(ctx)) }.onFailure {
             themeOf = null
             failed("open", R.string.page_open_failed, it)
         }
@@ -262,7 +262,7 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
                 })
                 if (lib.count + lib.color > 0) add(Triple(R.string.export_hwt, R.drawable.ic_download) {
                     exporting = lib.id
-                    exportHwt.launch(HwtExport.fileName(lib))
+                    exportHwt.launch(HwtExport.fileName(ctx, lib))
                 })
             }
         },

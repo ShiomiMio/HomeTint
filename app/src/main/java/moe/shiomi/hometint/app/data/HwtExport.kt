@@ -174,7 +174,7 @@ object HwtExport {
 
     private fun writeTheme(ctx: Context, description: HwtTheme.Description, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, style: Style,
                            out: OutputStream, progress: (Int, Int) -> Unit = { _, _ -> }, leftOut: (Int) -> Unit = {}, library: File? = null): Int {
-        val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
+        val (from, to) = Previews.gradient(ctx)
         // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
         val shown = ArrayList<Bitmap>()
         var written = 0
@@ -299,8 +299,9 @@ object HwtExport {
     private fun putLayers(extras: PackExtras?, file: String, stem: String, put: HwtTheme.Put) {
         val l = extras?.layers?.get(file) ?: return
         // (Both or neither: a launcher draws an adaptive icon of a foreground with no background on nothing.)
-        val _ = put.all(listOfNotNull(l.foreground?.let(::colorFile)?.let { "$stem/foreground.png" to it },
-            l.background?.let(::colorFile)?.let { "$stem/background.png" to it }))
+        val foreground = l.foreground?.let(::colorFile) ?: return
+        val background = l.background?.let(::colorFile) ?: return
+        val _ = put.all(listOf("$stem/foreground.png" to foreground, "$stem/background.png" to background))
     }
 
     /**
@@ -564,7 +565,9 @@ object HwtExport {
             // (Where the theme's look alters layers, the library's icon goes in as its picture alone: the same picture alone
             // stays, and layers HomeTint wrote there before give way to it.)
             val flat = theirs.foreground == null && theirs.background == null
-            val layers = if (icon.color && (layersShow || !flat)) extras?.layers?.get(icon.file) else null
+            // (One layer alone isn't written, [putLayers]: the picture alone is the library's icon then.)
+            val layers = if (icon.color && (layersShow || !flat)) extras?.layers?.get(icon.file)
+                ?.takeIf { !flat || (it.foreground != null && it.background != null) } else null
             if (written && !layersShow && layers != null) return null
             var sum = theirs.picture?.let { t -> pixelDistance(t, picture() ?: return null) ?: return null } ?: 0L
             for ((t, mine) in listOf(theirs.foreground to layers?.foreground, theirs.background to layers?.background)) {
@@ -692,8 +695,8 @@ object HwtExport {
         "preview/preview_unlock_0.jpg", "preview/preview_land_icons_0.jpg", "preview/preview_land_unlock_0.jpg")
 
     /** File name for library [lib]'s theme (plain ASCII; today's date when its name has none; ".hnt" on an Honor phone). */
-    fun fileName(lib: LibraryRef): String =
-        HwtTheme.fileName(lib.name, java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(java.util.Date()), HwtThemes.extension())
+    fun fileName(ctx: Context, lib: LibraryRef): String =
+        HwtTheme.fileName(lib.name, java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(java.util.Date()), HwtThemes.extension(ctx))
 
     /**
      * [icon] as a theme's icon (PNG): a colour icon as [colorIcon] has it or cut to the phone's icon shape ([cut]), a Monet
