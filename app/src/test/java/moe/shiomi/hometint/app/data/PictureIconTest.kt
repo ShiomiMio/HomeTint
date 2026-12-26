@@ -36,6 +36,39 @@ class PictureIconTest {
     }
 
     @Test
+    fun allBackgroundBetweenTransparentBarsIsKept() {
+        // (A picture that isn't square, in the crop page's square.)
+        val px = picture(subject = false).also { p -> for (i in p.indices) if (i / size !in 3..16) p[i] = 0 }
+        val before = px.copyOf()
+        assertFalse(PictureIcon.removeBackground(px, size, size))
+        assertTrue(before.contentEquals(px))
+    }
+
+    @Test
+    fun aRoundSubjectWithASmoothedEdgeStays() {
+        // A disc on white, its edge smoothed as drawing programs do, at the sizes the crop page cuts at.
+        for (side in listOf(384, 1024)) for (body in listOf(0xD32F2F, 0x1976D2, 0x388E3C, 0xFFEB3B, 0x000000)) {
+            val c = side / 2.0
+            val r = side * 0.4
+            val px = IntArray(side * side) { i ->
+                val d = Math.hypot(i % side + 0.5 - c, i / side + 0.5 - c)
+                val cover = (r - d + 0.5).coerceIn(0.0, 1.0)
+                fun channel(shift: Int) = Math.round((body shr shift and 0xFF) * cover + 255 * (1 - cover)).toInt() shl shift
+                (0xFF shl 24) or channel(16) or channel(8) or channel(0)
+            }
+            assertTrue(PictureIcon.removeBackground(px, side, side))
+            val name = "%06x at %d".format(java.util.Locale.ROOT, body, side)
+            assertEquals(name, 0, px[0])
+            // Whole up to its edge, and nothing of the background outside it.
+            for (i in px.indices) {
+                val d = Math.hypot(i % side + 0.5 - c, i / side + 0.5 - c)
+                if (d < r - 2) assertEquals(name, (0xFF shl 24) or body, px[i])
+                if (d > r + 2) assertEquals(name, 0, px[i])
+            }
+        }
+    }
+
+    @Test
     fun transparentEdgesStopIt() {
         // A plate on transparency (an app icon's picture): nothing opaque touches the edge, nothing goes.
         val px = IntArray(size * size) { i ->

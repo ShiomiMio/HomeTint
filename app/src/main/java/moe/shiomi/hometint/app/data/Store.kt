@@ -709,12 +709,9 @@ object Store {
     internal fun liveIcons(c: Config, installed: Set<String>?): LiveIcons {
         fun here(t: String) = installed == null || t.substringBefore('/') in installed
         val monet = LinkedHashMap<String, IconPackBuild.LiveSource>()
-        for ((t, owner) in libraryOwners(c, installed)) monet[t] = IconPackBuild.LiveSource(owner.first, t)
+        // (An app with a rule of its own: only the library its icon was picked from, below, not the first one with an icon.)
+        for ((t, owner) in libraryOwners(c, installed)) if (!ownMonet(c, t)) monet[t] = IconPackBuild.LiveSource(owner.first, t)
         for ((t, src) in IconPackBuild.liveSources(c, false)) if (here(t)) monet[t] = src
-        // (A rule other than a library icon picked by hand: the app's Monet icon isn't the library's.)
-        fun ruled(t: String) = listOfNotNull(c.rules[t], c.rules[t.substringBefore('/')]).firstOrNull()?.let { r ->
-            r.kind != Rules.Kind.AUTO && !(r.kind == Rules.Kind.FILE && r.origin?.kind == Origin.KIND_LIBRARY)
-        } ?: false
         val color = LinkedHashMap<String, IconPackBuild.LiveSource>()
         for ((t, lib) in IconPackBuild.colorOwners(c)) if (here(t)) color[t] = IconPackBuild.LiveSource(lib, t)
         for ((t, src) in IconPackBuild.liveSources(c, true)) if (here(t)) color[t] = src
@@ -733,7 +730,6 @@ object Store {
             lines += "$t=$kind|" + days.joinToString(";")
         }
         for ((t, src) in monet) {
-            if (ruled(t)) continue
             val x = packExtras(src.lib) ?: continue
             lookup(x.clocks, src.target)?.let { clockLine(t, 'k', it, it.monoLayers, masks) }
             lookup(x.monoCalendars, src.target)?.let { daysLine(t, 'd', it, masks) }
@@ -745,6 +741,10 @@ object Store {
         }
         return LiveIcons(lines.sorted().joinToString("\n"), masks, colors)
     }
+
+    /** Whether app or entry point [t] has a rule that says where its Monet icon comes from (as Rules.find: its package's too). */
+    internal fun ownMonet(c: Config, t: String): Boolean =
+        (c.rules[t] ?: c.rules[t.substringBefore('/')])?.let { it.kind != Rules.Kind.AUTO } ?: false
 
     private fun colorFiles(c: Config, installed: Set<String>?): LinkedHashMap<String, String> {
         val out = LinkedHashMap<String, String>()

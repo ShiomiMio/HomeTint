@@ -105,7 +105,10 @@ private fun IconCell(
             .then(
                 if (chosen != null) Modifier.background(if (chosen) scheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
                     .toggleable(chosen, role = Role.Checkbox) { onTap() }
-                else Modifier.combinedClickable(onClickLabel = stringResource(R.string.edit), role = Role.Button, onLongClick = onHold, onClick = onTap),
+                else Modifier.combinedClickable(
+                    onClickLabel = stringResource(R.string.edit), role = Role.Button,
+                    onLongClickLabel = stringResource(R.string.select), onLongClick = onHold, onClick = onTap,
+                ),
             )
             .padding(vertical = Spacing.Space100),
         horizontalAlignment = Alignment.CenterHorizontally,

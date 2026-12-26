@@ -38,9 +38,13 @@ internal enum class ReplaceHow(val label: Int, val kind: PictureIcon.Kind) {
 
 /** A picture ([name]: its file's) that can't be made an icon: which, why, and what can, on [page]. */
 internal fun pictureFailed(page: String, name: String?, e: Throwable?) = Failures.show(Failures.Failure(page, "picture", {
-    // (Which formats can be used says nothing about a file that couldn't be read at all.)
-    val formats = if (e is SecurityException || e is java.io.IOException) null else it.getString(R.string.picture_formats)
-    listOfNotNull(if (name.isNullOrEmpty()) it.getString(R.string.image_unusable) else it.getString(R.string.picture_failed, name), formats).joinToString("\n")
+    // (Which formats can be used says nothing about a file that couldn't be read at all, or that is too large.)
+    val why = when (e) {
+        is SecurityException, is java.io.IOException -> null
+        is Libraries.TooLargeException -> it.getString(R.string.convert_too_large)
+        else -> it.getString(R.string.picture_formats)
+    }
+    listOfNotNull(if (name.isNullOrEmpty()) it.getString(R.string.image_unusable) else it.getString(R.string.picture_failed, name), why).joinToString("\n")
 }, e?.said()))
 
 /**

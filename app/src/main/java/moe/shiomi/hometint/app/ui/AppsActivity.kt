@@ -62,8 +62,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.Dispatchers
@@ -236,7 +238,11 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                 // (m3 app bars: a contextual bar while items are selected: how many, closing, and what to do.)
                 val all = data?.items.orEmpty().filter { matches(it, filter, color, noMono) }.map { it.entry.activityTarget }
                 TopAppBar(
-                    title = { Text(pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size)) },
+                    // (Said when choosing starts and with each one chosen.)
+                    title = {
+                        Text(pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    },
                     navigationIcon = {
                         BackButton({
                             choosing = false
@@ -501,7 +507,7 @@ private fun LazyListScope.appGroup(
         val target = item.entry.activityTarget
         val ctx = LocalContext.current
         val resources = LocalResources.current
-        val selected = !pick && openBeside(Dest.AppDetail(item.entry.component.flattenToString())) == true
+        val selected = if (pick) null else openBeside(Dest.AppDetail(item.entry.component.flattenToString()))
         // Where its icon comes from (its size after it, when not the usual one), then whether it has settings of its own.
         val from = (if (item.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, item.source)).let { s ->
             if (item.scale != 1f && item.source != Resolver.Source.ORIGINAL) stringResource(R.string.value_detail, s, Labels.percent(item.scale)) else s
@@ -542,15 +548,17 @@ private fun LazyListScope.appGroup(
             ) { Text(item.entry.label) }
             return@group
         }
-        SegmentedListItem(
-            selected = selected,
-            verticalAlignment = listItemAlignment(),
-            onClick = { open(item) },
-            onLongClick = selection?.let { s -> { s.start(target) } },
-            shapes = shapes,
-            colors = segmentedColors(),
-            leadingContent = leading,
-            supportingContent = { Text(if (pick) item.entry.pkg else parts) },
+        val choose = selection?.let { s -> { s.start(target) } }
+        val chooseText = stringResource(R.string.select)
+        val under = @Composable { Text(if (pick) item.entry.pkg else parts) }
+        // (Selected or not only where a page is beside the list: elsewhere each row would be read out as a choice.)
+        if (selected != null) SegmentedListItem(
+            selected = selected, verticalAlignment = listItemAlignment(), onClick = { open(item) }, onLongClick = choose, onLongClickLabel = chooseText,
+            shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = under,
+        ) { Text(item.entry.label) }
+        else SegmentedListItem(
+            verticalAlignment = listItemAlignment(), onClick = { open(item) }, onLongClick = choose, onLongClickLabel = chooseText,
+            shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = under,
         ) { Text(item.entry.label) }
     }
 }
