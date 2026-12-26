@@ -58,6 +58,9 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         val sideFiles: Int = 0,
     )
 
+    /** Most bytes of a picture `pack` reads: larger than readers take, as scaled down or compressed it may fit. */
+    private val MAX_SOURCE_BYTES = 32L shl 20
+
     /** Most bytes of a README, licence or notice `pack` keeps. */
     private val MAX_SIDE_BYTES = 1L shl 20
 
@@ -133,6 +136,12 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         val written = placed.filter { it.kind == LibraryZip.Kind.COVER || (it.kind.extra && !aliasExtra(it)) || it.path in keptPaths }
             // (In the order read, cover first: where an app has two icons of one kind, readers take the same one as before.)
             .sortedBy { it.kind != LibraryZip.Kind.COVER }
+        // (Readers would leave out what is past their limits. An icon counts as an alias too; the other pictures of apps
+        // alike are in the zip once.)
+        val icons = placed.count { !it.kind.extra }
+        val others = written.count { it.kind.extra }
+        if (icons > LibraryZip.MAX_ENTRIES) throw UserError(Msg.t("$icons icons, over ${LibraryZip.MAX_ENTRIES} (aliases count too): split the library", "共有 $icons 个图标，超过 ${LibraryZip.MAX_ENTRIES} 个（别名也计算在内）：请拆分图标库"))
+        if (others > LibraryZip.MAX_EXTRA_ENTRIES) throw UserError(Msg.t("$others other pictures (layers, day icons…), over ${LibraryZip.MAX_EXTRA_ENTRIES}: split the library", "共有 $others 张其他图片（图层、日期图标等），超过 ${LibraryZip.MAX_EXTRA_ENTRIES} 张：请拆分图标库"))
         // The entry points file (§2.5) as it is read: its valid entries, compact, for the packages the library has icons
         // for (its own or an alias's).
         val packages = (placed.mapNotNull { LibraryZip.appOf(LibraryZip.Item(it.path, it.path, it.kind)) } + (existing + added).keys)
@@ -232,8 +241,20 @@ class Pack(private val lib: Library, private val o: Options, private val progres
 
     /** One image as it goes into the zip, or why it is left out (as HomeTint would leave it out). */
     private fun picture(img: Library.Image): Picture {
-        if (img.size > LibraryZip.MAX_ENTRY_BYTES) return Picture.Skip(Msg.t("larger than 2 MB", "超过 2 MB"))
-        val bytes = img.read()
+        if (img.size > MAX_SOURCE_BYTES) return Picture.Skip(tooLarge())
+        val bytes = try {
+            img.read()
+        } catch (_: DamagedError) {
+            return Picture.Skip(Msg.t("damaged in the zip", "在压缩包中已损坏"))
+        }
+        val p = small(img, bytes)
+        return if (p is Picture.Done && p.bytes.size > LibraryZip.MAX_ENTRY_BYTES) Picture.Skip(tooLarge()) else p
+    }
+
+    private fun tooLarge() = Msg.t("larger than 2 MB", "超过 2 MB")
+
+    /** [bytes] of [img] in the form the zip holds it (see [Pack]). */
+    private fun small(img: Library.Image, bytes: ByteArray): Picture {
         val (w, h) = ImageHeader.size(bytes) ?: return Picture.Skip(Msg.t("not a PNG or WebP picture", "不是 PNG 或 WebP 图片"))
         if (w > LibraryZip.MAX_IMAGE_SIDE || h > LibraryZip.MAX_IMAGE_SIDE || w < LibraryZip.MIN_IMAGE_SIDE || h < LibraryZip.MIN_IMAGE_SIDE)
             return Picture.Skip(Msg.t("${w}×$h is outside 16–4096 px", "${w}×$h 不在 16–4096 px 范围内"))
@@ -307,7 +328,13 @@ class Pack(private val lib: Library, private val o: Options, private val progres
         if (given == null) {
             val name = o.name ?: lib.source.canonicalFile.let { if (lib.isZip) it.nameWithoutExtension else it.name }
             m["name"] = name
-        } else if (o.name != null) m["name"] = o.name
+        } else if (o.name != null) {
+            m["name"] = o.name
+            // (A translated name is the old one's: with it left, a phone in that language would go on showing that.)
+            val translations = (m["translations"] as? Map<*, *>)?.mapValues { (_, t) -> if (t is Map<*, *>) t - "name" else t }
+                ?.filterValues { it !is Map<*, *> || it.isNotEmpty() }
+            if (translations != null) if (translations.isEmpty()) m.remove("translations") else m["translations"] = translations
+        }
         // ("format" first, as people read it.)
         val ordered = LinkedHashMap<String, Any?>()
         ordered["format"] = m.remove("format")

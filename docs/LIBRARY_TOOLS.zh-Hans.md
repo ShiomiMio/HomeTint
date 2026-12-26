@@ -182,7 +182,7 @@ hometint-libtools pack 海盐图标
 1. **无损压缩**：每张 PNG 都用 HomeTint 自己的编码器重新编码，选用最小的颜色类型。
 2. **只保留需要的像素**：莫奈图标可见的像素一律改为白色、保留透明度；HomeTint 绘制莫奈图标时只使用透明度。HomeTint 当作普通图片读取的莫奈图标（没有低于 250 的 alpha，见 `mono_opaque`）保留原来的颜色，因为 HomeTint 要根据颜色生成图形。
 3. **缩到 HomeTint 保存的尺寸**：大于 432 px 的莫奈图标缩小到 432 px，大于 512 px 或不是正方形的彩色图标缩小、补成正方形，与 HomeTint 导入时的处理相同。
-4. **自动去重**：全部图标都与另一个应用相同、日历、时钟、日历背景、动态图和图层也相同的应用，不再保留自己的图片，写成别名（见下一节）。
+4. **自动去重**：全部图标都与另一个应用相同、日历、时钟、日历背景、动态图、图层和深色图片也相同的应用，不再保留自己的图片，写成别名（见下一节）。
 5. **整理结构**：没有信息文件时自动添加；以包名命名的图片（例如 `com.example.png`）移入包名文件夹。
 6. **打包后核对**：按 HomeTint 的方式重新读取新压缩包，逐个应用核对它得到的内容：图标、图层、日历、时钟、日历背景和动态图（包括别名的），以及不对应任何应用的图标。发现任何不一致时删除新压缩包，原本要被替换的文件保持不变，并报错。随后按 `check` 的方式检查新压缩包：仍有错误（例如 `no_icons`）时列出这些错误，退出码为 1。
 
@@ -192,7 +192,7 @@ hometint-libtools pack 海盐图标
 
 其他规则：
 
-- `check` 报告 `zip_size`、`too_many` 或 `picture_bytes` 时，`pack` 继续打包，因为打包能解决这些问题；遇到 `too_many` 时，超出上限的图片不放入压缩包。其他错误会让它停止。
+- `check` 报告 `zip_size`、`too_many` 或 `picture_bytes` 时，`pack` 继续打包，因为打包能解决这些问题；去重后仍超过 `too_many` 的上限时不写入压缩包，请拆分图标库。其他错误会让它停止。
 - README、LICENSE、NOTICE、CHANGELOG 和 COPYING 文件（每个不超过 1 MB）原样放入压缩包，位置不变。
 - WebP 图片原样放入压缩包。
 - 警告不会被修正，例如没有透明背景的莫奈图标、写错的包名。原图标库有警告时，`pack` 会说明并提示用 `check` 查看。
@@ -284,6 +284,8 @@ OxygenOS、One UI、OriginOS、MIUI/HyperOS（部分类别）、AOSP 和 Pixel �
 
 Android 的联系人包名（`com.android.contacts`）不会列出：在很多手机上它同时也是电话应用。
 
+有自己标志的应用同样不列出，因为它们和其他同类应用不适合共用图标：Chrome、Gmail、Google Keep、Google 相册、YouTube Music、Google Fit、Fitbit，以及各品牌的应用商店、商城、社区和钱包。
+
 ## from-theme：从主题开始
 
 ```
@@ -297,7 +299,7 @@ One UI 的主题包只能在应用中读取，因为其图标是 Android 资源�
 文字颜色，天气图标的各张图片，以及主题中没有图标的应用的样式。图标保留主题中的包名；之后可用
 `system-apps --copy` 补上其他手机的包名。以 Activity 类名命名的图标，主题中有其所在包的图标时作为入口保留（例如 `com.android.stk` 的
 `com.android.stk.StkLauncherActivity2`），“电话”的图标（`…DialtactsActivity`）作为 Android 联系人（`com.android.contacts`）的入口保留；
-其他只以 Activity 命名的图标不会写入，工具会说明有几个。没有应用图标的主题不会生成图标库。JDK 无法读取 WebP：主题中的 WebP 图片不会写入（手机上的 HomeTint 会保留）。
+其他只以 Activity 命名的图标不会写入，工具会说明有几个。没有应用图标的主题不会生成图标库。主题中的 WebP 图标原样保留；JDK 无法读取 WebP，所以没有图标的应用的样式只能由 PNG 图片生成（手机上的 HomeTint 两者都能使用）。
 请只转换你有权分享的主题。
 
 | 选项 | |

@@ -28,9 +28,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
     /** App -> its Monet and colour icon paths as the reader matches them (aliases not expanded). */
     val monoByApp = LinkedHashMap<String, MutableList<String>>()
     val colorByApp = LinkedHashMap<String, MutableList<String>>()
-    var extraIcons = 0
+    val extraIcons get() = extraMonoPaths.size
     /** Colour icons for no app (§2.6). */
-    var extraColorIcons = 0
+    val extraColorIcons get() = extraColorPaths.size
+    /** Those icons, to pick by hand. */
+    val extraMonoPaths = ArrayList<String>()
+    val extraColorPaths = ArrayList<String>()
     var aliasAdded = 0L
     var usableImages = 0
     var imageBytes = 0L
@@ -229,7 +232,12 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                 warn("image_bytes", img.path, "larger than 2 MB: left out", "超过 2 MB：不会被读取")
                 continue
             }
-            val bytes = img.read()
+            val bytes = try {
+                img.read()
+            } catch (_: DamagedError) {
+                warn("image_broken", img.path, "damaged in the zip: HomeTint leaves it out", "在压缩包中已损坏：HomeTint 不会使用它")
+                continue
+            }
             val size = ImageHeader.size(bytes)
             if (size == null) {
                 warn("image_type", img.path, "not a PNG or WebP picture inside (whatever its name says): left out", "文件内容不是 PNG 或 WebP（与扩展名无关）：不会被读取")
@@ -271,7 +279,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     }
                     val app = LibraryZip.appOf(item)
                     if (app == null) {
-                        extraIcons++
+                        extraMonoPaths += img.path
                         val parts = img.path.split('/')
                         val dir = parts.getOrNull(parts.size - 2)
                         if ((file == "monochrome" || file.endsWith("_monochrome")) && dir != null && !Safe.isPackage(dir))
@@ -292,7 +300,7 @@ class Check(private val lib: Library, private val decodeImages: Boolean = true) 
                     val app = LibraryZip.appOf(item)
                     if (app == null) {
                         // (".<name>_icon.png": a colour icon to pick by hand, §2.6.)
-                        extraColorIcons++
+                        extraColorPaths += img.path
                         continue
                     }
                     colorByApp.getOrPut(app) { ArrayList() } += img.path

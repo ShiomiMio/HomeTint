@@ -23,6 +23,9 @@ object Unpack {
     private const val MAX_FILE_BYTES = 64L shl 20
     private const val MAX_TOTAL_BYTES = 512L shl 20
 
+    /** Most bytes with aliases written out: a small zip can name one app's pictures 20,000 times. */
+    private const val MAX_EXPANDED_BYTES = 2L shl 30
+
     fun run(lib: Library, dest: File, expandAliases: Boolean, force: Boolean): Result {
         if (!lib.isZip) throw UserError(Msg.t("unpack takes a zip", "unpack 需要一个 zip 文件"))
         if (lib.escaping.isNotEmpty() || lib.duplicates.isNotEmpty())
@@ -33,32 +36,36 @@ object Unpack {
         dest.mkdirs()
         val root = dest.canonicalFile
         val written = HashMap<File, String>()
-        fun write(path: String, bytes: ByteArray) {
+        fun badName(path: String) = UserError(Msg.t("$path can't be a file name on this system: rename it in the zip, or unpack on another system", "$path 不能在这个系统上用作文件名：请在压缩包里改名，或在其他系统上解压"))
+        /** The file for [path], taken by it from now on. */
+        fun place(path: String): File {
             val f = try {
-                File(root, path).canonicalFile
-            } catch (e: Exception) {
+                // (Paths were checked already; this keeps every write inside the folder whatever happens: "NUL" is a
+                // device on Windows.)
+                File(root, path).canonicalFile.takeIf { it.toPath().startsWith(root.toPath()) }
+            } catch (_: Exception) {
                 // (A name a zip allows but this system's files don't, e.g. "a:b.png" or a trailing dot on Windows.)
-                throw UserError(Msg.t("$path can't be a file name on this system: rename it in the zip, or unpack on another system", "$path 不能在这个系统上用作文件名：请在压缩包里改名，或在其他系统上解压"))
-            }
-            // (Paths were checked already; this keeps every write inside the folder whatever happens.)
-            check(f.toPath().startsWith(root.toPath())) { "outside the folder: $path" }
+                null
+            } ?: throw badName(path)
             // (Names that differ only in case are one file where case doesn't count, as on Windows and macOS. The same name
             // again is the pack data file written anew.)
             written.put(f, path)?.takeIf { it != path }?.let { other ->
                 throw UserError(Msg.t("$path and $other are the same file on this system (names differ only in case): rename one in the zip", "$path 和 $other 在这个系统上是同一个文件（名称只有大小写不同）：请在压缩包里改掉其中一个"))
             }
-            try {
-                f.parentFile.mkdirs()
-                f.writeBytes(bytes)
-            } catch (e: java.nio.file.InvalidPathException) {
-                throw UserError(Msg.t("$path can't be a file name on this system: rename it in the zip, or unpack on another system", "$path 不能在这个系统上用作文件名：请在压缩包里改名，或在其他系统上解压"))
-            }
+            return f
         }
-        var files = 0
+        fun write(path: String, bytes: ByteArray) {
+            val f = place(path)
+            f.parentFile.mkdirs()
+            f.writeBytes(bytes)
+        }
+        /** Written in this run ([dest] may hold files of an earlier one, which --force replaces). */
+        fun has(path: String) = File(root, path).canonicalFile in written
         var total = 0L
         val info = lib.infoJson?.let { LinkedHashMap(it) }
         // (What `check` names as misspelt pictures (".iconback.png"…) comes out too, to be renamed; system litter doesn't.)
         val hidden = lib.ignored.filter { it.hidden }.mapTo(HashSet()) { it.path }
+        val take = LinkedHashMap<String, Entry>()
         // Every file of the library from its top (images, and READMEs or licences kept beside them), not system litter.
         for (e in lib.entries) {
             if (!e.name.startsWith(lib.base) || e.name == lib.base + LibraryZip.INFO) continue
@@ -71,10 +78,20 @@ object Unpack {
             if (e.size !in 0..MAX_FILE_BYTES) throw UserError(Msg.t("$path unpacks to more than ${MAX_FILE_BYTES shr 20} MB: not a library's file", "$path 解压后超过 ${MAX_FILE_BYTES shr 20} MB：不是图标库的文件"))
             total += e.size
             if (total > MAX_TOTAL_BYTES) throw UserError(Msg.t("The zip unpacks to more than ${MAX_TOTAL_BYTES shr 20} MB: not a library", "压缩包解压后超过 ${MAX_TOTAL_BYTES shr 20} MB：不是图标库"))
-            write(path, e.read())
-            files++
+            take[path] = e
         }
+        // (Every name first, then the files: a name that can't be stops it before anything is written.)
+        for (path in take.keys) place(path)
+        for ((path, e) in take) write(path, e.read())
+        var files = take.size
         var expanded = 0
+        fun writeOut(path: String, from: Library.Image) {
+            total += from.size
+            if (total > MAX_EXPANDED_BYTES) throw UserError(Msg.t("With its aliases written out the library takes more than ${MAX_EXPANDED_BYTES shr 30} GB: not a library",
+                "写出别名后图标库超过 ${MAX_EXPANDED_BYTES shr 30} GB：不是图标库"))
+            write(path, from.read())
+            expanded++
+        }
         var clocksLeft = 0
         var packData: String? = null
         if (expandAliases && lib.info.aliases.isNotEmpty() && info != null) {
@@ -82,9 +99,8 @@ object Unpack {
             val scan = LibraryZip.Scan(lib.base, lib.info, lib.images.map { it.item }, packData = data)
             val byPath = lib.images.associateBy { it.path }
             fun copy(path: String?, from: LibraryZip.Item) {
-                if (path == null || Safe.zipPath(path) == null || File(root, path).exists()) return
-                write(path, byPath.getValue(from.path).read())
-                expanded++
+                if (path == null || Safe.zipPath(path) == null || has(path)) return
+                writeOut(path, byPath.getValue(from.path))
             }
             val layered = LibraryZip.layered(scan).associateBy { it.icon }
             val darks = LibraryZip.darks(scan)
@@ -94,9 +110,8 @@ object Unpack {
                 val pkg = alias.substringBefore('/')
                 val act = alias.substringAfter('/', "")
                 val path = if (act.isEmpty()) "$pkg/$suffix.$ext" else "$pkg/${act}_$suffix.$ext"
-                if (Safe.zipPath(path) == null || File(root, path).exists()) continue
-                write(path, byPath.getValue(item.path).read())
-                expanded++
+                if (Safe.zipPath(path) == null || has(path)) continue
+                writeOut(path, byPath.getValue(item.path))
                 // (Its dark picture and layers beside its copy, each keeping its own extension.)
                 darks[item]?.let { d -> copy(LibraryZip.darkPath(path, d.path.substringAfterLast('.')), d) }
                 val l = layered[item] ?: continue
@@ -163,6 +178,7 @@ object Unpack {
 object Init {
     fun run(dest: File, name: String?, author: String?, id: String?, force: Boolean) {
         val info = File(dest, LibraryZip.INFO)
+        if (dest.isFile) throw UserError(Msg.t("$dest is a file, not a folder", "$dest 是文件，不是文件夹"))
         if (info.exists() && !force) throw UserError(Msg.t("$info exists (use --force to replace it)", "$info 已存在（加 --force 覆盖）"))
         if (id != null && Safe.libraryId(id) == null) throw UserError(Msg.t("--id: 3–100 letters, digits, . _ - (e.g. io.github.you.icons)", "--id：3–100 个字母、数字、. _ -（例如 io.github.你的名字.图标库名）"))
         dest.mkdirs()

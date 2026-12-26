@@ -12,8 +12,8 @@ import javax.imageio.ImageIO
 
 /**
  * The pictures converting a Huawei / Honor theme into a library needs drawn (HwtTheme.toLibrary), as HomeTint draws
- * them on a phone (app: HwtPictures), with the JDK: PNG only (the JDK reads no WebP: a theme's WebP pictures are left
- * out), and a layered icon made flat in Android's default round shape (a phone uses its own; the layers are kept too).
+ * them on a phone (app: HwtPictures), with the JDK: PNG only (the JDK reads no WebP: WebP icons go into the library
+ * as they are, but nothing is drawn from one), and a layered icon made flat in Android's default round shape (a phone uses its own; the layers are kept too).
  */
 object ThemePictures : HwtTheme.Pictures {
     /** Largest side a picture made here gets. */

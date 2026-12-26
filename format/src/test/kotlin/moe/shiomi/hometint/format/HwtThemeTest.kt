@@ -112,6 +112,18 @@ class HwtThemeTest {
     }
 
     @Test
+    fun aDescriptionInTheCharsetItDeclaresIsRead() {
+        val gbk = java.nio.charset.Charset.forName("GBK")
+        fun of(declared: String, bytes: java.nio.charset.Charset) =
+            HwtTheme.description("<?xml version=\"1.0\" encoding=\"$declared\"?><HwTheme><title>主题</title></HwTheme>".toByteArray(bytes)).title
+        assertEquals("主题", of("GBK", gbk))
+        assertEquals("主题", of("UTF-8", Charsets.UTF_8))
+        // Declared wrongly: what the bytes are counts.
+        assertEquals("主题", of("UTF-16", Charsets.UTF_8))
+        assertEquals("主题", of("no-such-charset", Charsets.UTF_8))
+    }
+
+    @Test
     fun themesAreToldFromLibraries() {
         assertTrue(ZipFile(theme(listOf("com.a.png" to png()))).use(HwtTheme::isTheme))
         // The icons module as a folder.
