@@ -4,7 +4,7 @@
   "apps": "アプリアイコン",
   "libraries": "アイコンライブラリ",
   "settings": "設定",
-  "about": "このモジュールについて",
+  "about": "情報",
   "status_inactive": "HomeTint モジュールが読み込まれていません",
   "status_inactive_body": "LSPosed や Vector などの Xposed フレームワークでこのモジュールを有効にし、適用範囲で「システムランチャー」を選択してください。",
   "status_guard": "自動的に一時停止しました",
@@ -74,7 +74,7 @@
   "image_unusable": "この画像は使用できません",
   "crop": "画像を切り抜く",
   "crop_fit": "画像",
-  "crop_cutout": "切り抜き",
+  "crop_cutout": "背景を削除",
   "crop_fill": "全体",
   "crop_centre": "中央",
   "done": "完了",
@@ -109,7 +109,7 @@
   "style_monochrome": "モノクロ",
   "language": "言語",
   "hide_icon": "ホーム画面のアイコンを非表示",
-  "hide_icon_synthetic": "LSPosed マネージャーで「アプリがランチャーアイコンを隠すのを防ぐ」をオフにしてください。",
+  "hide_icon_synthetic": "LSPosed マネージャーで「アプリがランチャーアイコンを非表示にするのを防止」をオフにしてください。",
   "hide_icon_summary": "非表示にした後は LSPosed から HomeTint を開けます",
   "section_updates": "アップデート",
   "app_update_check": "アップデートを確認",
@@ -130,7 +130,7 @@
   "app_update_changes_failed": "このバージョンの変更内容を読み込めませんでした",
   "app_update_download_failed": "アップデートをダウンロードできませんでした",
   "app_update_not_update": "ダウンロードしたファイルはこのアプリのアップデートではありません",
-  "app_update_install_failed": "アップデートをインストールできませんでした: %1$s",
+  "app_update_install_failed": "アップデートをインストールできませんでした：%1$s",
   "export_backup": "設定をバックアップ",
   "auto_backup": "自動でバックアップ",
   "auto_backup_to": "変更のたびに %1$s へ",
@@ -173,7 +173,7 @@
   "community_delete_account": "コミュニティのアカウントを削除",
   "community_deleting": "%1$s にアカウントを削除します",
   "community_consent_title": "ログインの前に",
-  "community_consent_body": "ログインすると、このサーバーはコミュニティ機能を提供するため、GitHub のユーザー名とユーザー番号、プロフィール画像（GitHub の画像またはアップロードした画像）、およびアップロード・「いいね」・保存・報告したライブラリを取り扱います。ユーザー名、表示名、プロフィール画像、公開ライブラリは公開されます。データはお住まいの国や地域の外に保存される場合があります。データのエクスポートやアカウントの削除はいつでもでき、その他の権利は下記の連絡先から行使できます。",
+  "community_consent_body": "ログインすると、このサーバーはコミュニティ機能を提供するため、GitHub のユーザー名とユーザー番号、プロフィール画像（GitHub の画像またはアップロードした画像）、およびアップロード・「いいね」・お気に入り登録・報告したライブラリを取り扱います。ユーザー名、表示名、プロフィール画像、公開ライブラリは公開されます。データはお住まいの国や地域の外に保存される場合があります。データのエクスポートやアカウントの削除はいつでもでき、その他の権利は下記の連絡先から行使できます。",
   "community_consent_agree": "同意してログイン",
   "select_all": "すべて選択",
   "section_other": "その他のアプリ",
@@ -203,7 +203,7 @@
   "theme_library_gone": "元のアイコンライブラリは削除されています",
   "theme_too_large": "このテーマは大きすぎます",
   "theme_unreadable": "このテーマを読み込めませんでした",
-  "themes_setting_summary": "テーマアプリが読み込むフォルダーでテーマをインストール、更新します",
+  "themes_setting_summary": "テーマアプリが読み込むフォルダーでテーマをインストール・更新します",
   "origin_shapes": "OriginOS のアイコンの形",
   "origin_shapes_summary": "アイコンパックの作成・編集時に OriginOS のアイコンの形を選択できるようにします",
   "conversion": "変換内容",
@@ -267,7 +267,7 @@
   "migrate_from_launcher": "ランチャーから移行",
   "pack_hide_icon_lawnchair": "非表示にすると Lawnchair からこのパックを開いてアイコンを選べません",
   "migrate_launcher": "個別に設定したアイコン",
-  "migrate_none": "%1$s に個別に設定したアイコンはありません",
+  "migrate_none": "%1$s には個別に設定したアイコンがありません",
   "migrate_failed": "%1$s の設定を読み取れませんでした",
   "convert_pack": "アイコンパックを変換",
   "library_license": "ライセンス",
@@ -305,7 +305,7 @@
   "pack_installing": "インストールしています…",
   "pack_conflict": "同じ名前で署名の異なるアイコンパックがインストールされています。先にアンインストールしてください。",
   "pack_failed": "インストールできませんでした（%1$s）",
-  "pack_auto_blocker": "Samsung の「自動ブロッカー」がインストールを止めました。「設定 › セキュリティとプライバシー › 自動ブロッカー」でオフにしてから、もう一度お試しください。",
+  "pack_auto_blocker": "Samsung の「自動ブロッカー」がインストールを止めました。「設定 › セキュリティおよびプライバシー › 自動ブロッカー」でオフにしてから、もう一度お試しください。",
   "pack_uninstall_chosen": "「%1$s」は使用中のアイコンスタイルです。先に変更しますか？",
   "pack_change_style": "スタイルを変更",
   "pack_uninstall_anyway": "このままアンインストール",
@@ -458,7 +458,7 @@
   "community_report_reason": "報告の理由",
   "community_reported": "報告を送信しました",
   "community_delete_title": "「%s」をコミュニティから削除しますか？",
-  "community_delete_body": "この操作は元に戻せません。他のユーザーがダウンロード済みのコピーは、そのデバイスに残ります。",
+  "community_delete_body": "この操作は元に戻せません。他のユーザーがダウンロード済みのコピーは、その端末に残ります。",
   "community_deleted": "コミュニティから削除しました",
   "reason_copyright": "著作権の侵害",
   "reason_inappropriate": "不適切なコンテンツ",
@@ -505,7 +505,7 @@
   "settings_save_failed_body": "ストレージの空き容量が不足している可能性があります。次に変更したときにもう一度保存します。",
   "libraries_unreadable_title": "読み込めないアイコンライブラリがあります",
   "libraries_unreadable_body": "読み込めるようになるまで、アイコンは表示されず、ファイルの整理も行われません：%1$s。",
-  "export_log_summary": "デバイス情報、設定、モジュールのログ",
+  "export_log_summary": "端末情報、設定、モジュールのログ",
   "log_exported": "ログをエクスポートしました",
   "srv_login_intro": "GitHub でログインすると、HomeTint でアイコンライブラリのアップロード・いいね・お気に入り登録ができます。このサーバーが知るのは、GitHub のユーザー名とユーザー番号だけです。",
   "srv_login_time": "このリクエストは UTC %1$s に作成されました。HomeTint から開始していない場合は、このページを閉じてください。",
@@ -516,7 +516,7 @@
   "srv_not_confirmed": "GitHub でログインを確認できませんでした。HomeTint からもう一度お試しください。",
   "edition_lsposed": "LSPosed 版",
   "edition_noroot": "root 不要版",
-  "export_log_summary_noroot": "デバイス情報と設定",
+  "export_log_summary_noroot": "端末情報と設定",
   "status_inactive_noroot": "Xposed フレームワークがない場合は root 不要版をお使いください。アイコンはアイコンパックとしてホーム画面に適用されます。",
   "move_to_noroot": "設定を root 不要版に移行",
   "get_noroot": "root 不要版を入手",
@@ -568,17 +568,17 @@
   "pack_share_apk": "インストーラーを共有",
   "pack_licence_title": "アイコンのライセンスを確認",
   "pack_licence_body": "次のアイコンライブラリはライセンスの記載がないか、商用利用や改変を認めていません：%1$s。共有や販売の前に、使用してよいか確認してください。",
-  "pack_share_anyway": "共有する",
+  "pack_share_anyway": "このまま共有",
   "pack_save_apk": "インストーラーを保存",
   "pack_apk_saved": "インストーラーを保存しました",
-  "pack_save_anyway": "保存する",
+  "pack_save_anyway": "このまま保存",
   "pack_key": "署名鍵",
   "pack_key_device": "この端末の鍵：アイコンパックはこの端末からしか更新できません",
   "pack_key_author": "自分の鍵 · %1$s",
-  "pack_key_author_hint": "新しいアイコンパックはこの鍵で署名されます。共有したパックを更新し続けるには、機種変更の前に書き出してください。",
+  "pack_key_author_hint": "新しいアイコンパックはこの鍵で署名されます。共有したパックを更新し続けるには、機種変更の前にエクスポートしてください。",
   "pack_key_generate": "鍵を生成",
-  "pack_key_import": "鍵を読み込む",
-  "pack_key_export": "鍵を書き出す",
+  "pack_key_import": "鍵をインポート",
+  "pack_key_export": "鍵をエクスポート",
   "pack_key_remove": "鍵を削除",
   "pack_key_name": "証明書に入れる名前",
   "pack_key_password": "パスワード",
@@ -586,8 +586,8 @@
   "pack_key_password_rule": "8 文字以上、2 回とも同じに",
   "pack_key_import_failed": "パスワードが違うか、使える鍵がファイルにありません",
   "pack_key_generated": "鍵を生成しました",
-  "pack_key_imported": "鍵を読み込みました",
-  "pack_key_exported": "鍵を書き出しました",
+  "pack_key_imported": "鍵をインポートしました",
+  "pack_key_exported": "鍵をエクスポートしました",
   "pack_key_removed": "鍵を削除しました",
   "pack_key_missing": "このアイコンパックの署名鍵はこの端末にありません。更新するには読み込んでください。",
   "view_grid": "グリッド表示",
@@ -623,7 +623,7 @@
   "pack_not_on_device": "この端末にないアプリ",
   "srv_open_app": "HomeTint に戻る",
   "srv_other_browser": "このログインは別のブラウザで開かれています。HomeTint からやり直してください。",
-  "community_sign_in_elsewhere": "このログインはこのデバイスで開始されていないため、無視しました",
+  "community_sign_in_elsewhere": "このログインはこの端末で開始されていないため、無視しました",
   "community_support": "支援方法",
   "community_support_where": "アップロードした各ライブラリの「作者を支援」に表示されます。",
   "community_delete_account_title": "コミュニティのアカウントを削除しますか？",
@@ -665,7 +665,7 @@
   "community_name": "表示名",
   "community_uploader": "アップロードしたユーザー",
   "community_sign_out_title": "ログアウトしますか？",
-  "community_sign_out_body": "アップロード、いいね、保存には GitHub でもう一度ログインする必要があります。",
+  "community_sign_out_body": "アップロード、いいね、お気に入り登録には GitHub でもう一度ログインする必要があります。",
   "community_report_note": "詳細",
   "community_report_note_needed": "理由を書いてください",
   "mine_newer_here": "この端末のほうが新しい",
@@ -835,7 +835,7 @@
   "err_github_unavailable": "GitHub に接続できませんでした。しばらくしてからもう一度お試しください。",
   "community_third_party": "サードパーティ",
   "community_third_party_title": "サードパーティのソースを追加しますか？",
-  "community_third_party_body": "このソースは HomeTint が運営していません。あなたの何を保存し何を表示するかは運営者が決めます。HomeTint のプライバシーポリシーと利用ポリシーは適用されません。",
+  "community_third_party_body": "このソースは HomeTint が運営するものではありません。あなたに関するどの情報を保存し、何を表示するかは、運営者が決めます。HomeTint のプライバシーポリシーと利用ポリシーは適用されません。",
   "repo_linked": "GitHub · %1$s",
   "repo_authorize": "許可して連携",
   "repo_authorize_body": "コミュニティサーバーは選んだリポジトリの公開リリースを読み取り、新しいリリースが出るたびに新しいバージョンとして公開します。GitHub にそれ以外の権限は求めません。連携はライブラリのメニューからいつでも解除できます。",
@@ -935,8 +935,8 @@
   "srv_time": "時刻（UTC）",
   "srv_action": "操作",
   "srv_target": "対象",
-  "srv_older": "前へ",
-  "srv_newer": "次へ",
+  "srv_older": "古い記録",
+  "srv_newer": "新しい記録",
   "srv_operator": "運営者",
   "srv_incident_reupload": "公開停止の内容の再アップロード",
   "srv_incident_unsafe": "安全でないファイルのアップロード",
@@ -1102,7 +1102,7 @@
    "other": "%1$d 個のアイコンが「%2$s」の新しいバージョンで変更されています"
   },
   "custom_count": {
-   "other": "%d 件をカスタマイズ"
+   "other": "カスタマイズ済み %d 個"
   },
   "pack_summary": {
    "other": "%d 個のアイコン · HomeTint で作成"
@@ -1132,10 +1132,10 @@
    "other": "%d 件を選択中"
   },
   "mono_count": {
-   "other": "Monet アイコン %d 件"
+   "other": "Monet アイコン %d 個"
   },
   "color_count": {
-   "other": "カラーアイコン %d 件"
+   "other": "カラーアイコン %d 個"
   },
   "covers_apps": {
    "other": "この端末の %d 個のアプリに対応"
@@ -1168,7 +1168,7 @@
    "other": "設定はこちらに移行されました。作成した %d 個のアイコンパックは引き続きそちらで更新され、アンインストールすると更新できなくなります。"
   },
   "community_delete_account_body": {
-   "other": "アップロードしたライブラリはすぐにコミュニティから外れます。%d 日後にアカウント、アップロード、いいね、保存したライブラリ、支援方法が完全に削除されます。それまでは取り消すことができ、もう一度ログインしても元に戻ります。"
+   "other": "アップロードしたライブラリはすぐにコミュニティから外れます。%d 日後にアカウント、アップロード、いいね、お気に入り、支援方法が完全に削除されます。それまでは取り消すことができ、もう一度ログインしても元に戻ります。"
   },
   "upload_private_summary": {
    "other": "合計 %d 日で削除"

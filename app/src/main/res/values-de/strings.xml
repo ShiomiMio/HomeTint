@@ -76,7 +76,7 @@
     <string name="crop_fit">Bild</string>
     <string name="crop_cutout">Freistellen</string>
     <string name="crop_fill">Füllen</string>
-    <string name="crop_centre">Zentriert</string>
+    <string name="crop_centre">Zentrieren</string>
     <string name="done">Fertig</string>
     <string name="preview_home">Startbildschirm</string>
     <string name="preview_drawer">App-Drawer</string>
@@ -173,7 +173,7 @@
     <string name="community_delete_account">Community-Konto löschen</string>
     <string name="community_deleting">Konto wird am %1$s gelöscht</string>
     <string name="community_consent_title">Vor der Anmeldung</string>
-    <string name="community_consent_body">Nach der Anmeldung verarbeitet dieser Server deinen GitHub-Benutzernamen und deine Benutzernummer, dein Profilbild (das von GitHub oder ein von dir hochgeladenes Bild) sowie die Bibliotheken, die du hochlädst, likest, speicherst und meldest, um die Community-Funktionen bereitzustellen. Benutzername, Anzeigename, Profilbild und öffentliche Bibliotheken sind öffentlich sichtbar. Die Daten können außerhalb deines Landes oder deiner Region gespeichert werden. Du kannst deine Daten jederzeit exportieren oder dein Konto löschen und deine weiteren Rechte über den Kontakt unten ausüben.</string>
+    <string name="community_consent_body">Nach der Anmeldung verarbeitet dieser Server deinen GitHub-Benutzernamen und deine Benutzernummer, dein Profilbild (das von GitHub oder ein von dir hochgeladenes Bild) sowie die Bibliotheken, die du hochlädst, likest, dir merkst und meldest, um die Community-Funktionen bereitzustellen. Benutzername, Anzeigename, Profilbild und öffentliche Bibliotheken sind öffentlich sichtbar. Die Daten können außerhalb deines Landes oder deiner Region gespeichert werden. Du kannst deine Daten jederzeit exportieren oder dein Konto löschen und deine weiteren Rechte über den Kontakt unten ausüben.</string>
     <string name="community_consent_agree">Zustimmen und anmelden</string>
     <string name="select_all">Alle auswählen</string>
     <string name="section_other">Andere Apps</string>
@@ -181,29 +181,29 @@
     <string name="library_created">„%1$s“ erstellt</string>
     <string name="share">Teilen</string>
     <string name="export">Exportieren</string>
-    <string name="export_hwt">Als Huawei/Honor-Theme exportieren</string>
-    <string name="themes">Huawei/Honor-Themes</string>
-    <string name="install_hwt">Als Huawei/Honor-Theme installieren</string>
-    <string name="new_theme">Neues Theme</string>
-    <string name="themes_folder">Theme-Ordner</string>
+    <string name="export_hwt">Als Huawei/Honor-Design exportieren</string>
+    <string name="themes">Huawei/Honor-Designs</string>
+    <string name="install_hwt">Als Huawei/Honor-Design installieren</string>
+    <string name="new_theme">Neues Design</string>
+    <string name="themes_folder">Design-Ordner</string>
     <string name="themes_folder_choose">%s auswählen</string>
     <string name="themes_folder_lost">HomeTint kann nicht mehr in diesen Ordner schreiben. Wähle ihn erneut aus.</string>
-    <string name="themes_folder_other">Die Theme-App liest %s</string>
-    <string name="themes_apply_hint">Themes werden in der Theme-App angewendet. Ein neues Theme kann 1–2 Minuten brauchen, bis es erscheint; manche Smartphones müssen neu gestartet werden.</string>
-    <string name="open_theme_app">Theme-App öffnen</string>
-    <string name="themes_empty">Keine Themes in diesem Ordner</string>
+    <string name="themes_folder_other">Die App „Designs“ liest %s</string>
+    <string name="themes_apply_hint">Designs werden in der App „Designs“ angewendet. Ein neues Design kann 1–2 Minuten brauchen, bis es erscheint; manche Smartphones müssen neu gestartet werden.</string>
+    <string name="open_theme_app">„Designs“ öffnen</string>
+    <string name="themes_empty">Keine Designs in diesem Ordner</string>
     <string name="theme_from">Symbole aus „%s“</string>
     <string name="theme_replace_icons">Symbole ersetzen</string>
     <string name="theme_import">Als Symbolbibliothek importieren</string>
-    <string name="theme_installed">Theme installiert</string>
-    <string name="theme_updated">Theme aktualisiert</string>
+    <string name="theme_installed">Design installiert</string>
+    <string name="theme_updated">Design aktualisiert</string>
     <string name="theme_icons_replaced">Symbole ersetzt</string>
     <string name="theme_deleted">„%s“ gelöscht</string>
-    <string name="theme_write_failed">Theme konnte nicht geschrieben werden</string>
+    <string name="theme_write_failed">Design konnte nicht geschrieben werden</string>
     <string name="theme_library_gone">Seine Symbolbibliothek wurde gelöscht</string>
-    <string name="theme_too_large">Dieses Theme ist zu groß</string>
-    <string name="theme_unreadable">Theme konnte nicht gelesen werden</string>
-    <string name="themes_setting_summary">Themes im Ordner der Themes-App installieren und aktualisieren</string>
+    <string name="theme_too_large">Dieses Design ist zu groß</string>
+    <string name="theme_unreadable">Design konnte nicht gelesen werden</string>
+    <string name="themes_setting_summary">Designs im Ordner der App „Designs“ installieren und aktualisieren</string>
     <string name="origin_shapes">OriginOS-Symbolform</string>
     <string name="origin_shapes_summary">Beim Erstellen und Bearbeiten von Symbolpaketen die OriginOS-Symbolform anbieten</string>
     <string name="conversion">Konvertierung</string>
@@ -211,12 +211,12 @@
     <string name="conversion_effective">Nur Wirksames</string>
     <string name="conversion_full_summary">Designs und Symbolpakete enthalten auch die Symbolbibliothek, sodass beim Zurückkonvertieren nichts verloren geht</string>
     <string name="conversion_effective_summary">Designs und Symbolpakete enthalten nur, was das System nutzt</string>
-    <string name="convert_files">APK- oder Theme-Datei konvertieren</string>
+    <string name="convert_files">APK- oder Designdatei konvertieren</string>
     <string name="converting">Wird konvertiert…</string>
     <string name="convert_unknown">Weder ein Symbolpaket noch ein Design</string>
-    <string name="convert_to">Umwandeln in</string>
+    <string name="convert_to">Konvertieren in</string>
     <string name="convert_to_hwt">Huawei/Honor-Design</string>
-    <string name="convert">Umwandeln</string>
+    <string name="convert">Konvertieren</string>
     <string name="theme_locked">Die Symbole dieses Designs sind verschlüsselt</string>
     <string name="system_themes">Designs auf diesem Gerät</string>
     <string name="system_themes_add_folder">Ordner hinzufügen</string>
@@ -232,12 +232,12 @@
     <string name="convert_too_large">Diese Datei ist zu groß</string>
     <string name="new_theme_library">Aus einer Symbolbibliothek</string>
     <string name="new_theme_pack">Aus einer Symbolpaket- oder Designdatei</string>
-    <string name="theme_restore_failed">Theme konnte nicht wiederhergestellt werden</string>
+    <string name="theme_restore_failed">Design konnte nicht wiederhergestellt werden</string>
     <string name="pack_file">APK-Datei…</string>
     <string name="pack_file_other">Diese Datei ist ein anderes Symbolpaket</string>
     <string name="file_unreadable">Datei konnte nicht gelesen werden</string>
     <string name="library_exported">Symbolbibliothek exportiert</string>
-    <string name="theme_exported">Theme exportiert</string>
+    <string name="theme_exported">Design exportiert</string>
     <string name="library_actions">Symbolbibliothek hinzufügen</string>
     <string name="libraries_empty">Noch keine Symbolbibliotheken</string>
     <string name="packs_empty">Noch keine Symbolpakete</string>
@@ -287,7 +287,7 @@
     <string name="pack_installing">Wird installiert…</string>
     <string name="pack_conflict">Ein Symbolpaket mit diesem Namen und anderer Signatur ist installiert. Deinstalliere es zuerst.</string>
     <string name="pack_failed">Installation fehlgeschlagen (%1$s)</string>
-    <string name="pack_auto_blocker">Der Samsung Auto Blocker hat die Installation verhindert. Unter Einstellungen › Sicherheit und Datenschutz › Auto Blocker ausschalten und erneut versuchen.</string>
+    <string name="pack_auto_blocker">Samsungs „Automatische Sperre“ hat die Installation verhindert. Schalte sie unter Einstellungen › Sicherheit und Datenschutz › Automatische Sperre aus und versuche es erneut.</string>
     <string name="pack_uninstall_chosen">„%1$s“ ist der aktive Symbolstil. Zuerst ändern?</string>
     <string name="pack_change_style">Stil ändern</string>
     <string name="pack_uninstall_anyway">Trotzdem deinstallieren</string>
@@ -296,7 +296,7 @@
     <string name="pack_unmanaged">Nicht auf diesem Gerät erstellt</string>
     <string name="pack_changed">Symbole haben sich seitdem geändert</string>
     <string name="packs_launcher_unsupported">Der aktuelle Launcher nutzt keine Symbolpakete. Wende das Paket in einem Launcher an, der sie unterstützt, etwa Lawnchair oder Nova.</string>
-    <string name="packs_launcher_unsupported_samsung">One UI Home nutzt Icon-Pakete nicht selbst. Installiere Theme Park aus Good Lock und erstelle dort aus dem Paket ein Symbol-Theme.</string>
+    <string name="packs_launcher_unsupported_samsung">One UI Home nutzt Symbolpakete nicht selbst. Installiere Theme Park aus Good Lock und erstelle dort aus dem Paket ein Design.</string>
     <string name="open">Öffnen</string>
     <string name="uninstall">Deinstallieren</string>
     <string name="edit">Bearbeiten</string>
@@ -433,7 +433,7 @@
     <string name="community_signed_in_as">Angemeldet als @%s</string>
     <string name="community_sign_in_failed">Anmeldung fehlgeschlagen. Versuche es erneut.</string>
     <string name="community_mine">Meine Uploads</string>
-    <string name="community_hidden">Nach Meldungen ausgeblendet; wartet auf einen Maintainer</string>
+    <string name="community_hidden">Nach Meldungen ausgeblendet; wartet auf einen Administrator</string>
     <string name="community_report">Melden</string>
     <string name="community_report_reason">Grund der Meldung</string>
     <string name="community_reported">Meldung gesendet</string>
@@ -476,7 +476,7 @@
     <string name="import_too_large">Diese Bibliothek ist zu groß für den Import</string>
     <string name="import_left_out">Ausgelassene Symbole: %1$s. Eine Bibliothek fasst höchstens %2$s.</string>
     <string name="backup_too_large">Diese Sicherung ist zu groß für die Wiederherstellung</string>
-    <string name="packs_records_unreadable">Die Liste der hier erstellten Symbolpakete kann nicht gelesen werden. Bis dahin schlägt das Erstellen, Aktualisieren oder Entfernen eines Pakets fehl.</string>
+    <string name="packs_records_unreadable">Die Liste der hier erstellten Symbolpakete kann nicht gelesen werden. Solange das so ist, schlägt das Erstellen, Aktualisieren oder Entfernen eines Pakets fehl.</string>
     <string name="settings_unreadable_title">Einstellungen konnten nicht gelesen werden</string>
     <string name="settings_unreadable_body">Änderungen werden nicht gespeichert und nichts wird aufgeräumt, bis du eine Sicherung wiederherstellst oder die Einstellungen zurücksetzt.</string>
     <string name="settings_previous_title">Einstellungen waren beschädigt</string>
@@ -491,7 +491,7 @@
     <string name="edition_noroot">Version ohne Root</string>
     <string name="export_log_summary_noroot">Geräteinfos und Einstellungen</string>
     <string name="status_inactive_noroot">Kein Xposed-Framework? Nimm die Version ohne Root: Deine Symbole kommen als Symbolpaket auf den Startbildschirm.</string>
-    <string name="move_to_noroot">Einstellungen übertragen</string>
+    <string name="move_to_noroot">Einstellungen in die Version ohne Root übertragen</string>
     <string name="get_noroot">Version ohne Root holen</string>
     <string name="dont_show_again">Nicht mehr anzeigen</string>
     <string name="hint_hidden">Hinweis ausgeblendet</string>
@@ -507,7 +507,7 @@
     <string name="support_kind_code">Zahlungscode</string>
     <string name="pay_alipay">Alipay</string>
     <string name="pay_wechat">WeChat Pay</string>
-    <string name="support_kind_address">Adresse auf einer Chain</string>
+    <string name="support_kind_address">Blockchain-Adresse</string>
     <string name="support_kind_page">Unterstützerseite</string>
     <string name="support_name">Name</string>
     <string name="support_name_hint">Zum Beispiel PayPal, USDT (TRC20), Ko-fi</string>
@@ -533,9 +533,9 @@
     <string name="pack_apk_saved">Installationsdatei gespeichert</string>
     <string name="pack_save_anyway">Trotzdem speichern</string>
     <string name="pack_key">Signaturschlüssel</string>
-    <string name="pack_key_device">Schlüssel dieses Telefons: Symbolpakete lassen sich nur von hier aktualisieren</string>
+    <string name="pack_key_device">Schlüssel dieses Geräts: Symbolpakete lassen sich nur von hier aktualisieren</string>
     <string name="pack_key_author">Mein Schlüssel · %1$s</string>
-    <string name="pack_key_author_hint">Neue Pakete werden damit signiert. Exportiere ihn vor einem Telefonwechsel, um geteilte Pakete weiter zu aktualisieren.</string>
+    <string name="pack_key_author_hint">Neue Pakete werden damit signiert. Exportiere ihn vor einem Gerätewechsel, um geteilte Pakete weiter zu aktualisieren.</string>
     <string name="pack_key_generate">Schlüssel erzeugen</string>
     <string name="pack_key_import">Schlüssel importieren</string>
     <string name="pack_key_export">Schlüssel exportieren</string>
@@ -549,7 +549,7 @@
     <string name="pack_key_imported">Schlüssel importiert</string>
     <string name="pack_key_exported">Schlüssel exportiert</string>
     <string name="pack_key_removed">Schlüssel entfernt</string>
-    <string name="pack_key_missing">Der Signaturschlüssel dieses Pakets ist nicht auf diesem Telefon. Importiere ihn, um das Paket zu aktualisieren.</string>
+    <string name="pack_key_missing">Der Signaturschlüssel dieses Pakets ist nicht auf diesem Gerät. Importiere ihn, um das Paket zu aktualisieren.</string>
     <string name="view_grid">Rasteransicht</string>
     <string name="view_list">Listenansicht</string>
     <string name="pack_verify">Prüfen</string>
@@ -561,16 +561,16 @@
     <string name="pack_project_exported">Android-Projekt exportiert</string>
     <string name="pack_managed_by">Verwaltet von der %1$s</string>
     <string name="guide_header">Erste Schritte</string>
-    <string name="guide_launcher">Launcher mit Symbolpaketen installieren</string>
+    <string name="guide_launcher">Launcher mit Symbolpaket-Unterstützung installieren</string>
     <string name="guide_launcher_summary">Der aktuelle Launcher nutzt keine Symbolpakete; Lawnchair, Nova und Kvaesitso schon.</string>
-    <string name="guide_launcher_summary_samsung">One UI Home zeigt Icon-Pakete über Theme Park aus Good Lock an.</string>
+    <string name="guide_launcher_summary_samsung">One UI Home zeigt Symbolpakete über Theme Park aus Good Lock an.</string>
     <string name="guide_make">Symbolpaket erstellen</string>
     <string name="guide_make_summary">HomeTints Symbole als Symbolpaket, auf diesem Gerät installiert</string>
     <string name="guide_apply">In %1$s anwenden</string>
     <string name="guide_apply_summary">Dort das Symbolpaket „%1$s“ wählen</string>
     <string name="guide_repick">„%1$s“ erneut wählen</string>
     <string name="guide_repick_summary">Dort erst einen anderen Stil und dann wieder dieses Paket wählen, damit der Launcher das Update zeigt.</string>
-    <string name="guide_repick_summary_samsung">In Theme Park mit diesem Paket das Symbol-Theme neu erstellen, damit der Startbildschirm das Update zeigt.</string>
+    <string name="guide_repick_summary_samsung">In Theme Park mit diesem Paket das Design neu erstellen, damit der Startbildschirm das Update zeigt.</string>
     <string name="move_to_lsposed">Einstellungen in die LSPosed-Version übertragen</string>
     <string name="move_summary">Einstellungen und Symbolbibliotheken; Symbolpakete bleiben bei der Version, die sie erstellt hat</string>
     <string name="moved_other_installed">Die %1$s ist noch installiert</string>
@@ -644,7 +644,7 @@
     <string name="mod_taken_down">Entfernt</string>
     <string name="community_consent_who">Verantwortlicher und Kontakt: %s</string>
     <string name="community_consent_where">Daten gespeichert in: %s</string>
-    <string name="community_age_confirm">Ich bin mindestens 14 (oder so alt, wie mein Land es verlangt), oder ein Elternteil bzw. Erziehungsberechtigter hat zugestimmt</string>
+    <string name="community_age_confirm">Ich bin mindestens 14 Jahre alt (oder habe das höhere Alter erreicht, das mein Land verlangt), oder ein Elternteil bzw. Erziehungsberechtigter hat zugestimmt</string>
     <string name="mod_name_removed">Dein Anzeigename „%s“ wurde entfernt</string>
     <string name="err_taken_down">Dieser Inhalt wurde entfernt und kann nicht erneut hochgeladen werden</string>
     <string name="mod_view_reason">Grund ansehen</string>
@@ -947,8 +947,8 @@
         <item quantity="other">%d Apps ohne Symbol</item>
     </plurals>
     <plurals name="moved_other_packs">
-        <item quantity="one">Deine Einstellungen sind jetzt hier. Das %d Symbolpaket, das sie erstellt hat, aktualisiert weiterhin sie; nach der Deinstallation lässt es sich nicht mehr aktualisieren.</item>
-        <item quantity="other">Deine Einstellungen sind jetzt hier. Die %d Symbolpakete, die sie erstellt hat, aktualisiert weiterhin sie; nach der Deinstallation lassen sie sich nicht mehr aktualisieren.</item>
+        <item quantity="one">Deine Einstellungen sind jetzt hier. Die andere Version aktualisiert weiterhin %d von ihr erstelltes Symbolpaket; nach ihrer Deinstallation lässt es sich nicht mehr aktualisieren.</item>
+        <item quantity="other">Deine Einstellungen sind jetzt hier. Die andere Version aktualisiert weiterhin die %d von ihr erstellten Symbolpakete; nach ihrer Deinstallation lassen sie sich nicht mehr aktualisieren.</item>
     </plurals>
     <plurals name="community_delete_account_body">
         <item quantity="one">Deine Bibliotheken verschwinden sofort aus der Community. Nach %d Tag werden Konto, Uploads, Likes, gemerkte Bibliotheken und Unterstützungswege endgültig gelöscht; bis dahin kannst du es rückgängig machen, und erneutes Anmelden stellt es wieder her.</item>
@@ -979,7 +979,7 @@
         <item quantity="other">%d neue Antworten</item>
     </plurals>
     <plurals name="theme_icons_left_out">
-        <item quantity="one">%d Symbol passte nicht mehr in das Theme</item>
-        <item quantity="other">%d Symbole passten nicht mehr in das Theme</item>
+        <item quantity="one">%d Symbol passte nicht mehr in das Design</item>
+        <item quantity="other">%d Symbole passten nicht mehr in das Design</item>
     </plurals>
 </resources>

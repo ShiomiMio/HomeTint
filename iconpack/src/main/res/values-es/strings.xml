@@ -36,7 +36,7 @@
     <string name="hometint_support">Apoyar al autor</string>
     <string name="hometint_support_code">Código de pago</string>
     <string name="hometint_request">Solicitar iconos</string>
-    <string name="hometint_request_summary">Enviar al autor por correo las apps de aquí sin icono</string>
+    <string name="hometint_request_summary">Pide al autor por correo iconos para las aplicaciones de aquí que no tienen</string>
     <string name="hometint_request_none">Todas las apps de aquí tienen icono</string>
     <string name="hometint_request_title">Apps que pedir</string>
     <string name="hometint_request_send">Enviar</string>

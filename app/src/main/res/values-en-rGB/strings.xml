@@ -15,6 +15,8 @@
     <string name="license">Licence</string>
     <string name="open_source">Open source licences</string>
     <string name="community_notice">Libraries are submitted by community members and belong to their authors. Check each library’s licence before you share or modify it.</string>
+    <string name="community_mismatch">The download didn’t match the catalogue and was discarded</string>
+    <string name="err_no_license">Set the library’s licence first</string>
     <string name="pack_licence_title">Check the icons’ licences</string>
     <string name="pack_licence_body">These icon libraries give no licence, or one that forbids commercial use or changes: %1$s. Make sure you may share or sell their icons first.</string>
     <string name="pack_export_project">Export Android project</string>
@@ -22,6 +24,8 @@
     <string name="pack_project_exported">Android project exported</string>
     <string name="license_cc_by_sa">With credit; changes shared under the same licence</string>
     <string name="license_cc_by_nc_sa">With credit, no commercial use; changes under the same licence</string>
+    <string name="guide_library_summary">Gives apps designed Monet and colour icons instead of generated ones</string>
+    <string name="batch_color">Change colour icons</string>
     <plurals name="custom_count">
         <item quantity="one">%d customised</item>
         <item quantity="other">%d customised</item>

@@ -135,6 +135,9 @@ STRAY = re.compile(r"%(?!(?:\d+\$)?[sd]|%)")
 
 # Languages whose apostrophes are written ’ (GLOSSARY.md): a straight ' is an error, as Lint's TypographyQuotes says.
 CURLY_APOSTROPHE = {"en", "en-GB", "fr", "tr"}
+# French spaces inside « » and before : ; ? ! are no-break ones (GLOSSARY.md): with an ordinary one a line may start with
+# the mark.
+BREAKABLE = re.compile("« | [»:;?!]")
 
 
 def placeholders(s):
@@ -161,6 +164,8 @@ def check(tag, data, quantities):
             problems.append("stray %% in " + k)
         elif tag in CURLY_APOSTROPHE and "'" in v:
             problems.append("straight apostrophe in %s: write ’ (Android Lint TypographyQuotes)" % k)
+        elif tag == "fr" and BREAKABLE.search(v):
+            problems.append("ordinary space beside « » : ; ? ! in %s: write a no-break one (U+00A0)" % k)
     for k, forms in plurals.items():
         if k not in EN["plurals"]:
             continue
@@ -171,6 +176,8 @@ def check(tag, data, quantities):
             have = placeholders(v)
             if have != want and not ((tag, q) in EXACT and have == []):
                 problems.append("placeholders of %s/%s: %s, English %s" % (k, q, have, want))
+            if tag == "fr" and BREAKABLE.search(v):
+                problems.append("ordinary space beside « » : ; ? ! in %s/%s: write a no-break one (U+00A0)" % (k, q))
     return problems
 
 

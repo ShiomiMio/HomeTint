@@ -2,7 +2,7 @@
 # Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 """
 Checks HomeTint's hook targets against a launcher APK before the launcher is restarted with a new build or after the
-launcher updated: `python -I tools/hook_precheck.py <launcher.apk> [--launcher coloros|pixel|auto]`.
+launcher updated: `python -I tools/hook_precheck.py <launcher.apk> [--launcher coloros|pixel|oneui|vivo|auto]`.
 
 The targets (every class, method and field the code in app/src/main/java/moe/shiomi/hometint/hook looks up, required
 or optional, with the alternatives the code tries in order) are in tools/hook_targets.json. The APK's dex files are
@@ -647,7 +647,7 @@ def main(argv):
     ap = argparse.ArgumentParser(description="Checks HomeTint's hook targets against a launcher APK.")
     ap.add_argument("apk", help="the launcher APK (adb shell pm path <package>, then adb pull)")
     ap.add_argument("--launcher", default="auto",
-                    help="launcher profile from hook_targets.json (coloros, pixel; 'colors' = coloros) or auto (by the "
+                    help="launcher profile from hook_targets.json (coloros, pixel, oneui, vivo; 'colors' = coloros) or auto (by the "
                          "APK's package name)")
     ap.add_argument("--targets", default=DEFAULT_TARGETS, help="targets file (default: tools/hook_targets.json)")
     ap.add_argument("--dexdump", help="dexdump binary (default: $DEXDUMP, else the newest SDK build-tools)")
