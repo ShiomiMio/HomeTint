@@ -85,7 +85,8 @@ object LibraryUpdates {
     @Synchronized
     fun records(ctx: Context): List<Record> {
         val now = System.currentTimeMillis()
-        return read(ctx).filter { now - it.at in 0..KEEP_MS }
+        // (One from the future stays: the clock was set back since, and its Undo still needs its icons.)
+        return read(ctx).filter { now - it.at <= KEEP_MS }
     }
 
     private fun read(ctx: Context): List<Record> = runCatching {
