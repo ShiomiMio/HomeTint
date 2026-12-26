@@ -173,7 +173,8 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         val current = Store.config.libraries.firstOrNull { it.id == lib.id } ?: lib
         val app = ctx.applicationContext
         val into = held
-        val asPrivate = private
+        // (Not known yet who sees the library this is a new version of: not said, and the server leaves it as it is.)
+        val asPrivate = privateChoice ?: online?.private ?: if (replace == null) false else null
         UiTasks.start(job, { report ->
             // (Whole percents: the bar doesn't need more, and the page isn't drawn again for less.)
             Community.upload(app, s, current, replace, asPrivate) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
