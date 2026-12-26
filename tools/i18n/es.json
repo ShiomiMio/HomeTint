@@ -1089,7 +1089,7 @@
   "wishes": "Pozo de los deseos",
   "wish_make": "Pedir un deseo",
   "wish_send": "Pedir",
-  "wish_app": "¿De qué aplicación quieres el icono?",
+  "wish_app": "Nombre de la aplicación",
   "wish_choose_library": "Elegir una biblioteca de iconos",
   "wish_installed": "Aplicaciones instaladas",
   "wish_has": "“%s” ya está en esta biblioteca",

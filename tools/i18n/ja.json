@@ -1089,7 +1089,7 @@
   "wishes": "願いの泉",
   "wish_make": "願いごとをする",
   "wish_send": "願う",
-  "wish_app": "どのアプリのアイコンがほしいですか？",
+  "wish_app": "アプリ名",
   "wish_choose_library": "アイコンライブラリを選択",
   "wish_installed": "インストール済みのアプリ",
   "wish_has": "「%s」はこのライブラリにもうあります",

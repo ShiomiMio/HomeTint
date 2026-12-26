@@ -871,7 +871,7 @@
     <string name="wishes">Giếng ước</string>
     <string name="wish_make">Ước một điều</string>
     <string name="wish_send">Ước</string>
-    <string name="wish_app">Bạn muốn biểu tượng của ứng dụng nào?</string>
+    <string name="wish_app">Tên ứng dụng</string>
     <string name="wish_choose_library">Chọn thư viện biểu tượng</string>
     <string name="wish_installed">Ứng dụng đã cài</string>
     <string name="wish_has">“%s” đã có trong thư viện này</string>

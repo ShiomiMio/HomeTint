@@ -135,6 +135,10 @@ object Community {
         val ratingDown: Int = 0,
         /** Its uploader's title ([ROLES]), if any. */
         val ownerRole: String? = null,
+        /** It takes wishes ([Wishes]); null at a server without them. */
+        val wishes: Boolean? = null,
+        /** How many wished-for apps the version just uploaded may have brought (in the answer to an upload only). */
+        val toConfirm: Int = 0,
     ) {
         /** Who uploaded it, as shown: the name they chose, else "@" and their GitHub user name. */
         val who: String? get() = ownerName ?: owner?.let { "@$it" }
@@ -268,6 +272,8 @@ object Community {
         val newReviews: Int = 0,
         /** Answers from library authors to the user's reviews since they last looked. */
         val newReplies: Int = 0,
+        /** What is new of the wishes they made and received; null at a server without wishes. */
+        val wishes: Wishes.News? = null,
     )
 
     /** Where an upload is: making the zip ([progress] over its pictures), sending it, then waiting for the server's checks. */
@@ -490,6 +496,7 @@ object Community {
             ratingUp = e["ratings"].asObject()?.int("up")?.coerceAtLeast(0) ?: 0,
             ratingDown = e["ratings"].asObject()?.int("down")?.coerceAtLeast(0) ?: 0,
             ownerRole = e.str("ownerRole").takeIf { it in ROLES },
+            wishes = e["wishes"] as? Boolean,
         )
     }
 
@@ -672,6 +679,11 @@ object Community {
         return BitmapFactory.decodeFile(f.path)
     }
 
+    /** One icon of a library as its page shows it ([url], [mono]: a Monet one, drawn in the app's colours), [px] square. */
+    @WorkerThread
+    fun icon(ctx: Context, source: String, url: String, mono: Boolean, px: Int): Bitmap? =
+        previewPicture(ctx, source, url, mono)?.let { Covers.forPictures(ctx, listOf(it to mono), px) }
+
     /**
      * [bytes] as cache file [f], whole: written to a file of its own (several pages may fetch the same picture at once)
      * and moved into place in one step. False when it couldn't be kept (the caller uses the bytes it has).
@@ -781,7 +793,7 @@ object Community {
     fun avatarBytes(ctx: Context, source: String, id: String): ByteArray? = avatarFile(ctx, source, id)?.readBytes()
 
     /** A file the catalog names: https anywhere (a server may use a CDN), or on the source itself; else null. */
-    private fun fileUrl(source: String, s: String?): String? {
+    internal fun fileUrl(source: String, s: String?): String? {
         if (s.isNullOrEmpty() || s.length > 500) return null
         val u = runCatching { URL(s) }.getOrNull() ?: return null
         if (u.userInfo != null || s.any { it.isWhitespace() || it.isISOControl() }) return null
@@ -1046,6 +1058,7 @@ object Community {
             adminInvite = o["adminInvite"].asObject()?.long("invited")?.coerceAtLeast(1) ?: 0,
             newReviews = o.int("newReviews").coerceAtLeast(0),
             newReplies = o.int("newReplies").coerceAtLeast(0),
+            wishes = Wishes.news(o["wishes"].asObject()),
         )
     }
 
@@ -1195,7 +1208,7 @@ object Community {
             val o = authed(ctx, source, "POST", path, f) { p -> progress(if (p >= 1f) UploadStage.CHECKING else UploadStage.SENDING, p) }
             val e = entry(source, o["library"].asObject()) ?: throw IOException("bad answer")
             remember(ctx, lib.id, source, e.id)
-            return e
+            return e.copy(toConfirm = o.int("wishes").coerceAtLeast(0))
         } finally {
             f.delete()
         }
@@ -1235,7 +1248,7 @@ object Community {
     private fun remember(ctx: Context, libraryId: String, source: String, id: String) =
         prefs(ctx).edit { putString("uploaded:" + key(source) + ":" + libraryId, id) }
 
-    private fun authed(ctx: Context, source: String, method: String, path: String, body: Any?, progress: (Float) -> Unit = {}): Map<String, Any?> {
+    internal fun authed(ctx: Context, source: String, method: String, path: String, body: Any?, progress: (Float) -> Unit = {}): Map<String, Any?> {
         val s = session(ctx, source) ?: throw ApiException("signed_out", 401)
         try {
             return call(source, method, path, body, s, progress)

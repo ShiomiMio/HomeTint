@@ -1089,7 +1089,7 @@
   "wishes": "Puits à souhaits",
   "wish_make": "Faire un vœu",
   "wish_send": "Faire le vœu",
-  "wish_app": "De quelle appli voulez-vous l’icône ?",
+  "wish_app": "Nom de l’appli",
   "wish_choose_library": "Choisir une bibliothèque d’icônes",
   "wish_installed": "Applis installées",
   "wish_has": "« %s » est déjà dans cette bibliothèque",

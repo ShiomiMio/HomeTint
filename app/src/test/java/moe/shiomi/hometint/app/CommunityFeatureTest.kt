@@ -41,17 +41,17 @@ class CommunityFeatureTest {
     @Test
     fun everyWayInIsBehindTheSwitch() {
         val pages = setOf("app/ui/CommunityActivity.kt", "app/ui/UploadActivity.kt", "app/ui/CommunitySupportActivity.kt",
-            "app/ui/CommunityProfileActivity.kt", "app/ui/Reviews.kt", "app/ui/CreatorPages.kt")
+            "app/ui/CommunityProfileActivity.kt", "app/ui/Reviews.kt", "app/ui/CreatorPages.kt", "app/ui/Wishes.kt")
         // (CommunityUi.kt: the sign-in both pages use.)
-        val allowed = pages + setOf("app/data/Community.kt", "app/CommunityFeature.kt", "app/ui/CommunityUi.kt")
+        val allowed = pages + setOf("app/data/Community.kt", "app/data/Wishes.kt", "app/CommunityFeature.kt", "app/ui/CommunityUi.kt")
         val files = sources.walk().filter { it.extension == "kt" || it.extension == "java" }.toList()
         fun using(pattern: String) = files.filter { f -> Regex(pattern).containsMatchIn(f.readText()) }
             .map { it.relativeTo(sources).invariantSeparatorsPath }.toSet()
-        val uses = using("""\bCommunity\.[a-z]""")
+        val uses = using("""\b(Community|Wishes)\.[a-z]""")
         assertTrue("calls into Community outside its pages: ${uses - allowed}", (uses - allowed).isEmpty())
         val signIn = using("""\brememberSignIn\(""") - "app/ui/CommunityUi.kt"
         assertTrue("community sign-in outside its pages: ${signIn - pages}", (signIn - pages).isEmpty())
-        for (page in listOf("CommunityActivity", "UploadActivity", "CommunitySupportActivity", "CommunityProfileActivity", "Reviews", "CreatorPages")) {
+        for (page in listOf("CommunityActivity", "UploadActivity", "CommunitySupportActivity", "CommunityProfileActivity", "Reviews", "CreatorPages", "Wishes")) {
             val text = File(sources, "app/ui/$page.kt").readText()
             assertTrue("$page must close when the switch is off", Regex("""override fun Content\(\) = CommunityFeature\.Page\(this\)""").containsMatchIn(text))
         }

@@ -871,7 +871,7 @@
     <string name="wishes">Poço dos desejos</string>
     <string name="wish_make">Fazer um pedido</string>
     <string name="wish_send">Pedir</string>
-    <string name="wish_app">Você quer o ícone de qual app?</string>
+    <string name="wish_app">Nome do app</string>
     <string name="wish_choose_library">Escolher uma biblioteca de ícones</string>
     <string name="wish_installed">Apps instalados</string>
     <string name="wish_has">“%s” já está nesta biblioteca</string>

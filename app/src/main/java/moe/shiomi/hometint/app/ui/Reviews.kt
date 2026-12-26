@@ -590,6 +590,11 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
         if (owner != null) group(null, 1, id = "author") { _, shapes ->
             NavItem(R.drawable.ic_account_circle, stringResource(R.string.community_author_page), e.who, shapes) { CommunityFeature.author(ctx, owner) }
         }
+        // Wishing for an app's icon in it, or, one's own, the wishes it received.
+        if (e != null && (e.wishes == true || p.author && e.wishes != null)) group(null, 1, id = "wishes") { _, shapes ->
+            if (p.author) NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wishes), null, shapes) { WishPoolActivity.open(ctx, id) }
+            else NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wish_make), null, shapes) { WishActivity.open(ctx, source, id) }
+        }
         // The user's own review, or how to write one.
         val mine = p.mine
         val ownRows = when {

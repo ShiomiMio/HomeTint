@@ -871,7 +871,7 @@
     <string name="wishes">Колодец желаний</string>
     <string name="wish_make">Загадать желание</string>
     <string name="wish_send">Загадать</string>
-    <string name="wish_app">Значок какого приложения вы хотите?</string>
+    <string name="wish_app">Название приложения</string>
     <string name="wish_choose_library">Выберите библиотеку значков</string>
     <string name="wish_installed">Установленные приложения</string>
     <string name="wish_has">«%s» уже есть в этой библиотеке</string>

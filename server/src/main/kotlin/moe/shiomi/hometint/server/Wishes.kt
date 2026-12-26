@@ -48,6 +48,8 @@ object WishMatch {
         "huawei", "honor", "xiaomi", "miui", "oppo", "coloros", "heytap", "oneplus", "vivo", "tencent", "alibaba", "microsoft", "adobe", "facebook",
         "the", "and", "for", "official", "phone", "launcher", "system", "global", "beta")
 
+    private val NUMBERED = Regex("(?<=[a-z]{3})[0-9]+[a-z]?$")
+
     /** [name] for comparing: its letters and digits, folded ("Google  Maps" = "google maps" = "googlemaps"). */
     fun key(name: String): String = Search.fold(name).filter { it.isLetterOrDigit() || Character.isSurrogate(it) }
 
@@ -69,7 +71,8 @@ object WishMatch {
         val each = words.any { it.length >= 3 && it !in COMMON }
         if (!whole && !each) return null
         return apps.filter { p ->
-            val parts = p.lowercase().split('.', '_').drop(1)
+            // ("gallery3d", "camera2": also without the number at the end.)
+            val parts = p.lowercase().split('.', '_').drop(1).flatMap { listOf(it, it.replace(NUMBERED, "")) }
             (whole && joined in parts) || (each && words.all { it in parts })
         }.minWithOrNull(compareBy({ it.length }, { it }))?.let { Match(it, false) }
     }

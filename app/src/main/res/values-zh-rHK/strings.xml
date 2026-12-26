@@ -871,7 +871,7 @@
     <string name="wishes">許願池</string>
     <string name="wish_make">許個願</string>
     <string name="wish_send">許願</string>
-    <string name="wish_app">想要哪個應用程式的圖示？</string>
+    <string name="wish_app">應用程式名稱</string>
     <string name="wish_choose_library">選擇圖示庫</string>
     <string name="wish_installed">已安裝的應用程式</string>
     <string name="wish_has">這個圖示庫已經有「%s」了</string>

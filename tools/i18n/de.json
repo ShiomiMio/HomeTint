@@ -1089,7 +1089,7 @@
   "wishes": "Wunschbrunnen",
   "wish_make": "Etwas wünschen",
   "wish_send": "Wünschen",
-  "wish_app": "Welches App-Symbol wünschst du dir?",
+  "wish_app": "Name der App",
   "wish_choose_library": "Symbolbibliothek auswählen",
   "wish_installed": "Installierte Apps",
   "wish_has": "„%s“ gibt es in dieser Bibliothek schon",

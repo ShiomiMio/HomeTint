@@ -1089,7 +1089,7 @@
   "wishes": "Wishing well",
   "wish_make": "Make a wish",
   "wish_send": "Wish",
-  "wish_app": "Which app’s icon would you like?",
+  "wish_app": "App name",
   "wish_choose_library": "Choose an icon library",
   "wish_installed": "Installed apps",
   "wish_has": "“%s” is already in this library",

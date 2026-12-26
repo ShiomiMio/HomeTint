@@ -871,7 +871,7 @@
     <string name="wishes">소원의 우물</string>
     <string name="wish_make">소원 빌기</string>
     <string name="wish_send">소원 빌기</string>
-    <string name="wish_app">어떤 앱의 아이콘을 원하세요?</string>
+    <string name="wish_app">앱 이름</string>
     <string name="wish_choose_library">아이콘 라이브러리 선택</string>
     <string name="wish_installed">설치된 앱</string>
     <string name="wish_has">‘%s’은(는) 이미 이 라이브러리에 있습니다</string>

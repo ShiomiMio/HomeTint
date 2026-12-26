@@ -875,7 +875,7 @@
     <string name="wishes">Wishing well</string>
     <string name="wish_make">Make a wish</string>
     <string name="wish_send">Wish</string>
-    <string name="wish_app">Which app’s icon would you like?</string>
+    <string name="wish_app">App name</string>
     <string name="wish_choose_library">Choose an icon library</string>
     <string name="wish_installed">Installed apps</string>
     <string name="wish_has">“%s” is already in this library</string>

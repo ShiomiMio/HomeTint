@@ -959,7 +959,7 @@ class Store(private val dir: File) {
 
     /** User [userId]'s wishes, newest first (not those they withdrew). */
     @Synchronized
-    fun wishesBy(userId: Long): List<Wish> = wishes.values.filter { it.userId == userId && it.state.status != "withdrawn" }.reversed()
+    fun wishesBy(userId: Long): List<Wish> = wishes.values.filter { it.userId == userId && it.state.status != "withdrawn" }.sortedByDescending { it.at }
 
     /** All of library [library]'s wishes, whoever they are from. */
     @Synchronized

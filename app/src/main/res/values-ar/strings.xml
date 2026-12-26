@@ -871,7 +871,7 @@
     <string name="wishes">بئر الأمنيات</string>
     <string name="wish_make">تمنّ أمنية</string>
     <string name="wish_send">تمنَّ</string>
-    <string name="wish_app">أيقونة أي تطبيق تتمنى؟</string>
+    <string name="wish_app">اسم التطبيق</string>
     <string name="wish_choose_library">اختر مكتبة أيقونات</string>
     <string name="wish_installed">التطبيقات المثبّتة</string>
     <string name="wish_has">التطبيق «%s» موجود بالفعل في هذه المكتبة</string>

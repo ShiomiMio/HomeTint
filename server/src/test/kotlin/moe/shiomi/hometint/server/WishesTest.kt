@@ -200,6 +200,7 @@ class WishesTest {
         assertEquals("com.google.android.apps.maps", find("Google Maps"))
         assertEquals("org.telegram.messenger", find("Telegram"))
         assertEquals("com.android.chrome", find("chrome"))
+        assertEquals("com.android.gallery3d", WishMatch.find("Gallery", "", setOf("com.android.gallery3d", "com.other.app"), emptyMap())?.app)
         assertNull(find("Google"))
         assertNull(find("Android"))
         assertNull(find("mm"))

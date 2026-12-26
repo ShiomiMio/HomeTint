@@ -871,7 +871,7 @@
     <string name="wishes">願いの泉</string>
     <string name="wish_make">願いごとをする</string>
     <string name="wish_send">願う</string>
-    <string name="wish_app">どのアプリのアイコンがほしいですか？</string>
+    <string name="wish_app">アプリ名</string>
     <string name="wish_choose_library">アイコンライブラリを選択</string>
     <string name="wish_installed">インストール済みのアプリ</string>
     <string name="wish_has">「%s」はこのライブラリにもうあります</string>

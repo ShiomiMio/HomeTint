@@ -1089,7 +1089,7 @@
   "wishes": "소원의 우물",
   "wish_make": "소원 빌기",
   "wish_send": "소원 빌기",
-  "wish_app": "어떤 앱의 아이콘을 원하세요?",
+  "wish_app": "앱 이름",
   "wish_choose_library": "아이콘 라이브러리 선택",
   "wish_installed": "설치된 앱",
   "wish_has": "‘%s’은(는) 이미 이 라이브러리에 있습니다",

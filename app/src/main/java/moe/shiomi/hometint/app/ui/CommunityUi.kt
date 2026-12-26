@@ -125,6 +125,9 @@ fun communityError(res: android.content.res.Resources, e: Throwable): String = r
             "not_downloaded" -> R.string.err_not_downloaded
             "already_admin" -> R.string.err_already_admin
             "too_long" -> R.string.err_too_long
+            "wishes_off" -> R.string.err_wishes_off
+            "already_wished" -> R.string.err_already_wished
+            "too_many_wishes" -> R.string.err_too_many_wishes
             else -> R.string.err_server
         }
         else -> R.string.community_unavailable

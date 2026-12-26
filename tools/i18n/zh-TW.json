@@ -1089,7 +1089,7 @@
   "wishes": "許願池",
   "wish_make": "許個願",
   "wish_send": "許願",
-  "wish_app": "想要哪個應用程式的圖示？",
+  "wish_app": "應用程式名稱",
   "wish_choose_library": "選擇圖示庫",
   "wish_installed": "已安裝的應用程式",
   "wish_has": "這個圖示庫已經有「%s」了",

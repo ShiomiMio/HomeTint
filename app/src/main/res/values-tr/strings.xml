@@ -871,7 +871,7 @@
     <string name="wishes">Dilek kuyusu</string>
     <string name="wish_make">Dilek tut</string>
     <string name="wish_send">Dile</string>
-    <string name="wish_app">Hangi uygulamanın simgesini istersiniz?</string>
+    <string name="wish_app">Uygulama adı</string>
     <string name="wish_choose_library">Simge kitaplığı seçin</string>
     <string name="wish_installed">Yüklü uygulamalar</string>
     <string name="wish_has">“%s” bu kitaplıkta zaten var</string>

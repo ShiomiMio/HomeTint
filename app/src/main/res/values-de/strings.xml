@@ -871,7 +871,7 @@
     <string name="wishes">Wunschbrunnen</string>
     <string name="wish_make">Etwas wünschen</string>
     <string name="wish_send">Wünschen</string>
-    <string name="wish_app">Welches App-Symbol wünschst du dir?</string>
+    <string name="wish_app">Name der App</string>
     <string name="wish_choose_library">Symbolbibliothek auswählen</string>
     <string name="wish_installed">Installierte Apps</string>
     <string name="wish_has">„%s“ gibt es in dieser Bibliothek schon</string>

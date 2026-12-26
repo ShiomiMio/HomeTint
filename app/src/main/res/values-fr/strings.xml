@@ -871,7 +871,7 @@
     <string name="wishes">Puits à souhaits</string>
     <string name="wish_make">Faire un vœu</string>
     <string name="wish_send">Faire le vœu</string>
-    <string name="wish_app">De quelle appli voulez-vous l’icône ?</string>
+    <string name="wish_app">Nom de l’appli</string>
     <string name="wish_choose_library">Choisir une bibliothèque d’icônes</string>
     <string name="wish_installed">Applis installées</string>
     <string name="wish_has">« %s » est déjà dans cette bibliothèque</string>
