@@ -21,6 +21,7 @@
 - **上傳**：在「圖示庫」頁面輕觸圖示庫 →「上傳至社群」。必須填寫授權條款，上傳後立即公開。再次上傳同一個圖示庫會更新社群中的版本。
 - **檢舉和刪除**：可以檢舉別人的圖示庫（侵犯著作權、不當內容、無法使用、其他），也可以刪除自己上傳的圖示庫。被足夠多的不同使用者檢舉後，圖示庫會先隱藏，等待管理員處理。
 - **按讚和收藏**：登入後可以為別人的圖示庫按讚（只公開總數，不能為自己按讚），也可以收藏（只有自己看得到）。目錄可以依最新、讚數、下載量、評價或名稱排序，也可以只看收藏。
+- **許願池**：登入後可以在別人圖示庫的頁面，或社群裡的「許願池」，許願讓圖示庫加入某個應用程式的圖示。可以輸入應用程式名稱，也可以選擇已安裝的應用程式。圖示庫已有這個應用程式時會提示，仍可繼續許願。願望只有自己看得到；作者只能看到哪些應用程式被許願、各有多少人，看不到是誰。新版本加入了被許願的應用程式時，系統會詢問作者願望是否實現，只有作者確認後狀態才會改變。作者也可以把願望標記為計劃中、已實現或暫無計劃，刪除或檢舉願望，或讓圖示庫不再接受許願。
 - **搜尋**：頂端搜尋列依名稱、簡介（各語言）、作者、上傳者和授權條款搜尋，名稱符合的排在前面。搜尋在裝置上針對已下載的目錄進行，搜尋內容不會傳送至伺服器；只當作一般文字比對（不當作規則運算式或查詢語法），最多看前 100 個字元、8 個詞，忽略大小寫、全形半形和不可見字元。
 - **贊助**：作者可以在帳號中填寫贊助方式（https 網頁如愛發電、Ko-fi、GitHub Sponsors，區塊鏈位址，或收款碼），顯示在其圖示庫旁和作者頁面上。新增收款碼圖片時，應用程式先在手機上辨識其中的標準 QR 碼：辨識到時只上傳 QR 碼中的文字（例如付款連結），不上傳圖片，應用程式和網頁據此繪製 QR 碼；辨識不到時上傳圖片。HomeTint 不經手任何款項。
 - **頭像**：圖示庫旁、作者頁面和作者清單顯示使用者的頭像。預設是 GitHub 頭像；也可以在帳號中上傳一張圖片（應用程式先裁切成正方形並縮小，不超過 1 MB），或不顯示頭像（顯示名稱的第一個字）。
@@ -53,6 +54,7 @@
 - 伺服器不記錄造訪者的 IP 位址（頻率限制只保存在記憶體中；`traffic.json` 只有全站當天的下載位元組合計）。
 - 檔案先寫入磁碟（fsync）再移入 `files/`，狀態檔案同樣；停機中途留下的暫存檔（`upload*.zip`、`repo*.zip`、`add*.zip`、`*.tmp` 等伺服器自己的暫存檔名稱，超過一小時的）在啟動時清理。按讚、收藏、追蹤和下載計數最多延遲 2 秒、合併寫入 `state.json`，停止伺服器時立即寫入。
 - 按讚只儲存使用者編號，只公開總數；收藏和匯出的資料只有本人能取得。刪除帳號到期後，圖示庫、檔案、讚、收藏和資料全部刪除，檢舉保留但移除帳號名稱（見 [PRIVACY.zh-Hant.md](PRIVACY.zh-Hant.md) 第八條）。
+- 願望儲存使用者編號、輸入的應用程式名稱（最多 60 個字元，一行）、選擇已安裝應用程式時的套件名稱、時間和作者的答覆。作者看到的是每個應用程式一列，只有人數和日期（精確到天），列編號不透露任何人的資訊。同一個人對同一應用程式只能有一個未實現的願望，在一個圖示庫最多 20 個未實現的願望，每天最多許願 20 次。未答覆的願望保留到撤回、圖示庫被刪除或帳號被刪除為止；已答覆的在答覆一年後刪除。撤回的願望 10 分鐘內可以復原（只存在記憶體中）；撤回前已被檢舉的，保留到管理員查看為止，最多 30 天。
 
 ## 4. 伺服器介面（v1）
 
@@ -97,6 +99,14 @@
 | `PUT` / `DELETE /api/v1/reviews/<id>/reply` | 是 | `{"text": "…"}` 回覆自己圖示庫的評論（只有一則回覆，可以修改）/ 刪除回覆 |
 | `GET /api/v1/me/reviews?offset=`、`POST /api/v1/me/reviews/seen` | 是 | 自己圖示庫收到的評論，標出新的 / 全部標為已讀 |
 | `GET /api/v1/me/written`、`POST /api/v1/me/replies/seen` | 是 | 自己寫的評論，標出新的回覆 / 全部標為已讀 |
+| `GET /api/v1/me/wishes`、`POST /api/v1/me/wishes/seen` | 是 | 自己的願望，新的在前（`id`、`library`、`libraryName`、`name`、`package`、`status`：`waiting`、`planned`、`granted`、`declined` 或 `removed`、`version` 和日期），標出上次查看後實現的 / 標為已看 |
+| `DELETE` / `PUT /api/v1/me/wishes/<id>` | 是 | 撤回願望 / 復原 10 分鐘內撤回的願望 |
+| `POST /api/v1/libraries/<id>/wishes/check` | 是 | `{"name": "…", "package": "…"}`（`package` 可省略），許願前查詢：圖示庫裡這個應用程式的圖示（`has`，依名稱比對到的 `exact` 為 `false`）、自己未實現的同一願望（`mine`）、作者是否已表示暫無計劃（`declined`），以及有這個應用程式的其他公開圖示庫（`others`，只列幾個） |
+| `POST /api/v1/libraries/<id>/wishes` | 是 | 請求內容同上：許願（201）。錯誤：403 `own_library`、403 `wishes_off`、409 `already_wished`、409 `too_many_wishes`、429 `rate_limited` |
+| `GET` / `PUT /api/v1/libraries/<id>/wishes` | 是 | 圖示庫作者用：統計（`open`、`granted`、`recent`、`apps`、`new`、`confirm`）和每個應用程式一列的願望及人數，`maybe` 是可能實現了它的版本 / `{"on": false}` 不再接受許願 |
+| `POST /api/v1/libraries/<id>/wishes/answer` | 是 | 作者用：`{"changes": [{"app": "<列編號>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}`（`keep`：這個版本沒有實現，不再就它詢問），傳回 `undo`；`{"undo": "…"}` 撤銷該次操作 |
+| `POST /api/v1/libraries/<id>/wishes/report` | 是 | 作者用：檢舉願望的文字：`{"app": "<列編號>", "reason": "spam\|inappropriate\|other", "note": "…"}` |
+| `GET /api/v1/me/pools`、`POST /api/v1/me/pools/seen` | 是 | 自己的圖示庫及其願望統計 / 把收到的願望標為已看 |
 | `GET /api/v1/me/stats` | 是 | 自己圖示庫最近 30 天每天的下載、按讚和新增追蹤，以及總數和評價 |
 | `POST /api/v1/decisions/<id>/appeal` | 是 | `{"text": "…"}` 對關於自己的決定提出申訴：30 天內，只能一次（最多 2000 個字元） |
 | `POST /api/v1/me/admin` | 是 | `{"action": "accept\|decline\|resign"}`：答覆站長的管理員邀請，或辭去管理員 |
@@ -109,14 +119,15 @@
 | `GET /api/v1/admin/libraries/<id>` | 管理員 | 圖示庫概況：`state`（`public\|hidden\|taken-down\|private\|owner-banned\|owner-leaving`）、檢舉（不含檢舉人）、決定、按讚 / 收藏 / 下載（總數、近 7 天、近 30 天）、連結的 GitHub 存放庫、內容相同的其他圖示庫、上傳者的風險因素 |
 | `GET /api/v1/admin/audit?limit=50&offset=0&action=…&target=…&admin=…` | 管理員 | 稽核紀錄，新的在前；`action` 依開頭篩選（如 `user:ban`），`target` 依包含篩選；`next` 為下一頁的 `offset` |
 | `GET /api/v1/admin/kept`、`GET /api/v1/admin/kept/<sha256>.zip` | 管理員 | 已刪除圖示庫的檔案副本，新的在前（`sha256`、`library`、`name`、`ownerId`、`why`：`deleted`、`replaced`、`expired` 或 `account`，`at`、`until`、`size`、`url`）；某一份副本的 zip（不快取，作為 `kept:download` 記入操作紀錄） |
-| `GET /api/v1/admin/queue` | 管理員 | 等待管理員處理的全部內容：被檢舉的圖示庫、申訴、帳號、暱稱、頭像和評論 |
+| `GET /api/v1/admin/queue` | 管理員 | 等待管理員處理的全部內容：被檢舉的圖示庫、申訴、帳號、暱稱、頭像、評論和願望 |
 | `GET /api/v1/admin/reviews`、`POST /api/v1/admin/reviews/<id>` | 管理員 | 被檢舉或隱藏的評論 / `{"action": "remove\|show\|remove-reply\|show-reply", "rule": "…", "note": "…"}` |
+| `POST /api/v1/admin/wishes/<id>` | 管理員 | `{"action": "done"}`：處理完被檢舉的願望；作者的許願池裡不再顯示它 |
 | `POST /api/v1/admin/decisions/<id>` | 管理員 | `{"action": "uphold\|overturn", "answer": "…"}`：答覆申訴（`uphold` 須寫 `answer`）或撤銷決定 |
 | `GET` / `POST /api/v1/admin/admins` | 管理員 | 管理員名單 / `{"login": "…", "action": "invite\|revoke"}`：站長邀請管理員或撤銷任命 |
 
 登入憑證放在請求標頭 `Authorization: Bearer <session>` 中。
 
-目錄條目還帶有：`downloads`（下載總數，同一人一天只計一次，不計上傳者本人）、`previewKinds`（與 `previews` 一一對應：`cover`、`color` 或 `mono`，Monet 圖示是透明背景上的白色圖形，應依主題上色）、`ownerName`（上傳者設定的暱稱）、`ownerAvatar`（上傳者顯示的頭像網址，不顯示時為 `null`）、`github`（為 `false` 時是經營者新增的本地帳號，沒有對應的 GitHub 使用者）。
+目錄條目還帶有：`downloads`（下載總數，同一人一天只計一次，不計上傳者本人）、`previewKinds`（與 `previews` 一一對應：`cover`、`color` 或 `mono`，Monet 圖示是透明背景上的白色圖形，應依主題上色）、`ownerName`（上傳者設定的暱稱）、`ownerAvatar`（上傳者顯示的頭像網址，不顯示時為 `null`）、`github`（為 `false` 時是經營者新增的本地帳號，沒有對應的 GitHub 使用者）、`wishes`（圖示庫是否接受許願；沒有這一項的伺服器不支援許願）。
 
 ### 4.1 網頁
 
