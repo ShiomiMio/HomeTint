@@ -11,7 +11,11 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Process
 import android.os.SystemClock
 import android.util.LruCache
@@ -121,7 +125,7 @@ object Previews {
         c.scale * ((target?.let { c.rules[it] ?: c.rules[it.substringBefore('/')] })?.scale ?: 1f)
 
     /** [glyph] at size [scale] about the middle, as Resolver sizes an app's Monet icon. */
-    fun sized(glyph: Drawable, scale: Float): Drawable = if (scale == 1f) glyph else android.graphics.drawable.InsetDrawable(glyph, (1f - scale) / 2f)
+    fun sized(glyph: Drawable, scale: Float): Drawable = if (scale == 1f) glyph else InsetDrawable(glyph, (1f - scale) / 2f)
 
     /** A glyph drawn on the themed plate. */
     @WorkerThread
@@ -163,16 +167,16 @@ object Previews {
         val shaped = spec.getOrNull(1) == "system"
         // (Pixel / AOSP Launcher3 with Config.fillShape: a picture on a plate of its own as a cut one, any other on the
         // launcher's white plate, scaled by its outline; as Launcher3Hooks.decorate draws them.)
-        if (!shaped && plate != null && plate.width == size && Store.config.fillShape && launcher3) {
+        if (!shaped && plate != null && plate.width == size && Store.config.fillShape && fillHere) {
             return if (IconRender.isPlate(image)) IconRender.cutToShape(image, plate) else IconRender.fitOnPlate(image, plate)
         }
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
 
-    /**
-     * Whether the module works in Pixel's or AOSP's Launcher3 here, which reads no icon packs and draws colour icons the
-     * way the Fill setting changes.
-     */
+    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes (Pixel, AOSP). */
+    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }
+
+    /** Whether the module works in Pixel's or AOSP's Launcher3 here, which reads no icon packs. */
     private val launcher3 by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }
 
     /**
@@ -181,28 +185,31 @@ object Previews {
      */
     @WorkerThread
     private fun ownIcon(ctx: Context, entry: AppEntry, size: Int, system: Boolean): Bitmap? =
-        if (Edition.MODULE && fromLauncher(launcher3, system, Store.config.launcherPack.isNotEmpty(), colored(entry))) drawerIcon(ctx, entry, size)
+        if (Edition.MODULE && fromLauncher(launcher3, system, Store.config.launcherPack.isNotEmpty(), given(entry))) drawerIcon(ctx, entry, size)
         else appIcon(ctx, entry, size)
 
     /**
      * Whether an app HomeTint has no colour icon for is shown as the launcher's icon cache has it. Not while that is
-     * HomeTint's own colour icon ([colored]: a choice only looked at). On [launcher3] the app's own icon is the answer,
-     * known before the launcher has drawn it again, except where HomeTint draws an icon [pack] there; an app set to the
-     * [system]'s icon is left out of the pack.
+     * the picture of another choice than the one looked at: HomeTint's own colour icon, or an icon of the [pack] HomeTint
+     * draws there, which an app set to the [system]'s icon is left out of ([given]: what is set now). On [launcher3] the
+     * app's own icon is the answer, known before the launcher has drawn it again, except where HomeTint draws the pack.
      */
-    internal fun fromLauncher(launcher3: Boolean, system: Boolean, pack: Boolean, colored: Boolean): Boolean =
-        !colored && (!launcher3 || pack && !system)
+    internal fun fromLauncher(launcher3: Boolean, system: Boolean, pack: Boolean, given: String?): Boolean = when {
+        given != null && given != "-" -> false
+        launcher3 -> pack && !system
+        else -> !(pack && system && given == null)
+    }
 
     /** The colour icons set now (Store.colorMap), with the revision they are of. */
     @Volatile
     private var colorsNow: Pair<Long, Map<String, String>>? = null
 
-    /** Whether HomeTint gives [entry] a colour icon in the launcher now. */
+    /** The colour icon HomeTint gives [entry] in the launcher now, as [colorIcon] takes it ("-": the system's own); null: none set. */
     @WorkerThread
-    private fun colored(entry: AppEntry): Boolean {
+    private fun given(entry: AppEntry): String? {
         val revision = Store.revision
         val now = colorsNow?.takeIf { it.first == revision }?.second ?: Store.colorMap(Store.config, null).also { colorsNow = revision to it }
-        return (now[entry.activityTarget] ?: now[entry.pkg] ?: "-") != "-"
+        return now[entry.activityTarget] ?: now[entry.pkg]
     }
 
     /**
@@ -212,19 +219,34 @@ object Previews {
      */
     @WorkerThread
     fun drawerIcon(ctx: Context, entry: AppEntry, size: Int): Bitmap? {
-        launcherAsked.set(true)
-        if (Edition.MODULE) LauncherBridge.drawerIcon(ctx, entry.activityTarget)?.let {
-            return shaped(ctx, if (it.width == size && it.height == size) it else it.scale(size, size))
+        if (Edition.MODULE) {
+            launcherAsked.set(true)
+            LauncherBridge.drawerIcon(ctx, entry.activityTarget)?.let {
+                return shaped(ctx, if (it.width == size && it.height == size) it else it.scale(size, size))
+            }
         }
         return appIcon(ctx, entry, size)
     }
 
-    /** The app's original icon, from its resources. */
+    /** The app's original icon, from its resources; on [launcher3] one without layers on a white plate, as that launcher shows it. */
     @WorkerThread
     private fun appIcon(ctx: Context, entry: AppEntry, size: Int): Bitmap? {
-        val d = Resolver.rawIcon(ctx.packageManager, entry.info)
+        // (An archived app has no resources: the picture the system keeps of it fills the icon.)
+        val d = Resolver.rawIcon(ctx.packageManager, entry.info)?.let { if (it is AdaptiveIconDrawable || !launcher3) it else plated(it) }
             ?: runCatching { entry.lai.getIcon(ctx.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
         return shaped(ctx, createBitmap(size, size).also { b -> AdaptiveDraw.draw(d, Canvas(b), size, null) })
+    }
+
+    /** The longer side Launcher3 draws an icon without layers at, of the 108 dp its plate has (BaseIconFactory.LEGACY_ICON_SCALE). */
+    private const val PLATED = 0.3765f
+
+    /** Icon [d], one without layers, on the white plate Launcher3 puts it on, its proportions kept (BaseIconFactory.wrapIntoSquareDrawable). */
+    private fun plated(d: Drawable): Drawable {
+        val w = d.intrinsicWidth.coerceAtLeast(1)
+        val h = d.intrinsicHeight.coerceAtLeast(1)
+        val across = (1 - PLATED * w / maxOf(w, h)) / 2
+        val down = (1 - PLATED * h / maxOf(w, h)) / 2
+        return AdaptiveIconDrawable(ColorDrawable(Color.WHITE), InsetDrawable(d, across, down, across, down))
     }
 
     /**
@@ -239,7 +261,7 @@ object Previews {
         if (w < 8 || h < 8) return b
         val inset = maxOf(1, w / 32)
         val corners = listOf(inset to inset, w - 1 - inset to inset, inset to h - 1 - inset, w - 1 - inset to h - 1 - inset)
-        if (corners.any { (x, y) -> android.graphics.Color.alpha(b[x, y]) < 250 }) return b
+        if (corners.any { (x, y) -> Color.alpha(b[x, y]) < 250 }) return b
         val shape = plate(ctx, w) ?: return b
         // The shape first, then the icon only where it is (as IconRender.compose puts a glyph on its plate).
         val out = createBitmap(w, h)
