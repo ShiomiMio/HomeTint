@@ -7,12 +7,19 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** The automatic backup: at every moment of writing a new one, a whole backup is in the folder. */
+/**
+ * The automatic backup: at every moment of writing a new one, a whole backup is in the folder, and one another
+ * installation left there is never lost.
+ */
 class AutoBackupTest {
     /** A folder of documents in memory; [renames]: whether its documents can be renamed. */
     private class Folder(val renames: Boolean = true) : AutoBackup.Folder<Int> {
@@ -35,6 +42,7 @@ class AutoBackupTest {
             }
         }
         override fun read(doc: Int): InputStream = ByteArrayInputStream(content.getValue(doc))
+        override fun modified(doc: Int) = MADE
         override fun canRename(doc: Int) = renames
         override fun rename(doc: Int, name: String): Int {
             check(renames)
@@ -50,21 +58,27 @@ class AutoBackupTest {
 
     private fun backup(text: String): (OutputStream) -> Unit = { it.write(text.toByteArray()) }
 
+    private fun Folder.put(name: String, text: String) {
+        content[create(name)] = text.toByteArray()
+    }
+
+    private fun sum(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
     @Test
     fun theOneItReplacesIsKeptAsThePreviousBackup() {
         val f = Folder()
-        AutoBackup.replace(f, backup("one"))
+        AutoBackup.replace(f, content = backup("one"))
         assertEquals(mapOf(AutoBackup.NAME to "one"), f.byName())
-        AutoBackup.replace(f, backup("two"))
+        AutoBackup.replace(f, content = backup("two"))
         assertEquals(mapOf(AutoBackup.NAME to "two", AutoBackup.PREVIOUS to "one"), f.byName())
-        AutoBackup.replace(f, backup("three"))
+        AutoBackup.replace(f, content = backup("three"))
         assertEquals(mapOf(AutoBackup.NAME to "three", AutoBackup.PREVIOUS to "two"), f.byName())
     }
 
     @Test
     fun aFailedWriteLeavesTheBackupAsItWas() {
         val f = Folder()
-        AutoBackup.replace(f, backup("one"))
+        AutoBackup.replace(f, content = backup("one"))
         assertThrows(IOException::class.java) {
             AutoBackup.replace(f) { out ->
                 out.write("tw".toByteArray())
@@ -80,16 +94,77 @@ class AutoBackupTest {
         val f = Folder()
         f.content[f.create(AutoBackup.PREVIOUS)] = "one".toByteArray()
         f.content[f.create(AutoBackup.NEW)] = "two".toByteArray()
-        AutoBackup.replace(f, backup("three"))
+        AutoBackup.replace(f, content = backup("three"))
         assertEquals(mapOf(AutoBackup.PREVIOUS to "one", AutoBackup.NAME to "three"), f.byName())
     }
 
     @Test
     fun aFolderWithoutRenamesIsWrittenOverFromTheNewCopy() {
         val f = Folder(renames = false)
-        AutoBackup.replace(f, backup("one"))
-        AutoBackup.replace(f, backup("two"))
+        AutoBackup.replace(f, content = backup("one"))
+        AutoBackup.replace(f, content = backup("two"))
         assertEquals(mapOf(AutoBackup.NAME to "two"), f.byName())
         assertNull(f.find(AutoBackup.NEW))
+    }
+
+    @Test
+    fun anEarlierInstallationsBackupsAreKeptUnderDatedNames() {
+        val f = Folder()
+        f.put(AutoBackup.NAME, "old")
+        f.put(AutoBackup.PREVIOUS, "older")
+        val base = AutoBackup.settle(f, own = setOf(sum("mine")), both = false, empty = false)
+        assertEquals(AutoBackup.BASE, base)
+        listOf("one", "two", "three").forEach { AutoBackup.replace(f, base!!, backup(it)) }
+        assertEquals(mapOf(DATED to "old", DATED_2 to "older", AutoBackup.NAME to "three", AutoBackup.PREVIOUS to "two"), f.byName())
+    }
+
+    @Test
+    fun anEarlierInstallationsBackupIsCopiedWhereItCantBeRenamed() {
+        val f = Folder(renames = false)
+        f.put(AutoBackup.NAME, "old")
+        val base = AutoBackup.settle(f, own = emptySet(), both = false, empty = false)
+        AutoBackup.replace(f, base!!, backup("one"))
+        assertEquals(mapOf(DATED to "old", AutoBackup.NAME to "one"), f.byName())
+    }
+
+    @Test
+    fun ownBackupsStayWhereTheyAre() {
+        // (Turned off and on again.)
+        val f = Folder()
+        f.put(AutoBackup.NAME, "two")
+        f.put(AutoBackup.PREVIOUS, "one")
+        val before = f.byName()
+        assertEquals(AutoBackup.BASE, AutoBackup.settle(f, own = setOf(sum("two"), sum("one")), both = true, empty = true))
+        assertEquals(before, f.byName())
+        assertEquals(AutoBackup.BASE, AutoBackup.settle(Folder(), own = emptySet(), both = true, empty = true))
+    }
+
+    @Test
+    fun nothingIsWrittenOverAnotherBackupWhileThereIsNothingToBackUp() {
+        val f = Folder()
+        f.put(AutoBackup.NAME, "old")
+        assertNull(AutoBackup.settle(f, own = emptySet(), both = false, empty = true))
+        assertEquals(mapOf(AutoBackup.NAME to "old"), f.byName())
+    }
+
+    @Test
+    fun theOtherEditionsBackupsStayAndThisOnesGetANameOfTheirOwn() {
+        val f = Folder()
+        f.put(AutoBackup.NAME, "theirs")
+        val base = AutoBackup.settle(f, own = emptySet(), both = true, empty = false)!!
+        assertEquals(AutoBackup.EDITION_BASE, base)
+        AutoBackup.replace(f, base, backup("one"))
+        AutoBackup.replace(f, base, backup("two"))
+        assertEquals(mapOf(AutoBackup.NAME to "theirs", "$base.zip" to "two", "$base.previous.zip" to "one"), f.byName())
+        // (Turned off and on again: its own are found again.)
+        assertEquals(base, AutoBackup.settle(f, own = setOf(sum("two"), sum("one")), both = true, empty = false))
+        assertEquals(3, f.names.size)
+    }
+
+    private companion object {
+        /** When every document was last written. */
+        const val MADE = 1_766_500_000_000L
+        val DATED = AutoBackup.BASE + "-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(MADE)) + ".zip"
+        val DATED_2 = DATED.replace(".zip", "-2.zip")
     }
 }

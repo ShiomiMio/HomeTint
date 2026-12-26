@@ -94,6 +94,11 @@ public final class Keys {
 
     /** The settings app's own provider (adb self-test only). */
     public static final String STATUS_AUTHORITY = "moe.shiomi.hometint.status";
+    /**
+     * Method of that provider, the only one it answers a hooked launcher: an app was installed, so HomeTint publishes
+     * again, with the icons it has for it. (ColorOS may refuse to start HomeTint for it: PackRefreshJob does it too.)
+     */
+    public static final String ASK_PUBLISH = "ask_publish";
 
     // ---- settings app → launcher bridge -----------------------------------------------------------------------------
     // Settings app → launcher queries. The app calls an exported provider of the launcher; the hook answers

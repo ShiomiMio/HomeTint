@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app.data
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
@@ -47,6 +48,8 @@ import org.json.JSONObject
 object Store {
     private const val TAG = "HomeTint"
     private const val PUBLISH_DELAY_MS = 500L
+    /** Apps installed one after the other are published together (soon enough that Android hasn't frozen the process yet). */
+    private const val APPS_DELAY_MS = 3_000L
     private const val GC_MIN_AGE_MS = 10 * 60_000L
     /** Clean-up runs this long after the last change (both editions, whether anything is published or not). */
     private const val GC_DELAY_MS = 30_000L
@@ -665,12 +668,10 @@ object Store {
 
     /**
      * target -> "file:shape" for colour icons from the applied libraries (first library wins), ":dark" added for one
-     * with a picture for dark mode (PackExtras.darks, of any library: an icon picked by hand has its library's too);
-     * [installed] limits it to those apps.
+     * with a picture for dark mode (PackExtras.darks, [besideIcons]); [installed] limits it to those apps.
      */
     fun colorMap(c: Config, installed: Set<String>?): LinkedHashMap<String, String> {
-        val darks = HashMap<String, String>()
-        for (lib in c.libraries) packExtras(lib.id)?.darks?.forEach { (icon, dark) -> darks.putIfAbsent(icon, dark) }
+        val darks = besideIcons(c) { it.darks }
         val out = colorFiles(c, installed)
         if (darks.isNotEmpty()) for (e in out.entries) {
             val file = e.value.substringBefore(':')
@@ -680,12 +681,27 @@ object Store {
     }
 
     /**
+     * What libraries keep beside their colour icons ([of] them: pictures for dark mode, layers), by icon file: the applied
+     * libraries', the first one's where several have it. One that is switched off counts only for icons set by hand that no
+     * applied library has: those come from it. (Libraries by one author often share their pictures.)
+     */
+    private fun <V> besideIcons(c: Config, of: (PackExtras) -> Map<String, V>): Map<String, V> {
+        val out = HashMap<String, V>()
+        val (on, off) = c.libraries.partition { it.enabled }
+        for (lib in on) packExtras(lib.id)?.let(of)?.forEach { (icon, v) -> out.putIfAbsent(icon, v) }
+        val picked = c.colorRules.values.mapNotNullTo(HashSet()) { it.file }
+        if (picked.isEmpty()) return out
+        for (lib in on) for (icon in libraryIcons(lib.id)) if (icon.color) picked -= icon.file
+        for (lib in off) packExtras(lib.id)?.let(of)?.forEach { (icon, v) -> if (icon in picked) out.putIfAbsent(icon, v) }
+        return out
+    }
+
+    /**
      * [colors] (colorMap) as the launcher reads it ([Keys.COLORS]): with both layers of each icon cut to the system's
      * shape that has them, for launchers that move them apart (Launcher3, dragging an icon and opening an app).
      */
     internal fun layeredColors(c: Config, colors: Map<String, String>): Map<String, String> {
-        val layers = HashMap<String, PackExtras.Layers>()
-        for (lib in c.libraries) packExtras(lib.id)?.layers?.forEach { (icon, l) -> layers.putIfAbsent(icon, l) }
+        val layers = besideIcons(c) { it.layers }
         if (layers.isEmpty()) return colors
         return colors.mapValues { (_, v) ->
             val parts = v.split(':')
@@ -781,11 +797,27 @@ object Store {
 
     private val publishTask = Runnable {
         io.execute {
-            publish(force = false)
-            SystemIcons.request(app, config)
-            HyperOsIcons.request(app, config)
-            HyperOsIconsJob.schedule(app)
+            // (The no-root edition has no launcher side: its icons go out as icon packs.)
+            if (Edition.MODULE) {
+                publish(force = false)
+                SystemIcons.request(app, config)
+                HyperOsIcons.request(app, config)
+                HyperOsIconsJob.schedule(app)
+                PackRefreshJob.schedule(app)
+            }
+            LibraryUpdateJob.schedule(app)
         }
+    }
+
+    private val appsTask = Runnable { io.execute { publish(force = false) } }
+
+    /**
+     * Apps were installed or removed: published again soon, as the launcher is only given the icons of the apps on the
+     * phone. For the launcher's own word (StatusProvider) and where HomeTint notices it itself (Apps.load), from any
+     * thread; what comes meanwhile is done with it (One UI's launcher draws every icon again when one changes).
+     */
+    fun appsChanged() {
+        if (Edition.MODULE && !main.hasCallbacks(appsTask)) main.postDelayed(appsTask, APPS_DELAY_MS)
     }
 
     private val gcTask = Runnable {
@@ -800,8 +832,6 @@ object Store {
 
     private fun schedulePublish() {
         scheduleGc()
-        // (The no-root edition has no launcher side: its icons go out as icon packs.)
-        if (!Edition.MODULE) return
         main.removeCallbacks(publishTask)
         main.postDelayed(publishTask, PUBLISH_DELAY_MS)
     }
@@ -851,12 +881,14 @@ object Store {
         }.onFailure { Log.w(TAG, "re-arm failed", it) }.exceptionOrNull()?.said()
     }
 
-    private fun installedPackages(): Set<String> =
-        app.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .mapTo(HashSet()) { it.activityInfo.packageName }
-
     /** Publishing has its own lock: update() takes the Store's on the main thread, and a publish may upload for long. */
     private val publishLock = Any()
+
+    /**
+     * The last write to the framework's preferences didn't go through: this process' copy of them says otherwise, so all
+     * of them are sent the next time ([publishLock] held).
+     */
+    private var resend = false
 
     @WorkerThread
     fun publish(force: Boolean): Boolean = synchronized(publishLock) { publishLocked(force) }
@@ -868,7 +900,7 @@ object Store {
         val s = Xposed.service ?: return false
         val c = config
         return try {
-            val installedNow = installedPackages()
+            val installedNow = Libraries.launcherActivities(app).keys
             val library = libraryMap(c, installedNow)
             val colors = colorMap(c, installedNow).let { if (Launchers.current(app) in Keys.NO_ICON_PACKS) layeredColors(c, it) else it }
             val colorsText = colors.entries.joinToString("\n") { "${it.key}=${it.value}" }
@@ -888,44 +920,67 @@ object Store {
                 live.text, c.fillShape, c.launcherMenu, c.monetPictures).toString()
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
-            val published = st.getString("digest", null) == digest && prefs.getLong(Keys.STAMP, 0) == st.getLong("stamp", -1)
+            val stamp = System.currentTimeMillis()
+            val values = mapOf<String, Any>(
+                Keys.RULES to rulesText,
+                Keys.LIBRARY to libraryText,
+                Keys.CHAIN to chain,
+                Keys.SCALE to c.scale,
+                Keys.GEN_MODE to c.genMode.id,
+                Keys.SCOPE to c.scope.id,
+                Keys.COLORS to colorsText,
+                Keys.ICON_PACK to c.launcherPack,
+                Keys.LIVE to live.text,
+                Keys.FILL_SHAPE to c.fillShape,
+                Keys.LAUNCHER_MENU to c.launcherMenu,
+                Keys.MONET to c.monetPictures,
+                Keys.DEBUG to c.debug,
+                // A forced republish draws every icon again (part of each app's icon-cache state); an edit keeps it.
+                Keys.REBUILD to if (force) stamp else st.getLong("rebuild", 0),
+            )
+            // (Only what changed is sent: LSPosed passes a write on to the launcher in one message, which can't hold the whole
+            // configuration of a phone with very many library icons, and after one that is too large it passes on no more.)
+            val changed = if (resend) values else unsent(values, prefs.all)
+            // (Files of a publish that was cut short.)
+            val cut = st.getStringSet(SENDING, null).orEmpty()
+            val published = st.getString("digest", null) == digest && prefs.getLong(Keys.STAMP, 0) == st.getLong("stamp", -1) &&
+                changed.isEmpty() && cut.isEmpty()
             if (published && !force) return true
 
             val remote = s.listRemoteFiles().toHashSet()
-            upload(s, files - remote, iconsDir)
-            upload(s, colorFiles - remote, colorsDir)
-            val stamp = System.currentTimeMillis()
-            // A forced republish draws every icon again (part of each app's icon-cache state); an edit keeps it.
-            val rebuild = if (force) stamp else st.getLong("rebuild", 0)
-            // (Committed, not applied: LSPosed passes it on to the launcher when written.)
-            prefs.edit(commit = true) {
-                putString(Keys.RULES, rulesText)
-                putString(Keys.LIBRARY, libraryText)
-                putString(Keys.CHAIN, chain)
-                putFloat(Keys.SCALE, c.scale)
-                putString(Keys.GEN_MODE, c.genMode.id)
-                putString(Keys.SCOPE, c.scope.id)
-                putString(Keys.COLORS, colorsText)
-                putString(Keys.ICON_PACK, c.launcherPack)
-                putString(Keys.LIVE, live.text)
-                putBoolean(Keys.FILL_SHAPE, c.fillShape)
-                putBoolean(Keys.LAUNCHER_MENU, c.launcherMenu)
-                putBoolean(Keys.MONET, c.monetPictures)
-                putBoolean(Keys.DEBUG, c.debug)
-                putLong(Keys.STAMP, stamp)
-                putLong(Keys.REBUILD, rebuild)
+            // (A refresh looks at each file there, as a crash of the phone may have left one cut short.)
+            fun missing(ids: Set<String>, dir: File) = toSend(ids, remote, cut) { id ->
+                val size = if (force) runCatching { s.openRemoteFile(id).use { it.statSize } }.getOrDefault(-1L) else -1L
+                size < 0 || size == File(dir, "$id.png").length()
             }
+            val masks = missing(files, iconsDir)
+            val pictures = missing(colorFiles, colorsDir)
+            val sending = masks.isNotEmpty() || pictures.isNotEmpty() || cut.isNotEmpty()
+            if (sending) st.edit(commit = true) { putStringSet(SENDING, cut + masks + pictures) }
+            upload(s, masks, iconsDir)
+            upload(s, pictures, colorsDir)
+            // (Committed, not applied: LSPosed passes it on to the launcher when written.)
+            resend = true
+            val e = prefs.edit()
+            changed.forEach { (key, value) -> e.put(key, value) }
+            if (!e.putLong(Keys.STAMP, stamp).commit()) {
+                Log.w(TAG, "publish failed: the framework didn't take the settings")
+                return false
+            }
+            resend = false
             st.edit {
                 putString("digest", digest)
                 putLong("stamp", stamp)
-                putLong("rebuild", rebuild)
+                putLong("rebuild", values.getValue(Keys.REBUILD) as Long)
             }
-            // Masks the launcher no longer needs (none while an applied library can't be read: its masks would look unneeded).
-            if (c.libraries.none { it.enabled && it.id in unreadable }) {
-                for (id in remote) {
-                    if (Keys.isFileId(id) && id !in files || Config.isColorId(id) && id !in colorFiles) s.deleteRemoteFile(id)
-                }
+            // Masks the launcher no longer needs (none while an applied library can't be read: its masks would look
+            // unneeded; one cut short goes all the same, or it would pass for whole later).
+            val known = c.libraries.none { it.enabled && it.id in unreadable }
+            for (id in remote) {
+                val unneeded = Keys.isFileId(id) && id !in files || Config.isColorId(id) && id !in colorFiles
+                if (unneeded && (known || id in cut)) s.deleteRemoteFile(id)
             }
+            if (sending) st.edit { remove(SENDING) }
             true
         } catch (t: Throwable) {
             Log.w(TAG, "publish failed", t)
@@ -933,16 +988,45 @@ object Store {
         }
     }
 
+    /** In [state]: the files a publish is sending, until it is through (it may be killed at any of them). */
+    private const val SENDING = "sending"
+
+    /** What of [values] isn't in [sent], the framework's preferences as they are. */
+    internal fun unsent(values: Map<String, Any>, sent: Map<String, *>): Map<String, Any> = values.filter { (key, value) -> sent[key] != value }
+
+    private fun SharedPreferences.Editor.put(key: String, value: Any) {
+        when (value) {
+            is String -> putString(key, value)
+            is Boolean -> putBoolean(key, value)
+            is Float -> putFloat(key, value)
+            is Long -> putLong(key, value)
+            else -> error("no preference: $key")
+        }
+    }
+
+    /**
+     * Which of the files [ids] the launcher still has to be given: those not among [remote], and those there but cut short:
+     * a publish that didn't get to its end was sending them ([cut]), or they aren't [whole] (asked only of files there).
+     */
+    internal fun toSend(ids: Set<String>, remote: Set<String>, cut: Set<String>, whole: (String) -> Boolean): Set<String> =
+        ids.filterTo(LinkedHashSet()) { it !in remote || it in cut || !whole(it) }
+
     /** Copies the files [ids] from [dir] ("<id>.png") to LSPosed's remote files, where the launcher reads them. */
     private fun upload(s: XposedService, ids: Set<String>, dir: File) {
         for (id in ids) {
             val f = File(dir, "$id.png")
             if (!f.isFile) continue
-            s.openRemoteFile(id).use { pfd ->
-                FileOutputStream(pfd.fileDescriptor).use { out ->
-                    out.channel.truncate(0)
-                    out.write(f.readBytes())
+            try {
+                s.openRemoteFile(id).use { pfd ->
+                    FileOutputStream(pfd.fileDescriptor).use { out ->
+                        out.channel.truncate(0)
+                        out.write(f.readBytes())
+                    }
                 }
+            } catch (t: Throwable) {
+                // (Opening it made it: what is there of it would pass for the icon.)
+                bestEffort { s.deleteRemoteFile(id) }
+                throw t
             }
         }
     }
