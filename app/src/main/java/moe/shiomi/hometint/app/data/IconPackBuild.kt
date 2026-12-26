@@ -583,7 +583,7 @@ internal object IconPackBuild {
         val packageWide = HashSet<ComponentName>()
         for ((n, o) in outside.withIndex()) {
             if (n % 50 == 0) progress(apps.size + n, total)
-            if (table.count("drawable") > OUTSIDE_DRAWABLES) {
+            if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) {
                 outsideLeftOut++
                 continue
             }
@@ -975,7 +975,8 @@ internal object IconPackBuild {
         fun pick(file: String): String? = fileNames[file] ?: run {
             val key = (ownNames[file] ?: "icon").replace('/', '_').take(100)
             val name = drawableName("p_", key, usedNames)
-            iconDrawable(name, file)?.also { fileNames[file] = it }
+            // (Full: icons to pick by hand alone are what a pack of many libraries can do without.)
+            if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file)?.also { fileNames[file] = it }
         }
         val picks = ArrayList<Pair<String?, List<Pair<String, String>>>>()
         val listed = packLibs.filter { extras[it]?.categories?.isNotEmpty() == true }
@@ -1293,8 +1294,11 @@ internal object IconPackBuild {
     /** What the name of a drawable's whole picture (wholePicture) has after "ht_", before the drawable's own. */
     internal const val WHOLE = "w_"
 
-    /** Drawables past which no icon for an app not here is added (each takes up to three, and as many files). */
+    /** Drawables past which no icon for an app not here, nor one only to pick by hand, is added (each takes up to three). */
     private const val OUTSIDE_DRAWABLES = 60_000
+
+    /** Files past which none is either: a drawable for dark mode is a file more, and an APK holds 65,535 with the template's. */
+    private const val MAX_FILES = 60_000
 
     /** A layer list's android:paddingMode "stack" (LayerDrawable.PADDING_MODE_STACK). */
     private const val PADDING_STACK = 1

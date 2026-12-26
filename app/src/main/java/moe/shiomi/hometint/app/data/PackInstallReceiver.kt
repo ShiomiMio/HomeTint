@@ -27,6 +27,7 @@ class PackInstallReceiver : BroadcastReceiver() {
             return
         }
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        val version = intent.getLongExtra(IconPackExport.Installer.EXTRA_VERSION, Long.MAX_VALUE)
         // An update made by itself that the system refused is said on the start page; one that went through ends that.
         val byItself = IconPackExport.Task.byItself.remove(pkg)
         val blocked = moe.shiomi.hometint.app.Launchers.autoBlocked(message)
@@ -73,11 +74,11 @@ class PackInstallReceiver : BroadcastReceiver() {
             // Cancelled by the user: nothing to report. (Refused by the system, as Xiaomi's refuses an install no one
             // confirmed, or stopped by Samsung's Auto Blocker: said.)
             PackageInstaller.STATUS_FAILURE_ABORTED ->
-                if (blocked || message.contains("Permission denied")) states[pkg] = IconPackExport.State.Failed(message, false, blocked)
+                if (blocked || message.contains("Permission denied")) states[pkg] = IconPackExport.State.Failed(message, false, blocked, version)
                 else states.remove(pkg)
             else -> {
                 val conflict = status == PackageInstaller.STATUS_FAILURE_CONFLICT || message.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
-                states[pkg] = IconPackExport.State.Failed(message, conflict, !conflict && blocked)
+                states[pkg] = IconPackExport.State.Failed(message, conflict, !conflict && blocked, version)
             }
         }
     }

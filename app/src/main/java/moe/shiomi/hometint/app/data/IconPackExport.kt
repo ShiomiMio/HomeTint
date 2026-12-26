@@ -293,6 +293,12 @@ object IconPackExport {
     internal fun savedVersion(ctx: Context, pkg: String): Long =
         (records(ctx) + pending(ctx)).filter { it.pkg == pkg }.maxOfOrNull { it.savedVersion } ?: 0
 
+    /** Keeps [r] (PackAdoption) as the record of an installed pack that has none; throws when it can't be saved. */
+    @Synchronized
+    internal fun adopt(ctx: Context, r: Record) {
+        if (records(ctx).none { it.pkg == r.pkg }) save(ctx, records(ctx) + r, pending(ctx))
+    }
+
     /** False when that couldn't be saved. */
     @Synchronized
     fun forget(ctx: Context, pkg: String): Boolean =
@@ -444,7 +450,7 @@ object IconPackExport {
                     val known = runCatching { (records(app) + pending(app)).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
                         running = null
-                        states[r.pkg] = State.Failed(message, false)
+                        states[r.pkg] = State.Failed(message, false, version = r.versionCode)
                         drafts.remove(r.pkg)
                         if (!known) failed = Failure(r.pkg, message)
                     }
@@ -456,7 +462,7 @@ object IconPackExport {
                     drafts.remove(r.pkg)
                 }
                 try {
-                    Installer.install(app, apk, r.pkg)
+                    Installer.install(app, apk, r.pkg, r.versionCode)
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: install failed", e)
                     if (byItself.remove(r.pkg)) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
@@ -464,7 +470,7 @@ object IconPackExport {
                     dropPending(app, r.pkg)
                     val known = runCatching { records(app).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
-                        states[r.pkg] = State.Failed(message, false)
+                        states[r.pkg] = State.Failed(message, false, version = r.versionCode)
                         if (!known) failed = Failure(r.pkg, message)
                     }
                 }
@@ -535,8 +541,11 @@ object IconPackExport {
         /** The system asks the user first: [intent] is its confirmation, shown when the page is in front. */
         data class Confirm(val intent: Intent) : State
         data object Done : State
-        /** [conflict]: a package of that name signed with another key is installed (it must be removed first). */
-        data class Failed(val message: String, val conflict: Boolean, val autoBlocker: Boolean = false) : State
+        /**
+         * [conflict]: a package of that name signed with another key is installed (it must be removed first). [version]: the
+         * version that failed; once it is installed after all, the failure no longer counts.
+         */
+        data class Failed(val message: String, val conflict: Boolean, val autoBlocker: Boolean = false, val version: Long = Long.MAX_VALUE) : State
     }
 
     // ---- automatic updates ------------------------------------------------------------------------------------------
@@ -718,8 +727,11 @@ object IconPackExport {
         try {
             PackGuard.check(ctx, file, pkg)
         } catch (e: Throwable) {
-            dir.deleteRecursively()
-            throw e
+            // (One HomeTint signed here is what HomeTint made, with the template of the version that made it.)
+            if (e !is PackGuard.Refused || !e.template || installed(ctx, pkg)?.ours != true) {
+                dir.deleteRecursively()
+                throw e
+            }
         }
         return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
     }
@@ -731,11 +743,12 @@ object IconPackExport {
     }
 
     /**
-     * Applied libraries whose icons may not be shared or sold as they are: no licence given, or one that forbids commercial
-     * use or changes (CC NC / ND). Said before a pack is shared; the author decides.
+     * Libraries whose icons may not be shared or sold as they are: no licence given, or one that forbids commercial use or
+     * changes (CC NC / ND). Of those pack [r] holds icons of: the applied ones, and those icons were picked from app by
+     * app. Said before a pack is shared; the author decides.
      */
-    fun licenceWarnings(r: Record? = null): List<String> = Store.config.libraries
-        .filter { if (r?.library != null) it.id == r.library else it.enabled }
+    fun licenceWarnings(r: Record? = null): List<String> = (r?.let(::configFor) ?: Store.config)
+        .let { c -> if (r?.library != null) c.libraries.filter { it.id == r.library } else Store.creditedLibraries(c, null) }
         .filter { lib ->
             val l = lib.license.uppercase()
             l.isBlank() || Regex("(^|[^A-Z])(NC|ND)([^A-Z]|$)").containsMatchIn(l)
@@ -868,6 +881,7 @@ object IconPackExport {
 
     object Installer {
         const val EXTRA_PACKAGE = "moe.shiomi.hometint.extra.PACK"
+        const val EXTRA_VERSION = "moe.shiomi.hometint.extra.PACK_VERSION"
 
         /** The system asks for every install (see [install]). Xiaomi, Redmi and POCO phones all name Xiaomi. */
         private val confirmsEach = android.os.Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
@@ -879,7 +893,7 @@ object IconPackExport {
          * (HyperOS 4's PackageManagerServiceImpl.assertValidApkAndInstaller): there each one asks.
          */
         @WorkerThread
-        fun install(ctx: Context, apk: File, pkg: String) {
+        fun install(ctx: Context, apk: File, pkg: String, version: Long) {
             val installer = ctx.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(pkg)
@@ -895,7 +909,7 @@ object IconPackExport {
                         s.fsync(out)
                     }
                     // (Mutable: the installer adds the result; the target is our own receiver.)
-                    val intent = Intent(ctx, PackInstallReceiver::class.java).putExtra(EXTRA_PACKAGE, pkg)
+                    val intent = Intent(ctx, PackInstallReceiver::class.java).putExtra(EXTRA_PACKAGE, pkg).putExtra(EXTRA_VERSION, version)
                     val pi = PendingIntent.getBroadcast(ctx, id, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     s.commit(pi.intentSender)
                     lastCommit = android.os.SystemClock.uptimeMillis()

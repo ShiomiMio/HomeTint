@@ -174,7 +174,7 @@ object HwtExport {
 
     private fun writeTheme(ctx: Context, description: HwtTheme.Description, chosen: Map<String, List<LibIcon>>, extras: PackExtras?, style: Style,
                            out: OutputStream, progress: (Int, Int) -> Unit = { _, _ -> }, leftOut: (Int) -> Unit = {}, library: File? = null): Int {
-        val (from, to) = ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_accent3_200)
+        val (from, to) = Previews.gradient(ctx)
         // Each icon drawn and written in turn (a library may have thousands); the first ones kept for the previews.
         val shown = ArrayList<Bitmap>()
         var written = 0
@@ -695,8 +695,8 @@ object HwtExport {
         "preview/preview_unlock_0.jpg", "preview/preview_land_icons_0.jpg", "preview/preview_land_unlock_0.jpg")
 
     /** File name for library [lib]'s theme (plain ASCII; today's date when its name has none; ".hnt" on an Honor phone). */
-    fun fileName(lib: LibraryRef): String =
-        HwtTheme.fileName(lib.name, java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(java.util.Date()), HwtThemes.extension())
+    fun fileName(ctx: Context, lib: LibraryRef): String =
+        HwtTheme.fileName(lib.name, java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(java.util.Date()), HwtThemes.extension(ctx))
 
     /**
      * [icon] as a theme's icon (PNG): a colour icon as [colorIcon] has it or cut to the phone's icon shape ([cut]), a Monet

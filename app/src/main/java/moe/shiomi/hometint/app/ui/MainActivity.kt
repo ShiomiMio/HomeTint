@@ -68,6 +68,7 @@ import moe.shiomi.hometint.app.MoveSettings
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.app.data.Failures
+import moe.shiomi.hometint.app.data.HwtThemes
 import moe.shiomi.hometint.app.data.HyperOsIcons
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.Libraries
@@ -164,6 +165,9 @@ private sealed interface Guide {
     /** [samsung]: One UI Home, which shows icon packs through Theme Park. */
     class Launcher(val samsung: Boolean) : Guide
     data object Make : Guide
+    /** Huawei's and Honor's home apps, which show icons only from a theme: a library first, then a theme made of one. */
+    data object Library : Guide
+    data object Theme : Guide
     class Apply(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String) : Guide
     class Home(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val open: Intent) : Guide
     /** The home app shows a pack's update once the pack is chosen again (vivo's, ColorOS': UiPrefs.repick). */
@@ -171,9 +175,13 @@ private sealed interface Guide {
 
     companion object {
         fun of(ctx: android.content.Context): Guide? {
-            // (Huawei's and Honor's launchers take themes, which their own row makes, not icon packs.)
+            // (Huawei's and Honor's launchers take themes, not icon packs: made on the Make page.)
             val home = moe.shiomi.hometint.app.Launchers.home(ctx)
-            if (home in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS) return null
+            if (home in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS) return when {
+                Edition.MODULE || !HwtThemes.shown(ctx) || HwtThemes.made(ctx) -> null
+                Store.config.libraries.isEmpty() -> Library
+                else -> Theme
+            }
             val launcher = moe.shiomi.hometint.app.Launchers.forPacks(ctx).firstOrNull()
             // (In either edition, however the pack was first applied: the home app shows its update only once it is
             // chosen again.)
@@ -329,7 +337,7 @@ internal fun HomeScreen(nav: Nav) {
         }
     }
     var guideTick by remember { mutableIntStateOf(0) }
-    val guide by produceState<Guide?>(null, resumed, packTick, guideTick) {
+    val guide by produceState<Guide?>(null, resumed, packTick, guideTick, c.libraries.isEmpty(), HwtThemes.tick.intValue) {
         value = withContext(Dispatchers.IO) { runCatching { Guide.of(ctx) }.getOrNull() }
     }
 
@@ -464,6 +472,8 @@ internal fun HomeScreen(nav: Nav) {
                             nav.open(Dest.IconPacks)
                             PackEditActivity.open(ctx)
                         }
+                        Guide.Library -> nav.open(Dest.AddLibrary)
+                        Guide.Theme -> nav.open(Dest.Themes)
                         is Guide.Apply -> {
                             // (Done once the launcher's screen opens: choosing the pack there is the user's.)
                             if (runCatching { ctx.startActivity(g.launcher.open) }.isSuccess) {
@@ -627,6 +637,8 @@ private fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
         is Guide.Launcher -> Triple(stringResource(R.string.guide_launcher),
             stringResource(if (g.samsung) R.string.guide_launcher_summary_samsung else R.string.guide_launcher_summary), null)
         Guide.Make -> Triple(stringResource(R.string.guide_make), stringResource(R.string.guide_make_summary), stringResource(R.string.create))
+        Guide.Library -> Triple(stringResource(R.string.guide_library), stringResource(R.string.guide_library_summary), stringResource(R.string.add))
+        Guide.Theme -> Triple(stringResource(R.string.install_hwt), null, stringResource(R.string.open))
         is Guide.Apply -> Triple(stringResource(R.string.guide_apply, g.launcher.appLabel), stringResource(R.string.guide_apply_summary, g.pack),
             stringResource(R.string.open))
         is Guide.Repick -> Triple(stringResource(R.string.guide_repick, g.pack), stringResource(
@@ -647,9 +659,14 @@ private fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
                 PreviewImage("guide:$launcher", Spacing.Space700) {
                     runCatching { ctx.packageManager.getApplicationIcon(launcher).toBitmap(px, px) }.getOrNull()
                 }
-            } else ListIcon(if (g == Guide.Make) R.drawable.ic_grid_view else R.drawable.ic_info)
+            } else ListIcon(when (g) {
+                Guide.Make -> R.drawable.ic_grid_view
+                Guide.Library -> R.drawable.ic_library_add
+                Guide.Theme -> R.drawable.ic_file_open
+                else -> R.drawable.ic_info
+            })
         },
-        supportingContent = { Text(summary) },
+        supportingContent = summary?.let { { Text(it) } },
         trailingContent = action?.let { label -> { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(label) } } },
     ) { Text(title) }
 }
