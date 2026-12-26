@@ -27,6 +27,8 @@ object LauncherPackGlyph {
         val pkg: String, val stamp: Long, val res: Resources, val index: IconPacks.Index,
         /** Calendar targets ("<package>" or "<package>/<class>") -> the prefix of their day drawables. */
         val calendars: Map<String, String>,
+        /** Drawables that are no glyph here: One UI's clocks (hook/MonetPictures: their hands would stand still). */
+        val left: Set<String>,
     ) {
         /** Drawable names -> whether the drawable has a monochrome layer. */
         val mono = ConcurrentHashMap<String, Boolean>()
@@ -41,7 +43,9 @@ object LauncherPackGlyph {
     @WorkerThread
     private fun pack(ctx: Context): Pack? = runCatching {
         if (!Edition.MODULE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        val pkg = when (Launchers.home(ctx)) {
+        val home = Launchers.home(ctx)
+        val samsung = home == Keys.SAMSUNG_LAUNCHER
+        val pkg = when (home) {
             Keys.LAUNCHER -> if (iconStyle() == STYLE_ICON_PACK) android.provider.Settings.System.getString(ctx.contentResolver, PACK_SETTING) else null
             Keys.SAMSUNG_LAUNCHER -> Store.config.takeIf { it.monetPictures }?.launcherPack
             else -> null
@@ -57,7 +61,7 @@ object LauncherPackGlyph {
             val t = if (inner.substringAfter('/', "").isEmpty()) inner.substringBefore('/') else inner
             calendars.putIfAbsent(t, c.drawable)
         }
-        Pack(pkg, stamp, res, IconPacks.Index(contents.items), calendars).also { cached = it }
+        Pack(pkg, stamp, res, IconPacks.Index(contents.items), calendars, if (samsung) contents.clocks.mapTo(HashSet()) { it.drawable } else emptySet()).also { cached = it }
     }.getOrNull()
 
     /** ColorOS' icon style (one of its kinds; an icon pack is 5), or the pack style when it can't be read. */
@@ -71,7 +75,7 @@ object LauncherPackGlyph {
     /** The pack's drawable name for [entry] today: its day's icon, else its icon. */
     private fun nameFor(p: Pack, entry: AppEntry): String? =
         (p.calendars[entry.activityTarget] ?: p.calendars[entry.pkg])?.let { it + Resolver.day() }
-            ?: p.index.item(entry.pkg, entry.component.className)?.drawable
+            ?: p.index.item(entry.pkg, entry.component.className)?.drawable?.takeIf { it !in p.left }
 
     @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
     private fun monoOf(p: Pack, name: String): Drawable? = runCatching {

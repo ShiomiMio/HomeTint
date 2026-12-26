@@ -230,7 +230,9 @@ final class PackLayer {
         if (!ours && !p.covers(pkg)) return s;
         int look = ours ? p.look(ctx) : 0;
         if (look != 0) s += "c" + Integer.toHexString(look);
-        if (p.hasNight(ctx, pkg)) s += LiveConfig.night ? "N" : "L";
+        // (One UI keeps pictures for both modes; with Monet icons on, a change of mode would draw every icon again for nothing.)
+        boolean apart = MonetPictures.on() && Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher);
+        if (!apart && p.hasNight(ctx, pkg)) s += LiveConfig.night ? "N" : "L";
         // (The role icon moves with the default app: the old one's and the new one's icons are drawn again.)
         if (keyword != null) s += "k" + Integer.toHexString(keyword.hashCode());
         return calendar ? s + "d" + Resolver.day() : s;

@@ -196,10 +196,11 @@ final class PackLaunchers {
         x.hook(chosen).intercept(chain -> {
             Object r = chain.proceed();
             if (!Integer.valueOf(0).equals(r) || !(chain.getArg(0) instanceof String pkg) || !OWN_LIVE.contains(pkg)) return r;
-            String cls = String.valueOf(chain.getArg(1));
+            // (Asked for the app alone, too, as for its size when enlarged: its main activity's.)
+            String cls = chain.getArg(1) instanceof String c ? c : String.valueOf(MonetPictures.mainOf(pkg));
             Context ctx = context();
             // (One it has and that can be read: else vivo's own is better than a still one.)
-            if (ctx != null && MonetPictures.on() && MonetPictures.has(ctx, new ComponentName(pkg, cls))) return 1;
+            if (ctx != null && MonetPictures.on() && MonetPictures.has(new ComponentName(pkg, cls))) return 1;
             LiveConfig.ColorIcon color = LiveConfig.colorFor(pkg, cls);
             return ctx != null && color != null && color.bitmap(size(ctx)) != null ? 1 : r;
         });
@@ -391,6 +392,7 @@ final class PackLaunchers {
             PackSource p = PackLayer.active(ctx);
             if (apps == null) return;
             for (UserHandle user : apps.getProfiles()) noteClocks(p, apps.getActivityList(null, user));
+            if (!samsung()) MonetPictures.look(ctx, OWN_LIVE);
         } catch (Throwable t) {
             ModuleMain.log("pack clocks not looked up at start: " + t);
         }
@@ -440,11 +442,11 @@ final class PackLaunchers {
      * one has some 30 000 entries), the apps and their icons' states are read first.
      */
     static void refresh() {
-        MonetPictures.forget();
         worker.execute(() -> {
             try {
                 Context ctx = context();
                 if (ctx == null) return;
+                if (!samsung()) MonetPictures.look(ctx, OWN_LIVE);
                 // (One UI keeps its icons where they can't be reached before the first unlock: LiveConfig.watchDate asks again then.)
                 UserManager users = samsung() ? ctx.getSystemService(UserManager.class) : null;
                 LauncherApps apps = ctx.getSystemService(LauncherApps.class);

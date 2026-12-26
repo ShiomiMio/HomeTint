@@ -5,7 +5,7 @@ package moe.shiomi.hometint.hook;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
-import android.content.pm.PackageManager;
+import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
 import android.graphics.BlendMode;
 import android.graphics.Canvas;
@@ -13,8 +13,10 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Process;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import moe.shiomi.hometint.core.Keys;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
@@ -62,25 +64,42 @@ final class MonetPictures {
         return rule == null || rule.kind != Rules.Kind.NONE;
     }
 
-    /** What [has] found, until the config changes. */
-    private static final Map<ComponentName, Boolean> known = new ConcurrentHashMap<>();
+    /** Whether apps of vivo's with a live icon have a Monet icon to show in its place, by component; and their main activities. */
+    private static volatile Map<String, Boolean> found = Map.of();
+    private static volatile Map<String, String> mains = Map.of();
 
-    static void forget() {
-        known.clear();
+    /** Looks at packages [pkgs] for [has]: off the main thread, where vivo's launcher asks. */
+    static void look(Context ctx, Collection<String> pkgs) {
+        LauncherApps apps = ctx.getSystemService(LauncherApps.class);
+        if (apps == null) return;
+        Map<String, Boolean> has = new HashMap<>();
+        Map<String, String> main = new HashMap<>();
+        for (String pkg : pkgs) {
+            for (LauncherActivityInfo lai : apps.getActivityList(pkg, Process.myUserHandle())) {
+                ComponentName cn = lai.getComponentName();
+                main.putIfAbsent(pkg, cn.getClassName());
+                boolean glyph = false;
+                try {
+                    glyph = on() && wanted(cn) && glyph(ctx, lai).glyph != null;
+                } catch (RuntimeException e) {
+                    ModuleMain.log("live icon of " + pkg + " stays the launcher's: " + e);
+                }
+                has.put(cn.flattenToString(), glyph);
+            }
+        }
+        mains = main;
+        found = has;
     }
 
-    /** Whether [cn], an app of vivo's with a live icon, has a Monet icon to show in its place. (Asked for each time vivo's launcher shows it.) */
-    static boolean has(Context ctx, ComponentName cn) {
-        Boolean k = known.get(cn);
-        if (k != null) return k;
-        boolean found = false;
-        try {
-            found = wanted(cn) && Resolver.resolve(ctx, cn, ctx.getPackageManager().getActivityInfo(cn, 0), LiveConfig.rules(), LiveConfig.FILES).glyph != null;
-        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
-            ModuleMain.log("live icon of " + cn.getPackageName() + " stays the launcher's: " + e);
-        }
-        known.put(cn, found);
-        return found;
+    /** The main activity of [pkg], one of those looked at; null before that. */
+    static String mainOf(String pkg) {
+        return mains.get(pkg);
+    }
+
+    /** Whether [cn], an app of vivo's with a live icon, has a Monet icon to show in its place. (Not looked at yet: as most have.) */
+    static boolean has(ComponentName cn) {
+        Boolean k = found.get(cn.flattenToString());
+        return k != null ? k : wanted(cn);
     }
 
     private static Resolver.Result glyph(Context ctx, LauncherActivityInfo lai) {
