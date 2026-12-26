@@ -42,6 +42,18 @@ object Launchers {
         return home?.takeIf { it in hooked } ?: hooked.firstOrNull(installed) ?: Keys.LAUNCHER
     }
 
+    /**
+     * Whether the module has something to work in here: a launcher it hooks, or HyperOS, whose theme it writes. On other
+     * makers' systems (Motorola, Nothing, Huawei…) it doesn't: icon packs and themes still work there.
+     */
+    fun supported(ctx: Context): Boolean = HyperOsIcons.supported || installed(ctx, current(ctx))
+
+    /**
+     * Whether home app [home] shows the module's icons itself. Not another one (Nova, Lawnchair) on a phone whose own
+     * launcher the module works in: icon packs bring them there. (Null: the system asks which one, not known.)
+     */
+    internal fun hooksHome(home: String?): Boolean = home == null || home in Keys.LAUNCHERS || home in Keys.PACK_LAUNCHERS
+
     private fun installed(ctx: Context, pkg: String): Boolean = try {
         ctx.packageManager.getApplicationInfo(pkg, 0)
         true
@@ -176,8 +188,9 @@ object Launchers {
         return out
     }
 
-    /** The ColorOS launcher, with the features only it has. (Not HyperOS, whose launcher [current] doesn't know: it says ColorOS' there.) */
-    fun isOplus(ctx: Context? = app): Boolean = current(ctx) == Keys.LAUNCHER && !HyperOsIcons.supported
+    /** The ColorOS launcher, with the features only it has. (Not HyperOS or another maker's, whose launcher [current] doesn't know: it says ColorOS' there.) */
+    fun isOplus(ctx: Context? = app): Boolean =
+        ctx != null && current(ctx) == Keys.LAUNCHER && !HyperOsIcons.supported && installed(ctx, Keys.LAUNCHER)
 
     /**
      * The system's style picker (Pixel: Wallpaper & style), where themed icons are turned on; null when there is none.

@@ -74,6 +74,8 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.WorkJob
+import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.bestEffort
 
 /**
@@ -154,11 +156,12 @@ private enum class StatusAction(val label: Int) {
     REARM(R.string.rearm), SCOPE(R.string.status_scope_action), RESTART(R.string.restart_launcher), ICON_STYLE(R.string.open),
     THEMED_ON(R.string.turn_on), EXPORT_LOG(R.string.export_log),
     SYSTEM_SCOPE(R.string.status_scope_action), RESTART_PHONE(R.string.restart_phone),
-    MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
+    SYSTEM_ON(R.string.turn_on), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
 }
 /**
- * The no-root edition's next step to icons on the home screen, until it is taken: a launcher that applies icon packs,
- * then a pack, then choosing the pack in that launcher, then (when it isn't already) making that launcher the home app.
+ * The next step to icons on the home screen where they come from an icon pack (the no-root edition; the module's on a
+ * home app it doesn't work in), until it is taken: a launcher that applies icon packs, then a pack, then choosing the
+ * pack in that launcher, then (when it isn't already) making that launcher the home app.
  */
 private sealed interface Guide {
     /** [samsung]: One UI Home, which shows icon packs through Theme Park. */
@@ -183,7 +186,7 @@ private sealed interface Guide {
                     moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, pkg) != null) return Repick(launcher, record.name)
                 UiPrefs.setRepick(ctx, null)
             }
-            if (Edition.MODULE) return null
+            if (Edition.MODULE && (HyperOsIcons.supported || moe.shiomi.hometint.app.Launchers.hooksHome(home))) return null
             if (!UiPrefs.guideDone(ctx)) {
                 launcher ?: return Launcher(home == moe.shiomi.hometint.app.Launchers.SAMSUNG)
                 val pack = moe.shiomi.hometint.app.data.IconPackExport.records(ctx)
@@ -214,9 +217,10 @@ internal fun HomeScreen(nav: Nav) {
     // Until the service answers: the last active state (cached), else "checking"; never a red "inactive" first.
     val cached = remember { UiPrefs.lastActive(ctx)?.let { Status(Tone.GOOD, R.string.status_active, it, null) } }
     var hintTick by remember { mutableIntStateOf(0) }
-    var moving by remember { mutableStateOf(false) }
     var askRestart by rememberSaveable { mutableStateOf(false) }
-    val status by produceState(cached, tick, xTick, resumed, localeKey(), hintTick) {
+    // (HyperOS: the icons are written after the page shows, which takes seconds; how that went changes the card.)
+    val systemProblem = HyperOsIcons.problem
+    val status by produceState(cached, tick, xTick, resumed, localeKey(), hintTick, systemProblem) {
         value = withContext(Dispatchers.IO) { status(ctx) } ?: value
     }
     val snackbar = remember { SnackbarHostState() }
@@ -251,11 +255,8 @@ internal fun HomeScreen(nav: Nav) {
                 Store.rearmGuard { problem ->
                     if (problem != null) Failures.show(Failures.Failure(Failures.START, "rearm", { it.getString(R.string.rearm_failed) }, problem, R.string.retry) { act(a) })
                 }
-                scope.launch {
-                    // The launcher re-arms and installs the hooks live; ask again once it has.
-                    kotlinx.coroutines.delay(1500)
-                    Xposed.changed()
-                }
+                // The launcher re-arms and installs the hooks live; ask again once it has.
+                askAgain(1500)
             }
             StatusAction.SCOPE, StatusAction.SYSTEM_SCOPE -> {
                 // Requested: LSPosed asks the user (a notification); a failure says why and where to tick it.
@@ -274,30 +275,17 @@ internal fun HomeScreen(nav: Nav) {
                 }
                 if (a == StatusAction.SCOPE) Xposed.requestScope(done = done) else HyperOsIcons.requestScope(done)
             }
+            StatusAction.SYSTEM_ON -> {
+                Store.update { it.copy(systemIcons = true) }
+                if (!HyperOsIcons.scoped()) act(StatusAction.SYSTEM_SCOPE)
+            }
             StatusAction.RESTART_PHONE -> askRestart = true
             StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { openOrSay(ctx, Failures.START, it) }
             StatusAction.EXPORT_LOG -> exportLog.launch(LogExport.fileName())
-            StatusAction.THEMED_ON -> scope.launch {
-                val done = withContext(Dispatchers.IO) { LauncherBridge.themedOn(ctx) }
-                if (!done) {
-                    Failures.show(Failures.Failure(Failures.START, "themed", { it.getString(R.string.restart_failed) }, null, R.string.retry) { act(a) })
-                    return@launch
-                }
-                // The launcher restarts with them on; the card follows once it is back.
-                kotlinx.coroutines.delay(2500)
-                Xposed.changed()
-            }
-            // Settings move over to the no-root edition as a backup it restores (with Undo there).
-            StatusAction.MOVE -> if (!moving) scope.launch {
-                // (Writing the backup takes a few seconds with many libraries: the button turns into a loading indicator
-                // meanwhile, as an update's does, and isn't asked twice.)
-                moving = true
+            StatusAction.THEMED_ON -> themedOn(ctx.applicationContext)
+            StatusAction.MOVE -> {
                 snackbar.currentSnackbarData?.dismiss()
-                val intent = withContext(Dispatchers.IO) { runCatching { MoveSettings.intent(ctx) }.getOrNull() }
-                moving = false
-                if (intent == null || runCatching { ctx.startActivity(intent) }.isFailure) {
-                    Failures.show(Failures.Failure(Failures.START, "move", { it.getString(R.string.backup_failed) }, null, R.string.retry) { act(a) })
-                }
+                moveSettings(ctx.applicationContext)
             }
             StatusAction.GET -> openOrSay(ctx, Failures.START, Intent(Intent.ACTION_VIEW, (BuildConfig.REPO_URL + "/releases").toUri()))
             StatusAction.NOT_AGAIN -> {
@@ -309,6 +297,7 @@ internal fun HomeScreen(nav: Nav) {
         }
     }
 
+    OpenHeld(JOB_MOVE) { e -> moveFailed(ctx.applicationContext, e) }
     val oplus = remember { moe.shiomi.hometint.app.Launchers.isOplus(ctx) }
     val stageNames = c.chain.filter { it.enabled && (oplus || it.stage != moe.shiomi.hometint.core.Rules.Stage.SYSTEM) }.map { Labels.stage(ctx, it.stage) }
     val iconsHeader = stringResource(R.string.section_icons)
@@ -390,8 +379,9 @@ internal fun HomeScreen(nav: Nav) {
     // The no-root edition's icons are in its packs: the newest one, whether it is behind, and where it is applied.
     PackInstalls(Failures.START)
     val pack = if (Edition.MODULE) null else rememberCurrentPack(resumed)
-    // (The module alone, with nothing to use yet: the way to icons made by people. Shown until used or closed.)
-    val firstUse = Edition.MODULE && c.libraries.isEmpty() && status?.tone == Tone.GOOD && !UiPrefs.guideLibraryDone
+    // (The module alone, with nothing to use yet: the way to icons made by people. Shown until used or closed; on HyperOS
+    // beside the switch that puts them on the phone.)
+    val firstUse = Edition.MODULE && c.libraries.isEmpty() && (status?.tone == Tone.GOOD || status?.action == StatusAction.SYSTEM_ON) && !UiPrefs.guideLibraryDone
     LaunchedEffect(c.libraries.isEmpty()) { if (c.libraries.isNotEmpty() && !UiPrefs.guideLibraryDone) UiPrefs.setGuideLibraryDone(ctx) }
     val guideTitle = stringResource(R.string.guide_header)
     val packHeader = stringResource(R.string.icon_packs)
@@ -420,12 +410,17 @@ internal fun HomeScreen(nav: Nav) {
             }
         }
         trouble?.let { t -> group(null, 1, id = "trouble") { _, shapes -> TroubleItem(t, shapes) } }
+        Store.publishProblem?.let { p ->
+            group(null, 1, id = "publish") { _, shapes ->
+                FailureItem(stringResource(R.string.publish_failed), p, R.string.retry, shapes, onAction = { Store.retryPublish() }) { Store.dismissPublishProblem() }
+            }
+        }
         // Until the first answer: a checking row in the list colours (as NavTint), so the menu doesn't jump. (The no-root
         // edition has no module to report on.)
         if (Edition.MODULE && status?.tone != Tone.HIDDEN) {
             group(null, 1) { _, shapes ->
                 StatusItem(status ?: Status(Tone.CHECKING, R.string.status_checking, null, null), shapes,
-                    busy = if (moving) StatusAction.MOVE else if (launcherRestarting) StatusAction.RESTART else null) { act(it) }
+                    busy = if (UiTasks.running.containsKey(JOB_MOVE)) StatusAction.MOVE else if (launcherRestarting) StatusAction.RESTART else null) { act(it) }
             }
         }
         movedFrom?.let { packs ->
@@ -483,7 +478,7 @@ internal fun HomeScreen(nav: Nav) {
                 }
             }
         }
-        if (firstUse) group(guideTitle, 1, id = "first") { _, shapes ->
+        if (firstUse) group(guideTitle.takeIf { guide == null || guide is Guide.Repick }, 1, id = "first") { _, shapes ->
             FirstUseItem(shapes, onAdd = { nav.open(Dest.AddLibrary) }, onBrowse = if (CommunityFeature.enabled) ({ nav.open(Dest.Community) }) else null) {
                 UiPrefs.setGuideLibraryDone(ctx)
             }
@@ -517,6 +512,43 @@ internal fun HomeScreen(nav: Nav) {
         }
     }
 }
+
+// What the status card's buttons start, outside the page: another tab or a phone turned meanwhile doesn't end it, and a
+// failure's "Retry" still works on a page made anew.
+
+/** Asks the module how it is doing once more, [ms] from now. */
+private fun askAgain(ms: Long) {
+    UiTasks.scope.launch {
+        kotlinx.coroutines.delay(ms)
+        Xposed.changed()
+    }
+}
+
+/** Turns the launcher's own themed icons on. */
+private fun themedOn(app: Context) {
+    Failures.clear(Failures.START, "themed")
+    UiTasks.start("themed", { LauncherBridge.themedOn(app) }) { r ->
+        // The launcher restarts with them on; the card follows once it is back.
+        if (r.getOrDefault(false)) askAgain(2500)
+        else Failures.show(Failures.Failure(Failures.START, "themed", { it.getString(R.string.restart_failed) }, null, R.string.retry) { themedOn(app) })
+    }
+}
+
+private const val JOB_MOVE = "move"
+
+/**
+ * Settings move over to the no-root edition as a backup it restores (with Undo there). (Writing the backup takes a few
+ * seconds with many libraries: the button turns into a loading indicator meanwhile, as an update's does.)
+ */
+private fun moveSettings(app: Context) {
+    Failures.clear(Failures.START, JOB_MOVE)
+    UiTasks.start(JOB_MOVE, { WorkJob.during(app) { MoveSettings.intent(app) } }) { r ->
+        r.onSuccess { UiTasks.opens[JOB_MOVE] = it }.onFailure { moveFailed(app, it) }
+    }
+}
+
+private fun moveFailed(app: Context, e: Throwable) =
+    Failures.show(Failures.Failure(Failures.START, JOB_MOVE, { it.getString(R.string.backup_failed) }, e.said(), R.string.retry) { moveSettings(app) })
 
 /** Once, before any library is here: what one is for, and the ways to one. */
 @Composable
@@ -712,6 +744,11 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
  */
 private fun status(ctx: Context): Status? {
     if (!Edition.MODULE) return null
+    // (Before asking the framework: neither its scope nor a restart helps a launcher the module doesn't know.)
+    if (!Launchers.supported(ctx)) {
+        UiPrefs.setLastActive(ctx, null)
+        return Status(Tone.WARN, R.string.status_unsupported, null, null)
+    }
     // (Null while the service may still bind: the page keeps what it shows.)
     val s = Xposed.status() ?: return if (Xposed.waiting()) null else {
         UiPrefs.setLastActive(ctx, null)
@@ -719,7 +756,8 @@ private fun status(ctx: Context): Status? {
         if (!UiPrefs.moveHint(ctx)) Status(Tone.HIDDEN, 0, null, null)
         else Status(
             Tone.WARN, R.string.status_inactive,
-            ctx.getString(R.string.status_inactive_body) + "\n" + ctx.getString(R.string.status_inactive_noroot),
+            // (HyperOS: its launcher isn't in the scope, the module works in the system framework there.)
+            ctx.getString(if (hyperOnly(ctx)) R.string.system_icons_no_scope else R.string.status_inactive_body) + "\n" + ctx.getString(R.string.status_inactive_noroot),
             when {
                 Edition.otherInstalled(ctx) -> StatusAction.MOVE
                 BuildConfig.REPO_URL.isNotEmpty() -> StatusAction.GET
@@ -728,6 +766,8 @@ private fun status(ctx: Context): Status? {
             StatusAction.NOT_AGAIN,
         )
     }
+    // ("Don't show again" was about never having had it loaded: when it stops loading one day, that is said again.)
+    if (!UiPrefs.moveHint(ctx)) UiPrefs.setMoveHint(ctx, true)
     if (hyperOnly(ctx)) return hyperStatus(ctx, s)
     return liveStatus(ctx, s).also { UiPrefs.setLastActive(ctx, if (it.tone == Tone.GOOD) it.body else null) }
 }
@@ -741,10 +781,13 @@ private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
         HyperOsIcons.Problem.NO_SCOPE, null -> null
     }
     return when {
-        Store.config.systemIcons && !HyperOsIcons.scoped() ->
+        // (All the module does there: without it nothing changes on the phone.)
+        !Store.config.systemIcons ->
+            Status(Tone.WARN, R.string.system_icons, ctx.getString(R.string.system_icons_summary_hyperos), StatusAction.SYSTEM_ON)
+        !HyperOsIcons.scoped() ->
             Status(Tone.WARN, R.string.system_icons, ctx.getString(R.string.system_icons_no_scope), StatusAction.SYSTEM_SCOPE)
-        Store.config.systemIcons && !HyperOsIcons.guardRunning() -> Status(Tone.WARN, R.string.status_restart_phone, null, StatusAction.RESTART_PHONE)
-        Store.config.systemIcons && problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem), null)
+        !HyperOsIcons.guardRunning() -> Status(Tone.WARN, R.string.status_restart_phone, null, StatusAction.RESTART_PHONE)
+        problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem), null)
         else -> Status(Tone.GOOD, R.string.status_active,
             ctx.getString(R.string.value_detail, ctx.getString(R.string.status_framework, s.framework), "API ${s.api}"), null)
     }
@@ -756,6 +799,10 @@ private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
     val target = s.target
     return when {
         !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE)
+        // (Before what the module there says: after an update that is the previous version's word, which the new one may
+        // have mended, and LSPosed passes nothing on to it, so "Turn back on" wouldn't reach it either.)
+        target?.state == HookedTarget.State.STALE || (live != null && live.version < BuildConfig.VERSION_CODE) ->
+            Status(Tone.WARN, R.string.status_restart, ctx.getString(R.string.status_stale_body), StatusAction.RESTART)
         live?.guardDisabled == true -> Status(Tone.BAD, R.string.status_guard, ctx.getString(R.string.status_guard_body), StatusAction.REARM)
         // The launcher lacks something the hooks need (Hooks.require: "launcher has no …"): this launcher version.
         live?.error != null && live.error.startsWith("launcher has no ") -> Status(Tone.BAD, R.string.status_incompatible,
@@ -764,8 +811,6 @@ private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
         live?.error != null -> Status(Tone.BAD, R.string.status_broken, ctx.getString(R.string.status_broken_body, live.error), StatusAction.EXPORT_LOG)
         target?.state == HookedTarget.State.FAILED ->
             Status(Tone.BAD, R.string.status_failed, ctx.getString(R.string.status_failed_body), StatusAction.RESTART)
-        target?.state == HookedTarget.State.STALE || (live != null && live.version < BuildConfig.VERSION_CODE) ->
-            Status(Tone.WARN, R.string.status_restart, ctx.getString(R.string.status_stale_body), StatusAction.RESTART)
         // (A launcher whose settings provider the app may not call, such as Launcher3's: LSPosed's word that the
         // current build is loaded there is enough.)
         live == null && target?.state != HookedTarget.State.UP_TO_DATE ->

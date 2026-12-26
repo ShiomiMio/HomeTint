@@ -538,7 +538,8 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
             add("auto")
             add("import")
             if (otherInstalled) add("move")
-            if (c != Config()) add("reset")
+            // (Also while the settings can't be read, when what shows is the defaults: the start page says to reset them.)
+            if (c != Config() || Store.configUnreadable) add("reset")
         }
         group(null, backupRows.size, key = { backupRows[it] }, id = "backup") { i, shapes ->
             when (backupRows[i]) {
@@ -624,8 +625,11 @@ private fun TroubleScreen(nav: Nav) {
         group(null, rows.size, key = { rows[it] }) { i, shapes ->
             when (rows[i]) {
                 "refresh" -> NavItem(R.drawable.ic_refresh, stringResource(R.string.refresh_icons), null, shapes) {
-                    Store.refreshLauncher()
-                    UiTasks.say(held, UiTasks.Message({ it.getString(R.string.refreshed) }, long = false))
+                    Failures.clear(TROUBLE_PAGE, "refresh")
+                    Store.refreshLauncher { problem ->
+                        if (problem == null) UiTasks.say(held, UiTasks.Message({ it.getString(R.string.refreshed) }, long = false))
+                        else Failures.show(Failures.Failure(TROUBLE_PAGE, "refresh", { it.getString(R.string.publish_failed) }, problem))
+                    }
                 }
                 "debug" -> SettingItem(R.drawable.ic_bug_report, stringResource(R.string.debug_log), stringResource(R.string.debug_log_summary), c.debug, shapes) { on ->
                     Store.update { it.copy(debug = on) }

@@ -12,6 +12,7 @@
     <string name="rearm">再度有効にする</string>
     <string name="status_incompatible">このバージョンのランチャーには対応していません</string>
     <string name="status_incompatible_body">ランチャー %1$s：%2$s</string>
+    <string name="status_unsupported">このランチャーには対応していません</string>
     <string name="status_broken">HomeTint をランチャーで起動できませんでした</string>
     <string name="status_broken_body">ランチャーではなく HomeTint の問題です。ログを開発者に送ってください。（%1$s）</string>
     <string name="status_no_scope">適用範囲に「システムランチャー」が含まれていません</string>
@@ -851,6 +852,7 @@
     <string name="guide_library_summary">自動生成の代わりに、デザインされた Monet アイコンとカラーアイコンをアプリに使います</string>
     <string name="browse_community">コミュニティを見る</string>
     <string name="rearm_failed">再度有効にできませんでした</string>
+    <string name="publish_failed">アイコンをランチャーに送信できませんでした</string>
     <string name="undo_failed">元に戻せませんでした</string>
     <string name="page_open_failed">このページを開けませんでした</string>
     <string name="background_failed">アイコンパックを自動更新できませんでした</string>

@@ -12,6 +12,7 @@
     <string name="rearm">Reativar</string>
     <string name="status_incompatible">Esta versão do launcher não é compatível</string>
     <string name="status_incompatible_body">Launcher %1$s: %2$s</string>
+    <string name="status_unsupported">Este launcher não é compatível</string>
     <string name="status_broken">O HomeTint não conseguiu iniciar no launcher</string>
     <string name="status_broken_body">É um problema do HomeTint, não do seu launcher. Envie os registros ao desenvolvedor. (%1$s)</string>
     <string name="status_no_scope">“Iniciador do sistema” não está no escopo</string>
@@ -851,6 +852,7 @@
     <string name="guide_library_summary">Usa nos apps ícones Monet e coloridos desenhados em vez de gerados</string>
     <string name="browse_community">Explorar a comunidade</string>
     <string name="rearm_failed">Não foi possível reativar o HomeTint</string>
+    <string name="publish_failed">Não foi possível enviar os ícones para o launcher</string>
     <string name="undo_failed">Não foi possível desfazer</string>
     <string name="page_open_failed">Não foi possível abrir esta página</string>
     <string name="background_failed">Falha na atualização automática dos pacotes de ícones</string>

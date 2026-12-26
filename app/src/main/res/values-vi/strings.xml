@@ -12,6 +12,7 @@
     <string name="rearm">Bật lại</string>
     <string name="status_incompatible">Không hỗ trợ phiên bản trình khởi chạy này</string>
     <string name="status_incompatible_body">Trình khởi chạy %1$s: %2$s</string>
+    <string name="status_unsupported">Không hỗ trợ trình khởi chạy này</string>
     <string name="status_broken">HomeTint không khởi động được trong trình khởi chạy</string>
     <string name="status_broken_body">Đây là lỗi của HomeTint, không phải của trình khởi chạy. Hãy gửi nhật ký cho nhà phát triển. (%1$s)</string>
     <string name="status_no_scope">“Trình khởi tạo hệ thống” chưa có trong phạm vi</string>
@@ -851,6 +852,7 @@
     <string name="guide_library_summary">Dùng biểu tượng Monet và biểu tượng màu được thiết kế sẵn thay cho biểu tượng tự tạo</string>
     <string name="browse_community">Duyệt cộng đồng</string>
     <string name="rearm_failed">Không thể bật lại HomeTint</string>
+    <string name="publish_failed">Không gửi được biểu tượng tới trình khởi chạy</string>
     <string name="undo_failed">Không thể hoàn tác</string>
     <string name="page_open_failed">Không thể mở trang này</string>
     <string name="background_failed">Không thể tự động cập nhật gói biểu tượng</string>
