@@ -40,8 +40,10 @@ final class AppListIcons {
     static void install(Hooks.Plan plan, ClassLoader cl) {
         Class<?> store = Ref.find("com.android.launcher3.allapps.OplusAllAppsStore", cl);
         Class<?> apps = Ref.find("[Lcom.android.launcher3.model.data.AppInfo;", cl);
-        // (Launchers without it draw the list again each time.)
-        if (Ref.method(store, "notifyPackageIconChanged", HashMap.class) == null) return;
+        if (Ref.method(store, "notifyPackageIconChanged", HashMap.class) == null) {
+            ModuleMain.log("skip app list icons: not in this launcher version");
+            return;
+        }
         Hooks.optional(plan, Ref.declared(store, "setApps", apps, int.class, int.class, int.class), chain -> {
             tell(chain.getThisObject(), (Object[]) chain.getArg(0));
             return chain.proceed();
