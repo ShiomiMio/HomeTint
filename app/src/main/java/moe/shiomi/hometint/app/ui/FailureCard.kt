@@ -90,6 +90,7 @@ private fun FailureItem(f: Failures.Failure, shapes: ListItemShapes) {
 
 /** Opens [intent]; when nothing can, says so on [page] (with the system's reason). */
 internal fun openOrSay(ctx: Context, page: String, intent: Intent) {
+    Failures.clear(page, "open")
     runCatching { ctx.startActivity(intent) }.onFailure { e ->
         Failures.show(Failures.Failure(page, "open", { it.getString(R.string.page_open_failed) }, e.said()))
     }

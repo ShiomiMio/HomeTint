@@ -74,6 +74,7 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.bestEffort
 
@@ -155,11 +156,12 @@ private enum class StatusAction(val label: Int) {
     REARM(R.string.rearm), SCOPE(R.string.status_scope_action), RESTART(R.string.restart_launcher), ICON_STYLE(R.string.open),
     THEMED_ON(R.string.turn_on), EXPORT_LOG(R.string.export_log),
     SYSTEM_SCOPE(R.string.status_scope_action), RESTART_PHONE(R.string.restart_phone),
-    MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
+    SYSTEM_ON(R.string.turn_on), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
 }
 /**
- * The no-root edition's next step to icons on the home screen, until it is taken: a launcher that applies icon packs,
- * then a pack, then choosing the pack in that launcher, then (when it isn't already) making that launcher the home app.
+ * The next step to icons on the home screen where they come from an icon pack (the no-root edition; the module's on a
+ * home app it doesn't work in), until it is taken: a launcher that applies icon packs, then a pack, then choosing the
+ * pack in that launcher, then (when it isn't already) making that launcher the home app.
  */
 private sealed interface Guide {
     /** [samsung]: One UI Home, which shows icon packs through Theme Park. */
@@ -184,7 +186,7 @@ private sealed interface Guide {
                     moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, pkg) != null) return Repick(launcher, record.name)
                 UiPrefs.setRepick(ctx, null)
             }
-            if (Edition.MODULE) return null
+            if (Edition.MODULE && (HyperOsIcons.supported || moe.shiomi.hometint.app.Launchers.hooksHome(home))) return null
             if (!UiPrefs.guideDone(ctx)) {
                 launcher ?: return Launcher(home == moe.shiomi.hometint.app.Launchers.SAMSUNG)
                 val pack = moe.shiomi.hometint.app.data.IconPackExport.records(ctx)
@@ -216,7 +218,9 @@ internal fun HomeScreen(nav: Nav) {
     val cached = remember { UiPrefs.lastActive(ctx)?.let { Status(Tone.GOOD, R.string.status_active, it, null) } }
     var hintTick by remember { mutableIntStateOf(0) }
     var askRestart by rememberSaveable { mutableStateOf(false) }
-    val status by produceState(cached, tick, xTick, resumed, localeKey(), hintTick) {
+    // (HyperOS: the icons are written after the page shows, which takes seconds; how that went changes the card.)
+    val systemProblem = HyperOsIcons.problem
+    val status by produceState(cached, tick, xTick, resumed, localeKey(), hintTick, systemProblem) {
         value = withContext(Dispatchers.IO) { status(ctx) } ?: value
     }
     val snackbar = remember { SnackbarHostState() }
@@ -270,6 +274,10 @@ internal fun HomeScreen(nav: Nav) {
                     }, failure, R.string.retry) { act(a) })
                 }
                 if (a == StatusAction.SCOPE) Xposed.requestScope(done = done) else HyperOsIcons.requestScope(done)
+            }
+            StatusAction.SYSTEM_ON -> {
+                Store.update { it.copy(systemIcons = true) }
+                if (!HyperOsIcons.scoped()) act(StatusAction.SYSTEM_SCOPE)
             }
             StatusAction.RESTART_PHONE -> askRestart = true
             StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { openOrSay(ctx, Failures.START, it) }
@@ -371,8 +379,9 @@ internal fun HomeScreen(nav: Nav) {
     // The no-root edition's icons are in its packs: the newest one, whether it is behind, and where it is applied.
     PackInstalls(Failures.START)
     val pack = if (Edition.MODULE) null else rememberCurrentPack(resumed)
-    // (The module alone, with nothing to use yet: the way to icons made by people. Shown until used or closed.)
-    val firstUse = Edition.MODULE && c.libraries.isEmpty() && status?.tone == Tone.GOOD && !UiPrefs.guideLibraryDone
+    // (The module alone, with nothing to use yet: the way to icons made by people. Shown until used or closed; on HyperOS
+    // beside the switch that puts them on the phone.)
+    val firstUse = Edition.MODULE && c.libraries.isEmpty() && (status?.tone == Tone.GOOD || status?.action == StatusAction.SYSTEM_ON) && !UiPrefs.guideLibraryDone
     LaunchedEffect(c.libraries.isEmpty()) { if (c.libraries.isNotEmpty() && !UiPrefs.guideLibraryDone) UiPrefs.setGuideLibraryDone(ctx) }
     val guideTitle = stringResource(R.string.guide_header)
     val packHeader = stringResource(R.string.icon_packs)
@@ -401,6 +410,11 @@ internal fun HomeScreen(nav: Nav) {
             }
         }
         trouble?.let { t -> group(null, 1, id = "trouble") { _, shapes -> TroubleItem(t, shapes) } }
+        Store.publishProblem?.let { p ->
+            group(null, 1, id = "publish") { _, shapes ->
+                FailureItem(stringResource(R.string.publish_failed), p, R.string.retry, shapes, onAction = { Store.retryPublish() }) { Store.dismissPublishProblem() }
+            }
+        }
         // Until the first answer: a checking row in the list colours (as NavTint), so the menu doesn't jump. (The no-root
         // edition has no module to report on.)
         if (Edition.MODULE && status?.tone != Tone.HIDDEN) {
@@ -464,7 +478,7 @@ internal fun HomeScreen(nav: Nav) {
                 }
             }
         }
-        if (firstUse) group(guideTitle, 1, id = "first") { _, shapes ->
+        if (firstUse) group(guideTitle.takeIf { guide == null || guide is Guide.Repick }, 1, id = "first") { _, shapes ->
             FirstUseItem(shapes, onAdd = { nav.open(Dest.AddLibrary) }, onBrowse = if (CommunityFeature.enabled) ({ nav.open(Dest.Community) }) else null) {
                 UiPrefs.setGuideLibraryDone(ctx)
             }
@@ -512,6 +526,7 @@ private fun askAgain(ms: Long) {
 
 /** Turns the launcher's own themed icons on. */
 private fun themedOn(app: Context) {
+    Failures.clear(Failures.START, "themed")
     UiTasks.start("themed", { LauncherBridge.themedOn(app) }) { r ->
         // The launcher restarts with them on; the card follows once it is back.
         if (r.getOrDefault(false)) askAgain(2500)
@@ -526,7 +541,8 @@ private const val JOB_MOVE = "move"
  * seconds with many libraries: the button turns into a loading indicator meanwhile, as an update's does.)
  */
 private fun moveSettings(app: Context) {
-    UiTasks.start(JOB_MOVE, { MoveSettings.intent(app) }) { r ->
+    Failures.clear(Failures.START, JOB_MOVE)
+    UiTasks.start(JOB_MOVE, { WorkJob.during(app) { MoveSettings.intent(app) } }) { r ->
         r.onSuccess { UiTasks.opens[JOB_MOVE] = it }.onFailure { moveFailed(app, it) }
     }
 }
@@ -728,6 +744,11 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
  */
 private fun status(ctx: Context): Status? {
     if (!Edition.MODULE) return null
+    // (Before asking the framework: neither its scope nor a restart helps a launcher the module doesn't know.)
+    if (!Launchers.supported(ctx)) {
+        UiPrefs.setLastActive(ctx, null)
+        return Status(Tone.WARN, R.string.status_unsupported, null, null)
+    }
     // (Null while the service may still bind: the page keeps what it shows.)
     val s = Xposed.status() ?: return if (Xposed.waiting()) null else {
         UiPrefs.setLastActive(ctx, null)
@@ -735,7 +756,8 @@ private fun status(ctx: Context): Status? {
         if (!UiPrefs.moveHint(ctx)) Status(Tone.HIDDEN, 0, null, null)
         else Status(
             Tone.WARN, R.string.status_inactive,
-            ctx.getString(R.string.status_inactive_body) + "\n" + ctx.getString(R.string.status_inactive_noroot),
+            // (HyperOS: its launcher isn't in the scope, the module works in the system framework there.)
+            ctx.getString(if (hyperOnly(ctx)) R.string.system_icons_no_scope else R.string.status_inactive_body) + "\n" + ctx.getString(R.string.status_inactive_noroot),
             when {
                 Edition.otherInstalled(ctx) -> StatusAction.MOVE
                 BuildConfig.REPO_URL.isNotEmpty() -> StatusAction.GET
@@ -744,6 +766,8 @@ private fun status(ctx: Context): Status? {
             StatusAction.NOT_AGAIN,
         )
     }
+    // ("Don't show again" was about never having had it loaded: when it stops loading one day, that is said again.)
+    if (!UiPrefs.moveHint(ctx)) UiPrefs.setMoveHint(ctx, true)
     if (hyperOnly(ctx)) return hyperStatus(ctx, s)
     return liveStatus(ctx, s).also { UiPrefs.setLastActive(ctx, if (it.tone == Tone.GOOD) it.body else null) }
 }
@@ -757,10 +781,13 @@ private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
         HyperOsIcons.Problem.NO_SCOPE, null -> null
     }
     return when {
-        Store.config.systemIcons && !HyperOsIcons.scoped() ->
+        // (All the module does there: without it nothing changes on the phone.)
+        !Store.config.systemIcons ->
+            Status(Tone.WARN, R.string.system_icons, ctx.getString(R.string.system_icons_summary_hyperos), StatusAction.SYSTEM_ON)
+        !HyperOsIcons.scoped() ->
             Status(Tone.WARN, R.string.system_icons, ctx.getString(R.string.system_icons_no_scope), StatusAction.SYSTEM_SCOPE)
-        Store.config.systemIcons && !HyperOsIcons.guardRunning() -> Status(Tone.WARN, R.string.status_restart_phone, null, StatusAction.RESTART_PHONE)
-        Store.config.systemIcons && problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem), null)
+        !HyperOsIcons.guardRunning() -> Status(Tone.WARN, R.string.status_restart_phone, null, StatusAction.RESTART_PHONE)
+        problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem), null)
         else -> Status(Tone.GOOD, R.string.status_active,
             ctx.getString(R.string.value_detail, ctx.getString(R.string.status_framework, s.framework), "API ${s.api}"), null)
     }

@@ -12,6 +12,7 @@
     <string name="rearm">Wieder aktivieren</string>
     <string name="status_incompatible">Diese Launcher-Version wird nicht unterstützt</string>
     <string name="status_incompatible_body">Launcher %1$s: %2$s</string>
+    <string name="status_unsupported">Dieser Launcher wird nicht unterstützt</string>
     <string name="status_broken">HomeTint konnte im Launcher nicht starten</string>
     <string name="status_broken_body">Ein Fehler in HomeTint, nicht in deinem Launcher. Sende die Protokolle an den Entwickler. (%1$s)</string>
     <string name="status_no_scope">„System-Launcher“ ist nicht im Geltungsbereich</string>
@@ -851,6 +852,7 @@
     <string name="guide_library_summary">Gestaltete Monet- und Farbsymbole für Apps statt automatisch erzeugter</string>
     <string name="browse_community">Community ansehen</string>
     <string name="rearm_failed">HomeTint konnte nicht wieder aktiviert werden</string>
+    <string name="publish_failed">Symbole konnten nicht an den Launcher gesendet werden</string>
     <string name="undo_failed">Rückgängig machen nicht möglich</string>
     <string name="page_open_failed">Diese Seite konnte nicht geöffnet werden</string>
     <string name="background_failed">Automatische Aktualisierung der Symbolpakete fehlgeschlagen</string>

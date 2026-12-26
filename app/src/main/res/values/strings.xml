@@ -16,6 +16,7 @@
     <string name="rearm">Turn back on</string>
     <string name="status_incompatible">This launcher version isn’t supported</string>
     <string name="status_incompatible_body">Launcher %1$s: %2$s</string>
+    <string name="status_unsupported">This launcher isn’t supported</string>
     <string name="status_broken">HomeTint couldn’t start in the launcher</string>
     <string name="status_broken_body">A problem in HomeTint, not in your launcher. Send the logs to the developer. (%1$s)</string>
     <string name="status_no_scope">System Launcher is not in the scope</string>
@@ -855,6 +856,7 @@
     <string name="guide_library_summary">Gives apps designed Monet and color icons instead of generated ones</string>
     <string name="browse_community">Browse the community</string>
     <string name="rearm_failed">Couldn’t turn HomeTint back on</string>
+    <string name="publish_failed">Couldn’t send the icons to the launcher</string>
     <string name="undo_failed">Couldn’t undo</string>
     <string name="page_open_failed">Couldn’t open this page</string>
     <string name="background_failed">Automatic icon pack update failed</string>

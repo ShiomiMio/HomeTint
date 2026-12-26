@@ -12,6 +12,7 @@
     <string name="rearm">Включить снова</string>
     <string name="status_incompatible">Эта версия лаунчера не поддерживается</string>
     <string name="status_incompatible_body">Лаунчер %1$s: %2$s</string>
+    <string name="status_unsupported">Этот лаунчер не поддерживается</string>
     <string name="status_broken">HomeTint не удалось запустить в лаунчере</string>
     <string name="status_broken_body">Это ошибка HomeTint, а не лаунчера. Отправьте журналы разработчику. (%1$s)</string>
     <string name="status_no_scope">«System Launcher» не в области действия</string>
@@ -851,6 +852,7 @@
     <string name="guide_library_summary">Даёт приложениям нарисованные значки Monet и цветные значки вместо созданных автоматически</string>
     <string name="browse_community">Открыть сообщество</string>
     <string name="rearm_failed">Не удалось снова включить HomeTint</string>
+    <string name="publish_failed">Не удалось передать значки в лаунчер</string>
     <string name="undo_failed">Не удалось отменить</string>
     <string name="page_open_failed">Не удалось открыть эту страницу</string>
     <string name="background_failed">Не удалось автоматически обновить наборы значков</string>

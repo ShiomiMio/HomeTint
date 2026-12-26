@@ -19,6 +19,9 @@ import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.launch
 import moe.shiomi.hometint.app.data.UiTasks
 
+/** How long a short message ([UiTasks.Message.long]) without an action waits for its page. */
+private const val SHORT_MS = 60_000L
+
 /** The key of [page]'s held messages: per task, so the same page in another window doesn't show them. */
 @Composable
 fun heldKey(page: String): String = "${LocalTaskId.current}/$page"
@@ -35,6 +38,11 @@ fun HeldMessages(key: String, host: SnackbarHostState, onAction: ((UiTasks.Messa
     val handler by rememberUpdatedState(onAction)
     LaunchedEffect(m) {
         if (m == null) return@LaunchedEffect
+        // (A short word on something done, said while the page wasn't there: old news when it is opened much later.)
+        if (!m.long && m.action == null && SystemClock.elapsedRealtime() - m.at > SHORT_MS) {
+            if (UiTasks.messages[key] === m) UiTasks.messages.remove(key)
+            return@LaunchedEffect
+        }
         // (An Undo offered long ago is said without it: what it would bring back may be gone.)
         val stale = m.act != null && SystemClock.elapsedRealtime() - m.at > UiTasks.UNDO_MS
         val label = m.action?.takeUnless { stale }?.let(resources::getString)

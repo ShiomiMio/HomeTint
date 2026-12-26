@@ -52,7 +52,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -190,7 +190,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     val searchState = rememberContainedSearchBarState()
     SearchShortcutEffect(searchState)
     UndoShortcutEffect(snackbar)
-    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
     val (colors, expandedColors) = searchBarColors(searchState)
     val hint = stringResource(if (pick) R.string.pick_app else R.string.search_apps)
@@ -219,7 +219,8 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
             textFieldState = text,
             searchBarState = searchState,
             colors = colors.searchBarColors.inputFieldColors,
-            onSearch = { scope.launch { searchState.animateToCollapsed() } },
+            // (What was found stays: the page under the search shows everything again.)
+            onSearch = { keyboard?.hide() },
             placeholder = { Text(hint, modifier = Modifier.clearAndSetSemantics {}) },
             leadingIcon = { SearchLeading(searchState) },
             trailingIcon = searchTrailing(text),

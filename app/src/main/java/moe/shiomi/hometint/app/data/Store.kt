@@ -131,12 +131,26 @@ object Store {
 
     /** The user has seen [Problem.FROM_PREVIOUS]. */
     fun dismissProblem() {
-        if (problem == Problem.FROM_PREVIOUS) problem = null
+        if (problem != Problem.FROM_PREVIOUS) return
+        problem = null
+        // (config.json is written again: missing at the next start, the same would be said once more.)
+        io.execute { save(config) }
     }
 
     /** The last save of the configuration failed (storage full or such); the next one that goes through clears it. */
     var saveFailed by mutableStateOf(false)
         private set
+
+    /**
+     * Why the icons couldn't be handed to the launcher the last time (storage full, the framework refused), in the
+     * system's words; null when they were, or nothing was tried. Compose reads it.
+     */
+    var publishProblem by mutableStateOf<String?>(null)
+        private set
+
+    fun dismissPublishProblem() {
+        publishProblem = null
+    }
 
     private fun markSaveFailed(v: Boolean) {
         if (saveFailed != v) saveFailed = v
@@ -162,6 +176,7 @@ object Store {
         }
         gcHoldUntil = 0L
         saveFailed = false
+        publishProblem = null
         oldPngMinGone = false
         when (val r = Durable.read(configFile) { Config.fromJson(JSONObject(String(it, Charsets.UTF_8))) }) {
             is Durable.Read.Ok -> {
@@ -467,6 +482,8 @@ object Store {
             Durable.Read.Unreadable -> {
                 Log.e(TAG, "library $id can't be read")
                 unreadable += id
+                // (Read after the page was drawn, as on a cold start: it looks again, and says so.)
+                main.post { tick.intValue++ }
                 emptyList()
             }
         }
@@ -826,10 +843,24 @@ object Store {
         }
     }
 
-    /** Republishes with a new stamp, so the launcher rebuilds its icons even if nothing changed. */
-    fun refreshLauncher() = io.execute {
+    /**
+     * Republishes with a new stamp, so the launcher rebuilds its icons even if nothing changed; [done] (main thread) gets
+     * null, or why they couldn't be handed over ([publishProblem]).
+     */
+    fun refreshLauncher(done: (String?) -> Unit = {}) = io.execute {
         if (!Edition.MODULE) return@execute
-        if (Xposed.service == null) pendingRefresh = true else publish(force = true)
+        var problem: String? = null
+        if (Xposed.service == null) pendingRefresh = true else {
+            publish(force = true)
+            problem = publishProblem
+        }
+        main.post { done(problem) }
+    }
+
+    /** Hands the icons over once more after [publishProblem]. */
+    fun retryPublish() {
+        publishProblem = null
+        io.execute { publish(force = false) }
     }
 
     /** Turns HomeTint back on after it paused itself; [done] (main thread) gets null, or why the framework refused. */
@@ -889,7 +920,10 @@ object Store {
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val published = st.getString("digest", null) == digest && prefs.getLong(Keys.STAMP, 0) == st.getLong("stamp", -1)
-            if (published && !force) return true
+            if (published && !force) {
+                publishProblem = null
+                return true
+            }
 
             val remote = s.listRemoteFiles().toHashSet()
             upload(s, files - remote, iconsDir)
@@ -925,9 +959,11 @@ object Store {
                     if (Keys.isFileId(id) && id !in files || Config.isColorId(id) && id !in colorFiles) s.deleteRemoteFile(id)
                 }
             }
+            publishProblem = null
             true
         } catch (t: Throwable) {
             Log.w(TAG, "publish failed", t)
+            publishProblem = t.said()
             false
         }
     }
