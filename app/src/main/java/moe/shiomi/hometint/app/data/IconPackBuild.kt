@@ -188,8 +188,8 @@ internal object IconPackBuild {
         // What libraries keep beside their icons, the applied ones' and those icons were picked from by hand.
         val anyExtras = HashMap<String, PackExtras?>(extras)
         fun extrasOf(id: String): PackExtras? = if (id in anyExtras) anyExtras[id] else Store.packExtras(id).also { anyExtras[id] = it }
-        // Apps whose icon is a library's under another target (a stand-in, one picked by hand): their live icons are the
-        // ones of that target, in that library; and for the apps in the pack, the target their Monet icon has there.
+        // Apps whose icon is a stand-in or was picked by hand from a library: their live icons are the ones of the target
+        // it has there, in that library; and for the apps in the pack, that target of their Monet icon.
         val monoSources = if (lib != null) emptyMap() else liveSources(c, color = false)
         val colorSources = if (lib != null) emptyMap() else liveSources(c, color = true)
         val monoSource = HashMap<ComponentName, String>()
@@ -537,7 +537,8 @@ internal object IconPackBuild {
                 themedIcons += ThemedIcon(e.pkg, e.component.className, glyph(g), e.label)
                 // (The library's mask for the app, by this drawable for the pickers' list.)
                 (if (lib != null) ownMono[e.activityTarget] ?: ownMono[e.pkg]
-                else if (e.component in monoLibrary) (libraryMasks[e.activityTarget] ?: libraryMasks[e.pkg])?.second else null)
+                else if (e.component in monoLibrary) Apps.ruleFor(c, e).second?.takeIf { it.kind == moe.shiomi.hometint.core.Rules.Kind.FILE }?.arg
+                    ?: (libraryMasks[e.activityTarget] ?: libraryMasks[e.pkg])?.second else null)
                     ?.let { fileNames.putIfAbsent(it, "ht_$g") }
             }
             // A colour icon from a library converted from an icon pack with day icons for this calendar: those too.
@@ -1350,31 +1351,37 @@ internal object IconPackBuild {
     internal class LiveSource(val lib: String, val target: String)
 
     /**
-     * For each target whose [color] (else Monet) icon is a library's icon under another target: a stand-in of the same
+     * For each target whose [color] (else Monet) icon isn't simply the first library's icon for it: a stand-in of the same
      * kind (Store.standIns), or one picked by hand from a library (a mask rule from a library, a colour rule of a
-     * library's file); the library and that target, whose clock and calendars (PackExtras) are the app's.
+     * library's file; the app's own icon there too, whichever library comes first); the library and the target it has
+     * there, whose clock and calendars (PackExtras) are the app's.
      */
     internal fun liveSources(c: Config, color: Boolean): Map<String, LiveSource> {
         val out = HashMap<String, LiveSource>()
-        // (A file's first library icon of this kind, any library: one picked by hand may be from a library not applied.)
-        val byFile = HashMap<String, LiveSource>()
+        // (A file's library icons of this kind, any library's: one picked by hand may be from a library not applied.)
+        val byFile = HashMap<String, MutableList<LiveSource>>()
         val own = HashSet<String>()
         for (l in c.libraries) for (i in Store.libraryIcons(l.id)) {
             val t = i.target ?: continue
             if (i.color != color || i.source != null) continue
-            byFile.putIfAbsent(i.file, LiveSource(l.id, t))
+            byFile.getOrPut(i.file) { ArrayList(1) } += LiveSource(l.id, t)
             if (l.enabled) own += t
         }
+        // (Several can share a picture: those of the library it was picked from first, then its icon for this very app.)
+        fun picked(t: String, file: String?, from: (String) -> Boolean): LiveSource? =
+            file?.let(byFile::get)?.minByOrNull { (if (from(it.lib)) 0 else 2) + if (it.target == t) 0 else 1 }
         if (color) {
-            for ((t, rule) in c.colorRules) rule.file?.let(byFile::get)?.takeIf { it.target != t }?.let { out[t] = it }
+            // (A colour rule keeps its library's name only.)
+            val names = c.libraries.associate { it.id to it.name }
+            for ((t, rule) in c.colorRules) picked(t, rule.file) { names[it] == rule.label }?.let { out[t] = it }
         } else {
             for ((t, rule) in c.rules) {
                 if (rule.kind != moe.shiomi.hometint.core.Rules.Kind.FILE || rule.origin?.kind != Origin.KIND_LIBRARY) continue
-                rule.arg?.let(byFile::get)?.takeIf { it.target != t }?.let { out[t] = it }
+                picked(t, rule.arg) { it == rule.origin.library }?.let { out[t] = it }
             }
         }
         // (Not for an app whose own rule gives it another icon.)
-        fun ruled(t: String) = if (color) t in c.colorRules else c.rules[t]?.kind.let { it != null && it != moe.shiomi.hometint.core.Rules.Kind.AUTO }
+        fun ruled(t: String) = if (color) t in c.colorRules else Store.ownMonet(c, t)
         for (s in Store.standIns(c, null, color, own)) {
             val t = s.icon.target ?: continue
             if (s.target !in out && !ruled(s.target)) out[s.target] = LiveSource(s.lib.id, t)

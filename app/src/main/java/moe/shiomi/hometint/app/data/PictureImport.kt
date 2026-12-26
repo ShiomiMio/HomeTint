@@ -37,10 +37,17 @@ object PictureImport {
     /** The smallest picture taken, on either side. */
     const val MIN_SIDE = 16
 
-    /** [uri]'s picture, or why it can't be used: unreadable, too large, not one HomeTint can read. */
+    /**
+     * The most pixels taken: more than the largest phone photos have (200 MP). (Not a library picture's side,
+     * [Libraries.MAX_IMAGE_SIDE]: an ordinary photo is larger, and is read smaller than it is.)
+     */
+    private const val MAX_PIXELS = 250_000_000L
+
+    /** [uri]'s picture, or why it can't be used: unreadable, too large ([Libraries.TooLargeException]), not one HomeTint can read. */
     @WorkerThread
     fun read(ctx: Context, uri: Uri): Result<Bitmap> = runCatching {
-        val bytes = ctx.contentResolver.openInputStream(uri)?.use { Libraries.readLimited(it, Libraries.MAX_IMAGE_BYTES) } ?: error("no stream")
+        val bytes = (ctx.contentResolver.openInputStream(uri) ?: error("no stream")).use { Libraries.readLimited(it, Libraries.MAX_IMAGE_BYTES) }
+            ?: throw Libraries.TooLargeException("over " + Libraries.MAX_IMAGE_BYTES + " bytes")
         decode(bytes) ?: error("not a picture HomeTint can read (" + bytes.size + " bytes, starts with " +
             bytes.take(8).joinToString(" ") { "%02x".format(java.util.Locale.ROOT, it) } + ")")
     }
@@ -78,12 +85,14 @@ object PictureImport {
     private fun raster(bytes: ByteArray): Bitmap? = runCatching {
         val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { d, info, _ ->
             d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val max = maxOf(info.size.width, info.size.height)
+            val w = info.size.width
+            val h = info.size.height
             // (A small file can declare an enormous picture: refused before it is decoded.)
-            require(max <= Libraries.MAX_IMAGE_SIDE) { "image too large" }
+            if (w.toLong() * h > MAX_PIXELS) throw Libraries.TooLargeException("$w × $h px")
+            val max = maxOf(w, h)
             if (max > WORK_SIDE) d.setTargetSampleSize((max + WORK_SIDE - 1) / WORK_SIDE)
         }
         // (Wide-gamut and 16-bit pictures decode in their own configs: the icons are 8-bit ARGB.)
         if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false)
-    }.getOrNull()
+    }.getOrElse { if (it is Libraries.TooLargeException) throw it else null }
 }
