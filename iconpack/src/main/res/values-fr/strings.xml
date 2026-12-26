@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Elles suivent le fond d’écran et le thème sombre. Certains lanceurs n’affichent les nouvelles couleurs qu’après un redémarrage.</string>
     <string name="hometint_guide_made_title">Mises à jour</string>
     <string name="hometint_guide_made">Créé à partir des icônes définies dans HomeTint sur cet appareil. Si elles changent, mettez-le à jour dans HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home affiche les packs d’icônes via Theme Park de Good Lock.</string>
+    <string name="hometint_guide_monet_samsung">Elles restent celles du moment où le thème d’icônes a été créé dans Theme Park. Après un changement de fond d’écran, recréez-le.</string>
+    <string name="hometint_guide_made_samsung">Recréez le thème d’icônes dans Theme Park avec ce pack pour que l’écran d’accueil affiche la mise à jour.</string>
     <string name="hometint_icons">Icônes</string>
     <string name="hometint_use_in">Utiliser dans un lanceur</string>
     <string name="hometint_current_launcher">Lanceur actuel</string>

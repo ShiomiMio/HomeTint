@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Màu thay đổi theo hình nền và giao diện tối. Một số trình khởi chạy chỉ hiển thị màu mới sau khi khởi động lại.</string>
     <string name="hometint_guide_made_title">Cập nhật</string>
     <string name="hometint_guide_made">Được tạo từ các biểu tượng đã đặt trong HomeTint trên thiết bị này. Khi các biểu tượng thay đổi, hãy cập nhật gói trong HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home hiển thị gói biểu tượng qua Theme Park của Good Lock.</string>
+    <string name="hometint_guide_monet_samsung">Màu giữ nguyên như lúc tạo chủ đề biểu tượng trong Theme Park. Sau khi đổi hình nền, hãy tạo lại chủ đề.</string>
+    <string name="hometint_guide_made_samsung">Hãy tạo lại chủ đề biểu tượng trong Theme Park bằng gói này để màn hình chính hiển thị bản cập nhật.</string>
     <string name="hometint_icons">Biểu tượng</string>
     <string name="hometint_use_in">Dùng trong trình khởi chạy</string>
     <string name="hometint_current_launcher">Trình khởi chạy hiện tại</string>

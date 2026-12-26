@@ -164,7 +164,8 @@ private sealed interface Guide {
     /** [samsung]: One UI Home, which shows icon packs through Theme Park. */
     class Launcher(val samsung: Boolean) : Guide
     data object Make : Guide
-    class Apply(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String) : Guide
+    /** [pack]: its name; [pkg]: its package. */
+    class Apply(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String, val pkg: String) : Guide
     class Home(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val open: Intent) : Guide
     /** The home app shows a pack's update once the pack is chosen again (vivo's, ColorOS': UiPrefs.repick). */
     class Repick(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String) : Guide
@@ -184,14 +185,14 @@ private sealed interface Guide {
                 UiPrefs.setRepick(ctx, null)
             }
             if (Edition.MODULE) return null
-            if (!UiPrefs.guideDone(ctx)) {
-                launcher ?: return Launcher(home == moe.shiomi.hometint.app.Launchers.SAMSUNG)
-                val pack = moe.shiomi.hometint.app.data.IconPackExport.records(ctx)
-                    .firstOrNull { moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, it.pkg) != null } ?: return Make
-                return Apply(launcher, pack.name)
-            }
+            // (Again when the pack was uninstalled since, or no launcher here shows one any more: nothing HomeTint does
+            // reaches a home screen then.)
+            launcher ?: return Launcher(home == moe.shiomi.hometint.app.Launchers.SAMSUNG)
+            val pack = moe.shiomi.hometint.app.data.IconPackExport.records(ctx)
+                .firstOrNull { moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, it.pkg) != null } ?: return Make
+            if (!UiPrefs.guideDone(ctx)) return Apply(launcher, pack.name, pack.pkg)
             // (The pack shows only on the home screen of the launcher that applies it: the default one is listed first.)
-            if (launcher == null || UiPrefs.guideHomeDone(ctx) || launcher.pkg == home) return null
+            if (UiPrefs.guideHomeDone(ctx) || launcher.pkg == home) return null
             return moe.shiomi.hometint.app.Launchers.homeSettings(ctx)?.let { Home(launcher, it) }
         }
     }
@@ -457,7 +458,9 @@ internal fun HomeScreen(nav: Nav) {
             group(guideHeader, 1, id = "guide") { _, shapes ->
                 GuideItem(g, shapes) {
                     when (g) {
-                        is Guide.Launcher -> Unit
+                        // (One UI: Theme Park's page in the Galaxy Store. Other launchers come from wherever the user gets apps.)
+                        is Guide.Launcher -> if (g.samsung) openOrSay(ctx, Failures.START, Intent(Intent.ACTION_VIEW,
+                            "samsungapps://ProductDetail/${moe.shiomi.hometint.app.Launchers.THEME_PARK}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else Unit
                         // (On top of the packs page: back there it shows the pack being made, and starts the system's
                         // install confirmation, which an app's page may only start while in front.)
                         Guide.Make -> {
@@ -466,16 +469,16 @@ internal fun HomeScreen(nav: Nav) {
                         }
                         is Guide.Apply -> {
                             // (Done once the launcher's screen opens: choosing the pack there is the user's.)
-                            if (runCatching { ctx.startActivity(g.launcher.open) }.isSuccess) {
+                            if (openOrSay(ctx, Failures.START, g.launcher.open(g.pkg))) {
                                 UiPrefs.setGuideDone(ctx)
                                 guideTick++
                             }
                         }
-                        is Guide.Repick -> if (runCatching { ctx.startActivity(g.launcher.open) }.isSuccess) {
+                        is Guide.Repick -> if (openOrSay(ctx, Failures.START, g.launcher.open)) {
                             UiPrefs.setRepick(ctx, null)
                             guideTick++
                         }
-                        is Guide.Home -> if (runCatching { ctx.startActivity(g.open) }.isSuccess) {
+                        is Guide.Home -> if (openOrSay(ctx, Failures.START, g.open)) {
                             UiPrefs.setGuideHomeDone(ctx)
                             guideTick++
                         }
@@ -625,7 +628,7 @@ private fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
     val ctx = LocalContext.current
     val (title, summary, action) = when (g) {
         is Guide.Launcher -> Triple(stringResource(R.string.guide_launcher),
-            stringResource(if (g.samsung) R.string.guide_launcher_summary_samsung else R.string.guide_launcher_summary), null)
+            stringResource(if (g.samsung) R.string.guide_launcher_summary_samsung else R.string.guide_launcher_summary), if (g.samsung) stringResource(R.string.open) else null)
         Guide.Make -> Triple(stringResource(R.string.guide_make), stringResource(R.string.guide_make_summary), stringResource(R.string.create))
         is Guide.Apply -> Triple(stringResource(R.string.guide_apply, g.launcher.appLabel), stringResource(R.string.guide_apply_summary, g.pack),
             stringResource(R.string.open))

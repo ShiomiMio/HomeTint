@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Warnanya mengikuti wallpaper dan mode gelap. Beberapa peluncur menampilkan warna baru setelah dimulai ulang.</string>
     <string name="hometint_guide_made_title">Pembaruan</string>
     <string name="hometint_guide_made">Dibuat dari ikon yang disetel di HomeTint pada perangkat ini. Jika ikon berubah, perbarui paket di HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home menampilkan paket ikon melalui Theme Park dari Good Lock.</string>
+    <string name="hometint_guide_monet_samsung">Warnanya tetap seperti saat tema ikon dibuat di Theme Park. Setelah mengganti wallpaper, buat ulang temanya.</string>
+    <string name="hometint_guide_made_samsung">Buat ulang tema ikon di Theme Park dengan paket ini agar layar utama menampilkan pembaruannya.</string>
     <string name="hometint_icons">Ikon</string>
     <string name="hometint_use_in">Gunakan di peluncur</string>
     <string name="hometint_current_launcher">Peluncur saat ini</string>

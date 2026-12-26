@@ -33,6 +33,15 @@ class LaunchersTest {
     }
 
     @Test
+    fun launchersThatCanBeAskedToApplyAPack() {
+        assertEquals("bitpit.launcher.APPLY_ICONS" to mapOf("packageName" to "a.pack"), Launchers.applying("bitpit.launcher", "a.pack"))
+        // (Every build of Lawnchair answers the same action.)
+        assertEquals("app.lawnchair.APPLY_ICONS", Launchers.applying("app.lawnchair.nightly", "a.pack")?.first)
+        assertEquals("a.pack", Launchers.applying("com.teslacoilsw.launcher", "a.pack")?.second?.get("com.teslacoilsw.launcher.extra.ICON_THEME_PACKAGE"))
+        assertEquals(null, Launchers.applying(Keys.LAUNCHER, "a.pack"))
+    }
+
+    @Test
     fun autoBlockerIsToldFromACancelledInstall() {
         assertTrue(Launchers.autoBlocked("INSTALL_FAILED_ABORTED: User rejected installing unknown source package"))
         assertTrue(Launchers.autoBlocked("INSTALL_FAILED_ABORTED: Self update is blocked by unknown source package"))

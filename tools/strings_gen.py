@@ -33,6 +33,8 @@ TEMPLATE = {
     "pack_guide_apply_title": "hometint_guide_apply_title", "pack_guide_apply": "hometint_guide_apply",
     "pack_guide_monet_title": "hometint_guide_monet_title", "pack_guide_monet": "hometint_guide_monet",
     "pack_guide_made_title": "hometint_guide_made_title", "pack_guide_made": "hometint_guide_made",
+    "guide_launcher_summary_samsung": "hometint_guide_apply_samsung", "pack_guide_monet_samsung": "hometint_guide_monet_samsung",
+    "guide_repick_summary_samsung": "hometint_guide_made_samsung",
     "pack_style": "hometint_icons", "pack_use_in": "hometint_use_in", "pack_current_launcher": "hometint_current_launcher",
     "pack_search": "hometint_search", "pack_no_results": "hometint_no_results", "pack_not_in_pack": "hometint_not_in_pack",
     "pack_page_preview": "hometint_preview", "theme_light": "hometint_light", "theme_dark": "hometint_dark",
@@ -53,7 +55,7 @@ TEMPLATE_PLURALS = {"pack_summary": "hometint_summary", "pack_not_included": "ho
                     "pack_app_count": "hometint_apps", "pack_device_covered": "hometint_device_covered",
                     "pack_device_missing": "hometint_device_missing", "pack_device_all": "hometint_device_all"}
 TEMPLATE_ONLY = {"pack_manage", "pack_summary", "pack_about", "pack_made_with", "pack_made_at", "pack_guide_header",
-                 "pack_guide_apply_title", "pack_guide_apply", "pack_guide_monet_title", "pack_guide_monet",
+                 "pack_guide_apply_title", "pack_guide_apply", "pack_guide_monet_title", "pack_guide_monet", "pack_guide_monet_samsung",
                  "pack_guide_made_title", "pack_guide_made", "pack_use_in", "pack_current_launcher", "pack_search",
                  "pack_no_results", "pack_not_in_pack", "pack_not_included", "pack_pick_icon", "pack_hide_icon_lawnchair",
                  "pack_request", "pack_request_summary", "pack_request_none", "pack_request_title", "pack_request_send",

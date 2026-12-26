@@ -61,11 +61,15 @@ object Launchers {
         .firstOrNull { runCatching { ctx.packageManager.resolveActivity(it, 0) }.getOrNull() != null }
 
     /**
-     * A launcher here that applies icon packs, and the screen where it does: its settings (ColorOS: the theme editor,
+     * A launcher here that applies icon packs, and the screen where one is chosen: its settings (ColorOS: the theme editor,
      * vivo: Home settings › Icons › Icon style), or another app's ([appPkg], [appLabel]: One UI's through Good Lock's
-     * Theme Park).
+     * Theme Park). [apply]: where it asks whether to apply the pack it is told, when it has that.
      */
-    class PackLauncher(val pkg: String, val label: String, val open: Intent, val appPkg: String = pkg, val appLabel: String = label)
+    class PackLauncher(val pkg: String, val label: String, val open: Intent, private val apply: ((String) -> Intent)? = null,
+                       val appPkg: String = pkg, val appLabel: String = label) {
+        /** Where icon pack [pack] (its package) is applied. */
+        fun open(pack: String): Intent = apply?.invoke(pack) ?: open
+    }
 
     /** vivo's launcher: on OriginOS 7 since its December 2026 update it applies icon packs (PackShape.supported). */
     const val VIVO = "com.bbk.launcher2"
@@ -78,17 +82,44 @@ object Launchers {
 
     /** Xiaomi's launcher (HyperOS): it reads only Xiaomi themes' icons, no icon packs (HyperOS 4's firmware). */
     private const val MIUI_HOME = "com.miui.home"
+    /** Fossify Launcher: it has settings, with no icon packs in them. */
+    private const val FOSSIFY_HOME = "org.fossify.home"
+
+    /**
+     * How launcher [pkg] is asked to apply icon pack [pack]: the action it answers and its extras; null when it can't be.
+     * (Niagara: help.niagaralauncher.app/article/24; Lawnchair since 16 beta; Nova's and Square Home's as icon packs' own
+     * apps use them. As PackActivity.applying, iconpack.)
+     */
+    internal fun applying(pkg: String, pack: String): Pair<String, Map<String, String>>? = when {
+        pkg == "bitpit.launcher" -> "bitpit.launcher.APPLY_ICONS" to mapOf("packageName" to pack)
+        pkg.startsWith("app.lawnchair") -> "app.lawnchair.APPLY_ICONS" to mapOf("packageName" to pack)
+        pkg == "com.teslacoilsw.launcher" -> "com.teslacoilsw.launcher.APPLY_ICON_THEME" to
+            mapOf("com.teslacoilsw.launcher.extra.ICON_THEME_TYPE" to "GO", "com.teslacoilsw.launcher.extra.ICON_THEME_PACKAGE" to pack)
+        pkg == "com.ss.squarehome2" -> "com.ss.squarehome2.ACTION_APPLY_ICONPACK" to mapOf("com.ss.squarehome2.EXTRA_ICONPACK" to pack)
+        else -> null
+    }
+
+    /** The screen of [applying] in launcher [pkg], when the one here has it (an older one may not). */
+    private fun applyScreen(ctx: Context, pkg: String): ((String) -> Intent)? {
+        val action = applying(pkg, "")?.first ?: return null
+        val screen = runCatching { ctx.packageManager.resolveActivity(Intent(action).setPackage(pkg), 0) }.getOrNull()
+            ?.activityInfo?.takeIf { it.exported }?.name ?: return null
+        return { pack ->
+            Intent(action).setClassName(pkg, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .apply { applying(pkg, pack)?.second?.forEach { (k, v) -> putExtra(k, v) } }
+        }
+    }
 
     /**
      * Whether launcher [pkg] can show an icon pack, and where it is chosen: null when it can't (Pixel's and AOSP's;
-     * Huawei's and Honor's, which take themes instead; Xiaomi's; vivo's before it lists packs; One UI's without Theme Park), else
+     * Huawei's and Honor's, which take themes instead; Xiaomi's; Fossify's; vivo's before it lists packs; One UI's without Theme Park), else
      * the screen, and the app it belongs to when not the launcher.
      */
     private fun packScreen(ctx: Context, pkg: String): Triple<Intent, String, String?>? {
         val pm = ctx.packageManager
         fun resolves(i: Intent) = runCatching { pm.resolveActivity(i, 0) }.getOrNull()
         return when {
-            pkg in Keys.NO_ICON_PACKS || pkg in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS || pkg == MIUI_HOME -> null
+            pkg in Keys.NO_ICON_PACKS || pkg in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS || pkg == MIUI_HOME || pkg == FOSSIFY_HOME -> null
             pkg == Keys.LAUNCHER -> resolves(Intent(Keys.COLOROS_THEME_EDIT))?.let {
                 Triple(Intent(Keys.COLOROS_THEME_EDIT).setClassName(it.activityInfo.packageName, it.activityInfo.name), pkg, null)
             }
@@ -101,30 +132,48 @@ object Launchers {
             }.getOrNull()?.let { open ->
                 Triple(open, THEME_PARK, runCatching { pm.getApplicationInfo(THEME_PARK, 0).loadLabel(pm).toString() }.getOrNull())
             }
-            else -> resolves(Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(pkg))?.let {
-                Triple(Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClassName(pkg, it.activityInfo.name), pkg, null)
-            }
+            // (Settings only the launcher itself may open are found all the same (Niagara, Action Launcher): then the
+            // launcher, whose menu has them.)
+            // (All of them asked for: with several, as Microsoft Launcher has, "the" one is the system's own chooser.)
+            else -> runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(pkg), 0) }.getOrNull().orEmpty().let { all ->
+                all.firstOrNull { it.activityInfo.exported } ?: all.firstOrNull()
+            }?.let {
+                if (it.activityInfo.exported) Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClassName(pkg, it.activityInfo.name)
+                else pm.getLaunchIntentForPackage(pkg)
+            }?.let { Triple(it, pkg, null) }
         }
     }
 
     /** ColorOS' setting naming the icon pack chosen (Settings.System; any app may read it, it isn't one Android declares). */
     private const val COLOROS_PACK_SETTING = "icon_pack_name"
 
+    /** One UI's setting naming the package of the icon theme in use (Settings.System); empty with the stock icons. */
+    private const val SAMSUNG_THEME_SETTING = "current_sec_appicon_theme_package"
+
     /**
      * Whether the home app keeps showing pack [pack]'s icons as they were before it was updated, until the pack is chosen
      * again: vivo's (its framework reads a pack once) and ColorOS' (its launcher keeps the icons it drew), only when
-     * [pack] is the one chosen there or the setting naming it can't be read; One UI's through Theme Park.
+     * [pack] is the one chosen there or the setting naming it can't be read; One UI's through Theme Park, only while a
+     * theme made there is in use and once Theme Park was opened from here to apply a pack ([applied]).
      */
-    fun keepsOldPack(ctx: Context, pack: String): Boolean {
+    fun keepsOldPack(ctx: Context, pack: String, applied: Boolean): Boolean {
         val home = home(ctx) ?: return false
         // (One UI: Theme Park made a theme of the pack's pictures, which only a new theme replaces. Which pack it was
         // made of isn't known.)
-        if (home == SAMSUNG) return readsPacks(ctx, home)
+        if (home == SAMSUNG) return applied && themeParkThemeUsed(ctx) && readsPacks(ctx, home)
         if (home != VIVO && home != Keys.LAUNCHER) return false
         // (No setting: no pack is chosen. A setting that can't be read: it may be this one.)
         val chosen = runCatching { chosenPack(ctx, home) ?: return false }.getOrNull()
         return (chosen == null || chosen == pack) && readsPacks(ctx, home)
     }
+
+    /**
+     * Whether One UI's icons are in a theme made in Theme Park (package com.samsung.android.themedesigner_<time>); one
+     * from the store or the stock icons (no theme) hold nothing of a pack. True when the setting can't be read.
+     */
+    private fun themeParkThemeUsed(ctx: Context): Boolean = runCatching {
+        android.provider.Settings.System.getString(ctx.contentResolver, SAMSUNG_THEME_SETTING).orEmpty().startsWith(THEME_PARK)
+    }.getOrDefault(true)
 
     /**
      * Whether [pack] is the icon pack ColorOS' theme editor has chosen. ColorOS doesn't forget the choice when the pack
@@ -170,7 +219,7 @@ object Launchers {
             if (!seen.add(p) || p == "com.android.settings" || p == ctx.packageName) continue
             val (open, appPkg, appLabel) = packScreen(ctx, p) ?: continue
             val label = r.loadLabel(pm).toString()
-            val l = PackLauncher(p, label, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), appPkg, appLabel ?: label)
+            val l = PackLauncher(p, label, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), applyScreen(ctx, p), appPkg, appLabel ?: label)
             if (p == current) out.add(0, l) else out += l
         }
         return out

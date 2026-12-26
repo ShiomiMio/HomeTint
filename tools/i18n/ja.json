@@ -287,6 +287,7 @@
   "pack_guide_apply": "Lawnchair、Nova、Kvaesitso などアイコンパック対応ランチャーの設定で選びます。",
   "pack_guide_monet_title": "色",
   "pack_guide_monet": "壁紙の色とダークモードに合わせて変わります。ランチャーによっては再起動後に反映されます。",
+  "pack_guide_monet_samsung": "Theme Park でアイコンテーマを作成した時点の色のままです。壁紙を変えたら作り直してください。",
   "pack_guide_made_title": "更新",
   "pack_guide_made": "この端末の HomeTint のアイコン設定から作成されています。アイコンが変わったら HomeTint で更新できます。",
   "pack_use_in": "ランチャーで使う",

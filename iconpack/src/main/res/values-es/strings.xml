@@ -16,6 +16,9 @@
     <string name="hometint_guide_monet">Siguen el fondo de pantalla y el tema oscuro. Algunos launchers muestran los nuevos colores tras reiniciarse.</string>
     <string name="hometint_guide_made_title">Actualizaciones</string>
     <string name="hometint_guide_made">Creado a partir de los iconos configurados en HomeTint en este dispositivo. Si cambian, actualízalo en HomeTint.</string>
+    <string name="hometint_guide_apply_samsung">One UI Home muestra paquetes de iconos mediante Theme Park de Good Lock.</string>
+    <string name="hometint_guide_monet_samsung">Se quedan como estaban al crear el tema de iconos en Theme Park. Si cambias el fondo de pantalla, vuelve a crearlo.</string>
+    <string name="hometint_guide_made_samsung">Vuelve a crear el tema de iconos en Theme Park con este paquete para que la pantalla de inicio muestre la actualización.</string>
     <string name="hometint_icons">Iconos</string>
     <string name="hometint_use_in">Usar en un launcher</string>
     <string name="hometint_current_launcher">Launcher actual</string>
