@@ -357,6 +357,8 @@ final class Hooks {
 
         InstallProgress.install(plan, cl, themed, clockIcon, cItem, cWorkspaceItem, preview);
         RecentsIcons.install(plan, cProvider);
+        AppListIcons.install(plan, cl);
+        LargerIcons.install(plan, cl);
 
         // ColorOS' own live calendar and clock ("fancy" icons, drawn over the cached one): left out for an app whose
         // calendar or clock the icon pack in use has, or that a library gives a colour icon, calendar or clock, so that
@@ -431,7 +433,7 @@ final class Hooks {
                 || container == CONTAINER_HOTSEAT_PREDICTION;
     }
 
-    /** Whether [item] isn't enlarged: the launcher draws larger icons itself, in colours. */
+    /** Whether [item] isn't enlarged: the launcher makes larger icons itself, in colours (LargerIcons). */
     static boolean usualSize(Object item) {
         return Ref.getInt(item, "spanX", 1) <= 1 && Ref.getInt(item, "spanY", 1) <= 1;
     }
@@ -463,7 +465,7 @@ final class Hooks {
         return Ref.get(item, "mFancyMorphIconCache") instanceof java.util.Map<?, ?> m ? m : java.util.Map.of();
     }
 
-    private static boolean hasLiveIcon(Object item) {
+    static boolean hasLiveIcon(Object item) {
         return !liveIcons(item).isEmpty();
     }
 

@@ -23,16 +23,17 @@ final class RecentsIcons {
 
     static void install(Hooks.Plan plan, Class<?> provider) {
         boolean hooked = Hooks.optional(plan, Ref.declared(provider, "getIcon", ActivityInfo.class), chain -> {
-            Drawable d = icon((ActivityInfo) chain.getArg(0));
+            ActivityInfo info = (ActivityInfo) chain.getArg(0);
+            Drawable d = info == null ? null : icon(info.packageName, info.name);
             return d != null ? d : chain.proceed();
         }, "IconProvider.getIcon(ActivityInfo)");
         if (hooked) cProvider = provider;
     }
 
-    /** The colour icon a library gives activity [info], drawn as in the app drawer; null when none does or it can't be drawn. */
-    private static Drawable icon(ActivityInfo info) {
+    /** The colour icon a library gives activity [name] of [pkg], drawn as in the app drawer; null when none does or it can't be drawn. */
+    static Drawable icon(String pkg, String name) {
         try {
-            LiveConfig.ColorIcon c = LiveConfig.colorFor(info.packageName, info.name);
+            LiveConfig.ColorIcon c = LiveConfig.colorFor(pkg, name);
             Context ctx = c == null ? null : MonoLayer.context();
             int size = MonoLayer.iconSize();
             if (ctx == null || size <= 0) return null;
@@ -40,7 +41,7 @@ final class RecentsIcons {
             Bitmap out = color == null ? null : ColorLayer.render(ctx, color, size, c.shaped, MonoLayer.plate(size), null);
             return out == null ? null : new BitmapDrawable(ctx.getResources(), out);
         } catch (Throwable t) {
-            ModuleMain.log("colour icon in recents failed for " + info + ": " + t);
+            ModuleMain.log("colour icon failed for " + pkg + "/" + name + ": " + t);
             return null;
         }
     }

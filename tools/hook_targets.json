@@ -537,6 +537,34 @@
       "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mContext"}]
     },
     {
+      "id": "OplusAllAppsStore.setApps", "launchers": ["coloros"], "kind": "hook", "source": "AppListIcons.install",
+      "note": "the app list gets its apps; without it the list keeps old icons after a change until it is made again",
+      "candidates": [{"class": "com.android.launcher3.allapps.OplusAllAppsStore", "name": "setApps", "params": ["com.android.launcher3.model.data.AppInfo[]", "int", "int", "int"]}]
+    },
+    {
+      "id": "AllAppsStore.notifyPackageIconChanged", "launchers": ["coloros"], "kind": "call", "source": "AppListIcons.tell",
+      "candidates": [{"class": "com.android.launcher3.allapps.OplusAllAppsStore", "name": "notifyPackageIconChanged", "params": ["java.util.HashMap"]}]
+    },
+    {
+      "id": "AppInfo.componentName", "launchers": ["coloros"], "kind": "field", "source": "AppListIcons.tell",
+      "candidates": [{"class": "com.android.launcher3.model.data.AppInfo", "name": "componentName"}]
+    },
+    {
+      "id": "IconUtils.getMorphIconDrawable", "launchers": ["coloros"], "kind": "hook", "source": "LargerIcons.install",
+      "note": "the picture of an enlarged icon; found by name",
+      "candidates": [{"class": "com.android.common.util.IconUtils", "name": "getMorphIconDrawable", "params": ["android.content.Context", "kp4", "android.content.ComponentName"]}]
+    },
+    {
+      "id": "IconUtils.getClusterIconDrawable", "launchers": ["coloros"], "kind": "hook", "source": "LargerIcons.install",
+      "note": "the picture of an enlarged icon with the app's shortcuts; found by name",
+      "candidates": [{"class": "com.android.common.util.IconUtils", "name": "getClusterIconDrawable", "params": ["android.content.Context", "vn6"]}]
+    },
+    {
+      "id": "ApplicationPackageManager.getActivityIcon", "launchers": ["coloros"], "framework": true, "kind": "hook", "source": "LargerIcons.install",
+      "names": ["android.app.ApplicationPackageManager", "getActivityIcon"],
+      "what": "android.app.ApplicationPackageManager.getActivityIcon(ComponentName) (LargerIcons: the app icon on an enlarged icon)"
+    },
+    {
       "id": "IconProvider", "launchers": ["pixel"], "kind": "class", "required": true, "source": "Launcher3Hooks.install",
       "candidates": [{"class": "com.android.launcher3.icons.IconProvider"}]
     },
