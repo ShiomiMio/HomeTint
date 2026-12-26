@@ -602,7 +602,8 @@ final class Launcher3Hooks {
             stampedWith = LiveConfig.stamps();
         }
         String s = LiveConfig.forPackage(pkg);
-        if (pkg != null) stamps.put(pkg, s);
+        // (Past midnight Recents may ask before the home screen is told of the new day: newDay has to see yesterday's.)
+        if (pkg != null && (Resolver.day() == stampedOn || !stamps.containsKey(pkg))) stamps.put(pkg, s);
         return s;
     }
 
@@ -844,6 +845,7 @@ final class Launcher3Hooks {
         IconStamps config = LiveConfig.stamps();
         int day = Resolver.day();
         boolean only = config == stampedWith && day != stampedOn;
+        List<String> apps = only ? outdated(stamps, LiveConfig::forPackage) : List.of();
         stampedWith = config;
         stampedOn = day;
         if (!only || changes == null || stamps.isEmpty()) return false;
@@ -855,7 +857,6 @@ final class Launcher3Hooks {
             if (tell == null || cApp == null || users == null || launcherApps == null) return false;
             java.lang.reflect.Constructor<?> app = cApp.getDeclaredConstructor(String.class, UserHandle.class);
             app.setAccessible(true);
-            List<String> apps = outdated(stamps, LiveConfig::forPackage);
             // (More than calendars: dark mode with an icon pack made for it, say. Quicker all at once.)
             if (apps.size() > 16) return false;
             List<UserHandle> profiles = users.getUserProfiles();
@@ -871,8 +872,7 @@ final class Launcher3Hooks {
     }
 
     /**
-     * The apps with another state [now] than they were last given ([given]): not those the launcher has asked for again
-     * since, its own calendar.
+     * The apps with another state [now] than they were last given ([given]).
      */
     static List<String> outdated(Map<String, String> given, java.util.function.UnaryOperator<String> now) {
         List<String> apps = new java.util.ArrayList<>();
