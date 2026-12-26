@@ -325,6 +325,9 @@ object ForeignTheme {
             if (key.startsWith("#")) fallback[key.substring(1)] = b.src else icons[key] = b.src
         }
         for ((key, b) in night) if (key in icons) darks[key] = b.src
+        for ((app, named) in HYPEROS_ALIASES) {
+            if (app !in icons) icons[named]?.let { icons[app] = it; darks[named]?.let { d -> darks[app] = d } }
+        }
         // Icons a theme has in layers only, as Huawei's two (HyperOS makes an adaptive icon of them the same way,
         // IconCustomizerUtils.transformToAdaptiveIcon); for dark mode one picture of them, where the theme has a layer for it.
         for (key in layers[0].keys) {
@@ -334,15 +337,14 @@ object ForeignTheme {
             fun foreground(of: List<Best>) = of.drop(1).map { it.src }.let { l ->
                 if (l.size == 1 || pictures == null) l[0] else Source(inner, of[1].name) { stacked(it, l.drop(1), pictures) }
             }
-            icons["$key/$BACKGROUND"] = all[0].src
             icons["$key/$FOREGROUND"] = foreground(all)
+            icons["$key/$BACKGROUND"] = all[0].src
             val dark = all.mapIndexed { i, b -> nightLayers[i][key] ?: b }
             if (pictures != null && dark != all) darks[key] = Source(inner, dark[0].name) { pictures.flat(foreground(dark).read(), it) }
         }
-        fun has(app: String) = app in icons || "$app/$FOREGROUND" in icons
         for ((app, named) in HYPEROS_ALIASES) {
-            if (has(app) || !has(named)) continue
-            for (part in listOf("", "/$BACKGROUND", "/$FOREGROUND")) icons[named + part]?.let { icons[app + part] = it }
+            if (app in icons || "$app/$FOREGROUND" in icons || "$named/$FOREGROUND" !in icons) continue
+            for (part in listOf("/$FOREGROUND", "/$BACKGROUND")) icons[app + part] = icons.getValue(named + part)
             darks[named]?.let { darks[app] = it }
         }
         // The icon shape (an SVG path) when the theme has no mask picture: what the launcher cuts other apps' icons to.
@@ -407,7 +409,13 @@ object ForeignTheme {
             fun size(path: String) = file(path)?.takeIf(::placeable)?.let { ImageHeader.size(it) }
             val live = if (pictures == null) null
             else ordered.firstNotNullOfOrNull { HyperOsParts.live("", it, app, ::file, ::size) }
-            if (app !in icons && "$app/$FOREGROUND" !in icons && !(live?.isCalendar ?: (app in CALENDARS))) {
+            val calendar = live?.isCalendar ?: (app in CALENDARS)
+            if (app !in icons && (calendar || still("") != null)) {
+                // (HyperOS's launcher draws the live icon before one in layers, which of a calendar shows one day.)
+                for (part in listOf("/$FOREGROUND", "/$BACKGROUND")) icons.remove(app + part)
+                darks.remove(app)
+            }
+            if (app !in icons && !calendar) {
                 // (Of a layered one, what shows.)
                 fun source(path: String) =
                     if (pictures == null || HyperOsParts.Form.LAYERED.folder !in path) Source(dyn, path) else Source(dyn, path) { middle(it, pictures) }
@@ -447,6 +455,8 @@ object ForeignTheme {
      */
     private fun hyperOsClock(app: String, live: HyperOsParts.Live, file: (String) -> ByteArray?, made: MutableMap<String, ByteArray>,
                              pictures: HwtTheme.Pictures): LibraryZip.Clock? {
+        // (Before any is drawn: a manifest may name a thousand.)
+        if (live.parts.size > LibraryZip.MAX_CLOCK_LAYERS) return null
         val w = live.width
         val h = live.height
         val layers = live.parts.map { p -> p to HwtTheme.Layer(file(p.src) ?: return null, p.left, p.top) }
@@ -470,7 +480,6 @@ object ForeignTheme {
             out[HwtTheme.OWN + "$app/clock_${i + 1}.png"] = pictures.drawn(w, h, listOf(layer)) ?: return null
             roles += role
         }
-        if (roles.size > LibraryZip.MAX_CLOCK_LAYERS) return null
         made.putAll(out)
         return LibraryZip.Clock(roles, emptyList(), live.hour, live.minute, live.second)
     }
@@ -615,19 +624,6 @@ object ForeignTheme {
     private val COLOROS_ALWAYS = listOf("com.android.stk" to "ic_launcher_stk.png", "com.finshell.wallet" to "ic_launcher_wallet.png")
     private val COLOROS_ICON = Regex("<icon\\s([^<>]*)>")
 
-    /** [text] without what is between [start] and [end], both gone with it (its comments). (No regex: with many unclosed ones it would take minutes.) */
-    internal fun without(text: String, start: String, end: String): String {
-        val out = StringBuilder(text.length)
-        var at = 0
-        while (true) {
-            val i = text.indexOf(start, at)
-            val e = if (i < 0) -1 else text.indexOf(end, i + start.length)
-            if (e < 0) return out.append(text, at, text.length).toString()
-            out.append(text, at, i)
-            at = e + end.length
-        }
-    }
-
     /** ColorOS's theme description (themeInfo.xml: OppoSmartPhoneThemeInfo). */
     internal fun colorOsDescription(bytes: ByteArray): HwtTheme.Description {
         val text = HwtTheme.decode(bytes)
@@ -654,9 +650,7 @@ object ForeignTheme {
                 val path = COLOROS_DENSITIES.map { base + "res/drawable-$it/" + file }.firstOrNull { it in tree } ?: return
                 icons.putIfAbsent(pkg, Source(tree, path))
             }
-            // (ColorOS's default list, which themes start from, has lines in comments too: ColorOS doesn't read them, and
-            // some name another picture for an app. They only fill what the others leave out.)
-            for (lines in listOf(without(xml, "<!--", "-->"), xml)) for (m in COLOROS_ICON.findAll(lines)) {
+            for (m in COLOROS_ICON.findAll(xml)) {
                 val attrs = m.groupValues[1]
                 fun attr(n: String) = Regex("\\b$n\\s*=\\s*[\"']([^\"']{1,200})[\"']").find(attrs)?.groupValues?.get(1)?.let(HwtTheme::unescape)
                 icon(attr("package")?.takeIf { Safe.PACKAGE.matches(it) } ?: continue, attr("name") ?: continue)
@@ -832,7 +826,8 @@ object ForeignTheme {
             for ((i, e) in zip.entries().asSequence().withIndex()) {
                 if (i >= LibraryZip.MAX_ENTRIES) throw HwtTheme.TooLargeException()
                 if (Safe.escapes(e.name)) throw Safe.UnsafeZipException()
-                if (e.isDirectory) continue
+                // (No theme has names so long; matching them against a pattern can use up the stack.)
+                if (e.isDirectory || e.name.length > MAX_NAME) continue
                 entries.putIfAbsent(e.name.replace('\\', '/'), e)
             }
             names = entries.keys.sorted()
@@ -862,6 +857,8 @@ object ForeignTheme {
         }
 
         companion object {
+            private const val MAX_NAME = 1024
+
             fun of(zip: ZipFile, reader: Reader) = Tree(zip, reader)
         }
     }
@@ -872,7 +869,12 @@ object ForeignTheme {
                       temp: File, darks: Map<String, Source> = emptyMap(), made: Map<String, ByteArray> = emptyMap(),
                       calendarText: LibraryZip.CalendarText? = null) {
         withModule(out, d, temp, calendarText) { z ->
-            for ((stem, src) in icons) src.read()?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem.png", it) }
+            val written = HashSet<String>()
+            for ((stem, src) in icons) {
+                // (A layered icon's background, after its foreground: alone it would be a blank icon.)
+                if (stem.endsWith("/$BACKGROUND") && stem.removeSuffix(BACKGROUND) + FOREGROUND !in written) continue
+                src.read()?.let { if (ImageHeader.usable(it.inputStream())) { put(z, "$stem.png", it); written += stem } }
+            }
             for ((name, src) in fallback) src.read()?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$name.png", it) }
             for ((stem, src) in darks) src.read()?.let { if (ImageHeader.usable(it.inputStream())) put(z, "$stem/${HwtTheme.DARK}.png", it) }
             for ((name, bytes) in made) put(z, name, bytes)

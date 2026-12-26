@@ -346,7 +346,7 @@ internal object HyperOsParts {
      * animation, a hand turning about another point or at another pace.
      */
     private fun manifest(manifest: ByteArray, folder: String, size: (String) -> Pair<Int, Int>?): Drawn? {
-        val text = ForeignTheme.without(ForeignTheme.without(String(manifest, Charsets.UTF_8), "<!--", "-->"), "<?", "?>")
+        val text = without(without(String(manifest, Charsets.UTF_8), "<!--", "-->"), "<?", "?>")
         if (TAG.findAll(text).any { it.groupValues[1] !in LIVE_TAGS }) return null
         val icon = ICON.find(text)?.let { attrs(it.groupValues[1]) } ?: return null
         val w = icon["width"]?.let { eval(it) }?.toInt() ?: return null
@@ -370,7 +370,7 @@ internal object HyperOsParts {
                 }
                 continue
             }
-            if (a.keys.any { it !in IMAGE_ATTRS }) return null
+            if (a.keys.any { it !in IMAGE_ATTRS } || parts.size >= MAX_PARTS) return null
             val alpha = a["alpha"]?.let { eval(it) ?: return null } ?: 255.0
             if (alpha == 0.0) {
                 a["name"]?.let { hidden += it }
@@ -431,6 +431,22 @@ internal object HyperOsParts {
         if (FOLME_COMMAND.findAll(text).any { attrs(it.groupValues[1])["target"] !in hidden }) return null
         return Drawn(w, h, parts, angles, weekday, date)
     }
+
+    /** [text] without what is between [start] and [end], both gone with it (its comments). (No regex: with many unclosed ones it would take minutes.) */
+    private fun without(text: String, start: String, end: String): String {
+        val out = StringBuilder(text.length)
+        var at = 0
+        while (true) {
+            val i = text.indexOf(start, at)
+            val e = if (i < 0) -1 else text.indexOf(end, i + start.length)
+            if (e < 0) return out.append(text, at, text.length).toString()
+            out.append(text, at, i)
+            at = e + end.length
+        }
+    }
+
+    /** Most pictures of a manifest that are drawn (all are held in memory together). */
+    private const val MAX_PARTS = 64
 
     private val IMAGE_ATTRS = setOf("src", "srcid", "x", "y", "align", "alignV", "pivotX", "pivotY", "rotation", "name", "cornerRadius", "alpha")
 

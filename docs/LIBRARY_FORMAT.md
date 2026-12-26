@@ -530,7 +530,8 @@ part of a library becomes:
   example), so icon packs made from it look as the theme does.
 - Reading a HyperOS theme, its `nightmode/` icons become the icons' dark pictures (section 2.12); its icon shape
   (`ConfigIconMask` in the icons module's `transform_config.xml`, an SVG path) becomes the fallback's mask when it has
-  no `icon_mask.png`. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
+  no `icon_mask.png`. An icon it has only in layers (`<name>/0.png`, `1.png` to `4.png`) becomes an icon with its
+  layers (section 2.7): the first the background, the others together the foreground. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
   first, then the dynamicicons module's) are read as HyperOS draws them, every layer in order (of a layered one, the middle
   two thirds, which are what shows): a clock (hands turning
   about the middle at any time they show, a second hand too) becomes a clock with its layers as they are and that time
@@ -538,7 +539,7 @@ part of a library becomes:
   (section 2.4), its other layers a calendar background (section 2.9), and the colours of its weekday and date text
   `calendarText` (section 2.10). In the intermediate Huawei theme, what Huawei's has no place for goes in
   `hometint/<package>/` and `hometint/hometint-icon-pack.json` of the icons module. A live icon with anything else
-  (other text, variables, sized pictures) is left out; a weather icon keeps its still picture.
+  (other text, variables, sized pictures; a hidden picture is only passed over) is left out; a weather icon keeps its still picture.
 - Reading an OriginOS theme, its live icons (`icons/dynamic_icon/<package>/`, with `manifest.xml`) become a clock
   (`enableClock`: `clock_dial`, `clock_hour`, `clock_minute` and with `enableSecond` `clock_dial_center`, placed by
   their offsets from the dial's middle and turned from 6 to 12), 31 day icons (`dateimage`: `1.png` to `31.png`) or a
