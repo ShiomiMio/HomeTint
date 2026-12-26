@@ -169,16 +169,16 @@ object Previews {
         val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return ownIcon(ctx, entry, size, system = false)
         val plate = plate(ctx, size)
         val shaped = spec.getOrNull(1) == "system"
-        // (Pixel / AOSP Launcher3, One UI and vivo with Config.fillShape: a picture on a plate of its own as a cut one, any other on the
-        // launcher's white plate, scaled by its outline; as Launcher3Hooks.decorate draws them.)
+        // (With Config.fillShape: a picture on a plate of its own as a cut one, any other on the launcher's
+        // white plate, scaled by its outline; as Launcher3Hooks.decorate draws them.)
         if (!shaped && plate != null && plate.width == size && Store.config.fillShape && fillHere) {
             return if (IconRender.isPlate(image)) IconRender.cutToShape(image, plate) else IconRender.fitOnPlate(image, plate)
         }
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
 
-    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes (Pixel, AOSP, One UI, vivo). */
-    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS + Keys.PACK_LAUNCHERS }
+    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes. */
+    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.fillsShape() }
 
     /** Whether the module works in Pixel's or AOSP's Launcher3 here, which reads no icon packs. */
     private val launcher3 by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }

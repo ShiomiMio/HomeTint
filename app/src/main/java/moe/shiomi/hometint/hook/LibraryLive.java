@@ -342,7 +342,7 @@ final class LibraryLive {
         Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
         if (face == null) return null;
         faceToBack(face);
-        boolean whole = keptAsMade(pkg, lai.getComponentName().getClassName());
+        boolean whole = keptAsMade(pkg, lai.getComponentName().getClassName()) && !LiveConfig.fillShape();
         Drawable live = make(pkg, face, null, !whole);
         if (live != null && whole) PackLayer.keepOutline(live);
         Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);

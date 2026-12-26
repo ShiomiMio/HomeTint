@@ -131,7 +131,7 @@ internal fun ChainScreen(nav: Nav) {
     // (HyperOS' own launcher: the pack is drawn into the theme, HyperOsPack, so it is offered while those icons are on.)
     val themePack = Edition.MODULE && hyperOs && !packRow && c.systemIcons
     // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.filled).
-    val fillRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS + Keys.PACK_LAUNCHERS }
+    val fillRow = Edition.MODULE && remember { Launchers.fillsShape() }
     // One UI Home, vivo's launcher: Monet icons too, where these show no themed icons of HomeTint's by themselves.
     // (vivo's framework draws the icons of a pack chosen in the phone's settings itself: none there meanwhile.)
     val monetRow = Edition.MODULE && remember(resumed) {
