@@ -296,13 +296,16 @@ object SystemThemes {
 
     /**
      * The folders read with root that have icons in them (a theme each, but for downloads), and the theme files in them,
-     * three levels down (one root call); null when root is refused.
+     * three levels down (one root call); null when root is refused. A folder that is another's under a second name
+     * (HyperOS: /system/media is /product/media) is read once; HyperOS's widgets, theme files too, have no icons.
      */
     private fun rootThemes(): Group? {
-        val script = GO_TO_THEME + ROOT_PLACES.joinToString("\n") { (p, kind) ->
-            "if [ -d '$p' ]; then " + (if (kind != RootKind.DOWNLOADS) "(theme '$p') && echo 'D $p'; " else "") +
+        val script = "seen=:\n" + GO_TO_THEME + ROOT_PLACES.joinToString("\n") { (p, kind) ->
+            $$"r=$(readlink -f '$$p'); case \"$seen\" in *\":$r:\"*) r=;; esac; " +
+                $$"if [ -n \"$r\" ] && [ -d '$$p' ]; then seen=\"$seen$r:\"; " +
+                (if (kind != RootKind.DOWNLOADS) "(theme '$p') && echo 'D $p'; " else "") +
                 "find '$p' -maxdepth 3 -type f \\( -name '*.mtz' -o -name '*.itz' -o -name '*.ctd' -o -name '*.hwt' " +
-                "-o -name '*.hnt' \\) 2>/dev/null | head -n 200 | sed 's/^/F /'; fi"
+                "-o -name '*.hnt' \\) ! -path '*/gadgets/*' ! -path '*/maml/*' 2>/dev/null | head -n 200 | sed 's/^/F /'; fi"
         } + "\ntrue"
         val r = Root.run(script, 20_000)
         val lines = r.output?.lines()?.map { it.trim() } ?: return null
