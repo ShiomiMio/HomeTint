@@ -411,19 +411,25 @@ internal fun CropScreen(
         if (g.sy != 0) cy = fy + g.sy * side / 2
     }
 
+    /** The square's middle when moved by ([dx], [dy]) of the bounding square's side: the one it has when it can't. */
+    fun movedBy(dx: Float, dy: Float) =
+        Offset((cx + dx * big).coerceIn(side / 2, big - side / 2), (cy + dy * big).coerceIn(side / 2, big - side / 2))
+
+    /** The square's side when sized by [d] of the bounding square's side: the one it has when it can't. */
+    fun sizedBy(d: Float) = (side + d * big).coerceIn(minSide(), big)
+
     /** Moves the square by [dx], [dy] of the bounding square's side; false when it is at the edge already. */
     fun moveBy(dx: Float, dy: Float): Boolean {
-        val x = (cx + dx * big).coerceIn(side / 2, big - side / 2)
-        val y = (cy + dy * big).coerceIn(side / 2, big - side / 2)
-        if (x == cx && y == cy) return false
-        cx = x
-        cy = y
+        val to = movedBy(dx, dy)
+        if (to.x == cx && to.y == cy) return false
+        cx = to.x
+        cy = to.y
         return true
     }
 
     /** Sizes the square by [d] of the bounding square's side around its centre, within the picture; false when it can't. */
     fun sizeBy(d: Float): Boolean {
-        val s = (side + d * big).coerceIn(minSide(), big)
+        val s = sizedBy(d)
         if (s == side) return false
         side = s
         cx = cx.coerceIn(s / 2, big - s / 2)
@@ -547,8 +553,9 @@ internal fun CropScreen(
                         .semantics {
                             contentDescription = title
                             stateDescription = square
-                            customActions = sized.map { (name, d) -> CustomAccessibilityAction(name) { sizeBy(d) } } +
-                                moved.map { (name, d) -> CustomAccessibilityAction(name) { moveBy(d.x, d.y) } }
+                            // (Only what the square can do from where it is.)
+                            customActions = sized.filter { (_, d) -> sizedBy(d) != side }.map { (name, d) -> CustomAccessibilityAction(name) { sizeBy(d) } } +
+                                moved.filter { (_, d) -> movedBy(d.x, d.y) != Offset(cx, cy) }.map { (name, d) -> CustomAccessibilityAction(name) { moveBy(d.x, d.y) } }
                         }
                         .pointerInput(big) {
                             awaitEachGesture {
