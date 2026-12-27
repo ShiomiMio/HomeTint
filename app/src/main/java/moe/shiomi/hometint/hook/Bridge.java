@@ -5,12 +5,15 @@ package moe.shiomi.hometint.hook;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.UserManager;
@@ -85,7 +88,29 @@ final class Bridge {
             case Keys.BRIDGE_LOG: return log();
             case Keys.BRIDGE_RESTART: return restart();
             case Keys.BRIDGE_THEMED_ON: return themedOn();
+            case Keys.BRIDGE_ARCHIVED: return archived();
             default: return null;
+        }
+    }
+
+    /** Most archived apps told of: names of this many still fit in one answer. */
+    private static final int MAX_ARCHIVED = 2_000;
+
+    /** This user's archived apps; null when they can't be listed. */
+    private static Bundle archived() {
+        Context ctx = StatusReport.application();
+        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return null;
+        try {
+            ArrayList<String> pkgs = new ArrayList<>();
+            for (LauncherActivityInfo lai : ctx.getSystemService(LauncherApps.class).getActivityList(null, Process.myUserHandle())) {
+                if (lai.getApplicationInfo().isArchived && pkgs.size() < MAX_ARCHIVED) pkgs.add(lai.getApplicationInfo().packageName);
+            }
+            Bundle b = new Bundle();
+            b.putStringArrayList(Keys.B_ARCHIVED, pkgs);
+            return b;
+        } catch (RuntimeException e) {
+            ModuleMain.log("archived apps unknown: " + e);
+            return null;
         }
     }
 
@@ -129,7 +154,7 @@ final class Bridge {
             }
             if (p.contains("themed_icons")) return p.getBoolean("themed_icons", false);
             // (Nothing in the file at all: it couldn't be read, or isn't where this launcher keeps them.)
-            if (android.os.Build.VERSION.SDK_INT >= 33 && !p.getAll().isEmpty()) return Boolean.FALSE;
+            if (Build.VERSION.SDK_INT >= 33 && !p.getAll().isEmpty()) return Boolean.FALSE;
         } catch (Throwable t) {
             ModuleMain.debug("themed icons unknown: " + t);
         }
@@ -147,7 +172,7 @@ final class Bridge {
         try {
             SharedPreferences p = ctx.getSharedPreferences("com.android.launcher3.prefs", Context.MODE_PRIVATE);
             SharedPreferences.Editor e = p.edit();
-            if (p.contains("icon_theme_id") || android.os.Build.VERSION.SDK_INT >= 37) e.putString("icon_theme_id", "mono-icons:with-theme");
+            if (p.contains("icon_theme_id") || Build.VERSION.SDK_INT >= 37) e.putString("icon_theme_id", "mono-icons:with-theme");
             else e.putBoolean("themed_icons", true);
             if (!e.commit()) return null;
         } catch (Throwable t) {

@@ -118,10 +118,10 @@ final class MonetPictures {
         return r.glyph != null && fromLibrary(r);
     }
 
-    /** The Monet icon of [lai]; null when the app has none. */
-    static Drawable picture(Context ctx, LauncherActivityInfo lai) {
+    /** The Monet icon of [lai]; null when the app has none. Of an [archived] app, only a library's or the icon pack's. */
+    static Drawable picture(Context ctx, LauncherActivityInfo lai, boolean archived) {
         Resolver.Result r = glyph(ctx, lai);
-        Drawable mono = r.glyph;
+        Drawable mono = archived && !fromLibrary(r) ? null : r.glyph;
         // (The icon pack's own monochrome layer before a generated glyph, as on ColorOS. Not of a clock of the pack: its
         // hands would stand still.)
         if (MonoLayer.packFirst(r)) {

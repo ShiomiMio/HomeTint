@@ -156,6 +156,12 @@ public final class Keys {
      */
     public static final String BRIDGE_THEMED_ON = "hometint:themed_on";
     public static final String B_LOG = "log";
+    /**
+     * Answer: B_ARCHIVED, the packages of the archived apps on the home screen's list (Android 15 and later), which the
+     * settings app itself can't see for long: Android shows it apps by their launcher entry, and these have none left.
+     */
+    public static final String BRIDGE_ARCHIVED = "hometint:archived";
+    public static final String B_ARCHIVED = "archived";
     /** Status: whether the launcher's own icons are back (OWN_ICONS). */
     public static final String B_OWN_ICONS = "own_icons";
 

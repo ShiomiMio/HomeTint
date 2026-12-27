@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -30,6 +31,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import io.github.libxposed.service.XposedService
 import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.core.IconRender
@@ -1043,6 +1045,19 @@ object Store {
     @WorkerThread
     fun publish(force: Boolean): Boolean = synchronized(publishLock) { publishLocked(force) }
 
+    /**
+     * The apps whose icons are published: those on the phone, archived ones too. Android soon stops showing HomeTint
+     * those, so the launcher is asked for them; without an answer they are the ones it named last.
+     */
+    private fun publishedApps(): Set<String> {
+        val here = Libraries.launcherActivities(app).keys
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return here
+        val before = state().getStringSet(ARCHIVED, null).orEmpty()
+        val now = LauncherBridge.archived(app) ?: return here + before
+        if (now != before) state().edit { putStringSet(ARCHIVED, now) }
+        return here + now
+    }
+
     private fun publishLocked(force: Boolean): Boolean {
         if (!Edition.MODULE) return false
         // (The launcher keeps what it was given last rather than the defaults shown in place of a damaged configuration.)
@@ -1050,7 +1065,7 @@ object Store {
         val s = Xposed.service ?: return false
         val c = config
         return try {
-            val installedNow = Libraries.launcherActivities(app).keys
+            val installedNow = publishedApps()
             val library = libraryMap(c, installedNow)
             val colors = colorMap(c, installedNow).let { if (Launchers.current(app) in Keys.NO_ICON_PACKS) layeredColors(c, it) else it }
             val colorsText = colors.entries.joinToString("\n") { "${it.key}=${it.value}" }
@@ -1147,6 +1162,9 @@ object Store {
 
     /** In [state]: the files a publish is sending, until it is through (it may be killed at any of them). */
     private const val SENDING = "sending"
+
+    /** The archived apps the launcher named last ([publishedApps]). */
+    private const val ARCHIVED = "archived"
 
     /** What of [values] isn't in [sent], the framework's preferences as they are. */
     internal fun unsent(values: Map<String, Any>, sent: Map<String, *>): Map<String, Any> = values.filter { (key, value) -> sent[key] != value }

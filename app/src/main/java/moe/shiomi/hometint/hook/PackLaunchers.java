@@ -2,15 +2,18 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.hook;
 
+import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
@@ -299,33 +302,63 @@ final class PackLaunchers {
         }
     }
 
-    /** The pack's icon for [lai] in place of the launcher's [own] ([full]: everything, else what the framework leaves out). */
+    /**
+     * The pack's icon for [lai] in place of the launcher's [own] ([full]: everything, else what the framework leaves out).
+     * An archived app has none of its own any more, [own] is the system's picture of it, darkened under a cloud: only
+     * what a library or the pack has for it goes in its place.
+     */
     private static Drawable icon(LauncherActivityInfo lai, Drawable own, boolean full) {
         Context ctx = context();
         if (ctx == null) return null;
         // (Dark mode is known from the first icon on.)
         LiveConfig.ensureWatched();
-        // (The system's picture says so.)
-        if (archived(lai)) return null;
+        boolean archived = archived(lai);
         ComponentName cn = lai.getComponentName();
         // Monet icons first, as on other launchers: a colour icon shows where an app has none.
-        Drawable monet = MonetPictures.on() ? MonetPictures.picture(ctx, lai) : null;
-        if (monet != null) return badged(ctx, monet, lai.getUser(), full);
+        Drawable monet = MonetPictures.on() ? MonetPictures.picture(ctx, lai, archived) : null;
+        if (monet != null) return finished(ctx, monet, lai, full);
         // A colour icon set in HomeTint shows in the pack's place; the system's own icon ("-") leaves the app's alone.
         LiveConfig.ColorIcon color = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
         Bitmap picture = color == null ? null : color.bitmap(size(ctx));
         Drawable clock = picture == null ? null : LibraryLive.colorClock(ctx, cn);
-        if (clock != null) return badged(ctx, clock, lai.getUser(), full);
-        if (picture != null) return badged(ctx, shown(ctx, picture, color.shaped, full), lai.getUser(), full);
+        if (clock != null) return finished(ctx, clock, lai, full);
+        if (picture != null) return finished(ctx, shown(ctx, picture, color.shaped, full), lai, full);
         // (One whose file can't be read: the pack's.)
         if (color == null && LiveConfig.colorSet(cn.getPackageName(), cn.getClassName())) return null;
         PackSource p = PackLayer.active(ctx);
         if (p == null) return null;
         // (A work profile's icon comes with its badge: without it on the pack's plate, which gets one of its own.)
         Drawable plain = full && !Process.myUserHandle().equals(lai.getUser()) ? lai.getIcon(0) : null;
-        Drawable d = full ? PackLayer.full(ctx, p, cn, plain != null ? plain : own) : PackLayer.rest(ctx, p, cn, own);
-        return d == null ? null : badged(ctx, d, lai.getUser(), full);
+        Drawable app = archived ? null : plain != null ? plain : own;
+        Drawable d = full ? PackLayer.full(ctx, p, cn, app) : PackLayer.rest(ctx, p, cn, archived ? null : own);
+        return d == null ? null : finished(ctx, d, lai, full);
     }
+
+    /** [d] with what goes on top: the cloud of an archived app where only the picture tells (One UI; vivo's has one by the name), the profile's badge. */
+    private static Drawable finished(Context ctx, Drawable d, LauncherActivityInfo lai, boolean full) {
+        Drawable shown = full && archived(lai) ? clouded(ctx, d) : d;
+        return shown == null ? null : badged(ctx, shown, lai.getUser(), full);
+    }
+
+    /** [d] as Android draws an archived app's icon: darkened, under its cloud; null when the system has no such cloud. */
+    private static Drawable clouded(Context ctx, Drawable d) {
+        Resources system = Resources.getSystem();
+        @SuppressLint("DiscouragedApi") int id = system.getIdentifier("archived_app_cloud_overlay", "drawable", "android");
+        Drawable cloud = id == 0 ? null : system.getDrawable(id, null);
+        if (cloud == null) return null;
+        int side = size(ctx);
+        Bitmap b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        d.setBounds(0, 0, side, side);
+        d.draw(c);
+        c.drawColor(ARCHIVED_SHADE, PorterDuff.Mode.SRC_ATOP);
+        cloud.setBounds(0, 0, side, side);
+        cloud.draw(c);
+        return new BitmapDrawable(ctx.getResources(), b);
+    }
+
+    /** What Android darkens an archived app's icon with. */
+    private static final int ARCHIVED_SHADE = 0x80000000;
 
     private static boolean archived(LauncherActivityInfo lai) {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && lai.getActivityInfo().isArchived;
@@ -353,7 +386,7 @@ final class PackLaunchers {
         if (ctx != null && MonetPictures.on() && MonetPictures.wanted(cn)) {
             if (MonetPictures.clock(ctx, lai)) return true;
             // (Its Monet icon, where it has one, is in front of a colour clock and the pack's.)
-            if ((LibraryLive.hasColorClock(cn) || p != null && p.clockFor(ctx, cn) != null) && MonetPictures.picture(ctx, lai) != null) return false;
+            if ((LibraryLive.hasColorClock(cn) || p != null && p.clockFor(ctx, cn) != null) && MonetPictures.picture(ctx, lai, archived(lai)) != null) return false;
         }
         if (LibraryLive.hasColorClock(cn) && LiveConfig.colorFor(pkg, cn.getClassName()) != null) return true;
         if (p == null) return false;
@@ -399,7 +432,7 @@ final class PackLaunchers {
     }
 
     private static void noteClocks(PackSource p, List<LauncherActivityInfo> activities) {
-        for (LauncherActivityInfo lai : activities) PackClocks.note(lai, !archived(lai) && isClock(p, lai));
+        for (LauncherActivityInfo lai : activities) PackClocks.note(lai, isClock(p, lai));
     }
 
     /**

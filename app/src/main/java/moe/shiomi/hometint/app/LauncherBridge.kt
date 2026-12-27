@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.core.BridgeBroadcast
 import moe.shiomi.hometint.core.Keys
+import moe.shiomi.hometint.format.Safe
 
 /**
  * Asks the module inside the launcher how it is doing (and for its ART+ plate, drawer icons and log), through the
@@ -135,6 +136,11 @@ object LauncherBridge {
     @WorkerThread
     fun drawerIcon(ctx: Context, target: String): Bitmap? =
         call(ctx, Keys.BRIDGE_ICON, target)?.getByteArray(Keys.B_ICON)?.let { decodePicture(it) }
+
+    /** The archived apps, as the launcher lists them; null without an answer (an older module, or none there). */
+    @WorkerThread
+    fun archived(ctx: Context): Set<String>? =
+        call(ctx, Keys.BRIDGE_ARCHIVED, null)?.getStringArrayList(Keys.B_ARCHIVED)?.filterTo(HashSet()) { Safe.PACKAGE.matches(it) }
 
     /** The module's state and recent log lines inside the launcher. */
     @WorkerThread
