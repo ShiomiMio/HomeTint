@@ -17,7 +17,7 @@
     <string name="hometint_guide_made_title">更新</string>
     <string name="hometint_guide_made">按本機 HomeTint 的圖示設定產生；圖示有變更時，可在 HomeTint 中更新。</string>
     <string name="hometint_guide_apply_samsung">One UI 主螢幕需透過 Good Lock 的 Theme Park 使用圖示包。</string>
-    <string name="hometint_guide_monet_samsung">顏色停留在 Theme Park 中製作圖示主題時的樣子；更換桌布後需重新製作。</string>
+    <string name="hometint_guide_monet_samsung">顏色在 Theme Park 中製作圖示主題時決定；更換桌布後需重新製作。</string>
     <string name="hometint_guide_made_samsung">請在 Theme Park 中用這個圖示包重新製作圖示主題，桌面才會顯示更新。</string>
     <string name="hometint_icons">圖示</string>
     <string name="hometint_use_in">在桌面中使用</string>
