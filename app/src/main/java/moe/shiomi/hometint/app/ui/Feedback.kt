@@ -225,13 +225,13 @@ internal fun FeedbackScreen(nav: Nav) {
         }
         group(receivedHeader, inboxes.size, key = { inboxes[it].library }, id = "inboxes") { i, shapes ->
             val b = inboxes[i]
-            NavItem(R.drawable.ic_collections, b.name, lines(
+            NavItem(R.drawable.ic_collections, b.title(locale), lines(
                 pluralStringResource(R.plurals.feedback_count, b.open, b.open).takeIf { b.open > 0 },
                 pluralStringResource(R.plurals.feedback_new, b.new, b.new).takeIf { b.new > 0 },
                 stringResource(R.string.err_feedback_off).takeIf { !b.on },
             ), shapes) { FeedbackInboxActivity.open(ctx, b.library) }
         }
-        if (list.isEmpty()) item(contentType = "empty", key = "none") { EmptyState(stringResource(R.string.feedback_none), R.drawable.ic_feedback) }
+        if (list.isEmpty() && inboxes.isEmpty()) item(contentType = "empty", key = "none") { EmptyState(stringResource(R.string.feedback_none), R.drawable.ic_feedback) }
         else group(mineHeader, list.size, key = { list[it].id }, id = "mine") { i, shapes -> Item(list[i], shapes) }
     }
 }
@@ -453,7 +453,7 @@ internal fun FeedbackInboxScreen(nav: Nav, library: String) {
         },
     ) { Text(r.text) }
 
-    Page(title = b?.name ?: stringResource(R.string.feedback), onBack = nav.back, snackbar = snackbar) {
+    Page(title = b?.title(locale) ?: stringResource(R.string.feedback), onBack = nav.back, snackbar = snackbar) {
         if (b == null) {
             item(contentType = "loading") { PageState(failedLoad) { reload++ } }
             return@Page

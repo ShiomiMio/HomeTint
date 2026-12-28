@@ -50,11 +50,16 @@ object Feedbacks {
         val id: String, val library: String, private val libraryName: String, private val translations: Map<String, LocalText>, val listed: Boolean,
         val text: String, val app: App?, val at: Long, val status: Status, val version: String, val new: Boolean,
     ) {
-        fun libraryTitle(locale: Locale): String = Safe.pickLanguage(translations.keys, locale)?.let { translations[it]?.name } ?: libraryName
+        fun libraryTitle(locale: Locale): String = Wishes.titleOf(libraryName, translations, locale)
     }
 
     /** The feedback on the user's library [library]: [open] ones, [new] since they last looked; [on]: it takes feedback. */
-    class Inbox(val library: String, val name: String, val on: Boolean, val open: Int, val new: Int, val rows: List<Row> = emptyList())
+    class Inbox(
+        val library: String, private val name: String, private val translations: Map<String, LocalText>, val on: Boolean, val open: Int, val new: Int,
+        val rows: List<Row> = emptyList(),
+    ) {
+        fun title(locale: Locale): String = Wishes.titleOf(name, translations, locale)
+    }
 
     /** Feedback received on [day], about version [about] of the library; [icons]: the library's now for its [app]. */
     data class Row(
@@ -90,6 +95,7 @@ object Feedbacks {
         if (o == null) return null
         return Inbox(
             library = o.str("library").takeIf(Community::isId) ?: return null, name = Safe.text(o.str("libraryName"), Limits.NAME_MAX),
+            translations = LibraryInfo.translations(o["translations"].asObject()),
             on = o.bool("on"), open = count(o, "open"), new = count(o, "new"),
             rows = o.list("feedback").take(MAX).mapNotNull { row(source, it.asObject()) }.distinctBy { it.id },
         )

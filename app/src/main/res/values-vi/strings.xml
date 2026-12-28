@@ -249,7 +249,7 @@
     <string name="packs_empty">Chưa có gói biểu tượng</string>
     <string name="default_library_name">Thư viện biểu tượng của tôi</string>
     <string name="no_glyph_apps">Chưa có ứng dụng nào có biểu tượng Monet</string>
-    <string name="update_kept">Biểu tượng được giữ lại của ứng dụng không có ở đây: %s</string>
+    <string name="update_kept">Biểu tượng được giữ lại của ứng dụng không có trong danh sách: %s</string>
     <string name="import_title">Nhập thư viện biểu tượng</string>
     <string name="install">Cài đặt</string>
     <string name="library_author">Tác giả</string>
@@ -862,7 +862,7 @@
     <string name="guide_library_summary">Dùng biểu tượng Monet và biểu tượng màu được thiết kế sẵn thay cho biểu tượng tự tạo</string>
     <string name="browse_community">Duyệt cộng đồng</string>
     <string name="rearm_failed">Không thể bật lại HomeTint</string>
-    <string name="publish_failed">Không gửi được biểu tượng tới trình khởi chạy</string>
+    <string name="publish_failed">Không áp dụng được biểu tượng cho trình khởi chạy</string>
     <string name="undo_failed">Không thể hoàn tác</string>
     <string name="page_open_failed">Không thể mở trang này</string>
     <string name="background_failed">Không thể tự động cập nhật gói biểu tượng</string>
@@ -879,8 +879,8 @@
     <string name="use_library">Dùng thư viện này</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Giếng ước</string>
-    <string name="wish_make">Ước một điều</string>
-    <string name="wish_send">Ước</string>
+    <string name="wish_make">Gửi điều ước</string>
+    <string name="wish_send">Gửi</string>
     <string name="wish_app">Tên ứng dụng</string>
     <string name="wish_choose_library">Chọn thư viện biểu tượng</string>
     <string name="wish_installed">Ứng dụng đã cài</string>
@@ -888,7 +888,7 @@
     <string name="wish_has_guess">Có thể “%s” đã có trong thư viện này</string>
     <string name="wish_anyway">Vẫn ước</string>
     <string name="wish_declined">Tác giả chưa định làm “%s”</string>
-    <string name="wish_mine">Bạn đã ước “%s” rồi</string>
+    <string name="wish_mine">“%s” đã có trong điều ước của bạn</string>
     <string name="wish_others">“%s” có trong thư viện khác</string>
     <string name="wish_made">Đã ước “%s”</string>
     <string name="wishes_mine">Điều ước của tôi</string>
@@ -907,7 +907,7 @@
     <string name="wishes_take">Nhận điều ước</string>
     <string name="wishes_open">Điều ước đang chờ</string>
     <string name="wishes_apps">Ứng dụng được ước</string>
-    <string name="wishes_confirm_header">Những điều ước này đã thành hiện thực chưa?</string>
+    <string name="wishes_confirm_header">Xác nhận điều ước đã thành hiện thực</string>
     <string name="wishes_confirm">Xác nhận</string>
     <string name="wish_guess">Khớp theo tên: %s</string>
     <string name="wish_in_library">Đã có trong thư viện</string>
@@ -915,13 +915,13 @@
     <string name="wish_mark_granted">Đánh dấu là đã thành hiện thực</string>
     <string name="wish_mark_declined">Đánh dấu là không có kế hoạch</string>
     <string name="wish_reopen">Đánh dấu là đang chờ</string>
-    <string name="wishes_pool_none">Chưa có ai ước</string>
+    <string name="wishes_pool_none">Chưa có điều ước nào</string>
     <string name="wishes_no_library">Hiện không có thư viện nào nhận điều ước</string>
     <string name="wish_report">Báo cáo điều ước này</string>
     <string name="feedback">Phản hồi</string>
     <string name="feedback_write">Gửi phản hồi</string>
     <string name="feedback_app">Ứng dụng liên quan</string>
-    <string name="feedback_app_none">Chưa chọn</string>
+    <string name="feedback_app_none">Không bắt buộc</string>
     <string name="feedback_app_clear">Bỏ chọn ứng dụng</string>
     <string name="feedback_text">Mô tả vấn đề</string>
     <string name="feedback_send">Gửi</string>
@@ -943,10 +943,10 @@
     <string name="feedback_take">Nhận phản hồi</string>
     <string name="feedback_report">Báo cáo phản hồi này</string>
     <string name="err_feedback_off">Thư viện này không nhận phản hồi</string>
-    <string name="err_too_much_feedback">Bạn có quá nhiều phản hồi đang chờ cho thư viện này. Hãy chờ tác giả hoặc rút lại bớt.</string>
+    <string name="err_too_much_feedback">Số phản hồi đang chờ của bạn cho thư viện này đã đạt giới hạn. Hãy chờ tác giả xử lý hoặc rút lại một phần.</string>
     <string name="err_wishes_off">Thư viện này không nhận điều ước</string>
-    <string name="err_already_wished">Bạn đã ước ứng dụng này rồi</string>
-    <string name="err_too_many_wishes">Bạn có quá nhiều điều ước đang chờ ở thư viện này. Hãy chờ một số thành hiện thực hoặc rút lại một điều.</string>
+    <string name="err_already_wished">Ứng dụng này đã có trong điều ước của bạn</string>
+    <string name="err_too_many_wishes">Số điều ước đang chờ của bạn ở thư viện này đã đạt giới hạn. Hãy chờ một số thành hiện thực hoặc rút lại một điều.</string>
     <plurals name="diff_added">
         <item quantity="other">%d biểu tượng mới</item>
     </plurals>

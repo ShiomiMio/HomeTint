@@ -332,14 +332,14 @@ internal fun WishesScreen(nav: Nav) {
         }
         group(receivedHeader, pools.size, key = { pools[it].library }, id = "pools") { i, shapes ->
             val p = pools[i]
-            NavItem(R.drawable.ic_collections, p.name, lines(
+            NavItem(R.drawable.ic_collections, p.title(locale), lines(
                 pluralStringResource(R.plurals.wishes_count, p.open, p.open).takeIf { p.open > 0 },
                 pluralStringResource(R.plurals.wishes_to_confirm, p.confirm, p.confirm).takeIf { p.confirm > 0 },
                 pluralStringResource(R.plurals.wishes_new, p.new, p.new).takeIf { p.new > 0 },
                 stringResource(R.string.err_wishes_off).takeIf { !p.on },
             ), shapes) { WishPoolActivity.open(ctx, p.library) }
         }
-        if (list.isEmpty()) item(contentType = "empty", key = "none") { EmptyState(stringResource(R.string.wishes_none), R.drawable.ic_wand_stars) }
+        if (list.isEmpty() && pools.isEmpty()) item(contentType = "empty", key = "none") { EmptyState(stringResource(R.string.wishes_none), R.drawable.ic_wand_stars) }
         else group(mineHeader, list.size, key = { list[it].id }, id = "mine") { i, shapes -> WishRow(list[i], shapes) }
     }
 }
@@ -618,6 +618,7 @@ private fun answerIcon(action: String) = when (action) {
 @Composable
 internal fun WishPoolScreen(nav: Nav, library: String) {
     val ctx = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val res = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -796,7 +797,7 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
             colors = TopAppBarDefaults.topAppBarColors(containerColor = pageColor(), scrolledContainerColor = pageColor()),
         )
     })
-    Page(title = p?.name ?: stringResource(R.string.wishes), onBack = nav.back, snackbar = snackbar, contextBar = bar) {
+    Page(title = p?.title(locale) ?: stringResource(R.string.wishes), onBack = nav.back, snackbar = snackbar, contextBar = bar) {
         if (p == null) {
             item(contentType = "loading") { PageState(failedLoad) { reload++ } }
             return@Page

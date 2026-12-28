@@ -3955,10 +3955,14 @@ class Server(private val config: ServerConfig, private val store: Store, private
             "confirm" to rows.count { it.maybe != null && it.counted.isNotEmpty() })
     }
 
+    /** Library [l]'s name in the languages it has one in, as in the catalog. */
+    private fun namesOf(l: Library?): Map<String, Map<String, String>> =
+        l?.translations.orEmpty().mapNotNull { (tag, t) -> t.name?.let { tag to mapOf("name" to it) } }.toMap()
+
     /** [w] as its wisher sees it: "waiting" while a new version may have granted it and its author hasn't said so. */
     private fun wishJson(w: Wish, seen: Long): Map<String, Any?> {
         val l = store.get(w.library)
-        return linkedMapOf("id" to w.id, "library" to w.library, "libraryName" to l?.name, "translations" to l?.translations.orEmpty().mapValues { (_, t) -> mapOf("name" to t.name) }.filterValues { it["name"] != null },
+        return linkedMapOf("id" to w.id, "library" to w.library, "libraryName" to l?.name, "translations" to namesOf(l),
             "listed" to (l != null && listed(l)), "name" to w.name, "package" to w.app, "at" to w.at, "status" to w.state.status.ifEmpty { "waiting" },
             "version" to w.state.version, "changed" to w.state.changed, "new" to (w.state.status == "granted" && w.state.changed > seen))
     }
@@ -4091,7 +4095,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val all = store.wishRows(l.id).filter { it.counted.isNotEmpty() }
         val open = all.filter { it.status.isEmpty() || it.status == "planned" }
         val month = System.currentTimeMillis() - 30L * 86_400_000
-        return linkedMapOf<String, Any?>("library" to l.id, "libraryName" to l.name, "version" to l.version, "on" to !l.wishesOff, "public" to listed(l),
+        return linkedMapOf<String, Any?>("library" to l.id, "libraryName" to l.name, "translations" to namesOf(l), "version" to l.version, "on" to !l.wishesOff, "public" to listed(l),
             "apps" to open.map { it.app.ifEmpty { WishMatch.key(it.name) } }.distinct().size, "open" to open.sumOf { it.counted.size },
             "granted" to all.filter { it.status == "granted" }.sumOf { it.counted.size },
             "recent" to all.sumOf { r -> r.counted.count { it.at >= month } }, "new" to open.sumOf { r -> r.counted.count { it.at > looked } },
@@ -4213,7 +4217,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
     /** [f] as its writer sees it. */
     private fun feedbackJson(f: Feedback, seen: Long): Map<String, Any?> {
         val l = store.get(f.library)
-        return linkedMapOf("id" to f.id, "library" to f.library, "libraryName" to l?.name, "translations" to l?.translations.orEmpty().mapValues { (_, t) -> mapOf("name" to t.name) }.filterValues { it["name"] != null },
+        return linkedMapOf("id" to f.id, "library" to f.library, "libraryName" to l?.name, "translations" to namesOf(l),
             "listed" to (l != null && listed(l)), "text" to f.text, "name" to f.name, "package" to f.app, "at" to f.at, "status" to f.state.status.ifEmpty { "open" },
             "version" to f.state.version, "changed" to f.state.changed, "new" to (f.state.status == "fixed" && f.state.changed > seen))
     }
@@ -4287,7 +4291,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
     private fun inboxJson(l: Library, looked: Long, rows: Boolean = true): Map<String, Any?> {
         val all = store.feedbackFor(l.id)
         val open = all.filter { it.state.open }
-        return linkedMapOf<String, Any?>("library" to l.id, "libraryName" to l.name, "on" to !l.feedbackOff, "open" to open.size, "new" to open.count { it.at > looked },
+        return linkedMapOf<String, Any?>("library" to l.id, "libraryName" to l.name, "translations" to namesOf(l), "on" to !l.feedbackOff, "open" to open.size, "new" to open.count { it.at > looked },
             "fixed" to all.count { it.state.status == "fixed" }).apply {
             if (rows) put("feedback", all.take(POOL_MAX).map { f ->
                 linkedMapOf("id" to f.id, "text" to f.text, "name" to f.name, "package" to f.app, "day" to f.at / 86_400_000, "libraryVersion" to f.version,

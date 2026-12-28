@@ -103,7 +103,7 @@
 | `GET /api/v1/me/written`、`POST /api/v1/me/replies/seen` | はい | 自分が書いたレビュー（新しい返信に印が付きます）/ 返信をすべて既読にする |
 | `GET /api/v1/me/wishes`、`POST /api/v1/me/wishes/seen` | はい | 自分の願いごと（新しい順。`id`、`library`、`libraryName`、`name`、`package`、`status`：`waiting`、`planned`、`granted`、`declined`、`removed` のいずれか、`version`、日付）。前回見た後にかなったものに印が付きます / 確認済みにする |
 | `DELETE` / `PUT /api/v1/me/wishes/<id>` | はい | 願いごとを取り消す / 10 分以内に取り消したものを元に戻す |
-| `POST /api/v1/libraries/<id>/wishes/check` | はい | `{"name": "…", "package": "…"}`（`package` は省略可）で、お願いする前に確認します：ライブラリにあるそのアプリのアイコン（`has`。名前で見つけた場合 `exact` は `false`）、自分の未回答の同じ願いごと（`mine`）、作者が予定なしと答えたか（`declined`）、そのアプリがあるほかの公開ライブラリ（`others`、数件のみ） |
+| `POST /api/v1/libraries/<id>/wishes/check` | はい | `{"name": "…", "package": "…"}`（`package` は省略可）で、お願いする前に確認します：ライブラリにあるそのアプリのアイコン（`has`。名前で見つけた場合 `exact` は `false`。広く使われているアプリは複数の言語の名前で判別します）、自分の未回答の同じ願いごと（`mine`）、作者が予定なしと答えたか（`declined`）、そのアプリがあるほかの公開ライブラリ（`others`、数件のみ） |
 | `POST /api/v1/libraries/<id>/wishes` | はい | 同じ内容を送ってお願いします（201）。エラー：403 `own_library`、403 `wishes_off`、409 `already_wished`、409 `too_many_wishes`、429 `rate_limited` |
 | `GET` / `PUT /api/v1/libraries/<id>/wishes` | はい | ライブラリの作者用：集計（`open`、`granted`、`recent`、`apps`、`new`、`confirm`）と、アプリごとに 1 行の願いごとと人数。`maybe` はかなえた可能性のあるバージョン / `{"on": false}` で受け付けを停止 |
 | `POST /api/v1/libraries/<id>/wishes/answer` | はい | 作者用：`{"changes": [{"app": "<行の ID>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}`（`keep`：このバージョンではかなっておらず、同じバージョンについて再度確認しない）。`undo` が返り、`{"undo": "…"}` で取り消せます |

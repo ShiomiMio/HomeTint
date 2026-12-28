@@ -58,11 +58,14 @@ object WishMatch {
 
     /**
      * The one of [apps] a wish for [name] / [app] is about; [known]: packages other wishes gave for names ([key]). Without a
-     * package: what others called so, else a package whose parts are the name's words ("Telegram": org.telegram.messenger).
+     * package: what others called so, else a widely used app of that name ([KnownApps]), else a package whose parts are the
+     * name's words ("Telegram": org.telegram.messenger).
      */
     fun find(name: String, app: String, apps: Set<String>, known: Map<String, Set<String>>): Match? {
         if (app.isNotEmpty()) return if (app in apps) Match(app, true) else null
-        known[key(name)].orEmpty().filter { it in apps }.minWithOrNull(compareBy({ it.length }, { it }))?.let { return Match(it, false) }
+        for (called in listOf(known, KnownApps.names)) {
+            called[key(name)].orEmpty().filter { it in apps }.minWithOrNull(compareBy({ it.length }, { it }))?.let { return Match(it, false) }
+        }
         val words = Search.fold(name).split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
         // (Latin letters throughout: of "微信 pro" only "pro" could be compared.)
         if (words.isEmpty() || key(name).any { it.code > 127 }) return null
@@ -133,13 +136,14 @@ internal object WishPool {
 
     /**
      * [all] of library [library]'s wishes in rows (each app's waiting, planned, granted… ones apart, those a new version may have
-     * granted apart from the rest), most wished for first. A wish by name alone counts with the one app others named so.
+     * granted apart from the rest), most wished for first. A wish by name alone counts with the one app others named so, else
+     * with the widely used app of that name.
      * [counts]: whether a wish counts (its wisher isn't banned or leaving).
      */
     fun rows(library: String, all: List<Wish>, counts: (Wish) -> Boolean = { true }): List<Row> {
         val named = HashMap<String, MutableSet<String>>()
         for (w in all) if (w.app.isNotEmpty()) named.getOrPut(WishMatch.key(w.name)) { HashSet() } += w.app
-        fun app(w: Wish) = w.app.ifEmpty { named[WishMatch.key(w.name)]?.singleOrNull().orEmpty() }
+        fun app(w: Wish) = w.app.ifEmpty { WishMatch.key(w.name).let { named[it] ?: KnownApps.names[it] }?.singleOrNull().orEmpty() }
         return all.filter { it.state.status != "removed" && it.state.status != "withdrawn" }
             .groupBy { w -> Triple(app(w).ifEmpty { "name:" + WishMatch.key(w.name) }, w.state.status, w.state.maybe != null) }
             .map { (k, ws) ->

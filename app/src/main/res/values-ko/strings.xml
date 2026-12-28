@@ -249,7 +249,7 @@
     <string name="packs_empty">아직 아이콘 팩이 없습니다</string>
     <string name="default_library_name">내 아이콘 라이브러리</string>
     <string name="no_glyph_apps">아직 Monet 아이콘이 있는 앱이 없습니다</string>
-    <string name="update_kept">여기에 없는 앱의 유지되는 아이콘: %s개</string>
+    <string name="update_kept">여기에 표시되지 않은 앱의 아이콘 %s개는 유지됩니다</string>
     <string name="import_title">아이콘 라이브러리 가져오기</string>
     <string name="install">설치</string>
     <string name="library_author">제작자</string>
@@ -862,7 +862,7 @@
     <string name="guide_library_summary">자동으로 만든 아이콘 대신 디자인된 Monet 아이콘과 컬러 아이콘을 앱에 사용합니다</string>
     <string name="browse_community">커뮤니티 둘러보기</string>
     <string name="rearm_failed">다시 켤 수 없습니다</string>
-    <string name="publish_failed">아이콘을 런처로 보낼 수 없습니다</string>
+    <string name="publish_failed">아이콘을 런처에 적용할 수 없습니다</string>
     <string name="undo_failed">실행취소할 수 없습니다</string>
     <string name="page_open_failed">이 페이지를 열 수 없습니다</string>
     <string name="background_failed">아이콘 팩을 자동으로 업데이트할 수 없습니다</string>
@@ -880,7 +880,7 @@
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">소원의 우물</string>
     <string name="wish_make">소원 빌기</string>
-    <string name="wish_send">소원 빌기</string>
+    <string name="wish_send">보내기</string>
     <string name="wish_app">앱 이름</string>
     <string name="wish_choose_library">아이콘 라이브러리 선택</string>
     <string name="wish_installed">설치된 앱</string>
@@ -888,13 +888,13 @@
     <string name="wish_has_guess">‘%s’은(는) 이미 이 라이브러리에 있을 수 있습니다</string>
     <string name="wish_anyway">그래도 소원 빌기</string>
     <string name="wish_declined">제작자가 ‘%s’을(를) 만들 계획이 없습니다</string>
-    <string name="wish_mine">‘%s’은(는) 이미 빌었습니다</string>
+    <string name="wish_mine">‘%s’은(는) 이미 내 소원에 있습니다</string>
     <string name="wish_others">‘%s’은(는) 다른 라이브러리에 있습니다</string>
     <string name="wish_made">‘%s’ 소원을 빌었습니다</string>
     <string name="wishes_mine">내 소원</string>
     <string name="wishes_received">내 라이브러리에 온 소원</string>
     <string name="wishes_none">아직 소원이 없습니다</string>
-    <string name="wishes_sign_in">로그인하면 내 소원을 볼 수 있습니다</string>
+    <string name="wishes_sign_in">로그인하여 소원 보기</string>
     <string name="wish_waiting">대기 중</string>
     <string name="wish_planned">예정됨</string>
     <string name="wish_granted">이루어짐</string>
@@ -907,7 +907,7 @@
     <string name="wishes_take">소원 받기</string>
     <string name="wishes_open">열린 소원</string>
     <string name="wishes_apps">요청된 앱</string>
-    <string name="wishes_confirm_header">이 소원들이 이루어졌나요?</string>
+    <string name="wishes_confirm_header">이루어진 소원 확인</string>
     <string name="wishes_confirm">확인</string>
     <string name="wish_guess">이름으로 찾음: %s</string>
     <string name="wish_in_library">라이브러리에 있음</string>
@@ -915,13 +915,13 @@
     <string name="wish_mark_granted">이루어짐으로 표시</string>
     <string name="wish_mark_declined">계획 없음으로 표시</string>
     <string name="wish_reopen">대기 중으로 표시</string>
-    <string name="wishes_pool_none">아직 소원을 빈 사람이 없습니다</string>
-    <string name="wishes_no_library">지금 소원을 받는 라이브러리가 없습니다</string>
+    <string name="wishes_pool_none">아직 소원이 없습니다</string>
+    <string name="wishes_no_library">현재 소원을 받는 라이브러리가 없습니다</string>
     <string name="wish_report">이 소원 신고</string>
     <string name="feedback">피드백</string>
     <string name="feedback_write">피드백 보내기</string>
     <string name="feedback_app">관련 앱</string>
-    <string name="feedback_app_none">선택 안 함</string>
+    <string name="feedback_app_none">선택사항</string>
     <string name="feedback_app_clear">앱 선택 해제</string>
     <string name="feedback_text">문제 설명</string>
     <string name="feedback_send">보내기</string>
@@ -943,10 +943,10 @@
     <string name="feedback_take">피드백 받기</string>
     <string name="feedback_report">이 피드백 신고</string>
     <string name="err_feedback_off">이 라이브러리는 피드백을 받지 않습니다</string>
-    <string name="err_too_much_feedback">이 라이브러리에 대기 중인 피드백이 너무 많습니다. 처리되기를 기다리거나 일부를 취소하세요</string>
+    <string name="err_too_much_feedback">이 라이브러리에 대기 중인 피드백이 한도에 도달했습니다. 처리되기를 기다리거나 일부를 취소하세요</string>
     <string name="err_wishes_off">이 라이브러리는 소원을 받지 않습니다</string>
-    <string name="err_already_wished">이 앱은 이미 소원을 빌었습니다</string>
-    <string name="err_too_many_wishes">이 라이브러리에 대기 중인 소원이 너무 많습니다. 이루어지기를 기다리거나 하나를 취소하세요</string>
+    <string name="err_already_wished">이 앱은 이미 내 소원에 있습니다</string>
+    <string name="err_too_many_wishes">이 라이브러리에 대기 중인 소원이 한도에 도달했습니다. 이루어지기를 기다리거나 일부를 취소하세요</string>
     <plurals name="diff_added">
         <item quantity="other">새 아이콘 %d개</item>
     </plurals>

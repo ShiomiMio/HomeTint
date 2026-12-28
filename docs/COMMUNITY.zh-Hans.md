@@ -103,7 +103,7 @@
 | `GET /api/v1/me/written`、`POST /api/v1/me/replies/seen` | 是 | 自己写的评论，标出新的回复 / 全部标为已读 |
 | `GET /api/v1/me/wishes`、`POST /api/v1/me/wishes/seen` | 是 | 自己的愿望，新的在前（`id`、`library`、`libraryName`、`name`、`package`、`status`：`waiting`、`planned`、`granted`、`declined` 或 `removed`、`version` 和日期），标出上次查看后实现的 / 标为已看 |
 | `DELETE` / `PUT /api/v1/me/wishes/<id>` | 是 | 撤回愿望 / 恢复 10 分钟内撤回的愿望 |
-| `POST /api/v1/libraries/<id>/wishes/check` | 是 | `{"name": "…", "package": "…"}`（`package` 可省略），许愿前查询：图标库里这个应用的图标（`has`，按名称匹配到的 `exact` 为 `false`）、自己未实现的同一愿望（`mine`）、作者是否已表示暂无计划（`declined`），以及有这个应用的其他公开图标库（`others`，只列几个） |
+| `POST /api/v1/libraries/<id>/wishes/check` | 是 | `{"name": "…", "package": "…"}`（`package` 可省略），许愿前查询：图标库里这个应用的图标（`has`，按名称匹配到的 `exact` 为 `false`；常用应用可按多种语言的名称识别）、自己未实现的同一愿望（`mine`）、作者是否已表示暂无计划（`declined`），以及有这个应用的其他公开图标库（`others`，只列几个） |
 | `POST /api/v1/libraries/<id>/wishes` | 是 | 请求内容同上：许愿（201）。错误：403 `own_library`、403 `wishes_off`、409 `already_wished`、409 `too_many_wishes`、429 `rate_limited` |
 | `GET` / `PUT /api/v1/libraries/<id>/wishes` | 是 | 图标库作者用：统计（`open`、`granted`、`recent`、`apps`、`new`、`confirm`）和每个应用一行的愿望及人数，`maybe` 是可能实现了它的版本 / `{"on": false}` 不再接受许愿 |
 | `POST /api/v1/libraries/<id>/wishes/answer` | 是 | 作者用：`{"changes": [{"app": "<行编号>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}`（`keep`：这个版本没有实现，不再就它询问），返回 `undo`；`{"undo": "…"}` 撤销该次操作 |

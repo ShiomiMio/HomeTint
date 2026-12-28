@@ -49,7 +49,7 @@ object Wishes {
         val id: String, val library: String, private val libraryName: String, private val translations: Map<String, LocalText>, val listed: Boolean,
         val name: String, val app: String, val at: Long, val status: Status, val version: String, val new: Boolean,
     ) {
-        fun libraryTitle(locale: Locale): String = Safe.pickLanguage(translations.keys, locale)?.let { translations[it]?.name } ?: libraryName
+        fun libraryTitle(locale: Locale): String = titleOf(libraryName, translations, locale)
     }
 
     /** One of a library's icons: its address, and whether it is a Monet one. */
@@ -67,9 +67,11 @@ object Wishes {
      * days), [new] since they last looked, [confirm] apps the last version may have brought; [on]: it takes wishes.
      */
     class Pool(
-        val library: String, val name: String, val version: String, val on: Boolean, val open: Int, val apps: Int, val granted: Int, val recent: Int,
+        val library: String, private val name: String, private val translations: Map<String, LocalText>, val version: String, val on: Boolean, val open: Int, val apps: Int, val granted: Int, val recent: Int,
         val new: Int, val confirm: Int, val rows: List<Row> = emptyList(), val changed: Int = 0, val undo: String? = null,
-    )
+    ) {
+        fun title(locale: Locale): String = titleOf(name, translations, locale)
+    }
 
     /** An app wished for by [count] people, last on [day]; [id] names the row in an answer. [maybe]: a version that may have it. */
     data class Row(
@@ -121,10 +123,15 @@ object Wishes {
         )
     }
 
+    /** A library's [name] in the user's language, where its author gave one. */
+    internal fun titleOf(name: String, translations: Map<String, LocalText>, locale: Locale): String =
+        Safe.pickLanguage(translations.keys, locale)?.let { translations[it]?.name } ?: name
+
     internal fun pool(source: String, o: Map<String, Any?>?): Pool? {
         if (o == null) return null
         return Pool(
             library = o.str("library").takeIf(Community::isId) ?: return null, name = Safe.text(o.str("libraryName"), Limits.NAME_MAX),
+            translations = LibraryInfo.translations(o["translations"].asObject()),
             version = Safe.text(o.str("version"), Limits.VERSION_MAX), on = o.bool("on"), open = count(o, "open"), apps = count(o, "apps"),
             granted = count(o, "granted"), recent = count(o, "recent"), new = count(o, "new"), confirm = count(o, "confirm"),
             rows = o.list("wishes").take(MAX).mapNotNull { row(source, it.asObject()) }.distinctBy { it.id },

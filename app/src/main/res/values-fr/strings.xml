@@ -249,7 +249,7 @@
     <string name="packs_empty">Aucun pack d’icônes pour l’instant</string>
     <string name="default_library_name">Ma bibliothèque d’icônes</string>
     <string name="no_glyph_apps">Aucune application n’a encore d’icône Monet</string>
-    <string name="update_kept">Icônes conservées d’applications absentes d’ici : %s</string>
+    <string name="update_kept">Icônes conservées pour les applis non répertoriées ici : %s</string>
     <string name="import_title">Importer une bibliothèque d’icônes</string>
     <string name="install">Installer</string>
     <string name="library_author">Auteur</string>
@@ -862,7 +862,7 @@
     <string name="guide_library_summary">Donne aux applis des icônes Monet et en couleur dessinées au lieu d’icônes générées</string>
     <string name="browse_community">Parcourir la communauté</string>
     <string name="rearm_failed">Impossible de réactiver HomeTint</string>
-    <string name="publish_failed">Impossible d’envoyer les icônes au lanceur</string>
+    <string name="publish_failed">Impossible d’appliquer les icônes au lanceur</string>
     <string name="undo_failed">Impossible d’annuler</string>
     <string name="page_open_failed">Impossible d’ouvrir cette page</string>
     <string name="background_failed">Échec de la mise à jour automatique des packs d’icônes</string>
@@ -880,7 +880,7 @@
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Puits à souhaits</string>
     <string name="wish_make">Faire un vœu</string>
-    <string name="wish_send">Faire le vœu</string>
+    <string name="wish_send">Envoyer</string>
     <string name="wish_app">Nom de l’appli</string>
     <string name="wish_choose_library">Choisir une bibliothèque d’icônes</string>
     <string name="wish_installed">Applis installées</string>
@@ -907,7 +907,7 @@
     <string name="wishes_take">Accepter les vœux</string>
     <string name="wishes_open">Vœux en attente</string>
     <string name="wishes_apps">Applis demandées</string>
-    <string name="wishes_confirm_header">Ces vœux sont-ils exaucés ?</string>
+    <string name="wishes_confirm_header">Confirmer les vœux exaucés</string>
     <string name="wishes_confirm">Confirmer</string>
     <string name="wish_guess">D’après le nom : %s</string>
     <string name="wish_in_library">Déjà dans la bibliothèque</string>
@@ -915,13 +915,13 @@
     <string name="wish_mark_granted">Marquer comme exaucé</string>
     <string name="wish_mark_declined">Marquer comme non prévu</string>
     <string name="wish_reopen">Marquer comme en attente</string>
-    <string name="wishes_pool_none">Personne n’a encore fait de vœu</string>
-    <string name="wishes_no_library">Aucune bibliothèque n’accepte de vœux pour le moment</string>
+    <string name="wishes_pool_none">Aucun vœu pour le moment</string>
+    <string name="wishes_no_library">Aucune bibliothèque n’accepte actuellement les vœux</string>
     <string name="wish_report">Signaler ce vœu</string>
     <string name="feedback">Commentaires</string>
     <string name="feedback_write">Envoyer un commentaire</string>
     <string name="feedback_app">Application concernée</string>
-    <string name="feedback_app_none">Non sélectionnée</string>
+    <string name="feedback_app_none">Facultatif</string>
     <string name="feedback_app_clear">Retirer l’application</string>
     <string name="feedback_text">Décrivez le problème</string>
     <string name="feedback_send">Envoyer</string>
@@ -943,10 +943,10 @@
     <string name="feedback_take">Accepter les commentaires</string>
     <string name="feedback_report">Signaler ce commentaire</string>
     <string name="err_feedback_off">Cette bibliothèque n’accepte pas de commentaires</string>
-    <string name="err_too_much_feedback">Vous avez trop de commentaires en attente sur cette bibliothèque. Attendez l’auteur ou retirez-en un.</string>
+    <string name="err_too_much_feedback">Vous avez atteint la limite de commentaires en attente pour cette bibliothèque. Attendez la réponse de l’auteur ou retirez-en un.</string>
     <string name="err_wishes_off">Cette bibliothèque n’accepte pas de vœux</string>
     <string name="err_already_wished">Vous avez déjà fait un vœu pour cette appli</string>
-    <string name="err_too_many_wishes">Vous avez trop de vœux en attente pour cette bibliothèque. Attendez que certains soient exaucés ou retirez-en un.</string>
+    <string name="err_too_many_wishes">Vous avez atteint la limite de vœux en attente pour cette bibliothèque. Attendez que certains soient exaucés ou retirez-en un.</string>
     <plurals name="diff_added">
         <item quantity="one">%d nouvelle icône</item>
         <item quantity="many">%d nouvelles icônes</item>

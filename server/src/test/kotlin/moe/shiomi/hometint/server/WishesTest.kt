@@ -180,7 +180,8 @@ class WishesTest {
         assertEquals(200, http.send(HttpRequest.newBuilder(URI(icon.str("url"))).build(), HttpResponse.BodyHandlers.ofByteArray()).statusCode())
         // By name: a guess, said to be one.
         assertFalse(check("telegram").obj("has")!!.bool("exact"))
-        assertNull(check("微信").obj("has"))
+        assertEquals("com.tencent.mm", check("微信").obj("has")!!.str("package"))
+        assertNull(check("某某笔记").obj("has"))
         assertNull(check("Signal", "org.thoughtcrime.securesms").obj("has"))
         // It can be wished for all the same; then one's own is pointed out, whichever way it is written.
         wish(id, alice, "Telegram", "org.telegram.messenger")
@@ -205,14 +206,38 @@ class WishesTest {
         assertNull(find("Google"))
         assertNull(find("Android"))
         assertNull(find("mm"))
-        assertNull(find("微信"))
         assertNull(find("微信 messenger"))
+        // Widely used apps are known by their names, in several languages.
+        for (name in listOf("微信", "WeChat", "wechat ", "위챗")) assertEquals("com.tencent.mm", find(name))
+        assertNull(find("支付宝"))
+        assertEquals("tv.danmaku.bili", WishMatch.find("B站", "", setOf("com.bilibili.app.in", "tv.danmaku.bili"), emptyMap())?.app)
+        assertEquals("com.twitter.android", WishMatch.find("X", "", setOf("com.twitter.android", "com.x.other"), emptyMap())?.app)
+        // What other wishes say of a name comes first.
+        assertEquals("com.google.android.calendar", find("微信", known = mapOf("微信" to setOf("com.google.android.calendar"))))
         assertEquals("com.tencent.mm", find("微 信", known = mapOf("微信" to setOf("com.tencent.mm"))))
         // A package given and not there isn't looked for by its name.
         assertNull(find("Telegram", "org.other.telegram"))
         assertEquals("com.foo.bar", WishMatch.packageIn(" com.foo.bar "))
         assertEquals("", WishMatch.packageIn("Foo.Bar"))
         assertEquals("", WishMatch.packageIn("Dr. Mario"))
+    }
+
+    @Test
+    fun knownNamesAreWrittenRight() {
+        assertTrue(KnownApps.names.size > 200)
+        for ((name, packages) in KnownApps.names) {
+            assertTrue(name, name.isNotEmpty() && packages.isNotEmpty())
+            for (p in packages) assertTrue(p, moe.shiomi.hometint.format.Safe.isPackage(p))
+        }
+    }
+
+    @Test
+    fun anAppNamedInTwoLanguagesIsOneRow() {
+        val id = library()
+        wish(id, alice, "WeChat")
+        wish(id, bob, "微信")
+        val row = rows(pool(id)).single()
+        assertEquals(2, row.int("count"))
     }
 
     @Test

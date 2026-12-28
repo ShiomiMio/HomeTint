@@ -489,7 +489,7 @@ object IconPackExport {
                     Log.w(TAG, "icon pack: build failed", e)
                     val itself = byItself.remove(r.pkg)
                     if (itself) Failures.background(app, Failures.Job.PACK, r.pkg, r.name, e.said())
-                    val message = e.message ?: e.toString()
+                    val message = if (e is Libraries.NoIconsException) app.getString(moe.shiomi.hometint.R.string.no_matching_icons) else e.message ?: e.toString()
                     val known = runCatching { (records(app) + pending(app)).any { it.pkg == r.pkg } }.getOrDefault(false)
                     main.post {
                         running = null

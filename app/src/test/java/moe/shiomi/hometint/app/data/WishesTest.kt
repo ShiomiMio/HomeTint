@@ -69,6 +69,10 @@ class WishesTest {
         assertEquals(0, p.rows[1].count)
         assertEquals("u_1", p.undo)
         assertNull(Wishes.pool(source, mapOf("library" to "../x")))
+        // Named in the user's language where it can be, as in the catalog.
+        val named = mapOf("library" to "lib1", "libraryName" to "Lib", "translations" to mapOf("zh-CN" to mapOf("name" to "图标库")))
+        assertEquals(listOf("Lib", "图标库"), listOf(Locale.FRENCH, Locale.SIMPLIFIED_CHINESE).map { Wishes.pool(source, named)!!.title(it) })
+        assertEquals(listOf("Lib", "图标库"), listOf(Locale.FRENCH, Locale.SIMPLIFIED_CHINESE).map { Feedbacks.inbox(source, named)!!.title(it) })
     }
 
     @Test

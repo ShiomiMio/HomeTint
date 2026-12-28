@@ -249,7 +249,7 @@
     <string name="packs_empty">Belum ada paket ikon</string>
     <string name="default_library_name">Pustaka ikon saya</string>
     <string name="no_glyph_apps">Belum ada aplikasi yang memiliki ikon Monet</string>
-    <string name="update_kept">Ikon yang dipertahankan dari aplikasi yang tidak ada di sini: %s</string>
+    <string name="update_kept">Ikon yang dipertahankan dari aplikasi yang tidak tercantum di sini: %s</string>
     <string name="import_title">Impor pustaka ikon</string>
     <string name="install">Instal</string>
     <string name="library_author">Pembuat</string>
@@ -862,7 +862,7 @@
     <string name="guide_library_summary">Memberi aplikasi ikon Monet dan ikon berwarna yang dirancang, bukan yang dibuat otomatis</string>
     <string name="browse_community">Jelajahi komunitas</string>
     <string name="rearm_failed">Tidak dapat mengaktifkan HomeTint lagi</string>
-    <string name="publish_failed">Ikon tidak dapat dikirim ke peluncur</string>
+    <string name="publish_failed">Ikon tidak dapat diterapkan ke peluncur</string>
     <string name="undo_failed">Tidak dapat mengurungkan</string>
     <string name="page_open_failed">Tidak dapat membuka halaman ini</string>
     <string name="background_failed">Gagal memperbarui paket ikon secara otomatis</string>
@@ -880,7 +880,7 @@
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Sumur harapan</string>
     <string name="wish_make">Buat harapan</string>
-    <string name="wish_send">Harapkan</string>
+    <string name="wish_send">Kirim</string>
     <string name="wish_app">Nama aplikasi</string>
     <string name="wish_choose_library">Pilih pustaka ikon</string>
     <string name="wish_installed">Aplikasi terinstal</string>
@@ -888,7 +888,7 @@
     <string name="wish_has_guess">“%s” mungkin sudah ada di pustaka ini</string>
     <string name="wish_anyway">Tetap harapkan</string>
     <string name="wish_declined">Pembuat tidak merencanakan “%s”</string>
-    <string name="wish_mine">Anda sudah mengharapkan “%s”</string>
+    <string name="wish_mine">“%s” sudah ada di harapan Anda</string>
     <string name="wish_others">“%s” ada di pustaka lain</string>
     <string name="wish_made">“%s” sudah diharapkan</string>
     <string name="wishes_mine">Harapan saya</string>
@@ -907,21 +907,21 @@
     <string name="wishes_take">Terima harapan</string>
     <string name="wishes_open">Harapan terbuka</string>
     <string name="wishes_apps">Aplikasi yang diharapkan</string>
-    <string name="wishes_confirm_header">Apakah harapan ini terkabul?</string>
+    <string name="wishes_confirm_header">Konfirmasi harapan yang terkabul</string>
     <string name="wishes_confirm">Konfirmasi</string>
     <string name="wish_guess">Cocok menurut nama: %s</string>
-    <string name="wish_in_library">Sudah ada di pustaka</string>
+    <string name="wish_in_library">Ada di pustaka</string>
     <string name="wish_mark_planned">Tandai sebagai direncanakan</string>
     <string name="wish_mark_granted">Tandai sebagai terkabul</string>
     <string name="wish_mark_declined">Tandai sebagai tidak direncanakan</string>
     <string name="wish_reopen">Tandai sebagai menunggu</string>
-    <string name="wishes_pool_none">Belum ada yang membuat harapan</string>
+    <string name="wishes_pool_none">Belum ada harapan</string>
     <string name="wishes_no_library">Saat ini tidak ada pustaka yang menerima harapan</string>
     <string name="wish_report">Laporkan harapan ini</string>
     <string name="feedback">Masukan</string>
     <string name="feedback_write">Kirim masukan</string>
     <string name="feedback_app">Aplikasi terkait</string>
-    <string name="feedback_app_none">Tidak dipilih</string>
+    <string name="feedback_app_none">Opsional</string>
     <string name="feedback_app_clear">Hapus pilihan aplikasi</string>
     <string name="feedback_text">Jelaskan masalahnya</string>
     <string name="feedback_send">Kirim</string>
@@ -943,10 +943,10 @@
     <string name="feedback_take">Terima masukan</string>
     <string name="feedback_report">Laporkan masukan ini</string>
     <string name="err_feedback_off">Pustaka ini tidak menerima masukan</string>
-    <string name="err_too_much_feedback">Terlalu banyak masukan terbuka untuk pustaka ini. Tunggu pembuatnya atau tarik sebagian.</string>
+    <string name="err_too_much_feedback">Masukan terbuka Anda untuk pustaka ini telah mencapai batas. Tunggu tanggapan pembuatnya, atau tarik sebagian.</string>
     <string name="err_wishes_off">Pustaka ini tidak menerima harapan</string>
-    <string name="err_already_wished">Anda sudah mengharapkan aplikasi ini</string>
-    <string name="err_too_many_wishes">Harapan Anda yang menunggu di pustaka ini terlalu banyak. Tunggu beberapa terkabul, atau tarik salah satu.</string>
+    <string name="err_already_wished">Aplikasi ini sudah ada di harapan Anda</string>
+    <string name="err_too_many_wishes">Harapan Anda yang menunggu di pustaka ini telah mencapai batas. Tunggu sebagian terkabul, atau tarik salah satu.</string>
     <plurals name="diff_added">
         <item quantity="other">%d ikon baru</item>
     </plurals>

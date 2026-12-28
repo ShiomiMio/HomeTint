@@ -103,7 +103,7 @@
 | `GET /api/v1/me/written`、`POST /api/v1/me/replies/seen` | 是 | 自己寫的評論，標出新的回覆 / 全部標為已讀 |
 | `GET /api/v1/me/wishes`、`POST /api/v1/me/wishes/seen` | 是 | 自己的願望，新的在前（`id`、`library`、`libraryName`、`name`、`package`、`status`：`waiting`、`planned`、`granted`、`declined` 或 `removed`、`version` 和日期），標出上次查看後實現的 / 標為已看 |
 | `DELETE` / `PUT /api/v1/me/wishes/<id>` | 是 | 撤回願望 / 復原 10 分鐘內撤回的願望 |
-| `POST /api/v1/libraries/<id>/wishes/check` | 是 | `{"name": "…", "package": "…"}`（`package` 可省略），許願前查詢：圖示庫裡這個應用程式的圖示（`has`，依名稱比對到的 `exact` 為 `false`）、自己未實現的同一願望（`mine`）、作者是否已表示暫無計劃（`declined`），以及有這個應用程式的其他公開圖示庫（`others`，只列幾個） |
+| `POST /api/v1/libraries/<id>/wishes/check` | 是 | `{"name": "…", "package": "…"}`（`package` 可省略），許願前查詢：圖示庫裡這個應用程式的圖示（`has`，依名稱比對到的 `exact` 為 `false`；常用應用程式可依多種語言的名稱辨識）、自己未實現的同一願望（`mine`）、作者是否已表示暫無計劃（`declined`），以及有這個應用程式的其他公開圖示庫（`others`，只列幾個） |
 | `POST /api/v1/libraries/<id>/wishes` | 是 | 請求內容同上：許願（201）。錯誤：403 `own_library`、403 `wishes_off`、409 `already_wished`、409 `too_many_wishes`、429 `rate_limited` |
 | `GET` / `PUT /api/v1/libraries/<id>/wishes` | 是 | 圖示庫作者用：統計（`open`、`granted`、`recent`、`apps`、`new`、`confirm`）和每個應用程式一列的願望及人數，`maybe` 是可能實現了它的版本 / `{"on": false}` 不再接受許願 |
 | `POST /api/v1/libraries/<id>/wishes/answer` | 是 | 作者用：`{"changes": [{"app": "<列編號>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}`（`keep`：這個版本沒有實現，不再就它詢問），傳回 `undo`；`{"undo": "…"}` 撤銷該次操作 |

@@ -111,9 +111,10 @@ unlike English's, or plural forms Android doesn't use for it.
   page: a section of library reviews (and the library author's replies to them) that users reported; buttons that
   remove one; a label on a review its writer deleted (the server keeps a copy for administrators for 30 days).
 - `wish*`, `err_*wish*`: the wishing well: a user wishes for an app's icon in someone's icon library; its author sees which
-  apps were wished for and how often (never by whom) and says what becomes of them (planned, came true, not planned).
-  `%s` is the app's name, in `wish_on` a date, in `wish_guess` a package name. Use one word for "wish" throughout, a warm one.
-  `wishes_take`: a switch of the library; `wish_waiting` … `wish_removed`: a wish's state, as a label.
+  apps were wished for and how often (never by whom) and says what becomes of them (planned, fulfilled, not planned).
+  `%s` is the app's name, in `wish_on` a date, in `wish_guess` a package name. Use one word for "wish" throughout; the texts are
+  statements in a neutral, formal tone: no exclamations, no questions as headers.
+  `wish_send`: the page's button that submits the wish. `wishes_take`: a switch of the library; `wish_waiting` … `wish_removed`: a wish's state, as a label.
 - `srv_admin_wishes`, `srv_admin_wish_done`: the web moderation page: wishes whose text a library's author reported, and
   the button that says one was looked at.
 - `about_contributors`: About's section title over the GitHub avatars of the people who worked on the app's repository
