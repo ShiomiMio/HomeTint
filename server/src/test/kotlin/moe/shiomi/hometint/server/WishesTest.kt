@@ -322,6 +322,38 @@ class WishesTest {
     }
 
     @Test
+    fun aReasonReachesEveryWisherAndCanBeReported() {
+        val id = library()
+        wish(id, alice, "Foo", "com.foo.app")
+        wish(id, bob, "Foo", "com.foo.app")
+        val row = rows(pool(id)).single().str("app")
+        val body = mapOf("changes" to listOf(mapOf("app" to row, "action" to "decline")), "reason" to "Only games here")
+        val undo = ok("POST", "libraries/$id/wishes/answer", author, body).str("undo")
+        assertEquals(listOf("Only games here", "Only games here"), listOf(alice, bob).map { mine(it)[0].str("reason") })
+        assertEquals("Only games here", rows(pool(id)).single().str("reason"))
+        ok("POST", "me/wishes/${mine(alice)[0].str("id")}/report", alice, mapOf("reason" to "inappropriate"), 204)
+        assertFalse(store.get(id)!!.hidden)
+        ok("POST", "libraries/$id/wishes/answer", author, mapOf("undo" to undo))
+        assertEquals("", mine(alice)[0].str("reason"))
+        refused("too_long", 400, "POST", "libraries/$id/wishes/answer", author, body + ("reason" to "字".repeat(WishState.REASON_MAX + 1)))
+    }
+
+    @Test
+    fun theAppsOfEveryLibraryInOneList() {
+        val first = library("com.foo.app" to 1, "com.bar.app" to 2)
+        publish("1.0", "com.foo.app" to 3, name = "Other")
+        val r = send("GET", "apps", null)
+        val list = json(r)
+        val packages = list.list("packages").map { it.toString() }
+        assertEquals(setOf("com.foo.app", "com.bar.app"), packages.toSet())
+        val libraries = list.obj("libraries")!!
+        assertEquals(2, libraries.size)
+        val of = libraries[store.get(first)!!.sha256] as List<*>
+        assertEquals(setOf("com.foo.app", "com.bar.app"), of.map { packages[(it as Number).toInt()] }.toSet())
+        assertTrue(r.headers().firstValue("ETag").isPresent)
+    }
+
+    @Test
     fun takenBackAndRestored() {
         val id = library()
         val w = wish(id, alice, "Foo", "com.foo.app").str("id")

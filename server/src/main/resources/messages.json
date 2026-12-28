@@ -20,6 +20,8 @@
    "admins_revoke_confirm": "Remove",
    "admins_revoke_title": "Remove @%s from the administrators?",
    "admins_withdraw": "Withdraw invitation",
+   "answer_reason": "Note to the user (optional)",
+   "author_reason": "Author’s note: %s",
    "back": "Back",
    "clear": "Clear",
    "community": "Community libraries",
@@ -119,6 +121,15 @@
    "err_taken_down": "This content was taken down and can’t be uploaded again",
    "err_too_large": "The library exceeds the size limit",
    "err_too_long": "Too long",
+   "feedback_confirm_header": "Confirm fixed feedback",
+   "feedback_declined": "Won’t fix",
+   "feedback_fixed": "Fixed",
+   "feedback_mark_declined": "Mark as won’t fix",
+   "feedback_mark_fixed": "Mark as fixed",
+   "feedback_none": "No feedback yet",
+   "feedback_open": "Open",
+   "feedback_received": "Feedback on my libraries",
+   "feedback_reopen": "Mark as open",
    "filter_all": "All",
    "import_failed": "Couldn’t import",
    "import_no_icons": "This archive contains no PNG or WebP icons",
@@ -428,7 +439,19 @@
    "upload_rules": "Uploaded libraries are public at once. Upload only icons you have the right to share. A library reported by several users is hidden until a maintainer reviews it.",
    "uploaded": "Uploaded “%s”",
    "uploading": "Uploading",
-   "version_value": "Version %s"
+   "version_value": "Version %s",
+   "wish_granted": "Fulfilled",
+   "wish_mark_declined": "Mark as not planned",
+   "wish_mark_granted": "Mark as fulfilled",
+   "wish_mark_planned": "Mark as planned",
+   "wish_not_planned": "Not planned",
+   "wish_planned": "Planned",
+   "wish_reopen": "Mark as waiting",
+   "wish_waiting": "Waiting",
+   "wishes_confirm": "Confirm",
+   "wishes_confirm_header": "Confirm fulfilled wishes",
+   "wishes_none": "No wishes yet",
+   "wishes_received": "Wishes for my libraries"
   },
   "en-GB": {
    "about_support": "Support development",
@@ -449,6 +472,8 @@
    "admins_revoke_confirm": "Remove",
    "admins_revoke_title": "Remove @%s from the administrators?",
    "admins_withdraw": "Withdraw invitation",
+   "answer_reason": "Note to the user (optional)",
+   "author_reason": "Author’s note: %s",
    "back": "Back",
    "clear": "Clear",
    "community": "Community libraries",
@@ -548,6 +573,15 @@
    "err_taken_down": "This content was taken down and can’t be uploaded again",
    "err_too_large": "The library exceeds the size limit",
    "err_too_long": "Too long",
+   "feedback_confirm_header": "Confirm fixed feedback",
+   "feedback_declined": "Won’t fix",
+   "feedback_fixed": "Fixed",
+   "feedback_mark_declined": "Mark as won’t fix",
+   "feedback_mark_fixed": "Mark as fixed",
+   "feedback_none": "No feedback yet",
+   "feedback_open": "Open",
+   "feedback_received": "Feedback on my libraries",
+   "feedback_reopen": "Mark as open",
    "filter_all": "All",
    "import_failed": "Couldn’t import",
    "import_no_icons": "This archive contains no PNG or WebP icons",
@@ -857,7 +891,19 @@
    "upload_rules": "Uploaded libraries are public at once. Upload only icons you have the right to share. A library reported by several users is hidden until a maintainer reviews it.",
    "uploaded": "Uploaded “%s”",
    "uploading": "Uploading",
-   "version_value": "Version %s"
+   "version_value": "Version %s",
+   "wish_granted": "Fulfilled",
+   "wish_mark_declined": "Mark as not planned",
+   "wish_mark_granted": "Mark as fulfilled",
+   "wish_mark_planned": "Mark as planned",
+   "wish_not_planned": "Not planned",
+   "wish_planned": "Planned",
+   "wish_reopen": "Mark as waiting",
+   "wish_waiting": "Waiting",
+   "wishes_confirm": "Confirm",
+   "wishes_confirm_header": "Confirm fulfilled wishes",
+   "wishes_none": "No wishes yet",
+   "wishes_received": "Wishes for my libraries"
   },
   "zh-CN": {
    "about_support": "支持开发",
@@ -878,6 +924,8 @@
    "admins_revoke_confirm": "移出",
    "admins_revoke_title": "将 @%s 移出管理员？",
    "admins_withdraw": "撤回邀请",
+   "answer_reason": "说明（可选）",
+   "author_reason": "作者说明：%s",
    "back": "返回",
    "clear": "清除",
    "community": "社区图标库",
@@ -977,6 +1025,15 @@
    "err_taken_down": "这份内容已被下架，不能再次上传",
    "err_too_large": "图标库超出了大小限制",
    "err_too_long": "内容太长",
+   "feedback_confirm_header": "确认已修复的反馈",
+   "feedback_declined": "不处理",
+   "feedback_fixed": "已修复",
+   "feedback_mark_declined": "标记为不处理",
+   "feedback_mark_fixed": "标记为已修复",
+   "feedback_none": "暂无反馈",
+   "feedback_open": "待处理",
+   "feedback_received": "我的图标库收到的反馈",
+   "feedback_reopen": "标记为待处理",
    "filter_all": "全部",
    "import_failed": "导入失败",
    "import_no_icons": "此压缩包中没有 PNG 或 WebP 格式的图标",
@@ -1286,7 +1343,19 @@
    "upload_rules": "上传后，图标库会立即公开。请只上传你有权分享的图标。被多名用户举报的图标库会被隐藏，等待管理员审核。",
    "uploaded": "已上传“%s”",
    "uploading": "正在上传",
-   "version_value": "版本 %s"
+   "version_value": "版本 %s",
+   "wish_granted": "已实现",
+   "wish_mark_declined": "标记为暂无计划",
+   "wish_mark_granted": "标记为已实现",
+   "wish_mark_planned": "标记为计划中",
+   "wish_not_planned": "暂无计划",
+   "wish_planned": "计划中",
+   "wish_reopen": "标记为等待中",
+   "wish_waiting": "等待中",
+   "wishes_confirm": "确认",
+   "wishes_confirm_header": "确认已实现的愿望",
+   "wishes_none": "暂无愿望",
+   "wishes_received": "我的图标库收到的愿望"
   },
   "zh-TW": {
    "about_support": "支持開發",
@@ -1307,6 +1376,8 @@
    "admins_revoke_confirm": "移除",
    "admins_revoke_title": "要移除 @%s 的管理員身分嗎？",
    "admins_withdraw": "撤回邀請",
+   "answer_reason": "說明（選填）",
+   "author_reason": "作者說明：%s",
    "back": "返回",
    "clear": "清除",
    "community": "社群圖示庫",
@@ -1406,6 +1477,15 @@
    "err_taken_down": "這份內容已被下架，無法再次上傳",
    "err_too_large": "圖示庫超出了大小限制",
    "err_too_long": "內容太長",
+   "feedback_confirm_header": "確認已修復的回報",
+   "feedback_declined": "不處理",
+   "feedback_fixed": "已修正",
+   "feedback_mark_declined": "標示為不處理",
+   "feedback_mark_fixed": "標示為已修正",
+   "feedback_none": "尚無回報",
+   "feedback_open": "待處理",
+   "feedback_received": "我的圖示庫收到的回報",
+   "feedback_reopen": "標示為待處理",
    "filter_all": "全部",
    "import_failed": "匯入失敗",
    "import_no_icons": "此壓縮檔中沒有 PNG 或 WebP 格式的圖示",
@@ -1715,7 +1795,19 @@
    "upload_rules": "上傳後，圖示庫會立即公開。請只上傳你有權分享的圖示。遭多名使用者檢舉的圖示庫會被隱藏，等待管理員審核。",
    "uploaded": "已上傳「%s」",
    "uploading": "上傳中",
-   "version_value": "版本 %s"
+   "version_value": "版本 %s",
+   "wish_granted": "已實現",
+   "wish_mark_declined": "標示為暫無計畫",
+   "wish_mark_granted": "標示為已實現",
+   "wish_mark_planned": "標示為計畫中",
+   "wish_not_planned": "暫無計畫",
+   "wish_planned": "計畫中",
+   "wish_reopen": "標示為等待中",
+   "wish_waiting": "等待中",
+   "wishes_confirm": "確認",
+   "wishes_confirm_header": "確認已實現的願望",
+   "wishes_none": "尚無願望",
+   "wishes_received": "我的圖示庫收到的願望"
   },
   "zh-HK": {
    "about_support": "支持開發",
@@ -1736,6 +1828,8 @@
    "admins_revoke_confirm": "移除",
    "admins_revoke_title": "要移除 @%s 的管理員身份嗎？",
    "admins_withdraw": "撤回邀請",
+   "answer_reason": "說明（選填）",
+   "author_reason": "作者說明：%s",
    "back": "返回",
    "clear": "清除",
    "community": "社群圖示庫",
@@ -1835,6 +1929,15 @@
    "err_taken_down": "這份內容已被下架，無法再次上載",
    "err_too_large": "圖示庫超出了大小限制",
    "err_too_long": "內容太長",
+   "feedback_confirm_header": "確認已修復的回報",
+   "feedback_declined": "不處理",
+   "feedback_fixed": "已修正",
+   "feedback_mark_declined": "標示為不處理",
+   "feedback_mark_fixed": "標示為已修正",
+   "feedback_none": "尚無回報",
+   "feedback_open": "待處理",
+   "feedback_received": "我的圖示庫收到的回報",
+   "feedback_reopen": "標示為待處理",
    "filter_all": "全部",
    "import_failed": "匯入失敗",
    "import_no_icons": "此壓縮檔中沒有 PNG 或 WebP 格式的圖示",
@@ -2144,7 +2247,19 @@
    "upload_rules": "上載後，圖示庫會立即公開。請只上載你有權分享的圖示。被多名用戶舉報的圖示庫會被隱藏，等待管理員審核。",
    "uploaded": "已上載「%s」",
    "uploading": "上載中",
-   "version_value": "版本 %s"
+   "version_value": "版本 %s",
+   "wish_granted": "已實現",
+   "wish_mark_declined": "標示為暫無計劃",
+   "wish_mark_granted": "標示為已實現",
+   "wish_mark_planned": "標示為計劃中",
+   "wish_not_planned": "暫無計劃",
+   "wish_planned": "計劃中",
+   "wish_reopen": "標示為等待中",
+   "wish_waiting": "等待中",
+   "wishes_confirm": "確認",
+   "wishes_confirm_header": "確認已實現的願望",
+   "wishes_none": "尚無願望",
+   "wishes_received": "我的圖示庫收到的願望"
   },
   "ja": {
    "about_support": "開発を支援",
@@ -2165,6 +2280,8 @@
    "admins_revoke_confirm": "外す",
    "admins_revoke_title": "@%s を管理者から外しますか？",
    "admins_withdraw": "招待を取り消す",
+   "answer_reason": "理由（任意）",
+   "author_reason": "作者のコメント：%s",
    "back": "戻る",
    "clear": "クリア",
    "community": "コミュニティのライブラリ",
@@ -2264,6 +2381,15 @@
    "err_taken_down": "この内容は公開停止になっているため、再度アップロードできません",
    "err_too_large": "ライブラリがサイズの上限を超えています",
    "err_too_long": "長すぎます",
+   "feedback_confirm_header": "修正済みフィードバックの確認",
+   "feedback_declined": "対応なし",
+   "feedback_fixed": "修正済み",
+   "feedback_mark_declined": "「対応なし」にする",
+   "feedback_mark_fixed": "「修正済み」にする",
+   "feedback_none": "フィードバックはまだありません",
+   "feedback_open": "未対応",
+   "feedback_received": "自分のライブラリへのフィードバック",
+   "feedback_reopen": "「未対応」に戻す",
    "filter_all": "すべて",
    "import_failed": "インポートできませんでした",
    "import_no_icons": "このアーカイブには PNG / WebP 形式のアイコンが含まれていません",
@@ -2573,7 +2699,19 @@
    "upload_rules": "アップロードしたライブラリはすぐに公開されます。共有する権利のあるアイコンだけをアップロードしてください。複数のユーザーから報告されたライブラリは、管理者が確認するまで非表示になります。",
    "uploaded": "「%s」をアップロードしました",
    "uploading": "アップロード中",
-   "version_value": "バージョン %s"
+   "version_value": "バージョン %s",
+   "wish_granted": "実現済み",
+   "wish_mark_declined": "「予定なし」にする",
+   "wish_mark_granted": "「実現済み」にする",
+   "wish_mark_planned": "「予定あり」にする",
+   "wish_not_planned": "予定なし",
+   "wish_planned": "予定あり",
+   "wish_reopen": "「待機中」に戻す",
+   "wish_waiting": "待機中",
+   "wishes_confirm": "確定",
+   "wishes_confirm_header": "実現した願いごとの確認",
+   "wishes_none": "願いごとはまだありません",
+   "wishes_received": "自分のライブラリへの願いごと"
   },
   "ko": {
    "about_support": "개발 후원",
@@ -2594,6 +2732,8 @@
    "admins_revoke_confirm": "제외",
    "admins_revoke_title": "@%s님을 관리자에서 제외할까요?",
    "admins_withdraw": "초대 취소",
+   "answer_reason": "사유(선택사항)",
+   "author_reason": "제작자 설명: %s",
    "back": "뒤로",
    "clear": "지우기",
    "community": "커뮤니티 라이브러리",
@@ -2693,6 +2833,15 @@
    "err_taken_down": "이 콘텐츠는 게시 중단되어 다시 업로드할 수 없습니다",
    "err_too_large": "라이브러리가 크기 제한을 초과합니다",
    "err_too_long": "너무 깁니다",
+   "feedback_confirm_header": "해결된 피드백 확인",
+   "feedback_declined": "수정 안 함",
+   "feedback_fixed": "수정됨",
+   "feedback_mark_declined": "수정 안 함으로 표시",
+   "feedback_mark_fixed": "수정됨으로 표시",
+   "feedback_none": "아직 피드백이 없습니다",
+   "feedback_open": "대기 중",
+   "feedback_received": "내 라이브러리에 온 피드백",
+   "feedback_reopen": "대기 중으로 표시",
    "filter_all": "전체",
    "import_failed": "가져오지 못했습니다",
    "import_no_icons": "이 압축 파일에는 PNG 또는 WebP 아이콘이 없습니다",
@@ -3002,7 +3151,19 @@
    "upload_rules": "업로드한 라이브러리는 즉시 공개됩니다. 공유할 권리가 있는 아이콘만 업로드하세요. 여러 사용자가 신고한 라이브러리는 관리자가 검토할 때까지 숨겨집니다.",
    "uploaded": "‘%s’ 라이브러리를 업로드했습니다",
    "uploading": "업로드 중",
-   "version_value": "버전 %s"
+   "version_value": "버전 %s",
+   "wish_granted": "이루어짐",
+   "wish_mark_declined": "계획 없음으로 표시",
+   "wish_mark_granted": "이루어짐으로 표시",
+   "wish_mark_planned": "예정됨으로 표시",
+   "wish_not_planned": "계획 없음",
+   "wish_planned": "예정됨",
+   "wish_reopen": "대기 중으로 표시",
+   "wish_waiting": "대기 중",
+   "wishes_confirm": "확인",
+   "wishes_confirm_header": "이루어진 소원 확인",
+   "wishes_none": "아직 소원이 없습니다",
+   "wishes_received": "내 라이브러리에 온 소원"
   },
   "de": {
    "about_support": "Entwicklung unterstützen",
@@ -3023,6 +3184,8 @@
    "admins_revoke_confirm": "Entfernen",
    "admins_revoke_title": "@%s als Administrator entfernen?",
    "admins_withdraw": "Einladung zurückziehen",
+   "answer_reason": "Begründung (optional)",
+   "author_reason": "Begründung des Autors: %s",
    "back": "Zurück",
    "clear": "Löschen",
    "community": "Community-Bibliotheken",
@@ -3122,6 +3285,15 @@
    "err_taken_down": "Dieser Inhalt wurde entfernt und kann nicht erneut hochgeladen werden",
    "err_too_large": "Die Bibliothek überschreitet das Größenlimit",
    "err_too_long": "Zu lang",
+   "feedback_confirm_header": "Behobenes Feedback bestätigen",
+   "feedback_declined": "Wird nicht behoben",
+   "feedback_fixed": "Behoben",
+   "feedback_mark_declined": "Als „Wird nicht behoben“ markieren",
+   "feedback_mark_fixed": "Als behoben markieren",
+   "feedback_none": "Noch kein Feedback",
+   "feedback_open": "Offen",
+   "feedback_received": "Feedback zu meinen Bibliotheken",
+   "feedback_reopen": "Als offen markieren",
    "filter_all": "Alle",
    "import_failed": "Import fehlgeschlagen",
    "import_no_icons": "Dieses Archiv enthält keine PNG- oder WebP-Symbole",
@@ -3431,7 +3603,19 @@
    "upload_rules": "Hochgeladene Bibliotheken sind sofort öffentlich. Lade nur Symbole hoch, die du teilen darfst. Eine von mehreren Nutzern gemeldete Bibliothek wird ausgeblendet, bis ein Maintainer sie prüft.",
    "uploaded": "„%s“ hochgeladen",
    "uploading": "Wird hochgeladen",
-   "version_value": "Version %s"
+   "version_value": "Version %s",
+   "wish_granted": "Erfüllt",
+   "wish_mark_declined": "Als nicht geplant markieren",
+   "wish_mark_granted": "Als erfüllt markieren",
+   "wish_mark_planned": "Als geplant markieren",
+   "wish_not_planned": "Nicht geplant",
+   "wish_planned": "Geplant",
+   "wish_reopen": "Als offen markieren",
+   "wish_waiting": "Offen",
+   "wishes_confirm": "Bestätigen",
+   "wishes_confirm_header": "Erfüllte Wünsche bestätigen",
+   "wishes_none": "Noch keine Wünsche",
+   "wishes_received": "Wünsche an meine Bibliotheken"
   },
   "es": {
    "about_support": "Apoyar el desarrollo",
@@ -3452,6 +3636,8 @@
    "admins_revoke_confirm": "Quitar",
    "admins_revoke_title": "¿Quitar a @%s de los administradores?",
    "admins_withdraw": "Retirar invitación",
+   "answer_reason": "Motivo (opcional)",
+   "author_reason": "Motivo del autor: %s",
    "back": "Atrás",
    "clear": "Borrar",
    "community": "Bibliotecas de la comunidad",
@@ -3551,6 +3737,15 @@
    "err_taken_down": "Este contenido fue retirado y no se puede volver a subir",
    "err_too_large": "La biblioteca supera el límite de tamaño",
    "err_too_long": "Demasiado largo",
+   "feedback_confirm_header": "Confirmar comentarios resueltos",
+   "feedback_declined": "No se corregirá",
+   "feedback_fixed": "Corregido",
+   "feedback_mark_declined": "Marcar como «No se corregirá»",
+   "feedback_mark_fixed": "Marcar como corregido",
+   "feedback_none": "Aún no hay comentarios",
+   "feedback_open": "Pendiente",
+   "feedback_received": "Comentarios sobre mis bibliotecas",
+   "feedback_reopen": "Marcar como pendiente",
    "filter_all": "Todas",
    "import_failed": "No se pudo importar",
    "import_no_icons": "Este archivo no contiene iconos PNG ni WebP",
@@ -3860,7 +4055,19 @@
    "upload_rules": "Las bibliotecas subidas son públicas de inmediato. Sube solo iconos que tengas derecho a compartir. Una biblioteca denunciada por varios usuarios se oculta hasta que un administrador la revise.",
    "uploaded": "Se ha subido “%s”",
    "uploading": "Subiendo",
-   "version_value": "Versión %s"
+   "version_value": "Versión %s",
+   "wish_granted": "Cumplido",
+   "wish_mark_declined": "Marcar como no previsto",
+   "wish_mark_granted": "Marcar como cumplido",
+   "wish_mark_planned": "Marcar como previsto",
+   "wish_not_planned": "No previsto",
+   "wish_planned": "Previsto",
+   "wish_reopen": "Marcar como en espera",
+   "wish_waiting": "En espera",
+   "wishes_confirm": "Confirmar",
+   "wishes_confirm_header": "Confirmar deseos cumplidos",
+   "wishes_none": "Aún no hay deseos",
+   "wishes_received": "Deseos para mis bibliotecas"
   },
   "fr": {
    "about_support": "Soutenir le développement",
@@ -3881,6 +4088,8 @@
    "admins_revoke_confirm": "Retirer",
    "admins_revoke_title": "Retirer @%s des administrateurs ?",
    "admins_withdraw": "Annuler l’invitation",
+   "answer_reason": "Motif (facultatif)",
+   "author_reason": "Motif de l’auteur : %s",
    "back": "Retour",
    "clear": "Effacer",
    "community": "Bibliothèques de la communauté",
@@ -3980,6 +4189,15 @@
    "err_taken_down": "Ce contenu a été retiré et ne peut pas être publié de nouveau",
    "err_too_large": "La bibliothèque dépasse la taille maximale",
    "err_too_long": "Trop long",
+   "feedback_confirm_header": "Confirmer les commentaires résolus",
+   "feedback_declined": "Ne sera pas corrigé",
+   "feedback_fixed": "Corrigé",
+   "feedback_mark_declined": "Marquer comme « Ne sera pas corrigé »",
+   "feedback_mark_fixed": "Marquer comme corrigé",
+   "feedback_none": "Aucun commentaire pour l’instant",
+   "feedback_open": "En attente",
+   "feedback_received": "Commentaires sur mes bibliothèques",
+   "feedback_reopen": "Marquer comme en attente",
    "filter_all": "Toutes",
    "import_failed": "Échec de l’importation",
    "import_no_icons": "Cette archive ne contient aucune icône PNG ou WebP",
@@ -4289,7 +4507,19 @@
    "upload_rules": "Les bibliothèques publiées sont immédiatement visibles par tous. Ne publiez que des icônes que vous avez le droit de partager. Une bibliothèque signalée par plusieurs utilisateurs est masquée jusqu’à ce qu’un mainteneur l’examine.",
    "uploaded": "« %s » publiée",
    "uploading": "Publication",
-   "version_value": "Version %s"
+   "version_value": "Version %s",
+   "wish_granted": "Exaucé",
+   "wish_mark_declined": "Marquer comme non prévu",
+   "wish_mark_granted": "Marquer comme exaucé",
+   "wish_mark_planned": "Marquer comme prévu",
+   "wish_not_planned": "Non prévu",
+   "wish_planned": "Prévu",
+   "wish_reopen": "Marquer comme en attente",
+   "wish_waiting": "En attente",
+   "wishes_confirm": "Confirmer",
+   "wishes_confirm_header": "Confirmer les vœux exaucés",
+   "wishes_none": "Aucun vœu pour le moment",
+   "wishes_received": "Vœux pour mes bibliothèques"
   },
   "pt-BR": {
    "about_support": "Apoiar o desenvolvimento",
@@ -4310,6 +4540,8 @@
    "admins_revoke_confirm": "Remover",
    "admins_revoke_title": "Remover @%s dos administradores?",
    "admins_withdraw": "Cancelar convite",
+   "answer_reason": "Motivo (opcional)",
+   "author_reason": "Motivo do autor: %s",
    "back": "Voltar",
    "clear": "Limpar",
    "community": "Bibliotecas da comunidade",
@@ -4409,6 +4641,15 @@
    "err_taken_down": "Este conteúdo foi removido e não pode ser enviado de novo",
    "err_too_large": "A biblioteca excede o limite de tamanho",
    "err_too_long": "Muito longo",
+   "feedback_confirm_header": "Confirmar feedback resolvido",
+   "feedback_declined": "Não será corrigido",
+   "feedback_fixed": "Corrigido",
+   "feedback_mark_declined": "Marcar como “Não será corrigido”",
+   "feedback_mark_fixed": "Marcar como corrigido",
+   "feedback_none": "Ainda não há feedback",
+   "feedback_open": "Em aberto",
+   "feedback_received": "Feedback das minhas bibliotecas",
+   "feedback_reopen": "Marcar como em aberto",
    "filter_all": "Todos",
    "import_failed": "Não foi possível importar",
    "import_no_icons": "Este arquivo não contém ícones PNG nem WebP",
@@ -4718,7 +4959,19 @@
    "upload_rules": "As bibliotecas enviadas ficam públicas imediatamente. Envie apenas ícones que você tem o direito de compartilhar. Uma biblioteca denunciada por vários usuários fica oculta até que um administrador a revise.",
    "uploaded": "“%s” enviada",
    "uploading": "Enviando",
-   "version_value": "Versão %s"
+   "version_value": "Versão %s",
+   "wish_granted": "Realizado",
+   "wish_mark_declined": "Marcar como não planejado",
+   "wish_mark_granted": "Marcar como realizado",
+   "wish_mark_planned": "Marcar como planejado",
+   "wish_not_planned": "Não planejado",
+   "wish_planned": "Planejado",
+   "wish_reopen": "Marcar como aguardando",
+   "wish_waiting": "Aguardando",
+   "wishes_confirm": "Confirmar",
+   "wishes_confirm_header": "Confirmar pedidos realizados",
+   "wishes_none": "Ainda não há pedidos",
+   "wishes_received": "Pedidos para minhas bibliotecas"
   },
   "ru": {
    "about_support": "Поддержать разработку",
@@ -4739,6 +4992,8 @@
    "admins_revoke_confirm": "Удалить",
    "admins_revoke_title": "Удалить @%s из администраторов?",
    "admins_withdraw": "Отозвать приглашение",
+   "answer_reason": "Причина (необязательно)",
+   "author_reason": "Пояснение автора: %s",
    "back": "Назад",
    "clear": "Очистить",
    "community": "Библиотеки сообщества",
@@ -4838,6 +5093,15 @@
    "err_taken_down": "Этот контент снят с публикации, загрузить его снова нельзя",
    "err_too_large": "Библиотека превышает допустимый размер",
    "err_too_long": "Слишком длинный текст",
+   "feedback_confirm_header": "Подтверждение исправленного",
+   "feedback_declined": "Не будет исправлено",
+   "feedback_fixed": "Исправлено",
+   "feedback_mark_declined": "Отметить: не будет исправлено",
+   "feedback_mark_fixed": "Отметить: исправлено",
+   "feedback_none": "Сообщений пока нет",
+   "feedback_open": "Открыто",
+   "feedback_received": "Сообщения о моих библиотеках",
+   "feedback_reopen": "Отметить: открыто",
    "filter_all": "Все",
    "import_failed": "Не удалось импортировать",
    "import_no_icons": "В этом архиве нет значков PNG или WebP",
@@ -5147,7 +5411,19 @@
    "upload_rules": "Загруженные библиотеки сразу становятся общедоступными. Загружайте только значки, которыми вы вправе делиться. Библиотека, на которую пожаловались несколько пользователей, скрывается до проверки модератором.",
    "uploaded": "Библиотека «%s» загружена",
    "uploading": "Загрузка",
-   "version_value": "Версия %s"
+   "version_value": "Версия %s",
+   "wish_granted": "Исполнено",
+   "wish_mark_declined": "Отметить: не планируется",
+   "wish_mark_granted": "Отметить: исполнено",
+   "wish_mark_planned": "Отметить: в планах",
+   "wish_not_planned": "Не планируется",
+   "wish_planned": "В планах",
+   "wish_reopen": "Отметить: в ожидании",
+   "wish_waiting": "В ожидании",
+   "wishes_confirm": "Подтвердить",
+   "wishes_confirm_header": "Подтверждение исполненных желаний",
+   "wishes_none": "Желаний пока нет",
+   "wishes_received": "Желания для моих библиотек"
   },
   "tr": {
    "about_support": "Geliştirmeyi destekle",
@@ -5168,6 +5444,8 @@
    "admins_revoke_confirm": "Çıkar",
    "admins_revoke_title": "@%s yöneticilerden çıkarılsın mı?",
    "admins_withdraw": "Daveti geri çek",
+   "answer_reason": "Gerekçe (isteğe bağlı)",
+   "author_reason": "Yazarın gerekçesi: %s",
    "back": "Geri",
    "clear": "Temizle",
    "community": "Topluluk kitaplıkları",
@@ -5267,6 +5545,15 @@
    "err_taken_down": "Bu içerik yayından kaldırıldı ve yeniden yüklenemez",
    "err_too_large": "Kitaplık boyut sınırını aşıyor",
    "err_too_long": "Çok uzun",
+   "feedback_confirm_header": "Düzeltilen geri bildirimleri onayla",
+   "feedback_declined": "Düzeltilmeyecek",
+   "feedback_fixed": "Düzeltildi",
+   "feedback_mark_declined": "Düzeltilmeyecek olarak işaretle",
+   "feedback_mark_fixed": "Düzeltildi olarak işaretle",
+   "feedback_none": "Henüz geri bildirim yok",
+   "feedback_open": "Açık",
+   "feedback_received": "Kitaplıklarıma gelen geri bildirimler",
+   "feedback_reopen": "Açık olarak işaretle",
    "filter_all": "Tümü",
    "import_failed": "İçe aktarılamadı",
    "import_no_icons": "Bu arşivde PNG veya WebP simge yok",
@@ -5576,7 +5863,19 @@
    "upload_rules": "Yüklenen kitaplıklar hemen herkese açık olur. Yalnızca paylaşma hakkına sahip olduğunuz simgeleri yükleyin. Birkaç kullanıcı tarafından bildirilen bir kitaplık, bir yönetici inceleyene kadar gizlenir.",
    "uploaded": "“%s” topluluğa yüklendi",
    "uploading": "Karşıya yükleniyor",
-   "version_value": "Sürüm %s"
+   "version_value": "Sürüm %s",
+   "wish_granted": "Gerçekleşti",
+   "wish_mark_declined": "Planlanmıyor olarak işaretle",
+   "wish_mark_granted": "Gerçekleşti olarak işaretle",
+   "wish_mark_planned": "Planlandı olarak işaretle",
+   "wish_not_planned": "Planlanmıyor",
+   "wish_planned": "Planlandı",
+   "wish_reopen": "Bekliyor olarak işaretle",
+   "wish_waiting": "Bekliyor",
+   "wishes_confirm": "Onayla",
+   "wishes_confirm_header": "Gerçekleşen dilekleri onayla",
+   "wishes_none": "Henüz dilek yok",
+   "wishes_received": "Kitaplıklarım için dilekler"
   },
   "ar": {
    "about_support": "دعم التطوير",
@@ -5597,6 +5896,8 @@
    "admins_revoke_confirm": "إزالة",
    "admins_revoke_title": "هل تريد إزالة ‎@%s من المشرفين؟",
    "admins_withdraw": "سحب الدعوة",
+   "answer_reason": "السبب (اختياري)",
+   "author_reason": "توضيح المؤلف: %s",
    "back": "رجوع",
    "clear": "محو",
    "community": "مكتبات المجتمع",
@@ -5696,6 +5997,15 @@
    "err_taken_down": "أُزيل هذا المحتوى ولا يمكن رفعه مجددًا",
    "err_too_large": "تتجاوز المكتبة الحد الأقصى للحجم",
    "err_too_long": "النص طويل جدًا",
+   "feedback_confirm_header": "تأكيد الملاحظات التي تم إصلاحها",
+   "feedback_declined": "لن يتم الإصلاح",
+   "feedback_fixed": "تم الإصلاح",
+   "feedback_mark_declined": "وضع علامة «لن يتم الإصلاح»",
+   "feedback_mark_fixed": "وضع علامة «تم الإصلاح»",
+   "feedback_none": "لا توجد ملاحظات بعد",
+   "feedback_open": "قيد الانتظار",
+   "feedback_received": "الملاحظات على مكتباتي",
+   "feedback_reopen": "وضع علامة «قيد الانتظار»",
    "filter_all": "الكل",
    "import_failed": "تعذّر الاستيراد",
    "import_no_icons": "لا يحتوي هذا الأرشيف على أيقونات PNG أو WebP",
@@ -6005,7 +6315,19 @@
    "upload_rules": "تصبح المكتبات المرفوعة عامة فورًا. لا ترفع إلا الأيقونات التي يحق لك مشاركتها. يتم إخفاء أي مكتبة يبلغ عنها عدة مستخدمين إلى أن يراجعها أحد المشرفين.",
    "uploaded": "تم رفع «%s»",
    "uploading": "جارٍ الرفع",
-   "version_value": "الإصدار ‎%s‎"
+   "version_value": "الإصدار ‎%s‎",
+   "wish_granted": "تحقّقت",
+   "wish_mark_declined": "وضع علامة «غير مُخطَّط لها»",
+   "wish_mark_granted": "وضع علامة «تحقّقت»",
+   "wish_mark_planned": "وضع علامة «مُخطَّط لها»",
+   "wish_not_planned": "غير مُخطَّط لها",
+   "wish_planned": "مُخطَّط لها",
+   "wish_reopen": "وضع علامة «قيد الانتظار»",
+   "wish_waiting": "قيد الانتظار",
+   "wishes_confirm": "تأكيد",
+   "wishes_confirm_header": "تأكيد الأمنيات المحقّقة",
+   "wishes_none": "لا توجد أمنيات بعد",
+   "wishes_received": "أمنيات لمكتباتي"
   },
   "vi": {
    "about_support": "Ủng hộ phát triển",
@@ -6026,6 +6348,8 @@
    "admins_revoke_confirm": "Xóa",
    "admins_revoke_title": "Xóa @%s khỏi danh sách quản trị viên?",
    "admins_withdraw": "Rút lại lời mời",
+   "answer_reason": "Lý do (không bắt buộc)",
+   "author_reason": "Lý do của tác giả: %s",
    "back": "Quay lại",
    "clear": "Xóa",
    "community": "Thư viện cộng đồng",
@@ -6125,6 +6449,15 @@
    "err_taken_down": "Nội dung này đã bị gỡ và không thể tải lên lại",
    "err_too_large": "Thư viện vượt quá giới hạn kích thước",
    "err_too_long": "Quá dài",
+   "feedback_confirm_header": "Xác nhận phản hồi đã khắc phục",
+   "feedback_declined": "Không sửa",
+   "feedback_fixed": "Đã sửa",
+   "feedback_mark_declined": "Đánh dấu là không sửa",
+   "feedback_mark_fixed": "Đánh dấu là đã sửa",
+   "feedback_none": "Chưa có phản hồi",
+   "feedback_open": "Chờ xử lý",
+   "feedback_received": "Phản hồi về thư viện của tôi",
+   "feedback_reopen": "Đánh dấu là chờ xử lý",
    "filter_all": "Tất cả",
    "import_failed": "Không nhập được",
    "import_no_icons": "Tệp nén này không chứa biểu tượng PNG hoặc WebP nào",
@@ -6434,7 +6767,19 @@
    "upload_rules": "Thư viện được tải lên sẽ công khai ngay lập tức. Chỉ tải lên những biểu tượng mà bạn có quyền chia sẻ. Thư viện bị nhiều người dùng báo cáo sẽ bị ẩn cho đến khi quản trị viên xem xét.",
    "uploaded": "Đã tải lên “%s”",
    "uploading": "Đang tải lên",
-   "version_value": "Phiên bản %s"
+   "version_value": "Phiên bản %s",
+   "wish_granted": "Đã thành hiện thực",
+   "wish_mark_declined": "Đánh dấu là không có kế hoạch",
+   "wish_mark_granted": "Đánh dấu là đã thành hiện thực",
+   "wish_mark_planned": "Đánh dấu là đã lên kế hoạch",
+   "wish_not_planned": "Không có kế hoạch",
+   "wish_planned": "Đã lên kế hoạch",
+   "wish_reopen": "Đánh dấu là đang chờ",
+   "wish_waiting": "Đang chờ",
+   "wishes_confirm": "Xác nhận",
+   "wishes_confirm_header": "Xác nhận điều ước đã thành hiện thực",
+   "wishes_none": "Chưa có điều ước nào",
+   "wishes_received": "Điều ước cho thư viện của tôi"
   },
   "id": {
    "about_support": "Dukung pengembangan",
@@ -6455,6 +6800,8 @@
    "admins_revoke_confirm": "Hapus",
    "admins_revoke_title": "Hapus @%s dari admin?",
    "admins_withdraw": "Tarik undangan",
+   "answer_reason": "Alasan (opsional)",
+   "author_reason": "Alasan pembuat: %s",
    "back": "Kembali",
    "clear": "Hapus",
    "community": "Pustaka komunitas",
@@ -6554,6 +6901,15 @@
    "err_taken_down": "Konten ini telah diturunkan dan tidak dapat diunggah lagi",
    "err_too_large": "Pustaka melebihi batas ukuran",
    "err_too_long": "Terlalu panjang",
+   "feedback_confirm_header": "Konfirmasi masukan yang sudah diperbaiki",
+   "feedback_declined": "Tidak akan diperbaiki",
+   "feedback_fixed": "Diperbaiki",
+   "feedback_mark_declined": "Tandai tidak akan diperbaiki",
+   "feedback_mark_fixed": "Tandai sudah diperbaiki",
+   "feedback_none": "Belum ada masukan",
+   "feedback_open": "Terbuka",
+   "feedback_received": "Masukan untuk pustaka saya",
+   "feedback_reopen": "Tandai terbuka",
    "filter_all": "Semua",
    "import_failed": "Tidak dapat mengimpor",
    "import_no_icons": "Arsip ini tidak berisi ikon PNG atau WebP",
@@ -6863,7 +7219,19 @@
    "upload_rules": "Pustaka yang diunggah langsung menjadi publik. Unggah hanya ikon yang berhak Anda bagikan. Pustaka yang dilaporkan oleh beberapa pengguna akan disembunyikan hingga ditinjau oleh admin.",
    "uploaded": "“%s” diunggah",
    "uploading": "Mengunggah",
-   "version_value": "Versi %s"
+   "version_value": "Versi %s",
+   "wish_granted": "Terkabul",
+   "wish_mark_declined": "Tandai sebagai tidak direncanakan",
+   "wish_mark_granted": "Tandai sebagai terkabul",
+   "wish_mark_planned": "Tandai sebagai direncanakan",
+   "wish_not_planned": "Tidak direncanakan",
+   "wish_planned": "Direncanakan",
+   "wish_reopen": "Tandai sebagai menunggu",
+   "wish_waiting": "Menunggu",
+   "wishes_confirm": "Konfirmasi",
+   "wishes_confirm_header": "Konfirmasi harapan yang terkabul",
+   "wishes_none": "Belum ada harapan",
+   "wishes_received": "Harapan untuk pustaka saya"
   }
  },
  "plurals": {
@@ -6892,6 +7260,18 @@
     "one": "%2$d rating, %1$d%% recommend",
     "other": "%2$d ratings, %1$d%% recommend"
    },
+   "feedback_count": {
+    "one": "%d open",
+    "other": "%d open"
+   },
+   "feedback_new": {
+    "one": "%d new",
+    "other": "%d new"
+   },
+   "feedback_to_confirm": {
+    "one": "%d to confirm",
+    "other": "%d to confirm"
+   },
    "library_count": {
     "one": "%d library",
     "other": "%d libraries"
@@ -6915,6 +7295,18 @@
    "upload_private_summary": {
     "one": "Deleted once private for %d day in all",
     "other": "Deleted once private for %d days in all"
+   },
+   "wishes_count": {
+    "one": "%d wish",
+    "other": "%d wishes"
+   },
+   "wishes_new": {
+    "one": "%d new",
+    "other": "%d new"
+   },
+   "wishes_to_confirm": {
+    "one": "%d to confirm",
+    "other": "%d to confirm"
    }
   },
   "en-GB": {
@@ -6942,6 +7334,18 @@
     "one": "%2$d rating, %1$d%% recommend",
     "other": "%2$d ratings, %1$d%% recommend"
    },
+   "feedback_count": {
+    "one": "%d open",
+    "other": "%d open"
+   },
+   "feedback_new": {
+    "one": "%d new",
+    "other": "%d new"
+   },
+   "feedback_to_confirm": {
+    "one": "%d to confirm",
+    "other": "%d to confirm"
+   },
    "library_count": {
     "one": "%d library",
     "other": "%d libraries"
@@ -6965,6 +7369,18 @@
    "upload_private_summary": {
     "one": "Deleted once private for %d day in all",
     "other": "Deleted once private for %d days in all"
+   },
+   "wishes_count": {
+    "one": "%d wish",
+    "other": "%d wishes"
+   },
+   "wishes_new": {
+    "one": "%d new",
+    "other": "%d new"
+   },
+   "wishes_to_confirm": {
+    "one": "%d to confirm",
+    "other": "%d to confirm"
    }
   },
   "zh-CN": {
@@ -6986,6 +7402,15 @@
    "community_rating": {
     "other": "%2$d 个评价，%1$d%% 推荐"
    },
+   "feedback_count": {
+    "other": "%d 条待处理"
+   },
+   "feedback_new": {
+    "other": "%d 条新反馈"
+   },
+   "feedback_to_confirm": {
+    "other": "%d 条待确认"
+   },
    "library_count": {
     "other": "%d 个图标库"
    },
@@ -7003,6 +7428,15 @@
    },
    "upload_private_summary": {
     "other": "累计 %d 天后删除"
+   },
+   "wishes_count": {
+    "other": "%d 个愿望"
+   },
+   "wishes_new": {
+    "other": "%d 个新愿望"
+   },
+   "wishes_to_confirm": {
+    "other": "%d 个待确认"
    }
   },
   "zh-TW": {
@@ -7024,6 +7458,15 @@
    "community_rating": {
     "other": "%2$d 個評價，%1$d%% 推薦"
    },
+   "feedback_count": {
+    "other": "%d 則待處理"
+   },
+   "feedback_new": {
+    "other": "%d 則新回報"
+   },
+   "feedback_to_confirm": {
+    "other": "%d 則待確認"
+   },
    "library_count": {
     "other": "%d 個圖示庫"
    },
@@ -7041,6 +7484,15 @@
    },
    "upload_private_summary": {
     "other": "累計 %d 天後刪除"
+   },
+   "wishes_count": {
+    "other": "%d 個願望"
+   },
+   "wishes_new": {
+    "other": "%d 個新願望"
+   },
+   "wishes_to_confirm": {
+    "other": "%d 個待確認"
    }
   },
   "zh-HK": {
@@ -7062,6 +7514,15 @@
    "community_rating": {
     "other": "%2$d 個評價，%1$d%% 推薦"
    },
+   "feedback_count": {
+    "other": "%d 則待處理"
+   },
+   "feedback_new": {
+    "other": "%d 則新回報"
+   },
+   "feedback_to_confirm": {
+    "other": "%d 則待確認"
+   },
    "library_count": {
     "other": "%d 個圖示庫"
    },
@@ -7079,6 +7540,15 @@
    },
    "upload_private_summary": {
     "other": "累計 %d 天後刪除"
+   },
+   "wishes_count": {
+    "other": "%d 個願望"
+   },
+   "wishes_new": {
+    "other": "%d 個新願望"
+   },
+   "wishes_to_confirm": {
+    "other": "%d 個待確認"
    }
   },
   "ja": {
@@ -7100,6 +7570,15 @@
    "community_rating": {
     "other": "評価 %2$d 件、%1$d%% がおすすめ"
    },
+   "feedback_count": {
+    "other": "未対応 %d 件"
+   },
+   "feedback_new": {
+    "other": "新着 %d 件"
+   },
+   "feedback_to_confirm": {
+    "other": "確認待ち %d 件"
+   },
    "library_count": {
     "other": "%d 個のライブラリ"
    },
@@ -7117,6 +7596,15 @@
    },
    "upload_private_summary": {
     "other": "合計 %d 日で削除"
+   },
+   "wishes_count": {
+    "other": "%d 件の願いごと"
+   },
+   "wishes_new": {
+    "other": "新着 %d 件"
+   },
+   "wishes_to_confirm": {
+    "other": "確認待ち %d 件"
    }
   },
   "ko": {
@@ -7138,6 +7626,15 @@
    "community_rating": {
     "other": "평가 %2$d개, %1$d%% 추천"
    },
+   "feedback_count": {
+    "other": "대기 중 %d개"
+   },
+   "feedback_new": {
+    "other": "새 피드백 %d개"
+   },
+   "feedback_to_confirm": {
+    "other": "확인할 피드백 %d개"
+   },
    "library_count": {
     "other": "라이브러리 %d개"
    },
@@ -7155,6 +7652,15 @@
    },
    "upload_private_summary": {
     "other": "합계 %d일 후 삭제"
+   },
+   "wishes_count": {
+    "other": "소원 %d개"
+   },
+   "wishes_new": {
+    "other": "새 소원 %d개"
+   },
+   "wishes_to_confirm": {
+    "other": "확인할 소원 %d개"
    }
   },
   "de": {
@@ -7182,6 +7688,18 @@
     "one": "%2$d Bewertung, %1$d %% empfehlen sie",
     "other": "%2$d Bewertungen, %1$d %% empfehlen sie"
    },
+   "feedback_count": {
+    "one": "%d offen",
+    "other": "%d offen"
+   },
+   "feedback_new": {
+    "one": "%d neu",
+    "other": "%d neu"
+   },
+   "feedback_to_confirm": {
+    "one": "%d zu bestätigen",
+    "other": "%d zu bestätigen"
+   },
    "library_count": {
     "one": "%d Bibliothek",
     "other": "%d Bibliotheken"
@@ -7205,6 +7723,18 @@
    "upload_private_summary": {
     "one": "Wird nach insgesamt %d Tag gelöscht",
     "other": "Wird nach insgesamt %d Tagen gelöscht"
+   },
+   "wishes_count": {
+    "one": "%d Wunsch",
+    "other": "%d Wünsche"
+   },
+   "wishes_new": {
+    "one": "%d neu",
+    "other": "%d neu"
+   },
+   "wishes_to_confirm": {
+    "one": "%d zu bestätigen",
+    "other": "%d zu bestätigen"
    }
   },
   "es": {
@@ -7238,6 +7768,21 @@
     "many": "%2$d de valoraciones, el %1$d %% la recomienda",
     "other": "%2$d valoraciones, el %1$d %% la recomienda"
    },
+   "feedback_count": {
+    "one": "%d pendiente",
+    "many": "%d pendientes",
+    "other": "%d pendientes"
+   },
+   "feedback_new": {
+    "one": "%d nuevo",
+    "many": "%d nuevos",
+    "other": "%d nuevos"
+   },
+   "feedback_to_confirm": {
+    "one": "%d por confirmar",
+    "many": "%d por confirmar",
+    "other": "%d por confirmar"
+   },
    "library_count": {
     "one": "%d biblioteca",
     "many": "%d de bibliotecas",
@@ -7267,6 +7812,21 @@
     "one": "Se elimina tras %d día en total",
     "many": "Se elimina tras %d de días en total",
     "other": "Se elimina tras %d días en total"
+   },
+   "wishes_count": {
+    "one": "%d deseo",
+    "many": "%d de deseos",
+    "other": "%d deseos"
+   },
+   "wishes_new": {
+    "one": "%d nuevo",
+    "many": "%d de nuevos",
+    "other": "%d nuevos"
+   },
+   "wishes_to_confirm": {
+    "one": "%d por confirmar",
+    "many": "%d por confirmar",
+    "other": "%d por confirmar"
    }
   },
   "fr": {
@@ -7300,6 +7860,21 @@
     "many": "%2$d d’évaluations, %1$d %% la recommandent",
     "other": "%2$d évaluations, %1$d %% la recommandent"
    },
+   "feedback_count": {
+    "one": "%d en attente",
+    "many": "%d en attente",
+    "other": "%d en attente"
+   },
+   "feedback_new": {
+    "one": "%d nouveau",
+    "many": "%d nouveaux",
+    "other": "%d nouveaux"
+   },
+   "feedback_to_confirm": {
+    "one": "%d à confirmer",
+    "many": "%d à confirmer",
+    "other": "%d à confirmer"
+   },
    "library_count": {
     "one": "%d bibliothèque",
     "many": "%d bibliothèques",
@@ -7329,6 +7904,21 @@
     "one": "Supprimée après %d jour au total",
     "many": "Supprimée après %d de jours au total",
     "other": "Supprimée après %d jours au total"
+   },
+   "wishes_count": {
+    "one": "%d vœu",
+    "many": "%d de vœux",
+    "other": "%d vœux"
+   },
+   "wishes_new": {
+    "one": "%d nouveau",
+    "many": "%d de nouveaux",
+    "other": "%d nouveaux"
+   },
+   "wishes_to_confirm": {
+    "one": "%d à confirmer",
+    "many": "%d à confirmer",
+    "other": "%d à confirmer"
    }
   },
   "pt-BR": {
@@ -7362,6 +7952,21 @@
     "many": "%2$d de avaliações, %1$d%% recomendam",
     "other": "%2$d avaliações, %1$d%% recomendam"
    },
+   "feedback_count": {
+    "one": "%d em aberto",
+    "many": "%d em aberto",
+    "other": "%d em aberto"
+   },
+   "feedback_new": {
+    "one": "%d novo",
+    "many": "%d novos",
+    "other": "%d novos"
+   },
+   "feedback_to_confirm": {
+    "one": "%d a confirmar",
+    "many": "%d a confirmar",
+    "other": "%d a confirmar"
+   },
    "library_count": {
     "one": "%d biblioteca",
     "many": "%d de bibliotecas",
@@ -7391,6 +7996,21 @@
     "one": "Excluída após %d dia no total",
     "many": "Excluída após %d de dias no total",
     "other": "Excluída após %d dias no total"
+   },
+   "wishes_count": {
+    "one": "%d pedido",
+    "many": "%d de pedidos",
+    "other": "%d pedidos"
+   },
+   "wishes_new": {
+    "one": "%d novo",
+    "many": "%d de novos",
+    "other": "%d novos"
+   },
+   "wishes_to_confirm": {
+    "one": "%d a confirmar",
+    "many": "%d a confirmar",
+    "other": "%d a confirmar"
    }
   },
   "ru": {
@@ -7430,6 +8050,24 @@
     "many": "%2$d оценок, %1$d %% рекомендуют",
     "other": "%2$d оценки, %1$d %% рекомендуют"
    },
+   "feedback_count": {
+    "one": "%d открытое",
+    "few": "%d открытых",
+    "many": "%d открытых",
+    "other": "%d открытого"
+   },
+   "feedback_new": {
+    "one": "%d новое",
+    "few": "%d новых",
+    "many": "%d новых",
+    "other": "%d нового"
+   },
+   "feedback_to_confirm": {
+    "one": "%d ждёт подтверждения",
+    "few": "%d ждут подтверждения",
+    "many": "%d ждут подтверждения",
+    "other": "%d ждут подтверждения"
+   },
    "library_count": {
     "one": "%d библиотека",
     "few": "%d библиотеки",
@@ -7465,6 +8103,24 @@
     "few": "Удаляется через %d дня в сумме",
     "many": "Удаляется через %d дней в сумме",
     "other": "Удаляется через %d дня в сумме"
+   },
+   "wishes_count": {
+    "one": "%d желание",
+    "few": "%d желания",
+    "many": "%d желаний",
+    "other": "%d желания"
+   },
+   "wishes_new": {
+    "one": "%d новое",
+    "few": "%d новых",
+    "many": "%d новых",
+    "other": "%d нового"
+   },
+   "wishes_to_confirm": {
+    "one": "%d ждёт подтверждения",
+    "few": "%d ждут подтверждения",
+    "many": "%d ждут подтверждения",
+    "other": "%d ждут подтверждения"
    }
   },
   "tr": {
@@ -7492,6 +8148,18 @@
     "one": "%2$d değerlendirme, %%%1$d öneriyor",
     "other": "%2$d değerlendirme, %%%1$d öneriyor"
    },
+   "feedback_count": {
+    "one": "%d açık",
+    "other": "%d açık"
+   },
+   "feedback_new": {
+    "one": "%d yeni",
+    "other": "%d yeni"
+   },
+   "feedback_to_confirm": {
+    "one": "%d onay bekliyor",
+    "other": "%d onay bekliyor"
+   },
    "library_count": {
     "one": "%d kitaplık",
     "other": "%d kitaplık"
@@ -7515,6 +8183,18 @@
    "upload_private_summary": {
     "one": "Toplam %d gün sonra silinir",
     "other": "Toplam %d gün sonra silinir"
+   },
+   "wishes_count": {
+    "one": "%d dilek",
+    "other": "%d dilek"
+   },
+   "wishes_new": {
+    "one": "%d yeni",
+    "other": "%d yeni"
+   },
+   "wishes_to_confirm": {
+    "one": "%d onay bekliyor",
+    "other": "%d onay bekliyor"
    }
   },
   "ar": {
@@ -7566,6 +8246,30 @@
     "many": "يوصي بها %1$d%% من %2$d تقييمًا",
     "other": "يوصي بها %1$d%% من %2$d تقييم"
    },
+   "feedback_count": {
+    "zero": "لا توجد ملاحظات قيد الانتظار",
+    "one": "ملاحظة واحدة قيد الانتظار",
+    "two": "ملاحظتان قيد الانتظار",
+    "few": "%d ملاحظات قيد الانتظار",
+    "many": "%d ملاحظة قيد الانتظار",
+    "other": "%d ملاحظة قيد الانتظار"
+   },
+   "feedback_new": {
+    "zero": "لا توجد ملاحظات جديدة",
+    "one": "ملاحظة جديدة واحدة",
+    "two": "ملاحظتان جديدتان",
+    "few": "%d ملاحظات جديدة",
+    "many": "%d ملاحظة جديدة",
+    "other": "%d ملاحظة جديدة"
+   },
+   "feedback_to_confirm": {
+    "zero": "لا يوجد ما يحتاج إلى تأكيد",
+    "one": "ملاحظة واحدة بانتظار التأكيد",
+    "two": "ملاحظتان بانتظار التأكيد",
+    "few": "%d ملاحظات بانتظار التأكيد",
+    "many": "%d ملاحظة بانتظار التأكيد",
+    "other": "%d ملاحظة بانتظار التأكيد"
+   },
    "library_count": {
     "zero": "لا توجد مكتبات",
     "one": "مكتبة واحدة",
@@ -7613,6 +8317,30 @@
     "few": "تُحذف بعد %d أيام إجمالًا",
     "many": "تُحذف بعد %d يومًا إجمالًا",
     "other": "تُحذف بعد %d يوم إجمالًا"
+   },
+   "wishes_count": {
+    "zero": "لا توجد أمنيات",
+    "one": "أمنية واحدة",
+    "two": "أمنيتان",
+    "few": "%d أمنيات",
+    "many": "%d أمنية",
+    "other": "%d أمنية"
+   },
+   "wishes_new": {
+    "zero": "لا توجد أمنيات جديدة",
+    "one": "أمنية جديدة واحدة",
+    "two": "أمنيتان جديدتان",
+    "few": "%d أمنيات جديدة",
+    "many": "%d أمنية جديدة",
+    "other": "%d أمنية جديدة"
+   },
+   "wishes_to_confirm": {
+    "zero": "لا يوجد ما يحتاج إلى تأكيد",
+    "one": "أمنية واحدة بانتظار التأكيد",
+    "two": "أمنيتان بانتظار التأكيد",
+    "few": "%d أمنيات بانتظار التأكيد",
+    "many": "%d أمنية بانتظار التأكيد",
+    "other": "%d أمنية بانتظار التأكيد"
    }
   },
   "vi": {
@@ -7634,6 +8362,15 @@
    "community_rating": {
     "other": "%2$d đánh giá, %1$d%% đề xuất"
    },
+   "feedback_count": {
+    "other": "%d phản hồi chờ xử lý"
+   },
+   "feedback_new": {
+    "other": "%d phản hồi mới"
+   },
+   "feedback_to_confirm": {
+    "other": "%d cần xác nhận"
+   },
    "library_count": {
     "other": "%d thư viện"
    },
@@ -7651,6 +8388,15 @@
    },
    "upload_private_summary": {
     "other": "Bị xóa sau tổng cộng %d ngày"
+   },
+   "wishes_count": {
+    "other": "%d điều ước"
+   },
+   "wishes_new": {
+    "other": "%d điều ước mới"
+   },
+   "wishes_to_confirm": {
+    "other": "%d cần xác nhận"
    }
   },
   "id": {
@@ -7672,6 +8418,15 @@
    "community_rating": {
     "other": "%2$d penilaian, %1$d%% merekomendasikan"
    },
+   "feedback_count": {
+    "other": "%d terbuka"
+   },
+   "feedback_new": {
+    "other": "%d baru"
+   },
+   "feedback_to_confirm": {
+    "other": "%d perlu dikonfirmasi"
+   },
    "library_count": {
     "other": "%d pustaka"
    },
@@ -7689,6 +8444,15 @@
    },
    "upload_private_summary": {
     "other": "Dihapus setelah total %d hari"
+   },
+   "wishes_count": {
+    "other": "%d harapan"
+   },
+   "wishes_new": {
+    "other": "%d baru"
+   },
+   "wishes_to_confirm": {
+    "other": "%d perlu dikonfirmasi"
    }
   }
  }

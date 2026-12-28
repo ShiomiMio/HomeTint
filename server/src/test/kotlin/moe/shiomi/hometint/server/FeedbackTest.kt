@@ -85,14 +85,14 @@ class FeedbackTest {
         assertEquals(status, r.statusCode())
     }
 
-    private fun publish(version: String, replace: String? = null): String {
+    private fun publish(version: String, replace: String? = null, colour: Int = 0x112233): String {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
             z.putNextEntry(ZipEntry("hometint-library.json"))
             z.write(Json.write(mapOf("format" to 1, "name" to "Lib", "author" to "x", "license" to "CC0-1.0", "version" to version)).toByteArray())
             z.putNextEntry(ZipEntry("com.some.app/icon.png"))
             val image = BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB)
-            for (x in 0 until 48) for (y in 0 until 48) image.setRGB(x, y, 0xff112233.toInt())
+            for (x in 0 until 48) for (y in 0 until 48) image.setRGB(x, y, 0xff000000.toInt() or colour)
             ImageIO.write(image, "png", z)
         }
         return ok("POST", "libraries" + if (replace == null) "" else "?replace=$replace", author, out.toByteArray(), 201).obj("library")!!.str("id")
@@ -163,6 +163,107 @@ class FeedbackTest {
         // Another library's author can't answer it.
         val other = publish("1.0")
         refused("not_found", 404, "POST", "libraries/$other/feedback/answer", author, mapOf("id" to f, "action" to "fix"))
+    }
+
+    @Test
+    fun aNewIconAsksWhetherItIsFixed() {
+        val id = publish("1.0")
+        write(id, alice, "Blurry", "com.some.app", "Some App")
+        write(id, bob, "Too dark", "com.some.app", "Some App")
+        write(id, bob, "Not about an app")
+        // The same icon again: nothing to ask.
+        publish("1.1", id)
+        assertEquals(0, inbox(id).int("confirm"))
+        publish("1.2", id, 0x445566)
+        val box = inbox(id)
+        assertEquals(2, box.int("confirm"))
+        assertEquals(2, ok("GET", "me", author).obj("feedback")!!.int("confirm"))
+        val asked = rows(box).filter { it.obj("maybe") != null }
+        assertEquals(setOf("Blurry", "Too dark"), asked.map { it.str("text") }.toSet())
+        assertEquals(setOf("1.2"), asked.map { it.obj("maybe")!!.str("version") }.toSet())
+        assertTrue("its writer isn't told yet", mine(alice)[0].let { it.str("status") == "open" && it.obj("maybe") == null })
+        val fixed = asked.first { it.str("text") == "Blurry" }.str("id")
+        val not = asked.first { it.str("text") == "Too dark" }.str("id")
+        // A later version meanwhile: it was fixed in the one that had the new icon.
+        publish("1.3", id, 0x445566)
+        ok("POST", "libraries/$id/feedback/answer", author, mapOf("ids" to listOf(fixed), "action" to "fix"))
+        ok("POST", "libraries/$id/feedback/answer", author, mapOf("ids" to listOf(not), "action" to "keep"))
+        assertEquals(listOf("fixed", "1.2"), mine(alice)[0].let { listOf(it.str("status"), it.str("version")) })
+        assertEquals(0, inbox(id).int("confirm"))
+        assertEquals("open", rows(inbox(id)).first { it.str("id") == not }.str("status"))
+        answer(id, not, "undo")
+        assertEquals(1, inbox(id).int("confirm"))
+        assertEquals(store.feedbackFor(id), Store(dir).feedbackFor(id))
+    }
+
+    @Test
+    fun aReasonIsSaidAndCanBeReported() {
+        val id = publish("1.0")
+        write(id, alice, "Blurry")
+        val f = rows(inbox(id))[0].str("id")
+        refused("too_long", 400, "POST", "libraries/$id/feedback/answer", author, mapOf("id" to f, "action" to "decline", "reason" to "字".repeat(WishState.REASON_MAX + 1)))
+        ok("POST", "libraries/$id/feedback/answer", author, mapOf("id" to f, "action" to "decline", "reason" to "  rude\nwords "))
+        val w = mine(alice)[0]
+        assertEquals(listOf("declined", "rude words"), listOf(w.str("status"), w.str("reason").replace('\n', ' ')))
+        refused("not_found", 404, "POST", "me/feedback/${w.str("id")}/report", bob, mapOf("reason" to "inappropriate"))
+        refused("note_required", 400, "POST", "me/feedback/${w.str("id")}/report", alice, mapOf("reason" to "other"))
+        ok("POST", "me/feedback/${w.str("id")}/report", alice, mapOf("reason" to "inappropriate"), 204)
+        assertFalse("a report of words alone never hides the library", store.get(id)!!.hidden)
+        val queue = String(send("GET", "admin/queue", signIn("admin", 9)).body())
+        assertTrue(queue, "rude" in queue)
+        // Open again: the reason goes.
+        answer(id, f, "reopen")
+        assertEquals("", mine(alice)[0].str("reason"))
+        refused("not_found", 404, "POST", "me/feedback/${w.str("id")}/report", alice, mapOf("reason" to "inappropriate"))
+    }
+
+    /** The page at [path] for [session], in English. */
+    private fun page(path: String, session: String, status: Int = 200): String {
+        val r = http.send(HttpRequest.newBuilder(URI(base + path)).header("Cookie", "ht_session=$session").header("Accept-Language", "en").build(), HttpResponse.BodyHandlers.ofString())
+        assertEquals(r.body().take(400), status, r.statusCode())
+        return r.body()
+    }
+
+    private fun post(path: String, session: String, form: Map<String, String>, status: Int = 303) {
+        val token = Regex("name=\"token\" value=\"([^\"]+)\"").find(page("account", session))!!.groupValues[1]
+        val body = (form + ("token" to token)).entries.joinToString("&") { (k, v) -> java.net.URLEncoder.encode(k, "UTF-8") + "=" + java.net.URLEncoder.encode(v, "UTF-8") }
+        val r = http.send(HttpRequest.newBuilder(URI(base + "web/" + path)).header("Cookie", "ht_session=$session").header("Origin", base.removeSuffix("/"))
+            .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString())
+        assertEquals(r.body().take(400), status, r.statusCode())
+        if (status == 303) form["back"]?.let { assertEquals(base + it.removePrefix("/"), r.headers().firstValue("Location").get()) }
+    }
+
+    @Test
+    fun theAuthorAnswersOnTheWebToo() {
+        val id = publish("1.0")
+        write(id, alice, "<b>Blurry</b>", "com.some.app", "Some App")
+        write(id, bob, "Too dark", "com.some.app", "Some App")
+        ok("POST", "libraries/$id/wishes", alice, mapOf("name" to "Foo & Co", "package" to "com.foo.app"), 201)
+        assertTrue("me/feedback" in page("account", author))
+        // (Two pieces of feedback, both new: said, and marked seen once shown.)
+        page("me/feedback", author).let { assertTrue(it, "$id\"" in it && Regex("supporting\">2\\D").containsMatchIn(it) && "web/feedback-seen" in it) }
+        val shown = page("me/feedback/$id", author)
+        assertTrue(shown, "&lt;b&gt;Blurry" in shown && "<b>Blurry" !in shown && "alice" !in shown)
+        page("me/feedback/$id", alice, 404)
+        val back = "/me/feedback/$id"
+        val blurry = rows(inbox(id)).first { "Blurry" in it.str("text") }.str("id")
+        post("feedback-answer/$id", author, mapOf("row" to blurry, "do" to "decline", "reason" to "As designed", "back" to back))
+        assertEquals("As designed", mine(alice)[0].str("reason"))
+        assertTrue("As designed" in page("me/feedback/$id", author))
+        post("feedback-answer/$id", author, mapOf("row" to blurry, "do" to "reopen", "back" to back))
+        post("feedback-answer/$id", alice, mapOf("row" to blurry, "do" to "fix", "back" to back), 403)
+        publish("1.1", id, 0x445566)
+        val dark = rows(inbox(id)).first { it.str("text") == "Too dark" }.str("id")
+        assertTrue("ask-$dark" in page("me/feedback/$id", author))
+        post("feedback-confirm/$id", author, mapOf("ask-$dark" to "1", "ask-$blurry" to "1", "on-$blurry" to "1", "back" to back))
+        assertEquals(listOf("fixed", "open"), listOf(mine(alice)[0], mine(bob)[0]).map { it.str("status") })
+        assertEquals(0, inbox(id).int("confirm"))
+        val wish = ok("GET", "libraries/$id/wishes", author).list("wishes").single().asObject()!!.str("app")
+        page("me/wishes/$id", author).let { assertTrue(it, "Foo &amp; Co" in it && Regex("review-meta\">1\\D").containsMatchIn(it)) }
+        post("wish-answer/$id", author, mapOf("row" to wish, "do" to "plan", "back" to "/me/wishes/$id"))
+        assertEquals("planned", ok("GET", "me/wishes", alice).list("wishes").single().asObject()!!.str("status"))
+        post("feedback-seen", author, mapOf("back" to "/me/feedback"))
+        assertEquals(0, ok("GET", "me", author).obj("feedback")!!.int("new"))
     }
 
     @Test

@@ -1062,9 +1062,10 @@ class Store(private val dir: File) {
         return undone.size
     }
 
-    /** Whether a new version of library [library] could grant a wish. */
+    /** Whether a new version of library [library] could grant a wish, or fix what feedback is about. */
     @Synchronized
-    fun hasOpenWishes(library: String): Boolean = wishes.values.any { it.library == library && it.state.open }
+    fun waitsForVersion(library: String): Boolean =
+        wishes.values.any { it.library == library && it.state.open } || feedback.values.any { it.library == library && it.state.open && it.app.isNotEmpty() }
 
     /**
      * Version [version] of library [library] has icons for [after] (an app -> what its icons are), the one before had those for
@@ -1189,7 +1190,7 @@ class Store(private val dir: File) {
     fun answerFeedback(library: String, id: String, final: Boolean = false, change: (Feedback) -> FeedbackState?): Boolean {
         val f = feedback[id]?.takeIf { it.library == library && it.state.status != "withdrawn" && it.state.status != "removed" } ?: return false
         val s = change(f) ?: return false
-        if (s.status == f.state.status && s.version == f.state.version) return true
+        if (s.copy(changed = f.state.changed) == f.state) return true
         feedback[id] = f.copy(state = s, before = if (final) null else f.state)
         write()
         return true
@@ -1202,6 +1203,36 @@ class Store(private val dir: File) {
         feedback[id] = f.copy(state = f.before ?: return false, before = null)
         write()
         return true
+    }
+
+    /**
+     * Version [version] of library [library] has the icons [after], the one before had [before] ([detectWishes]): open feedback
+     * on an app whose icons are others now may be fixed by it ([FeedbackState.maybe]); its author says whether it is.
+     */
+    @Synchronized
+    fun detectFixes(library: String, version: String, before: Map<String, Long>, after: Map<String, Long>, now: Long = System.currentTimeMillis()) {
+        var changed = false
+        for (f in feedback.values.filter { it.library == library && it.state.open && it.app.isNotEmpty() }) {
+            val icons = after[f.app]
+            val maybe = when {
+                // (Asked about an earlier version, and its icon is gone since: nothing to ask any more.)
+                icons == null -> null
+                icons != before[f.app] -> MaybeGranted(version, f.app, now)
+                else -> f.state.maybe
+            }
+            if (maybe == f.state.maybe) continue
+            feedback[f.id] = f.copy(state = f.state.copy(maybe = maybe), before = null)
+            changed = true
+        }
+        if (changed) write()
+    }
+
+    /** Report [r] of what an author answered: with what the same person reported of that library before, if anything. */
+    @Synchronized
+    fun reportAnswer(r: Report) {
+        val i = reports.indexOfFirst { it.library == r.library && sameReporter(it, r.byId, r.by) }
+        if (i < 0) reports += r else reports[i] = reports[i].let { it.copy(note = (it.note + "\n" + r.note).trim().takeLast(ANSWERS_MAX)) }
+        save()
     }
 
     @Synchronized
@@ -2054,6 +2085,9 @@ class Store(private val dir: File) {
             else -> null
         }
 
+        /** The longest note of reports of an author's answers, joined ([reportAnswer]). */
+        private const val ANSWERS_MAX = 2000
+
         /** What reports of wish [id] are filed under. */
         fun wishKey(id: String) = "wish:$id"
 
@@ -2065,10 +2099,11 @@ class Store(private val dir: File) {
             if (s.version.isNotEmpty()) put("version", s.version)
             if (s.changed > 0) put("changed", s.changed)
             s.maybe?.let { put("maybe", mapOf("version" to it.version, "app" to it.app, "at" to it.at)) }
+            if (s.reason.isNotEmpty()) put("reason", s.reason)
         }
 
         private fun readState(m: Map<String, Any?>): WishState = WishState(m.str("status").takeIf { it in WishState.STATUSES }.orEmpty(), m.str("version"), m.long("changed"),
-            m.obj("maybe")?.let { MaybeGranted(it.str("version"), it.str("app"), it.long("at")) })
+            m.obj("maybe")?.let { MaybeGranted(it.str("version"), it.str("app"), it.long("at")) }, m.str("reason"))
 
         private fun wishJson(w: Wish): Map<String, Any?> =
             linkedMapOf<String, Any?>("id" to w.id, "library" to w.library, "user" to w.userId, "name" to w.name, "at" to w.at).apply {

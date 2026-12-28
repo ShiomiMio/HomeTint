@@ -9,25 +9,35 @@ import moe.shiomi.hometint.format.obj
 /**
  * Where a feedback is: [status] "" (open), "fixed" (in [version]), "declined", "removed" (by the library's author; its
  * writer still sees that), or "withdrawn" (by its writer, kept only while a report of it waits for an admin); since [changed].
+ * [maybe]: a new version has other icons for its app, and its author hasn't said whether that fixed it. [reason]: why it was
+ * declined, if its author said.
  */
-data class FeedbackState(val status: String = "", val version: String = "", val changed: Long = 0) {
+data class FeedbackState(
+    val status: String = "", val version: String = "", val changed: Long = 0, val maybe: MaybeGranted? = null, val reason: String = "",
+) {
     val open: Boolean get() = status.isEmpty()
 
-    /** The state after the author's answer [action] at [now], [library] being the library's version. Null: no such answer. */
-    fun answered(action: String, library: String, now: Long): FeedbackState? = when (action) {
-        "fix" -> FeedbackState("fixed", library, now)
-        "decline" -> FeedbackState("declined", "", now)
+    /** The state after the author's answer [action] at [now], [library] being the library's version, [why] the reason for declining it. Null: no such answer. */
+    fun answered(action: String, library: String, now: Long, why: String = ""): FeedbackState? = when (action) {
+        "fix" -> FeedbackState("fixed", maybe?.version ?: library, now)
+        "decline" -> FeedbackState("declined", "", now, reason = why)
         "reopen" -> FeedbackState("", "", now)
         "delete" -> FeedbackState("removed", "", now)
+        // (Not fixed by that version: it isn't asked about again.)
+        "keep" -> copy(maybe = null)
         else -> null
     }
 
-    fun json(): Map<String, Any?> = mapOf("status" to status, "version" to version, "changed" to changed)
+    fun json(): Map<String, Any?> = linkedMapOf<String, Any?>("status" to status, "version" to version, "changed" to changed).apply {
+        maybe?.let { put("maybe", mapOf("version" to it.version, "app" to it.app, "at" to it.at)) }
+        if (reason.isNotEmpty()) put("reason", reason)
+    }
 
     companion object {
         private val STATUSES = setOf("", "fixed", "declined", "removed", "withdrawn")
 
-        fun of(m: Map<String, Any?>) = FeedbackState(m.str("status").takeIf { it in STATUSES }.orEmpty(), m.str("version"), m.long("changed"))
+        fun of(m: Map<String, Any?>) = FeedbackState(m.str("status").takeIf { it in STATUSES }.orEmpty(), m.str("version"), m.long("changed"),
+            m.obj("maybe")?.let { MaybeGranted(it.str("version"), it.str("app"), it.long("at")) }, m.str("reason"))
     }
 }
 

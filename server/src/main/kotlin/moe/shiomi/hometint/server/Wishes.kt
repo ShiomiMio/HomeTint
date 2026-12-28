@@ -14,14 +14,20 @@ data class MaybeGranted(val version: String, val app: String, val at: Long)
 /**
  * Where a wish is: [status] "" (waiting), "planned", "granted" (in [version]), "declined", "removed" (by the library's
  * author; its wisher still sees that), or "withdrawn" (by its wisher, kept only while a report of it waits for an admin);
- * since [changed]. [maybe]: a new version may have granted it; its author hasn't said yet.
+ * since [changed]. [maybe]: a new version may have granted it; its author hasn't said yet. [reason]: why it was declined, if
+ * its author said.
  */
-data class WishState(val status: String = "", val version: String = "", val changed: Long = 0, val maybe: MaybeGranted? = null) {
+data class WishState(
+    val status: String = "", val version: String = "", val changed: Long = 0, val maybe: MaybeGranted? = null, val reason: String = "",
+) {
     /** Still to be answered: waiting or planned. */
     val open: Boolean get() = status.isEmpty() || status == "planned"
 
     companion object {
         val STATUSES = setOf("", "planned", "granted", "declined", "removed", "withdrawn")
+
+        /** The longest reason for declining a wish, or feedback; it is one line. */
+        const val REASON_MAX = 200
     }
 }
 
@@ -155,11 +161,11 @@ internal object WishPool {
             .sortedWith(compareByDescending<Row> { it.counted.size }.thenBy { it.name.lowercase() }.thenBy { it.id })
     }
 
-    /** Wish [s] after the author's answer [action] at [now]; [version]: the library's. Null: no such answer. */
-    fun answered(s: WishState, action: String, version: String, now: Long): WishState? = when (action) {
+    /** Wish [s] after the author's answer [action] at [now]; [version]: the library's; [reason]: why it is declined. Null: no such answer. */
+    fun answered(s: WishState, action: String, version: String, now: Long, reason: String = ""): WishState? = when (action) {
         "grant" -> WishState("granted", s.maybe?.version ?: version, now)
         "plan" -> WishState("planned", "", now)
-        "decline" -> WishState("declined", "", now)
+        "decline" -> WishState("declined", "", now, reason = reason)
         "reopen" -> WishState("", "", now)
         "delete" -> WishState("removed", "", now)
         // ("Not this one": it stays as it was, and that version isn't asked about again.)

@@ -249,6 +249,8 @@ fun Map<String, Any?>.list(key: String): List<Any?> = this[key] as? List<Any?> ?
 /** An integer field; [default] when missing, not a whole number or out of the Long range. */
 fun Map<String, Any?>.long(key: String, default: Long = 0): Long = when (val v = this[key]) {
     is Long -> v
+    // (Not from a parsed text: an answer read where it was made.)
+    is Int -> v.toLong()
     is Double -> if (v == Math.rint(v) && v >= Long.MIN_VALUE.toDouble() && v <= Long.MAX_VALUE.toDouble()) v.toLong() else default
     else -> default
 }

@@ -78,12 +78,16 @@ SERVER = {"srv_admin_wishes", "srv_admin_feedback", "srv_admin_wish_done", "err_
           "mine_make_private", "mine_private_until", "community_hidden", "community_delete_title", "community_delete_body", "delete",
           "err_signed_out", "err_no_license", "err_incomplete", "import_no_icons", "unsafe_zip", "import_failed", "err_too_large",
           "err_quota", "err_rate_limited", "err_duplicate", "err_not_owner", "err_not_found", "err_server",
+          # An author's wishes and feedback on the web pages.
+          "wishes_received", "feedback_received", "wishes_none", "feedback_none", "wishes_confirm_header", "feedback_confirm_header", "wishes_confirm",
+          "wish_mark_planned", "wish_mark_granted", "wish_mark_declined", "wish_reopen", "wish_waiting", "wish_planned", "wish_granted", "wish_not_planned",
+          "feedback_mark_fixed", "feedback_mark_declined", "feedback_reopen", "feedback_open", "feedback_fixed", "feedback_declined", "answer_reason", "author_reason",
           # Profile pictures on the web pages (one's own, and the admin page's reported ones).
           "srv_avatar", "srv_avatar_github", "srv_avatar_custom", "srv_avatar_none", "srv_avatar_upload", "srv_avatar_delete",
           "srv_avatar_hint", "srv_avatar_locked", "srv_avatar_hidden", "srv_avatar_bad_image", "srv_admin_avatars",
           "srv_admin_remove_avatar", "srv_admin_allow_avatar", "srv_admin_avatar_locked", "srv_admin_avatar_replaced",
           "srv_unavailable_title", "srv_unavailable_text", "srv_view_regions", "srv_regions_title", "srv_regions_text", "srv_regions_allowed", "srv_regions_none", "about_support"}
-SERVER_PLURALS = {"community_rating", "me_reviews_new", "me_replies_new", "srv_last_days", "community_delete_account_body", "community_likes", "mono_count", "color_count", "upload_private_summary", "library_count", "community_downloads", "community_followers"}
+SERVER_PLURALS = {"wishes_to_confirm", "feedback_to_confirm", "wishes_new", "feedback_new", "wishes_count", "feedback_count", "community_rating", "me_reviews_new", "me_replies_new", "srv_last_days", "community_delete_account_body", "community_likes", "mono_count", "color_count", "upload_private_summary", "library_count", "community_downloads", "community_followers"}
 # Keys only the server's pages use: kept out of the app's strings.xml (Android Lint reports unused resources).
 SERVER_ONLY = {k for k in SERVER if k.startswith("srv_")} | {
     "download", "mod_rule", "reason_repeated", "community_report_name", "community_unfollow", "repo_name"}

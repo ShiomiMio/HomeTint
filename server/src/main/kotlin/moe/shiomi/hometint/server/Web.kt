@@ -6,6 +6,13 @@ import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.RatingLevel
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Search
+import moe.shiomi.hometint.format.asObject
+import moe.shiomi.hometint.format.bool
+import moe.shiomi.hometint.format.int
+import moe.shiomi.hometint.format.list
+import moe.shiomi.hometint.format.long
+import moe.shiomi.hometint.format.obj
+import moe.shiomi.hometint.format.str
 import moe.shiomi.hometint.server.Server.Companion.esc
 import java.net.URLEncoder
 import java.text.Collator
@@ -115,7 +122,8 @@ internal class Web(
      * reviews of their libraries and answers to their reviews are new, their title, whether the site owner asked them
      * to be an admin (and they haven't answered).
      */
-    class Standing(val libraries: Boolean = false, val newReviews: Int = 0, val newReplies: Int = 0, val role: String? = null, val invited: Boolean = false)
+    class Standing(val libraries: Boolean = false, val newReviews: Int = 0, val newReplies: Int = 0, val role: String? = null, val invited: Boolean = false,
+        val newWishes: Int = 0, val wishesToConfirm: Int = 0, val newFeedback: Int = 0, val toConfirm: Int = 0)
 
     /**
      * What the user set about themselves, and when their account goes ([deleteAt]: 0 while it stays); their picture:
@@ -799,6 +807,111 @@ $body
 </main>
 $seen$dialogs${script()}"""
     }
+
+    // ---- wishes and feedback, for the author of a library -------------------------------------------------------------
+
+    /** The viewer's libraries with what was asked of them ([wishes], else feedback): each leads to its own page ([requests]). [libraries]: as the app's answer. */
+    fun requestLibraries(lang: Lang, v: Viewer, wishes: Boolean, libraries: List<Map<String, Any?>>): String {
+        val path = if (wishes) "me/wishes" else "me/feedback"
+        val rows = libraries.joinToString("") { m ->
+            // (What waits for the author first, else how many there are.)
+            val fact = listOfNotNull(m.count("confirm")?.let { lang.p(if (wishes) "wishes_to_confirm" else "feedback_to_confirm", it) },
+                m.count("new")?.let { lang.p(if (wishes) "wishes_new" else "feedback_new", it) },
+                m.count("open")?.let { lang.p(if (wishes) "wishes_count" else "feedback_count", it) }).firstOrNull()
+            """<li><a class="li" href="${esc(base)}$path/${esc(m.str("library"))}">${WebIcons.svg(if (wishes) WebIcons.GRID else WebIcons.CHAT)}<span class="body"><span class="headline">${bdi(m.str("libraryName"))}</span>""" +
+                (if (fact == null) "" else """<span class="supporting">$fact</span>""") + "</span></a></li>"
+        }
+        // (Marked seen once shown, as the reviews.)
+        val seen = if (libraries.all { it.int("new") == 0 }) "" else
+            """<form class="seen" method="post" action="${esc(base)}web/${if (wishes) "wishes-seen" else "feedback-seen"}" data-seen hidden>""" +
+                """<input type="hidden" name="token" value="${esc(v.token)}"><input type="hidden" name="back" value="/$path"></form>"""
+        return """<main class="page narrow">
+${back(lang, "/account", lang.t("community_account"))}
+<div class="page-head"><h1 class="display">${lang.t(if (wishes) "wishes_received" else "feedback_received")}</h1></div>
+${if (rows.isEmpty()) empty(lang, lang.t(if (wishes) "wishes_none" else "feedback_none"), null, WebIcons.CHAT) else "<ul class=\"seg\">$rows</ul>"}
+</main>
+$seen${script()}"""
+    }
+
+    /**
+     * What was asked of the viewer's library [m] (the app's answer): what a new version may have settled first, to confirm
+     * together, then the rest, each answered from its menu. From [offset] on, [REQUESTS] at a time.
+     */
+    fun requests(lang: Lang, v: Viewer, wishes: Boolean, m: Map<String, Any?>, offset: Int): String {
+        val library = m.str("library")
+        val path = (if (wishes) "/me/wishes" else "/me/feedback") + "/" + library
+        val kind = if (wishes) "wish" else "feedback"
+        val all = m.list(if (wishes) "wishes" else "feedback").mapNotNull { it.asObject() }
+        val asked = all.filter { it.obj("maybe") != null }.take(REQUESTS)
+        val rest = all.filter { it.obj("maybe") == null }
+        val shown = rest.drop(offset).take(REQUESTS)
+        val dialogs = StringBuilder()
+        val confirm = if (asked.isEmpty()) "" else """<section class="block">${sectionTitle(lang.t(if (wishes) "wishes_confirm_header" else "feedback_confirm_header"))}""" +
+            """<form class="stack" method="post" action="${esc(base)}web/$kind-confirm/${esc(library)}"><input type="hidden" name="token" value="${esc(v.token)}"><input type="hidden" name="back" value="${esc(path)}">""" +
+            asked.joinToString("") { r ->
+                val id = r.str(if (wishes) "app" else "id")
+                val version = r.obj("maybe")!!.str("version")
+                val fact = if (wishes) lang.p("wishes_count", r.int("count")) else r.str("name").ifEmpty { null }?.let(::bdi) ?: version.ifEmpty { null }?.let { lang.tn("version_value", it) }.orEmpty()
+                """<label class="check-row"><input type="hidden" name="ask-${esc(id)}" value="1"><input class="checkbox" type="checkbox" name="on-${esc(id)}" value="1"${if (r.obj("maybe")!!.bool("exact", true)) " checked" else ""}>${requestIcon(r)}""" +
+                    """<span><span dir="auto">${lines(r.str(if (wishes) "name" else "text"))}</span><br><span class="review-meta">$fact</span></span></label>"""
+            } + """<div class="row-actions"><button class="button" type="submit">${lang.t("wishes_confirm")}</button></div></form></section>"""
+        val rows = shown.joinToString("") { requestItem(lang, v, wishes, library, it, path, dialogs) }
+        return """<main class="page narrow">
+${back(lang, if (wishes) "/me/wishes" else "/me/feedback", lang.t(if (wishes) "wishes_received" else "feedback_received"))}
+<div class="page-head"><h1 class="display">${bdi(m.str("libraryName"))}</h1></div>
+$confirm
+${if (all.isEmpty()) empty(lang, lang.t(if (wishes) "wishes_none" else "feedback_none"), null, WebIcons.CHAT) else if (rows.isEmpty()) "" else "<ul class=\"reviews\">$rows</ul>"}
+${if (offset + shown.size < rest.size) showMore(lang, base + path.removePrefix("/") + "?offset=${offset + shown.size}") else ""}
+</main>
+$dialogs${script()}"""
+    }
+
+    /** One wish (an app, for everyone who wished for it) or one feedback, with the answers its author can give in its menu. */
+    private fun requestItem(lang: Lang, v: Viewer, wishes: Boolean, library: String, r: Map<String, Any?>, back: String, dialogs: StringBuilder): String {
+        val id = r.str(if (wishes) "app" else "id")
+        val action = (if (wishes) "wish" else "feedback") + "-answer/" + library
+        val status = r.str("status")
+        fun answer(name: String, icon: String, label: String, cls: String = "mi") =
+            form(v, action, back, mapOf("row" to id, "do" to name), WebIcons.svg(icon) + "<span>" + lang.t(label) + "</span>", cls)
+        val items = StringBuilder()
+        if (wishes && status !in setOf("planned", "granted")) items.append(answer("plan", WebIcons.EDIT, "wish_mark_planned"))
+        if (status !in setOf("granted", "fixed")) items.append(answer(if (wishes) "grant" else "fix", WebIcons.CHECK, if (wishes) "wish_mark_granted" else "feedback_mark_fixed"))
+        if (status in setOf("waiting", "planned", "open")) {
+            val title = lang.t(if (wishes) "wish_mark_declined" else "feedback_mark_declined")
+            items.append("""<button class="mi" type="button" data-dialog="decline-${esc(id)}">${WebIcons.svg(WebIcons.CLOSE)}<span>$title</span></button>""")
+            dialogs.append(dialogForm(v, "decline-$id", action, back, title) + """<input type="hidden" name="row" value="${esc(id)}"><input type="hidden" name="do" value="decline">""" +
+                counted(lang, "decline-$id-count", "reason", lang.t("answer_reason"), "", WishState.REASON_MAX, 1, 2) + dialogEnd(lang, lang.t("wishes_confirm")))
+        }
+        if (status !in setOf("waiting", "open")) items.append(answer("reopen", WebIcons.CHAT, if (wishes) "wish_reopen" else "feedback_reopen"))
+        items.append(answer("delete", WebIcons.DELETE, "delete", "mi danger"))
+        val said = lang.t(when (status) {
+            "planned" -> "wish_planned"
+            "granted" -> "wish_granted"
+            "declined" -> if (wishes) "wish_not_planned" else "feedback_declined"
+            "fixed" -> "feedback_fixed"
+            "open" -> "feedback_open"
+            else -> "wish_waiting"
+        })
+        // (As in the app: which app under it, how many wish for it or when it was written at the end, the author's reason last.)
+        val about = if (wishes) r.str("package").ifEmpty { null }?.let { """<span class="mono-text">${esc(it)}</span>""" } else r.str("name").ifEmpty { null }?.let(::bdi)
+        val end = if (wishes) lang.p("wishes_count", r.int("count")) else lang.date(r.long("day") * 86_400_000)
+        val reason = r.str("reason").ifEmpty { null }?.let { """<p class="review-meta">${lang.tn("author_reason", it)}</p>""" }.orEmpty()
+        val more = lang.t("more_choices")
+        return """<li class="review" id="request-${esc(id)}">${requestIcon(r)}<div class="review-main"><p class="${if (wishes) "review-who" else "review-text"}" dir="auto">${lines(r.str(if (wishes) "name" else "text"))}</p>""" +
+            (if (about == null) "" else """<p class="review-meta">$about</p>""") + """<span class="labels">${tag(said, if (status in setOf("granted", "fixed")) "new" else "tertiary")}</span>$reason</div>""" +
+            """<div class="review-end"><span class="review-meta">$end</span><details class="menu-anchor"><summary class="icon-button" aria-label="$more" title="$more">${WebIcons.svg(WebIcons.MORE)}</summary><div class="menu">$items</div></details></div></li>"""
+    }
+
+    /** What a wish or feedback [r] is about: the library's icon for the app (a Monet one first), else the app's first letter; of the library as a whole, a bubble. */
+    private fun requestIcon(r: Map<String, Any?>): String {
+        val icon = r.list("icons").mapNotNull { it.asObject() }.let { all -> all.firstOrNull { it.str("kind") == "mono" } ?: all.firstOrNull() }
+        val name = r.str("name").ifEmpty { r.str("package") }
+        if (icon == null) return if (name.isNotEmpty()) avatar(name) else """<span class="avatar" aria-hidden="true">${WebIcons.svg(WebIcons.CHAT)}</span>"""
+        val img = """<img src="${esc(icon.str("url"))}" alt="" loading="lazy" decoding="async">"""
+        return """<span class="request-icon" aria-hidden="true">${if (icon.str("kind") == "mono") "<span class=\"mono\">$img</span>" else img}</span>"""
+    }
+
+    private fun Map<String, Any?>.count(key: String): Int? = int(key).takeIf { it > 0 }
 
     // ---- an author's page ---------------------------------------------------------------------------------------------
 
@@ -1884,6 +1997,8 @@ $dialogs${script()}"""
                 (if (supporting == null) "" else """<span class="supporting">$supporting</span>""") + "</span></a></li>"
         val st = standing ?: Standing()
         val reviews = (if (!st.libraries) "" else link("me/reviews", WebIcons.CHAT, lang.t("me_reviews_received"), st.newReviews.takeIf { it > 0 }?.let { lang.p("me_reviews_new", it) }) +
+            link("me/wishes", WebIcons.GRID, lang.t("wishes_received"), (if (st.wishesToConfirm > 0) lang.p("wishes_to_confirm", st.wishesToConfirm) else if (st.newWishes > 0) lang.p("wishes_new", st.newWishes) else null)) +
+            link("me/feedback", WebIcons.ERROR, lang.t("feedback_received"), (if (st.toConfirm > 0) lang.p("feedback_to_confirm", st.toConfirm) else if (st.newFeedback > 0) lang.p("feedback_new", st.newFeedback) else null)) +
             link("me/stats", WebIcons.CHART, lang.t("me_stats"))) +
             link("me/written", WebIcons.EDIT, lang.t("me_reviews_written"), st.newReplies.takeIf { it > 0 }?.let { lang.p("me_replies_new", it) }) +
             (if (st.role == null || v.banned) "" else link("admin/admins", WebIcons.SHIELD, lang.t("me_admins"), lang.t(if (st.role == "owner") "role_owner" else "role_admin")))
@@ -2067,6 +2182,9 @@ ${back(lang, from.ifEmpty { "/" })}
 
         /** How many cards a list shows at first, and how many more each "show more" adds. */
         const val PAGE = 48
+
+        /** How many wishes or feedback an author's page shows at a time. */
+        const val REQUESTS = 100
 
         /** Reviews on a library's page (the rest on the page of them all). */
         const val SHOWN_REVIEWS = 3

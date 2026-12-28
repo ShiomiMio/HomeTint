@@ -40,11 +40,15 @@ On the Icon libraries page, tap + → Community libraries.
   has the app, you are told so and can still wish. Only you see your wishes; the author sees which apps were wished
   for and by how many people, never by whom. When a new version brings a wished-for app, the author is asked whether
   the wish came true, and only their answer changes its status. Authors can also mark wishes as planned, came true or
-  not planned, delete them, report one, or stop taking wishes for a library.
-- **Feedback**: once signed in, tell the author of someone else's library about a problem, from the library's page or its
-  menu: with its icon for an app you choose, or with the library as a whole. The author reads it but not who wrote it,
-  and marks it as fixed or won't fix, deletes or reports it, or stops taking feedback for a library. "Feedback" on the
-  You tab shows what became of yours.
+  not planned, delete them, report one, or stop taking wishes for a library. When declining, they can say why; the
+  wishers see it and can report it. The author can copy the list or export it as CSV, and can answer on the website
+  too.
+- **Feedback**: once signed in, tell the author of someone else's library about a problem, from the library's page or
+  its menu: with its icon for an app you choose, or with the library as a whole. The author reads it but not who wrote
+  it, and marks it as fixed or won't fix, deletes or reports it, or stops taking feedback for a library. "Feedback" on
+  the You tab shows what became of yours. When a new version changes the icon for an app with open feedback, the
+  author is asked whether it is fixed. When marking feedback as won’t fix, they can say why; its writer sees it and
+  can report it. The author can answer on the website too.
 - **Search**: the search bar at the top searches names, descriptions (in every language), authors, uploaders and
   licences, with name matches first. The search runs on the device over the downloaded catalogue, and search terms are
   not sent to the server; they are compared as plain text only (not as regular expressions or query syntax), using at
@@ -184,7 +188,8 @@ On the Icon libraries page, tap + → Community libraries.
   20 open wishes in a library, and make 20 wishes a day. An open wish stays until it is withdrawn or the library or
   the account is deleted; an answered one is removed a year after the answer. A withdrawn wish can be restored for 10
   minutes (kept in memory only); if it had been reported, the server keeps it until an administrator has looked at it,
-  for at most 30 days.
+  for at most 30 days. When the author says why they decline a wish or feedback, that is kept with the answer (up to
+  200 characters, one line).
 - Feedback stores the user number, the text (up to 1,000 characters), the name and package name of the app chosen, the
   library's version at the time, the day and time, and the author's answer. The author isn't told who wrote it, and gets
   whole days only. One person can have 10 open ones on a library and write 20 a day. Open feedback stays until it is
@@ -197,6 +202,7 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | Method and path | Sign-in | Description |
 |---|---|---|
 | `GET /api/v1/catalog` | No | Catalogue (see section 5); supports `ETag` / `If-None-Match` |
+| `GET /api/v1/apps` | No | The apps of every library in the catalogue, by library file: `packages` lists package names, `libraries` maps a file's SHA-256 to positions in that list. The app matches it against the installed apps on the device; supports `ETag` |
 | `GET /api/v1/info` | No | Server information shown before sign-in: `name`, `operator`, `contact`, `location`, `privacy` and `rules` (addresses of the policy pages), `policies` (policy versions), `available` (whether the service is available in the requester's region) |
 | `GET /files/<sha256>.zip`, `/files/<sha256>-<n>.png`, `/files/code-<sha256>.png`, `/files/avatar-<sha256>.png` | No | Libraries, previews, payment code images and profile pictures; a library is cached permanently, a picture for a day; "Only you" libraries, and payment codes and profile pictures not shown during moderation, are served only to their owner and administrators (`private, no-store`); for download limits see section 3 |
 | `POST /api/v1/login` | No | Starts a sign-in; request body `{"challenge": base64url(SHA-256(verifier)), "app": app's link scheme}`: returns `request`, `url` (to open in the browser), `interval`, `expires`; returns `update_required` when `challenge` or `app` is missing (or malformed) |
@@ -238,14 +244,15 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `POST /api/v1/libraries/<id>/wishes/check` | Yes | `{"name": "…", "package": "…"}` (`package` optional), before wishing: the library's own icon for the app (`has`; `exact` is `false` when it was matched by name; widely used apps are also known by their names in several languages), your own open wish for it (`mine`), whether the author said no to it (`declined`), and up to a few other public libraries that have it (`others`) |
 | `POST /api/v1/libraries/<id>/wishes` | Yes | The same body: makes the wish (201). Errors: 403 `own_library`, 403 `wishes_off`, 409 `already_wished`, 409 `too_many_wishes`, 429 `rate_limited` |
 | `GET` / `PUT /api/v1/libraries/<id>/wishes` | Yes | For the library's author: figures (`open`, `granted`, `recent`, `apps`, `new`, `confirm`) and one row for each app with its count; `maybe` names the version that may have granted it / `{"on": false}` stops taking wishes |
-| `POST /api/v1/libraries/<id>/wishes/answer` | Yes | For the author: `{"changes": [{"app": "<row id>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}` (`keep`: not granted by this version, don't ask again for it), answered with `undo`; `{"undo": "…"}` takes that back |
+| `POST /api/v1/libraries/<id>/wishes/answer` | Yes | For the author: `{"changes": [{"app": "<row id>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}` (`keep`: not granted by this version, don't ask again for it), `"reason"` optional with `decline` (400 `too_long` over 200 characters), answered with `undo`; `{"undo": "…"}` takes that back |
 | `POST /api/v1/libraries/<id>/wishes/report` | Yes | For the author: reports a wish's text: `{"app": "<row id>", "reason": "spam\|inappropriate\|other", "note": "…"}` |
 | `GET /api/v1/me/pools`, `POST /api/v1/me/pools/seen` | Yes | Your libraries with the figures of their wishes / marks the wishes received as seen |
 | `GET /api/v1/me/feedback`, `POST /api/v1/me/feedback/seen` | Yes | Your own feedback, newest first (`id`, `library`, `libraryName`, `text`, `name`, `package`, `status`: `open`, `fixed`, `declined` or `removed`, `version` it was fixed in, dates), what was fixed since you last looked marked / marks it as seen |
 | `DELETE` / `PUT /api/v1/me/feedback/<id>` | Yes | Withdraws feedback / restores what was withdrawn in the last 10 minutes |
+| `POST /api/v1/me/wishes/<id>/report`, `POST /api/v1/me/feedback/<id>/report` | Yes | `{"reason": "inappropriate\|other", "note": "…"}`: reports why the author declined your wish or feedback (`other` requires `note`) |
 | `POST /api/v1/libraries/<id>/feedback` | Yes | `{"text": "…", "package": "…", "name": "…"}`: sends feedback to the library's author (201). `package` and `name` say which app's icon it is about and are optional. Errors: 400 `too_long`, 403 `own_library`, 403 `feedback_off`, 409 `too_much_feedback`, 429 `rate_limited` |
-| `GET` / `PUT /api/v1/libraries/<id>/feedback` | Yes | For the library's author: the feedback received (`id`, `text`, `name`, `package`, `day`, `libraryVersion`, `status`, `version`, the library's `icons` for the app) and figures (`open`, `new`, `fixed`) / `{"on": false}` stops taking feedback |
-| `POST /api/v1/libraries/<id>/feedback/answer` | Yes | For the author: `{"id": "…", "action": "fix\|decline\|reopen\|delete\|undo"}` (`undo`: takes the last answer to it back) |
+| `GET` / `PUT /api/v1/libraries/<id>/feedback` | Yes | For the library's author: the feedback received (`id`, `text`, `name`, `package`, `day`, `libraryVersion`, `status`, `version`, the library's `icons` for the app) and figures (`open`, `new`, `fixed`, `confirm`); `maybe` names the version that may have fixed it / `{"on": false}` stops taking feedback |
+| `POST /api/v1/libraries/<id>/feedback/answer` | Yes | For the author: `{"id": "…", "action": "fix\|decline\|reopen\|delete\|keep\|undo", "reason": "…"}`, or `"ids"` for several (`keep`: this version didn't fix it, don't ask again for it; `undo`: takes the last answer to it back; `reason` optional with `decline`) |
 | `POST /api/v1/libraries/<id>/feedback/report` | Yes | For the author: reports feedback: `{"id": "…", "reason": "spam\|inappropriate\|other", "note": "…"}` |
 | `GET /api/v1/me/inboxes`, `POST /api/v1/me/inboxes/seen` | Yes | Your libraries with the figures of their feedback / marks the feedback received as seen |
 | `GET /api/v1/me/stats` | Yes | Downloads, likes and new followers of your libraries for each of the last 30 days, with totals and ratings |
