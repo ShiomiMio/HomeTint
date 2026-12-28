@@ -944,7 +944,6 @@
     <string name="feedback_report">Denunciar este feedback</string>
     <string name="err_feedback_off">Esta biblioteca não aceita feedback</string>
     <string name="err_too_much_feedback">Você tem feedback demais em aberto nesta biblioteca. Aguarde o autor ou retire algum.</string>
-    <string name="srv_admin_feedback">Feedback denunciado</string>
     <string name="err_wishes_off">Esta biblioteca não aceita pedidos</string>
     <string name="err_already_wished">Você já pediu este app</string>
     <string name="err_too_many_wishes">Você tem pedidos demais em aberto nesta biblioteca. Espere algum se realizar ou retire um.</string>

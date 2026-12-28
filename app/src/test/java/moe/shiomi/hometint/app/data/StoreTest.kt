@@ -7,6 +7,7 @@ import java.util.zip.CRC32
 import moe.shiomi.hometint.app.TestContext
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.Rules
+import moe.shiomi.hometint.format.PngCompress
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -265,6 +266,14 @@ class StoreTest {
         val signature = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10)
         return signature + chunk("IHDR", ihdr) + (extra?.let { chunk(it.first, it.second) } ?: ByteArray(0)) +
             chunk("IDAT", byteArrayOf(1, 2, 3)) + (after?.let { chunk(it.first, it.second) } ?: ByteArray(0)) + chunk("IEND", ByteArray(0))
+    }
+
+    @Test
+    fun aPictureMadeSmallerIsNotKeptAsItsFileWas() {
+        val file = PngCompress.encode(64, 64, IntArray(64 * 64) { 0x40112233 })
+        assertTrue(Libraries.keepsBytes(file, 64, 64))
+        assertFalse("read at half its size", Libraries.keepsBytes(file, 32, 32))
+        assertFalse("with more than its pixels", Libraries.keepsBytes(png(8, "tEXt" to "Author\u0000someone".toByteArray()), 1, 1))
     }
 
     @Test

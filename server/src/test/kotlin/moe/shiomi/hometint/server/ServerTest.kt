@@ -587,6 +587,27 @@ class ServerTest {
     }
 
     @Test
+    fun aFullCatalogTakesNoLibraryMadePublicEither() {
+        server.stop()
+        val port = ServerSocket(0).use { it.localPort }
+        base = "http://127.0.0.1:$port/"
+        server = Server(ServerConfig(port = port, dataDir = dir, publicUrl = base, mockGithub = true), Store(dir), catalogFull = 0).also { it.start() }
+        val alice = signIn("alice")
+        val zip = library("Mine only")
+        fun post(query: String, body: ByteArray) = send("POST", "api/v1/libraries?$query", body, alice, "application/zip")
+        val id = json(post("private=1", zip)).obj("library")!!.str("id")
+        // The same zip, a new version or the switch: each would put it in the catalog.
+        val next = library("Mine only, second")
+        for (r in listOf(post("private=0", zip), post("replace=$id&private=0", next), send("PUT", "api/v1/libraries/$id/visibility", body("private" to false), alice), post("private=0", next))) {
+            assertEquals("server_full", json(r).str("error"))
+            assertEquals(507, r.statusCode())
+        }
+        assertEquals(null, entryOf(id))
+        // Still private, a new version is taken.
+        assertEquals(true, json(post("replace=$id&private=1", next)).obj("library")!!["private"])
+    }
+
+    @Test
     fun privateLibrariesAreTheUploadersAloneAndExpire() {
         val alice = signIn("alice")
         val bob = signIn("bob")

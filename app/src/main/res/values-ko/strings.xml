@@ -944,7 +944,6 @@
     <string name="feedback_report">이 피드백 신고</string>
     <string name="err_feedback_off">이 라이브러리는 피드백을 받지 않습니다</string>
     <string name="err_too_much_feedback">이 라이브러리에 대기 중인 피드백이 너무 많습니다. 처리되기를 기다리거나 일부를 취소하세요</string>
-    <string name="srv_admin_feedback">신고된 피드백</string>
     <string name="err_wishes_off">이 라이브러리는 소원을 받지 않습니다</string>
     <string name="err_already_wished">이 앱은 이미 소원을 빌었습니다</string>
     <string name="err_too_many_wishes">이 라이브러리에 대기 중인 소원이 너무 많습니다. 이루어지기를 기다리거나 하나를 취소하세요</string>

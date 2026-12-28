@@ -944,7 +944,6 @@
     <string name="feedback_report">舉報這則回報</string>
     <string name="err_feedback_off">這個圖示庫不接受回報</string>
     <string name="err_too_much_feedback">你對這個圖示庫的待處理回報太多了。請等作者處理，或撤回一些。</string>
-    <string name="srv_admin_feedback">被舉報的回報</string>
     <string name="err_wishes_off">這個圖示庫暫不接受許願</string>
     <string name="err_already_wished">這個應用程式已在你的願望中</string>
     <string name="err_too_many_wishes">你在這個圖示庫中未實現的願望已達上限。請等待願望實現，或撤回部分願望。</string>

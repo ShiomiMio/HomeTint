@@ -495,15 +495,24 @@ final class LibraryLive {
             // (As its other icons there: whole where kept as made, else cut to the shape.)
             boolean whole = keptAsMade(pkg, cn.getClassName()) && !LiveConfig.fillShape();
             int px = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
-            String key = String.join(";", color.files) + "|" + String.join(";", color.roles) + "|" + color.hour + ":" + color.minute + "|" + px + whole;
-            return PackLayer.pictureClock(key, () -> {
-                Face face = colorFace(ctx, color, px);
-                return face == null ? null : new PackLayer.Ready(layers(face, null, !whole), hands(face), whole);
-            });
+            Drawable dark = color.dark != null && LiveConfig.night ? colorClock(ctx, color, color.dark, px, whole) : null;
+            return dark != null ? dark : colorClock(ctx, color, color.files, px, whole);
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);
             return null;
         }
+    }
+
+    /**
+     * Clock [k] of pictures [files], its own or those for dark mode; null when one can't be read. (Kept by the pictures it
+     * is made of: one made while the mode changes is never taken for the other mode's.)
+     */
+    private static Drawable colorClock(Context ctx, Clock k, String[] files, int px, boolean whole) {
+        String key = String.join(";", files) + "|" + String.join(";", k.roles) + "|" + k.hour + ":" + k.minute + "|" + px + whole;
+        return PackLayer.pictureClock(key, () -> {
+            Face face = colorFace(ctx, k, files, px);
+            return face == null ? null : new PackLayer.Ready(layers(face, null, !whole), hands(face), whole);
+        });
     }
 
     /** Launcher3's live clock of [face] with [glyph] as its monochrome layer ([fill]: the face drawn to fill the icon). */

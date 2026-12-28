@@ -944,7 +944,6 @@
     <string name="feedback_report">このフィードバックを報告</string>
     <string name="err_feedback_off">このライブラリはフィードバックを受け付けていません</string>
     <string name="err_too_much_feedback">このライブラリへの未対応のフィードバックが多すぎます。対応を待つか、どれかを取り消してください</string>
-    <string name="srv_admin_feedback">報告されたフィードバック</string>
     <string name="err_wishes_off">このライブラリは願いごとを受け付けていません</string>
     <string name="err_already_wished">このアプリはもうお願いしています</string>
     <string name="err_too_many_wishes">このライブラリへの願いごとが多すぎます。かなうのを待つか、どれかを取り消してください</string>

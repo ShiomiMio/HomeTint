@@ -944,7 +944,6 @@
     <string name="feedback_report">Dieses Feedback melden</string>
     <string name="err_feedback_off">Diese Bibliothek nimmt kein Feedback an</string>
     <string name="err_too_much_feedback">Du hast zu viel offenes Feedback zu dieser Bibliothek. Warte auf den Autor oder zieh etwas zurück.</string>
-    <string name="srv_admin_feedback">Gemeldetes Feedback</string>
     <string name="err_wishes_off">Diese Bibliothek nimmt keine Wünsche an</string>
     <string name="err_already_wished">Diese App hast du dir schon gewünscht</string>
     <string name="err_too_many_wishes">Du hast zu viele offene Wünsche an diese Bibliothek. Warte, bis sich einige erfüllen, oder zieh einen zurück.</string>

@@ -26,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -369,6 +370,8 @@ class WishesTest {
         assertEquals("Foo", ok("GET", "me/export", alice).list("wishes").single().asObject()!!.str("name"))
         store.deleteAccount(ALICE, "alice")
         assertEquals(1, rows(pool(id)).single().int("count"))
+        // (Sent just before the account was deleted, and only stored now: it would stay under the user's id.)
+        assertEquals("not_found", assertThrows(Rejected::class.java) { store.addWish(id, ALICE) { _, _ -> error("not asked") } }.code)
         // An answered wish stays a year, an open one until it is answered or taken back.
         val now = System.currentTimeMillis()
         val year = 366L * 86_400_000

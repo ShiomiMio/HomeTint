@@ -944,7 +944,6 @@
     <string name="feedback_report">Denunciar estos comentarios</string>
     <string name="err_feedback_off">Esta biblioteca no acepta comentarios</string>
     <string name="err_too_much_feedback">Tienes demasiados comentarios pendientes en esta biblioteca. Espera al autor o retira alguno.</string>
-    <string name="srv_admin_feedback">Comentarios denunciados</string>
     <string name="err_wishes_off">Esta biblioteca no acepta deseos</string>
     <string name="err_already_wished">Ya has pedido esta aplicación</string>
     <string name="err_too_many_wishes">Tienes demasiados deseos pendientes en esta biblioteca. Espera a que se cumpla alguno o retira uno.</string>

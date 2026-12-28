@@ -948,7 +948,6 @@
     <string name="feedback_report">Report this feedback</string>
     <string name="err_feedback_off">This library isn’t taking feedback</string>
     <string name="err_too_much_feedback">You have too much open feedback on this library. Withdraw some or wait for the author.</string>
-    <string name="srv_admin_feedback">Reported feedback</string>
     <string name="err_wishes_off">This library isn’t taking wishes</string>
     <string name="err_already_wished">You already wished for this app</string>
     <string name="err_too_many_wishes">You have too many open wishes for this library. Wait for some to come true, or withdraw one.</string>

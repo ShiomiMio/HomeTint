@@ -944,7 +944,6 @@
     <string name="feedback_report">举报这条反馈</string>
     <string name="err_feedback_off">这个图标库不接受反馈</string>
     <string name="err_too_much_feedback">你对这个图标库的待处理反馈太多了。请等作者处理，或撤回一些。</string>
-    <string name="srv_admin_feedback">被举报的反馈</string>
     <string name="err_wishes_off">这个图标库暂不接受许愿</string>
     <string name="err_already_wished">这个应用已在你的愿望中</string>
     <string name="err_too_many_wishes">你在这个图标库中未实现的愿望已达上限。请等待愿望实现，或撤回部分愿望。</string>

@@ -34,7 +34,7 @@ import java.util.concurrent.Executors
  * uploading, deleting and reporting for signed-in users; hiding and reading reports for admins. Uploads are published
  * as soon as they pass [Validator]; reports from enough different users hide a library until an admin decides.
  */
-class Server(private val config: ServerConfig, private val store: Store) {
+class Server(private val config: ServerConfig, private val store: Store, private val catalogFull: Int = CATALOG_FULL) {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build()
     private val logins = ConcurrentHashMap<String, LoginRequest>()
     private val uploads = ConcurrentHashMap<String, MutableList<Long>>()
@@ -1153,9 +1153,9 @@ class Server(private val config: ServerConfig, private val store: Store) {
         }
     }
 
-    /** One more library in the catalog is refused near the size every app stops reading it at ([CATALOG_FULL]). */
+    /** One more library in the catalog is refused near the size every app stops reading it at ([catalogFull]). */
     private fun catalogHasRoom() {
-        if (catalogNow().second.size > CATALOG_FULL) throw Rejected("server_full", 507)
+        if (catalogNow().second.size > catalogFull) throw Rejected("server_full", 507)
     }
 
     private fun catalog(c: Call) {
@@ -3260,6 +3260,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
                 // the other one changes.)
                 if (replace != null && mine.id != replace.id) throw Rejected("duplicate", 409)
                 // (The same zip again: only who sees it can have changed, on the library as it is at this moment.)
+                if (private == false && store.get(mine.id)?.private == true) catalogHasRoom()
                 val seen = if (private == null) store.get(mine.id) else changeVisibility(mine.id, private) { it.sha256 == sha }
                 // (Deleted or replaced meanwhile: published anew below.)
                 if (seen != null && seen.sha256 == sha) return 200 to seen
@@ -3273,7 +3274,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
             // no reason to refuse: saying so would tell this uploader what another keeps to themselves, so it is taken
             // (the file is shared; only one of them may be public).
             if (same.any { !it.private && !owns(s, it) }) throw Rejected("duplicate", 409)
-            if (replace == null && private != true) catalogHasRoom()
+            if (if (replace == null) private != true else private == false && replace.private) catalogHasRoom()
             val used = store.byOwnerId(s.userId, s.login).filter { it.id != replace?.id }.sumOf { it.size }
             // (Copies kept of what was deleted or replaced count too, against a larger sum: sending and deleting the same
             // library over and over can't fill the disk for everyone.)
@@ -3461,13 +3462,13 @@ class Server(private val config: ServerConfig, private val store: Store) {
      */
     internal class Risk(val score: Int, val reasons: List<Pair<String, Int>>)
 
-    private fun risk(userId: Long, login: String, now: Long = System.currentTimeMillis()): Risk {
+    internal fun risk(userId: Long, login: String, now: Long = System.currentTimeMillis()): Risk {
         val since = now - STRIKE_MS
         val libs = store.byOwnerId(userId, login).map { it.id }.toSet()
         val mine = libs + "user:$userId" + store.reviewsBy(userId).map { "review:${it.id}" } +
             store.deletedReviews().map { it.review }.filter { it.userId == userId }.map { "review:${it.id}" } +
             store.reviewsOf(libs).filter { it.reply.isNotEmpty() }.map { "reply:${it.id}" } +
-            store.wishesBy(userId).map { Store.wishKey(it.id) } + store.feedbackBy(userId).map { Store.feedbackKey(it.id) }
+            store.wishAndFeedbackKeys(userId)
         val reporters = store.reports().filter { (it.library in mine || it.library.startsWith(Store.avatarKey(userId, ""))) && it.counts }
             .map { if (it.byId > 0) "#${it.byId}" else it.by.lowercase() }.distinct().size
         val incidents = store.incidentsOf(userId, since).groupingBy { it.kind }.eachCount()

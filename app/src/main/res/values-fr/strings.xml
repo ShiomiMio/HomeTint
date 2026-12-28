@@ -944,7 +944,6 @@
     <string name="feedback_report">Signaler ce commentaire</string>
     <string name="err_feedback_off">Cette bibliothèque n’accepte pas de commentaires</string>
     <string name="err_too_much_feedback">Vous avez trop de commentaires en attente sur cette bibliothèque. Attendez l’auteur ou retirez-en un.</string>
-    <string name="srv_admin_feedback">Commentaires signalés</string>
     <string name="err_wishes_off">Cette bibliothèque n’accepte pas de vœux</string>
     <string name="err_already_wished">Vous avez déjà fait un vœu pour cette appli</string>
     <string name="err_too_many_wishes">Vous avez trop de vœux en attente pour cette bibliothèque. Attendez que certains soient exaucés ou retirez-en un.</string>

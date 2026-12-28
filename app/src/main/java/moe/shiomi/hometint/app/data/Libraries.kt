@@ -1438,13 +1438,16 @@ object Libraries {
     internal fun normalize(bytes: ByteArray): ByteArray? {
         val b = decodeSampled(bytes, Keys.MASK_MAX) ?: return null
         if (b.width < 16 || b.height < 16) return null
-        if (b.width == b.height && b.width <= Keys.MASK_MAX && MonoGenerator.hasTransparency(b)) return if (PngCompress.isPlain(bytes)) bytes else Store.png(b)
+        if (b.width == b.height && b.width <= Keys.MASK_MAX && MonoGenerator.hasTransparency(b)) return if (keepsBytes(bytes, b.width, b.height)) bytes else Store.png(b)
         return MonoGenerator.fromImportedMono(b)?.let(Store::png)
     }
 
+    /** Whether image file [bytes], decoded at [width] × [height], is kept as it is: nothing but pixels, and no more of them than that. */
+    internal fun keepsBytes(bytes: ByteArray, width: Int, height: Int): Boolean = PngCompress.isPlain(bytes) && ImageHeader.size(bytes) == width to height
+
     /** A colour icon as a square PNG of our own, at most [COLOR_MAX] px (centred on transparency when it isn't square). */
     internal fun normalizeColor(bytes: ByteArray): ByteArray? = decodeSampled(bytes, COLOR_MAX)?.let { b ->
-        if (b.width == b.height && b.width in 16..COLOR_MAX && PngCompress.isPlain(bytes)) bytes else normalizeColor(b)
+        if (b.width == b.height && b.width in 16..COLOR_MAX && keepsBytes(bytes, b.width, b.height)) bytes else normalizeColor(b)
     }
 
     /** [b] as [normalizeColor] makes a colour icon of a file's picture. */

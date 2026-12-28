@@ -944,7 +944,6 @@
     <string name="feedback_report">Báo cáo phản hồi này</string>
     <string name="err_feedback_off">Thư viện này không nhận phản hồi</string>
     <string name="err_too_much_feedback">Bạn có quá nhiều phản hồi đang chờ cho thư viện này. Hãy chờ tác giả hoặc rút lại bớt.</string>
-    <string name="srv_admin_feedback">Phản hồi bị báo cáo</string>
     <string name="err_wishes_off">Thư viện này không nhận điều ước</string>
     <string name="err_already_wished">Bạn đã ước ứng dụng này rồi</string>
     <string name="err_too_many_wishes">Bạn có quá nhiều điều ước đang chờ ở thư viện này. Hãy chờ một số thành hiện thực hoặc rút lại một điều.</string>

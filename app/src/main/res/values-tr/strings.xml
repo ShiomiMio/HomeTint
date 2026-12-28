@@ -944,7 +944,6 @@
     <string name="feedback_report">Bu geri bildirimi şikayet et</string>
     <string name="err_feedback_off">Bu kitaplık geri bildirim kabul etmiyor</string>
     <string name="err_too_much_feedback">Bu kitaplık için çok fazla açık geri bildiriminiz var. Yazarı bekleyin veya birini geri çekin.</string>
-    <string name="srv_admin_feedback">Şikayet edilen geri bildirimler</string>
     <string name="err_wishes_off">Bu kitaplık dilek kabul etmiyor</string>
     <string name="err_already_wished">Bu uygulama için zaten dilek tuttunuz</string>
     <string name="err_too_many_wishes">Bu kitaplık için çok fazla bekleyen dileğiniz var. Bazılarının gerçekleşmesini bekleyin veya birini geri çekin.</string>

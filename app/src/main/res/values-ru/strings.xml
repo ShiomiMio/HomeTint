@@ -944,7 +944,6 @@
     <string name="feedback_report">Жалоба на сообщение</string>
     <string name="err_feedback_off">Эта библиотека не принимает сообщения</string>
     <string name="err_too_much_feedback">У вас слишком много открытых сообщений об этой библиотеке. Подождите ответа автора или отзовите одно.</string>
-    <string name="srv_admin_feedback">Сообщения, на которые пожаловались</string>
     <string name="err_wishes_off">Эта библиотека не принимает желания</string>
     <string name="err_already_wished">Вы уже загадали это приложение</string>
     <string name="err_too_many_wishes">У вас слишком много открытых желаний для этой библиотеки. Подождите, пока какие-то исполнятся, или отзовите одно.</string>

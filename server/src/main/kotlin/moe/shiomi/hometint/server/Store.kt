@@ -994,7 +994,7 @@ class Store(private val dir: File) {
      */
     @Synchronized
     fun addWish(library: String, userId: Long, make: (all: List<Wish>, mine: List<Wish>) -> Wish): Wish {
-        if (library !in libraries) throw Rejected("not_found", 404)
+        if (library !in libraries || userId in deleted) throw Rejected("not_found", 404)
         val w = make(wishesFor(library), wishesBy(userId))
         val again = wishes.values.filter { it.library == library && it.userId == userId && (it.state.status == "declined" || it.state.status == "removed") && sameApp(it, w) }
         for (old in again) forgetWish(old)
@@ -1027,6 +1027,11 @@ class Store(private val dir: File) {
         wishes[w.id] = w
         write()
     }
+
+    /** What reports against user [userId]'s wishes and feedback are filed under, those taken back and kept for a report too. */
+    @Synchronized
+    fun wishAndFeedbackKeys(userId: Long): List<String> =
+        wishes.values.filter { it.userId == userId }.map { wishKey(it.id) } + feedback.values.filter { it.userId == userId }.map { feedbackKey(it.id) }
 
     private fun forgetWish(w: Wish, now: Long = System.currentTimeMillis()) {
         if (reports.any { it.library == wishKey(w.id) }) wishes[w.id] = w.copy(state = WishState("withdrawn", changed = now), batch = "", before = null)

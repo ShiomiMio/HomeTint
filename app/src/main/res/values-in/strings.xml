@@ -944,7 +944,6 @@
     <string name="feedback_report">Laporkan masukan ini</string>
     <string name="err_feedback_off">Pustaka ini tidak menerima masukan</string>
     <string name="err_too_much_feedback">Terlalu banyak masukan terbuka untuk pustaka ini. Tunggu pembuatnya atau tarik sebagian.</string>
-    <string name="srv_admin_feedback">Masukan yang dilaporkan</string>
     <string name="err_wishes_off">Pustaka ini tidak menerima harapan</string>
     <string name="err_already_wished">Anda sudah mengharapkan aplikasi ini</string>
     <string name="err_too_many_wishes">Harapan Anda yang menunggu di pustaka ini terlalu banyak. Tunggu beberapa terkabul, atau tarik salah satu.</string>

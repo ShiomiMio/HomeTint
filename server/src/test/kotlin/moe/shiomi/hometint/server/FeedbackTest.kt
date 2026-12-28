@@ -47,7 +47,8 @@ class FeedbackTest {
         store = Store(dir)
         server = Server(ServerConfig(port = port, dataDir = dir, publicUrl = base, mockGithub = true, admins = setOf("admin"), uploadsPerDay = 50), store)
         server.start()
-        author = signIn("author", 101)
+        // (Not a new GitHub account: its reports count.)
+        author = store.newSession("author", 101, 30, seasoned = true).first
         alice = signIn("alice", 77001)
         bob = signIn("bob", 77002)
     }
@@ -198,6 +199,7 @@ class FeedbackTest {
         // Withdrawn meanwhile: gone for its writer, kept for the admins until they have looked.
         ok("DELETE", "me/feedback/$f", alice, status = 204)
         assertTrue(mine(alice).isEmpty())
+        assertEquals("the report still speaks against its writer", listOf("srv_risk_reports" to 1), server.risk(77001, "alice").reasons)
         val admin = signIn("admin", 9)
         val q = ok("GET", "admin/queue", admin).list("feedback").map { it.asObject()!! }
         assertEquals(listOf("rude words", "alice"), q.single().let { listOf(it.str("text"), it.str("login")) })
@@ -205,6 +207,15 @@ class FeedbackTest {
         ok("POST", "admin/feedback/$f", admin, mapOf("action" to "done"), 204)
         assertTrue(ok("GET", "admin/queue", admin).list("feedback").isEmpty())
         assertEquals(null, store.feedback(f))
+    }
+
+    @Test
+    fun theAdminsPagesHaveAllTheirTexts() {
+        // (Messages.text gives the key itself for a text that is missing: tools/strings_gen.py, SERVER.)
+        val keys = File("src/main/kotlin/moe/shiomi/hometint/server").listFiles()!!.flatMap { f -> Regex("\"(srv_[a-z0-9_]+)\"").findAll(f.readText()).map { it.groupValues[1] } }.toSet()
+        assertTrue("srv_admin_feedback" in keys)
+        val texts = Messages.load()
+        assertEquals(emptyList<String>(), keys.filter { texts.text("en", it) == it && texts.plural("en", it, 2) == it })
     }
 
     @Test

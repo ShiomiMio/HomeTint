@@ -944,7 +944,6 @@
     <string name="feedback_report">الإبلاغ عن هذه الملاحظات</string>
     <string name="err_feedback_off">لا تقبل هذه المكتبة الملاحظات</string>
     <string name="err_too_much_feedback">لديك ملاحظات كثيرة قيد الانتظار على هذه المكتبة. انتظر المؤلف أو اسحب بعضها.</string>
-    <string name="srv_admin_feedback">الملاحظات المبلّغ عنها</string>
     <string name="err_wishes_off">هذه المكتبة لا تستقبل الأمنيات</string>
     <string name="err_already_wished">سبق أن تمنّيت هذا التطبيق</string>
     <string name="err_too_many_wishes">لديك أمنيات كثيرة قيد الانتظار في هذه المكتبة. انتظر حتى تتحقّق بعضها أو اسحب واحدة.</string>
