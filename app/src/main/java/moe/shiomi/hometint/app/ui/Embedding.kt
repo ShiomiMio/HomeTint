@@ -33,6 +33,7 @@ import androidx.window.embedding.SplitPlaceholderRule
 import androidx.window.embedding.SplitRule
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowMetricsCalculator
+import kotlinx.coroutines.CompletableDeferred
 import moe.shiomi.hometint.app.NightMode
 import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
@@ -70,88 +71,98 @@ internal object Embedding {
     @Volatile var divider = false
         private set
 
+    /** Done once the rules below are set. */
+    val ready = CompletableDeferred<Unit>()
+
+    /**
+     * Sets the splits' rules: before the first page where two panes can show, beside it on a phone, whose start would
+     * only wait for them (a foldable started folded has them long before it is unfolded).
+     */
+    fun setUp(app: Application) {
+        fun run() = try { bestEffort { setRules(app) } } finally { ready.complete(Unit) }
+        if (app.resources.configuration.smallestScreenWidthDp >= MIN_SMALLEST_DP) run() else Thread(::run, "HomeTintPanes").start()
+    }
+
     // Each WindowManager extension call below is behind its own extension-level check (ext >= 2 / 6 / 7).
     @SuppressLint("RequiresWindowSdk")
-    fun setUp(app: Application) {
-        bestEffort {
-            val split = SplitController.getInstance(app)
-            if (split.splitSupportStatus != SplitController.SplitSupportStatus.SPLIT_AVAILABLE) return
-            fun c(cls: Class<*>) = ComponentName(app, cls)
-            // The start page under both its names: opened from the launcher icon it runs as the alias
-            // (Activity.getComponentName is LauncherEntry then), and the rules match by that name.
-            val starts = listOf(c(MainActivity::class.java), ComponentName(app, LAUNCHER_ENTRY))
-            fun pair(primaries: List<ComponentName>, secondary: Class<*>, tag: String) =
-                SplitPairRule.Builder(primaries.map { SplitPairFilter(it, c(secondary), null) }.toSet())
-                .setTag(tag)
-                .setMinWidthDp(MIN_WIDTH_DP)
-                .setMinSmallestWidthDp(MIN_SMALLEST_DP)
-                .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
-                .setFinishPrimaryWithSecondary(SplitRule.FinishBehavior.NEVER)
-                .setFinishSecondaryWithPrimary(SplitRule.FinishBehavior.ALWAYS)
-                // Another page opened from the list takes the detail pane's place.
-                .setClearTop(true)
-                .build()
-            val home = SplitPlaceholderRule.Builder(starts.map { ActivityFilter(it, null) }.toSet(), Intent(app, AppsActivity::class.java))
-                .setTag(TAG_START)
-                .setMinWidthDp(MIN_WIDTH_DP)
-                .setMinSmallestWidthDp(MIN_SMALLEST_DP)
-                .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
-                // Back from the detail pane beside the start page leaves the app, as from the start page alone.
-                .setFinishPrimaryWithPlaceholder(SplitRule.FinishBehavior.ADJACENT)
-                // Unlike NavTint's placeholder, this one is a list with its own detail (apps list | app page): it
-                // stays when the window gets too narrow, or folding would drop it and back would skip it. One pane
-                // then shows it over the start page, and back returns there.
-                .setSticky(true)
-                .build()
-            // (Everything a top-level page opens: beside it, not over the navigation.)
-            val pages = listOf(AppsActivity::class.java, ChainActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java,
-                AddLibraryActivity::class.java, LibraryDetailActivity::class.java, SystemThemesActivity::class.java,
-                CreateLibraryActivity::class.java, ImportPreviewActivity::class.java, LibraryChangesActivity::class.java,
-                PackEditActivity::class.java, UpdateActivity::class.java, AppDetailActivity::class.java,
-                CommunityActivity::class.java, CommunityLibraryActivity::class.java, CommunityProfileActivity::class.java,
-                CommunitySupportActivity::class.java, CreatorStatsActivity::class.java, CommunityAdminsActivity::class.java,
-                ReviewListActivity::class.java, UploadActivity::class.java, WishesActivity::class.java, WishActivity::class.java,
-                WishPoolActivity::class.java, FeedbackActivity::class.java, FeedbackWriteActivity::class.java, FeedbackInboxActivity::class.java)
-            RuleController.getInstance(app).setRules(
-                pages.map { pair(starts, it, "$TAG_START:${it.simpleName}") }.toSet() +
-                    pair(listOf(c(AppsActivity::class.java)), AppDetailActivity::class.java, TAG_APPS) + home,
-            )
-            // The list pane at m3's fixed width (with its margin and half the space between panes); at a separating
-            // fold (a foldable half open, as a book) the panes meet at the fold instead, so neither runs across it.
-            // Where the system draws one (WindowManager extensions 6, Android 15), the space between the panes is a
-            // divider that can be dragged, also to one pane (m3 Layout: drag handles resize panes and collapse one),
-            // in the page's colour.
-            // Extension levels as lint names them: the calculator needs 2, the divider 6, dragging to one pane 7.
-            val ext = runCatching { WindowSdkExtensions.getInstance().extensionVersion }.getOrDefault(0)
-            if (ext >= 2) bestEffort {
-                divider = ext >= 6
-                split.setSplitAttributesCalculator { p ->
-                    if (!p.areDefaultConstraintsSatisfied) {
-                        return@setSplitAttributesCalculator SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).build()
-                    }
-                    val m = p.parentWindowMetrics
-                    val widthDp = m.bounds.width() / m.density
-                    // (The start page has the navigation rail in its pane, beside the list.)
-                    val list = (if (widthDp >= 1200f) 412f else 360f) + MARGIN_DP + SPACER_DP / 2f + (if (p.splitRuleTag?.startsWith(TAG_START) == true) RAIL_DP else 0f)
-                    val atFold = p.parentWindowLayoutInfo.displayFeatures.any {
-                        it is FoldingFeature && it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL
-                    }
-                    SplitAttributes.Builder()
-                        .setSplitType(if (atFold) SplitAttributes.SplitType.SPLIT_TYPE_HINGE else SplitAttributes.SplitType.ratio((list / widthDp).coerceIn(0.2f, 0.6f)))
-                        .setLayoutDirection(SplitAttributes.LayoutDirection.LOCALE)
-                        .apply {
-                            if (divider) {
-                                setDividerAttributes(
-                                    DividerAttributes.DraggableDividerAttributes.Builder()
-                                        .setWidthDp(SPACER_DP.toInt())
-                                        .setColor(pageColor(app, p.parentConfiguration))
-                                        .apply { if (ext >= 7) setDraggingToFullscreenAllowed(true) }
-                                        .build(),
-                                )
-                            }
-                        }
-                        .build()
+    private fun setRules(app: Application) {
+        val split = SplitController.getInstance(app)
+        if (split.splitSupportStatus != SplitController.SplitSupportStatus.SPLIT_AVAILABLE) return
+        fun c(cls: Class<*>) = ComponentName(app, cls)
+        // The start page under both its names: opened from the launcher icon it runs as the alias
+        // (Activity.getComponentName is LauncherEntry then), and the rules match by that name.
+        val starts = listOf(c(MainActivity::class.java), ComponentName(app, LAUNCHER_ENTRY))
+        fun pair(primaries: List<ComponentName>, secondary: Class<*>, tag: String) =
+            SplitPairRule.Builder(primaries.map { SplitPairFilter(it, c(secondary), null) }.toSet())
+            .setTag(tag)
+            .setMinWidthDp(MIN_WIDTH_DP)
+            .setMinSmallestWidthDp(MIN_SMALLEST_DP)
+            .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
+            .setFinishPrimaryWithSecondary(SplitRule.FinishBehavior.NEVER)
+            .setFinishSecondaryWithPrimary(SplitRule.FinishBehavior.ALWAYS)
+            // Another page opened from the list takes the detail pane's place.
+            .setClearTop(true)
+            .build()
+        val home = SplitPlaceholderRule.Builder(starts.map { ActivityFilter(it, null) }.toSet(), Intent(app, AppsActivity::class.java))
+            .setTag(TAG_START)
+            .setMinWidthDp(MIN_WIDTH_DP)
+            .setMinSmallestWidthDp(MIN_SMALLEST_DP)
+            .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
+            // Back from the detail pane beside the start page leaves the app, as from the start page alone.
+            .setFinishPrimaryWithPlaceholder(SplitRule.FinishBehavior.ADJACENT)
+            // Unlike NavTint's placeholder, this one is a list with its own detail (apps list | app page): it
+            // stays when the window gets too narrow, or folding would drop it and back would skip it. One pane
+            // then shows it over the start page, and back returns there.
+            .setSticky(true)
+            .build()
+        // (Everything a top-level page opens: beside it, not over the navigation.)
+        val pages = listOf(AppsActivity::class.java, ChainActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java,
+            AddLibraryActivity::class.java, LibraryDetailActivity::class.java, SystemThemesActivity::class.java,
+            CreateLibraryActivity::class.java, ImportPreviewActivity::class.java, LibraryChangesActivity::class.java,
+            PackEditActivity::class.java, UpdateActivity::class.java, AppDetailActivity::class.java,
+            CommunityActivity::class.java, CommunityLibraryActivity::class.java, CommunityProfileActivity::class.java,
+            CommunitySupportActivity::class.java, CreatorStatsActivity::class.java, CommunityAdminsActivity::class.java,
+            ReviewListActivity::class.java, UploadActivity::class.java, WishesActivity::class.java, WishActivity::class.java,
+            WishPoolActivity::class.java, FeedbackActivity::class.java, FeedbackWriteActivity::class.java, FeedbackInboxActivity::class.java)
+        RuleController.getInstance(app).setRules(
+            pages.map { pair(starts, it, "$TAG_START:${it.simpleName}") }.toSet() +
+                pair(listOf(c(AppsActivity::class.java)), AppDetailActivity::class.java, TAG_APPS) + home,
+        )
+        // The list pane at m3's fixed width (with its margin and half the space between panes); at a separating
+        // fold (a foldable half open, as a book) the panes meet at the fold instead, so neither runs across it.
+        // Where the system draws one (WindowManager extensions 6, Android 15), the space between the panes is a
+        // divider that can be dragged, also to one pane (m3 Layout: drag handles resize panes and collapse one),
+        // in the page's colour.
+        // Extension levels as lint names them: the calculator needs 2, the divider 6, dragging to one pane 7.
+        val ext = runCatching { WindowSdkExtensions.getInstance().extensionVersion }.getOrDefault(0)
+        if (ext >= 2) bestEffort {
+            divider = ext >= 6
+            split.setSplitAttributesCalculator { p ->
+                if (!p.areDefaultConstraintsSatisfied) {
+                    return@setSplitAttributesCalculator SplitAttributes.Builder().setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND).build()
                 }
+                val m = p.parentWindowMetrics
+                val widthDp = m.bounds.width() / m.density
+                // (The start page has the navigation rail in its pane, beside the list.)
+                val list = (if (widthDp >= 1200f) 412f else 360f) + MARGIN_DP + SPACER_DP / 2f + (if (p.splitRuleTag?.startsWith(TAG_START) == true) RAIL_DP else 0f)
+                val atFold = p.parentWindowLayoutInfo.displayFeatures.any {
+                    it is FoldingFeature && it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL
+                }
+                SplitAttributes.Builder()
+                    .setSplitType(if (atFold) SplitAttributes.SplitType.SPLIT_TYPE_HINGE else SplitAttributes.SplitType.ratio((list / widthDp).coerceIn(0.2f, 0.6f)))
+                    .setLayoutDirection(SplitAttributes.LayoutDirection.LOCALE)
+                    .apply {
+                        if (divider) {
+                            setDividerAttributes(
+                                DividerAttributes.DraggableDividerAttributes.Builder()
+                                    .setWidthDp(SPACER_DP.toInt())
+                                    .setColor(pageColor(app, p.parentConfiguration))
+                                    .apply { if (ext >= 7) setDraggingToFullscreenAllowed(true) }
+                                    .build(),
+                            )
+                        }
+                    }
+                    .build()
             }
         }
     }
@@ -241,6 +252,7 @@ internal fun rememberPane(activity: Activity): State<PaneState> {
     var last by rememberSaveable { mutableStateOf<Embedding.Pane?>(null) }
     return produceState(PaneState(Embedding.initialPane(activity, last)), activity) {
         bestEffort {
+            Embedding.ready.await()
             SplitController.getInstance(activity).splitInfoList(activity).collect {
                 // A page being replaced (clearTop) leaves the split before its exit animation ends: it keeps its pane.
                 if (activity.isFinishing) return@collect

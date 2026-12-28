@@ -27,6 +27,7 @@
   HomeTint.
 - Unfolding, or a window made wider, keeps the tab chosen, the place scrolled to and what was typed on the main pages.
 - Automatic backup no longer overwrites backups another installation left in the folder.
+- Starts a little faster.
 
 ### Icon packs, libraries and themes
 

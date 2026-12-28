@@ -1,0 +1,9 @@
+# What ART compiles when HomeTint is installed or updated, instead of after it has been used for a while. By package, so
+# nothing here goes stale; the libraries bring their own.
+HSPLmoe/shiomi/hometint/app/**->**(**)**
+HSPLmoe/shiomi/hometint/core/**->**(**)**
+HSPLmoe/shiomi/hometint/format/**->**(**)**
+HSPLmoe/shiomi/hometint/mcu/**->**(**)**
+Lmoe/shiomi/hometint/app/**;
+Lmoe/shiomi/hometint/core/**;
+Lmoe/shiomi/hometint/format/**;

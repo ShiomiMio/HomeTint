@@ -13,7 +13,7 @@ class FeedbacksTest {
     @Test
     fun anAnswerIsCleaned() {
         val good = mapOf("id" to "abc", "text" to " Blurry\u0000\nicon ", "name" to "Some\nApp", "package" to "com.some.app", "day" to 20_000L, "status" to "fixed", "version" to "1.1",
-            "libraryVersion" to "1.0", "icons" to listOf(mapOf("url" to "https://elsewhere.example/x.png", "kind" to "color")))
+            "libraryVersion" to "1.0", "icons" to listOf(mapOf("url" to "http://elsewhere.example/x.png", "kind" to "color")))
         val box = Feedbacks.inbox(source, mapOf("library" to "lib-1", "libraryName" to "Lib", "on" to true, "open" to -4, "new" to 2,
             "feedback" to listOf(good, good, good + ("id" to "../x"), mapOf("id" to "d", "text" to "  "), good + mapOf("id" to "e", "package" to "nonsense", "status" to "later"))))!!
         assertEquals(listOf("abc", "e"), box.rows.map { it.id })
