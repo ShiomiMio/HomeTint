@@ -64,6 +64,8 @@
     <string name="clear">清除</string>
     <string name="move_up">上移</string>
     <string name="move_down">下移</string>
+    <string name="move_left">左移</string>
+    <string name="move_right">右移</string>
     <string name="section_icons">图标</string>
     <string name="restart_launcher">重启桌面</string>
     <string name="restarting">正在重启桌面</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">去背景</string>
     <string name="crop_fill">铺满</string>
     <string name="crop_centre">居中</string>
+    <string name="crop_smaller">缩小选区</string>
+    <string name="crop_larger">放大选区</string>
+    <string name="crop_square">边长 %1$s，距左侧 %2$s，距顶部 %3$s</string>
     <string name="done">完成</string>
     <string name="preview_home">主屏幕</string>
     <string name="preview_drawer">应用抽屉</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">暂无图标包</string>
     <string name="default_library_name">我的图标库</string>
     <string name="no_glyph_apps">暂无带莫奈图标的应用</string>
+    <string name="update_kept">保留未在此列出的应用的图标：%s 个</string>
     <string name="import_title">导入图标库</string>
     <string name="install">安装</string>
     <string name="library_author">作者</string>

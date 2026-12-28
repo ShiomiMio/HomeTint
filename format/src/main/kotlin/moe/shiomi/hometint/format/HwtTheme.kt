@@ -47,6 +47,9 @@ object HwtTheme {
     /** Most bytes read from the description. */
     private const val MAX_DESCRIPTION_BYTES = 64 shl 10
 
+    /** Longest entry name looked at: no theme has longer ones, and matching them against a pattern can use up the stack. */
+    private const val MAX_NAME = 1024
+
     /**
      * Huawei's and Honor's launchers: a theme's module of that name (a zip) sets their resources with its "theme.xml",
      * the colours of calendars' text among them ("calendar_dynamic" the day of the week, "calendar_dynamic_date" the
@@ -258,7 +261,7 @@ object HwtTheme {
         val chunk = ByteArray(16 * 1024)
         fun take(name: String?, input: InputStream, streamed: Boolean) {
             if (++files > LibraryZip.MAX_ENTRIES) throw TooLargeException()
-            val stem = name?.takeIf(want)
+            val stem = name?.takeIf { it.length <= MAX_NAME && want(it) }
             if (stem == null && !streamed) return
             val buf = if (stem == null) null else ByteArrayOutputStream()
             val keep = if (stem == null) 0 else LibraryZip.MAX_ENTRY_BYTES

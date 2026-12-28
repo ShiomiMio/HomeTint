@@ -23,12 +23,12 @@
     "oneui": {
       "packages": ["com.sec.android.app.launcher"],
       "aliases": ["samsung", "honeyspace"],
-      "code": "PackLaunchers.install (icon packs only)"
+      "code": "PackLaunchers.install (icon packs), LauncherMenu"
     },
     "vivo": {
       "packages": ["com.bbk.launcher2"],
       "aliases": ["originos"],
-      "code": "PackLaunchers.install (icon packs only)"
+      "code": "PackLaunchers.install (icon packs), LauncherMenu"
     }
   },
   "targets": [
@@ -387,6 +387,184 @@
     },
 
     {
+      "id": "BaseIconCache.addIconToDB", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install -> dropOtherMode",
+      "note": "the picture for the other mode; hooked only when the cache has mIsDarkIconActive",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "addIconToDB", "params": ["android.content.ContentValues", "android.content.ComponentName", "android.content.pm.PackageInfo", "long", "long"]}
+      ]
+    },
+    {
+      "id": "BaseIconCache.mIsDarkIconActive", "launchers": ["coloros"], "kind": "field", "type": "boolean", "source": "Hooks.install",
+      "note": "the launcher keeps a second picture for dark mode (column icon_dark)",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mIsDarkIconActive"}]
+    },
+    {
+      "id": "BaseIconCache.mIconDb", "launchers": ["coloros"], "kind": "field", "source": "Hooks.dropOtherMode",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mIconDb"}]
+    },
+    {
+      "id": "IconDB.query", "launchers": ["coloros"], "kind": "call", "source": "Hooks.dropOtherMode",
+      "candidates": [
+        {"class": {"type_of_field": {"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mIconDb"}}, "name": "query", "params": ["java.lang.String[]", "java.lang.String", "java.lang.String[]"]}
+      ]
+    },
+    {
+      "id": "TaskBarPreviewItemManager.getNewIcon", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install",
+      "note": "preview icons of a folder in the dock on a taskbar that stays",
+      "candidates": [
+        {"class": "com.android.launcher3.folder.taskbar.TaskBarPreviewItemManager", "name": "getNewIcon", "params": ["com.android.launcher3.model.data.WorkspaceItemInfo", "int"]}
+      ]
+    },
+    {
+      "id": "themed.updateFilter", "launchers": ["coloros"], "kind": "hook", "source": "Hooks.install -> ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "updateFilter", "params": []}]
+    },
+    {
+      "id": "themed.mBgPaint", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.Paint", "source": "ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "mBgPaint"}]
+    },
+    {
+      "id": "themed.mMonoPaint", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.Paint", "source": "ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "mMonoPaint"}]
+    },
+    {
+      "id": "themed.mIsDisabled", "launchers": ["coloros"], "kind": "field", "type": "boolean", "source": "ThemedComposite.applyFilter",
+      "candidates": [{"class": ["com.android.launcher3.icons.ThemedIconDrawable", "com.android.launcher3.icons.OplusThemedIconDrawable"], "name": "mIsDisabled"}]
+    },
+    {
+      "id": "DownloadProgressIconRenderer.handleDownloadProgressChanged", "launchers": ["coloros"], "kind": "hook", "source": "InstallProgress.install",
+      "note": "the ring of an app being installed or updated; without it (and the entries below) Monet icons show none",
+      "candidates": [
+        {"class": "com.android.launcher3.iconrender.impl.DownloadProgressIconRenderer", "name": "handleDownloadProgressChanged", "params": ["int", "com.android.launcher3.model.data.ItemInfoWithIcon", "boolean", "boolean"]}
+      ]
+    },
+    {
+      "id": "DownloadProgressIconRenderer.mRenderManager", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.progress",
+      "candidates": [{"class": "com.android.launcher3.iconrender.impl.DownloadProgressIconRenderer", "name": "mRenderManager"}]
+    },
+    {
+      "id": "RenderManager.mHostView", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.progress",
+      "candidates": [
+        {"class": {"type_of_field": {"class": "com.android.launcher3.iconrender.impl.DownloadProgressIconRenderer", "name": "mRenderManager"}}, "name": "mHostView"}
+      ]
+    },
+    {
+      "id": "OplusFastBitmapDrawable(Bitmap,int)", "launchers": ["coloros"], "kind": "constructor", "source": "InstallProgress.install",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "params": ["android.graphics.Bitmap", "int"]}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.setBadge", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "setBadge", "params": ["android.graphics.drawable.Drawable"]}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.mBadge", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "mBadge"}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.mIconColor", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "mIconColor"}]
+    },
+    {
+      "id": "OplusFastBitmapDrawable.mDisabledAlpha", "launchers": ["coloros"], "kind": "field", "type": "float", "write": true, "source": "InstallProgress.still",
+      "candidates": [{"class": "com.oplus.icons.OplusFastBitmapDrawable", "name": "mDisabledAlpha"}]
+    },
+    {
+      "id": "ItemInfo.isNewInstallingOrUpgradingApp", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.installing",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "isNewInstallingOrUpgradingApp", "params": []}]
+    },
+    {
+      "id": "ItemInfo.isRecoverOrWaitingApp", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.installing",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "isRecoverOrWaitingApp", "params": []}]
+    },
+    {
+      "id": "ItemInfo.getTargetPackage", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.installing",
+      "candidates": [{"class": "com.android.launcher3.model.data.ItemInfoWithIcon", "name": "getTargetPackage", "params": []}]
+    },
+    {
+      "id": "BubbleTextView.mIcon", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.drawable.Drawable", "source": "InstallProgress.progress/restore",
+      "candidates": [{"class": "com.android.launcher3.BubbleTextView", "name": "mIcon"}]
+    },
+    {
+      "id": "BubbleTextView.setIcon", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.show",
+      "candidates": [{"class": "com.android.launcher3.BubbleTextView", "name": "setIcon", "params": ["android.graphics.drawable.Drawable"]}]
+    },
+    {
+      "id": "BubbleTextView.getIconDrawable (call)", "launchers": ["coloros"], "kind": "call", "source": "InstallProgress.icon",
+      "candidates": [{"class": "com.android.launcher3.BubbleTextView", "name": "getIconDrawable", "params": ["com.android.launcher3.model.data.ItemInfoWithIcon"]}]
+    },
+    {
+      "id": "OplusWorkspace.updateRestoreItems", "launchers": ["coloros"], "kind": "hook", "source": "InstallProgress.install",
+      "note": "the end of a cancelled download",
+      "candidates": [{"class": "com.android.launcher3.OplusWorkspace", "name": "updateRestoreItems", "params": ["java.util.HashSet"]}]
+    },
+    {
+      "id": "PreviewItemManager.setDownloadCoverDrawable", "launchers": ["coloros"], "kind": "hook", "source": "InstallProgress.install",
+      "note": "the ring on a folder's preview icon",
+      "candidates": [
+        {"class": "com.android.launcher3.folder.PreviewItemManager", "name": "setDownloadCoverDrawable", "params": ["com.android.launcher3.folder.PreviewItemDrawingParams", "com.android.launcher3.model.data.WorkspaceItemInfo", "boolean"]}
+      ]
+    },
+    {
+      "id": "PreviewItemDrawingParams.item", "launchers": ["coloros"], "kind": "field", "source": "InstallProgress.install",
+      "candidates": [{"class": "com.android.launcher3.folder.PreviewItemDrawingParams", "name": "item"}]
+    },
+    {
+      "id": "PreviewItemDrawingParams.drawable", "launchers": ["coloros"], "kind": "field", "type": "android.graphics.drawable.Drawable", "write": true, "source": "InstallProgress.install",
+      "candidates": [{"class": "com.android.launcher3.folder.PreviewItemDrawingParams", "name": "drawable"}]
+    },
+    {
+      "id": "IconProvider.getIcon(ActivityInfo)", "launchers": ["coloros"], "kind": "hook", "source": "RecentsIcons.install",
+      "note": "the icons in recents",
+      "candidates": [{"class": "com.android.launcher3.icons.IconProvider", "name": "getIcon", "params": ["android.content.pm.ActivityInfo"]}]
+    },
+    {
+      "id": "DisplayController.INSTANCE", "launchers": ["coloros"], "kind": "field", "source": "RecentsIcons.changed",
+      "note": "from here to mListeners: the way to recents' own icon cache, whose class has an obfuscated name",
+      "candidates": [{"class": "com.android.launcher3.util.DisplayController", "name": "INSTANCE"}]
+    },
+    {
+      "id": "MainThreadInitializedObject.mValue", "launchers": ["coloros"], "kind": "field", "source": "RecentsIcons.changed",
+      "candidates": [
+        {"class": {"type_of_field": {"class": "com.android.launcher3.util.DisplayController", "name": "INSTANCE"}}, "name": "mValue"}
+      ]
+    },
+    {
+      "id": "DisplayController.mListeners", "launchers": ["coloros"], "kind": "field", "source": "RecentsIcons.changed",
+      "candidates": [{"class": "com.android.launcher3.util.DisplayController", "name": "mListeners"}]
+    },
+    {
+      "id": "BaseIconCache.mContext", "launchers": ["coloros"], "kind": "field", "type": "android.content.Context", "source": "RecentsIcons.changed",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mContext"}]
+    },
+    {
+      "id": "OplusAllAppsStore.setApps", "launchers": ["coloros"], "kind": "hook", "source": "AppListIcons.install",
+      "note": "the app list gets its apps; without it the list keeps old icons after a change until it is made again",
+      "candidates": [{"class": "com.android.launcher3.allapps.OplusAllAppsStore", "name": "setApps", "params": ["com.android.launcher3.model.data.AppInfo[]", "int", "int", "int"]}]
+    },
+    {
+      "id": "AllAppsStore.notifyPackageIconChanged", "launchers": ["coloros"], "kind": "call", "source": "AppListIcons.tell",
+      "candidates": [{"class": "com.android.launcher3.allapps.OplusAllAppsStore", "name": "notifyPackageIconChanged", "params": ["java.util.HashMap"]}]
+    },
+    {
+      "id": "AppInfo.componentName", "launchers": ["coloros"], "kind": "field", "source": "AppListIcons.tell",
+      "candidates": [{"class": "com.android.launcher3.model.data.AppInfo", "name": "componentName"}]
+    },
+    {
+      "id": "IconUtils.getMorphIconDrawable", "launchers": ["coloros"], "kind": "hook", "source": "LargerIcons.install",
+      "note": "the picture of an enlarged icon; found by name",
+      "candidates": [{"class": "com.android.common.util.IconUtils", "name": "getMorphIconDrawable", "params": ["android.content.Context", "kp4", "android.content.ComponentName"]}]
+    },
+    {
+      "id": "IconUtils.getClusterIconDrawable", "launchers": ["coloros"], "kind": "hook", "source": "LargerIcons.install",
+      "note": "the picture of an enlarged icon with the app's shortcuts; found by name",
+      "candidates": [{"class": "com.android.common.util.IconUtils", "name": "getClusterIconDrawable", "params": ["android.content.Context", "vn6"]}]
+    },
+    {
+      "id": "ApplicationPackageManager.getActivityIcon", "launchers": ["coloros"], "framework": true, "kind": "hook", "source": "LargerIcons.install",
+      "names": ["android.app.ApplicationPackageManager", "getActivityIcon"],
+      "what": "android.app.ApplicationPackageManager.getActivityIcon(ComponentName) (LargerIcons: the app icon on an enlarged icon)"
+    },
+    {
       "id": "IconProvider", "launchers": ["pixel"], "kind": "class", "required": true, "source": "Launcher3Hooks.install",
       "candidates": [{"class": "com.android.launcher3.icons.IconProvider"}]
     },
@@ -476,6 +654,104 @@
       "candidates": [
         {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "model"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getModel"}}, "com.android.launcher3.LauncherModel"], "name": "forceReload", "params": ["java.lang.String"]},
         {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "model"}}, {"return_of": {"class": "com.android.launcher3.LauncherAppState", "name": "getModel"}}, "com.android.launcher3.LauncherModel"], "name": "forceReload", "params": []}
+      ]
+    },
+    {
+      "id": "IconCache.iconProvider", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
+      "note": "Android 17: a new day draws only the calendars again; without this and the next four everything is reloaded",
+      "candidates": [
+        {"class": [{"type_of_field": {"class": "com.android.launcher3.LauncherAppState", "name": "iconCache"}}, "com.android.launcher3.icons.IconCache"], "name": "iconProvider"}
+      ]
+    },
+    {
+      "id": "LauncherIconProviderImpl.iconChangeTracker", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
+      "candidates": [{"class": "com.android.launcher3.icons.LauncherIconProviderImpl", "name": "iconChangeTracker"}]
+    },
+    {
+      "id": "IconChangeTracker._changes", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refresh",
+      "candidates": [{"class": "com.android.launcher3.icons.IconChangeTracker", "name": "_changes"}]
+    },
+    {
+      "id": "MutableListenableStream.dispatchValue", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.newDay",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.launcher3.icons.IconChangeTracker", "name": "_changes"}}, "name": "dispatchValue", "params": ["java.lang.Object"]}]
+    },
+    {
+      "id": "PackageUserKey.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "Launcher3Hooks.newDay",
+      "candidates": [{"class": "com.android.launcher3.util.PackageUserKey", "params": ["java.lang.String", "android.os.UserHandle"]}]
+    },
+    {
+      "id": "RecentsModel", "launchers": ["pixel"], "kind": "class", "source": "Launcher3Hooks.refreshRecents",
+      "note": "launchers with Recents: without this and the next eight Recents and the taskbar's running apps show an app's new icon once it is opened again",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel"}]
+    },
+    {
+      "id": "RecentsModel.INSTANCE", "launchers": ["pixel"], "kind": "field", "static": true, "source": "Launcher3Hooks.refreshRecents (instance)",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel", "name": "INSTANCE"}]
+    },
+    {
+      "id": "RecentsModel instance", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents (instance)",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.quickstep.RecentsModel", "name": "INSTANCE"}}, "name": "get", "params": ["android.content.Context"]}]
+    },
+    {
+      "id": "RecentsModel.getIconCache", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel", "name": "getIconCache", "params": []}]
+    },
+    {
+      "id": "TaskIconCache.clearCache", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.TaskIconCache", "name": "clearCache", "params": []}]
+    },
+    {
+      "id": "RecentsModel.onAppIconChanged", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "note": "without this and the next four the cards and taskbar icons on the screen now stay until Recents is opened again",
+      "candidates": [{"class": "com.android.quickstep.RecentsModel", "name": "onAppIconChanged", "params": ["java.lang.String", "android.os.UserHandle"]}]
+    },
+    {
+      "id": "TaskIconCache.bitmapInfoCache", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.TaskIconCache", "name": "bitmapInfoCache"}]
+    },
+    {
+      "id": "TaskKeyLruCache.mMap", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.quickstep.TaskIconCache", "name": "bitmapInfoCache"}}, "name": "mMap"}]
+    },
+    {
+      "id": "TaskKeyCache.Entry.mKey", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.quickstep.util.TaskKeyCache$Entry", "name": "mKey"}]
+    },
+    {
+      "id": "TaskKey.getPackageName", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.systemui.shared.recents.model.Task$TaskKey", "name": "getPackageName", "params": []}]
+    },
+    {
+      "id": "TaskKey.userId", "launchers": ["pixel"], "kind": "field", "type": "int", "source": "Launcher3Hooks.refreshRecents",
+      "candidates": [{"class": "com.android.systemui.shared.recents.model.Task$TaskKey", "name": "userId"}]
+    },
+    {
+      "id": "ThemeManager", "launchers": ["pixel"], "kind": "class", "source": "Launcher3Hooks.shape",
+      "note": "Android 17: the launcher's own icon shape for the previews; without this and the next five they have the system's",
+      "candidates": [{"class": "com.android.launcher3.graphics.ThemeManager"}]
+    },
+    {
+      "id": "ThemeManager.INSTANCE", "launchers": ["pixel"], "kind": "field", "static": true, "source": "Launcher3Hooks.shape (instance)",
+      "candidates": [{"class": "com.android.launcher3.graphics.ThemeManager", "name": "INSTANCE"}]
+    },
+    {
+      "id": "ThemeManager instance", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.shape (instance)",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.launcher3.graphics.ThemeManager", "name": "INSTANCE"}}, "name": "get", "params": ["android.content.Context"]}]
+    },
+    {
+      "id": "ThemeManager.iconState", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.shape",
+      "candidates": [{"class": "com.android.launcher3.graphics.ThemeManager", "name": "iconState"}]
+    },
+    {
+      "id": "IconState.iconShape", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.shape",
+      "candidates": [{"class": {"type_of_field": {"class": "com.android.launcher3.graphics.ThemeManager", "name": "iconState"}}, "name": "iconShape"}]
+    },
+    {
+      "id": "ShapeDelegate.addToPath", "launchers": ["pixel"], "kind": "call", "source": "Launcher3Hooks.shape",
+      "note": "one of the shapes: each has the method (Pixel Launcher's build moved the path to the end)",
+      "candidates": [
+        {"class": "com.android.launcher3.graphics.ShapeDelegate$RoundedSquare", "name": "addToPath", "params": ["android.graphics.Path", "float", "float", "float"]},
+        {"class": "com.android.launcher3.graphics.ShapeDelegate$RoundedSquare", "name": "addToPath", "params": ["float", "float", "float", "android.graphics.Path"]}
       ]
     },
 
@@ -581,6 +857,14 @@
       "id": "ClockDrawableDelegate.host", "launchers": ["pixel"], "kind": "field", "source": "ClockMinute.plan",
       "note": "from Android 17 on: the drawable the clock is part of",
       "candidates": [{"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "host"}]
+    },
+    {
+      "id": "live clock, its calendar", "launchers": ["coloros", "pixel"], "kind": "field", "type": "java.util.Calendar", "source": "ClockMinute.inZone",
+      "note": "without it a live clock keeps the time zone it was made in",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockIconDrawable", "name": "mTime"},
+        {"class": "com.android.launcher3.icons.ClockDrawableWrapper$ClockDrawableDelegate", "name": "time"}
+      ]
     },
     {
       "id": "ClockAnimationInfo.<init>", "launchers": ["pixel"], "kind": "constructor", "source": "PackLayer.clockInfo",
@@ -776,8 +1060,26 @@
       "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "themeController"}]
     },
     {
-      "id": "BitmapInfo.themedBitmap", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.themed",
+      "id": "BitmapInfo.themedBitmap", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.themed, unthemed",
       "candidates": [{"class": "com.android.launcher3.icons.BitmapInfo", "name": "themedBitmap"}]
+    },
+    {
+      "id": "ThemedBitmap.NOT_SUPPORTED", "launchers": ["pixel"], "kind": "field", "static": true, "source": "Launcher3Hooks.unthemed",
+      "note": "Android 17: without it an app set to its original icon has the Monet icon the launcher makes itself",
+      "candidates": [{"class": "com.android.launcher3.icons.ThemedBitmap", "name": "NOT_SUPPORTED"}]
+    },
+    {
+      "id": "BaseIconFactory.mMonoIconEnabled", "launchers": ["pixel"], "kind": "field", "type": "boolean", "source": "Launcher3Hooks.hookFactory",
+      "note": "Android 13 and 14 (this and the next two): the glyph of a legacy icon that has the icon shape's outline already",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory", "name": "mMonoIconEnabled"}]
+    },
+    {
+      "id": "BitmapInfo.mMono (Launcher3)", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookFactory",
+      "candidates": [{"class": "com.android.launcher3.icons.BitmapInfo", "name": "mMono"}]
+    },
+    {
+      "id": "BitmapInfo.mWhiteShadowLayer (Launcher3)", "launchers": ["pixel"], "kind": "field", "write": true, "source": "Launcher3Hooks.hookFactory",
+      "candidates": [{"class": "com.android.launcher3.icons.BitmapInfo", "name": "mWhiteShadowLayer"}]
     },
     {
       "id": "IconOptions.sourceHint", "launchers": ["pixel"], "kind": "field", "source": "Launcher3Hooks.themed",
@@ -844,6 +1146,27 @@
     {
       "id": "AppItem.getIcon", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.installSamsung",
       "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "getIcon", "params": []}]
+    },
+    {
+      "id": "LiveIconManager.INSTANCE", "launchers": ["oneui"], "kind": "field", "source": "PackClocks.followOwn",
+      "note": "with those below, Samsung's own clock and calendar follow a change at once; without them with the next minute and day",
+      "candidates": [{"class": "com.honeyspace.common.iconview.LiveIconManager", "name": "INSTANCE"}]
+    },
+    {
+      "id": "LiveIconManager.getIcons", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.common.iconview.LiveIconManager", "name": "getIcons", "params": []}]
+    },
+    {
+      "id": "AppItem.getSupplier", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "getSupplier", "params": []}]
+    },
+    {
+      "id": "LiveIconSupplier.updateIcon", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "updateIcon", "params": []}]
+    },
+    {
+      "id": "LiveIconSupplier.get", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followOwn",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "get", "params": []}]
     },
     {
       "id": "LiveData.getValue", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks",
@@ -1049,7 +1372,151 @@
       ]
     },
     {
-      "id": "ContentProvider$Transport.call", "launchers": ["coloros", "pixel"], "framework": true, "kind": "hook",
+      "id": "GlobalOptionView.getSupportedGlobalOptions", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiMenu.install",
+      "note": "without any of the OneUiMenu targets the quick options have no HomeTint entry, and the app does not offer it",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOptionView", "name": "getSupportedGlobalOptions", "params": []}]
+    },
+    {
+      "id": "GlobalOption.setIconAndLabel", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiMenu.install",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "setIconAndLabel", "params": ["android.widget.ImageView", "android.widget.TextView", "boolean"]}
+      ]
+    },
+    {
+      "id": "GlobalOptionAppInfo.onClick", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOptionAppInfo", "name": "onClick", "params": ["android.view.View"]}]
+    },
+    {
+      "id": "GlobalOptionAppInfo.GLOBAL_OPTION_APP_INFO", "launchers": ["oneui"], "kind": "field",
+      "type": "com.honeyspace.ui.common.quickoption.GlobalOption$Factory", "source": "OneUiMenu.install", "note": "found by its type",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOptionAppInfo", "name": "GLOBAL_OPTION_APP_INFO"}]
+    },
+    {
+      "id": "GlobalOption.Factory.isSupported", "launchers": ["oneui"], "kind": "call", "source": "OneUiMenu.install",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.quickoption.GlobalOption$Factory", "name": "isSupported", "params": ["android.content.Context", "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "com.honeyspace.common.interfaces.DisableCandidateAppCache", "com.honeyspace.common.data.HoneySpaceInfo", "com.honeyspace.common.entity.HoneyPot"]}
+      ]
+    },
+    {
+      "id": "GlobalOption.Factory.getOption", "launchers": ["oneui"], "kind": "call", "source": "OneUiMenu.install",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.quickoption.GlobalOption$Factory", "name": "getOption", "params": ["android.content.Context", "android.view.View", "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "com.honeyspace.common.entity.HoneyPot", "com.honeyspace.sdk.HoneySharedData", "kotlinx.coroutines.CoroutineScope"]}
+      ]
+    },
+    {
+      "id": "GlobalOption.getClose", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getClose", "params": []}]
+    },
+    {
+      "id": "GlobalOption.getContext", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getContext", "params": []}]
+    },
+    {
+      "id": "GlobalOption.getItemInfo", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getItemInfo", "params": []}]
+    },
+    {
+      "id": "GlobalOption.getLabelResId", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.install",
+      "candidates": [{"class": "com.honeyspace.ui.common.quickoption.GlobalOption", "name": "getLabelResId", "params": []}]
+    },
+    {
+      "id": "PopupAnchorInfo.getItemInfo", "launchers": ["oneui"], "kind": "call", "source": "OneUiMenu.component",
+      "candidates": [{"class": "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "name": "getItemInfo", "params": []}]
+    },
+    {
+      "id": "AppItem.isNonMainActivity", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiMenu.component",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "isNonMainActivity", "params": []}]
+    },
+    {
+      "id": "Function0.invoke", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "OneUiMenu.install",
+      "candidates": [{"class": "kotlin.jvm.functions.Function0", "name": "invoke", "params": []}]
+    },
+    {
+      "id": "PopupContainerWithArrow.close", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoMenu.install",
+      "note": "with the one void (int, entry) method the class declares, renamed in each version (q2 in 17.0.0.454), which is hooked; without any of the VivoMenu targets the menu has no HomeTint entry, and the app does not offer it",
+      "candidates": [{"class": "com.bbk.launcher2.launcherBasic.popup.PopupContainerWithArrow", "name": "close", "params": ["boolean"]}]
+    },
+    {
+      "id": "CustomDeepShortcutView.setLisener", "launchers": ["vivo"], "kind": "call", "lookup": "declared", "source": "VivoMenu.entryClass",
+      "note": "only looked at: its listener's (int, entry) method names the entries' class (l6.b in 17.0.0.454). Hooked with it, told by their types: the view's List (item, boolean) and void (LinearLayout, int, Drawable, boolean, int, boolean, OnClickListener), B and l there",
+      "candidates": [
+        {"class": "com.bbk.launcher2.launcherBasic.shortcut.CustomDeepShortcutView", "name": "setLisener", "params": ["com.bbk.launcher2.launcherBasic.shortcut.CustomDeepShortcutView$i"]}
+      ]
+    },
+    {
+      "id": "ItemInfo's app.getComponentName", "launchers": ["vivo"], "kind": "call", "source": "VivoMenu.component",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.a", "name": "getComponentName", "params": []}]
+    },
+    {
+      "id": "ItemInfo's app.getItemType", "launchers": ["vivo"], "kind": "call", "source": "VivoMenu.component",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.a", "name": "getItemType", "params": []}]
+    },
+    {
+      "id": "ItemInfo's app.getUser", "launchers": ["vivo"], "kind": "call", "source": "VivoMenu.component",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.a", "name": "getUser", "params": []}]
+    },
+    {
+      "id": "IconBaseInfo.INSTANCE", "launchers": ["oneui"], "kind": "field", "source": "PackLaunchers.size",
+      "note": "without it colour icons are read for 64 dp",
+      "candidates": [{"class": "com.honeyspace.common.utils.IconBaseInfo", "name": "INSTANCE"}]
+    },
+    {
+      "id": "IconBaseInfo.getRequiredIconSize", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackLaunchers.size",
+      "candidates": [{"class": "com.honeyspace.common.utils.IconBaseInfo", "name": "getRequiredIconSize", "params": []}]
+    },
+    {
+      "id": "IconSource.getAppIconAndLabel", "launchers": ["oneui"], "kind": "call", "source": "PackClocks.followAsked",
+      "note": "hooked in the class that implements it (l1 in 18.0.07.59)",
+      "candidates": [{"class": "com.honeyspace.sdk.source.IconSource", "name": "getAppIconAndLabel", "params": ["com.honeyspace.sdk.source.entity.ComponentKey", "boolean", "boolean", "boolean", "boolean", "kotlin.coroutines.Continuation"]}]
+    },
+    {
+      "id": "IconAndLabel.getIcon", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followAsked",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.IconAndLabel", "name": "getIcon", "params": []}]
+    },
+    {
+      "id": "IconAndLabel.getLabel", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followAsked",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.IconAndLabel", "name": "getLabel", "params": []}]
+    },
+    {
+      "id": "IconAndLabel.copy", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followAsked",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.IconAndLabel", "name": "copy", "params": ["android.graphics.Bitmap", "java.lang.CharSequence"]}]
+    },
+    {
+      "id": "LiveIconSupplier.Companion.attach", "launchers": ["oneui"], "kind": "hook", "lookup": "firstParam", "source": "PackClocks.installSamsung",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier$Companion", "name": "attach", "params": ["com.honeyspace.sdk.source.entity.AppItem"]}]
+    },
+    {
+      "id": "LiveIconSupplier.Companion.getIconFromLauncherApps", "launchers": ["oneui"], "kind": "call", "lookup": "inherited",
+      "source": "PackClocks.installSamsung",
+      "candidates": [
+        {"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier$Companion", "name": "getIconFromLauncherApps", "params": ["android.content.Context", "com.honeyspace.sdk.source.entity.ComponentKey"]}
+      ]
+    },
+    {
+      "id": "own live icons: the custom icon flag", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookOwnLive",
+      "note": "renamed in each version; without it vivo draws its own live clock, calendar and weather icons over colour icons",
+      "candidates": [{"class": "s3.c", "name": "A", "params": ["java.lang.String", "java.lang.String"]}]
+    },
+    {
+      "id": "IconManager.getDrawable", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackClocks.followDock",
+      "note": "the parameter is any interface: found by name",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getDrawable", "params": ["com.bbk.launcher2.launcherCommon.mode.e"]}]
+    },
+    {
+      "id": "IconManager.getIconDrawable", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followDock",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getIconDrawable", "params": ["android.content.Intent", "com.bbk.launcher2.launcherCommon.environment.compat.usercompat.UserHandleCompat"]}]
+    },
+    {
+      "id": "ThirdPartyIconPackHelper", "launchers": ["vivo"], "framework": true, "kind": "hook",
+      "what": "com.vivo.content.iconsplit.ThirdPartyIconPackHelper.isIconHit, and its mCache and EMPTY_CACHE (PackLaunchers.hookHit, packReplaced)"
+    },
+    {
+      "id": "LauncherApps.CallbackMessageHandler.postOnPackageChanged", "launchers": ["oneui", "vivo"], "framework": true, "kind": "call",
+      "name": "postOnPackageChanged",
+      "what": "LauncherApps.mCallbacks and CallbackMessageHandler.postOnPackageChanged(String, UserHandle) (PackLaunchers.redraw)"
+    },
+    {
+      "id": "ContentProvider$Transport.call", "launchers": ["coloros", "pixel", "oneui", "vivo"], "framework": true, "kind": "hook",
       "what": "ContentProvider$Transport.call (Bridge)"
     },
     {
@@ -1058,7 +1525,7 @@
       "what": "ApplicationPackageManager.configurationChanged() (LiveConfig.refreshLauncher: clears the process's icon cache)"
     },
     {
-      "id": "Thread.dispatchUncaughtException", "launchers": ["coloros", "pixel"], "framework": true, "kind": "hook",
+      "id": "Thread.dispatchUncaughtException", "launchers": ["coloros", "pixel", "oneui", "vivo"], "framework": true, "kind": "hook",
       "what": "Thread.dispatchUncaughtException (CrashGuard)"
     }
   ]

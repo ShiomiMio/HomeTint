@@ -55,7 +55,7 @@ object LibraryPacks {
                 val r = try {
                     record(lib, pkg, PackKeys.forNewPack(app))
                 } catch (t: Throwable) {
-                    main.post { IconPackExport.Task.failed = IconPackExport.Task.Failure(pkg, t.said()) }
+                    main.post { IconPackExport.Task.failed = IconPackExport.Task.Failure(pkg, t.said(), row = false) }
                     throw t
                 }
                 // (While another pack is being made it waits, with its row there already.)

@@ -60,6 +60,11 @@ unlike English's, or plural forms Android doesn't use for it.
   every generated icon, or the whole square, background included, filling the icon. `crop_fit` names the choice for
   screen readers ("Picture: Cut out"). Keep the three short: they share one row with the icon (German "Freistellen",
   French "Détourer" are the trade's own short words for a cut-out).
+- `crop_smaller`, `crop_larger`, `move_left`, `move_right`, `move_up`, `move_down`, `crop_square`: the same page for
+  screen readers: actions on the crop square, and what is said of it: its width and its distance from the picture's left
+  and top edges, each a percentage of the picture's longer side.
+- `update_kept`: the page that makes a new version of a library: how many of its icons are for apps that page can't list
+  (not on this phone, say) and stay as they are.
 - `color_mode`, `color_mode_summary`: which Material colour spec version (2021, 2025, 2026) the app uses for its own
   colours.
 - `scheme_style`, `style_*`: Android's palette style names (Wallpaper & style); use Android's translations if you know

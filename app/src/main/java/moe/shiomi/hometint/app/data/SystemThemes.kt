@@ -164,7 +164,7 @@ object SystemThemes {
             out += Group(tree, label(tree), found.orEmpty(), lost = found == null)
         }
         oneUi()?.let { out += it }
-        if (Edition.MODULE && rootAsked(ctx)) rootCached()?.let { out += it }
+        if (Edition.MODULE && rootAsked(ctx)) rootCached()?.takeIf { it.themes.isNotEmpty() }?.let { out += it }
         return out
     }
 
@@ -264,20 +264,54 @@ object SystemThemes {
         return g
     }
 
+    /** HomeTint's system icons' folder in HyperOS's theme folder (HyperOsIcons): the icons file from before them, their checksums. */
+    private const val OWN_STATE = ".runtime/hometint"
+
     /**
-     * The folders read with root that exist (a theme each, but for downloads), and the theme files in them, three levels
-     * down (one root call); null when root is refused.
+     * Shell: "theme <folder>" goes into the folder a theme's icons are in, itself or the first below it (a theme in use
+     * may be a level or more down, OriginOS: "<user>/style/<n>/"; ColorOS's built-in one has them in "uxicons", beside a
+     * "default" folder with none); false when there are none. While HomeTint's system icons are in place of a HyperOS
+     * theme's (the icons file is the one HyperOsIcons recorded, or was about to), $own is the theme's own, kept beside
+     * them; a theme that had none has no icons to read.
+     */
+    private val GO_TO_THEME = $$"""
+        theme() {
+          cd "$1" 2>/dev/null || return 1
+          own=""
+          if [ ! -e icons ] && [ ! -e allApps.xml ] && [ ! -e dynamic ] && [ ! -d uxicons ] && ! ls *.png >/dev/null 2>&1; then
+            t=$(find . -maxdepth 4 \( -name icons -o -name allApps.xml \) 2>/dev/null | head -n 1)
+            [ -n "$t" ] || return 1
+            cd "$(dirname "$t")" || return 1
+          fi
+          if [ -f icons ] && [ -d $$OWN_STATE ]; then
+            s=$(sha256sum icons | cut -d' ' -f1)
+            for r in icons.sha256 icons.sha256.new; do
+              [ -n "$s" ] && [ "$s" = "$(cat "$$OWN_STATE/$r" 2>/dev/null)" ] && own=$$OWN_STATE/icons.orig
+            done
+            [ -z "$own" ] || [ -f "$own" ] || return 1
+          fi
+          return 0
+        }
+    """.trimIndent() + "\n"
+
+    /**
+     * The folders read with root that have icons in them (a theme each, but for downloads), and the theme files in them,
+     * three levels down (one root call); null when root is refused. A folder that is another's under a second name
+     * (HyperOS: /system/media is /product/media) is read once; HyperOS's widgets, theme files too, have no icons.
      */
     private fun rootThemes(): Group? {
-        val script = ROOT_PLACES.joinToString("\n") { (p, _) ->
-            "if [ -d '$p' ]; then echo 'D $p'; find '$p' -maxdepth 3 -type f \\( -name '*.mtz' -o -name '*.itz' -o -name '*.ctd' -o -name '*.hwt' " +
-                "-o -name '*.hnt' \\) 2>/dev/null | head -n 200 | sed 's/^/F /'; fi"
+        val script = "seen=:\n" + GO_TO_THEME + ROOT_PLACES.joinToString("\n") { (p, kind) ->
+            $$"r=$(readlink -f '$$p'); case \"$seen\" in *\":$r:\"*) r=;; esac; " +
+                $$"if [ -n \"$r\" ] && [ -d '$$p' ]; then seen=\"$seen$r:\"; " +
+                (if (kind != RootKind.DOWNLOADS) "(theme '$p') && echo 'D $p'; " else "") +
+                "find '$p' -maxdepth 3 -type f \\( -name '*.mtz' -o -name '*.itz' -o -name '*.ctd' -o -name '*.hwt' " +
+                "-o -name '*.hnt' \\) ! -path '*/gadgets/*' ! -path '*/maml/*' 2>/dev/null | head -n 200 | sed 's/^/F /'; fi"
         } + "\ntrue"
         val r = Root.run(script, 20_000)
         val lines = r.output?.lines()?.map { it.trim() } ?: return null
         val dirs = lines.filter { it.startsWith("D ") }.mapTo(HashSet()) { it.substring(2) }
         val found = ArrayList<Found>()
-        for ((p, kind) in ROOT_PLACES) if (p in dirs && kind != RootKind.DOWNLOADS) found += Found("root:$p", p, Place.System(p, kind))
+        for ((p, kind) in ROOT_PLACES) if (p in dirs) found += Found("root:$p", p, Place.System(p, kind))
         for (l in lines) {
             if (!l.startsWith("F /") || l.contains('\'') || l.contains("/../")) continue
             val path = l.substring(2)
@@ -397,17 +431,19 @@ object SystemThemes {
         """.trimIndent()
     }
 
-    /** Theme file [path], copied with root into the cache (at most as large as a picked file). */
+    /** Theme file [path], copied with root into the cache; [Libraries.TooLargeException] when larger than a picked file may be. */
     private fun rootFile(ctx: Context, path: String): File? {
         val dir = cache(ctx)
         if (path.contains('\'') || dir.path.contains('\'')) return null
         val ext = path.substringAfterLast('.', "zip").lowercase().takeIf { it in THEME_EXTENSIONS } ?: "zip"
         val copy = File(dir, "rootfile-" + System.nanoTime() + "." + ext)
         val script = """
-            [ "${'$'}(stat -c %s '$path')" -le ${Libraries.MAX_TOTAL_BYTES} ] || exit 1
+            s=${'$'}(stat -c %s '$path') || exit 1
+            [ "${'$'}s" -le ${Libraries.MAX_TOTAL_BYTES} ] || { echo large; exit 0; }
             cp '$path' '${copy.path}' || exit 1
         """.trimIndent() + "\n" + owned(dir, copy)
         val r = Root.run(script, 60_000)
+        if (r.output?.trim() == "large") throw Libraries.TooLargeException(path.substringAfterLast('/'))
         if (r.output == null || !copy.isFile) {
             copy.delete()
             return null
@@ -437,17 +473,11 @@ object SystemThemes {
         if (path.contains('\'') || dir.path.contains('\'')) return null
         // Only the files a theme's icons are in (its description, icons and what goes with them; not its wallpapers,
         // sounds or fonts; of ColorOS's built-in icons, "uxicons", the layers ForeignTheme reads, at most 4000, so tar's
-        // arguments stay well under the system's limit). A theme in use may be a level or more down (OriginOS:
-        // "<user>/style/<n>/"): the first folder with icons in it then.
-        val script = """
-            cd '$path' || exit 1
-            if [ ! -e icons ] && [ ! -e allApps.xml ] && [ ! -e dynamic ] && ! ls *.png >/dev/null 2>&1; then
-              t=${'$'}(find . -maxdepth 4 \( -name icons -o -name allApps.xml \) 2>/dev/null | head -n 1)
-              [ -n "${'$'}t" ] || exit 1
-              cd "${'$'}(dirname "${'$'}t")" || exit 1
-            fi
+        // arguments stay well under the system's limit), the theme's own icons file when HomeTint's is in its place.
+        val script = GO_TO_THEME + """
+            theme '$path' || exit 1
             set --
-            for f in *; do [ -e "${'$'}f" ] || continue; case "${'$'}f" in description.xml|themeInfo.xml|allApps.xml|icons|dynamicicons|res|launcher|themeicon|resources|descriptions|dynamic|*.png) set -- "${'$'}@" "./${'$'}f";; esac; done
+            for f in *; do [ -e "${'$'}f" ] || continue; case "${'$'}f" in icons) set -- "${'$'}@" "./${'$'}{own:-icons}";; description.xml|themeInfo.xml|allApps.xml|dynamicicons|res|launcher|themeicon|resources|descriptions|dynamic|*.png) set -- "${'$'}@" "./${'$'}f";; esac; done
             if [ -d uxicons ]; then
               for f in ${'$'}(find ./uxicons -mindepth 3 -maxdepth 3 -type f \( -name '*recbg.png' -o -name '*recfg.png' -o -name '*rec_night.png' \) 2>/dev/null | head -n 4000); do set -- "${'$'}@" "${'$'}f"; done
             fi
@@ -479,35 +509,41 @@ object SystemThemes {
      * "1.png", its background and foreground layers) as a Huawei theme.
      */
     private fun modIcons(tar: File, out: File) {
-        val files = ArrayList<Pair<String, ByteArray>>()
-        readTar(tar) { name, bytes ->
-            val parts = name.removePrefix("./").split('/')
-            when {
-                parts.size == 1 && HwtTheme.iconName(parts[0].removeSuffix(".png")) != null && parts[0].endsWith(".png") -> files += parts[0] to bytes
-                parts.size == 3 && parts[0] == "dynamic" && Safe.PACKAGE.matches(parts[1]) && (parts[2] == "0.png" || parts[2] == "1.png") ->
-                    files += "${parts[1]}/${if (parts[2] == "0.png") "background" else "foreground"}.png" to bytes
+        out.outputStream().use { o ->
+            // (One picture at a time: there may be thousands, more than fit in memory together.)
+            ForeignTheme.writeHwt(o, HwtTheme.Description(title = "HyperOS")) { put ->
+                readTar(tar) { name, bytes ->
+                    val parts = name.removePrefix("./").split('/')
+                    when {
+                        parts.size == 1 && HwtTheme.iconName(parts[0].removeSuffix(".png")) != null && parts[0].endsWith(".png") ->
+                            put(parts[0], bytes.readBytes())
+                        parts.size == 3 && parts[0] == "dynamic" && Safe.PACKAGE.matches(parts[1]) && (parts[2] == "0.png" || parts[2] == "1.png") ->
+                            put("${parts[1]}/${if (parts[2] == "0.png") "background" else "foreground"}.png", bytes.readBytes())
+                    }
+                }
             }
         }
-        out.outputStream().use { ForeignTheme.writeHwt(it, HwtTheme.Description(title = "HyperOS"), files) }
     }
 
-    private fun tarToZip(tar: File, out: File) {
+    internal fun tarToZip(tar: File, out: File) {
         ZipOutputStream(out.outputStream().buffered()).use { z ->
             readTar(tar) { name, bytes ->
-                val n = name.removePrefix("./")
+                // (The theme's own icons, kept beside HomeTint's: where the theme has them, see GO_TO_THEME.)
+                val n = name.removePrefix("./").let { if (it == "$OWN_STATE/icons.orig") HwtTheme.ICONS else it }
                 if (Safe.escapes(n)) return@readTar
                 z.putNextEntry(ZipEntry(n))
-                z.write(bytes)
+                bytes.copyTo(z, 64 * 1024)
                 z.closeEntry()
             }
         }
     }
 
     /**
-     * Each regular file of tar [f] (ustar, as toybox writes it) with its bytes: at most [LibraryZip.MAX_ENTRY_BYTES] each
-     * (larger ones skipped; a nested zip, as "icons", up to [MAX_NESTED]), at most [LibraryZip.MAX_ENTRIES].
+     * Each regular file of tar [f] (ustar, as toybox writes it) with its bytes, read as they come: at most
+     * [LibraryZip.MAX_ENTRY_BYTES] each (larger ones skipped; a nested zip, as "icons", as large as the tar may be).
+     * [Libraries.TooLargeException] past [LibraryZip.MAX_ENTRIES], [java.io.EOFException] when the tar ends in a file.
      */
-    internal fun readTar(f: File, got: (String, ByteArray) -> Unit) {
+    internal fun readTar(f: File, got: (String, InputStream) -> Unit) {
         f.inputStream().buffered().use { input ->
             val header = ByteArray(512)
             var count = 0
@@ -515,20 +551,20 @@ object SystemThemes {
             while (true) {
                 if (!readFully(input, header)) break
                 if (header.all { it == 0.toByte() }) break
-                if (++count > LibraryZip.MAX_ENTRIES) break
+                if (++count > LibraryZip.MAX_ENTRIES) throw Libraries.TooLargeException("entries")
                 val size = octal(header, 124, 12)
                 // (A size that can't be read: what follows can't be found either.)
                 if (size < 0) break
                 val type = header[156].toInt().toChar()
-                var name = longName ?: run {
+                val name = longName ?: run {
                     val prefix = text(header, 345, 155)
                     val base = text(header, 0, 100)
                     if (prefix.isEmpty()) base else "$prefix/$base"
                 }
                 longName = null
                 val padded = (size + 511) / 512 * 512
-                val max = if (name.endsWith("icons") || name.endsWith("dynamicicons") || name.endsWith(".zip") || '.' !in name.substringAfterLast('/'))
-                    MAX_NESTED else LibraryZip.MAX_ENTRY_BYTES.toLong()
+                val last = name.substringAfterLast('/')
+                val nested = last == "icons.orig" || last.endsWith(".zip") || '.' !in last
                 if (type == 'L') {
                     val b = ByteArray(size.toInt().coerceAtMost(4096))
                     readFully(input, b)
@@ -536,12 +572,10 @@ object SystemThemes {
                     longName = String(b, Charsets.UTF_8).trimEnd('\u0000')
                     continue
                 }
-                if ((type == '0' || type == '\u0000') && size <= max) {
-                    val b = ByteArray(size.toInt())
-                    if (!readFully(input, b)) break
-                    skip(input, padded - size)
-                    name = name.trimEnd('/')
-                    got(name, b)
+                if ((type == '0' || type == '\u0000') && (nested || size <= LibraryZip.MAX_ENTRY_BYTES)) {
+                    val file = Part(input, size)
+                    got(name.trimEnd('/'), file)
+                    skip(input, file.left + padded - size)
                 } else {
                     skip(input, padded)
                 }
@@ -549,8 +583,21 @@ object SystemThemes {
         }
     }
 
-    /** Most bytes of a nested zip ("icons") held while a tar is read. */
-    private const val MAX_NESTED = 64L shl 20
+    /** The next [left] bytes of [input], a file of a tar. */
+    private class Part(private val input: InputStream, var left: Long) : InputStream() {
+        override fun read(): Int {
+            val b = ByteArray(1)
+            return if (read(b, 0, 1) < 0) -1 else b[0].toInt() and 0xff
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) return -1
+            val n = input.read(b, off, minOf(len.toLong(), left).toInt())
+            if (n < 0) throw java.io.EOFException()
+            left -= n
+            return n
+        }
+    }
 
     private fun readFully(input: InputStream, b: ByteArray): Boolean {
         var at = 0

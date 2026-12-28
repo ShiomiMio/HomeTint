@@ -74,8 +74,15 @@ public final class Keys {
     public static final String LIVE = "live";
     /** The icon pack HomeTint draws on a launcher that reads none (package name, "" none). */
     public static final String ICON_PACK = "icon_pack";
+    /** boolean; One UI Home, vivo's launcher: Monet icons while no icon pack is chosen (hook/MonetPictures). */
+    public static final String MONET = "monet_pictures";
     /** Colour icons kept as made fill the launcher's icon shape when they are drawn on a plate of their own (Pixel). */
     public static final String FILL_SHAPE = "fill_shape";
+    /**
+     * One UI Home and vivo's launcher keep the pictures of icons themselves: with this, HomeTint gives them none, so that
+     * their own come back (before HomeTint is switched off or removed). B_OWN_ICONS tells when they have.
+     */
+    public static final String OWN_ICONS = "own_icons";
     /** "Change icon" in the menu of an app touched and held on the home screen (hook/LauncherMenu). */
     public static final String LAUNCHER_MENU = "launcher_menu";
     /** What that entry opens: the settings app's activity, its action and the app in Intent.EXTRA_COMPONENT_NAME. */
@@ -89,6 +96,11 @@ public final class Keys {
 
     /** The settings app's own provider (adb self-test only). */
     public static final String STATUS_AUTHORITY = "moe.shiomi.hometint.status";
+    /**
+     * Method of that provider, the only one it answers a hooked launcher: an app was installed, so HomeTint publishes
+     * again, with the icons it has for it. (ColorOS may refuse to start HomeTint for it: PackRefreshJob does it too.)
+     */
+    public static final String ASK_PUBLISH = "ask_publish";
 
     // ---- settings app → launcher bridge -----------------------------------------------------------------------------
     // Settings app → launcher queries. The app calls an exported provider of the launcher; the hook answers
@@ -144,6 +156,14 @@ public final class Keys {
      */
     public static final String BRIDGE_THEMED_ON = "hometint:themed_on";
     public static final String B_LOG = "log";
+    /**
+     * Answer: B_ARCHIVED, the packages of the archived apps on the home screen's list (Android 15 and later), which the
+     * settings app itself can't see for long: Android shows it apps by their launcher entry, and these have none left.
+     */
+    public static final String BRIDGE_ARCHIVED = "hometint:archived";
+    public static final String B_ARCHIVED = "archived";
+    /** Status: whether the launcher's own icons are back (OWN_ICONS). */
+    public static final String B_OWN_ICONS = "own_icons";
 
     public static final String DEFAULT_CHAIN = "native,system,generated";
     public static final float MIN_SCALE = 0.3f;

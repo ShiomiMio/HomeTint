@@ -34,6 +34,7 @@ import java.util.stream.Stream;
  * HomeTint's page for that app. Launchers built on Launcher3 make that menu from a list of factories
  * (getSupportedShortcuts), each giving a SystemShortcut or none for the app: one more is added to the list. Its entry is
  * the launcher's own "App info" one with another label, icon and action, so it looks and closes as the others do.
+ * One UI Home and vivo's launcher have menus of their own: {@link OneUiMenu}, {@link VivoMenu}.
  *
  * <p>Every hook here is optional: without one of them the menu stays the launcher's, and the settings app, told so
  * ({@link #available}), doesn't offer the switch.
@@ -50,7 +51,7 @@ final class LauncherMenu {
     private static final int ITEM_APP = 0;
 
     /** The entries made here (by identity, held weakly): only these are changed. */
-    private static final Set<Object> ours = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    static final Set<Object> ours = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     private static volatile boolean available;
 
     /** Whether this launcher's menu can take the entry. */
@@ -61,75 +62,11 @@ final class LauncherMenu {
     static void install(XposedInterface x, ClassLoader cl) {
         List<XposedInterface.HookHandle> done = new ArrayList<>();
         try {
-            Class<?> shortcut = need(Ref.find(POPUP, cl), "SystemShortcut");
-            Class<?> info = need(Ref.find(POPUP + "$AppInfo", cl), "SystemShortcut.AppInfo");
-            Class<?> factory = need(Ref.find(POPUP + "$Factory", cl), "SystemShortcut.Factory");
-            Method make = null;
-            for (Method m : factory.getMethods()) if (m.getName().equals("getShortcut") && m.getParameterCount() == 3) make = m;
-            // (The same three: the launcher, the app's item, its icon's view.)
-            Constructor<?> ctor = info.getDeclaredConstructor(need(make, "Factory.getShortcut").getParameterTypes());
-            ctor.setAccessible(true);
-            Method supported = need(supported(cl), "getSupportedShortcuts");
-            Method click = need(Ref.declared(info, "onClick", View.class), "AppInfo.onClick");
-            Method row = need(Ref.declared(shortcut, "setIconAndLabelFor", View.class, TextView.class) != null
-                    ? Ref.declared(shortcut, "setIconAndLabelFor", View.class, TextView.class)
-                    : Ref.declared(shortcut, "setIconAndLabelFor", TextView.class, View.class), "setIconAndLabelFor");
-            Method iconOnly = Ref.declared(shortcut, "setIconAndContentDescriptionFor", ImageView.class);
-            // ColorOS shows the menu as a COUI list window, whose rows a builder makes.
-            Method listRow = null;
-            for (Method m : shortcut.getDeclaredMethods()) if (m.getName().equals("getIconAndLabelForPopupListWindow")) listRow = m;
-            if (ModuleMain.oplus()) need(listRow, "getIconAndLabelForPopupListWindow");
-
-            Object ourFactory = Proxy.newProxyInstance(factory.getClassLoader(), new Class<?>[]{factory}, (proxy, method, args) -> {
-                if (method.getName().equals("getShortcut") && args != null && args.length == 3) return entry(ctor, args);
-                switch (method.getName()) {
-                    case "hashCode": return System.identityHashCode(proxy);
-                    case "equals": return args != null && proxy == args[0];
-                    case "toString": return "HomeTint";
-                    default: return null;
-                }
-            });
-            done.add(x.hook(click).intercept(chain -> {
-                Object self = chain.getThisObject();
-                if (!ours.contains(self)) return chain.proceed();
-                open(self, (View) chain.getArg(0));
-                return null;
-            }));
-            done.add(x.hook(row).intercept(chain -> {
-                Object r = chain.proceed();
-                if (ours.contains(chain.getThisObject())) {
-                    for (int i = 0; i < 2; i++) {
-                        Object v = chain.getArg(i);
-                        Look look = v instanceof View ? Look.of(((View) v).getContext()) : null;
-                        if (look == null) continue;
-                        if (v instanceof TextView) ((TextView) v).setText(look.label);
-                        // (The row's own tint, if it has one, goes over ours.)
-                        else ((View) v).setBackground(look.icon);
-                    }
-                }
-                return r;
-            }));
-            if (iconOnly != null) done.add(x.hook(iconOnly).intercept(chain -> {
-                Object r = chain.proceed();
-                Object v = chain.getArg(0);
-                Look look = v instanceof ImageView && ours.contains(chain.getThisObject()) ? Look.of(((ImageView) v).getContext()) : null;
-                if (look != null) {
-                    ((ImageView) v).setImageDrawable(look.icon);
-                    ((ImageView) v).setContentDescription(look.label);
-                }
-                return r;
-            }));
-            if (listRow != null) done.add(x.hook(listRow).intercept(chain -> {
-                Object r = chain.proceed();
-                Object self = chain.getThisObject();
-                return ours.contains(self) ? listRow(self, (Context) chain.getArg(0), chain.getArg(1), r) : r;
-            }));
-            // Last: without the hooks above, the added entry would be a second "App info".
-            done.add(x.hook(supported).intercept(chain -> {
-                Object r = chain.proceed();
-                if (!(r instanceof Stream) || !LiveConfig.launcherMenu()) return r;
-                return Stream.concat((Stream<?>) r, Stream.of(ourFactory));
-            }));
+            switch (ModuleMain.launcher) {
+                case Keys.SAMSUNG_LAUNCHER: OneUiMenu.install(x, cl, done); break;
+                case Keys.VIVO_LAUNCHER: VivoMenu.install(x, cl, done); break;
+                default: launcher3(x, cl, done);
+            }
             available = true;
         } catch (Throwable t) {
             for (XposedInterface.HookHandle h : done) h.unhook();
@@ -137,7 +74,79 @@ final class LauncherMenu {
         }
     }
 
-    private static <T> T need(T v, String what) throws NoSuchMethodException {
+    private static void launcher3(XposedInterface x, ClassLoader cl, List<XposedInterface.HookHandle> done) throws ReflectiveOperationException {
+        Class<?> shortcut = need(Ref.find(POPUP, cl), "SystemShortcut");
+        Class<?> info = need(Ref.find(POPUP + "$AppInfo", cl), "SystemShortcut.AppInfo");
+        Class<?> factory = need(Ref.find(POPUP + "$Factory", cl), "SystemShortcut.Factory");
+        Method make = null;
+        for (Method m : factory.getMethods()) if (m.getName().equals("getShortcut") && m.getParameterCount() == 3) make = m;
+        // (The same three: the launcher, the app's item, its icon's view.)
+        Constructor<?> ctor = info.getDeclaredConstructor(need(make, "Factory.getShortcut").getParameterTypes());
+        ctor.setAccessible(true);
+        Method supported = need(supported(cl), "getSupportedShortcuts");
+        Method click = need(Ref.declared(info, "onClick", View.class), "AppInfo.onClick");
+        Method row = need(Ref.declared(shortcut, "setIconAndLabelFor", View.class, TextView.class) != null
+                ? Ref.declared(shortcut, "setIconAndLabelFor", View.class, TextView.class)
+                : Ref.declared(shortcut, "setIconAndLabelFor", TextView.class, View.class), "setIconAndLabelFor");
+        Method iconOnly = Ref.declared(shortcut, "setIconAndContentDescriptionFor", ImageView.class);
+        // ColorOS shows the menu as a COUI list window, whose rows a builder makes.
+        Method listRow = null;
+        for (Method m : shortcut.getDeclaredMethods()) if (m.getName().equals("getIconAndLabelForPopupListWindow")) listRow = m;
+        if (ModuleMain.oplus()) need(listRow, "getIconAndLabelForPopupListWindow");
+
+        Object ourFactory = Proxy.newProxyInstance(factory.getClassLoader(), new Class<?>[]{factory}, (proxy, method, args) -> {
+            if (method.getName().equals("getShortcut") && args != null && args.length == 3) return entry(ctor, args);
+            switch (method.getName()) {
+                case "hashCode": return System.identityHashCode(proxy);
+                case "equals": return args != null && proxy == args[0];
+                case "toString": return "HomeTint";
+                default: return null;
+            }
+        });
+        done.add(x.hook(click).intercept(chain -> {
+            Object self = chain.getThisObject();
+            if (!ours.contains(self)) return chain.proceed();
+            open(self, (View) chain.getArg(0));
+            return null;
+        }));
+        done.add(x.hook(row).intercept(chain -> {
+            Object r = chain.proceed();
+            if (ours.contains(chain.getThisObject())) {
+                for (int i = 0; i < 2; i++) {
+                    Object v = chain.getArg(i);
+                    Look look = v instanceof View ? Look.of(((View) v).getContext()) : null;
+                    if (look == null) continue;
+                    if (v instanceof TextView) ((TextView) v).setText(look.label);
+                    // (The row's own tint, if it has one, goes over ours.)
+                    else ((View) v).setBackground(look.icon);
+                }
+            }
+            return r;
+        }));
+        if (iconOnly != null) done.add(x.hook(iconOnly).intercept(chain -> {
+            Object r = chain.proceed();
+            Object v = chain.getArg(0);
+            Look look = v instanceof ImageView && ours.contains(chain.getThisObject()) ? Look.of(((ImageView) v).getContext()) : null;
+            if (look != null) {
+                ((ImageView) v).setImageDrawable(look.icon);
+                ((ImageView) v).setContentDescription(look.label);
+            }
+            return r;
+        }));
+        if (listRow != null) done.add(x.hook(listRow).intercept(chain -> {
+            Object r = chain.proceed();
+            Object self = chain.getThisObject();
+            return ours.contains(self) ? listRow(self, (Context) chain.getArg(0), chain.getArg(1), r) : r;
+        }));
+        // Last: without the hooks above, the added entry would be a second "App info".
+        done.add(x.hook(supported).intercept(chain -> {
+            Object r = chain.proceed();
+            if (!(r instanceof Stream) || !LiveConfig.launcherMenu()) return r;
+            return Stream.concat((Stream<?>) r, Stream.of(ourFactory));
+        }));
+    }
+
+    static <T> T need(T v, String what) throws NoSuchMethodException {
         if (v == null) throw new NoSuchMethodException(what);
         return v;
     }
@@ -185,13 +194,17 @@ final class LauncherMenu {
             if (close != null) close.invoke(entry);
             else if (closeOf != null) closeOf.invoke(null, target);
             ComponentName app = component(Ref.get(entry, "mItemInfo"));
-            if (app == null) return;
-            Context ctx = target instanceof Context ? (Context) target : view.getContext();
-            ctx.startActivity(new Intent(Keys.ACTION_CHANGE_ICON).setClassName(BuildConfig.APPLICATION_ID, Keys.CHANGE_ICON_ACTIVITY)
-                    .putExtra(Intent.EXTRA_COMPONENT_NAME, app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            start(target instanceof Context ? (Context) target : view.getContext(), app);
         } catch (Throwable t) {
             ModuleMain.log("HomeTint not opened from the menu: " + t);
         }
+    }
+
+    /** HomeTint's page for [app]; nothing for null. */
+    static void start(Context ctx, ComponentName app) {
+        if (app == null) return;
+        ctx.startActivity(new Intent(Keys.ACTION_CHANGE_ICON).setClassName(BuildConfig.APPLICATION_ID, Keys.CHANGE_ICON_ACTIVITY)
+                .putExtra(Intent.EXTRA_COMPONENT_NAME, app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     /**
@@ -231,7 +244,7 @@ final class LauncherMenu {
     }
 
     /** The entry's label and icon, from HomeTint's own resources in the launcher's language. */
-    private static final class Look {
+    static final class Look {
         final CharSequence label;
         final Drawable icon;
 

@@ -11,12 +11,17 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.os.LocaleList
 import android.os.Process
+import android.os.SystemClock
 import android.util.LruCache
 import androidx.annotation.WorkerThread
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import java.text.Collator
@@ -52,7 +57,11 @@ object Apps {
     fun load(ctx: Context, refresh: Boolean = false): List<AppEntry> {
         // Apps installed or removed since: getChangedPackages is cheap and null when nothing changed.
         val changed = runCatching { ctx.packageManager.getChangedPackages(maxOf(sequence, 0)) }.getOrNull()
-        if (changed != null) sequence = changed.sequenceNumber
+        if (changed != null) {
+            sequence = changed.sequenceNumber
+            // (The launcher was given the icons of the apps there were.)
+            Store.appsChanged()
+        }
         // (Another language chosen, for the phone or in Settings: other names, in another order.)
         val now = ctx.resources.configuration.locales
         cache?.let { if (!refresh && changed == null && locales == now) return it }
@@ -82,8 +91,11 @@ object Apps {
 
 /** Home-screen previews rendered exactly like the hook does (framework shape, same resolver). */
 object Previews {
-    private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    /** A picture, and when the launcher was asked for it (null: drawn here, which holds for good): see [load]. */
+    private class Kept(val bitmap: Bitmap, val taken: Long?)
+
+    private val cache = object : LruCache<String, Kept>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Kept) = value.bitmap.allocationByteCount
     }
     private val plates = HashMap<String, Bitmap>()
 
@@ -140,7 +152,7 @@ object Previews {
         c.scale * ((target?.let { c.rules[it] ?: c.rules[it.substringBefore('/')] })?.scale ?: 1f)
 
     /** [glyph] at size [scale] about the middle, as Resolver sizes an app's Monet icon. */
-    fun sized(glyph: Drawable, scale: Float): Drawable = if (scale == 1f) glyph else android.graphics.drawable.InsetDrawable(glyph, (1f - scale) / 2f)
+    fun sized(glyph: Drawable, scale: Float): Drawable = if (scale == 1f) glyph else InsetDrawable(glyph, (1f - scale) / 2f)
 
     /** A glyph drawn on the themed plate. */
     @WorkerThread
@@ -174,21 +186,58 @@ object Previews {
      */
     @WorkerThread
     fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = shownDark(ctx)): Bitmap? {
-        val spec = (colors[entry.activityTarget] ?: colors[entry.pkg])?.takeIf { it != "-" }?.split(':') ?: return drawerIcon(ctx, entry, size)
+        val given = colors[entry.activityTarget] ?: colors[entry.pkg]
+        val spec = given?.takeIf { it != "-" }?.split(':') ?: return ownIcon(ctx, entry, size, system = given != null)
         // (A picture for dark mode that can't be read: the icon, as the launcher draws it then.)
-        val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return drawerIcon(ctx, entry, size)
+        val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return ownIcon(ctx, entry, size, system = false)
         val plate = plate(ctx, size)
         val shaped = spec.getOrNull(1) == "system"
-        // (Pixel / AOSP Launcher3 with Config.fillShape: a picture on a plate of its own as a cut one, any other on the
-        // launcher's white plate, scaled by its outline; as Launcher3Hooks.decorate draws them.)
+        // (With Config.fillShape: a picture on a plate of its own as a cut one, any other on the launcher's
+        // white plate, scaled by its outline; as Launcher3Hooks.decorate draws them.)
         if (!shaped && plate != null && plate.width == size && Store.config.fillShape && fillHere) {
             return if (IconRender.isPlate(image)) IconRender.cutToShape(image, plate) else IconRender.fitOnPlate(image, plate)
         }
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
 
-    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes (Pixel, AOSP). */
-    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }
+    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes. */
+    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.fillsShape() }
+
+    /** Whether the module works in Pixel's or AOSP's Launcher3 here, which reads no icon packs. */
+    private val launcher3 by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }
+
+    /**
+     * [entry]'s icon where HomeTint has no colour icon for it ([system]: set to the system's own icon): as the launcher
+     * shows it, or the app's own icon where that is what the launcher shows, or will (see [fromLauncher]).
+     */
+    @WorkerThread
+    private fun ownIcon(ctx: Context, entry: AppEntry, size: Int, system: Boolean): Bitmap? =
+        if (Edition.MODULE && fromLauncher(launcher3, system, Store.config.launcherPack.isNotEmpty(), given(entry))) drawerIcon(ctx, entry, size)
+        else appIcon(ctx, entry, size)
+
+    /**
+     * Whether an app HomeTint has no colour icon for is shown as the launcher's icon cache has it. Not while that is
+     * the picture of another choice than the one looked at: HomeTint's own colour icon, or an icon of the [pack] HomeTint
+     * draws there, which an app set to the [system]'s icon is left out of ([given]: what is set now). On [launcher3] the
+     * app's own icon is the answer, known before the launcher has drawn it again, except where HomeTint draws the pack.
+     */
+    internal fun fromLauncher(launcher3: Boolean, system: Boolean, pack: Boolean, given: String?): Boolean = when {
+        given != null && given != "-" -> false
+        launcher3 -> pack && !system
+        else -> !(pack && system && given == null)
+    }
+
+    /** The colour icons set now (Store.colorMap), with the revision they are of. */
+    @Volatile
+    private var colorsNow: Pair<Long, Map<String, String>>? = null
+
+    /** The colour icon HomeTint gives [entry] in the launcher now, as [colorIcon] takes it ("-": the system's own); null: none set. */
+    @WorkerThread
+    private fun given(entry: AppEntry): String? {
+        val revision = Store.revision
+        val now = colorsNow?.takeIf { it.first == revision }?.second ?: Store.colorMap(Store.config, null).also { colorsNow = revision to it }
+        return now[entry.activityTarget] ?: now[entry.pkg]
+    }
 
     /**
      * The drawer icon as the launcher shows it (ART+, redraws), taken from its icon cache through the module. Without
@@ -197,12 +246,34 @@ object Previews {
      */
     @WorkerThread
     fun drawerIcon(ctx: Context, entry: AppEntry, size: Int): Bitmap? {
-        if (Edition.MODULE) LauncherBridge.drawerIcon(ctx, entry.activityTarget)?.let {
-            return shaped(ctx, if (it.width == size && it.height == size) it else it.scale(size, size))
+        if (Edition.MODULE) {
+            launcherAsked.set(true)
+            LauncherBridge.drawerIcon(ctx, entry.activityTarget)?.let {
+                return shaped(ctx, if (it.width == size && it.height == size) it else it.scale(size, size))
+            }
         }
-        val d = Resolver.rawIcon(ctx.packageManager, entry.info)
+        return appIcon(ctx, entry, size)
+    }
+
+    /** The app's original icon, from its resources; on [launcher3] one without layers on a white plate, as that launcher shows it. */
+    @WorkerThread
+    private fun appIcon(ctx: Context, entry: AppEntry, size: Int): Bitmap? {
+        // (An archived app has no resources: the picture the system keeps of it fills the icon.)
+        val d = Resolver.rawIcon(ctx.packageManager, entry.info)?.let { if (it is AdaptiveIconDrawable || !launcher3) it else plated(it) }
             ?: runCatching { entry.lai.getIcon(ctx.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
         return shaped(ctx, createBitmap(size, size).also { b -> AdaptiveDraw.draw(d, Canvas(b), size, null) })
+    }
+
+    /** The longer side Launcher3 draws an icon without layers at, of the 108 dp its plate has (BaseIconFactory.LEGACY_ICON_SCALE). */
+    private const val PLATED = 0.3765f
+
+    /** Icon [d], one without layers, on the white plate Launcher3 puts it on, its proportions kept (BaseIconFactory.wrapIntoSquareDrawable). */
+    private fun plated(d: Drawable): Drawable {
+        val w = d.intrinsicWidth.coerceAtLeast(1)
+        val h = d.intrinsicHeight.coerceAtLeast(1)
+        val across = (1 - PLATED * w / maxOf(w, h)) / 2
+        val down = (1 - PLATED * h / maxOf(w, h)) / 2
+        return AdaptiveIconDrawable(Color.WHITE.toDrawable(), InsetDrawable(d, across, down, across, down))
     }
 
     /**
@@ -217,29 +288,75 @@ object Previews {
         if (w < 8 || h < 8) return b
         val inset = maxOf(1, w / 32)
         val corners = listOf(inset to inset, w - 1 - inset to inset, inset to h - 1 - inset, w - 1 - inset to h - 1 - inset)
-        if (corners.any { (x, y) -> android.graphics.Color.alpha(b[x, y]) < 250 }) return b
+        if (corners.any { (x, y) -> Color.alpha(b[x, y]) < 250 }) return b
         val shape = plate(ctx, w) ?: return b
         // The shape first, then the icon only where it is (as IconRender.compose puts a glyph on its plate).
         val out = createBitmap(w, h)
         val c = Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
-        c.drawBitmap(shape, 0f, 0f, paint)
+        IconRender.drawAt(c, shape, 0, 0, paint)
         paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
-        c.drawBitmap(b, 0f, 0f, paint)
+        IconRender.drawAt(c, b, 0, 0, paint)
         return out
     }
 
-    fun cached(key: String): Bitmap? = cache.get(key)
+    fun cached(key: String): Bitmap? = cache.get(key)?.bitmap
 
-    /** Cached render for [key], computing it with [task] on the calling (background) thread if needed. */
+    /** How long the launcher takes to draw its icons again after a change: published after half a second, then reloaded. */
+    private const val SETTLE_MS = 2500L
+
+    /** Set on this thread when the picture being drawn is what the launcher shows ([drawerIcon]), also when it didn't answer. */
+    private val launcherAsked = ThreadLocal<Boolean>()
+
+    /** When a page was last opened: what the launcher showed before is asked for again (its icon style, an app's update). */
+    @Volatile
+    private var opened = 0L
+
+    /** The configuration last seen, and when the launcher shows it. */
+    private var seen = -1L
+    private var settled = 0L
+
+    /** When the launcher shows the configuration of now, as far as can be told: [SETTLE_MS] after its change was seen. */
+    @Synchronized
+    private fun settled(now: Long): Long {
+        val revision = Store.revision
+        if (revision != seen) {
+            if (seen >= 0) settled = now + SETTLE_MS
+            seen = revision
+        }
+        return settled
+    }
+
+    /**
+     * Whether what the launcher showed at [taken] is asked for again [now]: a page was [opened] since, or it is from
+     * before the launcher had [settled] after a change.
+     */
+    internal fun outdated(taken: Long, now: Long, opened: Long, settled: Long): Boolean = taken < opened || settled in taken + 1..now
+
+    /** How long until [key]'s picture is worth another [load], the launcher having been asked right after a change; 0: it stays. */
+    fun settlesIn(key: String): Long {
+        val taken = cache.get(key)?.taken ?: return 0
+        val now = SystemClock.uptimeMillis()
+        val settled = settled(now)
+        return if (taken < settled) (settled - now).coerceAtLeast(1) else 0
+    }
+
+    /**
+     * Cached render for [key], computing it with [task] on the calling (background) thread if needed. The launcher's own
+     * picture is asked for again when it may have changed there ([outdated]); [cached] shows the one before meanwhile.
+     */
     @WorkerThread
     fun load(key: String, task: () -> Bitmap?): Bitmap? {
-        cache.get(key)?.let { return it }
-        val b = runCatching(task).getOrNull() ?: return null
+        val now = SystemClock.uptimeMillis()
+        val settled = settled(now)
+        val kept = cache.get(key)
+        if (kept != null && (kept.taken == null || !outdated(kept.taken, now, opened, settled))) return kept.bitmap
+        launcherAsked.set(false)
+        val b = runCatching(task).getOrNull() ?: return kept?.bitmap
         // Its GPU upload starts now, on the render thread, instead of in the frame that first draws it (lists showed
         // "slow bitmap uploads" while scrolling).
         b.prepareToDraw()
-        cache.put(key, b)
+        cache.put(key, Kept(b, now.takeIf { launcherAsked.get() == true }))
         return b
     }
 
@@ -256,6 +373,7 @@ object Previews {
 
     /** Drops renders made with other themed colours (dark mode or the wallpaper changed); called as a page opens. */
     fun sync(ctx: Context) {
+        opened = SystemClock.uptimeMillis()
         val now = runCatching { colors(ctx, dark(ctx)) }.getOrNull() ?: return
         val before = lastColors
         lastColors = now

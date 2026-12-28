@@ -401,7 +401,7 @@ object LibraryZip {
      */
     fun dayOf(path: String, mono: Boolean = false): Pair<String, Int>? {
         val parts = path.split('/').filter { it.isNotEmpty() }
-        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        if (parts.size != 2 || !Safe.isPackage(parts[0])) return null
         val m = DAY_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
         if ((m.groupValues[2] == "monochrome") != mono) return null
         val act = m.groupValues[1]
@@ -503,7 +503,7 @@ object LibraryZip {
     /** "<package>/.clock_<n>.png", "<package>/.clock_mono_<n>.png", "<package>/.<Activity>_clock_<n>.png"…; null for any other path. */
     fun clockOf(path: String): ClockLayer? {
         val parts = path.split('/').filter { it.isNotEmpty() }
-        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        if (parts.size != 2 || !Safe.isPackage(parts[0])) return null
         val m = CLOCK_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
         val t = appTarget(parts[0], m.groupValues[1]) ?: return null
         return ClockLayer(t, m.groupValues[2].isNotEmpty(), m.groupValues[3].toInt())
@@ -512,7 +512,7 @@ object LibraryZip {
     /** The app of a calendar's background (§2.9: "<package>/.calendar_background.png", "<package>/.<Activity>_calendar_background.png"). */
     fun dateBackgroundOf(path: String): String? {
         val parts = path.split('/').filter { it.isNotEmpty() }
-        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        if (parts.size != 2 || !Safe.isPackage(parts[0])) return null
         val m = DATE_BACKGROUND_STEM.find(parts[1].substringBeforeLast('.')) ?: return null
         return appTarget(parts[0], m.groupValues[1])
     }
@@ -534,7 +534,7 @@ object LibraryZip {
     /** "<package>/.dynamic_<name>.png" (§2.11); null for any other path. */
     fun dynamicOf(path: String): DynamicPicture? {
         val parts = path.split('/').filter { it.isNotEmpty() }
-        if (parts.size != 2 || !Safe.PACKAGE.matches(parts[0])) return null
+        if (parts.size != 2 || !Safe.isPackage(parts[0])) return null
         val name = DYNAMIC_STEM.find(parts[1].substringBeforeLast('.'))?.groupValues?.get(1)?.takeIf { DYNAMIC_NAME.matches(it) } ?: return null
         return DynamicPicture(parts[0], name)
     }
@@ -832,7 +832,7 @@ object LibraryZip {
      * null for any other. Where it is not null it is what [appOf] says.
      */
     fun target(item: Item): String? =
-        appOf(item)?.takeIf { item.kind != Kind.MONO || item.path.split('/').filter(String::isNotEmpty).let { it.size == 2 && Safe.PACKAGE.matches(it[0]) } }
+        appOf(item)?.takeIf { item.kind != Kind.MONO || item.path.split('/').filter(String::isNotEmpty).let { it.size == 2 && Safe.isPackage(it[0]) } }
 
     /** The Contacts package, whose "dialer" Monet icon names an activity only the phone knows ([monoTarget]). */
     private const val CONTACTS = "com.android.contacts"
@@ -959,7 +959,7 @@ object LibraryZip {
         val dir = parts[0]
         val base = parts[1].substringBeforeLast('.')
         // (".<name>_icon" is a colour icon not tied to any app, §2.6, also in a package's folder.)
-        if (!Safe.PACKAGE.matches(dir) || base.startsWith(".")) return null
+        if (!Safe.isPackage(dir) || base.startsWith(".")) return null
         if (base == "icon") return dir
         if (base.endsWith("_icon")) return Safe.target("$dir/${base.removeSuffix("_icon")}")
         return null
@@ -973,7 +973,7 @@ object LibraryZip {
         val parts = path.split('/').filter { it.isNotEmpty() }
         val base = parts.last().substringBeforeLast('.')
         val dir = parts.getOrNull(parts.size - 2)
-        if (dir != null && Safe.PACKAGE.matches(dir)) {
+        if (dir != null && Safe.isPackage(dir)) {
             if (base == "monochrome") return dir
             if (base.endsWith("_monochrome")) {
                 val prefix = base.removeSuffix("_monochrome")
@@ -991,7 +991,7 @@ object LibraryZip {
         val parts = path.split('/').filter { it.isNotEmpty() }
         val file = parts.last().substringBeforeLast('.')
         val dir = parts.getOrNull(parts.size - 2)
-        return Safe.text(if (dir != null && Safe.PACKAGE.matches(dir)) "$dir/$file" else file, 120)
+        return Safe.text(if (dir != null && Safe.isPackage(dir)) "$dir/$file" else file, 120)
     }
 
     /** At most [max] bytes of [input]; null if there are more. */

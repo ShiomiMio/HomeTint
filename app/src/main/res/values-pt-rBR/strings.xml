@@ -64,6 +64,8 @@
     <string name="clear">Limpar</string>
     <string name="move_up">Mover para cima</string>
     <string name="move_down">Mover para baixo</string>
+    <string name="move_left">Mover para a esquerda</string>
+    <string name="move_right">Mover para a direita</string>
     <string name="section_icons">Ícones</string>
     <string name="restart_launcher">Reiniciar launcher</string>
     <string name="restarting">Reiniciando o launcher</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">Sem fundo</string>
     <string name="crop_fill">Preencher</string>
     <string name="crop_centre">Centralizar</string>
+    <string name="crop_smaller">Diminuir a área</string>
+    <string name="crop_larger">Aumentar a área</string>
+    <string name="crop_square">%1$s de largura, a %2$s da esquerda e %3$s do topo</string>
     <string name="done">Concluído</string>
     <string name="preview_home">Tela inicial</string>
     <string name="preview_drawer">Gaveta de apps</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">Ainda não há pacotes de ícones</string>
     <string name="default_library_name">Minha biblioteca de ícones</string>
     <string name="no_glyph_apps">Nenhum app tem ícone Monet ainda</string>
+    <string name="update_kept">Ícones mantidos de apps que não aparecem aqui: %s</string>
     <string name="import_title">Importar biblioteca de ícones</string>
     <string name="install">Instalar</string>
     <string name="library_author">Autor</string>

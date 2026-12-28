@@ -535,6 +535,11 @@ part of a library becomes:
 - An icon pack of several libraries carries no copy of them. Each app has the one drawable launchers take, so a clock's
   or layered icon's own flat picture, the other kind of a keyword's icon and calendar backgrounds stay behind; colour
   icons of apps a Monet pack gives Monet icons come back as icons to pick.
+- Launchers show a pack's pictures as they are and give only adaptive icons their icon shape. So the colour icons of a
+  library that are cut to the system icon shape (`shape` is `system`, or it was chosen when the library was applied),
+  calendars' day icons and launcher keywords' icons included, are adaptive icons that fill the shape in a pack: the
+  opaque part of the icon, what is clear in it filled in the colours along its edge. A pack without the library in it
+  gives these icons when it is converted back.
 - Themes have no Monet icons. They have one picture for each hand, pointing at 12 (a clock read from a theme shows
   12:00 by default): layers drawn above the hands are drawn under them, and a second hand of one kind is left out. The
   launchers turn a clock only with its dial, hour hand and minute hand, so a clock without an hour or a minute hand is
@@ -562,7 +567,8 @@ part of a library becomes:
   (section 2.11).
 - Reading a HyperOS theme, its `nightmode/` icons become the icons' dark pictures (section 2.12); its icon shape
   (`ConfigIconMask` in the icons module's `transform_config.xml`, an SVG path) becomes the fallback's mask when it has
-  no `icon_mask.png`. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
+  no `icon_mask.png`. An icon it has only in layers (`<name>/0.png`, `1.png` to `4.png`) becomes an icon with its
+  layers (section 2.7): the first the background, the others together the foreground. Its live icons (`layer_animating_icons/`, `animating_icons/`, `fancy_icons/`; the icons module's
   first, then the dynamicicons module's) are read as HyperOS draws them, every layer in order (of a layered one, the middle
   two thirds, which are what shows): a clock (hands turning
   about the middle at any time they show, a second hand too) becomes a clock with its layers as they are and that time
@@ -570,7 +576,7 @@ part of a library becomes:
   (section 2.4), its other layers a calendar background (section 2.9), and the colours of its weekday and date text
   `calendarText` (section 2.10). In the intermediate Huawei theme, what Huawei's has no place for goes in
   `hometint/<package>/` and `hometint/hometint-icon-pack.json` of the icons module. A live icon with anything else
-  (other text, variables, sized pictures) is left out; a weather icon keeps its still picture.
+  (other text, variables, sized pictures; a hidden picture is only passed over) is left out; a weather icon keeps its still picture.
 - Reading an OriginOS theme, its live icons (`icons/dynamic_icon/<package>/`, with `manifest.xml`) become a clock
   (`enableClock`: `clock_dial`, `clock_hour`, `clock_minute` and with `enableSecond` `clock_dial_center`, placed by
   their offsets from the dial's middle and turned from 6 to 12), 31 day icons (`dateimage`: `1.png` to `31.png`) or a

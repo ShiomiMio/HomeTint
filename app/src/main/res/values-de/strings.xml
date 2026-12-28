@@ -64,6 +64,8 @@
     <string name="clear">Löschen</string>
     <string name="move_up">Nach oben verschieben</string>
     <string name="move_down">Nach unten verschieben</string>
+    <string name="move_left">Nach links verschieben</string>
+    <string name="move_right">Nach rechts verschieben</string>
     <string name="section_icons">Symbole</string>
     <string name="restart_launcher">Launcher neu starten</string>
     <string name="restarting">Launcher wird neu gestartet</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">Freistellen</string>
     <string name="crop_fill">Füllen</string>
     <string name="crop_centre">Zentrieren</string>
+    <string name="crop_smaller">Bereich verkleinern</string>
+    <string name="crop_larger">Bereich vergrößern</string>
+    <string name="crop_square">%1$s breit, %2$s von links, %3$s von oben</string>
     <string name="done">Fertig</string>
     <string name="preview_home">Startbildschirm</string>
     <string name="preview_drawer">App-Drawer</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">Noch keine Symbolpakete</string>
     <string name="default_library_name">Meine Symbolbibliothek</string>
     <string name="no_glyph_apps">Noch keine App hat ein Monet-Symbol</string>
+    <string name="update_kept">Behaltene Icons von Apps, die hier fehlen: %s</string>
     <string name="import_title">Symbolbibliothek importieren</string>
     <string name="install">Installieren</string>
     <string name="library_author">Autor</string>

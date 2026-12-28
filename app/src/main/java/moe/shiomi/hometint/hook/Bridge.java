@@ -5,12 +5,15 @@ package moe.shiomi.hometint.hook;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.UserManager;
@@ -40,6 +43,7 @@ final class Bridge {
     // Hooks the launcher's provider transport (framework internal) to answer the settings app; that is the module's job.
     @SuppressLint("PrivateApi")
     static void install(XposedInterface x) {
+        StatusReport.listen(Bridge::answer);
         try {
             Class<?> transport = Class.forName("android.content.ContentProvider$Transport");
             List<Method> calls = new ArrayList<>();
@@ -84,7 +88,29 @@ final class Bridge {
             case Keys.BRIDGE_LOG: return log();
             case Keys.BRIDGE_RESTART: return restart();
             case Keys.BRIDGE_THEMED_ON: return themedOn();
+            case Keys.BRIDGE_ARCHIVED: return archived();
             default: return null;
+        }
+    }
+
+    /** Most archived apps told of: names of this many still fit in one answer. */
+    private static final int MAX_ARCHIVED = 2_000;
+
+    /** This user's archived apps; null when they can't be listed. */
+    private static Bundle archived() {
+        Context ctx = StatusReport.application();
+        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return null;
+        try {
+            ArrayList<String> pkgs = new ArrayList<>();
+            for (LauncherActivityInfo lai : ctx.getSystemService(LauncherApps.class).getActivityList(null, Process.myUserHandle())) {
+                if (lai.getApplicationInfo().isArchived && pkgs.size() < MAX_ARCHIVED) pkgs.add(lai.getApplicationInfo().packageName);
+            }
+            Bundle b = new Bundle();
+            b.putStringArrayList(Keys.B_ARCHIVED, pkgs);
+            return b;
+        } catch (RuntimeException e) {
+            ModuleMain.log("archived apps unknown: " + e);
+            return null;
         }
     }
 
@@ -116,8 +142,8 @@ final class Bridge {
     /**
      * Launcher3: whether it themes icons, from the launcher's own preferences (its grid provider, which the system's
      * style picker asks, needs BIND_WALLPAPER even from inside the launcher). Android 17 Pixel keeps the icon style as
-     * "icon_theme_id" ("mono-icons:…" for Minimal, empty for Default); earlier versions a "themed_icons" switch. Null
-     * when neither is there.
+     * "icon_theme_id" ("mono-icons:…" for Minimal, empty for Default); earlier versions a "themed_icons" switch. Neither is
+     * there until the user first chooses: off, Android 13 and later. Null when it can't be known.
      */
     private static Boolean themedIcons(Context ctx) {
         try {
@@ -127,6 +153,8 @@ final class Bridge {
                 return id != null && id.startsWith("mono-icons");
             }
             if (p.contains("themed_icons")) return p.getBoolean("themed_icons", false);
+            // (Nothing in the file at all: it couldn't be read, or isn't where this launcher keeps them.)
+            if (Build.VERSION.SDK_INT >= 33 && !p.getAll().isEmpty()) return Boolean.FALSE;
         } catch (Throwable t) {
             ModuleMain.debug("themed icons unknown: " + t);
         }
@@ -144,7 +172,7 @@ final class Bridge {
         try {
             SharedPreferences p = ctx.getSharedPreferences("com.android.launcher3.prefs", Context.MODE_PRIVATE);
             SharedPreferences.Editor e = p.edit();
-            if (p.contains("icon_theme_id") || android.os.Build.VERSION.SDK_INT >= 37) e.putString("icon_theme_id", "mono-icons:with-theme");
+            if (p.contains("icon_theme_id") || Build.VERSION.SDK_INT >= 37) e.putString("icon_theme_id", "mono-icons:with-theme");
             else e.putBoolean("themed_icons", true);
             if (!e.commit()) return null;
         } catch (Throwable t) {
@@ -200,6 +228,7 @@ final class Bridge {
         b.putBoolean(Keys.B_INSTALLED, m != null && m.isInstalled());
         b.putBoolean(Keys.B_GUARD_DISABLED, m != null && m.isGuardDisabled());
         b.putBoolean(Keys.B_MENU, LauncherMenu.available());
+        b.putBoolean(Keys.B_OWN_ICONS, PackLaunchers.ownIconsBack());
         if (m != null && m.installError() != null) b.putString(Keys.B_ERROR, m.installError());
         Context ctx = StatusReport.application();
         if (ctx != null) {
@@ -216,7 +245,10 @@ final class Bridge {
         if (ctx != null && m != null && m.isInstalled()) {
             try {
                 int size = arg == null ? 192 : Math.max(48, Math.min(512, Integer.parseInt(arg)));
-                Bitmap plate = MonoLayer.plate(size);
+                // (Pixel Launcher and AOSP Launcher3 have an icon shape setting of their own.)
+                Bitmap plate = Launcher3Hooks.active() ? Launcher3Hooks.shape(ctx, size) : null;
+                if (plate == null) plate = PackLaunchers.plate(size);
+                if (plate == null) plate = MonoLayer.plate(size);
                 if (plate != null) b.putByteArray(Keys.B_PLATE, whitePng(plate));
                 if (glyphScaleSize != size) {
                     glyphScale = IconRender.measureGlyphScale(ctx, size);
@@ -234,7 +266,7 @@ final class Bridge {
         Bitmap argb = Bitmap.createBitmap(alpha.getWidth(), alpha.getHeight(), Bitmap.Config.ARGB_8888);
         Paint p = new Paint();
         p.setColor(0xFFFFFFFF);
-        new Canvas(argb).drawBitmap(alpha, 0, 0, p);
+        IconRender.drawAt(new Canvas(argb), alpha, 0, 0, p);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         argb.compress(Bitmap.CompressFormat.PNG, 100, out);
         return out.toByteArray();

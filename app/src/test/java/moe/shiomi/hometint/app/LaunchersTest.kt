@@ -58,6 +58,30 @@ class LaunchersTest {
     }
 
     @Test
+    fun restartOfferedWhereItDoesSomething() {
+        fun offered(loaded: Boolean = true, asked: Boolean = false, hyperOs: Boolean = false, systemIcons: Boolean = false) =
+            LauncherControl.offered(loaded, asked, hyperOs, systemIcons)
+        assertTrue(offered())
+        assertFalse(offered(asked = true))
+        assertFalse(offered(loaded = false))
+        // (ColorOS' icon files are written as root, with or without the module.)
+        assertTrue(offered(loaded = false, systemIcons = true))
+        // HyperOS' own launcher isn't the module's.
+        assertFalse(offered(hyperOs = true))
+        assertFalse(offered(hyperOs = true, systemIcons = true))
+    }
+
+    @Test
+    fun theModuleDrawsAnUpdatedPackItself() {
+        assertTrue(Launchers.redrawsPacks(Keys.LAUNCHER, loaded = true, chosen = false))
+        assertTrue(Launchers.redrawsPacks(Keys.VIVO_LAUNCHER, loaded = true, chosen = false))
+        assertFalse(Launchers.redrawsPacks(Keys.LAUNCHER, loaded = false, chosen = false))
+        // One UI: the pack chosen in HomeTint, not a Theme Park theme.
+        assertTrue(Launchers.redrawsPacks(Keys.SAMSUNG_LAUNCHER, loaded = true, chosen = true))
+        assertFalse(Launchers.redrawsPacks(Keys.SAMSUNG_LAUNCHER, loaded = true, chosen = false))
+    }
+
+    @Test
     fun restartStampAlwaysGrows() {
         assertEquals(5_000L, LauncherControl.nextStamp(1_000, 5_000))
         // (The clock set back: still above the last one, which the launcher compares with.)

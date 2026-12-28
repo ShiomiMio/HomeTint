@@ -86,9 +86,14 @@ object SystemIcons {
 
     /**
      * Brings the files in line with [c] (after a publish): nothing when they already are, and no root at all while
-     * the feature is off and nothing of HomeTint's is there.
+     * the feature is off and nothing of HomeTint's is there. Nothing on a system without such files either: HyperOS'
+     * icons go by the same switch (HyperOsIcons).
      */
     fun request(ctx: Context, c: Config) {
+        if (SystemThemes.os != SystemThemes.Os.COLOROS) {
+            problem = if (c.systemIcons) Problem.FAILED else null
+            return
+        }
         // (Settings or libraries that can't be read name no icons: the files there stay until they can be again.)
         if (Store.configUnreadable || c.systemIcons && Store.cannotRead()) return
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

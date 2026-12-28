@@ -64,6 +64,8 @@
     <string name="clear">Очистить</string>
     <string name="move_up">Переместить вверх</string>
     <string name="move_down">Переместить вниз</string>
+    <string name="move_left">Переместить влево</string>
+    <string name="move_right">Переместить вправо</string>
     <string name="section_icons">Значки</string>
     <string name="restart_launcher">Перезапустить лаунчер</string>
     <string name="restarting">Перезапуск лаунчера</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">Вырезать</string>
     <string name="crop_fill">Заполнить</string>
     <string name="crop_centre">По центру</string>
+    <string name="crop_smaller">Уменьшить область</string>
+    <string name="crop_larger">Увеличить область</string>
+    <string name="crop_square">Ширина %1$s, слева %2$s, сверху %3$s</string>
     <string name="done">Готово</string>
     <string name="preview_home">Главный экран</string>
     <string name="preview_drawer">Меню приложений</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">Наборов значков пока нет</string>
     <string name="default_library_name">Моя библиотека значков</string>
     <string name="no_glyph_apps">Приложений со значками Monet пока нет</string>
+    <string name="update_kept">Сохраняемые значки приложений, которых здесь нет: %s</string>
     <string name="import_title">Импорт библиотеки значков</string>
     <string name="install">Установить</string>
     <string name="library_author">Автор</string>

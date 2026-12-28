@@ -99,7 +99,7 @@ class ImportPreviewActivity : ComposeActivity() {
 
     override fun onDestroy() {
         // Left without installing: this preview's copy in the cache goes (a rotation keeps it for the next instance).
-        if (isFinishing && !installing) Inspections.drop(token)
+        if (isFinishing && !installing) inspections.drop(token)
         super.onDestroy()
     }
 
@@ -133,28 +133,44 @@ class ImportPreviewActivity : ComposeActivity() {
  * read the zip again. Each preview owns its copy: closing it deletes that copy only. (Held here, an inspection keeps
  * its copy out of the cache's clean-up of old ones, Libraries.cleanIncoming, however long the preview stays open.)
  */
-private object Inspections {
-    private val map = HashMap<String, Result<Libraries.Inspection>>()
+private val inspections = HeldByPage(Libraries::discard)
 
-    @Synchronized
-    fun get(ctx: Context, token: String, uri: Uri, name: String): Result<Libraries.Inspection> {
-        map[token]?.let { return it }
-        val r = runCatching { Libraries.inspect(ctx, uri, name) }
-        // (A failure isn't kept: opening the same file again tries again.)
-        if (r.isSuccess) map[token] = r
-        else r.exceptionOrNull()?.takeIf { it !is Libraries.NoIconsException }?.let { Log.w("HomeTint", "import: zip refused", it) }
-        return r
+/**
+ * What pages read from files, by the page's token. Reading may take many seconds (a large theme): one page's holds up
+ * neither another's nor the main thread that closes the page, and what was read for a page closed meanwhile is
+ * [discard]ed as soon as it is there.
+ */
+internal class HeldByPage<T : Any>(private val discard: (T) -> Unit) {
+    /** One page's: locked while it is read (the page made anew by a rotation waits for it). */
+    private class Slot<T> {
+        var value: T? = null
     }
 
-    @Synchronized
+    private val slots = HashMap<String, Slot<T>>()
+
+    /** What page [token] holds, else what [read] gives, held from now on. (A failure isn't: the page tries again.) */
+    fun get(token: String, read: () -> T): T {
+        val slot = synchronized(slots) { slots.getOrPut(token) { Slot() } }
+        synchronized(slot) {
+            synchronized(slots) { slot.value }?.let { return it }
+            val v = read()
+            val open = synchronized(slots) {
+                slot.value = v
+                slots[token] === slot
+            }
+            if (!open) discard(v)
+            return v
+        }
+    }
+
+    /** Page [token] was closed. */
     fun drop(token: String) {
-        map.remove(token)?.getOrNull()?.let(Libraries::discard)
+        synchronized(slots) { slots.remove(token)?.value }?.let(discard)
     }
 
-    /** Handed to install (which deletes the copy when it is done). */
-    @Synchronized
+    /** Handed on: whoever has it now discards it (install, when it is done). */
     fun take(token: String) {
-        map.remove(token)
+        val _ = synchronized(slots) { slots.remove(token) }
     }
 }
 
@@ -168,7 +184,8 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
     val resources = LocalResources.current
     val opened by produceState<Opened?>(null, uri, token) {
         value = withContext(Dispatchers.IO) {
-            val r = Inspections.get(ctx.applicationContext, token, uri, fallbackName)
+            val r = runCatching { inspections.get(token) { Libraries.inspect(ctx.applicationContext, uri, fallbackName) } }
+                .onFailure { if (it !is Libraries.NoIconsException) Log.w("HomeTint", "import: zip refused", it) }
             val i = r.getOrNull()
             Opened(r, Libraries.hereFirst(ctx, i?.mono.orEmpty()) { it.target }, Libraries.hereFirst(ctx, i?.color.orEmpty()) { it.target })
         }
@@ -180,7 +197,13 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
     val loading = stringResource(R.string.loading)
     // A version of an installed library (same id or community entry): installing updates it; a guess (same name and
     // author, no id) is offered instead of chosen.
-    val existing = remember(s) { s?.let { Libraries.existing(it.meta, it.name, community, CommunityFeature.uploadedFrom(ctx, community)) } }
+    val existing = remember(s) {
+        s?.let {
+            Libraries.existing(it.meta, it.name, community, CommunityFeature.uploadedFrom(ctx, community)) { lib ->
+                community == null || CommunityFeature.sameSource(ctx, lib, community)
+            }
+        }
+    }
     val replaces = existing?.takeIf { it.second }?.first
     // This very version already installed: installing it again restores it (nothing newer to update to).
     val same = replaces != null && replaces.version.isNotEmpty() && s != null && s.meta.version.isNotEmpty() &&
@@ -195,7 +218,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
     /** [asPack]: installed switched off and made into an icon pack of its own (the icon pack page shows how it goes). */
     fun start(replace: String?, asPack: Boolean = false) {
         val i = s ?: return
-        Inspections.take(token)
+        inspections.take(token)
         Libraries.Task.install(ctx, i, community, replace, asPack, content = content)
         if (asPack) bestEffort { ctx.startActivity(Dest.IconPacks.intent(ctx)) }
         installed()

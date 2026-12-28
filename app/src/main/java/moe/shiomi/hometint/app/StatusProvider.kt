@@ -9,8 +9,13 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.core.Keys
 
-/** adb diagnostics only (shell or root): renders previews off-screen and reports what happened. */
+/**
+ * adb diagnostics (shell or root): renders previews off-screen and reports what happened. And the launcher the module is
+ * in tells of apps installed ([Keys.ASK_PUBLISH]).
+ */
 // (Registered by the LSPosed edition only, in src/lsposed/AndroidManifest.xml; the no-root edition leaves it out.)
 @SuppressLint("Registered")
 class StatusProvider : ContentProvider() {
@@ -19,6 +24,11 @@ class StatusProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context ?: return null
         val uid = Binder.getCallingUid()
+        if (method == Keys.ASK_PUBLISH) {
+            if (!hooked(ctx.packageManager.getPackagesForUid(uid))) return null
+            Store.appsChanged()
+            return Bundle()
+        }
         if (uid != 0 && uid != android.os.Process.SHELL_UID) return null
         return when (method) {
             "selftest" -> Bundle().apply { putString("report", SelfTest.run(ctx, arg?.toIntOrNull() ?: 6)) }
@@ -30,12 +40,15 @@ class StatusProvider : ContentProvider() {
             }
             // Republish with a new stamp: the launcher rebuilds its icons (timing shows in "log").
             "refresh" -> Bundle().apply {
-                moe.shiomi.hometint.app.data.Store.refreshLauncher()
+                Store.refreshLauncher()
                 putString("report", "refreshing")
             }
             else -> null
         }
     }
+
+    /** Whether a launcher the module hooks is among [packages], a caller's. */
+    internal fun hooked(packages: Array<out String>?): Boolean = packages.orEmpty().any { it in Keys.LAUNCHERS || it in Keys.PACK_LAUNCHERS }
 
     override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = null
     override fun getType(uri: Uri): String? = null

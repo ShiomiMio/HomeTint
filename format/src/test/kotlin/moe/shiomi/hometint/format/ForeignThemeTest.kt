@@ -162,6 +162,80 @@ class ForeignThemeTest {
     }
 
     @Test
+    fun hyperOsLayeredIconsBecomeIconsInLayers() {
+        // (Sizes tell the pictures apart: the layers of each app are a hundred apart.)
+        val d = "res/drawable-xxhdpi/"
+        val f = file(listOf(
+            "description.xml" to miui,
+            "icons" to zipBytes(listOf(
+                d + "com.two/0.png" to png(300), d + "com.two/1.png" to png(303),
+                "res/drawable-xhdpi/com.two/1.png" to png(200),
+                "nightmode/" + d + "com.two/1.png" to png(306),
+                d + "com.three/0.png" to png(330), d + "com.three/1.png" to png(333), d + "com.three/2.png" to png(336),
+                // One layer, a gap in the layers, an icon that has a picture of its own too: as before.
+                d + "com.one/0.png" to png(), d + "com.gap/0.png" to png(), d + "com.gap/2.png" to png(),
+                d + "com.flat.png" to png(150), d + "com.flat/0.png" to png(), d + "com.flat/1.png" to png(),
+                // The calculator, which HyperOS looks up under another name; a foreground that is no picture; a live icon.
+                d + "com.android.calculator2/0.png" to png(), d + "com.android.calculator2/1.png" to png(),
+                d + "com.bad/0.png" to png(), d + "com.bad/1.png" to ByteArray(40),
+                d + "com.live/0.png" to png(), d + "com.live/1.png" to png(),
+                "fancy_icons/com.live/quiet/quietImage.png" to png(180),
+                d + "com.android.calendar/0.png" to png(), d + "com.android.calendar/1.png" to png(),
+                "fancy_icons/com.android.calendar/quiet/quietImage.png" to png(180),
+            )),
+        ))
+        val drawn = ArrayList<String>()
+        val pictures = object : HwtTheme.Pictures by placing {
+            private fun side(b: ByteArray?) = b?.let(ImageHeader::size)?.first
+            override fun flat(foreground: ByteArray?, background: ByteArray?): ByteArray = png(200).also { drawn += "flat ${side(foreground)} on ${side(background)}" }
+            override fun plate(plate: ByteArray, mask: ByteArray?, upon: ByteArray?): ByteArray = png(339).also { drawn += "${side(upon)} over ${side(plate)}" }
+        }
+        val module = ArrayList<String>()
+        val (names, lib) = convert(f, pictures, module)
+        assertEquals(setOf("com.flat", "com.live"), names.toSet())
+        assertTrue(module.containsAll(listOf("com.two/background.png", "com.two/foreground.png", "com.two/dark.png")))
+        for (name in listOf("com.bad", "com.flat", "com.live")) assertTrue(module.none { it.startsWith("$name/") })
+        // The dark picture of the dark layer on the light one; layers over the first two put together.
+        assertTrue(drawn.containsAll(listOf("flat 306 on 300", "flat 303 on 300", "336 over 333", "flat 339 on 330")))
+        val paths = lib.items.map { it.path }
+        // (Of the two calculators with one picture, the library keeps one.)
+        assertEquals(setOf("com.two", "com.three", "com.flat", "com.miui.calculator", "com.live"),
+            paths.filter { it.endsWith("/icon.png") }.map { it.substringBefore('/') }.toSet())
+        assertTrue(paths.containsAll(listOf("com.two/icon.png", "com.two/.icon_foreground.png", "com.two/.icon_background.png", "com.two/.icon_dark.png")))
+        // (An icon each, not one a layer.)
+        ZipFile(f).use { z ->
+            assertEquals(7, ByteArrayOutputStream().use { ForeignTheme.toHwt(z, ForeignTheme.Kind.HYPEROS, it, 64L shl 20, File(dir, "tmp"), pictures) })
+        }
+    }
+
+    @Test
+    fun damagedIconIsLeftOut() {
+        val noise = png() + ByteArray(4000) { (it * 31 % 251).toByte() }
+        val icons = zipBytes(listOf("res/drawable-xxhdpi/com.a.png" to png(), "res/drawable-xxhdpi/com.b.png" to noise, "res/drawable-xxhdpi/com.c.png" to png(),
+            // (A name that would use up the stack.)
+            "fancy_icons/a" + ".b".repeat(30_000) + "/quiet/quietImage.png" to png()))
+        // (The middle of the second one's data.)
+        val at = String(icons, Charsets.ISO_8859_1).indexOf("com.b.png") + 9
+        for (i in at until at + 60) icons[i] = 0xff.toByte()
+        val (names, _) = convert(file(listOf("description.xml" to miui, "icons" to icons)))
+        assertEquals(setOf("com.a", "com.c"), names.toSet())
+    }
+
+    /** Texts made to keep a pattern busy for minutes: read, or not, in a moment. */
+    @Test(timeout = 20_000)
+    fun textsMadeToTakeForeverDoNot() {
+        fun oneUi(json: String) = ForeignTheme.identify(listOf("AndroidManifest.xml", "assets/themes.json")) { n, _ ->
+            json.toByteArray().takeIf { n == "assets/themes.json" }
+        }?.description?.title
+        assertEquals("Night \"1\"", oneUi("{\"header\":{\"id\":1,\"title\":\"Night \\\"1\\\"\"}}"))
+        assertEquals("", oneUi("\"header\":{".repeat(26_000)))
+        assertEquals("", oneUi("\"header\":{\"title\":\"" + "a".repeat(200_000)))
+        val titles = "<theme><titles>" + "<title ".repeat(9_000) + "</titles></theme>"
+        assertEquals("", ForeignTheme.description(titles.toByteArray()).title)
+        assertFalse(Safe.isPackage("a" + ".b".repeat(30_000)))
+    }
+
+    @Test
     fun hyperOsClockManifestsReadOnlyAsTheyDraw() {
         val sizes = mapOf("bg.png" to (351 to 351), "h.png" to (17 to 197), "m.png" to (17 to 197), "s.png" to (9 to 300))
         fun live(m: String) = HyperOsParts.live("", HyperOsParts.Form.FANCY, "c", { p -> if (p == "fancy_icons/c/manifest.xml") m.toByteArray() else null }) {
@@ -185,6 +259,16 @@ class ForeignThemeTest {
         assertEquals(HyperOsParts.Role.SECOND, other.parts[3].role)
         assertEquals(HyperOsParts.Role.STILL, other.parts[4].role)
         assertEquals(60.0, other.angles.getValue(HyperOsParts.Role.MINUTE), 1e-9)
+        // A hidden second hand and what would show it (HyperOS 4's clock): as if it weren't there; one half shown: not read.
+        val hidden = ok.replace("</Icon>", "<Image name=\"s\" src=\"s.png\" rotation=\"#second * 6\" alpha=\"0\"/><Function name=\"show\"><FolmeCommand target=\"s\" command=\"to\"/></Function></Icon>")
+        assertEquals(3, live(hidden)!!.parts.size)
+        assertNull(live(hidden.replace("alpha=\"0\"", "alpha=\"120\"")))
+        assertNull(live(hidden.replace("target=\"s\"", "target=\"m\"")))
+        assertNull(live(ok.replace("</Icon>", "<Image src=\"bg.png\"/>".repeat(1000) + "</Icon>")))
+        // (Many comments that never end: read in no time.)
+        assertEquals(3, live(ok.replace("</Icon>", "</Icon>" + "<!--".repeat(15_000)))!!.parts.size)
+        // (An attribute's name of a hundred thousand letters: in no time too.)
+        assertNull(live(ok.replace("<Icon ", "<Icon " + "a".repeat(100_000) + " ").replace("src=\"bg.png\"", "a".repeat(400_000))))
         // Hands that disagree on the time: not read.
         assertNull(live(ok.replace("#minute * 6\"", "#minute * 6 + 90\"")))
         assertEquals(175.5, HyperOsParts.eval("351 / 2"))
@@ -322,6 +406,44 @@ class ForeignThemeTest {
         assertTrue((1..31).all { "com.bbk.calendar/.icon_$it.png" in paths })
         assertEquals(listOf(LibraryZip.ClockRole.BACKGROUND, LibraryZip.ClockRole.HOUR, LibraryZip.ClockRole.MINUTE),
             LibraryZip.clocks(lib).single().layers.map { it.first })
+    }
+
+    @Test
+    fun originOsClockKeepsWhatCanBeDrawn() {
+        val clock = "icons/dynamic_icon/com.android.BBKClock/"
+        fun roles(hour: ByteArray, second: ByteArray): List<LibraryZip.ClockRole>? {
+            val f = file(listOf(
+                "description.xml" to "<theme><titles><title locale=\"en_US\">Live</title></titles></theme>".toByteArray(),
+                "icons/com.a.png" to png(),
+                clock + "manifest.xml" to "<clock><enableClock>true</enableClock><enableSecond>true</enableSecond></clock>".toByteArray(),
+                clock + "clock_dial.png" to png(240), clock + "clock_hour.png" to hour, clock + "clock_minute.png" to hand(17, 110), clock + "clock_dial_center.png" to second,
+            ))
+            // (A picture 13 wide can't be drawn.)
+            val pictures = object : HwtTheme.Pictures by placing {
+                override fun drawn(width: Int, height: Int, layers: List<HwtTheme.Layer>): ByteArray? =
+                    if (layers.any { ImageHeader.size(it.picture)!!.first == 13 }) null else placing.drawn(width, height, layers)
+            }
+            return LibraryZip.clocks(convert(f, pictures).second).singleOrNull()?.layers?.map { it.first }
+        }
+        val (background, hour, minute, second) = LibraryZip.ClockRole.entries.associateBy { it.name }.let { r -> listOf("BACKGROUND", "HOUR", "MINUTE", "SECOND").map(r::getValue) }
+        assertEquals(listOf(background, hour, minute, second), roles(hand(17, 80), hand(9, 120)))
+        assertEquals(listOf(background, hour, minute), roles(hand(17, 80), hand(13, 120)))
+        assertNull(roles(hand(13, 80), hand(9, 120)))
+    }
+
+    @Test
+    fun colorOsIconFilesMayHaveAnyName() {
+        val icons = zipBytes(listOf(
+            "allApps.xml" to """<iconinfo><icon name="日历 1.png" package="com.a"/><icon name="a&amp;b.png" package="com.b"/>
+                <icon name="../x.png" package="com.c"/></iconinfo>""".toByteArray(),
+            "res/drawable-xxhdpi/日历 1.png" to png(), "res/drawable-xxhdpi/a&b.png" to png(),
+            // (In no list: ColorOS looks for it all the same.)
+            "res/drawable-xxhdpi/ic_launcher_wallet.png" to png(),
+        ))
+        val info = "<OppoSmartPhoneThemeInfo><Summary>S</Summary></OppoSmartPhoneThemeInfo>".toByteArray()
+        // In a downloaded theme, and in one in use (its modules beside its description).
+        for (module in listOf("resources/icons", "icons"))
+            assertEquals(setOf("com.a", "com.b", "com.finshell.wallet"), convert(file(listOf("themeInfo.xml" to info, module to icons))).first.toSet())
     }
 
     @Test

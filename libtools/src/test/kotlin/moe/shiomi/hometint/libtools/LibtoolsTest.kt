@@ -937,10 +937,12 @@ class LibtoolsTest {
         val out = File(tmp.root, "clock.zip")
         val (code, text) = said("upgrade", dir.path, "-o", out.path)
         assertEquals(text, 0, code)
-        assertEquals(missing.associateWith { "com.android.deskclock" }, infoOf(out)["aliases"])
+        // (The files stay with the first of them by name, which the others are aliases of.)
+        val all = missing + "com.android.deskclock"
+        assertEquals((all - all.min()).associateWith { all.min() }, infoOf(out)["aliases"])
         val c = Library.open(out).use { Check(it).run() }
         assertEquals(c.findings.toString(), 0, c.warnings)
-        assertEquals(missing.size + 1, c.clocks)
+        assertEquals(all.size, c.clocks)
     }
 
     /** [zip] with the data of its entry [name] damaged (its last bytes, so the headers stay as they are). */

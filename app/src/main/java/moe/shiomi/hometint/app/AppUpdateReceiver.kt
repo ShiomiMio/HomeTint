@@ -15,15 +15,16 @@ class AppUpdateReceiver : BroadcastReceiver() {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         // (Samsung's Auto Blocker stops an app's update of itself without a dialog, and answers as if it were cancelled.)
         AppUpdates.autoBlocked = status != PackageInstaller.STATUS_SUCCESS && Launchers.autoBlocked(message)
-        when (if (AppUpdates.autoBlocked) PackageInstaller.STATUS_FAILURE_BLOCKED else status) {
+        when {
             // The system's confirmation (the first time also its "install unknown apps" setting): started by the update
             // page while it is in front.
-            PackageInstaller.STATUS_PENDING_USER_ACTION ->
+            status == PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 AppUpdates.confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
             // (Installed: this process ends with it. Cancelled by the user: nothing to report.)
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> AppUpdates.confirm = null
+            status == PackageInstaller.STATUS_SUCCESS || InstallAnswer.cancelled(status, message) -> AppUpdates.confirm = null
             else -> {
-                AppUpdates.confirm = null
+                // (The system's own screen about a refusal, where it has one, started by the update page as well.)
+                AppUpdates.confirm = InstallAnswer.explanation(intent)
                 AppUpdates.installFailed = message.ifEmpty { "status $status" }
             }
         }

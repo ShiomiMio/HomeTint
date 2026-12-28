@@ -6,6 +6,7 @@ package moe.shiomi.hometint.app.ui
 
 import android.content.Context
 import android.net.Uri
+import android.system.ErrnoException
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -54,9 +56,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.edit
 import java.io.File
+import java.io.FileNotFoundException
+import java.text.NumberFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.AppEntry
@@ -162,6 +169,9 @@ private fun loadPackCandidates(ctx: Context, pack: String): PackCandidates {
 
 private fun authorPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
+/** One pack file is opened at a time: opening one ends by deleting the cache's other copies, one still being written too. */
+private val opening = Mutex()
+
 @Composable
 internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?, migrate: String? = null, packFile: Uri? = null, done: () -> Unit) {
     val ctx = LocalContext.current
@@ -180,8 +190,8 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     // that has a pack's details read again when a file of the same pack is opened anew.
     var openedFile by rememberSaveable { mutableStateOf<String?>(null) }
     var packRev by rememberSaveable { mutableIntStateOf(0) }
-    var openingFile by remember { mutableStateOf(false) }
-    var fileTaken by rememberSaveable { mutableStateOf(false) }
+    // The file being opened, until it is (or couldn't be): the page made anew meanwhile, as by a rotation, opens it again.
+    var openingFile by rememberSaveable { mutableStateOf(packFile) }
     val packKey = pack?.let { "$it/$packRev" }
     var choosingPack by rememberSaveable { mutableStateOf(false) }
     // Opened from "Convert icon pack": the pack choice comes up once by itself.
@@ -219,8 +229,20 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     var license by rememberSaveable { mutableStateOf(updating?.license ?: authorPrefs(ctx).getString("license", "").orEmpty()) }
     var choosingLicense by rememberSaveable { mutableStateOf(false) }
     val homepage = rememberTextFieldState(updating?.homepage.orEmpty())
+    // What the page itself filled in last (name, author, description, version, licence, homepage): what differs from it now
+    // was typed or chosen here, and stays when another source fills in its own.
+    val ownInfo = listOf(defaultName, authorPrefs(ctx).getString("author", "").orEmpty(), "", "1.0", authorPrefs(ctx).getString("license", "").orEmpty(), "")
+    var filled by rememberSaveable { mutableStateOf(ownInfo) }
+    fun fillIn(info: List<String>) {
+        listOf(name, author, description, version, null, homepage).forEachIndexed { i, field ->
+            if (field == null) { if (license == filled[i]) license = info[i] }
+            else if (field.text.toString() == filled[i]) field.setTextAndPlaceCursorAtEnd(info[i])
+        }
+        filled = info
+    }
     var shape by rememberSaveable { mutableStateOf(updating?.shape ?: ColorShape.KEEP) }
     var advanced by rememberSaveable { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
     val packLabel = IconPacks.opened(pack)?.name ?: packs?.firstOrNull { it.pkg == pack }?.label
     val cur = current
     val pd = packData?.takeIf { it.pack == pack }
@@ -230,23 +252,39 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     // own packs hold its masks as they are (LibraryMaker.createFromPack).
     val direct = meta?.mono == true && !meta.hometint
 
+    fun say(text: Int) = scope.launch {
+        snackbar.currentSnackbarData?.dismiss()
+        snackbar.showSnackbar(resources.getString(text), withDismissAction = true)
+    }
+    // The file opened before isn't read any more once another pack is the source, unless a library is being made.
+    fun closeFile() {
+        val f = openedFile ?: return
+        if (!Libraries.Task.running) IconPacks.opened(pack)?.takeIf { it.file.path == f }?.let(IconPacks::close)
+    }
     // An icon pack's APK file as the source: opened (copied into the cache, nothing installed); a new version of a library
     // takes only a file of the same pack.
-    fun openFile(uri: Uri) = scope.launch {
-        openingFile = true
-        val r = withContext(Dispatchers.IO) { runCatching { IconPacks.open(ctx, uri) } }
-        openingFile = false
+    LaunchedEffect(openingFile) {
+        val uri = openingFile ?: return@LaunchedEffect
+        val r = withContext(Dispatchers.IO) {
+            opening.withLock {
+                // (The page closed meanwhile takes nothing: the pack is read as installed, not from a file nobody chose.)
+                runCatching { IconPacks.open(ctx, uri) }.also { if (!isActive) it.getOrNull()?.let(IconPacks::close) }
+            }
+        }
+        openingFile = null
         val a = r.getOrElse { e ->
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(resources.getString(if (e is Libraries.TooLargeException) R.string.convert_too_large else R.string.convert_not_pack),
-                withDismissAction = true)
-            return@launch
+            // (A file that can't be read, or copied for want of room, may well be an icon pack.)
+            val unread = e is SecurityException || e is FileNotFoundException || e.cause is ErrnoException
+            say(if (e is Libraries.TooLargeException) R.string.convert_too_large else if (unread) R.string.file_unreadable else R.string.convert_not_pack)
+            return@LaunchedEffect
         }
         if (updating != null && a.pkg != made?.pack) {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(resources.getString(R.string.pack_file_other), withDismissAction = true)
-            return@launch
+            // (Not taken: its package is read as installed again.)
+            IconPacks.close(a)
+            say(R.string.pack_file_other)
+            return@LaunchedEffect
         }
+        closeFile()
         source = IconSource.PACK
         openedFile = a.file.path
         packRev++
@@ -254,7 +292,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
         if (updating == null) fillFrom = a.pkg
         pack = a.pkg
     }
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) openFile(uri) }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) openingFile = uri }
     fun choosePackFile() {
         bestEffort { pickFile.launch(arrayOf(Convert.APK_TYPE, "application/octet-stream")) }
     }
@@ -271,12 +309,6 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                 snapshotFlow { Libraries.Task.running }.first { !it }
                 IconPacks.close(a)
             }
-        }
-    }
-    LaunchedEffect(packFile) {
-        if (packFile != null && !fileTaken) {
-            fileTaken = true
-            openFile(packFile)
         }
     }
     LaunchedEffect(packs) {
@@ -312,18 +344,21 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
             version.setTextAndPlaceCursorAtEnd(m.version)
         }
     }
+    fun packInfo(m: IconPacks.Meta) = listOf(
+        m.name.ifEmpty { packLabel ?: pack.orEmpty() },
+        // (A pack that names no author or version: the user's name and the first version, not the previous pack's.)
+        m.author.ifEmpty { ownInfo[1] },
+        m.description.ifEmpty { resources.getString(R.string.pack_description, m.name) },
+        m.version.ifEmpty { "1.0" },
+        m.license,
+        m.homepage.orEmpty(),
+    )
     // A pack just chosen: what it says about itself becomes the library's info (all of it can still be changed).
     LaunchedEffect(meta, fillFrom) {
         val m = meta ?: return@LaunchedEffect
         if (fillFrom != pack) return@LaunchedEffect
         fillFrom = null
-        name.setTextAndPlaceCursorAtEnd(m.name.ifEmpty { packLabel ?: pack.orEmpty() })
-        // (A pack that names no author or version: the user's name and the first version, not the previous pack's.)
-        author.setTextAndPlaceCursorAtEnd(m.author.ifEmpty { authorPrefs(ctx).getString("author", "").orEmpty() })
-        description.setTextAndPlaceCursorAtEnd(m.description.ifEmpty { resources.getString(R.string.pack_description, m.name) })
-        version.setTextAndPlaceCursorAtEnd(m.version.ifEmpty { "1.0" })
-        license = m.license
-        homepage.setTextAndPlaceCursorAtEnd(m.homepage.orEmpty())
+        if (source == IconSource.PACK) fillIn(packInfo(m))
         // A monochrome pack is a library of Monet icons.
         contentPack = if (m.mono) LibraryMaker.Content.MONO else LibraryMaker.Content.COLOR
     }
@@ -335,6 +370,12 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     // A pack's apps: with colour icons, also those it has no icon for, drawn with its mask (when it has one).
     val packApps = pd?.let { it.apps + if (content.color) it.masked else emptyList() }.orEmpty()
     val shownTargets = if (source == IconSource.PACK) packApps.map { it.activityTarget } else currentApps.map { it.entry.activityTarget }
+    // The packages the list below has, and how many icons of the version before a new one keeps beside those chosen of them.
+    val offered = remember(cur, content) { currentApps.mapTo(HashSet()) { it.entry.pkg } }
+    val keptCount by produceState(0, offered, cur == null, tick) {
+        value = if (updating == null || cur == null || made?.kind == LibSource.PACK) 0
+        else withContext(Dispatchers.IO) { LibraryMaker.keptIcons(Store.libraryIcons(updating.id), content, offered).size }
+    }
     val picked = if (source == IconSource.PACK) pickedPack else pickedCurrent
     val chosen = picked.orEmpty().toSet()
     val chosenShown = shownTargets.count { it in chosen }
@@ -342,7 +383,8 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     val busy = Libraries.Task.running
     val loading = stringResource(R.string.loading)
     val create = stringResource(if (updating != null) R.string.update else R.string.create)
-    val nameText = name.text.toString().trim()
+    // (As it is kept: without invisible characters, never cut within one.)
+    val nameText = Safe.text(name.text.toString(), LibraryRef.NAME_MAX)
     val homepageText = homepage.text.toString().trim()
     val homepageOk = homepageText.isEmpty() || Safe.https(homepageText) != null
     val ready = (allIcons || chosenShown > 0) && nameText.isNotEmpty() && homepageOk && !busy &&
@@ -359,28 +401,29 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                 text = { Text(create) },
                 icon = { Icon(painterResource(if (updating != null) R.drawable.ic_refresh else R.drawable.ic_library_add), contentDescription = create) },
                 onClick = {
-                    val a = author.text.toString().trim()
+                    val a = Safe.text(author.text.toString(), LibraryRef.AUTHOR_MAX)
+                    val about = Safe.text(description.text.toString(), LibraryRef.DESCRIPTION_MAX, multiline = true)
                     // (A pack's author and licence are its author's, not the user's to start from next time.)
                     if (source != IconSource.PACK) authorPrefs(ctx).edit {
                         putString("author", a)
                         putString("license", license)
                     }
                     val info = LibraryMaker.NewLibrary(
-                        nameText.take(LibraryRef.NAME_MAX), a.take(LibraryRef.AUTHOR_MAX),
-                        description.text.toString().trim().take(LibraryRef.DESCRIPTION_MAX),
+                        nameText, a, about,
                         version = Safe.text(version.text.toString(), LibraryRef.VERSION_MAX),
                         license = Safe.text(license, LibraryRef.LICENSE_MAX),
                         homepage = Safe.https(homepageText),
                         shape = if (content.color) shape else ColorShape.KEEP,
                         libId = updating?.libId,
                         // (A pack's own name and description in other languages, while they are the pack's.)
-                        translations = if (source == IconSource.PACK && meta != null && nameText == meta.name) meta.translations else emptyMap(),
+                        translations = if (source == IconSource.PACK && meta != null) LibraryMaker.packTexts(meta, nameText, about, locale) else emptyMap(),
                     )
                     if (source == IconSource.PACK && pd != null) {
                         val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = direct && content.mono)
                         Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id)
                     } else {
-                        Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id)
+                        Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id,
+                            offered = offered)
                     }
                     done()
                 },
@@ -464,14 +507,18 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                     stringResource(R.string.library_source), shapes,
                     listOf(IconSource.CURRENT to stringResource(R.string.source_current), IconSource.PACK to stringResource(R.string.source_pack)),
                     source,
-                ) { source = it }
+                ) {
+                    // (Its own info goes with a source: icons of this phone are the user's library, not the pack's author's.)
+                    if (it == IconSource.CURRENT) fillIn(ownInfo) else if (meta != null && fillFrom == null) fillIn(packInfo(meta))
+                    source = it
+                }
                 i == 1 && source == IconSource.PACK -> {
                     val none = packs?.isEmpty() == true
                     // (A new version is made from the same pack: its file can be opened again once the pack is gone.)
                     val missing = updating != null && metaRead && meta == null
                     SegmentedListItem(
                         onClick = { if (none || updating != null) choosePackFile() else choosingPack = true },
-                        enabled = packs != null && !openingFile && (updating == null || missing),
+                        enabled = packs != null && openingFile == null && (updating == null || missing),
                         shapes = shapes,
                         colors = segmentedColors(),
                         verticalAlignment = listItemAlignment(),
@@ -511,7 +558,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
         if (source == IconSource.PACK) {
             // Whose icons they are, before any is taken (shown as long as a pack is the source): for an open-source
             // library its author and licence, otherwise that they belong to the pack's author.
-            if ((pack != null && !metaRead) || openingFile) {
+            if ((pack != null && !metaRead) || openingFile != null) {
                 item(contentType = "loading") {
                     Box(Modifier.fillMaxWidth().padding(top = Spacing.Space700), contentAlignment = Alignment.Center) {
                         LoadingIndicator(Modifier.semantics { contentDescription = loading })
@@ -566,6 +613,14 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                 supportingContent = { Text(pluralStringResource(R.plurals.selected_count, chosenShown, chosenShown)) },
                 trailingContent = { TriStateCheckbox(state = state, onClick = null) },
             ) { Text(stringResource(R.string.select_all)) }
+        }
+        if (keptCount > 0) item(contentType = "notice", key = "kept") {
+            Text(
+                stringResource(R.string.update_kept, NumberFormat.getIntegerInstance(locale).format(keptCount)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.Space200),
+            )
         }
         val size = resources.getDimensionPixelSize(R.dimen.list_icon)
         if (source == IconSource.PACK && pd != null) {
@@ -671,8 +726,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                 return@ChoiceDialog
             }
             if (chosenPack != pack) {
-                // (An installed pack instead of a file: the file isn't read any more, unless a library is being made.)
-                openedFile?.let { f -> IconPacks.opened(pack)?.takeIf { it.file.path == f && !busy }?.let { IconPacks.close(it) } }
+                closeFile()
                 openedFile = null
                 pack = chosenPack
                 pickedPack = null

@@ -64,6 +64,8 @@
     <string name="clear">Effacer</string>
     <string name="move_up">Déplacer vers le haut</string>
     <string name="move_down">Déplacer vers le bas</string>
+    <string name="move_left">Déplacer vers la gauche</string>
+    <string name="move_right">Déplacer vers la droite</string>
     <string name="section_icons">Icônes</string>
     <string name="restart_launcher">Redémarrer le lanceur</string>
     <string name="restarting">Redémarrage du lanceur</string>
@@ -78,6 +80,9 @@
     <string name="crop_cutout">Détourer</string>
     <string name="crop_fill">Remplir</string>
     <string name="crop_centre">Centrer</string>
+    <string name="crop_smaller">Réduire la zone</string>
+    <string name="crop_larger">Agrandir la zone</string>
+    <string name="crop_square">Largeur %1$s, à %2$s de la gauche et %3$s du haut</string>
     <string name="done">OK</string>
     <string name="preview_home">Écran d’accueil</string>
     <string name="preview_drawer">Liste des applications</string>
@@ -244,6 +249,7 @@
     <string name="packs_empty">Aucun pack d’icônes pour l’instant</string>
     <string name="default_library_name">Ma bibliothèque d’icônes</string>
     <string name="no_glyph_apps">Aucune application n’a encore d’icône Monet</string>
+    <string name="update_kept">Icônes conservées d’applications absentes d’ici : %s</string>
     <string name="import_title">Importer une bibliothèque d’icônes</string>
     <string name="install">Installer</string>
     <string name="library_author">Auteur</string>

@@ -2,16 +2,21 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.getValue
@@ -171,12 +176,12 @@ object Libraries {
 
         /** A library of [apps]' icons: as HomeTint shows them now, or from icon pack [pack]; [replace]: updates that library. */
         fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, pack: PackOptions? = null, replace: String? = null,
-                   from: String? = null) {
+                   from: String? = null, offered: Set<String> = emptySet()) {
             val app = ctx.applicationContext
             val what = if (replace != null) Kind.UPDATE else if (pack == null) Kind.CREATE else Kind.CONVERT
             // (A new version made on the create page: its name and shape are what the user left there.)
-            if (pack == null) run(app, info.name, what, replace, from) { p -> create(app, info, content, apps, p, self = replace).copy(edited = true) }
-            else run(app, info.name, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p).copy(edited = true) }
+            if (pack == null) run(app, info.name, what, replace, from) { p -> create(app, info, content, apps, p, self = replace, offered = offered).copy(edited = true) }
+            else run(app, info.name, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p, self = replace).copy(edited = true) }
         }
 
         /**
@@ -187,7 +192,7 @@ object Libraries {
             val app = ctx.applicationContext
             run(app, nameOf(app, lib.id), Kind.UPDATE, lib.id, from) { p ->
                 val plan = packUpdate(app, lib) ?: throw NoIconsException()
-                createFromPack(app, plan.info, plan.content, plan.options, plan.apps, p).copy(edited = true)
+                createFromPack(app, plan.info, plan.content, plan.options, plan.apps, p, self = lib.id).copy(edited = true)
             }
         }
 
@@ -449,6 +454,9 @@ object Libraries {
             renamed = keepName,
             translations = if (keepName) new.translations.mapValues { (_, t) -> t.copy(name = null) }.filterValues { it.description != null }
             else new.translations,
+            // (Made here, the cover may be one chosen for it on the upload page, and nothing says who drew the icons.)
+            cover = if (zip) new.cover ?: old.cover else old.cover ?: new.cover,
+            designer = new.designer.ifEmpty { old.designer },
             community = new.community ?: old.community,
             communitySource = if (new.community != null) new.communitySource else old.communitySource,
             libId = new.libId ?: old.libId,
@@ -1367,9 +1375,39 @@ object Libraries {
 
     // ---- helpers ---------------------------------------------------------------------------------------------------
 
-    internal fun launcherActivities(ctx: Context): Map<String, List<String>> =
-        ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .groupBy({ it.activityInfo.packageName }, { it.activityInfo.name })
+    /**
+     * The apps with a launcher entry here, and their entry points: this user's; its other profiles' (a work profile's: the
+     * launcher looks icons up by package for them too); and archived ones, still on the home screen (without entry
+     * points). Android's private space can't be seen by an app that isn't the home app.
+     */
+    @SuppressLint("QueryPermissionsNeeded") // (Only the archived ones are wanted of the list, as far as they can be seen.)
+    internal fun launcherActivities(ctx: Context): Map<String, List<String>> {
+        val pm = ctx.packageManager
+        val own = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.packageName to it.activityInfo.name }
+        val la = ctx.getSystemService(LauncherApps::class.java)
+        val profiles = runCatching { la.profiles - Process.myUserHandle() }.getOrDefault(emptyList()).flatMap { user ->
+            runCatching { la.getActivityList(null, user).map { it.componentName.packageName to it.componentName.className } }.getOrDefault(emptyList())
+        }
+        val archived = if (Build.VERSION.SDK_INT < 35) emptyList() else runCatching {
+            pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_ARCHIVED_PACKAGES))
+                .mapNotNull { a -> a.packageName.takeIf { a.isArchived } }
+        }.getOrDefault(emptyList())
+        return entryPoints(own, profiles, archived)
+    }
+
+    /** [launcherActivities] of what the system lists: [own] first, each entry point once. */
+    internal fun entryPoints(own: List<Pair<String, String>>, profiles: List<Pair<String, String>>, archived: List<String>): Map<String, List<String>> {
+        val out = own.groupByTo(LinkedHashMap(), { it.first }, { it.second })
+        for ((pkg, name) in profiles) {
+            // (Android's stand-in for an app without a launcher entry.)
+            if (name == "android.app.AppDetailsActivity") continue
+            val names = out.getOrPut(pkg) { ArrayList() }
+            if (name !in names) names += name
+        }
+        for (pkg in archived) if (pkg !in out) out[pkg] = ArrayList()
+        return out
+    }
 
     /** Most bytes read from one image file someone picks or drops. */
     const val MAX_IMAGE_BYTES = 32 shl 20

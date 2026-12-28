@@ -8,9 +8,11 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ComponentInfo;
 import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
 import android.content.pm.PackageItemInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
@@ -19,8 +21,12 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.os.Handler;
+import android.os.UserHandle;
+import android.os.UserManager;
+import android.util.Pair;
 import io.github.libxposed.api.XposedInterface;
 import moe.shiomi.hometint.core.IconRender;
+import moe.shiomi.hometint.core.IconStamps;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
 import moe.shiomi.hometint.core.WholeIcon;
@@ -41,11 +47,12 @@ import java.util.WeakHashMap;
  *   <li>IconProvider.getIcon: the app's icon gets HomeTint's glyph as its monochrome layer (rule, then the stage
  *       order; an app's own layer is left as it is), or becomes the colour icon (with the glyph too). The icon itself
  *       is not rebuilt for a glyph: AdaptiveIconDrawable.getMonochrome answers with it for that one drawable, so the
- *       launcher keeps treating the icon exactly as before (a rebuilt one lost its full-bleed rendering).</li>
+ *       launcher keeps treating the icon exactly as before (a rebuilt one lost its full-bleed rendering); for a legacy
+ *       icon, the plate the launcher puts it on answers (hookFactory).</li>
  *   <li>IconProvider.getStateForApp (Android 16 and later; getSystemStateForPackage before): the config stamp joins
  *       the state the icon cache stores with each icon, so icons made under another config are rebuilt by
  *       themselves.</li>
- *   <li>A config change clears the icon cache's memory and reloads the model (see {@link #refresh}).</li>
+ *   <li>A config change clears the icon cache's memory and Recents' and reloads the model (see {@link #refresh}).</li>
  * </ul>
  */
 final class Launcher3Hooks {
@@ -60,6 +67,12 @@ final class Launcher3Hooks {
     private static final Set<Drawable> made = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     /** HomeTint's glyph for the launcher's own icon drawables (by identity, held weakly). */
     private static final Map<Drawable, Drawable> glyphs = Collections.synchronizedMap(new WeakHashMap<>());
+    /** In glyphs: an app set to keep its original icon ("Original icon"), which gets no themed one from the launcher either. */
+    private static final Drawable NO_GLYPH = new ColorDrawable(Color.TRANSPARENT);
+    /** The legacy icon the launcher's icon factory is making on this thread (hookFactory). */
+    private static final ThreadLocal<Plated> plated = new ThreadLocal<>();
+    /** Whether the icon factory is hooked: a legacy icon then goes to it as it is. */
+    private static volatile boolean factoryHooked;
     private static final String STATE = "hometint:";
     /** Share of the 108 dp layers outside the 72 dp viewport, on each side. */
     static final float OUTSIDE = 1f / 6f;
@@ -68,6 +81,11 @@ final class Launcher3Hooks {
      * rounding left the last row and column of the icon to what is behind the picture.
      */
     static final float BLEED = OUTSIDE - 1f / 216f;
+    /**
+     * The share of the 108 dp layer Launcher3 gives a legacy icon on its plate, 0.3765 (BaseIconFactory.LEGACY_ICON_SCALE;
+     * before Android 16 it goes by the picture's painted part, about the same).
+     */
+    private static final float LEGACY = (float) (Math.sqrt(0.6510416666666666) * 0.7 / 1.5);
 
     static boolean active() {
         return active;
@@ -106,21 +124,29 @@ final class Launcher3Hooks {
             Object arg = chain.getArg(0);
             ActivityInfo info = arg instanceof ActivityInfo ? (ActivityInfo) arg
                     : arg instanceof LauncherActivityInfo ? ((LauncherActivityInfo) arg).getActivityInfo() : null;
-            if (!(r instanceof Drawable) || info == null || made.contains(r)) return r;
+            // (By its package alone: the heading of an app's widgets, a badge.)
+            ApplicationInfo app = arg instanceof ApplicationInfo ? (ApplicationInfo) arg : null;
+            if (!(r instanceof Drawable) || info == null && app == null || made.contains(r)) return r;
+            String pkg = info != null ? info.packageName : app.packageName;
             LiveConfig.beginIcon();
             try {
                 Context ctx = remember(chain.getThisObject());
                 Context use = ctx != null ? ctx : context != null ? context : StatusReport.application();
-                // (A library's live clock first: its icon is the library's, over an icon pack's.)
-                Drawable lib = LibraryLive.icon(use, info, (Drawable) r);
+                if (info == null) info = launcherActivity(use, app);
+                if (info == null) return r;
+                // (A library's live clock first: its icon is the library's, over an icon pack's. As a heading or a badge
+                // the library's picture of it.)
+                Drawable lib = app != null ? null : LibraryLive.icon(use, info, (Drawable) r);
                 Drawable d = lib != null ? lib : decorate(use, info, withPack(use, info, (Drawable) r));
+                Rules.Rule rule = LiveConfig.rules().find(info.packageName, info.name);
+                if (rule != null && rule.kind == Rules.Kind.NONE) glyphs.put(d, NO_GLYPH);
                 made.add(d);
                 return d;
             } catch (Throwable t) {
-                ModuleMain.log("icon for " + info.packageName + " left as it is: " + t);
+                ModuleMain.log("icon for " + pkg + " left as it is: " + t);
                 return r;
             } finally {
-                LiveConfig.endIcon(info.packageName);
+                LiveConfig.endIcon(pkg);
             }
         };
         Method monochrome = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -130,7 +156,10 @@ final class Launcher3Hooks {
             // (Needed: without it no app without a layer of its own gets HomeTint's glyph.)
             if (monochrome != null) done.add(x.hook(monochrome).intercept(chain -> {
                 Drawable g = glyphs.isEmpty() ? null : glyphs.get(chain.getThisObject());
-                return g != null ? g : chain.proceed();
+                Plated p = plated.get();
+                if (p != null) p.asked = true;
+                if (g == null && p != null) g = p.glyph;
+                return g == null ? chain.proceed() : g == NO_GLYPH ? null : g;
             }));
             for (Method m : icons) done.add(x.hook(m).intercept(icon));
         } catch (Throwable t) {
@@ -196,7 +225,7 @@ final class Launcher3Hooks {
             return;
         }
         final String wrap = field;
-        x.hook(badged).intercept(chain -> {
+        hookFactory(x, badged, chain -> {
             Object options = chain.getArg(1);
             Object d = chain.getArg(0);
             if (options == null || !(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
@@ -220,6 +249,68 @@ final class Launcher3Hooks {
         });
         hookOwnWrap(x, factory);
         hookMoving(x, cl);
+    }
+
+    /** A legacy icon in the launcher's icon factory: its glyph, and whether the launcher asked an icon for one. */
+    private static final class Plated {
+        final Drawable glyph;
+        boolean asked;
+
+        Plated(Drawable glyph) {
+            this.glyph = glyph;
+        }
+    }
+
+    /**
+     * Hooks the icon factory's createBadgedIconBitmap ([badged]) with [make]. Around that, for the icons decorate gave a
+     * glyph or none: a legacy icon goes in as the launcher loaded it, so it is put on the launcher's plate at the
+     * launcher's size (Recents: on the task's colour; an archived app's fills the shape), and that plate answers with
+     * the glyph; an icon to stay the original one comes out without a themed one.
+     */
+    private static void hookFactory(XposedInterface x, Method badged, XposedInterface.Hooker make) {
+        x.hook(badged).intercept(chain -> {
+            Object d = chain.getArg(0);
+            Drawable glyph = d == null ? null : glyphs.get(d);
+            if (glyph == NO_GLYPH) return unthemed(make.intercept(chain));
+            if (glyph == null || d instanceof AdaptiveIconDrawable) return make.intercept(chain);
+            Plated p = new Plated(glyph);
+            Object info;
+            plated.set(p);
+            try {
+                info = make.intercept(chain);
+            } finally {
+                plated.remove();
+            }
+            // (Android 13 and 14 put a picture that has the icon shape's outline already on no plate, and ask none: the
+            // glyph of one on a plate, then.)
+            if (!p.asked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && Boolean.TRUE.equals(Ref.get(chain.getThisObject(), "mMonoIconEnabled"))) {
+                try {
+                    Object other = chain.proceed(new Object[]{onWhite((Drawable) d, glyph), chain.getArg(1)});
+                    for (String f : new String[]{"mMono", "mWhiteShadowLayer"}) Ref.set(info, f, Ref.get(other, f));
+                } catch (Throwable t) {
+                    ModuleMain.log("a legacy icon left without its Monet icon: " + t);
+                }
+            }
+            return info;
+        });
+        factoryHooked = true;
+    }
+
+    /**
+     * Icon entry [info] without a themed icon. Android 17 makes one of any icon that has no monochrome layer; earlier
+     * launchers make none then, and have no name for it.
+     */
+    private static Object unthemed(Object info) {
+        if (info == null || Ref.get(info, "themedBitmap") == null) return info;
+        try {
+            Class<?> themed = Ref.find("com.android.launcher3.icons.ThemedBitmap", info.getClass().getClassLoader());
+            java.lang.reflect.Field none = themed == null ? null : Ref.field(themed, "NOT_SUPPORTED");
+            if (none == null || !Ref.set(info, "themedBitmap", none.get(null))) ModuleMain.log("an original icon stays themed");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("an original icon stays themed: " + e);
+        }
+        return info;
     }
 
     /**
@@ -267,8 +358,16 @@ final class Launcher3Hooks {
                     || m.getReturnType() != AdaptiveIconDrawable.class) continue;
             x.hook(m).intercept(chain -> {
                 Object d = chain.getArg(0);
-                return d instanceof Drawable && !(d instanceof AdaptiveIconDrawable) && PackLayer.drawnAsIs((Drawable) d)
-                        ? new WholePicture((Drawable) d) : chain.proceed();
+                if (!(d instanceof Drawable) || d instanceof AdaptiveIconDrawable) return chain.proceed();
+                if (PackLayer.drawnAsIs((Drawable) d)) return new WholePicture((Drawable) d);
+                Object plate = chain.proceed();
+                // (A legacy icon that moves is themed by the glyph too. A plate used again forgets the one before.)
+                Drawable glyph = glyphs.get(d);
+                if (plate instanceof Drawable on) {
+                    if (glyph != null) glyphs.put(on, glyph);
+                    else glyphs.remove(on);
+                }
+                return plate;
             });
         }
     }
@@ -297,7 +396,7 @@ final class Launcher3Hooks {
      * (WholePicture), without the shadow of the icon shape behind it.
      */
     private static void hookWrapped(XposedInterface x, Class<?> factory, Method badged) {
-        x.hook(badged).intercept(chain -> {
+        hookFactory(x, badged, chain -> {
             Object options = chain.getArg(1);
             Object d = chain.getArg(0);
             if (!(d instanceof Drawable) || !PackLayer.drawnAsIs((Drawable) d)) return chain.proceed();
@@ -481,15 +580,31 @@ final class Launcher3Hooks {
         try {
             if (state instanceof String) {
                 watch();
-                return state + " " + STATE + LiveConfig.forPackage(pkg);
+                return state + " " + STATE + stamp(pkg);
             }
             Method add = Ref.method(state.getClass(), "withAdditionalValues", String[].class);
             if (add == null) return state;
             watch();
-            return add.invoke(state, (Object) new String[]{STATE + LiveConfig.forPackage(pkg)});
+            return add.invoke(state, (Object) new String[]{STATE + stamp(pkg)});
         } catch (Throwable t) {
             return state;
         }
+    }
+
+    /** What each app's state was last given, and the config and the day of the month that was with (newDay). */
+    private static final Map<String, String> stamps = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile IconStamps stampedWith;
+    private static volatile int stampedOn;
+
+    private static String stamp(String pkg) {
+        if (stampedWith == null) {
+            stampedOn = Resolver.day();
+            stampedWith = LiveConfig.stamps();
+        }
+        String s = LiveConfig.forPackage(pkg);
+        // (Past midnight Recents may ask before the home screen is told of the new day: newDay has to see yesterday's.)
+        if (pkg != null && (Resolver.day() == stampedOn || !stamps.containsKey(pkg))) stamps.put(pkg, s);
+        return s;
     }
 
     private static void watch() {
@@ -539,6 +654,19 @@ final class Launcher3Hooks {
         Context ctx = (Context) Ref.get(provider, "mContext");
         if (ctx != null && context == null) context = ctx.getApplicationContext();
         return ctx;
+    }
+
+    /**
+     * The activity whose icon app [app] shows where the launcher asks by its package alone: its first in the app list.
+     * Null when it has none, or no icon pack, icon or rule is set for it (asked first: a look is a call to the system,
+     * and the widget list asks for every app with widgets).
+     */
+    private static ActivityInfo launcherActivity(Context ctx, ApplicationInfo app) {
+        if (ctx == null || LiveConfig.stamps().appPart(app.packageName).isEmpty() && PackLayer.active(ctx) == null) return null;
+        LauncherApps apps = ctx.getSystemService(LauncherApps.class);
+        if (apps == null) return null;
+        List<LauncherActivityInfo> all = apps.getActivityList(app.packageName, UserHandle.getUserHandleForUid(app.uid));
+        return all.isEmpty() ? null : all.get(0).getActivityInfo();
     }
 
     /**
@@ -598,43 +726,49 @@ final class Launcher3Hooks {
                 android.content.res.Resources res = ctx.getResources();
                 return new AdaptiveIconDrawable(new BitmapDrawable(res, layers[1]), new BitmapDrawable(res, layers[0]), mono);
             }
-            // Fill setting: a picture on a plate of its own is placed as a cut one, its plate taking the launcher's shape;
-            // any other is scaled by its outline, its farthest point at 72 % of the shape's circle, on a white plate.
-            boolean plate = color.shaped || IconRender.isPlate(colorBitmap);
-            if (!plate) {
-                float far = IconRender.farRadius(colorBitmap);
-                if (far > 0) {
-                    // (In the 108 dp layer: the circle's radius is 36 dp, the picture's side W * 36 * 0.72 / far dp.)
-                    float side = colorBitmap.getWidth() * 36f * 0.72f / far;
-                    float fit = (108f - side) / 2f / 108f;
-                    BitmapDrawable whole = new BitmapDrawable(ctx.getResources(), colorBitmap);
-                    return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(whole, fit), mono);
-                }
-            }
-            Rect c = plate ? ColorLayer.contentOf(colorBitmap) : null;
-            Bitmap art = c == null ? colorBitmap : IconRender.whole(colorBitmap, c);
-            BitmapDrawable fg = new BitmapDrawable(ctx.getResources(), art);
-            // Cut to the shape: the painted part fills the 72 dp viewport, over the colours along its edge
-            // (IconRender.cutToShape). (Nothing painted: the picture in the circle the shapes share, on white.)
-            float inset = c != null ? BLEED : OUTSIDE + (1 - 2 * OUTSIDE) * (1 - 0.7071f) / 2;
-            int back = c != null ? IconRender.edgeColor(colorBitmap, c) : Color.WHITE;
-            return new AdaptiveIconDrawable(new ColorDrawable(back), new InsetDrawable(fg, inset), mono);
+            return FilledIcon.of(ctx, colorBitmap, color.shaped, mono);
         }
         // (A live clock hands out monochrome layers of its own: made again with this glyph, turning where it is its own.)
         Drawable clock = LibraryLive.withGlyph(d, ai.packageName, r.source == Resolver.Source.NATIVE, r.scale, mono);
         if (clock != null) return clock;
-        if (d instanceof AdaptiveIconDrawable) {
+        // (A legacy icon too: the launcher puts it on its plate itself and asks that for the glyph, hookFactory. Where it
+        // can't, it goes on one here; not an archived app's, a picture the launcher fills the shape with.)
+        if (d instanceof AdaptiveIconDrawable || factoryHooked || Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && ai.isArchived) {
             glyphs.put(d, mono);
             return d;
         }
-        // A legacy (non-adaptive) icon: on a white plate, as launchers wrap them, so it can carry the glyph.
-        return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), new InsetDrawable(d, OUTSIDE + 0.08f), mono);
+        return onWhite(d, mono);
+    }
+
+    /** Legacy icon [d] on a white plate as Launcher3 makes it, with [mono] as its monochrome layer. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static Drawable onWhite(Drawable d, Drawable mono) {
+        return new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), onPlate(d), mono);
+    }
+
+    /**
+     * Legacy icon [d] as the layer over a plate, at the size and in the middle as Launcher3 puts it
+     * (BaseIconFactory.wrapIntoSquareDrawable).
+     */
+    static Drawable onPlate(Drawable d) {
+        float[] free = plateInsets(d.getIntrinsicWidth(), d.getIntrinsicHeight());
+        return new InsetDrawable(d, free[0], free[1], free[0], free[1]);
+    }
+
+    /**
+     * The shares of the layer free on the left and right, and above and below, of a legacy icon [w] x [h] in size
+     * (unknown: 0 or less): its proportions stay.
+     */
+    static float[] plateInsets(int w, int h) {
+        float across = h > w && w > 0 ? LEGACY * w / h : LEGACY;
+        float down = w > h && h > 0 ? LEGACY * h / w : LEGACY;
+        return new float[]{(1 - across) / 2, (1 - down) / 2};
     }
 
     /**
      * After a config change: the icon cache forgets what it holds in memory (on its own thread) and the model reloads,
      * so every icon is looked up again: from the cache's database where its stored state still matches, rebuilt only
-     * for the apps whose state the change touched.
+     * for the apps whose state the change touched. Recents and the taskbar's running apps ask again too.
      */
     static void refresh() {
         try {
@@ -657,8 +791,14 @@ final class Launcher3Hooks {
             Object handler = Ref.get(cache, "workerHandler");
             if (handler == null) handler = Ref.get(cache, "mWorkerHandler");
             Handler worker = handler instanceof Handler ? (Handler) handler : null;
+            // (Android 17: what it tells itself of an app's new icon with, IconChangeTracker. The home screen's own: the
+            // launcher's preview and its taskbar before the first unlock have others.)
+            Object provider = Ref.get(cache, "iconProvider");
+            Object tracker = provider == null ? null : Ref.get(provider, "iconChangeTracker");
+            final Object changes = tracker == null ? null : Ref.get(tracker, "_changes");
             Runnable reload = () -> {
                 try {
+                    if (newDay(ctx, cl, changes)) return;
                     if (memory instanceof Map) ((Map<?, ?>) memory).clear();
                     Method force = Ref.method(m.getClass(), "forceReload", String.class);
                     if (force != null) force.invoke(m, "hometint");
@@ -669,26 +809,133 @@ final class Launcher3Hooks {
             };
             if (worker != null) worker.post(reload);
             else reload.run();
+            refreshRecents(ctx, cl);
         } catch (Throwable t) {
             ModuleMain.log("icon refresh failed, changes apply after the launcher restarts: " + t);
         }
     }
 
+    /**
+     * When only the day is another one since the icons were last looked up: the launcher is told of each app whose icon
+     * changes with it, as it tells itself of its own calendar's (Android 17), and everything else on the home screen
+     * stays: a folder open, an icon held. False when there is more to look up again, or the launcher can't be told
+     * ([changes]: its IconChangeTracker's stream, null before Android 17).
+     */
+    private static boolean newDay(Context ctx, ClassLoader cl, Object changes) {
+        IconStamps config = LiveConfig.stamps();
+        int day = Resolver.day();
+        boolean only = config == stampedWith && day != stampedOn;
+        List<String> apps = only ? outdated(stamps, LiveConfig::forPackage) : List.of();
+        stampedWith = config;
+        stampedOn = day;
+        if (!only || changes == null || stamps.isEmpty()) return false;
+        try {
+            Method tell = Ref.method(changes.getClass(), "dispatchValue", Object.class);
+            Class<?> cApp = Ref.find("com.android.launcher3.util.PackageUserKey", cl);
+            UserManager users = ctx.getSystemService(UserManager.class);
+            LauncherApps launcherApps = ctx.getSystemService(LauncherApps.class);
+            if (tell == null || cApp == null || users == null || launcherApps == null) return false;
+            java.lang.reflect.Constructor<?> app = cApp.getDeclaredConstructor(String.class, UserHandle.class);
+            app.setAccessible(true);
+            // (More than calendars: dark mode with an icon pack made for it, say. Quicker all at once.)
+            if (apps.size() > 16) return false;
+            List<UserHandle> profiles = users.getUserProfiles();
+            for (String pkg : apps) for (UserHandle user : profiles) {
+                // (Not of an app that isn't there, or not yet, as one still being restored: its icon would leave the home screen.)
+                if (!launcherApps.getActivityList(pkg, user).isEmpty()) tell.invoke(changes, app.newInstance(pkg, user));
+            }
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("a new day's icons: all are looked up again: " + e);
+            return false;
+        }
+    }
+
+    /**
+     * The apps with another state [now] than they were last given ([given]).
+     */
+    static List<String> outdated(Map<String, String> given, java.util.function.UnaryOperator<String> now) {
+        List<String> apps = new java.util.ArrayList<>();
+        for (Map.Entry<String, String> e : given.entrySet()) if (!now.apply(e.getKey()).equals(e.getValue())) apps.add(e.getKey());
+        return apps;
+    }
+
+    /**
+     * Recents keeps the icons over its cards in a cache of its own until each app is opened again, and the taskbar shows
+     * running apps from it: emptied, and whoever shows one of those apps told to ask again. Nothing on a launcher
+     * without Recents. (On the main thread, as the launcher does.)
+     */
+    private static void refreshRecents(Context ctx, ClassLoader cl) {
+        Class<?> cRecents = Ref.find("com.android.quickstep.RecentsModel", cl);
+        if (cRecents == null) return;
+        try {
+            Object recents = instance(cRecents, ctx);
+            Object icons = recents == null ? null : Ref.call(recents, "getIconCache");
+            if (icons == null) return;
+            Set<Pair<String, UserHandle>> apps = new java.util.LinkedHashSet<>();
+            Object cache = Ref.get(icons, "bitmapInfoCache");
+            Object tasks = cache == null ? null : Ref.get(cache, "mMap");
+            // (Its own methods lock it so.)
+            if (tasks instanceof Map<?, ?> byId) synchronized (cache) {
+                for (Object entry : byId.values()) {
+                    Object task = Ref.get(entry, "mKey");
+                    if (task != null && Ref.call(task, "getPackageName") instanceof String pkg)
+                        apps.add(new Pair<>(pkg, UserHandle.getUserHandleForUid(Ref.getInt(task, "userId", 0) * PER_USER)));
+                }
+            }
+            Ref.call(icons, "clearCache");
+            Method changed = Ref.method(cRecents, "onAppIconChanged", String.class, UserHandle.class);
+            if (changed != null) for (Pair<String, UserHandle> app : apps) changed.invoke(recents, app.first, app.second);
+        } catch (Throwable t) {
+            ModuleMain.log("Recents shows an app's new icon once it is opened again: " + t);
+        }
+    }
+
+    /** User ids of apps per user of the phone (UserHandle.PER_USER_RANGE). */
+    private static final int PER_USER = 100_000;
+
+    /**
+     * Android 17: the launcher's icon shape, its own setting, [size] pixels wide (as MonoLayer.plate is the system's);
+     * null when it has none or it can't be read.
+     */
+    static Bitmap shape(Context ctx, int size) {
+        Class<?> cTheme = Ref.find("com.android.launcher3.graphics.ThemeManager", classLoader);
+        if (cTheme == null) return null;
+        try {
+            Object theme = instance(cTheme, ctx);
+            Object state = theme == null ? null : Ref.get(theme, "iconState");
+            Object shape = state == null ? null : Ref.get(state, "iconShape");
+            if (shape == null) return null;
+            Path path = new Path();
+            float radius = size / 2f;
+            // (Pixel Launcher's build moved the path to the end.)
+            Method add = Ref.method(shape.getClass(), "addToPath", Path.class, float.class, float.class, float.class);
+            Method last = add != null ? null : Ref.method(shape.getClass(), "addToPath", float.class, float.class, float.class, Path.class);
+            if (add != null) add.invoke(shape, path, 0f, 0f, radius);
+            else if (last != null) last.invoke(shape, 0f, 0f, radius, path);
+            if (path.isEmpty()) return null;
+            Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
+            new android.graphics.Canvas(b).drawPath(path, new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG));
+            return b;
+        } catch (Throwable t) {
+            ModuleMain.log("the launcher's icon shape can't be read: " + t);
+            return null;
+        }
+    }
+
+    /** One of the launcher's single objects, [c]'s INSTANCE.get(context) (newer launchers); null when it has none. */
+    private static Object instance(Class<?> c, Context ctx) throws ReflectiveOperationException {
+        java.lang.reflect.Field f = Ref.field(c, "INSTANCE");
+        Object holder = f == null ? null : f.get(null);
+        Method get = holder == null ? null : Ref.method(holder.getClass(), "get", Context.class);
+        return get == null ? null : get.invoke(holder, ctx);
+    }
+
     /** The launcher's LauncherAppState: INSTANCE.get(context) (newer), or getInstance / getInstanceNoCreate. */
     private static Object appState(Class<?> cApp, Context ctx) throws ReflectiveOperationException {
         if (cApp == null) return null;
-        Object holder = null;
-        try {
-            java.lang.reflect.Field f = cApp.getDeclaredField("INSTANCE");
-            f.setAccessible(true);
-            holder = f.get(null);
-        } catch (NoSuchFieldException ignored) {
-            // older launchers
-        }
-        if (holder != null) {
-            Method get = Ref.method(holder.getClass(), "get", Context.class);
-            if (get != null) return get.invoke(holder, ctx);
-        }
+        Object app = instance(cApp, ctx);
+        if (app != null) return app;
         Method byContext = Ref.method(cApp, "getInstance", Context.class);
         if (byContext != null) return byContext.invoke(null, ctx);
         Method noCreate = Ref.method(cApp, "getInstanceNoCreate");

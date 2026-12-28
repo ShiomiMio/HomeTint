@@ -102,11 +102,11 @@ object ForeignThemes {
 
     /**
      * Icon names of One UI's icon packages and the apps each is for (One UI's own table, framework-res
-     * "theme_app_icons", read from the phone where it has one; this list elsewhere): a package draws only these.
+     * "theme_app_icons"): a package draws only these. A One UI phone's own table comes before it ([systemTable]).
      */
     private val ONE_UI_ICONS: Map<String, List<String>> = mapOf(
         "ic_phone" to listOf("com.samsung.android.dialer", "com.samsung.android.dialer/com.samsung.android.dialer.DialtactsActivity"),
-        "ic_contact" to listOf("com.samsung.android.app.contacts", "com.samsung.android.app.contacts/com.samsung.android.contacts.activities.PeopleActivity"),
+        "ic_contact" to listOf("com.samsung.android.app.contacts", "com.samsung.android.app.contacts/com.samsung.android.contacts.activities.PeopleActivity", "com.samsung.contacts"),
         "ic_message" to listOf("com.samsung.android.messaging", "com.android.mms"),
         "ic_email" to listOf("com.samsung.android.email.provider"),
         "ic_internet" to listOf("com.sec.android.app.sbrowser"),
@@ -125,13 +125,13 @@ object ForeignThemes {
         "ic_game_launcher" to listOf("com.samsung.android.game.gamehome"),
         "ic_shealth" to listOf("com.sec.android.app.shealth"),
         "ic_samsungpay" to listOf("com.samsung.android.spay"),
-        "ic_smartmanager" to listOf("com.samsung.android.lool", "com.samsung.android.sm_cn"),
+        "ic_smartmanager" to listOf("com.samsung.android.lool", "com.samsung.android.sm_cn", "com.samsung.android.sm"),
         "ic_secure_folder" to listOf("com.samsung.knox.securefolder"),
         "ic_bixby" to listOf("com.samsung.android.bixby.agent"),
         "ic_tips" to listOf("com.samsung.android.app.tips"),
         "ic_find" to listOf("com.samsung.android.app.find"),
         "ic_smart_switch" to listOf("com.sec.android.easyMover"),
-        "ic_galaxycare" to listOf("com.samsung.android.voc"),
+        "ic_galaxycare" to listOf("com.samsung.android.voc", "com.samsung.oh"),
         "ic_galaxy_shop" to listOf("com.samsung.android.galaxy"),
         "ic_samsung_connect" to listOf("com.samsung.android.oneconnect"),
         "ic_tvplus" to listOf("com.samsung.android.tvplus"),
@@ -147,6 +147,20 @@ object ForeignThemes {
         "ic_chrome" to listOf("com.android.chrome"),
         "ic_gmail" to listOf("com.google.android.gm"),
         "ic_maps" to listOf("com.google.android.apps.maps"),
+        "ic_s_finder" to listOf("com.samsung.android.app.galaxyfinder"),
+        "ic_samsung_free" to listOf("com.samsung.android.app.spage"),
+        "ic_sassistant" to listOf("com.samsung.android.app.sreminder"),
+        "ic_s_roaming" to listOf("com.samsung.android.globalroaming"),
+        "ic_memo" to listOf("com.samsung.android.app.memo"),
+        "ic_snote" to listOf("com.samsung.android.snote"),
+        "ic_scrapbook" to listOf("com.samsung.android.app.pinboard"),
+        "ic_svoice" to listOf("com.samsung.voiceserviceplatform", "com.vlingo.midas", "com.samsung.android.voicewakeup"),
+        "ic_side_sync" to listOf("com.sec.android.sidesync30", "com.sec.android.sidesync.source"),
+        "ic_dmb" to listOf("com.sec.android.app.dmb", "com.samsung.android.app.dtv.dmb"),
+        "ic_galaxy_essentials" to listOf("com.sec.android.app.moreservices"),
+        "ic_backup_restore" to listOf("com.bst.sync"),
+        "ic_milk_music" to listOf("com.sec.android.app.soundalive"),
+        "ic_my_knox" to listOf("com.sec.enterprise.knox.express", "com.sec.enterprise.knox.cloudmdm.smdms.agent.myknox", "com.sec.knox.switcher"),
     )
 
     /** One UI's own table on this phone (framework-res xml "theme_app_icons": ThemeApp className → iconId), if it has one. */
@@ -198,7 +212,9 @@ object ForeignThemes {
                     }
             }
             val (res, pkg) = resources(ctx, iconApk) ?: throw Convert.UnknownException()
-            val table = systemTable().ifEmpty { ONE_UI_ICONS }
+            // (Both tables: the system's gives some apps by a class that is no entry point, SmartThings' for one.)
+            val table = LinkedHashMap<String, LinkedHashSet<String>>()
+            for (t in listOf(systemTable(), ONE_UI_ICONS)) for ((icon, targets) in t) table.getOrPut(icon) { LinkedHashSet() } += targets
             val files = ArrayList<Pair<String, ByteArray>>()
             fun picture(name: String): ByteArray? = runCatching {
                 @android.annotation.SuppressLint("DiscouragedApi") // (The package's resources are only known by name.)

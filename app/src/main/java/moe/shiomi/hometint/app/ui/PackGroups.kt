@@ -78,13 +78,14 @@ import moe.shiomi.hometint.app.data.PendingKeyExport
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.said
+import moe.shiomi.hometint.format.bestEffort
 
 /**
- * One row: a pack this phone made (with its record), or one installed without a record here. [libraryGone]: a pack of
- * one library that was removed since (it can't be made again).
+ * One row: a pack this phone made (with its record), or one installed without a record here. [changed], [missing]: see
+ * IconPackExport.Match. [libraryGone]: a pack of one library that was removed since (it can't be made again).
  */
-private class PackRow(val pkg: String, val record: Record?, val installed: IconPackExport.Installed?, val changed: Boolean,
-                      val libraryGone: Boolean = false)
+private class PackRow(val pkg: String, val record: Record?, val installed: IconPackExport.Installed?, val changed: Boolean = false,
+                      val missing: Int = record?.missing ?: 0, val libraryGone: Boolean = false)
 
 /** How a pack leaves this phone: its APK shared or saved, or its Android project. */
 private enum class PassOn { SHARE, SAVE, PROJECT }
@@ -111,19 +112,19 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
     val rows by produceState<List<PackRow>?>(null, tick, resumed, running, reload, recordsTick, keyTick, states.values.toList(), drafts) {
         value = withContext(Dispatchers.IO) {
             val records = IconPackExport.records(ctx)
-            val stamps = HashMap<Triple<Style, String?, moe.shiomi.hometint.app.data.PackShape>, String>()
             records.map { r ->
-                PackRow(r.pkg, r, IconPackExport.installed(ctx, r.pkg),
-                    stamps.getOrPut(Triple(r.style, r.library, r.shape)) { IconPackExport.stamp(ctx, r.style, r.library, r.shape) } != r.stamp,
-                    r.library != null && Store.config.libraries.none { it.id == r.library })
+                val inst = IconPackExport.installed(ctx, r.pkg)
+                // (One that isn't installed is made again before it is: nothing to compare.)
+                val m = if (inst == null) null else IconPackExport.match(ctx, r)
+                PackRow(r.pkg, r, inst, m?.changed ?: false, m?.missing ?: r.missing, r.library != null && Store.config.libraries.none { it.id == r.library })
             } +
                 // A new pack still being installed (or installed, its record not there yet).
                 IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }
-                    .map { PackRow(it.pkg, it, IconPackExport.installed(ctx, it.pkg), false) }.let { pending ->
+                    .map { PackRow(it.pkg, it, IconPackExport.installed(ctx, it.pkg)) }.let { pending ->
                     // (And one still being made, before it is pending.)
-                    pending + drafts.filter { d -> records.none { it.pkg == d.pkg } && pending.none { it.pkg == d.pkg } }.map { PackRow(it.pkg, it, null, false) }
+                    pending + drafts.filter { d -> records.none { it.pkg == d.pkg } && pending.none { it.pkg == d.pkg } }.map { PackRow(it.pkg, it, null) }
                 } +
-                IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it), false) }
+                IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it)) }
         }.distinctBy { it.pkg }
     }
     val packsHeader = stringResource(R.string.icon_packs)
@@ -415,7 +416,8 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
             val inst = row.installed
             var menu by remember { mutableStateOf(false) }
             // (A failure from before no longer counts once that version is installed, by HomeTint or otherwise.)
-            val state = states[row.pkg]?.takeUnless { it is State.Failed && inst != null && inst.versionCode >= it.version }
+            val state = states[row.pkg]?.takeUnless { it is State.Failed && inst != null &&
+                (inst.versionCode >= it.version || r != null && (inst.versionCode > r.versionCode || r.neverInstalled)) }
             Box {
                 SegmentedListItem(
                     onClick = { menu = true },
@@ -450,8 +452,8 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                                 else -> {
                                     if (r != null) add(stringResource(R.string.value_detail, stringResource(R.string.pack_version, r.versionCode.toInt()),
                                         pluralStringResource(R.plurals.icon_count, r.icons, r.icons)))
-                                    // (Apps here it had no icon for when it was made: theirs are still to find or make.)
-                                    if (r != null && r.missing > 0) add(pluralStringResource(R.plurals.pack_missing_apps, r.missing, r.missing))
+                                    // (Apps here it has no icon for: theirs are still to find or make.)
+                                    if (r != null && row.missing > 0) add(pluralStringResource(R.plurals.pack_missing_apps, row.missing, row.missing))
                                     when {
                                         inst == null -> add(stringResource(R.string.pack_not_installed))
                                         // (Made by the other edition of HomeTint on this phone, which updates it.)
@@ -680,7 +682,8 @@ internal fun MakingProgress(done: Int, total: Int, text: String?) {
 
 /**
  * What the installs of packs need from the page in front, whichever shows (the start page, the Make page): the system's
- * confirmations started, installs left unfinished taken up again, and what became of a pack without a row said on [page].
+ * confirmations (and its own screens about a refusal) started, installs left unfinished taken up again, and what went
+ * wrong with a pack said on [page].
  */
 @Composable
 internal fun PackInstalls(page: String) {
@@ -697,6 +700,11 @@ internal fun PackInstalls(page: String) {
             runCatching { ctx.startActivity(s.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 .onFailure { states[pkg] = State.Failed(it.message ?: it.toString(), false) }
         }
+        states.entries.map { it.key to it.value }.forEach { (pkg, s) ->
+            val explain = (s as? State.Failed)?.explain ?: return@forEach
+            states[pkg] = s.copy(explain = null)
+            bestEffort { ctx.startActivity(explain.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
     }
     // A new pack whose install an earlier run of HomeTint left unfinished (killed in the background before the system's
     // confirmation was shown): made and installed again, now that the page is in front.
@@ -706,11 +714,12 @@ internal fun PackInstalls(page: String) {
         orphans.filter { states[it.pkg] == null && it.pkg !in IconPackExport.Task.drafts && IconPackExport.Task.running != it.pkg }
             .forEach { IconPackExport.Task.export(ctx, it) }
     }
-    // A new pack that couldn't be made or installed: it has no row to say so, so the page says it.
+    // A pack that couldn't be made or installed: the page says it, unless a row on it does.
     val failed = IconPackExport.Task.failed
     LaunchedEffect(failed) {
         val f = failed ?: return@LaunchedEffect
         IconPackExport.Task.failed = null
+        if (f.row && page != Failures.START) return@LaunchedEffect
         // (Samsung's Auto Blocker: the page says where to turn it off.)
         Failures.show(Failures.Failure(page, "pack", {
             if (f.autoBlocker) it.getString(R.string.pack_auto_blocker) else it.getString(R.string.pack_failed, f.why.lineSequence().first())
@@ -719,7 +728,9 @@ internal fun PackInstalls(page: String) {
 }
 
 /** The icon pack the home screen's icons are in (the no-root edition): the newest one made here that is installed. */
-internal class CurrentPack(val record: Record, val icon: Long, val changed: Boolean, val inUse: Boolean, val launcher: Launchers.PackLauncher?)
+internal class CurrentPack(
+    val record: Record, val icon: Long, val changed: Boolean, val missing: Int, val inUse: Boolean, val launcher: Launchers.PackLauncher?,
+)
 
 /** See [CurrentPack]; read again when a pack or the icons change, and on each return ([resumed]). */
 @Composable
@@ -734,7 +745,8 @@ internal fun rememberCurrentPack(resumed: Int): CurrentPack? {
                 val (r, inst) = IconPackExport.records(ctx).sortedByDescending { it.at }
                     .firstNotNullOfOrNull { r -> IconPackExport.installed(ctx, r.pkg)?.let { r to it } } ?: return@runCatching null
                 val gone = r.library != null && Store.config.libraries.none { it.id == r.library }
-                CurrentPack(r, inst.versionCode, inst.ours && !gone && IconPackExport.stamp(ctx, r.style, r.library, r.shape) != r.stamp,
+                val m = IconPackExport.match(ctx, r)
+                CurrentPack(r, inst.versionCode, inst.ours && !gone && m.changed, m.missing,
                     Launchers.chosenOnColorOs(ctx, r.pkg), Launchers.forPacks(ctx).firstOrNull())
             }.getOrNull()
         }
@@ -797,8 +809,8 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
                     if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open(r.pkg)) }) {
                         Text(stringResource(R.string.guide_apply, launcher.appLabel))
                     }
-                    if (r.missing > 0 && r.style == Style.MONET && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
-                        Text(pluralStringResource(R.plurals.pack_missing_apps, r.missing, r.missing))
+                    if (p.missing > 0 && r.style == Style.MONET && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
+                        Text(pluralStringResource(R.plurals.pack_missing_apps, p.missing, p.missing))
                     }
                 }
             }

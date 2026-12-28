@@ -5,7 +5,10 @@ package moe.shiomi.hometint.app
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.annotation.WorkerThread
+import io.github.libxposed.service.HookedTarget
 import moe.shiomi.hometint.app.data.HyperOsIcons
+import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Keys
 
 /**
@@ -54,7 +57,7 @@ object Launchers {
      */
     internal fun hooksHome(home: String?): Boolean = home == null || home in Keys.LAUNCHERS || home in Keys.PACK_LAUNCHERS
 
-    private fun installed(ctx: Context, pkg: String): Boolean = try {
+    internal fun installed(ctx: Context, pkg: String): Boolean = try {
         ctx.packageManager.getApplicationInfo(pkg, 0)
         true
     } catch (_: Exception) {
@@ -180,6 +183,21 @@ object Launchers {
     }
 
     /**
+     * Whether the module in home app [home] draws an updated pack's icons again by itself, which the home app alone
+     * wouldn't ([keepsOldPack]).
+     */
+    @WorkerThread
+    fun redrawsPacks(ctx: Context, home: String): Boolean {
+        if (!Edition.MODULE || current(ctx) != home) return false
+        // (Loaded, this version of it, and not paused.)
+        val loaded = Xposed.status()?.target?.state == HookedTarget.State.UP_TO_DATE && LauncherBridge.query(ctx)?.installed != false
+        return redrawsPacks(home, loaded, Store.config.launcherPack.isNotEmpty())
+    }
+
+    /** ([loaded]: the module works there.) One UI: only the pack chosen in HomeTint ([chosen]), not a Theme Park theme made of one. */
+    internal fun redrawsPacks(home: String, loaded: Boolean, chosen: Boolean): Boolean = loaded && (home != SAMSUNG || chosen)
+
+    /**
      * Whether One UI's icons are in a theme made in Theme Park (package com.samsung.android.themedesigner_<time>); one
      * from the store or the stock icons (no theme) hold nothing of a pack. True when the setting can't be read.
      */
@@ -211,6 +229,9 @@ object Launchers {
      * PackageInstallerSession). Its setting, rampart_blocked_unknown_apps, can't be read by apps.
      */
     fun autoBlocked(message: String): Boolean = message.contains("unknown source package")
+
+    /** Whether the module draws colour icons on the launcher here as Config.fillShape says. (Not on HyperOS' own: they go into its theme.) */
+    fun fillsShape(): Boolean = current() in Keys.NO_ICON_PACKS + Keys.PACK_LAUNCHERS || isOplus()
 
     /** Whether home app [pkg] can show an icon pack (see packScreen). */
     fun readsPacks(ctx: Context, pkg: String): Boolean = packScreen(ctx, pkg) != null

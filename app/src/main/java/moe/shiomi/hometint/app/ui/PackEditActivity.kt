@@ -192,7 +192,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     }
     val uiLocale = LocalConfiguration.current.locales[0]
     fun languageName(tag: String) = Locale.forLanguageTag(tag).getDisplayName(uiLocale)
-    val nameText = name.text.toString().trim()
+    // (As it is kept: without invisible characters, never cut within one.)
+    val nameText = Safe.text(name.text.toString(), LibraryRef.NAME_MAX)
     val homepageText = homepage.text.toString().trim()
     val homepageOk = homepageText.isEmpty() || Safe.https(homepageText) != null
     val requestText = request.text.toString().trim()
@@ -271,7 +272,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                         val a = Safe.text(author.text.toString(), LibraryRef.AUTHOR_MAX)
                         authorPrefs(ctx).edit { putString("author", a) }
                         val made = (r ?: Record(pkgText, nameText, 0, style, hidden, 0, "", 0)).copy(
-                            name = nameText.take(LibraryRef.NAME_MAX),
+                            name = nameText,
                             versionCode = (r?.versionCode ?: 0) + 1,
                             style = style,
                             hidden = if (r == null) hidden else r.hidden,

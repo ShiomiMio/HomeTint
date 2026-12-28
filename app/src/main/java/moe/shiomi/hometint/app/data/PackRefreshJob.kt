@@ -10,18 +10,26 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import java.util.concurrent.TimeUnit
+import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.app.Xposed
 
 /**
- * Keeps packs that update by themselves in step with the apps on the phone while HomeTint isn't open: an app installed
- * since gets its icon in them without opening HomeTint (the launcher only sees icon packs, so without this a new app
- * would wait for the next visit). A periodic job; it first asks the system cheaply whether any app was installed,
- * updated or removed since its last run, and only then compares the packs; a pack is made again (and checked by
- * PackGuard) only when its icons changed, and updates without asking as when HomeTint is open.
+ * Keeps HomeTint's icons in step with the apps on the phone while it isn't open: an app installed since gets its icon
+ * without opening HomeTint, from the module (the launcher is only given the icons of installed apps) and in the packs
+ * that update by themselves. A periodic job; for the packs it first asks the system cheaply whether any app was
+ * installed, updated or removed since its last run, and only then compares them; a pack is made again (and checked by
+ * PackGuard) only when its icons changed, and updates without asking as when HomeTint is open. It ends itself once
+ * there is nothing for it to do ([needed]).
  */
 class PackRefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread({
             try {
+                if (Edition.MODULE) {
+                    // (The job may have started the process: LSPosed's service binds within its first seconds.)
+                    while (Xposed.waiting()) Thread.sleep(100)
+                    Store.publish(force = false)
+                }
                 IconPackExport.refreshInBackground(applicationContext)
                 // (HyperOS: the theme's icons, for apps installed since and the day's calendar icons.)
                 HyperOsIcons.syncNow(applicationContext)
@@ -32,6 +40,12 @@ class PackRefreshJob : JobService() {
                 Log.w("HomeTint", "icon pack refresh failed", t)
                 Failures.background(applicationContext, Failures.Job.PACKS, "", "", t.said())
             } finally {
+                val packs = IconPackExport.records(applicationContext) + IconPackExport.pending(applicationContext)
+                // (HyperOS: the theme's icons may still have to be put back after the switch went off.)
+                val left = Edition.MODULE && (HyperOsIcons.problem != null || HyperOsIcons.leftOver)
+                if (!left && !needed(Store.config, packs.any { it.auto })) {
+                    getSystemService(JobScheduler::class.java)?.cancel(ID)
+                }
                 jobFinished(params, false)
             }
         }, "HomeTintPackJob").start()
@@ -44,13 +58,25 @@ class PackRefreshJob : JobService() {
     companion object {
         const val ID = 4201
 
-        /** Once, on every start of HomeTint: kept by the system across restarts (the period stays where it was). */
+        /**
+         * Whether anything here follows the apps on the phone: a pack that updates by itself ([autoPack]) or, with the
+         * [module], icons for apps that may come (an applied library's, an app's own) or the system's icon files.
+         */
+        internal fun needed(c: Config, autoPack: Boolean, module: Boolean = Edition.MODULE): Boolean =
+            autoPack || module && (c.systemIcons || c.libraries.any { it.enabled } || c.rules.isNotEmpty() || c.colorRules.isNotEmpty())
+
+        /**
+         * On every start of HomeTint, and after changes of the settings as the job may have ended itself: kept by the
+         * system across restarts (the period stays where it was).
+         */
         fun schedule(ctx: Context) {
             val js = ctx.getSystemService(JobScheduler::class.java) ?: return
-            if (js.getPendingJob(ID) != null) return
+            // (HyperOS: fewer, or they leave none for the jobs that follow dark mode.)
+            val period = HyperOsIconsJob.refreshPeriod(ctx)
+            if (js.getPendingJob(ID)?.intervalMillis == period) return
             js.schedule(
                 JobInfo.Builder(ID, ComponentName(ctx, PackRefreshJob::class.java))
-                    .setPeriodic(TimeUnit.HOURS.toMillis(1), TimeUnit.MINUTES.toMillis(30))
+                    .setPeriodic(period, TimeUnit.MINUTES.toMillis(30))
                     .setRequiresBatteryNotLow(true)
                     .setPersisted(true)
                     .build(),

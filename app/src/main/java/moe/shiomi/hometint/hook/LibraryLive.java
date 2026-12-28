@@ -379,7 +379,7 @@ final class LibraryLive {
         Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
         if (face == null) return null;
         faceToBack(face);
-        boolean whole = keptAsMade(pkg, lai.getComponentName().getClassName());
+        boolean whole = keptAsMade(pkg, lai.getComponentName().getClassName()) && !LiveConfig.fillShape();
         Drawable live = make(pkg, face, null, !whole);
         if (live != null && whole) PackLayer.keepOutline(live);
         Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
@@ -458,14 +458,48 @@ final class LibraryLive {
         return find(colorClocks, cn.getPackageName(), cn.getClassName()) != null;
     }
 
+    static boolean hasMonetClock(ComponentName cn) {
+        return find(monoClocks, cn.getPackageName(), cn.getClassName()) != null;
+    }
+
+    /**
+     * One UI Home, vivo's launcher: the library's Monet clock for [cn] at the time, its glyph at size [scale] in [fg] on
+     * [bg]; null when it gives none.
+     */
+    static Drawable monetClock(Context ctx, ComponentName cn, int bg, int fg, float scale) {
+        String pkg = cn.getPackageName();
+        Clock mono = find(monoClocks, pkg, cn.getClassName());
+        if (mono == null) return null;
+        try {
+            String key = "monet:" + String.join(";", mono.files) + "|" + String.join(";", mono.roles) + "|" + mono.hour + ":" + mono.minute
+                    + "|" + bg + "," + fg + "," + scale;
+            return PackLayer.pictureClock(key, () -> {
+                Face f = blank(mono);
+                Drawable glyph = monoLayers(ctx, mono, f, scale);
+                if (glyph == null) return null;
+                glyph.setTint(fg);
+                return new PackLayer.Ready(new AdaptiveIconDrawable(new ColorDrawable(bg), glyph), hands(f), false);
+            });
+        } catch (Throwable t) {
+            ModuleMain.log("library clock for " + pkg + " left out: " + t);
+            return null;
+        }
+    }
+
     /** One UI Home, vivo's launcher: the library's colour clock for [cn] (PackLayer.liveClock); null when it gives none. */
     static Drawable colorClock(Context ctx, ComponentName cn) {
         String pkg = cn.getPackageName();
         Clock color = find(colorClocks, pkg, cn.getClassName());
         if (color == null) return null;
         try {
-            Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
-            return face == null ? null : make(pkg, face, null, !keptAsMade(pkg, cn.getClassName()));
+            // (As its other icons there: whole where kept as made, else cut to the shape.)
+            boolean whole = keptAsMade(pkg, cn.getClassName()) && !LiveConfig.fillShape();
+            int px = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
+            String key = String.join(";", color.files) + "|" + String.join(";", color.roles) + "|" + color.hour + ":" + color.minute + "|" + px + whole;
+            return PackLayer.pictureClock(key, () -> {
+                Face face = colorFace(ctx, color, px);
+                return face == null ? null : new PackLayer.Ready(layers(face, null, !whole), hands(face), whole);
+            });
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);
             return null;
@@ -474,14 +508,22 @@ final class LibraryLive {
 
     /** Launcher3's live clock of [face] with [glyph] as its monochrome layer ([fill]: the face drawn to fill the icon). */
     static Drawable make(String pkg, Face face, Drawable glyph, boolean fill) {
+        AdaptiveIconDrawable clock = layers(face, glyph, fill);
+        // (Any id: the drawable comes from here.)
+        return PackLayer.liveClock("library clock for " + pkg, 1, id -> clock, hands(face));
+    }
+
+    private static PackSource.Clock hands(Face face) {
+        return new PackSource.Clock(face.hour, face.minute, face.second, face.defaultHour, face.defaultMinute, face.defaultSecond);
+    }
+
+    /** [face] with [glyph] as its monochrome layer, as an adaptive icon ([fill]: the face drawn to fill it). */
+    private static AdaptiveIconDrawable layers(Face face, Drawable glyph, boolean fill) {
         LayerDrawable fg = PackLayer.stacked(face.layers.toArray(new Drawable[0]));
         Drawable back = face.back != null ? face.back : new ColorDrawable(0);
         AdaptiveIconDrawable base = glyph != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ? new AdaptiveIconDrawable(back, fg, glyph) : new AdaptiveIconDrawable(back, fg);
-        PackSource.Clock k = new PackSource.Clock(face.hour, face.minute, face.second, face.defaultHour, face.defaultMinute, face.defaultSecond);
-        AdaptiveIconDrawable clock = fill ? PackLayer.filled(base, k) : base;
-        // (Any id: the drawable comes from here.)
-        return PackLayer.liveClock("library clock for " + pkg, 1, id -> clock, k);
+        return fill ? PackLayer.filled(base, hands(face)) : base;
     }
 
     /**
@@ -537,7 +579,7 @@ final class LibraryLive {
             } else {
                 // (A legacy icon on a white plate, as launchers wrap them.)
                 f.back = new ColorDrawable(Color.WHITE);
-                f.layers.add(new InsetDrawable(shown, OUTSIDE + 0.08f));
+                f.layers.add(Launcher3Hooks.onPlate(shown));
             }
         }
         // Room for the Monet clock's hands where the face has none of that kind.

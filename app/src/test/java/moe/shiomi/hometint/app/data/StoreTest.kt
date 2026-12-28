@@ -189,6 +189,26 @@ class StoreTest {
     }
 
     @Test
+    fun onlyWhatTheLauncherHasntGotIsSent() {
+        val values = mapOf<String, Any>("rules" to "a", "library" to "b", "scale" to 1f, "debug" to false, "rebuild" to 0L)
+        assertEquals(values, Store.unsent(values, emptyMap<String, Any>()))
+        assertEquals(emptyMap<String, Any>(), Store.unsent(values, values + ("stamp" to 5L)))
+        assertEquals(mapOf<String, Any>("scale" to 1f), Store.unsent(values, values + ("scale" to 0.9f)))
+    }
+
+    @Test
+    fun filesCutShortAreSentAgain() {
+        val asked = ArrayList<String>()
+        val sent = Store.toSend(setOf("new", "cut", "short", "whole"), remote = setOf("cut", "short", "whole", "other"), cut = setOf("cut", "other")) {
+            asked += it
+            it != "short"
+        }
+        assertEquals(setOf("new", "cut", "short"), sent)
+        // (Opening a file that isn't there would make it: only files there are looked at.)
+        assertEquals(listOf("short", "whole"), asked)
+    }
+
+    @Test
     fun cleanUpTakesOnlyOldFilesNothingNeeds() {
         val kept = "i" + "1".repeat(40)
         Store.replaceAll(Config(rules = linkedMapOf("com.a" to AppRule(Rules.Kind.FILE, arg = kept))))

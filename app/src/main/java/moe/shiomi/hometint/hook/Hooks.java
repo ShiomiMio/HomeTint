@@ -2,8 +2,12 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.hook;
 
+import android.content.ComponentName;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
+import android.content.pm.PackageInfo;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Picture;
@@ -27,7 +31,8 @@ import moe.shiomi.hometint.core.IconRender;
  * <ul>
  *   <li>Every app icon the launcher caches gets a monochrome layer (rule, then the configured stage order).</li>
  *   <li>The launcher's own themed drawable is used only for icons on the home screen, in desktop folders and in
- *       the dock; the app drawer, search, recents and everything else keep the ART+ icon.</li>
+ *       the dock; the app drawer, search, recents and everything else keep the ART+ icon, or a library's colour icon
+ *       (ColorLayer, RecentsIcons).</li>
  * </ul>
  * Targets are resolved by name and signature with fallbacks for older and newer OplusLauncher versions.
  */
@@ -189,7 +194,7 @@ final class Hooks {
             if (clockIcon != null && clockIcon.isInstance(d) && Ref.get(((Drawable) d).getConstantState(), "mBitmap") instanceof Bitmap now) {
                 Ref.set(d, "mBitmap", now);
             }
-            return d;
+            return InstallProgress.still(d);
         };
         plan.add(newIcon, themedOrNot);
         Class<?> cClockInfo = Ref.find("com.android.launcher3.icons.ClockDrawableWrapper$ClockBitmapInfo", cl);
@@ -211,6 +216,15 @@ final class Hooks {
         }, "ClockBitmapInfo.clone");
 
         plan.add(contentValues, Hooks::guardCacheWrite);
+        // (Launchers that keep a second picture of each icon, for dark mode.)
+        if (Ref.field(cCache, "mIsDarkIconActive") != null) {
+            optional(plan, Ref.declared(cCache, "addIconToDB", ContentValues.class, ComponentName.class, PackageInfo.class,
+                    long.class, long.class), chain -> {
+                dropOtherMode(chain.getThisObject(), (ContentValues) chain.getArg(0), (ComponentName) chain.getArg(1),
+                        (Long) chain.getArg(3));
+                return chain.proceed();
+            }, "BaseIconCache.addIconToDB");
+        }
         // HomeTint's config in the state the icon cache stores with each icon, which the launcher compares per package
         // (IconCache.getIconSystemState(pkg) = IconProvider.getSystemStateForPackage(mSystemState, pkg)): the global
         // part in the cache's system state, each app's own lines added per package (IconStamps). After a change only
@@ -231,6 +245,8 @@ final class Hooks {
                 Ref.set(self, "mSystemState", s + STATE_TAG + (perApp ? LiveConfig.stamps().global
                         : BuildConfig.VERSION_CODE + "-" + LiveConfig.rules().stamp));
             }
+            // (LiveConfig calls it after each change, the launcher itself when it loads its icons.)
+            RecentsIcons.changed(self);
             return r;
         }, "BaseIconCache.updateSystemState");
         // The getter entries are compared with, per package: the whole state when the system state couldn't carry the
@@ -306,8 +322,14 @@ final class Hooks {
         cWorkspaceItem = Ref.find("com.android.launcher3.model.data.WorkspaceItemInfo", cl);
         Method preview = Ref.declared(cPreview, "getNewIconInner", cWorkspaceItem, int.class);
         if (preview == null) preview = Ref.declared(cPreview, "getNewIcon", cWorkspaceItem, int.class);
-        optional(plan, preview, contextHook(chain -> containerIsHome(Ref.get(chain.getThisObject(), "mIcon"))),
-                "PreviewItemManager.getNewIcon");
+        XposedInterface.Hooker folderPreview = contextHook(chain -> containerIsHome(Ref.get(chain.getThisObject(), "mIcon")));
+        optional(plan, preview, folderPreview, "PreviewItemManager.getNewIcon");
+        // A folder in the dock on a taskbar that stays makes its preview icons itself.
+        Class<?> cTaskbarPreview = Ref.find("com.android.launcher3.folder.taskbar.TaskBarPreviewItemManager", cl);
+        if (cTaskbarPreview != null) {
+            optional(plan, Ref.declared(cTaskbarPreview, "getNewIcon", cWorkspaceItem, int.class), folderPreview,
+                    "TaskBarPreviewItemManager.getNewIcon");
+        }
 
         // Folder contents are inflated and filled before they are added to the folder, so the view has no Folder
         // ancestor yet; the FolderPagedView knows its folder.
@@ -325,6 +347,18 @@ final class Hooks {
             }
             return state;
         }, "newConstantState");
+        // It draws with the filters of its own two paints: a colour filter set on it (pressing the icon darkens it, an app
+        // held back while the phone is hot turns grey) didn't show.
+        optional(plan, Ref.declared(themed, "updateFilter"), chain -> {
+            Object r = chain.proceed();
+            ThemedComposite.applyFilter((Drawable) chain.getThisObject());
+            return r;
+        }, "themed updateFilter");
+
+        InstallProgress.install(plan, cl, themed, clockIcon, cItem, cWorkspaceItem, preview);
+        RecentsIcons.install(plan, cProvider);
+        AppListIcons.install(plan, cl);
+        LargerIcons.install(plan, cl);
 
         // ColorOS' own live calendar and clock ("fancy" icons, drawn over the cached one): left out for an app whose
         // calendar or clock the icon pack in use has, or that a library gives a colour icon, calendar or clock, so that
@@ -375,7 +409,7 @@ final class Hooks {
      * Whether an icon pack or a library draws package [pkg]'s icon in place of the launcher's own live calendar or clock.
      * (Not where the system's own icon was picked for it: that one is the live one.)
      */
-    private static boolean ownsLiveIcon(String pkg) {
+    static boolean ownsLiveIcon(String pkg) {
         return LiveConfig.anyColorPicture(pkg)
                 || !LiveConfig.systemIconSet(pkg) && (PackLayer.ownsLiveIcon(pkg) || LibraryLive.ownsLiveIcon(pkg));
     }
@@ -384,7 +418,7 @@ final class Hooks {
      * Whether app item [item] has a Monet icon for the home screen: [info], its icon, has a Monet layer. (The app list's
      * items have a class of their own.)
      */
-    private static boolean monetItem(Object item, Object info) {
+    static boolean monetItem(Object item, Object info) {
         if (LiveConfig.followSystem() || cWorkspaceItem == null || !cWorkspaceItem.isInstance(item)) return false;
         // (The second: a clock whose Monet layers turn, PackLayer.theme.)
         return Ref.get(info, "mMono") instanceof Bitmap || Ref.get(info, "themeData") != null;
@@ -399,8 +433,8 @@ final class Hooks {
                 || container == CONTAINER_HOTSEAT_PREDICTION;
     }
 
-    /** Whether [item] isn't enlarged: the launcher draws larger icons itself, in colours. */
-    private static boolean usualSize(Object item) {
+    /** Whether [item] isn't enlarged: the launcher makes larger icons itself, in colours (LargerIcons). */
+    static boolean usualSize(Object item) {
         return Ref.getInt(item, "spanX", 1) <= 1 && Ref.getInt(item, "spanY", 1) <= 1;
     }
 
@@ -431,7 +465,7 @@ final class Hooks {
         return Ref.get(item, "mFancyMorphIconCache") instanceof java.util.Map<?, ?> m ? m : java.util.Map.of();
     }
 
-    private static boolean hasLiveIcon(Object item) {
+    static boolean hasLiveIcon(Object item) {
         return !liveIcons(item).isEmpty();
     }
 
@@ -478,7 +512,7 @@ final class Hooks {
         return target;
     }
 
-    private static boolean optional(Plan plan, Method m, XposedInterface.Hooker h, String what) {
+    static boolean optional(Plan plan, Method m, XposedInterface.Hooker h, String what) {
         if (plan.add(m, h, what)) return true;
         ModuleMain.log("skip hook " + what + ": not in this launcher version");
         return false;
@@ -523,6 +557,38 @@ final class Hooks {
         return values;
     }
 
+    /**
+     * ColorOS keeps an icon's pictures for light and dark mode in two columns of one row, with one state. A write fills the
+     * current mode's column only, but its state then vouches for the other picture too: after a change that one is still
+     * the old icon, and shows when the mode changes. It is taken out ([values] for [cn] in profile [user]), so the launcher
+     * makes it again then. (Not when only the mode's own letters differ: both stay, and changing the mode costs nothing.
+     * HomeTint's version is in every state, so rows from an older one lose theirs the first time they are written.)
+     */
+    private static void dropOtherMode(Object cache, ContentValues values, ComponentName cn, long user) {
+        try {
+            String other = values.containsKey("icon_dark") ? "icon" : values.containsKey("icon") ? "icon_dark" : null;
+            Object db = Ref.get(cache, "mIconDb");
+            Method query = db == null ? null : Ref.method(db.getClass(), "query", String[].class, String.class, String[].class);
+            if (other == null || query == null) return;
+            try (Cursor c = (Cursor) query.invoke(db, new String[]{"system_state"},
+                    "componentName = ? AND profileId = ? AND " + other + " IS NOT NULL",
+                    new String[]{cn.flattenToString(), Long.toString(user)})) {
+                if (c != null && c.moveToFirst()
+                        && !ownState(c.getString(0)).equals(ownState(values.getAsString("system_state")))) {
+                    values.putNull(other);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("icon for the other mode not checked: " + e);
+        }
+    }
+
+    /** HomeTint's part of a stored icon's state, without the letters for the mode it was drawn in; empty without one. */
+    static String ownState(String state) {
+        int at = state == null ? -1 : state.indexOf(STATE_TAG);
+        return at < 0 ? "" : state.substring(at).replaceAll("[NL]", "");
+    }
+
     private interface HomeTest {
         boolean isHome(XposedInterface.Chain chain);
     }
@@ -541,18 +607,21 @@ final class Hooks {
         };
     }
 
-    private static Object withHome(boolean home, boolean monet, Object item, XposedInterface.Chain chain) throws Throwable {
+    static Object withHome(boolean home, boolean monet, Object item, XposedInterface.Chain chain) throws Throwable {
         Boolean prev = homeContext.get();
         homeContext.set(home);
+        // (Larger icons are the launcher's own pictures.)
+        String installing = InstallProgress.enter(home && usualSize(item) ? item : null);
         try {
             return withMonet(monet, item, chain);
         } finally {
+            InstallProgress.leave(installing);
             if (prev == null) homeContext.remove();
             else homeContext.set(prev);
         }
     }
 
-    private static boolean isHomeIcon(Object view, Object info) {
+    static boolean isHomeIcon(Object view, Object info) {
         int display = Ref.getInt(view, "mDisplay", -1);
         int container = info != null ? Ref.getInt(info, "container", 0) : 0;
         boolean home;
@@ -585,7 +654,7 @@ final class Hooks {
     }
 
     /** True if the folder (or folder icon) owning this object is on the desktop or in the dock. */
-    private static boolean containerIsHome(Object folderOrIcon) {
+    static boolean containerIsHome(Object folderOrIcon) {
         Object info = folderOrIcon == null ? null : Ref.get(folderOrIcon, "mInfo");
         int container = info == null ? 0 : Ref.getInt(info, "container", 0);
         return container == CONTAINER_DESKTOP || container == CONTAINER_HOTSEAT;
