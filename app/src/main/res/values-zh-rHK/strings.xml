@@ -45,6 +45,8 @@
     <string name="pick_app">選擇應用程式</string>
     <string name="search_apps">搜尋應用程式</string>
     <string name="search_icons">搜尋圖示</string>
+    <string name="search_settings">搜尋設定</string>
+    <string name="no_matching_settings">沒有符合的設定</string>
     <string name="no_matching_apps">沒有相符的應用程式</string>
     <string name="no_matching_icons">沒有相符的圖示</string>
     <string name="suggested">建議</string>
@@ -67,6 +69,7 @@
     <string name="move_left">左移</string>
     <string name="move_right">右移</string>
     <string name="section_icons">圖示</string>
+    <string name="section_home_screen">桌面</string>
     <string name="restart_launcher">重新啟動桌面</string>
     <string name="restarting">正在重新啟動桌面</string>
     <string name="restart_failed">無法重新啟動桌面，請在 root 管理器中授權 HomeTint，或手動重新啟動裝置</string>
@@ -93,6 +96,8 @@
     <string name="theme">主題</string>
     <string name="theme_light">淺色</string>
     <string name="theme_dark">深色</string>
+    <string name="show_light">切換為淺色</string>
+    <string name="show_dark">切換為深色</string>
     <string name="follow_system">跟隨系統</string>
     <string name="color_mode">配色規範</string>
     <string name="color_mode_summary">Material 配色規範版本</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">無法還原設定</string>
     <string name="not_a_backup">此檔案不是 HomeTint 的設定備份</string>
     <string name="reset_done">已還原預設設定</string>
-    <string name="chain_reset_done">已還原預設次序</string>
     <string name="app_reset_done">已還原「%s」的預設圖示</string>
     <string name="undo">復原</string>
     <string name="export_failed">無法寫入檔案，請選擇其他位置</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">最新</string>
     <string name="community_sort_likes">最多讚好</string>
     <string name="community_sort_name">名稱</string>
+    <string name="sort_by">排序方式</string>
+    <string name="community_sort_here">可用應用程式最多</string>
     <string name="community_kept">收藏</string>
     <string name="community_export">匯出我的資料</string>
     <string name="community_exported">已匯出資料</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">轉換 APK 或主題檔案</string>
     <string name="converting">正在轉換…</string>
     <string name="convert_unknown">不是圖示包，也不是主題</string>
-    <string name="convert_to">轉換為</string>
-    <string name="convert_to_hwt">華為/榮耀主題</string>
+    <string name="convert_into_pack">轉換為圖示包</string>
+    <string name="convert_into_theme">轉換為華為/榮耀主題</string>
     <string name="convert">轉換</string>
     <string name="theme_locked">此主題的圖示已加密</string>
     <string name="system_themes">本機主題</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">將保留未列出應用程式的 %s 個圖示</string>
     <string name="import_title">匯入圖示庫</string>
     <string name="install">安裝</string>
+    <string name="install_and_use">安裝並使用</string>
     <string name="library_author">作者</string>
     <string name="library_version">版本</string>
     <string name="section_app_info">應用程式資訊</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">個別設定的圖示</string>
     <string name="migrate_none">%1$s 中沒有個別設定的圖示</string>
     <string name="migrate_failed">無法讀取 %1$s 的設定</string>
-    <string name="convert_pack">轉換圖示包</string>
     <string name="library_license">授權條款</string>
     <string name="library_homepage">網站</string>
     <string name="update">更新</string>
@@ -353,6 +359,7 @@
     <string name="section_color">彩色圖示</string>
     <string name="content_both">Monet 及彩色</string>
     <string name="library_installed">已安裝「%1$s」</string>
+    <string name="library_in_use">正在使用「%1$s」</string>
     <string name="apply_library">套用「%1$s」</string>
     <string name="library_applied">已套用「%1$s」</string>
     <string name="color_shape">彩色圖示形狀</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">換成圖片</string>
     <string name="icon_replaced">已取代圖示</string>
     <string name="color_image">圖片</string>
-    <string name="import_zip">匯入</string>
+    <string name="open_file">開啟檔案</string>
+    <string name="open_file_summary">圖示庫、主題、圖示包 APK 或備份</string>
     <string name="library_name">名稱</string>
     <string name="name_required">請輸入名稱</string>
     <string name="importing">正在安裝…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">開放原始碼授權</string>
     <string name="loading">載入中</string>
     <string name="community">社群圖示庫</string>
+    <string name="has_news">有新動態</string>
     <string name="community_setting_summary">連線至社群伺服器，用於瀏覽、上載圖示庫和檢查更新</string>
     <string name="community_unavailable">無法連線至社群圖示庫</string>
     <string name="community_offline">無法連線，以下是上次取得的清單。</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">安裝支援圖示包的桌面</string>
     <string name="guide_launcher_summary">目前的桌面不支援圖示包；Lawnchair、Nova、Kvaesitso 等桌面支援。</string>
     <string name="guide_launcher_summary_samsung">One UI 主螢幕需透過 Good Lock 的 Theme Park 使用圖示包。</string>
+    <string name="get_launcher">取得</string>
+    <string name="get_launcher_title">取得桌面</string>
     <string name="guide_make">產生圖示包</string>
     <string name="guide_make_summary">把 HomeTint 的圖示做成圖示包，安裝到本機</string>
     <string name="guide_apply">在 %1$s 中套用</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">社群</string>
     <string name="tab_make">製作</string>
     <string name="icon_effects">圖示效果</string>
+    <string name="schemes">圖示方案</string>
+    <string name="schemes_about">方案會儲存使用中的圖示庫、個別更換的圖示和圖示效果，可隨時整套切換。</string>
+    <string name="scheme_save">儲存目前設定</string>
+    <string name="scheme_name">名稱</string>
+    <string name="scheme_update">更新為目前設定</string>
+    <string name="scheme_applied">已切換至「%s」</string>
+    <string name="scheme_saved">已儲存「%s」</string>
+    <string name="scheme_deleted">已刪除「%s」</string>
     <string name="settings_appearance">外觀與語言</string>
+    <string name="settings_make">製作選項</string>
+    <string name="section_general">一般</string>
+    <string name="section_maintenance">資料與維護</string>
     <string name="settings_backup">備份與還原</string>
     <string name="settings_trouble">疑難排解</string>
     <string name="show_details">查看詳情</string>
@@ -876,6 +898,7 @@
     <string name="launcher_menu_summary">在長按應用程式圖示的選單中加入「%1$s」</string>
     <string name="change_icon">更換圖示</string>
     <string name="in_use">使用中</string>
+    <string name="not_in_use">未使用</string>
     <string name="use_library">使用此圖示庫</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">許願池</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">作者暫無計劃製作「%s」的圖示</string>
     <string name="wish_mine">「%s」已在你的願望中</string>
     <string name="wish_others">其他圖示庫已收錄「%s」</string>
+    <string name="wishes_known">以下應用程式無需再次許願</string>
+    <string name="wish_already">已在你的願望中</string>
+    <string name="wish_remove_app">移除「%s」</string>
     <string name="wish_made">已為「%s」許願</string>
     <string name="wishes_mine">我的願望</string>
     <string name="wishes_received">我的圖示庫收到的願望</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">已實現</string>
     <string name="wish_not_planned">暫無計劃</string>
     <string name="wish_removed">已被作者移除</string>
-    <string name="wish_on">%s 許願</string>
     <string name="wish_withdraw">撤回願望</string>
     <string name="wish_withdrawn">已撤回願望</string>
     <string name="wish_came_true">「%s」的願望已實現</string>
     <string name="wishes_take">接受許願</string>
     <string name="wishes_open">未實現的願望</string>
     <string name="wishes_apps">涉及的應用程式</string>
+    <string name="wishes_number">願望數</string>
     <string name="wishes_confirm_header">確認已實現的願望</string>
     <string name="wishes_confirm">確認</string>
     <string name="wish_guess">按名稱配對：%s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">標示為計劃中</string>
     <string name="wish_mark_granted">標示為已實現</string>
     <string name="wish_mark_declined">標示為暫無計劃</string>
+    <string name="answer_reason">說明（選填）</string>
+    <string name="author_reason">作者說明：%s</string>
+    <string name="report_reason">檢舉作者說明</string>
     <string name="wish_reopen">標示為等待中</string>
     <string name="wishes_pool_none">尚無願望</string>
+    <string name="copy_list">複製清單</string>
+    <string name="export_list">匯出為 CSV</string>
+    <string name="list_exported">已匯出清單</string>
     <string name="wishes_no_library">目前沒有接受許願的圖示庫</string>
     <string name="wish_report">舉報這個願望</string>
     <string name="feedback">問題回報</string>
     <string name="feedback_write">回報問題</string>
+    <string name="feedback_icon">回報此圖示</string>
     <string name="feedback_app">相關應用程式</string>
     <string name="feedback_app_none">選填</string>
     <string name="feedback_app_clear">取消選擇應用程式</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">標示為待處理</string>
     <string name="feedback_updated">已更新回報</string>
     <string name="feedback_deleted">已刪除回報</string>
+    <string name="feedback_confirm_header">確認已修復的回報</string>
     <string name="feedback_take">接受回報</string>
     <string name="feedback_report">舉報這則回報</string>
     <string name="err_feedback_off">這個圖示庫暫不接受回報</string>
@@ -1037,6 +1071,12 @@
     <plurals name="wishes_came_true">
         <item quantity="other">你的 %d 個願望已實現</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="other">已提交 %d 個願望</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="other">提交其餘 %d 個</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d 個願望</item>
     </plurals>
@@ -1048,6 +1088,9 @@
     </plurals>
     <plurals name="feedback_were_fixed">
         <item quantity="other">%d 則回報已修正</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="other">%d 則待確認</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d 個新願望</item>

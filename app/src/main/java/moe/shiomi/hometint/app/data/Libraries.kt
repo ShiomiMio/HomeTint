@@ -139,15 +139,20 @@ object Libraries {
         /**
          * [community]: the catalog entry the zip came from (docs/COMMUNITY.md), recorded on the library. [replace]: the
          * installed library this zip updates (its icons replaced, its place, switch and choices kept). [asPack]: then
-         * made into an icon pack of its own (LibraryPacks), the library itself staying switched off. [content]: what a
+         * made into an icon pack of its own (LibraryPacks), the library itself staying switched off. [use]: used at once, before
+         * the others ([Config.using]); apps set one by one keep their setting. [content]: what a
          * Huawei / Honor theme's icons become ([Inspection.theme]: Monet icons generated from them, as when converting
          * an icon pack, the colour icons themselves, or both); other zips install what they hold.
          */
         fun install(ctx: Context, inspection: Inspection, community: String? = null, replace: String? = null, asPack: Boolean = false,
-                    from: String? = null, content: Content = Content.COLOR) {
+                    from: String? = null, content: Content = Content.COLOR, use: Boolean = false) {
             val app = ctx.applicationContext
             val id = Safe.communityId(community)
-            val then: ((LibraryRef) -> Unit)? = if (asPack) ({ ref -> LibraryPacks.install(app, ref.id) }) else null
+            val then: ((LibraryRef) -> Unit)? = when {
+                asPack -> ({ ref -> LibraryPacks.install(app, ref.id) })
+                use && replace == null -> ({ ref -> Store.update { it.using(ref.id) } })
+                else -> null
+            }
             run(app, inspection.title(app.resources.configuration.locales[0]), if (replace != null) Kind.UPDATE else Kind.INSTALL, replace, if (asPack) OWNER_PACKS else from, then) { p -> fromZip(app, inspection, id, content, progress = p).copy(zip = true) }
         }
 

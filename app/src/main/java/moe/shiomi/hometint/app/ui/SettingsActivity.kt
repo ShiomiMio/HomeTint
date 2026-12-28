@@ -22,7 +22,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -264,7 +262,7 @@ private fun nearestLanguage(tag: String): String {
 /** The settings' own pages, each a row of the first one. */
 enum class SettingsSection(val title: Int, val icon: Int) {
     APPEARANCE(R.string.settings_appearance, R.drawable.ic_palette),
-    MAKE(R.string.tab_make, R.drawable.ic_design_services),
+    MAKE(R.string.settings_make, R.drawable.ic_design_services),
     BACKUP(R.string.settings_backup, R.drawable.ic_backup),
     TROUBLE(R.string.settings_trouble, R.drawable.ic_troubleshoot),
     UPDATES(R.string.section_updates, R.drawable.ic_download),
@@ -286,47 +284,74 @@ internal fun SettingsScreen(nav: Nav) {
     val menu = moduleActive && (menuHeard ?: remember(resumed) { Launchers.current(ctx) in setOf(Keys.PIXEL_LAUNCHER, Keys.AOSP_LAUNCHER) })
     val tick = Store.tick.intValue
     val launcherMenu = remember(tick) { Store.config.launcherMenu }
-    val rows = buildList {
-        add("appearance")
-        add("community")
-        add("make")
+    // Hidden, HomeTint opens from LSPosed's module list: offered while LSPosed is there, or to show it again.
+    var hidden by remember(resumed) { mutableStateOf(UiPrefs.iconHidden(ctx)) }
+    val general = listOf("appearance", "make", "community")
+    val home = buildList {
         if (menu) add("menu")
+        if (moduleActive || hidden) add("hide")
+    }
+    val data = buildList {
         add("backup")
         add("trouble")
         // (Not in a build a store updates.)
         if (AppUpdates.available) add("updates")
         add("about")
     }
-
     @Composable
     fun Section(s: SettingsSection, summary: String?, shapes: ListItemShapes) =
         NavItem(s.icon, stringResource(s.title), summary, shapes) { nav.open(Dest.SettingsPage(s)) }
-
-    Page(title = stringResource(R.string.settings), onBack = nav.back) {
-        group(null, rows.size, key = { rows[it] }) { i, shapes ->
-            when (rows[i]) {
-                "appearance" -> Section(SettingsSection.APPEARANCE, null, shapes)
-                // The community libraries: a server HomeTint connects to, only while this is on.
-                "community" -> SettingItem(
-                    R.drawable.ic_groups, stringResource(R.string.community), stringResource(R.string.community_setting_summary),
-                    UiPrefs.community, shapes,
-                ) { UiPrefs.setCommunity(ctx, it) }
-                "make" -> Section(SettingsSection.MAKE, null, shapes)
-                "menu" -> SettingItem(
-                    R.drawable.ic_touch_app, stringResource(R.string.launcher_menu),
-                    stringResource(R.string.launcher_menu_summary, stringResource(R.string.change_icon)),
-                    launcherMenu, shapes, overline = stringResource(R.string.experimental),
-                ) { on -> Store.update { it.copy(launcherMenu = on) } }
-                "backup" -> Section(SettingsSection.BACKUP, when (backup) {
-                    null -> null
-                    "" -> stringResource(R.string.auto_backup_failed)
-                    else -> stringResource(R.string.auto_backup_to, backup)
-                }, shapes)
-                "trouble" -> Section(SettingsSection.TROUBLE, null, shapes)
-                "updates" -> Section(SettingsSection.UPDATES, AppUpdates.found?.let { stringResource(R.string.app_update_found, it.version) }, shapes)
-                else -> NavItem(R.drawable.ic_info, stringResource(R.string.about), null, shapes) { nav.open(Dest.About) }
+    val row = @Composable { r: String, shapes: ListItemShapes ->
+        when (r) {
+            "appearance" -> Section(SettingsSection.APPEARANCE, stringResource(when (UiPrefs.night) {
+                NightMode.SYSTEM -> R.string.follow_system
+                NightMode.LIGHT -> R.string.theme_light
+                NightMode.DARK -> R.string.theme_dark
+            }), shapes)
+            // The community libraries: a server HomeTint connects to, only while this is on.
+            "community" -> SettingItem(
+                R.drawable.ic_groups, stringResource(R.string.community), stringResource(R.string.community_setting_summary),
+                UiPrefs.community, shapes,
+            ) { UiPrefs.setCommunity(ctx, it) }
+            "make" -> Section(SettingsSection.MAKE, stringResource(if (UiPrefs.fullConversion) R.string.conversion_full else R.string.conversion_effective), shapes)
+            "menu" -> SettingItem(
+                R.drawable.ic_touch_app, stringResource(R.string.launcher_menu),
+                stringResource(R.string.launcher_menu_summary, stringResource(R.string.change_icon)),
+                launcherMenu, shapes, overline = stringResource(R.string.experimental),
+            ) { on -> Store.update { it.copy(launcherMenu = on) } }
+            "hide" -> {
+                // Hidden, but Android puts an "App info" icon back: the one switch that stops it.
+                val synthetic = remember(hidden) { hidden && syntheticIconShown(ctx) }
+                SettingItem(
+                    R.drawable.ic_visibility_off, stringResource(R.string.hide_icon),
+                    stringResource(if (synthetic) R.string.hide_icon_synthetic else R.string.hide_icon_summary), hidden, shapes, error = synthetic,
+                ) {
+                    UiPrefs.setIconHidden(ctx, it)
+                    hidden = it
+                }
             }
+            "backup" -> Section(SettingsSection.BACKUP, when (backup) {
+                null -> null
+                "" -> stringResource(R.string.auto_backup_failed)
+                else -> stringResource(R.string.auto_backup_to, backup)
+            }, shapes)
+            "trouble" -> Section(SettingsSection.TROUBLE, null, shapes)
+            "updates" -> Section(SettingsSection.UPDATES, AppUpdates.found?.let { stringResource(R.string.app_update_found, it.version) }
+                ?: stringResource(if (AppUpdates.test) R.string.app_update_test else R.string.app_update_stable), shapes)
+            else -> NavItem(R.drawable.ic_info, stringResource(R.string.about), null, shapes) { nav.open(Dest.About) }
         }
+    }
+    val entries = settingEntries(menu)
+    val generalHeader = stringResource(R.string.section_general)
+    val homeHeader = stringResource(R.string.section_home_screen)
+    val dataHeader = stringResource(R.string.section_maintenance)
+    SearchPage(
+        title = stringResource(R.string.settings), hint = stringResource(R.string.search_settings), onBack = nav.back,
+        results = { terms, close -> SettingResults(terms, entries, nav, close) },
+    ) {
+        group(generalHeader, general.size, key = { general[it] }) { i, shapes -> row(general[i], shapes) }
+        if (home.isNotEmpty()) group(homeHeader, home.size, key = { home[it] }) { i, shapes -> row(home[i], shapes) }
+        group(dataHeader, data.size, key = { data[it] }) { i, shapes -> row(data[i], shapes) }
     }
 }
 
@@ -347,10 +372,8 @@ private fun AppearanceScreen(nav: Nav) {
     // Read again when the page comes back or the language changes (the system's App languages page can change it).
     val resumed = LocalResumeCount.current
     val locale = localeKey()
-    var hidden by remember(resumed) { mutableStateOf(UiPrefs.iconHidden(ctx)) }
     var language by remember(resumed, locale) { mutableStateOf(UiPrefs.language(ctx)) }
     val languages = listOf("" to stringResource(R.string.follow_system)) + LANGUAGES
-    val moduleActive = Edition.moduleActiveState()
     // What "follow system" means now (NavTint's rule: an automatic choice says what it resolves to).
     val systemDark = isSystemInDarkTheme()
     val config = LocalConfiguration.current
@@ -389,27 +412,11 @@ private fun AppearanceScreen(nav: Nav) {
                 else -> NavItem(null, stringResource(R.string.scheme_style), Labels.style(ctx, UiPrefs.style), shapes) { dialog = SettingsDialog.STYLE }
             }
         }
-        val general = buildList {
-            if (UiPrefs.languageSupported) add("lang")
-            // (Hidden, it opens from LSPosed's module list: offered while LSPosed is there, or to show it again.)
-            if (moduleActive || hidden) add("hide")
-        }
-        group(null, general.size, key = { general[it] }, id = "general") { i, shapes ->
-            if (general[i] == "lang") NavItem(
+        if (UiPrefs.languageSupported) group(null, 1, id = "general") { _, shapes ->
+            NavItem(
                 R.drawable.ic_language, stringResource(R.string.language),
                 languages.firstOrNull { it.first == nearestLanguage(language) }?.second ?: language, shapes,
             ) { dialog = SettingsDialog.LANGUAGE }
-            else {
-                // Hidden, but Android puts an "App info" icon back: the one switch that stops it.
-                val synthetic = remember(hidden) { hidden && syntheticIconShown(ctx) }
-                SettingItem(
-                    R.drawable.ic_visibility_off, stringResource(R.string.hide_icon),
-                    stringResource(if (synthetic) R.string.hide_icon_synthetic else R.string.hide_icon_summary), hidden, shapes, error = synthetic,
-                ) {
-                    UiPrefs.setIconHidden(ctx, it)
-                    hidden = it
-                }
-            }
         }
     }
     when (dialog) {
@@ -549,7 +556,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                 "auto" -> {
                     val on = autoFolder != null
                     SettingItem(
-                        R.drawable.ic_settings_backup_restore, stringResource(R.string.auto_backup),
+                        R.drawable.ic_schedule, stringResource(R.string.auto_backup),
                         if (!on) null else if (AutoBackup.failed) stringResource(R.string.auto_backup_failed)
                         else AutoBackup.folderName?.let { stringResource(R.string.auto_backup_to, it) },
                         on, shapes, error = on && AutoBackup.failed,
@@ -574,7 +581,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                     },
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { ListIcon(R.drawable.ic_backup) },
+                    leadingContent = { ListIcon(R.drawable.ic_move_item) },
                     supportingContent = { Text(stringResource(R.string.move_summary)) },
                     // (Writing the backup takes a few seconds with many libraries.)
                     trailingContent = if (MoveOver.running) ({ LoadingIndicator(Modifier.size(Spacing.Space600)) }) else null,
@@ -677,7 +684,7 @@ private fun UpdatesScreen(nav: Nav) {
                         checking -> stringResource(R.string.status_checking)
                         found != null -> stringResource(R.string.app_update_found, found.version)
                         AppUpdates.last == AppUpdates.Result.FAILED -> stringResource(R.string.app_update_failed)
-                        AppUpdates.last == AppUpdates.Result.UP_TO_DATE && AppUpdates.checked > 0 -> lines(
+                        AppUpdates.last == AppUpdates.Result.UP_TO_DATE && AppUpdates.checked > 0 -> stringResource(R.string.value_detail,
                             stringResource(R.string.app_update_latest),
                             stringResource(R.string.app_update_checked, android.text.format.DateUtils.formatDateTime(ctx, AppUpdates.checked,
                                 android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or

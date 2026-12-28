@@ -59,6 +59,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -67,10 +68,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.AppRule
@@ -119,6 +122,9 @@ private class AppItem(
     val color: String? = null, val customColor: Boolean = false,
 )
 
+/** From this width (Compact windows of a usual phone) the bar has room for its three buttons beside the search. */
+private val ROOM_FOR_ALL = 400.dp
+
 /** What is shown: of the Monet icons ([mono]) or the colour icons ([color]). */
 private enum class AppFilter(val label: Int, val mono: Boolean = true, val color: Boolean = false, val colorLabel: Int = label) {
     ALL(R.string.filter_all, color = true), MISSING(R.string.preview_no_mono, color = true, colorLabel = R.string.preview_no_color),
@@ -147,8 +153,8 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
         value = withContext(Dispatchers.IO) { runCatching { loadApps(ctx, pick, any) }.getOrNull() }
     }
     var picked by rememberSaveable { mutableStateOf(if (missing) AppFilter.MISSING else AppFilter.ALL) }
-    // Monet or colour icons; in light or dark.
-    var color by rememberSaveable { mutableStateOf(false) }
+    // Monet or colour icons (at first the ones the home screen shows); in light or dark.
+    var color by rememberSaveable { mutableStateOf(!pick && !missing && UiPrefs.showsColor(ctx)) }
     val appDark = isDark()
     var dark by rememberSaveable { mutableStateOf(appDark) }
     val filter = picked.takeIf { if (color) it.color else it.mono } ?: AppFilter.ALL
@@ -161,7 +167,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
         val d = data
         value = if (d == null || color || filter != AppFilter.MISSING) null else withContext(Dispatchers.IO) { MissingMono.of(ctx, d.preview) }
     }
-    // Several apps at once: a long press starts choosing (the bar then says how many and what can be done to them).
+    // Several apps at once: the button in the bar or a long press starts choosing (the bar then says how many and what can be done to them).
     var choosing by rememberSaveable { mutableStateOf(false) }
     var chosen by rememberSaveable { mutableStateOf(listOf<String>()) }
     var editing by rememberSaveable { mutableStateOf<BatchEdit?>(null) }
@@ -198,7 +204,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     ActivityTitle(stringResource(if (pick) R.string.pick_app else R.string.apps))
     val loading = stringResource(R.string.loading)
     val open: (AppItem) -> Unit = { item ->
-        if (pick) onPick(item.entry.component.flattenToString()) else nav.open(Dest.AppDetail(item.entry.component.flattenToString()))
+        if (pick) onPick(item.entry.component.flattenToString()) else nav.open(Dest.AppDetail(item.entry.component.flattenToString(), color))
     }
     // Changes the apps [targets]; the message (and its Undo) is held outside the page, so a rotation meanwhile loses neither.
     fun change(targets: List<String>, change: BatchChange) {
@@ -261,7 +267,12 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                                 DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
                                     ActionItems(BatchEdit.entries.map { e ->
                                         Triple(e.label, e.icon) { if (e == BatchEdit.RESET) apply { _, _ -> null to null } else editing = e }
-                                    }) { menu = false }
+                                    } + listOfNotNull(Triple(R.string.wish_make, R.drawable.ic_wand_stars) {
+                                        val packages = chosen.map { it.substringBefore('/') }.distinct()
+                                        choosing = false
+                                        chosen = emptyList()
+                                        WishActivity.open(ctx, apps = packages)
+                                    }.takeIf { CommunityFeature.enabled })) { menu = false }
                                 }
                             }
                         }
@@ -278,14 +289,16 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                 scrollBehavior = scrollBehavior,
                 navigationIcon = nav.back?.takeIf { showsBack() }?.let { back -> { BackButton(back) } },
                 actions = if (pick) null else ({
-                    TooltipIconButton(
-                        if (grid) R.drawable.ic_reorder else R.drawable.ic_grid_view,
-                        stringResource(if (grid) R.string.view_list else R.string.view_grid),
-                        TooltipAnchorPosition.Below,
-                    ) {
+                    // (Beside a search bar on a narrow window there is room for the first and a menu.)
+                    val view = Triple(if (grid) R.string.view_list else R.string.view_grid, if (grid) R.drawable.ic_reorder else R.drawable.ic_grid_view) {
                         grid = !grid
                         UiPrefs.setAppsGrid(ctx, grid)
                     }
+                    val mode = Triple(if (dark) R.string.show_light else R.string.show_dark, if (dark) R.drawable.ic_light_mode else R.drawable.ic_dark_mode) { dark = !dark }
+                    val more = listOfNotNull(mode.takeIf { themed }, view)
+                    TooltipIconButton(R.drawable.ic_checklist, stringResource(R.string.select), TooltipAnchorPosition.Below) { choosing = true }
+                    if (LocalWindowInfo.current.containerDpSize.width < ROOM_FOR_ALL && more.size > 1) ActionsMenu(more)
+                    else more.forEach { (label, icon, run) -> TooltipIconButton(icon, stringResource(label), TooltipAnchorPosition.Below, onClick = run) }
                 }),
             )
             ExpandedSearch(state = searchState, inputField = inputField, colors = expandedColors) {
@@ -308,16 +321,12 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
         val columns = gridColumns()
         LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState)) {
             if (!pick) {
-                group(null, if (themed) 2 else 1, id = "choices") { i, shapes ->
-                    if (i == 0) ChoiceRow(
+                group(null, 1, id = "choices") { _, shapes ->
+                    ChoiceRow(
                         stringResource(R.string.pack_style), shapes,
                         listOf(false to stringResource(R.string.section_mono), true to stringResource(R.string.section_color)),
                         color,
-                    ) { color = it } else ChoiceRow(
-                        stringResource(R.string.theme), shapes,
-                        listOf(false to stringResource(R.string.theme_light), true to stringResource(R.string.theme_dark)),
-                        dark,
-                    ) { dark = it }
+                    ) { color = it }
                 }
             }
             val d = data
@@ -358,7 +367,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                 shown.isEmpty() -> item(contentType = "empty", key = "empty") { NoResults(stringResource(R.string.no_matching_apps)) }
                 showGrid -> iconGrid(shown.map { it.entry }, d.preview, color, showDark, columns,
                     chosen = if (choosing) selection?.chosen else null, onHold = { selection?.start?.invoke(it.activityTarget) }) { e ->
-                    if (choosing) selection?.toggle?.invoke(e.activityTarget) else nav.open(Dest.AppDetail(e.component.flattenToString()))
+                    if (choosing) selection?.toggle?.invoke(e.activityTarget) else nav.open(Dest.AppDetail(e.component.flattenToString(), color))
                 }
                 else -> appGroup(shown, d, pick, color, showDark, open, selection)
             }
@@ -499,12 +508,14 @@ private fun LazyListScope.appGroup(
         val ctx = LocalContext.current
         val resources = LocalResources.current
         val selected = if (pick) null else openBeside(Dest.AppDetail(item.entry.component.flattenToString()))
-        // Where its icon comes from (its size after it, when not the usual one), then whether it has settings of its own.
+        // Where its icon comes from (its size after it, when not the usual one); one with settings of its own says so at the end.
         val from = (if (item.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, item.source)).let { s ->
             if (item.scale != 1f && item.source != Resolver.Source.ORIGINAL) stringResource(R.string.value_detail, s, Labels.percent(item.scale)) else s
         }
-        val parts = if (color) lines(item.color ?: stringResource(R.string.color_icon_system), if (item.customColor) stringResource(R.string.filter_custom) else null)
-        else lines(from, if (item.custom) stringResource(R.string.filter_custom) else null)
+        val parts = if (color) item.color ?: stringResource(R.string.color_icon_system) else from
+        // (Not where the source is that setting: a picture or an app chosen for it.)
+        val set = if (color) item.customColor else item.custom && item.source !in CHOSEN
+        val own = if (pick || !set) null else stringResource(R.string.filter_custom)
         val leading: @Composable () -> Unit = {
             val size = resources.getDimensionPixelSize(R.dimen.list_icon)
             // (Keys as every page draws them: the app's own layer and its Monet icon apart, each in light or dark
@@ -535,7 +546,7 @@ private fun LazyListScope.appGroup(
                 colors = segmentedColors(),
                 leadingContent = leading,
                 supportingContent = { Text(parts) },
-                trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
+                trailingContent = trailing(own) { Checkbox(checked = on, onCheckedChange = null) },
             ) { Text(item.entry.label) }
             return@group
         }
@@ -545,14 +556,17 @@ private fun LazyListScope.appGroup(
         // (Selected or not only where a page is beside the list: elsewhere each row would be read out as a choice.)
         if (selected != null) SegmentedListItem(
             selected = selected, verticalAlignment = listItemAlignment(), onClick = { open(item) }, onLongClick = choose, onLongClickLabel = chooseText,
-            shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = under,
+            shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = under, trailingContent = trailing(own),
         ) { Text(item.entry.label) }
         else SegmentedListItem(
             verticalAlignment = listItemAlignment(), onClick = { open(item) }, onLongClick = choose, onLongClickLabel = chooseText,
-            shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = under,
+            shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = under, trailingContent = trailing(own),
         ) { Text(item.entry.label) }
     }
 }
+
+/** Sources only a setting for the app itself gives. */
+private val CHOSEN = setOf(Resolver.Source.RULE_FILE, Resolver.Source.RULE_PKG, Resolver.Source.RULE_REDRAW)
 
 private fun matches(i: AppItem, f: AppFilter, color: Boolean, noMono: Set<String>?) = when (f) {
     AppFilter.ALL -> true

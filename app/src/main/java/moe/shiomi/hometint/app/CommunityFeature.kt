@@ -49,8 +49,23 @@ object CommunityFeature {
     fun listing(ctx: Context, communityId: String): Pair<String, Community.Entry>? = if (!enabled) null else
         runCatching { Community.sourceOf(ctx, communityId)?.let { it to Community.library(ctx, it, communityId) } }.getOrNull()
 
+    /**
+     * Where [library] was installed from and how that catalog listed it at the last visit (nothing is fetched); null for one
+     * of the user's own, or while switched off: what can be wished for and said about it.
+     */
+    @WorkerThread
+    fun remembered(ctx: Context, library: LibraryRef): Pair<String, Community.Entry>? = if (!enabled) null else runCatching {
+        val source = Community.cameFrom(ctx, library) ?: return null
+        val e = library.community?.let { Community.remembered(ctx, source, it) } ?: return null
+        (source to e).takeIf { e.owner == null || !e.owner.equals(Community.login(ctx, source), ignoreCase = true) }
+    }.getOrNull()
+
     /** Signed in at the current source (libraries are downloaded only then). */
     fun signedIn(ctx: Context): Boolean = enabled && runCatching { Community.current(ctx)?.let { Community.login(ctx, it) } != null }.getOrDefault(false)
+
+    /** Who is signed in at the current source and what is new for them, asked from its server; null: nobody, or it can't be reached. */
+    fun me(ctx: Context): Community.Me? = if (!enabled) null else
+        runCatching { Community.current(ctx)?.takeIf { Community.login(ctx, it) != null }?.let { Community.me(ctx, it) } }.getOrNull()
 
     /** The library here this phone uploaded as community entry [community] (at the current source), if any. */
     fun uploadedFrom(ctx: Context, community: String?): String? = if (!enabled || community == null) null else runCatching {

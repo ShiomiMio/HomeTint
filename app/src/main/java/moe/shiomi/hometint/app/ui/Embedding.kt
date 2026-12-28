@@ -116,7 +116,7 @@ internal object Embedding {
             .setSticky(true)
             .build()
         // (Everything a top-level page opens: beside it, not over the navigation.)
-        val pages = listOf(AppsActivity::class.java, ChainActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java,
+        val pages = listOf(AppsActivity::class.java, ChainActivity::class.java, SchemesActivity::class.java, SettingsActivity::class.java, AboutActivity::class.java,
             AddLibraryActivity::class.java, LibraryDetailActivity::class.java, SystemThemesActivity::class.java,
             CreateLibraryActivity::class.java, ImportPreviewActivity::class.java, LibraryChangesActivity::class.java,
             PackEditActivity::class.java, UpdateActivity::class.java, AppDetailActivity::class.java,

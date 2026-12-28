@@ -117,10 +117,10 @@ internal fun rememberIconReplacer(page: String, held: String): (String, LibIcon,
 
 /** What can be done to a library's [icon], on a tap (m3 menus: actions on the item). */
 @Composable
-internal fun ReplaceMenu(icon: LibIcon, expanded: Boolean, onDismiss: () -> Unit, onReplace: (ReplaceHow) -> Unit) {
+internal fun ReplaceMenu(icon: LibIcon, expanded: Boolean, onDismiss: () -> Unit, onTell: (() -> Unit)? = null, onReplace: (ReplaceHow) -> Unit) {
     DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
         val options = if (icon.color) listOf(ReplaceHow.COLOR) else listOf(ReplaceHow.GENERATE, ReplaceHow.MONO)
-        ActionItems(options.map { how -> Triple(how.label, R.drawable.ic_file_open) { onReplace(how) } }, onDismiss)
+        ActionItems(options.map { how -> Triple(how.label, R.drawable.ic_file_open) { onReplace(how) } } + listOfNotNull(onTell?.let { Triple(R.string.feedback_icon, R.drawable.ic_feedback, it) }), onDismiss)
     }
 }
 

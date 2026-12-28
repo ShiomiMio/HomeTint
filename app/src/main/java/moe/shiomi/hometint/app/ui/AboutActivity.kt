@@ -110,11 +110,10 @@ internal fun AboutScreen(nav: Nav) {
         }
         group(openSource, COMPONENTS.size) { i, shapes ->
             val c = COMPONENTS[i]
-            // (m3 Lists: a short label; what it bundles goes with the licence in the supporting text. No leading icon:
+            // (m3 Lists: a short label; what it bundles is the supporting text, its licence the trailing text. No leading icon:
             // "a leading icon should provide a quick visual cue that relates to the item's label text", and the same
             // gavel on every component told them apart from nothing.)
-            val detail = lines(c.detail, c.license.id)
-            NavItem(null, c.title, detail, shapes) { nav.open(Dest.License(c.license.id)) }
+            NavItem(null, c.title, c.detail, shapes, trailing = c.license.id) { nav.open(Dest.License(c.license.id)) }
         }
     }
     if (supporting) {

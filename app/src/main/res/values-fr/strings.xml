@@ -45,6 +45,8 @@
     <string name="pick_app">Choisir une application</string>
     <string name="search_apps">Rechercher des applications</string>
     <string name="search_icons">Rechercher des icônes</string>
+    <string name="search_settings">Rechercher un réglage</string>
+    <string name="no_matching_settings">Aucun réglage correspondant</string>
     <string name="no_matching_apps">Aucune application correspondante</string>
     <string name="no_matching_icons">Aucune icône correspondante</string>
     <string name="suggested">Suggestions</string>
@@ -67,6 +69,7 @@
     <string name="move_left">Déplacer vers la gauche</string>
     <string name="move_right">Déplacer vers la droite</string>
     <string name="section_icons">Icônes</string>
+    <string name="section_home_screen">Écran d’accueil</string>
     <string name="restart_launcher">Redémarrer le lanceur</string>
     <string name="restarting">Redémarrage du lanceur</string>
     <string name="restart_failed">Impossible de redémarrer le lanceur. Accordez l’accès root à HomeTint dans votre gestionnaire root, ou redémarrez l’appareil.</string>
@@ -93,6 +96,8 @@
     <string name="theme">Thème</string>
     <string name="theme_light">Clair</string>
     <string name="theme_dark">Sombre</string>
+    <string name="show_light">Afficher en clair</string>
+    <string name="show_dark">Afficher en sombre</string>
     <string name="follow_system">Selon le système</string>
     <string name="color_mode">Spécification des couleurs</string>
     <string name="color_mode_summary">Version de la spécification Material</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">Impossible de restaurer les paramètres</string>
     <string name="not_a_backup">Ce fichier n’est pas une sauvegarde des paramètres HomeTint</string>
     <string name="reset_done">Valeurs par défaut rétablies</string>
-    <string name="chain_reset_done">Ordre des sources réinitialisé</string>
     <string name="app_reset_done">Icône de « %s » réinitialisée</string>
     <string name="undo">Annuler</string>
     <string name="export_failed">Impossible d’écrire le fichier. Choisissez un autre emplacement.</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">Nouveautés</string>
     <string name="community_sort_likes">Le plus de J’aime</string>
     <string name="community_sort_name">Nom</string>
+    <string name="sort_by">Trier par</string>
+    <string name="community_sort_here">Plus d’applis couvertes</string>
     <string name="community_kept">Favoris</string>
     <string name="community_export">Exporter mes données</string>
     <string name="community_exported">Données exportées</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">Convertir un fichier APK ou de thème</string>
     <string name="converting">Conversion…</string>
     <string name="convert_unknown">Ni un pack d’icônes ni un thème</string>
-    <string name="convert_to">Convertir en</string>
-    <string name="convert_to_hwt">Thème Huawei/Honor</string>
+    <string name="convert_into_pack">Convertir en pack d’icônes</string>
+    <string name="convert_into_theme">Convertir en thème Huawei/Honor</string>
     <string name="convert">Convertir</string>
     <string name="theme_locked">Les icônes de ce thème sont chiffrées</string>
     <string name="system_themes">Thèmes de cet appareil</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">Icônes conservées pour les applis non répertoriées ici : %s</string>
     <string name="import_title">Importer une bibliothèque d’icônes</string>
     <string name="install">Installer</string>
+    <string name="install_and_use">Installer et utiliser</string>
     <string name="library_author">Auteur</string>
     <string name="library_version">Version</string>
     <string name="section_app_info">Détails de l’application</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">Icônes définies par application</string>
     <string name="migrate_none">%1$s n’a aucune icône définie par application</string>
     <string name="migrate_failed">Impossible de lire les paramètres de %1$s</string>
-    <string name="convert_pack">Convertir un pack d’icônes</string>
     <string name="library_license">Licence</string>
     <string name="library_homepage">Site Web</string>
     <string name="update">Mettre à jour</string>
@@ -353,6 +359,7 @@
     <string name="section_color">Icônes en couleur</string>
     <string name="content_both">Monet et couleur</string>
     <string name="library_installed">« %1$s » installée</string>
+    <string name="library_in_use">« %1$s » est utilisée</string>
     <string name="apply_library">Appliquer « %1$s »</string>
     <string name="library_applied">« %1$s » appliquée</string>
     <string name="color_shape">Forme des icônes en couleur</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">Remplacer par une image</string>
     <string name="icon_replaced">Icône remplacée</string>
     <string name="color_image">Image</string>
-    <string name="import_zip">Importer</string>
+    <string name="open_file">Ouvrir un fichier</string>
+    <string name="open_file_summary">Bibliothèques d’icônes, thèmes, APK de packs d’icônes ou sauvegardes</string>
     <string name="library_name">Nom</string>
     <string name="name_required">Saisissez un nom</string>
     <string name="importing">Installation…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">Licences open source</string>
     <string name="loading">Chargement</string>
     <string name="community">Bibliothèques de la communauté</string>
+    <string name="has_news">Nouveautés</string>
     <string name="community_setting_summary">Se connecte aux serveurs de la communauté pour parcourir et publier des bibliothèques et vérifier leurs mises à jour</string>
     <string name="community_unavailable">Impossible de se connecter aux bibliothèques de la communauté</string>
     <string name="community_offline">Aucune connexion. Affichage de la liste de votre dernière visite.</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">Installez un lanceur compatible avec les packs d’icônes</string>
     <string name="guide_launcher_summary">Le lanceur actuel n’utilise pas de packs d’icônes ; Lawnchair, Nova et Kvaesitso, si.</string>
     <string name="guide_launcher_summary_samsung">One UI Home affiche les packs d’icônes via Theme Park de Good Lock.</string>
+    <string name="get_launcher">Obtenir</string>
+    <string name="get_launcher_title">Obtenir un lanceur</string>
     <string name="guide_make">Créez votre pack d’icônes</string>
     <string name="guide_make_summary">Les icônes de HomeTint en pack d’icônes, installé sur cet appareil</string>
     <string name="guide_apply">Appliquez-le dans %1$s</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">Communauté</string>
     <string name="tab_make">Créer</string>
     <string name="icon_effects">Aspect des icônes</string>
+    <string name="schemes">Préréglages d’icônes</string>
+    <string name="schemes_about">Un préréglage conserve les bibliothèques utilisées, les icônes modifiées une à une et l’aspect des icônes, et rétablit le tout en une fois.</string>
+    <string name="scheme_save">Enregistrer les réglages actuels</string>
+    <string name="scheme_name">Nom</string>
+    <string name="scheme_update">Remplacer par les réglages actuels</string>
+    <string name="scheme_applied">« %s » est maintenant utilisé</string>
+    <string name="scheme_saved">« %s » enregistré</string>
+    <string name="scheme_deleted">« %s » supprimé</string>
     <string name="settings_appearance">Apparence et langue</string>
+    <string name="settings_make">Options de création</string>
+    <string name="section_general">Général</string>
+    <string name="section_maintenance">Données et maintenance</string>
     <string name="settings_backup">Sauvegarde et restauration</string>
     <string name="settings_trouble">Dépannage</string>
     <string name="show_details">Détails</string>
@@ -875,7 +897,8 @@
     <string name="launcher_menu">Changer l’icône depuis l’écran d’accueil</string>
     <string name="launcher_menu_summary">Ajoute « %1$s » au menu affiché lors d’un appui prolongé sur une appli</string>
     <string name="change_icon">Changer l’icône</string>
-    <string name="in_use">Utilisé</string>
+    <string name="in_use">Utilisées</string>
+    <string name="not_in_use">Non utilisées</string>
     <string name="use_library">Utiliser cette bibliothèque</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Puits à souhaits</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">L’auteur ne prévoit pas « %s »</string>
     <string name="wish_mine">Vous avez déjà fait un vœu pour « %s »</string>
     <string name="wish_others">« %s » est dans d’autres bibliothèques</string>
+    <string name="wishes_known">Ces applis n’ont pas besoin d’un nouveau vœu</string>
+    <string name="wish_already">Déjà dans vos vœux</string>
+    <string name="wish_remove_app">Retirer %s</string>
     <string name="wish_made">Vœu fait pour « %s »</string>
     <string name="wishes_mine">Mes vœux</string>
     <string name="wishes_received">Vœux pour mes bibliothèques</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">Exaucé</string>
     <string name="wish_not_planned">Non prévu</string>
     <string name="wish_removed">Supprimé par l’auteur</string>
-    <string name="wish_on">Fait le %s</string>
     <string name="wish_withdraw">Retirer le vœu</string>
     <string name="wish_withdrawn">Vœu retiré</string>
     <string name="wish_came_true">Votre vœu pour « %s » est exaucé</string>
     <string name="wishes_take">Accepter les vœux</string>
     <string name="wishes_open">Vœux en attente</string>
     <string name="wishes_apps">Applis demandées</string>
+    <string name="wishes_number">Nombre de vœux</string>
     <string name="wishes_confirm_header">Confirmer les vœux exaucés</string>
     <string name="wishes_confirm">Confirmer</string>
     <string name="wish_guess">D’après le nom : %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">Marquer comme prévu</string>
     <string name="wish_mark_granted">Marquer comme exaucé</string>
     <string name="wish_mark_declined">Marquer comme non prévu</string>
+    <string name="answer_reason">Motif (facultatif)</string>
+    <string name="author_reason">Motif de l’auteur : %s</string>
+    <string name="report_reason">Signaler le motif</string>
     <string name="wish_reopen">Marquer comme en attente</string>
     <string name="wishes_pool_none">Aucun vœu pour le moment</string>
+    <string name="copy_list">Copier la liste</string>
+    <string name="export_list">Exporter en CSV</string>
+    <string name="list_exported">Liste exportée</string>
     <string name="wishes_no_library">Aucune bibliothèque n’accepte actuellement les vœux</string>
     <string name="wish_report">Signaler ce vœu</string>
     <string name="feedback">Commentaires</string>
     <string name="feedback_write">Envoyer un commentaire</string>
+    <string name="feedback_icon">Signaler un problème avec cette icône</string>
     <string name="feedback_app">Application concernée</string>
     <string name="feedback_app_none">Facultatif</string>
     <string name="feedback_app_clear">Retirer l’application</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">Marquer comme en attente</string>
     <string name="feedback_updated">Commentaire mis à jour</string>
     <string name="feedback_deleted">Commentaire supprimé</string>
+    <string name="feedback_confirm_header">Confirmer les commentaires résolus</string>
     <string name="feedback_take">Accepter les commentaires</string>
     <string name="feedback_report">Signaler ce commentaire</string>
     <string name="err_feedback_off">Cette bibliothèque n’accepte pas de commentaires</string>
@@ -1097,6 +1131,16 @@
         <item quantity="many">%d de vœux exaucés</item>
         <item quantity="other">%d vœux exaucés</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="one">%d vœu envoyé</item>
+        <item quantity="many">%d vœux envoyés</item>
+        <item quantity="other">%d vœux envoyés</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="one">Envoyer l’autre (%d)</item>
+        <item quantity="many">Envoyer les %d autres</item>
+        <item quantity="other">Envoyer les %d autres</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="one">%d vœu</item>
         <item quantity="many">%d de vœux</item>
@@ -1116,6 +1160,11 @@
         <item quantity="one">%d corrigé</item>
         <item quantity="many">%d corrigés</item>
         <item quantity="other">%d corrigés</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="one">%d à confirmer</item>
+        <item quantity="many">%d à confirmer</item>
+        <item quantity="other">%d à confirmer</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d nouveau</item>

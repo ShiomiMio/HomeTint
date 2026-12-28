@@ -45,6 +45,8 @@
     <string name="pick_app">Выберите приложение</string>
     <string name="search_apps">Поиск приложений</string>
     <string name="search_icons">Поиск значков</string>
+    <string name="search_settings">Поиск настроек</string>
+    <string name="no_matching_settings">Подходящих настроек нет</string>
     <string name="no_matching_apps">Нет подходящих приложений</string>
     <string name="no_matching_icons">Нет подходящих значков</string>
     <string name="suggested">Рекомендуемые</string>
@@ -67,6 +69,7 @@
     <string name="move_left">Переместить влево</string>
     <string name="move_right">Переместить вправо</string>
     <string name="section_icons">Значки</string>
+    <string name="section_home_screen">Главный экран</string>
     <string name="restart_launcher">Перезапустить лаунчер</string>
     <string name="restarting">Перезапуск лаунчера</string>
     <string name="restart_failed">Не удалось перезапустить лаунчер. Предоставьте HomeTint root-доступ в root-менеджере или перезагрузите устройство.</string>
@@ -93,6 +96,8 @@
     <string name="theme">Тема</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
+    <string name="show_light">Показать светлые</string>
+    <string name="show_dark">Показать тёмные</string>
     <string name="follow_system">Как в системе</string>
     <string name="color_mode">Цветовая спецификация</string>
     <string name="color_mode_summary">Версия цветовой спецификации Material</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">Не удалось восстановить настройки</string>
     <string name="not_a_backup">Это не резервная копия настроек HomeTint</string>
     <string name="reset_done">Настройки сброшены</string>
-    <string name="chain_reset_done">Порядок источников сброшен</string>
     <string name="app_reset_done">Настройки «%s» сброшены</string>
     <string name="undo">Отменить</string>
     <string name="export_failed">Не удалось записать файл. Выберите другое место.</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">Новые</string>
     <string name="community_sort_likes">Больше всего «Нравится»</string>
     <string name="community_sort_name">По названию</string>
+    <string name="sort_by">Сортировка</string>
+    <string name="community_sort_here">Больше всего приложений</string>
     <string name="community_kept">Закладки</string>
     <string name="community_export">Экспортировать мои данные</string>
     <string name="community_exported">Данные экспортированы</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">Преобразовать файл APK или темы</string>
     <string name="converting">Преобразование…</string>
     <string name="convert_unknown">Это не набор значков и не тема</string>
-    <string name="convert_to">Преобразовать в</string>
-    <string name="convert_to_hwt">Тема Huawei/Honor</string>
+    <string name="convert_into_pack">Преобразовать в набор значков</string>
+    <string name="convert_into_theme">Преобразовать в тему Huawei/Honor</string>
     <string name="convert">Преобразовать</string>
     <string name="theme_locked">Значки этой темы зашифрованы</string>
     <string name="system_themes">Темы на этом устройстве</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">Сохраняемые значки приложений, которых здесь нет: %s</string>
     <string name="import_title">Импорт библиотеки значков</string>
     <string name="install">Установить</string>
+    <string name="install_and_use">Установить и использовать</string>
     <string name="library_author">Автор</string>
     <string name="library_version">Версия</string>
     <string name="section_app_info">Сведения о приложении</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">Значки, заданные для приложений</string>
     <string name="migrate_none">В %1$s нет значков, заданных для приложений</string>
     <string name="migrate_failed">Не удалось прочитать настройки %1$s</string>
-    <string name="convert_pack">Преобразовать набор значков</string>
     <string name="library_license">Лицензия</string>
     <string name="library_homepage">Сайт</string>
     <string name="update">Обновить</string>
@@ -353,6 +359,7 @@
     <string name="section_color">Цветные значки</string>
     <string name="content_both">Monet и цветные</string>
     <string name="library_installed">Библиотека «%1$s» установлена</string>
+    <string name="library_in_use">Используется «%1$s»</string>
     <string name="apply_library">Применить «%1$s»</string>
     <string name="library_applied">Библиотека «%1$s» применена</string>
     <string name="color_shape">Форма цветных значков</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">Заменить изображением</string>
     <string name="icon_replaced">Значок заменён</string>
     <string name="color_image">Изображение</string>
-    <string name="import_zip">Импортировать</string>
+    <string name="open_file">Открыть файл</string>
+    <string name="open_file_summary">Библиотеки значков, темы, APK наборов значков или резервные копии</string>
     <string name="library_name">Название</string>
     <string name="name_required">Введите название</string>
     <string name="importing">Установка…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">Лицензии открытого ПО</string>
     <string name="loading">Загрузка</string>
     <string name="community">Библиотеки сообщества</string>
+    <string name="has_news">Есть новое</string>
     <string name="community_setting_summary">Подключается к серверам сообщества, чтобы просматривать и загружать библиотеки и проверять обновления</string>
     <string name="community_unavailable">Не удалось подключиться к библиотекам сообщества</string>
     <string name="community_offline">Нет подключения. Показан список с прошлого посещения.</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">Установите лаунчер с поддержкой наборов значков</string>
     <string name="guide_launcher_summary">Текущий лаунчер не поддерживает наборы значков; Lawnchair, Nova и Kvaesitso поддерживают.</string>
     <string name="guide_launcher_summary_samsung">One UI Home показывает наборы значков через Theme Park из Good Lock.</string>
+    <string name="get_launcher">Скачать</string>
+    <string name="get_launcher_title">Скачать лаунчер</string>
     <string name="guide_make">Создайте набор значков</string>
     <string name="guide_make_summary">Значки HomeTint в виде набора, установленного на этом устройстве</string>
     <string name="guide_apply">Примените в %1$s</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">Сообщество</string>
     <string name="tab_make">Создание</string>
     <string name="icon_effects">Вид значков</string>
+    <string name="schemes">Наборы настроек значков</string>
+    <string name="schemes_about">Набор хранит используемые библиотеки, отдельно изменённые значки и вид значков и восстанавливает всё сразу.</string>
+    <string name="scheme_save">Сохранить текущие настройки</string>
+    <string name="scheme_name">Название</string>
+    <string name="scheme_update">Заменить текущими настройками</string>
+    <string name="scheme_applied">Теперь используется «%s»</string>
+    <string name="scheme_saved">Набор «%s» сохранён</string>
+    <string name="scheme_deleted">Набор «%s» удалён</string>
     <string name="settings_appearance">Внешний вид и язык</string>
+    <string name="settings_make">Параметры создания</string>
+    <string name="section_general">Общие</string>
+    <string name="section_maintenance">Данные и обслуживание</string>
     <string name="settings_backup">Резервное копирование и восстановление</string>
     <string name="settings_trouble">Устранение неполадок</string>
     <string name="show_details">Подробнее</string>
@@ -875,7 +897,8 @@
     <string name="launcher_menu">Менять значок на главном экране</string>
     <string name="launcher_menu_summary">Добавляет «%1$s» в меню, которое открывается при удержании значка</string>
     <string name="change_icon">Изменить значок</string>
-    <string name="in_use">Используется</string>
+    <string name="in_use">Используются</string>
+    <string name="not_in_use">Не используются</string>
     <string name="use_library">Использовать эту библиотеку</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Колодец желаний</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">Автор не планирует «%s»</string>
     <string name="wish_mine">«%s» уже есть в ваших желаниях</string>
     <string name="wish_others">«%s» есть в других библиотеках</string>
+    <string name="wishes_known">Для этих приложений новое желание не нужно</string>
+    <string name="wish_already">Уже в ваших желаниях</string>
+    <string name="wish_remove_app">Убрать «%s»</string>
     <string name="wish_made">Вы загадали «%s»</string>
     <string name="wishes_mine">Мои желания</string>
     <string name="wishes_received">Желания для моих библиотек</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">Исполнено</string>
     <string name="wish_not_planned">Не планируется</string>
     <string name="wish_removed">Удалено автором</string>
-    <string name="wish_on">Загадано %s</string>
     <string name="wish_withdraw">Отозвать желание</string>
     <string name="wish_withdrawn">Желание отозвано</string>
     <string name="wish_came_true">Ваше желание «%s» исполнено</string>
     <string name="wishes_take">Принимать желания</string>
     <string name="wishes_open">Открытые желания</string>
     <string name="wishes_apps">Желаемые приложения</string>
+    <string name="wishes_number">Число желаний</string>
     <string name="wishes_confirm_header">Подтверждение исполненных желаний</string>
     <string name="wishes_confirm">Подтвердить</string>
     <string name="wish_guess">По названию: %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">Отметить: в планах</string>
     <string name="wish_mark_granted">Отметить: исполнено</string>
     <string name="wish_mark_declined">Отметить: не планируется</string>
+    <string name="answer_reason">Причина (необязательно)</string>
+    <string name="author_reason">Пояснение автора: %s</string>
+    <string name="report_reason">Пожаловаться на пояснение</string>
     <string name="wish_reopen">Отметить: в ожидании</string>
     <string name="wishes_pool_none">Желаний пока нет</string>
+    <string name="copy_list">Скопировать список</string>
+    <string name="export_list">Экспорт в CSV</string>
+    <string name="list_exported">Список экспортирован</string>
     <string name="wishes_no_library">Сейчас ни одна библиотека не принимает желания</string>
     <string name="wish_report">Жалоба на желание</string>
     <string name="feedback">Отзывы о проблемах</string>
     <string name="feedback_write">Сообщить о проблеме</string>
+    <string name="feedback_icon">Сообщить о проблеме со значком</string>
     <string name="feedback_app">Приложение</string>
     <string name="feedback_app_none">Необязательно</string>
     <string name="feedback_app_clear">Убрать приложение</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">Отметить: открыто</string>
     <string name="feedback_updated">Сообщение обновлено</string>
     <string name="feedback_deleted">Сообщение удалено</string>
+    <string name="feedback_confirm_header">Подтверждение исправленного</string>
     <string name="feedback_take">Принимать сообщения</string>
     <string name="feedback_report">Жалоба на сообщение</string>
     <string name="err_feedback_off">Эта библиотека не принимает сообщения</string>
@@ -1127,6 +1161,18 @@
         <item quantity="many">Исполнилось %d желаний</item>
         <item quantity="other">Исполнилось %d желания</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="one">Отправлено %d желание</item>
+        <item quantity="few">Отправлено %d желания</item>
+        <item quantity="many">Отправлено %d желаний</item>
+        <item quantity="other">Отправлено %d желания</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="one">Отправить остальные: %d</item>
+        <item quantity="few">Отправить остальные: %d</item>
+        <item quantity="many">Отправить остальные: %d</item>
+        <item quantity="other">Отправить остальные: %d</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="one">%d желание</item>
         <item quantity="few">%d желания</item>
@@ -1150,6 +1196,12 @@
         <item quantity="few">%d исправлено</item>
         <item quantity="many">%d исправлено</item>
         <item quantity="other">%d исправлено</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="one">%d ждёт подтверждения</item>
+        <item quantity="few">%d ждут подтверждения</item>
+        <item quantity="many">%d ждут подтверждения</item>
+        <item quantity="other">%d ждут подтверждения</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d новое</item>

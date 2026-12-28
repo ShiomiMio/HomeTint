@@ -9,7 +9,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -42,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,7 +48,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
 import io.github.libxposed.service.HookedTarget
 import kotlinx.coroutines.Dispatchers
@@ -68,14 +65,12 @@ import moe.shiomi.hometint.app.LogExport
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.Xposed
 import moe.shiomi.hometint.app.data.Failures
-import moe.shiomi.hometint.app.data.HwtThemes
 import moe.shiomi.hometint.app.data.HyperOsIcons
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
-import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.bestEffort
 
@@ -129,7 +124,9 @@ class MainActivity : ComposeActivity() {
         // Back from another top-level page goes to the start page first (m3 navigation bar). Before the pages' own
         // handlers, which come first (an open menu or search).
         BackHandler(shown != Tab.HOME) { tab = Tab.HOME }
-        TabFrame(shown, tabs, { tab = it }) { t ->
+        val resumed = LocalResumeCount.current
+        LaunchedEffect(resumed) { CommunityNews.check(applicationContext) }
+        TabFrame(shown, tabs, { tab = it }, news = { it == Tab.COMMUNITY && it != shown && CommunityNews.unseen }) { t ->
             when (t) {
                 Tab.HOME -> HomeScreen(nav)
                 Tab.LIBRARIES -> LibraryScreen(nav)
@@ -159,59 +156,6 @@ private enum class StatusAction(val label: Int) {
     SYSTEM_SCOPE(R.string.status_scope_action), RESTART_PHONE(R.string.restart_phone),
     SYSTEM_ON(R.string.turn_on), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
 }
-/**
- * The next step to icons on the home screen where they come from an icon pack (the no-root edition; the module's on a
- * home app it doesn't work in), until it is taken: a launcher that applies icon packs, then a pack, then choosing the
- * pack in that launcher, then (when it isn't already) making that launcher the home app.
- */
-private sealed interface Guide {
-    /** [samsung]: One UI Home, which shows icon packs through Theme Park. */
-    class Launcher(val samsung: Boolean) : Guide
-    data object Make : Guide
-    /** Huawei's and Honor's home apps, which show icons only from a theme: a library first, then a theme made of one. */
-    data object Library : Guide
-    data object Theme : Guide
-    /** [pack]: its name; [pkg]: its package. */
-    class Apply(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String, val pkg: String) : Guide
-    class Home(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val open: Intent) : Guide
-    /** The home app shows a pack's update once the pack is chosen again (vivo's, ColorOS': UiPrefs.repick). */
-    class Repick(val launcher: moe.shiomi.hometint.app.Launchers.PackLauncher, val pack: String) : Guide
-
-    companion object {
-        fun of(ctx: android.content.Context): Guide? {
-            // (Huawei's and Honor's launchers take themes, not icon packs: made on the Make page.)
-            val home = moe.shiomi.hometint.app.Launchers.home(ctx)
-            if (home in moe.shiomi.hometint.format.HwtTheme.LAUNCHERS) return when {
-                Edition.MODULE || !HwtThemes.shown(ctx) || HwtThemes.made(ctx) -> null
-                Store.config.libraries.isEmpty() -> Library
-                else -> Theme
-            }
-            val launcher = moe.shiomi.hometint.app.Launchers.forPacks(ctx).firstOrNull()
-            // (In either edition, however the pack was first applied: the home app shows its update only once it is
-            // chosen again.)
-            UiPrefs.repick(ctx)?.let { pkg ->
-                // (Whether the module draws the update by itself shows once LSPosed has connected.)
-                if (Edition.MODULE && Xposed.waiting()) return null
-                val record = moe.shiomi.hometint.app.data.IconPackExport.records(ctx).firstOrNull { it.pkg == pkg }
-                if (launcher != null && launcher.pkg == home && record != null &&
-                    moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, pkg) != null &&
-                    !moe.shiomi.hometint.app.Launchers.redrawsPacks(ctx, launcher.pkg)) return Repick(launcher, record.name)
-                UiPrefs.setRepick(ctx, null)
-            }
-            if (Edition.MODULE && (HyperOsIcons.supported || moe.shiomi.hometint.app.Launchers.hooksHome(home))) return null
-            // (Again when the pack was uninstalled since, or no launcher here shows one any more: nothing HomeTint does
-            // reaches a home screen then.)
-            launcher ?: return Launcher(home == moe.shiomi.hometint.app.Launchers.SAMSUNG)
-            val pack = moe.shiomi.hometint.app.data.IconPackExport.records(ctx)
-                .firstOrNull { moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, it.pkg) != null } ?: return Make
-            if (!UiPrefs.guideDone(ctx)) return Apply(launcher, pack.name, pack.pkg)
-            // (The pack shows only on the home screen of the launcher that applies it: the default one is listed first.)
-            if (UiPrefs.guideHomeDone(ctx) || launcher.pkg == home) return null
-            return moe.shiomi.hometint.app.Launchers.homeSettings(ctx)?.let { Home(launcher, it) }
-        }
-    }
-}
-
 /** [more]: a second, lesser action beside [action] (a text button). */
 private class Status(val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null) {
     /** The module is in the launcher: whatever else it says, not that LSPosed or the launcher's tick in it is missing. */
@@ -319,7 +263,6 @@ internal fun HomeScreen(nav: Nav) {
     val stageNames = c.chain.filter { it.enabled && (oplus || it.stage != moe.shiomi.hometint.core.Rules.Stage.SYSTEM) }.map { Labels.stage(ctx, it.stage) }
     val iconsHeader = stringResource(R.string.section_icons)
     val rulesSummary = if (c.rules.isEmpty()) null else pluralStringResource(R.plurals.custom_count, c.rules.size, c.rules.size)
-    val packTick = moe.shiomi.hometint.app.data.IconPackExport.recordsTick.intValue
     // Settings moved here from the other edition, still installed: offered to uninstall, with what that means for the
     // packs it made (they stay its own: signed with its key, only it can update them).
     var movedTick by remember { mutableIntStateOf(0) }
@@ -334,10 +277,7 @@ internal fun HomeScreen(nav: Nav) {
                 .count { moe.shiomi.hometint.app.data.IconPackExport.installed(ctx, it)?.installer == from }
         }
     }
-    var guideTick by remember { mutableIntStateOf(0) }
-    val guide by produceState<Guide?>(null, resumed, packTick, guideTick, xTick, c.libraries.isEmpty(), HwtThemes.tick.intValue) {
-        value = withContext(Dispatchers.IO) { runCatching { Guide.of(ctx) }.getOrNull() }
-    }
+    val guide = rememberGuide(nav, Failures.START, xTick)
 
     // Library updates (new versions, changes in libraries a library made here took icons from, updates installed by
     // themselves): shown here and on the libraries page, never as notifications.
@@ -389,7 +329,6 @@ internal fun HomeScreen(nav: Nav) {
 
     // Asks GitHub for a newer version once a day, when the start page shows (switched off in Settings).
     LaunchedEffect(resumed) { AppUpdates.checkIfDue(ctx) }
-    val guideHeader = stringResource(if (guide is Guide.Repick) R.string.icon_packs else R.string.guide_header)
     // What failed in the background since HomeTint was last open: said until it is closed, or works.
     val failTick = Failures.tick.intValue
     val kept by produceState(emptyList<Failures.Kept>(), failTick, resumed) { value = withContext(Dispatchers.IO) { Failures.kept(ctx) } }
@@ -465,53 +404,25 @@ internal fun HomeScreen(nav: Nav) {
                 ) { Text(stringResource(R.string.app_update_found, r.version)) }
             }
         }
-        guide?.let { g ->
-            group(guideHeader, 1, id = "guide") { _, shapes ->
-                GuideItem(g, shapes) {
-                    when (g) {
-                        // (One UI: Theme Park's page in the Galaxy Store. Other launchers come from wherever the user gets apps.)
-                        is Guide.Launcher -> if (g.samsung) openOrSay(ctx, Failures.START, Intent(Intent.ACTION_VIEW,
-                            "samsungapps://ProductDetail/${moe.shiomi.hometint.app.Launchers.THEME_PARK}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else Unit
-                        // (On top of the packs page: back there it shows the pack being made, and starts the system's
-                        // install confirmation, which an app's page may only start while in front.)
-                        Guide.Make -> {
-                            nav.open(Dest.IconPacks)
-                            PackEditActivity.open(ctx)
-                        }
-                        Guide.Library -> nav.open(Dest.AddLibrary)
-                        Guide.Theme -> nav.open(Dest.Themes)
-                        is Guide.Apply -> {
-                            // (Done once the launcher's screen opens: choosing the pack there is the user's.)
-                            if (openOrSay(ctx, Failures.START, g.launcher.open(g.pkg))) {
-                                UiPrefs.setGuideDone(ctx)
-                                guideTick++
-                            }
-                        }
-                        is Guide.Repick -> if (openOrSay(ctx, Failures.START, g.launcher.open)) {
-                            UiPrefs.setRepick(ctx, null)
-                            guideTick++
-                        }
-                        is Guide.Home -> if (openOrSay(ctx, Failures.START, g.open)) {
-                            UiPrefs.setGuideHomeDone(ctx)
-                            guideTick++
-                        }
-                    }
-                }
-            }
-        }
-        if (firstUse) group(guideTitle.takeIf { guide == null || guide is Guide.Repick }, 1, id = "first") { _, shapes ->
+        guide.show(this)
+        if (firstUse) group(guideTitle.takeIf { guide.next == null || guide.next is Guide.Repick }, 1, id = "first") { _, shapes ->
             FirstUseItem(shapes, onAdd = { nav.open(Dest.AddLibrary) }, onBrowse = if (CommunityFeature.enabled) ({ nav.open(Dest.Community) }) else null) {
                 UiPrefs.setGuideLibraryDone(ctx)
             }
         }
         pack?.let { p ->
             group(packHeader, 1, id = "pack") { _, shapes ->
-                CurrentPackItem(p, shapes, applies = guide == null, onMissing = { nav.open(Dest.Missing) }, onOpen = { nav.open(Dest.IconPacks) })
+                CurrentPackItem(p, shapes, applies = guide.next == null, onMissing = { nav.open(Dest.Missing) }, onOpen = { nav.open(Dest.IconPacks) })
             }
         }
         libraryNotices(notices, resources)
-        group(iconsHeader, 2) { i, shapes ->
-            if (i == 0) {
+        // What the icons are now, then what can be changed: another library, one app's icon, how they all look.
+        val rows = listOfNotNull(if (c.libraries.isEmpty()) null else "library", "apps", "look",
+            // (Once there is a look of one's own to save.)
+            "schemes".takeIf { c.schemes.isNotEmpty() || c.libraries.isNotEmpty() || c.rules.isNotEmpty() || c.colorRules.isNotEmpty() })
+        group(iconsHeader, rows.size, key = { rows[it] }) { i, shapes ->
+            if (rows[i] == "library") LibrariesInUse(c.libraries, shapes) { nav.open(Dest.Libraries) }
+            else if (rows[i] == "apps") {
                 val label = stringResource(R.string.apps)
                 val content = @Composable { Text(label) }
                 val under = @Composable {
@@ -529,9 +440,28 @@ internal fun HomeScreen(nav: Nav) {
                     verticalAlignment = listItemAlignment(), leadingContent = leading, supportingContent = under, content = content)
                 else SegmentedListItem(onClick = open, shapes = shapes, colors = segmentedColors(),
                     verticalAlignment = listItemAlignment(), leadingContent = leading, supportingContent = under, content = content)
-            } else NavItem(R.drawable.ic_palette, stringResource(R.string.icon_effects), stageNames.joinToString(" › "), shapes, sel(Dest.Chain)) { nav.open(Dest.Chain) }
+            } else if (rows[i] == "schemes") NavItem(R.drawable.ic_style, stringResource(R.string.schemes), c.schemes.firstOrNull { it.isUsed(c) }?.name, shapes, sel(Dest.Schemes)) { nav.open(Dest.Schemes) }
+            else NavItem(R.drawable.ic_palette, stringResource(R.string.icon_effects), stageNames.joinToString(" › "), shapes, sel(Dest.Chain)) { nav.open(Dest.Chain) }
         }
     }
+}
+
+/** The library in use (the first one, with the others under it), which opens the list to choose another. */
+@Composable
+private fun LibrariesInUse(libraries: List<moe.shiomi.hometint.app.data.LibraryRef>, shapes: ListItemShapes, onOpen: () -> Unit) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val used = libraries.filter { it.enabled }
+    val first = used.firstOrNull()
+    if (first == null) return NavItem(R.drawable.ic_collections, stringResource(R.string.libraries), stringResource(R.string.not_in_use), shapes, onClick = onOpen)
+    val others = used.drop(1).map { it.title(locale) }
+    SegmentedListItem(
+        onClick = onOpen, shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
+        leadingContent = { LibraryCover(first) },
+        overlineContent = { Text(stringResource(R.string.in_use)) },
+        supportingContent = if (others.isEmpty()) null else ({
+            Text(android.icu.text.ListFormatter.getInstance(locale).format(others), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }),
+    ) { Text(first.title(locale)) }
 }
 
 // What the status card's buttons start, outside the page: another tab or a phone turned meanwhile doesn't end it, and a
@@ -664,49 +594,6 @@ private fun MovedItem(packs: Int, shapes: ListItemShapes, onUninstall: () -> Uni
         },
     ) { Text(stringResource(R.string.moved_other_installed, other)) }
 }
-
-/** The guide's step: what to do and why, and the button that does it (none for installing a launcher). */
-@Composable
-private fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
-    val ctx = LocalContext.current
-    val (title, summary, action) = when (g) {
-        is Guide.Launcher -> Triple(stringResource(R.string.guide_launcher),
-            stringResource(if (g.samsung) R.string.guide_launcher_summary_samsung else R.string.guide_launcher_summary), if (g.samsung) stringResource(R.string.open) else null)
-        Guide.Make -> Triple(stringResource(R.string.guide_make), stringResource(R.string.guide_make_summary), stringResource(R.string.create))
-        Guide.Library -> Triple(stringResource(R.string.guide_library), stringResource(R.string.guide_library_summary), stringResource(R.string.add))
-        Guide.Theme -> Triple(stringResource(R.string.install_hwt), null, stringResource(R.string.open))
-        is Guide.Apply -> Triple(stringResource(R.string.guide_apply, g.launcher.appLabel), stringResource(R.string.guide_apply_summary, g.pack),
-            stringResource(R.string.open))
-        is Guide.Repick -> Triple(stringResource(R.string.guide_repick, g.pack), stringResource(
-            if (g.launcher.pkg == moe.shiomi.hometint.app.Launchers.SAMSUNG) R.string.guide_repick_summary_samsung else R.string.guide_repick_summary,
-        ), stringResource(R.string.open))
-        is Guide.Home -> Triple(stringResource(R.string.guide_home, g.launcher.label), stringResource(R.string.guide_home_summary),
-            stringResource(R.string.open))
-    }
-    // (The app where the pack is chosen, else the launcher to make the home app.)
-    val launcher = (g as? Guide.Apply)?.launcher?.appPkg ?: (g as? Guide.Home)?.launcher?.pkg ?: (g as? Guide.Repick)?.launcher?.pkg
-    SegmentedListItem(
-        verticalAlignment = listItemAlignment(),
-        shapes = shapes,
-        colors = segmentedColors(),
-        leadingContent = {
-            if (launcher != null) {
-                val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
-                PreviewImage("guide:$launcher", Spacing.Space700) {
-                    runCatching { ctx.packageManager.getApplicationIcon(launcher).toBitmap(px, px) }.getOrNull()
-                }
-            } else ListIcon(when (g) {
-                Guide.Make -> R.drawable.ic_grid_view
-                Guide.Library -> R.drawable.ic_library_add
-                Guide.Theme -> R.drawable.ic_file_open
-                else -> R.drawable.ic_info
-            })
-        },
-        supportingContent = summary?.let { { Text(it) } },
-        trailingContent = action?.let { label -> { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(label) } } },
-    ) { Text(title) }
-}
-
 @Composable
 private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = null, onAction: (StatusAction) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -817,6 +704,7 @@ private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
 private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
     // Live answer from the module inside the launcher (null if it isn't loaded there, or predates the bridge).
     val live = LauncherBridge.query(ctx)
+    if (live != null) UiPrefs.setShowsColor(ctx, live.themed == false)
     val target = s.target
     return when {
         !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE)
@@ -846,8 +734,9 @@ private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
             // turns the launcher's setting on itself.
             if (Launchers.stylePicker(ctx) != null) StatusAction.ICON_STYLE else StatusAction.THEMED_ON)
         else -> Status(Tone.GOOD, R.string.status_active,
-            lines(ctx.getString(R.string.value_detail, ctx.getString(R.string.status_framework, s.framework), "API ${s.api}"),
-                live?.launcherVersion?.let { ctx.getString(R.string.launcher_version, it) }), null)
+            listPhrase(ctx.resources.configuration.locales[0], listOfNotNull(
+                ctx.getString(R.string.value_detail, ctx.getString(R.string.status_framework, s.framework), "API ${s.api}"),
+                live?.launcherVersion?.let { ctx.getString(R.string.launcher_version, it) })), null)
     }
 }
 

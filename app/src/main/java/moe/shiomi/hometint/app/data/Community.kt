@@ -25,6 +25,7 @@ import moe.shiomi.hometint.format.bool
 import moe.shiomi.hometint.format.int
 import moe.shiomi.hometint.format.list
 import moe.shiomi.hometint.format.long
+import moe.shiomi.hometint.format.obj
 import moe.shiomi.hometint.format.str
 import java.io.File
 import java.io.IOException
@@ -141,6 +142,8 @@ object Community {
         val feedback: Boolean? = null,
         /** How many wished-for apps the version just uploaded may have brought (in the answer to an upload only). */
         val toConfirm: Int = 0,
+        /** The same for feedback it may have dealt with. */
+        val toFix: Int = 0,
     ) {
         /** Who uploaded it, as shown: the name they chose, else "@" and their GitHub user name. */
         val who: String? get() = ownerName ?: owner?.let { "@$it" }
@@ -349,37 +352,62 @@ object Community {
     @WorkerThread
     fun catalog(ctx: Context, source: String): Catalog {
         cleanup(ctx)
-        val dir = dir(ctx, source)
-        val cached = File(dir, "catalog.json")
-        val tag = File(dir, "catalog.etag")
-        val fresh = runCatching {
-            val c = open(source, source + "api/v1/catalog", etag = tag.takeIf { it.isFile && cached.isFile }?.readText())
-            try {
-                when (c.responseCode) {
-                    HttpURLConnection.HTTP_NOT_MODIFIED -> cached.readBytes()
-                    HttpURLConnection.HTTP_OK -> {
-                        val b = c.inputStream.use { LibraryZip.readLimited(it, MAX_CATALOG_BYTES) } ?: throw IOException("catalog too large")
-                        parse(source, b)
-                        keep(cached, b)
-                        val etag = c.getHeaderField("ETag")?.takeIf { it.length <= 100 && it.none(Char::isISOControl) }
-                        if (etag != null) keep(tag, etag.toByteArray()) else tag.delete()
-                        b
-                    }
-                    // (Reached, and refused: the server says why, "region_unsupported" for example.)
-                    else -> {
-                        answer(c)
-                        throw IOException("HTTP ${c.responseCode}")
-                    }
-                }
-            } finally {
-                c.disconnect()
-            }
-        }
+        val cached = File(dir(ctx, source), "catalog.json")
+        val fresh = runCatching { refreshed(source, "catalog", cached, MAX_CATALOG_BYTES) { parse(source, it) } }
         fresh.getOrNull()?.let { return parse(source, it) }
         val why = fresh.exceptionOrNull()
         if (cached.isFile) bestEffort { return parse(source, cached.readBytes(), stale = true, refused = why as? ApiException) }
         throw why as? ApiException ?: UnavailableException(why ?: IOException("unavailable"))
     }
+
+    /** What `api/v1/`[path] says now: fetched into [cached] when it changed since (and passed [check]), else what is there. */
+    private fun refreshed(source: String, path: String, cached: File, max: Int, check: (ByteArray) -> Unit): ByteArray {
+        val tag = File(cached.path.removeSuffix(".json") + ".etag")
+        val c = open(source, source + "api/v1/$path", etag = tag.takeIf { it.isFile && cached.isFile }?.readText())
+        try {
+            return when (c.responseCode) {
+                HttpURLConnection.HTTP_NOT_MODIFIED -> cached.readBytes()
+                HttpURLConnection.HTTP_OK -> {
+                    val b = c.inputStream.use { LibraryZip.readLimited(it, max) } ?: throw IOException("$path too large")
+                    check(b)
+                    keep(cached, b)
+                    val etag = c.getHeaderField("ETag")?.takeIf { it.length <= 100 && it.none(Char::isISOControl) }
+                    if (etag != null) keep(tag, etag.toByteArray()) else tag.delete()
+                    b
+                }
+                // (Reached, and refused: the server says why, "region_unsupported" for example.)
+                else -> {
+                    answer(c)
+                    throw IOException("HTTP ${c.responseCode}")
+                }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /**
+     * How many of the apps on this device each library of [source]'s catalog has icons for, by its zip's SHA-256 (the apps
+     * are matched here: which ones are installed is never sent). Empty at a server that doesn't say.
+     */
+    @WorkerThread
+    fun usable(ctx: Context, source: String): Map<String, Int> {
+        val cached = File(dir(ctx, source), "apps.json")
+        val bytes = runCatching { refreshed(source, "apps", cached, MAX_CATALOG_BYTES) { Json.obj(it) ?: throw IOException("bad answer") } }
+            .getOrElse { if (cached.isFile) runCatching { cached.readBytes() }.getOrNull() else null } ?: return emptyMap()
+        val o = Json.obj(bytes) ?: return emptyMap()
+        val here = Apps.load(ctx).mapTo(HashSet()) { it.pkg }
+        val packages = o.list("packages").map { it in here }
+        return o.obj("libraries").orEmpty().entries.take(MAX_ENTRIES).associate { (sha, apps) ->
+            sha to (apps as? List<*>).orEmpty().mapNotNullTo(HashSet()) { (it as? Number)?.toInt() }.count { packages.getOrNull(it) == true }
+        }
+    }
+
+    /** Library [id] as [source]'s catalog had it at the last visit (nothing is fetched). */
+    @WorkerThread
+    fun remembered(ctx: Context, source: String, id: String): Entry? = runCatching {
+        parse(source, File(dir(ctx, source), "catalog.json").readBytes(), stale = true).entries.firstOrNull { it.id == id }
+    }.getOrNull()
 
     /**
      * Libraries installed from a catalog whose copy from the last visit (nothing is fetched) lists a newer version:
@@ -1214,7 +1242,7 @@ object Community {
             val o = authed(ctx, source, "POST", path, f) { p -> progress(if (p >= 1f) UploadStage.CHECKING else UploadStage.SENDING, p) }
             val e = entry(source, o["library"].asObject()) ?: throw IOException("bad answer")
             remember(ctx, lib.id, source, e.id)
-            return e.copy(toConfirm = o.int("wishes").coerceAtLeast(0))
+            return e.copy(toConfirm = o.int("wishes").coerceAtLeast(0), toFix = o.int("feedback").coerceAtLeast(0))
         } finally {
             f.delete()
         }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.NavigationItemIconPosition
@@ -43,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -92,7 +96,7 @@ internal fun dialogForSheet(): Boolean = LocalPane.current != Embedding.Pane.ALO
  * tab keeps its state (scroll position, open menus) while another one shows.
  */
 @Composable
-fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composable (Tab) -> Unit) {
+fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, news: (Tab) -> Boolean = { false }, content: @Composable (Tab) -> Unit) {
     val width = windowWidthDp()
     val rail = showsRail()
     val reselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -110,7 +114,7 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
                 WideNavigationRailItem(
                     selected = t == tab,
                     onClick = { tap(t) },
-                    icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
+                    icon = { TabIcon(t, t == tab, news(t)) },
                     label = { TabLabel(t) },
                     railExpanded = false,
                 )
@@ -137,7 +141,7 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
                         ShortNavigationBarItem(
                             selected = t == tab,
                             onClick = { tap(t) },
-                            icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
+                            icon = { TabIcon(t, t == tab, news(t)) },
                             label = { TabLabel(t) },
                             // m3 navigation bar: icon and label side by side from medium windows on.
                             iconPosition = if (width >= MEDIUM_WIDTH) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,
@@ -146,6 +150,15 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
                 }
             }
         }
+    }
+}
+
+/** A tab's icon; with [news], the small dot that says so (m3 Badges). */
+@Composable
+private fun TabIcon(t: Tab, selected: Boolean, news: Boolean) {
+    val said = stringResource(R.string.has_news)
+    BadgedBox(badge = { if (news) Badge(Modifier.semantics { contentDescription = said }) }) {
+        Icon(painterResource(if (selected) t.selectedIcon else t.icon), contentDescription = null)
     }
 }
 

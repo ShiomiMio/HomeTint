@@ -213,14 +213,15 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
     val install = stringResource(when {
         same -> R.string.reinstall
         replaces != null -> R.string.update
-        else -> R.string.install
+        else -> R.string.install_and_use
     })
     /** [asPack]: installed switched off and made into an icon pack of its own (the icon pack page shows how it goes). */
     fun start(replace: String?, asPack: Boolean = false) {
         val i = s ?: return
         inspections.take(token)
-        Libraries.Task.install(ctx, i, community, replace, asPack, content = content)
-        if (asPack) bestEffort { ctx.startActivity(Dest.IconPacks.intent(ctx)) }
+        Libraries.Task.install(ctx, i, community, replace, asPack, content = content, use = !asPack)
+        // (Where it says how it goes, and what is left to do.)
+        bestEffort { ctx.startActivity((if (asPack) Dest.IconPacks else Dest.Libraries).intent(ctx)) }
         installed()
     }
     // An update: what it changes against the installed version (worked out off the main thread; every picture made
@@ -373,8 +374,8 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     if (cover != null) PreviewImage("zipc:${s.file.name}:$cover", Spacing.Space700) { Libraries.thumbnail(s.file, cover, 256) }
                     else PreviewImage("zipauto:${s.file.name}:$px", Spacing.Space700) { Covers.forInspection(ctx, s, px) }
                 },
-                // (Who made it and which version, as on the library's own page.)
-                supportingContent = { Text(lines(pluralStringResource(R.plurals.covers_apps, s.matched, s.matched), s.meta.author, s.meta.version)) },
+                supportingContent = { Text(pluralStringResource(R.plurals.covers_apps, s.matched, s.matched)) },
+                trailingContent = trailing(s.meta.version.ifEmpty { null }?.let { stringResource(R.string.version_value, it) }),
             ) { Text(listPhrase(parts)) }
         }
         // From a community, right under it: its ratings (a way to its ratings and reviews, where it is rated) and who
@@ -419,6 +420,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
         // (and with the row under them).
         val homepage = s.meta.homepage
         val facts = buildList {
+            if (s.meta.author.isNotEmpty()) add(Triple(R.drawable.ic_account_circle, R.string.library_author, s.meta.author))
             if (s.meta.license.isNotEmpty()) add(Triple(R.drawable.ic_license, R.string.library_license, s.meta.license))
             if (homepage != null) add(Triple(R.drawable.ic_link, R.string.library_homepage, homepage))
         }

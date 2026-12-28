@@ -6,24 +6,24 @@ package moe.shiomi.hometint.app.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
-import androidx.compose.material3.ListItemShapes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import moe.shiomi.hometint.app.data.Failures
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,11 +58,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryMaker
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.ordered
 
 /** The libraries on this phone: which are used, in which order (first match wins); each opens its page. */
 class LibraryActivity : ComposeActivity() {
@@ -144,6 +147,11 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
         val i = incoming
         if (i != null && asked != i.at) openFile(i.uri) { asked = i.at }
     }
+    val guide = rememberGuide(nav, LIBRARIES)
+    // The ones in use, the first first; the rest under them.
+    val inUse = remember { Reorder(libs.filter { it.enabled }, { it.id }) { list -> Store.update { it.ordered(list.map(LibraryRef::id)) } } }
+    LaunchedEffect(tick, inUse.held) { inUse.show(Store.config.libraries.filter { it.enabled }) }
+    val unusedHeader = stringResource(R.string.not_in_use)
     val shareText = stringResource(R.string.share)
     val applyText = stringResource(R.string.apply)
 
@@ -194,10 +202,11 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 }
                 Libraries.Task.Kind.INSTALL -> Unit
             }
-            // Installed (switched off, like a downloaded theme): offer to apply it.
-            val r = snackbar.showSnackbar(resources.getString(R.string.library_installed, title), actionLabel = applyText,
-                duration = SnackbarDuration.Long)
-            if (r == SnackbarResult.ActionPerformed) Store.config.libraries.firstOrNull { it.id == ref.id }?.let { actions.apply(it) }
+            // Installed and used at once (Undo: kept, switched off); one installed any other way is offered.
+            val used = Store.config.libraries.any { it.id == ref.id && it.enabled }
+            val r = snackbar.showSnackbar(resources.getString(if (used) R.string.library_in_use else R.string.library_installed, title),
+                actionLabel = if (used) resources.getString(R.string.undo) else applyText, duration = SnackbarDuration.Long)
+            if (r == SnackbarResult.ActionPerformed) Store.config.libraries.firstOrNull { it.id == ref.id }?.let { if (used) actions.disable(it) else actions.apply(it) }
         }
         if (Libraries.Task.finished === done) Libraries.Task.finished = null
     }
@@ -206,6 +215,11 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     val notices = rememberLibraryNotices(null, held)
     val listing = LocalPane.current == Embedding.Pane.LIST
     val task = LocalTaskId.current
+    val row = @Composable { lib: LibraryRef, shapes: ListItemShapes, order: Reorder<LibraryRef>? ->
+        LibraryEntry(lib, shapes, order, if (listing) Embedding.isOpen(task, Dest.Library(lib.id).key) else null, packUpdates[lib.id] != null, actions) {
+            nav.open(Dest.Library(lib.id))
+        }
+    }
     // Drag and drop: a zip dropped on the page is imported like a picked one.
     DropTarget(accept = { it.endsWith("zip") || it == "application/octet-stream" }, onDrop = { uri -> openFile(uri) { } }) {
         Page(
@@ -229,46 +243,62 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
         ) {
             if (importing) libraryJob()
             exports()
+            // (Where a library in use doesn't reach the home screen by itself: how it gets there.)
+            if (inUse.items.isNotEmpty()) guide.show(this)
             libraryNotices(notices, resources)
             if (!importing && libs.isEmpty()) {
                 item(contentType = "empty") {
                     EmptyState(stringResource(R.string.libraries_empty), R.drawable.ic_collections, modifier = Modifier.fillParentMaxHeight(), supporting = stringResource(R.string.guide_library_summary))
                 }
             }
-            group(null, libs.size, key = { libs[it].id }, id = "libraries") { i, shapes ->
-                val lib = libs[i]
-                var menu by remember { mutableStateOf(false) }
-                // Not saveable: a library brought back with Undo has the same key and must not come back dismissed.
-                val positional = SwipeToDismissBoxDefaults.positionalThreshold
-                val swipe = remember(lib.id) { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positional) }
-                SwipeToDismissBox(
-                    state = swipe,
-                    enableDismissFromStartToEnd = false,
-                    onDismiss = { actions.delete(lib) },
-                    // Only while swiping: the row's pressed shape would show it at the corners otherwise.
-                    backgroundContent = {
-                        if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) SwipeAction(R.drawable.ic_delete, stringResource(R.string.delete)) { actions.delete(lib) }
-                    },
-                ) {
-                    Box {
-                        LibraryRow(
-                            lib, shapes, if (listing) Embedding.isOpen(task, Dest.Library(lib.id).key) else null, packUpdates[lib.id] != null,
-                            onOpen = { nav.open(Dest.Library(lib.id)) }, onMenu = { menu = true },
-                        ) { on -> if (on) actions.apply(lib) else actions.disable(lib) }
-                        // (Holding the row, or a secondary click: the everyday ones; the rest is on its page.)
-                        val items = buildList<Triple<Int, Int, () -> Unit>> {
-                            // Made here: a new version can be made (from the same apps or the same pack, which may be newer).
-                            if (lib.source != null) add(Triple(R.string.update, R.drawable.ic_refresh) { actions.update(lib) })
-                            add(Triple(R.string.rename, R.drawable.ic_edit) { actions.rename(lib) })
-                            add(Triple(R.string.share, R.drawable.ic_share) { actions.share(lib) })
-                            if (i > 0) add(Triple(R.string.move_up, R.drawable.ic_arrow_upward) { actions.reorder(lib, -1) })
-                            if (i < libs.lastIndex) add(Triple(R.string.move_down, R.drawable.ic_arrow_downward) { actions.reorder(lib, 1) })
-                            add(Triple(R.string.delete, R.drawable.ic_delete) { actions.delete(lib) })
+            val used = inUse.items
+            val rest = libs.filter { !it.enabled }
+            if (used.isNotEmpty()) {
+                item(contentType = "header", key = "used") { GroupHeader(stringResource(R.string.in_use)) }
+                // (In one item: a row dragged past the others is drawn over them.)
+                item(contentType = "used", key = "used:rows") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        used.forEachIndexed { i, lib ->
+                            key(lib.id) { row(lib, ListItemDefaults.segmentedShapes(index = i, count = used.size), inUse.takeIf { used.size > 1 }) }
                         }
-                        DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) { ActionItems(items) { menu = false } }
                     }
                 }
             }
+            group(if (used.isEmpty()) null else unusedHeader, rest.size, key = { rest[it].id }, id = "libraries") { i, shapes -> row(rest[i], shapes, null) }
+        }
+    }
+}
+
+/** [LibraryRow] with what is done to it: opened, switched, removed by a swipe, and the everyday actions by holding it. */
+@Composable
+private fun LibraryEntry(
+    lib: LibraryRef, shapes: ListItemShapes, order: Reorder<LibraryRef>?, selected: Boolean?, updatable: Boolean, actions: LibraryActions, onOpen: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    // Not saveable: a library brought back with Undo has the same key and must not come back dismissed.
+    val positional = SwipeToDismissBoxDefaults.positionalThreshold
+    val swipe = remember(lib.id) { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positional) }
+    SwipeToDismissBox(
+        state = swipe,
+        modifier = if (order != null) Modifier.reordered(order, lib.id) else Modifier,
+        enableDismissFromStartToEnd = false,
+        onDismiss = { actions.delete(lib) },
+        // Only while swiping: the row's pressed shape would show it at the corners otherwise.
+        backgroundContent = {
+            if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) SwipeAction(R.drawable.ic_delete, stringResource(R.string.delete)) { actions.delete(lib) }
+        },
+    ) {
+        Box {
+            LibraryRow(lib, shapes, order, selected, updatable, onOpen = onOpen, onMenu = { menu = true }) { on -> if (on) actions.apply(lib) else actions.disable(lib) }
+            // (Holding the row, or a secondary click: the everyday ones, all on its page too.)
+            val items = buildList<Triple<Int, Int, () -> Unit>> {
+                // Made here: a new version can be made (from the same apps or the same pack, which may be newer).
+                if (lib.source != null) add(Triple(R.string.update, R.drawable.ic_refresh) { actions.update(lib) })
+                add(Triple(R.string.rename, R.drawable.ic_edit) { actions.rename(lib) })
+                add(Triple(R.string.share, R.drawable.ic_share) { actions.share(lib) })
+                add(Triple(R.string.delete, R.drawable.ic_delete) { actions.delete(lib) })
+            }
+            DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) { ActionItems(items) { menu = false } }
         }
     }
 }
@@ -290,16 +320,23 @@ internal fun LazyListScope.libraryJob() = group(null, 1, id = "importing") { _, 
 /** One library: its picture, who made it and how many apps here it has icons for, and its switch. [selected]: see [NavItem]. */
 @Composable
 private fun LibraryRow(
-    lib: LibraryRef, shapes: ListItemShapes, selected: Boolean?, updatable: Boolean, onOpen: () -> Unit, onMenu: () -> Unit,
+    lib: LibraryRef, shapes: ListItemShapes, order: Reorder<LibraryRef>?, selected: Boolean?, updatable: Boolean, onOpen: () -> Unit, onMenu: () -> Unit,
     onSwitch: (Boolean) -> Unit,
 ) {
     val title = lib.title(LocalConfiguration.current.locales[0])
     val more = stringResource(R.string.more_choices)
-    val leading = @Composable { LibraryCover(lib) }
+    val source = order?.interaction(lib.id)
+    val leading = @Composable {
+        if (order == null) LibraryCover(lib)
+        else Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Space150), verticalAlignment = Alignment.CenterVertically) {
+            DragHandle(order, lib.id)
+            LibraryCover(lib)
+        }
+    }
     val supporting = @Composable {
-        // (What it holds is on its page; a newer version of it as a label under them.)
+        // (What it holds and whose it is are on its page; a newer version of it as a label under it.)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
-            Text(lines(lib.author, pluralStringResource(R.plurals.covers_apps, lib.matched, lib.matched)))
+            Text(pluralStringResource(R.plurals.covers_apps, lib.matched, lib.matched))
             if (updatable) StatusLabel(stringResource(R.string.update_available),
                 MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         }
@@ -308,11 +345,11 @@ private fun LibraryRow(
     val content = @Composable { Text(title) }
     if (selected != null) SegmentedListItem(
         selected = selected, onClick = onOpen, onLongClick = onMenu, onLongClickLabel = more, modifier = Modifier.secondaryClick(onMenu),
-        verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+        verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(), interactionSource = source,
         leadingContent = leading, supportingContent = supporting, trailingContent = trailing, content = content,
     ) else SegmentedListItem(
         onClick = onOpen, onLongClick = onMenu, onLongClickLabel = more, modifier = Modifier.secondaryClick(onMenu),
-        verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+        verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(), interactionSource = source,
         leadingContent = leading, supportingContent = supporting, trailingContent = trailing, content = content,
     )
 }

@@ -60,6 +60,7 @@ import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.using
 import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.bestEffort
@@ -101,7 +102,6 @@ internal class LibraryActions(
     val rename: (LibraryRef) -> Unit,
     val share: (LibraryRef) -> Unit,
     val delete: (LibraryRef) -> Unit,
-    val reorder: (LibraryRef, Int) -> Unit,
     val setAutoUpdate: (LibraryRef, Boolean) -> Unit,
     /** What a library can be made into, or saved as: label, icon, action. */
     val makes: (LibraryRef) -> List<Triple<Int, Int, () -> Unit>>,
@@ -180,7 +180,7 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
         if (lib.color > 0 || mono.isNotEmpty() || color.isNotEmpty()) {
             dialog = LibDialog.Apply(lib.id)
         } else {
-            Store.update { cfg -> cfg.copy(libraries = cfg.libraries.map { if (it.id == lib.id) it.copy(enabled = true) else it }) }
+            Store.update { it.using(lib.id) }
         }
     }
 
@@ -237,14 +237,6 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
         deleted()
     }
 
-    fun reorder(lib: LibraryRef, by: Int) = Store.update { c ->
-        val l = c.libraries.toMutableList()
-        val i = l.indexOfFirst { it.id == lib.id }
-        val j = i + by
-        if (i < 0 || j !in l.indices) c else c.copy(libraries = l.apply { add(j, removeAt(i)) })
-    }
-
-
     when (val d = dialog) {
         is LibDialog.Name -> RenameLibraryDialog(d.libId, d.initial) { dialog = null }
         is LibDialog.Apply -> {
@@ -260,7 +252,6 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
         rename = { lib -> dialog = LibDialog.Name(lib.id, lib.title(locale)) },
         share = { lib -> share(lib) },
         delete = ::delete,
-        reorder = ::reorder,
         setAutoUpdate = ::setAutoUpdate,
         makes = { lib ->
             buildList {

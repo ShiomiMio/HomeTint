@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -54,7 +54,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
+import moe.shiomi.hometint.app.data.Community
 import moe.shiomi.hometint.app.data.DiffIcon
+import moe.shiomi.hometint.app.data.Feedbacks
 import moe.shiomi.hometint.app.data.LibIcon
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryDiff
@@ -115,6 +117,11 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
         value = withContext(Dispatchers.IO) { runCatching { LibraryMaker.packUpdates(ctx, listOf(lib))[id] }.getOrNull() }
     }
     val community = lib.community?.takeIf { CommunityFeature.enabled }
+    // Where it came from, when wishes can be made there and problems told (as it was at the last visit).
+    val there by produceState<Pair<String, Community.Entry>?>(null, id, tick, LocalResumeCount.current) {
+        value = withContext(Dispatchers.IO) { CommunityFeature.remembered(ctx, lib) }
+    }
+    val tell = there?.takeIf { it.second.feedback == true }
     // The icons shown under it: colour or Monet ones.
     var showColor by rememberSaveable(id) { mutableStateOf(true) }
     val listState = rememberLazyListState()
@@ -129,12 +136,14 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
             val more = buildList<Triple<Int, Int, () -> Unit>> {
                 // Made here: a new version can be made (from the same apps or the same pack).
                 if (lib.source != null) add(Triple(R.string.update, R.drawable.ic_refresh) { actions.update(lib) })
-                if (at > 0) add(Triple(R.string.move_up, R.drawable.ic_arrow_upward) { actions.reorder(lib, -1) })
-                if (at < libs.lastIndex) add(Triple(R.string.move_down, R.drawable.ic_arrow_downward) { actions.reorder(lib, 1) })
                 // Installed from a community: its page there (ratings, reviews, its uploader).
                 community?.let { c -> add(Triple(R.string.library_view_community, R.drawable.ic_reviews) { CommunityLibraryActivity.open(ctx, c, name = title) }) }
+                there?.takeIf { it.second.wishes == true }?.let { (s, e) -> add(Triple(R.string.wish_make, R.drawable.ic_wand_stars) { WishActivity.open(ctx, s, e.id) }) }
+                tell?.let { (s, e) -> add(Triple(R.string.feedback_write, R.drawable.ic_feedback) { FeedbackWriteActivity.open(ctx, s, e.id) }) }
+                add(Triple(R.string.rename, R.drawable.ic_edit) { actions.rename(lib) })
+                add(Triple(R.string.delete, R.drawable.ic_delete) { actions.delete(lib) })
             }
-            if (more.isNotEmpty()) ActionsMenu(more)
+            ActionsMenu(more)
         },
         fab = { LibraryToolbar(lib, actions) },
     ) {
@@ -154,7 +163,8 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
                 "about" -> SegmentedListItem(
                     verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                     leadingContent = { LibraryCover(lib) },
-                    supportingContent = lines(lib.author, lib.version).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                    supportingContent = lib.author.ifEmpty { null }?.let { { Text(it) } },
+                    trailingContent = trailing(lib.version.ifEmpty { null }?.let { stringResource(R.string.version_value, it) }),
                 ) { Text(pluralStringResource(R.plurals.covers_apps, lib.matched, lib.matched)) }
                 // (What its author says about it, as an item of its own: supporting text is one to three lines, m3 Lists.)
                 "text" -> SegmentedListItem(verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors()) {
@@ -186,17 +196,18 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
         val (color, mono) = all.partition { it.color }
         iconKinds(listState, mono.isNotEmpty(), color.isNotEmpty(), showColor) { showColor = it }
         val inColor = color.isNotEmpty() && (showColor || mono.isEmpty())
-        editableIcons(if (inColor) color else mono, columns, if (inColor) "color" else "mono") { icon, how -> replace(id, icon, how) }
+        editableIcons(if (inColor) color else mono, columns, if (inColor) "color" else "mono",
+            onTell = tell?.let { (s, e) -> { icon, name -> FeedbackWriteActivity.open(ctx, s, e.id, Feedbacks.App(name, icon.target.orEmpty().substringBefore('/'))) } }) { icon, how -> replace(id, icon, how) }
     }
 }
 
 /** A library's [icons] in rows of [columns] cells: each opens what can be done to it. */
 private fun LazyListScope.editableIcons(
-    icons: List<LibIcon>, columns: Int, id: String, onReplace: (LibIcon, ReplaceHow) -> Unit,
+    icons: List<LibIcon>, columns: Int, id: String, onTell: ((LibIcon, String) -> Unit)?, onReplace: (LibIcon, ReplaceHow) -> Unit,
 ) {
     items(icons.zip(LibraryDiff.stored(icons)).chunked(columns).withIndex().toList(), contentType = { "row" }, key = { "r:$id:${it.index}" }) { (_, row) ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
-            row.forEach { (icon, shown) -> EditableIcon(icon, shown, Modifier.weight(1f)) { onReplace(icon, it) } }
+            row.forEach { (icon, shown) -> EditableIcon(icon, shown, Modifier.weight(1f), onTell) { onReplace(icon, it) } }
             // (A short last row keeps the cells' width.)
             repeat(columns - row.size) { Box(Modifier.weight(1f)) }
         }
@@ -204,7 +215,7 @@ private fun LazyListScope.editableIcons(
 }
 
 @Composable
-private fun EditableIcon(icon: LibIcon, shown: DiffIcon, modifier: Modifier, onReplace: (ReplaceHow) -> Unit) {
+private fun EditableIcon(icon: LibIcon, shown: DiffIcon, modifier: Modifier, onTell: ((LibIcon, String) -> Unit)?, onReplace: (ReplaceHow) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
         Column(
@@ -222,11 +233,13 @@ private fun EditableIcon(icon: LibIcon, shown: DiffIcon, modifier: Modifier, onR
                 modifier = Modifier.padding(top = Spacing.Space50),
             )
         }
-        ReplaceMenu(icon, menu, { menu = false }, onReplace)
+        // (An icon for an app: what is wrong with it can be told its author.)
+        val label = iconLabel(shown)
+        ReplaceMenu(icon, menu, { menu = false }, onTell?.takeIf { !icon.target.isNullOrEmpty() }?.let { { it(icon, label) } }, onReplace)
     }
 }
 
-/** What can be done with [lib] (m3 floating toolbar): the everyday ones, and what it can be made into on its button. */
+/** What can be done with [lib] (m3 floating toolbar): given to others, and what it can be made into on its button. */
 @Composable
 private fun LibraryToolbar(lib: LibraryRef, actions: LibraryActions) {
     val ctx = LocalContext.current
@@ -255,7 +268,5 @@ private fun LibraryToolbar(lib: LibraryRef, actions: LibraryActions) {
         if (CommunityFeature.enabled && lib.community == null) {
             TooltipIconButton(R.drawable.ic_backup, stringResource(R.string.upload_title)) { CommunityFeature.upload(ctx, lib.id) }
         }
-        TooltipIconButton(R.drawable.ic_edit, stringResource(R.string.rename)) { actions.rename(lib) }
-        TooltipIconButton(R.drawable.ic_delete, stringResource(R.string.delete)) { actions.delete(lib) }
     }
 }

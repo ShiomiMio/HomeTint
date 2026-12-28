@@ -8,14 +8,19 @@ package moe.shiomi.hometint.app.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -25,12 +30,14 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -145,7 +152,10 @@ fun GroupHeader(text: String) {
 
 /** A list item that opens another page; [selected] marks the page shown in the other pane (two-pane layout). */
 @Composable
-fun NavItem(icon: Int?, title: String, summary: String?, shapes: ListItemShapes, selected: Boolean? = null, enabled: Boolean = true, onClick: () -> Unit) {
+fun NavItem(
+    icon: Int?, title: String, summary: String?, shapes: ListItemShapes, selected: Boolean? = null, enabled: Boolean = true, trailing: String? = null,
+    onClick: () -> Unit,
+) {
     val leading: (@Composable () -> Unit)? = icon?.let { { ListIcon(it) } }
     val supporting: (@Composable () -> Unit)? = summary?.takeIf { it.isNotEmpty() }?.let { { Text(it) } }
     if (selected != null) {
@@ -157,6 +167,7 @@ fun NavItem(icon: Int?, title: String, summary: String?, shapes: ListItemShapes,
             shapes = shapes,
             colors = segmentedColors(),
             leadingContent = leading,
+            trailingContent = trailing(trailing),
             supportingContent = supporting,
         ) { Text(title) }
     } else {
@@ -167,6 +178,7 @@ fun NavItem(icon: Int?, title: String, summary: String?, shapes: ListItemShapes,
             shapes = shapes,
             colors = segmentedColors(),
             leadingContent = leading,
+            trailingContent = trailing(trailing),
             supportingContent = supporting,
         ) { Text(title) }
     }
@@ -294,4 +306,25 @@ fun PreviewImage(key: String, size: Dp, fallback: (() -> Bitmap?)? = null, descr
     }
     val img = image
     if (img != null) Image(img, contentDescription = description, modifier = Modifier.size(size)) else Spacer(Modifier.size(size))
+}
+
+/** A list to choose from over the page: a bottom sheet, or a dialog where the window has no room for one ([dialogForSheet]). */
+@Composable
+internal fun ListSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    if (dialogForSheet()) AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { content() } },
+        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    ) else ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = Spacing.Space200).padding(bottom = Spacing.Space300).navigationBarsPadding()) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = Spacing.Space200, bottom = Spacing.Space200),
+            )
+            Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+        }
+    }
 }

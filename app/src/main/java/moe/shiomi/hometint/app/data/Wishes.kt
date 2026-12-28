@@ -27,6 +27,8 @@ import moe.shiomi.hometint.format.str
 object Wishes {
     /** The longest app name a wish takes (the server's limit). */
     const val NAME_MAX = 60
+    /** The longest reason for declining a wish, or feedback (the server's limit). */
+    const val REASON_MAX = 200
     private const val MAX = 500
     private val ID = Regex("[0-9A-Za-z_-]{1,64}")
 
@@ -48,6 +50,8 @@ object Wishes {
     data class Wish(
         val id: String, val library: String, private val libraryName: String, private val translations: Map<String, LocalText>, val listed: Boolean,
         val name: String, val app: String, val at: Long, val status: Status, val version: String, val new: Boolean,
+        /** Why its author declined it ("": they didn't say). */
+        val reason: String = "",
     ) {
         fun libraryTitle(locale: Locale): String = titleOf(libraryName, translations, locale)
     }
@@ -76,7 +80,7 @@ object Wishes {
     /** An app wished for by [count] people, last on [day]; [id] names the row in an answer. [maybe]: a version that may have it. */
     data class Row(
         val id: String, val name: String, val app: String, val status: Status, val count: Int, val day: Long, val version: String, val has: Boolean,
-        val icons: List<Icon>, val maybe: Maybe?,
+        val icons: List<Icon>, val maybe: Maybe?, val reason: String = "",
     )
 
     /** Version [version] has [app], which is the app wished for ([exact]), or may be by its name. */
@@ -101,7 +105,7 @@ object Wishes {
             listed = o.bool("listed"),
             name = Safe.text(o.str("name"), NAME_MAX).ifEmpty { return null },
             app = pkg(o.str("package")), at = o.long("at").coerceAtLeast(0), status = Status.of(o.str("status")),
-            version = Safe.text(o.str("version"), Limits.VERSION_MAX), new = o.bool("new"),
+            version = Safe.text(o.str("version"), Limits.VERSION_MAX), new = o.bool("new"), reason = Safe.text(o.str("reason"), REASON_MAX),
         )
     }
 
@@ -146,6 +150,7 @@ object Wishes {
             app = pkg(o.str("package")), status = Status.of(o.str("status")), count = count(o, "count"), day = o.long("day").coerceAtLeast(0),
             version = Safe.text(o.str("version"), Limits.VERSION_MAX), has = o.bool("has"), icons = icons(source, o),
             maybe = o.obj("maybe")?.let { Maybe(Safe.text(it.str("version"), Limits.VERSION_MAX), pkg(it.str("package")), it.bool("exact")) },
+            reason = Safe.text(o.str("reason"), REASON_MAX),
         )
     }
 
@@ -206,10 +211,20 @@ object Wishes {
     @WorkerThread
     fun take(ctx: Context, source: String, library: String, on: Boolean): Pool = pool(source, send(ctx, source, "PUT", library(library), mapOf("on" to on))).orBad()
 
-    /** Answers wishes: a row's id to "grant", "plan", "decline", "reopen", "delete" or "keep" (it didn't come true yet). */
+    /** Answers wishes: a row's id to "grant", "plan", "decline" ([reason]: why), "reopen", "delete" or "keep" (it didn't come true yet). */
     @WorkerThread
-    fun answer(ctx: Context, source: String, library: String, changes: Map<String, String>): Pool =
-        pool(source, send(ctx, source, "POST", library(library) + "/answer", mapOf("changes" to changes.map { (app, action) -> mapOf("app" to app, "action" to action) }))).orBad()
+    fun answer(ctx: Context, source: String, library: String, changes: Map<String, String>, reason: String = ""): Pool =
+        pool(source, send(ctx, source, "POST", library(library) + "/answer",
+            mapOf("changes" to changes.map { (app, action) -> mapOf("app" to app, "action" to action) }) + why(reason))).orBad()
+
+    internal fun why(reason: String) = Safe.text(reason, REASON_MAX).trim().let { if (it.isEmpty()) emptyMap() else mapOf("reason" to it) }
+
+    /** Reports what the author said when they declined the user's wish [id]. */
+    @WorkerThread
+    fun reportReason(ctx: Context, source: String, id: String, reason: String, note: String) {
+        require(ID.matches(id))
+        send(ctx, source, "POST", "me/wishes/$id/report", mapOf("reason" to reason, "note" to Safe.text(note, Limits.DESCRIPTION_MAX, multiline = true)))
+    }
 
     @WorkerThread
     fun undo(ctx: Context, source: String, library: String, undo: String): Pool =

@@ -45,6 +45,8 @@
     <string name="pick_app">اختيار تطبيق</string>
     <string name="search_apps">البحث في التطبيقات</string>
     <string name="search_icons">البحث في الأيقونات</string>
+    <string name="search_settings">البحث في الإعدادات</string>
+    <string name="no_matching_settings">لا توجد إعدادات مطابقة</string>
     <string name="no_matching_apps">لا توجد تطبيقات مطابقة</string>
     <string name="no_matching_icons">لا توجد أيقونات مطابقة</string>
     <string name="suggested">مقترحة</string>
@@ -67,6 +69,7 @@
     <string name="move_left">نقل لليسار</string>
     <string name="move_right">نقل لليمين</string>
     <string name="section_icons">الأيقونات</string>
+    <string name="section_home_screen">الشاشة الرئيسية</string>
     <string name="restart_launcher">إعادة تشغيل المشغّل</string>
     <string name="restarting">جارٍ إعادة تشغيل المشغّل</string>
     <string name="restart_failed">تعذّرت إعادة تشغيل المشغّل. امنح HomeTint صلاحية الروت في مدير الروت، أو أعد تشغيل الجهاز.</string>
@@ -93,6 +96,8 @@
     <string name="theme">المظهر</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
+    <string name="show_light">عرض بالوضع الفاتح</string>
+    <string name="show_dark">عرض بالوضع الداكن</string>
     <string name="follow_system">حسب النظام</string>
     <string name="color_mode">مواصفات الألوان</string>
     <string name="color_mode_summary">إصدار مواصفات ألوان Material</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">تعذّرت استعادة الإعدادات</string>
     <string name="not_a_backup">هذا الملف ليس نسخة احتياطية من إعدادات HomeTint</string>
     <string name="reset_done">تمت إعادة الضبط على الإعدادات التلقائية</string>
-    <string name="chain_reset_done">تمت إعادة ضبط ترتيب المصادر</string>
     <string name="app_reset_done">تمت إعادة ضبط «%s»</string>
     <string name="undo">تراجع</string>
     <string name="export_failed">تعذّرت كتابة الملف. اختر موقعًا آخر.</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">الأحدث</string>
     <string name="community_sort_likes">الأكثر إعجابًا</string>
     <string name="community_sort_name">الاسم</string>
+    <string name="sort_by">الترتيب حسب</string>
+    <string name="community_sort_here">الأكثر شمولاً للتطبيقات</string>
     <string name="community_kept">الإشارات المرجعية</string>
     <string name="community_export">تصدير بياناتي</string>
     <string name="community_exported">تم تصدير البيانات</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">تحويل ملف APK أو ملف سمة</string>
     <string name="converting">جارٍ التحويل…</string>
     <string name="convert_unknown">ليس حزمة أيقونات ولا سمة</string>
-    <string name="convert_to">تحويل إلى</string>
-    <string name="convert_to_hwt">سمة Huawei/Honor</string>
+    <string name="convert_into_pack">التحويل إلى حزمة أيقونات</string>
+    <string name="convert_into_theme">التحويل إلى سمة Huawei/Honor</string>
     <string name="convert">تحويل</string>
     <string name="theme_locked">أيقونات هذه السمة مشفّرة</string>
     <string name="system_themes">السمات على هذا الجهاز</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">أيقونات محفوظة لتطبيقات غير مدرجة هنا: %s</string>
     <string name="import_title">استيراد مكتبة أيقونات</string>
     <string name="install">تثبيت</string>
+    <string name="install_and_use">تثبيت واستخدام</string>
     <string name="library_author">المؤلف</string>
     <string name="library_version">الإصدار</string>
     <string name="section_app_info">تفاصيل التطبيق</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">أيقونات مخصّصة لكل تطبيق</string>
     <string name="migrate_none">لا توجد في %1$s أيقونات مخصّصة لكل تطبيق</string>
     <string name="migrate_failed">تعذّرت قراءة إعدادات %1$s</string>
-    <string name="convert_pack">تحويل حزمة أيقونات</string>
     <string name="library_license">الترخيص</string>
     <string name="library_homepage">الموقع الإلكتروني</string>
     <string name="update">تحديث</string>
@@ -353,6 +359,7 @@
     <string name="section_color">الأيقونات الملونة</string>
     <string name="content_both">أيقونات Monet وملونة</string>
     <string name="library_installed">تم تثبيت «%1$s»</string>
+    <string name="library_in_use">يتم استخدام «%1$s»</string>
     <string name="apply_library">تطبيق «%1$s»</string>
     <string name="library_applied">تم تطبيق «%1$s»</string>
     <string name="color_shape">شكل الأيقونات الملونة</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">الاستبدال بصورة</string>
     <string name="icon_replaced">تم استبدال الأيقونة</string>
     <string name="color_image">صورة</string>
-    <string name="import_zip">استيراد</string>
+    <string name="open_file">فتح ملف</string>
+    <string name="open_file_summary">مكتبات الأيقونات أو السمات أو ملفات APK لحزم الأيقونات أو النسخ الاحتياطية</string>
     <string name="library_name">الاسم</string>
     <string name="name_required">أدخل اسمًا</string>
     <string name="importing">جارٍ التثبيت…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">تراخيص المصادر المفتوحة</string>
     <string name="loading">جارٍ التحميل</string>
     <string name="community">مكتبات المجتمع</string>
+    <string name="has_news">يوجد جديد</string>
     <string name="community_setting_summary">يتصل بخوادم المجتمع لتصفّح المكتبات ورفعها والتحقق من تحديثاتها</string>
     <string name="community_unavailable">تعذّر الاتصال بمكتبات المجتمع</string>
     <string name="community_offline">لا يوجد اتصال. يتم عرض القائمة من زيارتك الأخيرة.</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">ثبّت مشغّلًا يدعم حزم الأيقونات</string>
     <string name="guide_launcher_summary">المشغّل الحالي لا يستخدم حزم الأيقونات؛ أما Lawnchair وNova وKvaesitso فتستخدمها.</string>
     <string name="guide_launcher_summary_samsung">تعرض One UI Home حزم الأيقونات عبر Theme Park من Good Lock.</string>
+    <string name="get_launcher">الحصول عليه</string>
+    <string name="get_launcher_title">الحصول على مشغّل</string>
     <string name="guide_make">أنشئ حزمة الأيقونات</string>
     <string name="guide_make_summary">أيقونات HomeTint في حزمة أيقونات مثبّتة على هذا الجهاز</string>
     <string name="guide_apply">طبّقها في %1$s</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">المجتمع</string>
     <string name="tab_make">الإنشاء</string>
     <string name="icon_effects">مظهر الأيقونات</string>
+    <string name="schemes">إعدادات الأيقونات المحفوظة</string>
+    <string name="schemes_about">يحفظ كل إعداد المكتبات قيد الاستخدام والأيقونات التي غُيّرت واحدة واحدة ومظهر الأيقونات، ويستعيدها كلها معًا.</string>
+    <string name="scheme_save">حفظ الإعدادات الحالية</string>
+    <string name="scheme_name">الاسم</string>
+    <string name="scheme_update">الاستبدال بالإعدادات الحالية</string>
+    <string name="scheme_applied">يجري الآن استخدام «%s»</string>
+    <string name="scheme_saved">تم حفظ «%s»</string>
+    <string name="scheme_deleted">تم حذف «%s»</string>
     <string name="settings_appearance">الشكل واللغة</string>
+    <string name="settings_make">خيارات الإنشاء</string>
+    <string name="section_general">عام</string>
+    <string name="section_maintenance">البيانات والصيانة</string>
     <string name="settings_backup">النسخ الاحتياطي والاستعادة</string>
     <string name="settings_trouble">استكشاف الأخطاء وإصلاحها</string>
     <string name="show_details">التفاصيل</string>
@@ -876,6 +898,7 @@
     <string name="launcher_menu_summary">يضيف «%1$s» إلى القائمة التي تظهر عند الضغط مع الاستمرار على تطبيق</string>
     <string name="change_icon">تغيير الأيقونة</string>
     <string name="in_use">قيد الاستخدام</string>
+    <string name="not_in_use">غير مستخدمة</string>
     <string name="use_library">استخدام هذه المكتبة</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">بئر الأمنيات</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">المؤلف لا يخطّط لإضافة «%s»</string>
     <string name="wish_mine">التطبيق «%s» موجود بالفعل ضمن أمنياتك</string>
     <string name="wish_others">التطبيق «%s» موجود في مكتبات أخرى</string>
+    <string name="wishes_known">هذه التطبيقات لا تحتاج إلى أمنية جديدة</string>
+    <string name="wish_already">مُضافة إلى أمنياتك من قبل</string>
+    <string name="wish_remove_app">إزالة %s</string>
     <string name="wish_made">تمنّيت «%s»</string>
     <string name="wishes_mine">أمنياتي</string>
     <string name="wishes_received">أمنيات لمكتباتي</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">تحقّقت</string>
     <string name="wish_not_planned">غير مُخطَّط لها</string>
     <string name="wish_removed">أزالها المؤلف</string>
-    <string name="wish_on">تاريخ الأمنية: %s</string>
     <string name="wish_withdraw">سحب الأمنية</string>
     <string name="wish_withdrawn">تم سحب الأمنية</string>
     <string name="wish_came_true">تحقّقت أمنيتك «%s»</string>
     <string name="wishes_take">استقبال الأمنيات</string>
     <string name="wishes_open">أمنيات بانتظار التحقيق</string>
     <string name="wishes_apps">التطبيقات المطلوبة</string>
+    <string name="wishes_number">عدد الأمنيات</string>
     <string name="wishes_confirm_header">تأكيد الأمنيات المحقّقة</string>
     <string name="wishes_confirm">تأكيد</string>
     <string name="wish_guess">مطابقة حسب الاسم: %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">وضع علامة «مُخطَّط لها»</string>
     <string name="wish_mark_granted">وضع علامة «تحقّقت»</string>
     <string name="wish_mark_declined">وضع علامة «غير مُخطَّط لها»</string>
+    <string name="answer_reason">السبب (اختياري)</string>
+    <string name="author_reason">توضيح المؤلف: %s</string>
+    <string name="report_reason">الإبلاغ عن توضيح المؤلف</string>
     <string name="wish_reopen">وضع علامة «قيد الانتظار»</string>
     <string name="wishes_pool_none">لا توجد أمنيات بعد</string>
+    <string name="copy_list">نسخ القائمة</string>
+    <string name="export_list">تصدير بصيغة CSV</string>
+    <string name="list_exported">تم تصدير القائمة</string>
     <string name="wishes_no_library">لا توجد مكتبة تستقبل الأمنيات حاليًا</string>
     <string name="wish_report">الإبلاغ عن هذه الأمنية</string>
     <string name="feedback">الملاحظات</string>
     <string name="feedback_write">إرسال ملاحظات</string>
+    <string name="feedback_icon">إرسال ملاحظات عن هذه الأيقونة</string>
     <string name="feedback_app">التطبيق المعني</string>
     <string name="feedback_app_none">اختياري</string>
     <string name="feedback_app_clear">إلغاء تحديد التطبيق</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">وضع علامة «قيد الانتظار»</string>
     <string name="feedback_updated">تم تحديث الملاحظات</string>
     <string name="feedback_deleted">تم حذف الملاحظات</string>
+    <string name="feedback_confirm_header">تأكيد الملاحظات التي تم إصلاحها</string>
     <string name="feedback_take">قبول الملاحظات</string>
     <string name="feedback_report">الإبلاغ عن هذه الملاحظات</string>
     <string name="err_feedback_off">لا تقبل هذه المكتبة الملاحظات</string>
@@ -1187,6 +1221,22 @@
         <item quantity="many">تحقّقت %d أمنية</item>
         <item quantity="other">تحقّقت %d أمنية</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="zero">لم تُرسَل أي أمنية</item>
+        <item quantity="one">تم إرسال أمنية واحدة</item>
+        <item quantity="two">تم إرسال أمنيتين</item>
+        <item quantity="few">تم إرسال %d أمنيات</item>
+        <item quantity="many">تم إرسال %d أمنية</item>
+        <item quantity="other">تم إرسال %d أمنية</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="zero">لا يوجد ما يُرسَل</item>
+        <item quantity="one">إرسال الأمنية المتبقية</item>
+        <item quantity="two">إرسال الأمنيتين المتبقيتين</item>
+        <item quantity="few">إرسال %d أمنيات متبقية</item>
+        <item quantity="many">إرسال %d أمنية متبقية</item>
+        <item quantity="other">إرسال %d أمنية متبقية</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="zero">لا توجد أمنيات</item>
         <item quantity="one">أمنية واحدة</item>
@@ -1218,6 +1268,14 @@
         <item quantity="few">تم إصلاح %d مشكلات</item>
         <item quantity="many">تم إصلاح %d مشكلة</item>
         <item quantity="other">تم إصلاح %d مشكلة</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="zero">لا يوجد ما يحتاج إلى تأكيد</item>
+        <item quantity="one">ملاحظة واحدة بانتظار التأكيد</item>
+        <item quantity="two">ملاحظتان بانتظار التأكيد</item>
+        <item quantity="few">%d ملاحظات بانتظار التأكيد</item>
+        <item quantity="many">%d ملاحظة بانتظار التأكيد</item>
+        <item quantity="other">%d ملاحظة بانتظار التأكيد</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="zero">لا توجد أمنيات جديدة</item>

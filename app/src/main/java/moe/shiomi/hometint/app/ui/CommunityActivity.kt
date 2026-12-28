@@ -165,6 +165,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         if (source != null && login != null) {
             val r = withContext(Dispatchers.IO) { runCatching { Community.me(ctx, source) } }
             r.onFailure { if (it is Community.ApiException && it.code == "signed_out") reload++ }
+            r.onSuccess { CommunityNews.read(ctx, it, seen = true) }
             value = r.getOrNull() ?: value.takeIf { r.exceptionOrNull().let { e -> e !is Community.ApiException || e.code != "signed_out" } }
         }
     }
@@ -242,10 +243,15 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
     var kept by remember(me) { mutableStateOf(me?.favorites.orEmpty()) }
     var counts by remember(catalog) { mutableStateOf(mapOf<String, Int>()) }
     var sort by rememberSaveable { mutableStateOf("new") }
+    // How many of the apps here each library has icons for (worked out on this device).
+    val usable by produceState(emptyMap<String, Int>(), source, catalog) {
+        if (source != null && catalog?.isSuccess == true) value = withContext(Dispatchers.IO) { runCatching { Community.usable(ctx, source) }.getOrDefault(emptyMap()) }
+    }
     fun sorted(list: List<Community.Entry>): List<Community.Entry> = when (sort) {
         "likes" -> list.sortedByDescending { counts[it.id] ?: it.likes }
         "downloads" -> list.sortedByDescending { it.downloads }
         "rating" -> list.sortedByDescending { ratingScore(it.ratingUp, it.ratingDown) }
+        "here" -> list.sortedWith(compareByDescending<Community.Entry> { usable[it.sha256] ?: 0 }.thenByDescending { it.updated })
         "name" -> list.sortedWith(compareBy(java.text.Collator.getInstance(locale)) { it.title(locale) })
         else -> list.sortedByDescending { it.updated }
     }
@@ -542,6 +548,17 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                 add(Triple(R.string.admin_hide, R.drawable.ic_visibility_off) { adminHide(e) })
             }
         }
+        val likes = counts[e.id] ?: e.likes
+        val apps = usable[e.sha256]
+        // How many of the apps here it has icons for (its likes, downloads or ratings when ranked by them).
+        val figure = when {
+            sort == "downloads" -> pluralStringResource(R.plurals.community_downloads, e.downloads.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), e.downloads)
+            sort == "rating" && !own -> ratingLine(e.ratingUp, e.ratingDown)
+            own || sort == "likes" || apps == null -> pluralStringResource(R.plurals.community_likes, likes, likes)
+            else -> pluralStringResource(R.plurals.covers_apps, apps, apps)
+        }
+        // Whose it is (names can be alike); one's own uploads: which version is up, to tell it from the one here.
+        val end = if (own) e.version.ifEmpty { null }?.let { stringResource(R.string.version_value, it) } else e.who.takeIf { owner == null }
         SegmentedListItem(
             verticalAlignment = listItemAlignment(),
             onClick = { get(src, e) },
@@ -555,20 +572,10 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                 } else Box(Modifier.size(Spacing.Space700), contentAlignment = Alignment.Center) { ListIcon(R.drawable.ic_collections) }
             },
             supportingContent = {
-                // Who uploaded it, then the figure the list is ranked by (its likes; its downloads or its ratings when
-                // ranked by them), each on its line; the rest (licence, size, version…) is on its preview page. Under
-                // them as labels: its ratings in Steam's words (with enough of them), then its state here.
-                val likes = counts[e.id] ?: e.likes
-                val figure = when (sort) {
-                    "downloads" -> pluralStringResource(R.plurals.community_downloads, e.downloads.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), e.downloads)
-                    "rating" -> ratingLine(e.ratingUp, e.ratingDown)
-                    else -> pluralStringResource(R.plurals.community_likes, likes, likes)
-                }
-                // (One's own uploads: which version is up, to tell it from the one here.)
-                val line = lines(e.who.takeIf { !own && owner == null }, e.version.takeIf { own && it.isNotEmpty() }?.let { stringResource(R.string.version_value, it) },
-                    figure)
+                // The rest (licence, size, version…) is on its preview page. Under it as labels: its ratings in Steam's
+                // words (with enough of them), then its state here.
                 Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space50)) {
-                    Text(line)
+                    Text(figure)
                     val c = MaterialTheme.colorScheme
                     val labels = buildList {
                         if (!own && local.isNotEmpty()) add(if (upToDate) Triple(R.string.installed, c.secondaryContainer, c.onSecondaryContainer)
@@ -597,7 +604,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     }
                 }
             },
-            trailingContent = {
+            trailingContent = trailing(end) {
                 if (busy) {
                     val label = stringResource(R.string.downloading)
                     // (As wide as the button it stands in for, so the row's text stays put. Flat: m3 Progress indicators
@@ -702,19 +709,17 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             if (news != null && news.granted > 0) item(contentType = "notice", key = "wish_granted") { WishGranted(news) { WishesActivity.open(ctx) } }
             else group(null, 1, id = "wishes") { _, shapes -> NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wishes), wishNews(news), shapes) { WishesActivity.open(ctx) } }
         }
-        // Newest, most liked, most downloaded or by name; the kept ones alone (once there are some), those of the authors
-        // followed (once there are some). The chips wrap rather than scroll, so none is cut off at the margin.
+        // How they are ordered; the kept ones alone (once there are some), those of the authors followed (once there are
+        // some). The chips wrap rather than scroll, so none is cut off at the margin.
         item(contentType = "chips", key = "sort") {
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space100),
                 modifier = Modifier.padding(top = Spacing.Space100),
             ) {
-                val options = listOf("new" to R.string.community_sort_new, "likes" to R.string.community_sort_likes,
-                    "downloads" to R.string.community_sort_downloads, "rating" to R.string.community_sort_rating, "name" to R.string.community_sort_name)
-                options.forEach { (key, label) ->
-                    FilterChip(shapes = FilterChipDefaults.shapes(), selected = sort == key, onClick = { sort = key },
-                        label = { ChipLabel(stringResource(label)) }, leadingIcon = filterCheck(sort == key))
-                }
+                val options = listOfNotNull("new" to R.string.community_sort_new, ("here" to R.string.community_sort_here).takeIf { usable.isNotEmpty() || sort == "here" },
+                    "likes" to R.string.community_sort_likes, "downloads" to R.string.community_sort_downloads, "rating" to R.string.community_sort_rating,
+                    "name" to R.string.community_sort_name)
+                SortChip(options, sort) { sort = it }
                 if (kept.isNotEmpty() || keptOnly) {
                     FilterChip(shapes = FilterChipDefaults.shapes(), selected = keptOnly, onClick = { keptOnly = !keptOnly },
                         label = { ChipLabel(stringResource(R.string.community_kept)) }, leadingIcon = filterCheck(keptOnly))
@@ -847,8 +852,8 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                         Text(stringResource(R.string.community_deleting, date(account.deleteAt)), color = MaterialTheme.colorScheme.error)
                     }
                     "profile" -> NavItem(R.drawable.ic_edit, stringResource(R.string.community_profile),
-                        lines(account?.bio?.lineSequence()?.firstOrNull(), listPhrase(account?.contacts.orEmpty().map { it.shown }))
-                            .ifEmpty { stringResource(R.string.not_set) }, shapes) {
+                        account?.bio?.lineSequence()?.firstOrNull()?.ifEmpty { null }
+                            ?: listPhrase(account?.contacts.orEmpty().map { it.shown }).ifEmpty { stringResource(R.string.not_set) }, shapes) {
                         ctx.startActivity(android.content.Intent(ctx, CommunityProfileActivity::class.java))
                     }
                     "page" -> NavItem(R.drawable.ic_account_circle, stringResource(R.string.community_author_page), "@$login", shapes) {
@@ -907,14 +912,13 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         group(null, about.size, key = { about[it] }, id = "about") { i, shapes ->
             when (about[i]) {
                 "source" -> {
-                    val name = catalog?.getOrNull()?.name
                     SegmentedListItem(
                         verticalAlignment = listItemAlignment(),
                         onClick = { dialog = if (sources.isEmpty()) "add" else "sources" },
                         shapes = shapes,
                         colors = segmentedColors(),
                         leadingContent = { ListIcon(R.drawable.ic_language) },
-                        supportingContent = { Text(lines(listOfNotNull(name, source.removePrefix("https://").removeSuffix("/")).distinct())) },
+                        supportingContent = { Text(source.removePrefix("https://").removeSuffix("/")) },
                     ) { Text(stringResource(R.string.community_source)) }
                 }
                 "privacy" -> NavItem(R.drawable.ic_gavel, stringResource(R.string.community_privacy), null, shapes) { open(privacy) }
@@ -1065,7 +1069,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         hint = stringResource(if (tab == TAB_AUTHORS) R.string.community_authors_search else R.string.community_search),
         onBack = nav.back,
         snackbar = snackbar,
-        results = { terms ->
+        results = { terms, _ ->
             val s = source
             if (s != null && tab == TAB_AUTHORS) {
                 val found = authors?.getOrNull().orEmpty().filter { Search.matches(terms, authorHaystacks[it.login].orEmpty()) }

@@ -72,7 +72,7 @@ object Backup {
         val icons = HashSet<String>()
         val sources = HashSet<String>()
         val colors = HashSet<String>()
-        c.rules.values.forEach { r ->
+        c.looks().flatMap { it.rules.values }.forEach { r ->
             if (r.kind == Rules.Kind.FILE) r.arg?.let(icons::add)
             r.origin?.src?.let(sources::add)
         }
@@ -81,7 +81,7 @@ object Backup {
             lib.cover?.let(colors::add)
             Store.packExtras(lib.id)?.files?.forEach { if (Config.isColorId(it)) colors += it else icons += it }
         }
-        c.colorRules.values.forEach { r -> r.file?.let(colors::add) }
+        c.looks().flatMap { it.colorRules.values }.forEach { r -> r.file?.let(colors::add) }
         return Pictures(colors, icons, sources)
     }
 
@@ -270,18 +270,22 @@ object Backup {
         // A file the backup doesn't carry may already be here (the backup was made on this phone).
         fun id(old: String?): String? = old?.let { ids[it] ?: it.takeIf(::isHere) }
 
-        val rules = LinkedHashMap<String, AppRule>()
-        c.rules.forEach { (target, r) ->
-            val arg = if (r.kind == Rules.Kind.FILE) id(r.arg) ?: return@forEach else r.arg
-            rules[target] = r.copy(arg = arg, origin = r.origin?.let { o -> o.copy(src = id(o.src)) })
+        fun rules(from: Config) = LinkedHashMap<String, AppRule>().apply {
+            from.rules.forEach { (target, r) ->
+                val arg = if (r.kind == Rules.Kind.FILE) id(r.arg) ?: return@forEach else r.arg
+                put(target, r.copy(arg = arg, origin = r.origin?.let { o -> o.copy(src = id(o.src)) }))
+            }
         }
+        fun colorRules(from: Config) = LinkedHashMap<String, ColorRule>().apply {
+            from.colorRules.forEach { (target, r) ->
+                if (r.file == null) put(target, r) else id(r.file)?.let { put(target, r.copy(file = it)) }
+            }
+        }
+        val rules = rules(c)
         val kept = c.libraries.filter { it.id in libraries }.map { it.copy(cover = id(it.cover)) }
-        val colorRules = LinkedHashMap<String, ColorRule>()
-        c.colorRules.forEach { (target, r) ->
-            if (r.file == null) colorRules[target] = r else id(r.file)?.let { colorRules[target] = r.copy(file = it) }
-        }
+        val schemes = c.schemes.map { s -> s.copy(look = s.look.copy(rules = rules(s.look), colorRules = colorRules(s.look))) }
         // (System icon files need root and write outside the app: only the user turns them on, never a restore.)
-        val restored = c.copy(rules = rules, libraries = kept, colorRules = colorRules, systemIcons = Store.systemIconsOn)
+        val restored = c.copy(rules = rules, libraries = kept, colorRules = colorRules(c), schemes = schemes, systemIcons = Store.systemIconsOn)
         val before = Store.snapshot(libraries.keys)
         try {
             libraries.forEach { (lib, icons) -> Store.writeLibrary(lib, icons.mapNotNull { i -> id(i.file)?.let { i.copy(file = it) } }) }

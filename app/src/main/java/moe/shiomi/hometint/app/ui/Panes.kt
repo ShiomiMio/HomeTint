@@ -16,6 +16,7 @@ sealed interface Dest {
 
     data object Apps : Dest { override val key = "apps" }
     data object Chain : Dest { override val key = "chain" }
+    data object Schemes : Dest { override val key = "schemes" }
     data object Libraries : Dest { override val key = "libraries" }
     data object IconPacks : Dest { override val key = "icon_packs" }
     data object Themes : Dest { override val key = "themes" }
@@ -30,7 +31,7 @@ sealed interface Dest {
 
     /** One of the settings' own pages. */
     data class SettingsPage(val section: SettingsSection) : Dest { override val key = "settings:" + section.name }
-    data class AppDetail(val component: String) : Dest { override val key = "app:$component" }
+    data class AppDetail(val component: String, val color: Boolean? = null) : Dest { override val key = "app:$component" }
     data class License(val id: String) : Dest { override val key = "license:$id" }
 
     /** The top-level page this is (or is part of): a tab of the start page, not a page of its own. */
@@ -46,6 +47,7 @@ sealed interface Dest {
         Apps -> Intent(ctx, AppsActivity::class.java)
         Missing -> Intent(ctx, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_MISSING, true)
         Chain -> Intent(ctx, ChainActivity::class.java)
+        Schemes -> Intent(ctx, SchemesActivity::class.java)
         SystemThemes -> Intent(ctx, SystemThemesActivity::class.java)
         AddLibrary -> Intent(ctx, AddLibraryActivity::class.java)
         is Library -> Intent(ctx, LibraryDetailActivity::class.java).putExtra(LibraryDetailActivity.EXTRA_ID, id)
@@ -53,6 +55,7 @@ sealed interface Dest {
         is SettingsPage -> Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, section.name)
         About -> Intent(ctx, AboutActivity::class.java)
         is AppDetail -> Intent(ctx, AppDetailActivity::class.java).putExtra(AppsActivity.EXTRA_COMPONENT, component)
+            .apply { if (color != null) putExtra(AppDetailActivity.EXTRA_COLOR, color) }
         is License -> Intent(ctx, LicenseActivity::class.java).putExtra(LicenseActivity.EXTRA_ID, id)
     }
 }

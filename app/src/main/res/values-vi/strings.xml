@@ -45,6 +45,8 @@
     <string name="pick_app">Chọn ứng dụng</string>
     <string name="search_apps">Tìm kiếm ứng dụng</string>
     <string name="search_icons">Tìm kiếm biểu tượng</string>
+    <string name="search_settings">Tìm trong cài đặt</string>
+    <string name="no_matching_settings">Không có cài đặt phù hợp</string>
     <string name="no_matching_apps">Không có ứng dụng nào phù hợp</string>
     <string name="no_matching_icons">Không có biểu tượng nào phù hợp</string>
     <string name="suggested">Đề xuất</string>
@@ -67,6 +69,7 @@
     <string name="move_left">Di chuyển sang trái</string>
     <string name="move_right">Di chuyển sang phải</string>
     <string name="section_icons">Biểu tượng</string>
+    <string name="section_home_screen">Màn hình chính</string>
     <string name="restart_launcher">Khởi động lại trình khởi chạy</string>
     <string name="restarting">Đang khởi động lại trình khởi chạy</string>
     <string name="restart_failed">Không khởi động lại được trình khởi chạy. Hãy cấp quyền root cho HomeTint trong trình quản lý root hoặc khởi động lại thiết bị.</string>
@@ -93,6 +96,8 @@
     <string name="theme">Giao diện</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
+    <string name="show_light">Xem ở chế độ sáng</string>
+    <string name="show_dark">Xem ở chế độ tối</string>
     <string name="follow_system">Theo hệ thống</string>
     <string name="color_mode">Thông số màu</string>
     <string name="color_mode_summary">Phiên bản thông số màu Material</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">Không khôi phục được cài đặt</string>
     <string name="not_a_backup">Tệp này không phải bản sao lưu cài đặt của HomeTint</string>
     <string name="reset_done">Đã đặt lại cài đặt về mặc định</string>
-    <string name="chain_reset_done">Đã đặt lại thứ tự nguồn</string>
     <string name="app_reset_done">Đã đặt lại %s</string>
     <string name="undo">Hoàn tác</string>
     <string name="export_failed">Không ghi được tệp. Hãy chọn vị trí khác.</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">Mới nhất</string>
     <string name="community_sort_likes">Nhiều lượt thích nhất</string>
     <string name="community_sort_name">Tên</string>
+    <string name="sort_by">Sắp xếp theo</string>
+    <string name="community_sort_here">Nhiều ứng dụng nhất</string>
     <string name="community_kept">Đã đánh dấu</string>
     <string name="community_export">Xuất dữ liệu của tôi</string>
     <string name="community_exported">Đã xuất dữ liệu</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">Chuyển đổi tệp APK hoặc chủ đề</string>
     <string name="converting">Đang chuyển đổi…</string>
     <string name="convert_unknown">Không phải gói biểu tượng hay chủ đề</string>
-    <string name="convert_to">Chuyển đổi thành</string>
-    <string name="convert_to_hwt">Chủ đề Huawei/Honor</string>
+    <string name="convert_into_pack">Chuyển thành gói biểu tượng</string>
+    <string name="convert_into_theme">Chuyển thành chủ đề Huawei/Honor</string>
     <string name="convert">Chuyển đổi</string>
     <string name="theme_locked">Biểu tượng của chủ đề này đã được mã hóa</string>
     <string name="system_themes">Chủ đề trên thiết bị này</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">Biểu tượng được giữ lại của ứng dụng không có trong danh sách: %s</string>
     <string name="import_title">Nhập thư viện biểu tượng</string>
     <string name="install">Cài đặt</string>
+    <string name="install_and_use">Cài đặt và dùng</string>
     <string name="library_author">Tác giả</string>
     <string name="library_version">Phiên bản</string>
     <string name="section_app_info">Thông tin ứng dụng</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">Biểu tượng đặt riêng cho từng ứng dụng</string>
     <string name="migrate_none">%1$s không có biểu tượng nào đặt riêng cho từng ứng dụng</string>
     <string name="migrate_failed">Không đọc được cài đặt của %1$s</string>
-    <string name="convert_pack">Chuyển đổi gói biểu tượng</string>
     <string name="library_license">Giấy phép</string>
     <string name="library_homepage">Trang web</string>
     <string name="update">Cập nhật</string>
@@ -353,6 +359,7 @@
     <string name="section_color">Biểu tượng màu</string>
     <string name="content_both">Monet và màu</string>
     <string name="library_installed">Đã cài đặt “%1$s”</string>
+    <string name="library_in_use">Đang dùng “%1$s”</string>
     <string name="apply_library">Áp dụng “%1$s”</string>
     <string name="library_applied">Đã áp dụng “%1$s”</string>
     <string name="color_shape">Hình dạng biểu tượng màu</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">Thay bằng hình ảnh</string>
     <string name="icon_replaced">Đã thay biểu tượng</string>
     <string name="color_image">Hình ảnh</string>
-    <string name="import_zip">Nhập</string>
+    <string name="open_file">Mở tệp</string>
+    <string name="open_file_summary">Thư viện biểu tượng, chủ đề, APK gói biểu tượng hoặc bản sao lưu</string>
     <string name="library_name">Tên</string>
     <string name="name_required">Hãy nhập tên</string>
     <string name="importing">Đang cài đặt…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">Giấy phép nguồn mở</string>
     <string name="loading">Đang tải</string>
     <string name="community">Thư viện cộng đồng</string>
+    <string name="has_news">Có hoạt động mới</string>
     <string name="community_setting_summary">Kết nối với máy chủ cộng đồng để duyệt, tải lên và kiểm tra cập nhật thư viện</string>
     <string name="community_unavailable">Không kết nối được với thư viện cộng đồng</string>
     <string name="community_offline">Không có kết nối. Đang hiển thị danh sách từ lần truy cập trước.</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">Cài trình khởi chạy hỗ trợ gói biểu tượng</string>
     <string name="guide_launcher_summary">Trình khởi chạy hiện tại không dùng gói biểu tượng; Lawnchair, Nova và Kvaesitso có hỗ trợ.</string>
     <string name="guide_launcher_summary_samsung">One UI Home hiển thị gói biểu tượng qua Theme Park của Good Lock.</string>
+    <string name="get_launcher">Tải</string>
+    <string name="get_launcher_title">Tải trình khởi chạy</string>
     <string name="guide_make">Tạo gói biểu tượng</string>
     <string name="guide_make_summary">Biểu tượng của HomeTint thành gói biểu tượng, cài trên thiết bị này</string>
     <string name="guide_apply">Áp dụng trong %1$s</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">Cộng đồng</string>
     <string name="tab_make">Tạo</string>
     <string name="icon_effects">Kiểu biểu tượng</string>
+    <string name="schemes">Mẫu thiết lập biểu tượng</string>
+    <string name="schemes_about">Mỗi mẫu lưu các thư viện đang dùng, những biểu tượng đã đổi riêng và kiểu biểu tượng, rồi khôi phục tất cả cùng lúc.</string>
+    <string name="scheme_save">Lưu cài đặt hiện tại</string>
+    <string name="scheme_name">Tên</string>
+    <string name="scheme_update">Thay bằng cài đặt hiện tại</string>
+    <string name="scheme_applied">Đang dùng “%s”</string>
+    <string name="scheme_saved">Đã lưu “%s”</string>
+    <string name="scheme_deleted">Đã xóa “%s”</string>
     <string name="settings_appearance">Giao diện và ngôn ngữ</string>
+    <string name="settings_make">Tùy chọn tạo</string>
+    <string name="section_general">Chung</string>
+    <string name="section_maintenance">Dữ liệu và bảo trì</string>
     <string name="settings_backup">Sao lưu và khôi phục</string>
     <string name="settings_trouble">Khắc phục sự cố</string>
     <string name="show_details">Chi tiết</string>
@@ -876,6 +898,7 @@
     <string name="launcher_menu_summary">Thêm “%1$s” vào trình đơn khi nhấn giữ một ứng dụng</string>
     <string name="change_icon">Đổi biểu tượng</string>
     <string name="in_use">Đang dùng</string>
+    <string name="not_in_use">Không dùng</string>
     <string name="use_library">Dùng thư viện này</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Giếng ước</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">Tác giả chưa định làm “%s”</string>
     <string name="wish_mine">“%s” đã có trong điều ước của bạn</string>
     <string name="wish_others">“%s” có trong thư viện khác</string>
+    <string name="wishes_known">Các ứng dụng này không cần điều ước mới</string>
+    <string name="wish_already">Đã có trong điều ước của bạn</string>
+    <string name="wish_remove_app">Bỏ %s</string>
     <string name="wish_made">Đã ước “%s”</string>
     <string name="wishes_mine">Điều ước của tôi</string>
     <string name="wishes_received">Điều ước cho thư viện của tôi</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">Đã thành hiện thực</string>
     <string name="wish_not_planned">Không có kế hoạch</string>
     <string name="wish_removed">Đã bị tác giả gỡ</string>
-    <string name="wish_on">Ước ngày %s</string>
     <string name="wish_withdraw">Rút lại điều ước</string>
     <string name="wish_withdrawn">Đã rút lại điều ước</string>
     <string name="wish_came_true">Điều ước “%s” của bạn đã thành hiện thực</string>
     <string name="wishes_take">Nhận điều ước</string>
     <string name="wishes_open">Điều ước đang chờ</string>
     <string name="wishes_apps">Ứng dụng được ước</string>
+    <string name="wishes_number">Số điều ước</string>
     <string name="wishes_confirm_header">Xác nhận điều ước đã thành hiện thực</string>
     <string name="wishes_confirm">Xác nhận</string>
     <string name="wish_guess">Khớp theo tên: %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">Đánh dấu là đã lên kế hoạch</string>
     <string name="wish_mark_granted">Đánh dấu là đã thành hiện thực</string>
     <string name="wish_mark_declined">Đánh dấu là không có kế hoạch</string>
+    <string name="answer_reason">Lý do (không bắt buộc)</string>
+    <string name="author_reason">Lý do của tác giả: %s</string>
+    <string name="report_reason">Báo cáo lý do của tác giả</string>
     <string name="wish_reopen">Đánh dấu là đang chờ</string>
     <string name="wishes_pool_none">Chưa có điều ước nào</string>
+    <string name="copy_list">Sao chép danh sách</string>
+    <string name="export_list">Xuất thành CSV</string>
+    <string name="list_exported">Đã xuất danh sách</string>
     <string name="wishes_no_library">Hiện không có thư viện nào nhận điều ước</string>
     <string name="wish_report">Báo cáo điều ước này</string>
     <string name="feedback">Phản hồi</string>
     <string name="feedback_write">Gửi phản hồi</string>
+    <string name="feedback_icon">Phản hồi về biểu tượng này</string>
     <string name="feedback_app">Ứng dụng liên quan</string>
     <string name="feedback_app_none">Không bắt buộc</string>
     <string name="feedback_app_clear">Bỏ chọn ứng dụng</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">Đánh dấu là chờ xử lý</string>
     <string name="feedback_updated">Đã cập nhật phản hồi</string>
     <string name="feedback_deleted">Đã xóa phản hồi</string>
+    <string name="feedback_confirm_header">Xác nhận phản hồi đã khắc phục</string>
     <string name="feedback_take">Nhận phản hồi</string>
     <string name="feedback_report">Báo cáo phản hồi này</string>
     <string name="err_feedback_off">Thư viện này không nhận phản hồi</string>
@@ -1037,6 +1071,12 @@
     <plurals name="wishes_came_true">
         <item quantity="other">%d điều ước đã thành hiện thực</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="other">Đã gửi %d điều ước</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="other">Gửi %d ứng dụng còn lại</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d điều ước</item>
     </plurals>
@@ -1048,6 +1088,9 @@
     </plurals>
     <plurals name="feedback_were_fixed">
         <item quantity="other">%d vấn đề đã được sửa</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="other">%d cần xác nhận</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d điều ước mới</item>

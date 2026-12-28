@@ -5,8 +5,6 @@
 package moe.shiomi.hometint.app.ui
 
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
@@ -30,12 +28,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.Edition
-import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.LauncherOverrides
@@ -62,7 +58,9 @@ internal fun AddLibraryScreen(nav: Nav) {
     val tick = Store.tick.intValue
     val snackbar = remember { SnackbarHostState() }
     val openFile = rememberLibraryOpener(ADD, snackbar)
-    val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) openFile(uri) { } }
+    val held = heldKey(ADD)
+    HeldMessages(held, snackbar)
+    val pickFile = rememberFileOpener(ADD, held, snackbar)
     // A library being made or installed (this page, or one opened from it, started it): the libraries page shows how it goes
     // (one to be made into an icon pack: the Make page, already opened).
     // (A short one may be through before this page is in front again.)
@@ -137,7 +135,6 @@ internal fun AddLibraryScreen(nav: Nav) {
         if (CommunityFeature.enabled) add("community")
         add("import")
         add("new")
-        add("pack")
         add("themes")
         // A launcher read before: its icons set app by app again (after more were set there).
         if (readLaunchers.isNotEmpty() && reading == null) add("launcher")
@@ -157,20 +154,13 @@ internal fun AddLibraryScreen(nav: Nav) {
     }
     DropTarget(accept = { it.endsWith("zip") || it == "application/octet-stream" }, onDrop = { uri -> openFile(uri) { } }) {
         Page(title = stringResource(R.string.library_actions), onBack = nav.back, snackbar = snackbar, failures = ADD) {
+            converting()
             group(null, rows.size, key = { rows[it] }, id = "ways") { i, shapes ->
                 when (rows[i]) {
                     "community" -> NavItem(R.drawable.ic_groups, stringResource(R.string.community), null, shapes) { nav.open(Dest.Community) }
-                    "import" -> NavItem(R.drawable.ic_file_open, stringResource(R.string.import_zip), null, shapes) {
-                        Failures.clear(ADD, "open")
-                        // (A phone may have no file picker.)
-                        runCatching { pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", Convert.APK_TYPE)) }
-                            .onFailure { e -> Failures.show(Failures.Failure(ADD, "open", { it.getString(R.string.page_open_failed) }, e.said())) }
-                    }
+                    "import" -> NavItem(R.drawable.ic_folder_open, stringResource(R.string.open_file), stringResource(R.string.open_file_summary), shapes, onClick = pickFile)
                     "new" -> NavItem(R.drawable.ic_library_add, stringResource(R.string.new_library), null, shapes) {
                         ctx.startActivity(Intent(ctx, CreateLibraryActivity::class.java))
-                    }
-                    "pack" -> NavItem(R.drawable.ic_grid_view, stringResource(R.string.convert_pack), null, shapes) {
-                        ctx.startActivity(Intent(ctx, CreateLibraryActivity::class.java).putExtra(CreateLibraryActivity.EXTRA_FROM_PACK, true))
                     }
                     "themes" -> NavItem(R.drawable.ic_palette, stringResource(R.string.system_themes), null, shapes) { nav.open(Dest.SystemThemes) }
                     else -> NavItem(R.drawable.ic_apps, stringResource(R.string.migrate_from_launcher), null, shapes) {
@@ -218,10 +208,7 @@ internal fun AddLibraryScreen(nav: Nav) {
                             runCatching { ctx.packageManager.getApplicationIcon(p.pkg).toBitmap(px, px) }.getOrNull()
                         }
                     },
-                    supportingContent = {
-                        val parts = listOf(meta.author, meta.license).filter { it.isNotEmpty() }
-                        if (parts.isNotEmpty()) Text(lines(parts))
-                    },
+                    supportingContent = meta.author.ifEmpty { null }?.let { { Text(it) } },
                 ) { Text(meta.name.ifEmpty { p.label }) }
             }
         }

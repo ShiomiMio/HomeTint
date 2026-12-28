@@ -294,7 +294,12 @@ data class Config(
     val monetPictures: Boolean = false,
     /** "Change icon" in the menu of an app touched and held on the home screen (hook/LauncherMenu; experimental). */
     val launcherMenu: Boolean = false,
+    /** Looks saved to switch between, in the user's order. */
+    val schemes: List<Scheme> = emptyList(),
 ) {
+    /** This configuration and the saved ones: what the files of any of them are kept for. */
+    fun looks(): List<Config> = listOf(this) + schemes.map { it.look }
+
     fun chainText() = chain.filter { it.enabled }.joinToString(",") { it.stage.id }
 
     fun rulesText() = rules.entries.sortedBy { it.key }.joinToString("\n") { "${it.key} = ${it.value.line()}" }
@@ -314,6 +319,7 @@ data class Config(
         if (fillShape) put("fill_shape", true)
         if (monetPictures) put("monet_pictures", true)
         if (launcherMenu) put("launcher_menu", true)
+        if (schemes.isNotEmpty()) put("schemes", JSONArray().apply { schemes.forEach { put(it.toJson()) } })
         put("color_rules", JSONObject().apply {
             colorRules.forEach { (k, v) ->
                 put(k, JSONObject().put("s", v.shape.id).put("from", v.from).put("n", v.label).apply { v.file?.let { put("f", it) } })
@@ -418,6 +424,8 @@ data class Config(
                 fillShape = o.optBoolean("fill_shape", false),
                 monetPictures = o.optBoolean("monet_pictures", false),
                 launcherMenu = o.optBoolean("launcher_menu", false),
+                schemes = o.optJSONArray("schemes")?.let { a -> (0 until minOf(a.length(), Scheme.MAX)).mapNotNull { Scheme.from(a.optJSONObject(it)) }.distinctBy { it.id } }
+                    .orEmpty(),
                 colorRules = LinkedHashMap<String, ColorRule>().apply {
                     o.optJSONObject("color_rules")?.let { r ->
                         r.keys().forEach { k ->
@@ -539,4 +547,23 @@ data class Config(
             return out
         }
     }
+}
+
+/**
+ * Library [id] used, before the others: the first one that has an app's icon gives it, and what was just chosen is what
+ * should show. (Libraries as a source are on then too: off, turning one on would change nothing.)
+ */
+internal fun Config.using(id: String, change: (LibraryRef) -> LibraryRef = { it }): Config {
+    val lib = libraries.firstOrNull { it.id == id } ?: return this
+    return copy(
+        libraries = listOf(change(lib).copy(enabled = true)) + libraries.filter { it.id != id },
+        chain = chain.map { if (it.stage == Rules.Stage.LIBRARY) it.copy(enabled = true) else it },
+    )
+}
+
+/** The [order]ed libraries (by id) in the places they have among all of them; the rest stay where they are. */
+internal fun Config.ordered(order: List<String>): Config {
+    val by = libraries.associateBy { it.id }
+    val next = order.mapNotNull { by[it] }.iterator()
+    return copy(libraries = libraries.map { if (it.id in order && next.hasNext()) next.next() else it })
 }

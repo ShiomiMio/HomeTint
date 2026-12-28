@@ -27,9 +27,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -181,6 +181,7 @@ fun Page(
         backToTop(listState, scroll.state.heightOffset) { scroll.state.heightOffset = it }
     }
     ReselectEffect(::toTop)
+    JumpEffect(listState)
     // (A new failure is seen: the list goes to its top, where the card is.)
     val failed = failures?.let { p -> Failures.shown.firstOrNull { it.page == p } }
     var seen by remember { mutableStateOf(failed) }

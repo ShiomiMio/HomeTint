@@ -4,9 +4,14 @@
 
 package moe.shiomi.hometint.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +27,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,6 +80,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
@@ -82,12 +88,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
-import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.Community
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.Wishes
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
@@ -105,19 +111,23 @@ class WishesActivity : ComposeActivity() {
     }
 }
 
-/** Making a wish: to a community library (chosen here unless the page was opened from one), for one app. */
+/** Making a wish: to a community library (chosen here unless the page was opened from one), for one app or for several. */
 class WishActivity : ComposeActivity() {
     @Composable
     override fun Content() = CommunityFeature.Page(this) {
-        WishScreen(ActivityNav(this), intent.getStringExtra(EXTRA_SOURCE), intent.getStringExtra(EXTRA_LIBRARY))
+        WishScreen(ActivityNav(this), intent.getStringExtra(EXTRA_SOURCE), intent.getStringExtra(EXTRA_LIBRARY),
+            intent.getStringArrayListExtra(EXTRA_APPS).orEmpty())
     }
 
     companion object {
         private const val EXTRA_SOURCE = "source"
         private const val EXTRA_LIBRARY = "library"
+        private const val EXTRA_APPS = "apps"
 
-        fun open(ctx: Context, source: String? = null, library: String? = null) =
-            ctx.startActivity(Intent(ctx, WishActivity::class.java).putExtra(EXTRA_SOURCE, source).putExtra(EXTRA_LIBRARY, library))
+        /** [apps]: the packages of the apps to wish for, when they were chosen already. */
+        fun open(ctx: Context, source: String? = null, library: String? = null, apps: List<String> = emptyList()) =
+            ctx.startActivity(Intent(ctx, WishActivity::class.java).putExtra(EXTRA_SOURCE, source).putExtra(EXTRA_LIBRARY, library)
+                .putStringArrayListExtra(EXTRA_APPS, ArrayList(apps)))
     }
 }
 
@@ -163,11 +173,11 @@ private fun WishStatus(status: Wishes.Status) {
 @Composable
 internal fun wishNews(news: Wishes.News?): String? {
     if (news == null) return null
-    return lines(
+    return listPhrase(listOfNotNull(
         news.granted.takeIf { it > 0 }?.let { grantedText(news) },
         news.confirm.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.wishes_to_confirm, it, it) },
         news.new.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.wishes_new, it, it) },
-    ).ifEmpty { null }
+    )).ifEmpty { null }
 }
 
 @Composable
@@ -286,9 +296,17 @@ internal fun WishesScreen(nav: Nav) {
     val here = remember(Store.tick.intValue) { Store.config.libraries.filter { it.community != null && Community.cameFrom(ctx, it) == source }.groupBy { it.community } }
     val apps = rememberApps()
     val byPackage = remember(apps) { apps.distinctBy { it.pkg }.associateBy { it.pkg } }
+    var reporting by rememberSaveable { mutableStateOf<String?>(null) }
+    reporting?.let { id ->
+        ReasonReport({ reporting = null }) { reason, note ->
+            scope.launch {
+                withContext(Dispatchers.IO) { runCatching { Wishes.reportReason(ctx, source, id, reason, note) } }
+                    .onSuccess { UiTasks.say(held, UiTasks.Message({ it.getString(R.string.community_reported) }, long = false)) }.onFailure(::failed)
+            }
+        }
+    }
     val receivedHeader = stringResource(R.string.wishes_received)
     val mineHeader = stringResource(R.string.wishes_mine)
-    fun date(ms: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(ms))
 
     @Composable
     fun WishRow(w: Wishes.Wish, shapes: androidx.compose.material3.ListItemShapes) {
@@ -302,18 +320,19 @@ internal fun WishesScreen(nav: Nav) {
             leadingContent = { WishIcon(w.name, byPackage[w.app], source) },
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
-                    Text(lines(w.libraryTitle(locale), w.version.takeIf { w.status == Wishes.Status.GRANTED && it.isNotEmpty() }?.let { stringResource(R.string.version_value, it) },
-                        stringResource(R.string.wish_on, date(w.at))))
+                    Text(detailed(w.libraryTitle(locale), w.version.takeIf { w.status == Wishes.Status.GRANTED && it.isNotEmpty() }?.let { stringResource(R.string.version_value, it) }).orEmpty())
                     WishStatus(w.status)
+                    if (w.reason.isNotEmpty()) Text(stringResource(R.string.author_reason, w.reason))
                     if (get) FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !downloading, onClick = { download(w) }) {
                         Text(stringResource(if ("$job:${w.id}" in UiTasks.running) R.string.downloading else if (local.isEmpty()) R.string.install else R.string.update_library))
                     }
                 }
             },
-            trailingContent = {
+            trailingContent = trailing(shortDay(ctx, w.at)) {
                 ActionsMenu(buildList {
                     if (w.listed) add(Triple(R.string.library_view_community, R.drawable.ic_reviews) { CommunityLibraryActivity.open(ctx, w.library, source, w.libraryTitle(locale)) })
                     add(if (w.status.open) Triple(R.string.wish_withdraw, R.drawable.ic_undo) { withdraw(w) } else Triple(R.string.delete, R.drawable.ic_delete) { withdraw(w) })
+                    if (w.reason.isNotEmpty()) add(Triple(R.string.report_reason, R.drawable.ic_error) { reporting = w.id })
                 })
             },
         ) { Text(w.name) }
@@ -332,12 +351,14 @@ internal fun WishesScreen(nav: Nav) {
         }
         group(receivedHeader, pools.size, key = { pools[it].library }, id = "pools") { i, shapes ->
             val p = pools[i]
-            NavItem(R.drawable.ic_collections, p.title(locale), lines(
-                pluralStringResource(R.plurals.wishes_count, p.open, p.open).takeIf { p.open > 0 },
-                pluralStringResource(R.plurals.wishes_to_confirm, p.confirm, p.confirm).takeIf { p.confirm > 0 },
-                pluralStringResource(R.plurals.wishes_new, p.new, p.new).takeIf { p.new > 0 },
-                stringResource(R.string.err_wishes_off).takeIf { !p.on },
-            ), shapes) { WishPoolActivity.open(ctx, p.library) }
+            NavItem(R.drawable.ic_collections, p.title(locale), when {
+                p.confirm > 0 || p.new > 0 -> listPhrase(listOfNotNull(
+                    pluralStringResource(R.plurals.wishes_to_confirm, p.confirm, p.confirm).takeIf { p.confirm > 0 },
+                    pluralStringResource(R.plurals.wishes_new, p.new, p.new).takeIf { p.new > 0 },
+                ))
+                p.on -> null
+                else -> stringResource(R.string.err_wishes_off)
+            }, shapes, trailing = pluralStringResource(R.plurals.wishes_count, p.open, p.open).takeIf { p.open > 0 }) { WishPoolActivity.open(ctx, p.library) }
         }
         if (list.isEmpty() && pools.isEmpty()) item(contentType = "empty", key = "none") { EmptyState(stringResource(R.string.wishes_none), R.drawable.ic_wand_stars) }
         else group(mineHeader, list.size, key = { list[it].id }, id = "mine") { i, shapes -> WishRow(list[i], shapes) }
@@ -347,7 +368,7 @@ internal fun WishesScreen(nav: Nav) {
 // ---- making a wish ---------------------------------------------------------------------------------------------------
 
 @Composable
-internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
+internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?, packages: List<String> = emptyList()) {
     val ctx = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val snackbar = remember { SnackbarHostState() }
@@ -387,6 +408,18 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
     val entries = rememberApps()
     val apps = remember(entries) { entries.map { Wishes.App(it.label, it.pkg) } }
     val byPackage = remember(entries) { entries.distinctBy { it.pkg }.associateBy { it.pkg } }
+    // Chosen before the page opened: several are wished for together, a single one is as if chosen here.
+    var several by rememberSaveable { mutableStateOf(packages.takeIf { it.size > 1 }.orEmpty()) }
+    val wanted = several.map { Wishes.App(byPackage[it]?.label ?: it, it) }
+    var filled by rememberSaveable { mutableStateOf(packages.size != 1) }
+    LaunchedEffect(byPackage) {
+        val only = byPackage[packages.singleOrNull()] ?: return@LaunchedEffect
+        if (!filled) {
+            text.setTextAndPlaceCursorAtEnd(only.label)
+            app = only.label to only.pkg
+        }
+        filled = true
+    }
     val typed = text.text.toString()
     val name = Safe.text(typed, Wishes.NAME_MAX).trim()
     val exact = app?.takeIf { it.first == typed }
@@ -398,6 +431,8 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
     // Sent as soon as the library is chosen.
     var awaiting by rememberSaveable { mutableStateOf(false) }
     var asked by remember { mutableStateOf<Wishes.Check?>(null) }
+    // Of several: those there is no need to wish for (and why), and the others.
+    var known by remember { mutableStateOf<Pair<List<Pair<Wishes.App, Int>>, List<Wishes.App>>?>(null) }
 
     fun failed(e: Throwable) {
         if (signedOut(e)) reload++
@@ -408,9 +443,51 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
         failed(it)
     }) { reload++ }
 
+    /** Back in the wishing well, where the wishes are now. */
+    fun done(message: (Resources) -> String) {
+        UiTasks.say(well, UiTasks.Message(message, long = false))
+        ctx.startActivity(WishesActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        nav.back?.invoke()
+    }
+
+    /** Wishes for [these] in library [l], those made leaving the list; without [sure], first says which needn't be. */
+    fun sendAll(l: Community.Entry, these: List<Wishes.App>, sure: Boolean) {
+        busy = true
+        var made = 0
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val said = if (sure) emptyList() else these.mapNotNull { a ->
+                        val c = Wishes.check(ctx, source, l.id, a.label.take(Wishes.NAME_MAX), a.pkg)
+                        val why = when {
+                            c.mine != null -> R.string.wish_already
+                            c.has != null && c.exact -> R.string.wish_in_library
+                            c.declined -> R.string.wish_not_planned
+                            else -> null
+                        }
+                        why?.let { a to it }
+                    }
+                    if (said.isEmpty()) these.forEach { a ->
+                        Wishes.make(ctx, source, l.id, a.label.take(Wishes.NAME_MAX), a.pkg)
+                        made++
+                    }
+                    said
+                }
+            }.onSuccess { said ->
+                if (said.isEmpty()) done { it.getQuantityString(R.plurals.wishes_made, made, made) }
+                else known = said to these - said.map { it.first }.toSet()
+            }.onFailure {
+                // (Those made until then are.)
+                several = several - these.take(made).map { a -> a.pkg }.toSet()
+                failed(it)
+            }
+            busy = false
+        }
+    }
+
     /** Sends the wish; without [sure], only once there is nothing to say about it first. */
     fun send(sure: Boolean) {
-        if (busy || name.none { it.isLetterOrDigit() }) return
+        if (busy || (wanted.isEmpty() && name.none { it.isLetterOrDigit() })) return
         keyboard?.hide()
         val l = chosen
         if (l == null) {
@@ -422,6 +499,7 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
             pending = true
             return signIn.start()
         }
+        if (wanted.isNotEmpty()) return sendAll(l, wanted, sure)
         val pkg = exact?.second ?: Wishes.packageOf(name, apps)
         busy = true
         scope.launch {
@@ -433,12 +511,7 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
                 }
             }.onSuccess { check ->
                 if (check != null) asked = check
-                else {
-                    // Back in the wishing well, where the wish is now.
-                    UiTasks.say(well, UiTasks.Message({ it.getString(R.string.wish_made, name) }, long = false))
-                    ctx.startActivity(WishesActivity.intent(ctx).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-                    nav.back?.invoke()
-                }
+                else done { it.getString(R.string.wish_made, name) }
             }.onFailure(::failed)
             busy = false
         }
@@ -476,12 +549,33 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
                         Community.picture(ctx, source, chosen, px)
                     } else Box(Modifier.size(Spacing.Space700), contentAlignment = Alignment.Center) { ListIcon(R.drawable.ic_collections) }
                 }
-                val who = @Composable { Text(lines(chosen.who)) }
+                val who = @Composable { Text(chosen.who.orEmpty()) }
                 if (fixed != null || libraries.first.size == 1) SegmentedListItem(verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                     leadingContent = leading, supportingContent = who) { Text(chosen.title(locale)) }
                 else SegmentedListItem(onClick = { choosing = true }, onLongClick = null, verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                     leadingContent = leading, supportingContent = who, trailingContent = { ListIcon(R.drawable.ic_edit) }) { Text(chosen.title(locale)) }
             }
+        }
+        if (wanted.isNotEmpty()) {
+            group(null, wanted.size, key = { wanted[it].pkg }, id = "several") { i, shapes ->
+                val a = wanted[i]
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+                    leadingContent = { WishIcon(a.label, byPackage[a.pkg], source) },
+                    trailingContent = {
+                        TooltipIconButton(R.drawable.ic_close, stringResource(R.string.wish_remove_app, a.label), enabled = !busy) {
+                            several = several - a.pkg
+                            if (several.isEmpty()) nav.back?.invoke()
+                        }
+                    },
+                ) { Text(a.label) }
+            }
+            item(contentType = "button", key = "send") {
+                Box(Modifier.fillMaxWidth().padding(top = Spacing.Space150), contentAlignment = Alignment.CenterEnd) {
+                    Button(shapes = ButtonDefaults.shapes(), enabled = !busy && !signIn.busy, onClick = { send(sure = false) }) { Text(stringResource(R.string.wish_send)) }
+                }
+            }
+            return@Page
         }
         item(contentType = "field", key = "field") {
             val focus = remember { FocusRequester() }
@@ -499,7 +593,7 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
             }
             var focused by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(Unit) {
-                if (!focused) focus.requestFocus()
+                if (!focused && packages.isEmpty()) focus.requestFocus()
                 focused = true
             }
         }
@@ -534,16 +628,30 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
                         RadioButton(selected = l.id == chosen?.id, onClick = null)
                         Column(Modifier.weight(1f).padding(start = Spacing.Space150)) {
                             Text(l.title(locale), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                            Text(lines(l.who, stringResource(R.string.installed).takeIf { l.id in libraries.second }), style = MaterialTheme.typography.bodyMedium)
+                            Text(l.who.orEmpty(), style = MaterialTheme.typography.bodyMedium)
                         }
+                        if (l.id in libraries.second) Text(stringResource(R.string.installed), Modifier.padding(start = Spacing.Space100), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
+    known?.let { (said, others) ->
+        KnownDialog(said, others.size, onLibrary = chosen?.let { l ->
+            {
+                known = null
+                CommunityLibraryActivity.open(ctx, l.id, source, l.title(locale))
+            }
+        }, onDismiss = { known = null }) {
+            known = null
+            several = others.map { it.pkg }
+            chosen?.let { sendAll(it, others, sure = true) }
+        }
+    }
     val check = asked
-    if (check != null) CheckDialog(check, name, source, onDismiss = { asked = null }, onMine = {
+    if (check != null && chosen != null) CheckDialog(check, name, source, chosen,
+        outdated = Store.config.libraries.any { it.community == chosen.id && Community.cameFrom(ctx, it) == source && (Versions.compare(it.version, chosen.version) ?: 0) < 0 }, onDismiss = { asked = null }, onMine = {
         asked = null
         WishesActivity.open(ctx)
         nav.back?.invoke()
@@ -553,9 +661,39 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?) {
     }
 }
 
-/** What there is to say about a wish for [name] before it is made ([Wishes.Check]); [onWish]: made all the same. */
+/** Of several apps to wish for, those that needn't be ([said], with why), and wishing for the [others]; none left: the way to the library that has them. */
 @Composable
-private fun CheckDialog(check: Wishes.Check, name: String, source: String, onDismiss: () -> Unit, onMine: () -> Unit, onWish: () -> Unit) {
+private fun KnownDialog(said: List<Pair<Wishes.App, Int>>, others: Int, onLibrary: (() -> Unit)?, onDismiss: () -> Unit, onOthers: () -> Unit) {
+    val look = onLibrary?.takeIf { others == 0 && said.any { it.second == R.string.wish_in_library } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wishes_known)) },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.Space150)) {
+                items(said, key = { it.first.pkg }) { (a, why) ->
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(a.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(why), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (others > 0) TextButton(shapes = ButtonDefaults.shapes(), onClick = onOthers) { Text(pluralStringResource(R.plurals.wishes_rest, others, others)) }
+            else TextButton(shapes = ButtonDefaults.shapes(), onClick = look ?: onDismiss) { Text(stringResource(if (look == null) R.string.close else R.string.library_view_community)) }
+        },
+        dismissButton = if (others > 0 || look != null) ({
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(if (others > 0) android.R.string.cancel else R.string.close)) }
+        }) else null,
+    )
+}
+
+/**
+ * What there is to say about a wish for [name] before it is made ([Wishes.Check]); [onWish]: made all the same. When
+ * [library] has the app already, the way to it (on its page, where it is installed or updated).
+ */
+@Composable
+private fun CheckDialog(check: Wishes.Check, name: String, source: String, library: Community.Entry, outdated: Boolean, onDismiss: () -> Unit, onMine: () -> Unit, onWish: () -> Unit) {
     val ctx = LocalContext.current
     val mine = check.mine
     AlertDialog(
@@ -576,6 +714,11 @@ private fun CheckDialog(check: Wishes.Check, name: String, source: String, onDis
                         check.icons.forEach { WishIcon(name, null, source, it) }
                     }
                     Text(check.has)
+                    val locale = LocalConfiguration.current.locales[0]
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
+                        onDismiss()
+                        CommunityLibraryActivity.open(ctx, library.id, source, library.title(locale))
+                    }) { Text(stringResource(if (outdated) R.string.update_library else R.string.library_view_community)) }
                 }
             })
             check.others.isNotEmpty() -> ({
@@ -599,6 +742,16 @@ private fun CheckDialog(check: Wishes.Check, name: String, source: String, onDis
 }
 
 // ---- the wishes a library received -----------------------------------------------------------------------------------
+
+/** [rows] as CSV (RFC 4180; with a byte order mark, by which spreadsheets know it is UTF-8). A name that would be a formula there is text. */
+internal fun csv(rows: List<List<String>>): String = "\uFEFF" + rows.joinToString("") { row ->
+    row.joinToString(",", postfix = "\r\n") { v ->
+        val text = if (v.firstOrNull() in FORMULA) "'$v" else v
+        if (text.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + text.replace("\"", "\"\"") + "\"" else text
+    }
+}
+
+private val FORMULA = setOf('=', '+', '-', '@', '\t', '\r')
 
 /** What an author can say of a wish, by its answer's name at the server. */
 private val ANSWERS = listOf(
@@ -661,12 +814,12 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
         message(communityError(res, e))
         reload++
     }
-    fun answer(changes: Map<String, String>) {
+    fun answer(changes: Map<String, String>, reason: String = "") {
         if (busy || changes.isEmpty()) return
         busy = true
         stopChoosing()
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Wishes.answer(ctx, source, library, changes) } }
+            val r = withContext(Dispatchers.IO) { runCatching { Wishes.answer(ctx, source, library, changes, reason) } }
             busy = false
             r.onSuccess { p ->
                 pool = p
@@ -699,10 +852,27 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
     val shownFilter = filter?.takeIf { it in statuses }
     val shown = rest.filter { shownFilter == null || it.status == shownFilter }
     val confirmHeader = stringResource(R.string.wishes_confirm_header)
+    var declining by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    declining?.let { ids -> DeclineDialog(R.string.wish_mark_declined, { declining = null }) { why -> answer(ids.associateWith { "decline" }, why) } }
+    // The list as it is shown, for elsewhere: a line an app, its name, package and how many wish for it.
+    fun listed() = shown.map { listOf(it.name, it.app, it.count.toString()) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val head = listOf(res.getString(R.string.wish_app), res.getString(R.string.app_package), res.getString(R.string.wishes_number))
+        val text = csv(listOf(head) + listed())
+        scope.launch {
+            withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: throw IOException("no stream") } }
+                .onSuccess { message(res.getString(R.string.list_exported)) }.onFailure { message(res.getString(R.string.export_failed)) }
+        }
+    }
+    fun copy() {
+        val text = listed().joinToString("\n") { it.joinToString("\t") }
+        ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(res.getString(R.string.wishes), text))
+    }
 
     fun actionsFor(rows: List<Wishes.Row>): List<Triple<Int, Int, () -> Unit>> =
         ANSWERS.filter { (_, _, status) -> rows.any { it.status != status } }.map { (action, label, _) ->
-            Triple(label, answerIcon(action)) { answer(rows.associate { it.id to action }) }
+            Triple(label, answerIcon(action)) { if (action == "decline") declining = rows.map { it.id } else answer(rows.associate { it.id to action }) }
         } + Triple(R.string.delete, R.drawable.ic_delete) { answer(rows.associate { it.id to "delete" }) }
 
     @Composable
@@ -710,15 +880,16 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
         val leading = @Composable { WishIcon(r.name, byPackage[r.app], source, r.icons.firstOrNull { !it.mono } ?: r.icons.firstOrNull()) }
         val supporting = @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
-                Text(lines(pluralStringResource(R.plurals.wishes_count, r.count, r.count), r.app,
-                    r.version.takeIf { r.status == Wishes.Status.GRANTED && it.isNotEmpty() }?.let { stringResource(R.string.version_value, it) }))
+                if (r.app.isNotEmpty()) Text(r.app)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space50), verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
                     WishStatus(r.status)
                     // (Wished for although it is there: a newer icon, perhaps.)
                     if (r.has && r.status.open) StatusLabel(stringResource(R.string.wish_in_library), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
                 }
+                if (r.reason.isNotEmpty()) Text(stringResource(R.string.author_reason, r.reason))
             }
         }
+        val count = pluralStringResource(R.plurals.wishes_count, r.count, r.count)
         if (choosing) {
             val on = r.id in chosen
             SegmentedListItem(
@@ -728,7 +899,7 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
                     if (chosen.isEmpty()) choosing = false
                 },
                 verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = supporting,
-                trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
+                trailingContent = trailing(count) { Checkbox(checked = on, onCheckedChange = null) },
             ) { Text(r.name) }
             return
         }
@@ -743,7 +914,7 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
             onLongClickLabel = stringResource(R.string.select),
             enabled = !busy,
             shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = supporting,
-            trailingContent = {
+            trailingContent = trailing(count) {
                 Box {
                     TooltipIconButton(R.drawable.ic_more_vert, stringResource(R.string.more_choices), enabled = !busy) { menu = true }
                     DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
@@ -766,11 +937,9 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
                 enabled = !busy,
                 verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                 leadingContent = { WishIcon(r.name, byPackage[m.app], source, r.icons.firstOrNull { !it.mono } ?: r.icons.firstOrNull()) },
-                supportingContent = {
-                    Text(lines(pluralStringResource(R.plurals.wishes_count, r.count, r.count), if (m.exact) null else stringResource(R.string.wish_guess, m.app),
-                        stringResource(R.string.version_value, m.version).takeIf { versions.size > 1 && m.version.isNotEmpty() }))
-                },
-                trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
+                supportingContent = detailed(if (m.exact) m.app.ifEmpty { null } else stringResource(R.string.wish_guess, m.app),
+                    stringResource(R.string.version_value, m.version).takeIf { versions.size > 1 && m.version.isNotEmpty() })?.let { { Text(it) } },
+                trailingContent = trailing(pluralStringResource(R.plurals.wishes_count, r.count, r.count)) { Checkbox(checked = on, onCheckedChange = null) },
             ) { Text(r.name) }
         }
         if (asked.isNotEmpty()) item(contentType = "button", key = "confirm") {
@@ -789,7 +958,7 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
             actions = {
                 if (chosen.toSet() != shown.map { it.id }.toSet()) TextButton(shapes = ButtonDefaults.shapes(), onClick = { chosen = shown.map { it.id } }) { Text(stringResource(R.string.select_all)) }
                 var menu by remember { mutableStateOf(false) }
-                Box {
+                if (chosen.isNotEmpty()) Box {
                     TooltipIconButton(R.drawable.ic_edit, stringResource(R.string.edit), TooltipAnchorPosition.Below) { menu = true }
                     DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) { ActionItems(actionsFor(rows)) { menu = false } }
                 }
@@ -797,7 +966,15 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
             colors = TopAppBarDefaults.topAppBarColors(containerColor = pageColor(), scrolledContainerColor = pageColor()),
         )
     })
-    Page(title = p?.title(locale) ?: stringResource(R.string.wishes), onBack = nav.back, snackbar = snackbar, contextBar = bar) {
+    Page(title = p?.title(locale) ?: stringResource(R.string.wishes), onBack = nav.back, snackbar = snackbar, contextBar = bar, actions = {
+        if (shown.isNotEmpty()) {
+            TooltipIconButton(R.drawable.ic_checklist, stringResource(R.string.select), TooltipAnchorPosition.Below) { choosing = true }
+            ActionsMenu(listOf(
+                Triple(R.string.copy_list, R.drawable.ic_content_copy) { copy() },
+                Triple(R.string.export_list, R.drawable.ic_download) { export.launch("wishes.csv") },
+            ))
+        }
+    }) {
         if (p == null) {
             item(contentType = "loading") { PageState(failedLoad) { reload++ } }
             return@Page

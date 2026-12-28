@@ -45,6 +45,8 @@
     <string name="pick_app">选择应用</string>
     <string name="search_apps">搜索应用</string>
     <string name="search_icons">搜索图标</string>
+    <string name="search_settings">搜索设置</string>
+    <string name="no_matching_settings">没有匹配的设置</string>
     <string name="no_matching_apps">没有匹配的应用</string>
     <string name="no_matching_icons">没有匹配的图标</string>
     <string name="suggested">推荐</string>
@@ -67,6 +69,7 @@
     <string name="move_left">左移</string>
     <string name="move_right">右移</string>
     <string name="section_icons">图标</string>
+    <string name="section_home_screen">桌面</string>
     <string name="restart_launcher">重启桌面</string>
     <string name="restarting">正在重启桌面</string>
     <string name="restart_failed">无法重启桌面，请在 root 管理器中授权 HomeTint，或手动重启设备</string>
@@ -93,6 +96,8 @@
     <string name="theme">主题</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
+    <string name="show_light">切换为浅色</string>
+    <string name="show_dark">切换为深色</string>
     <string name="follow_system">跟随系统</string>
     <string name="color_mode">配色规范</string>
     <string name="color_mode_summary">Material 配色规范版本</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">无法恢复设置</string>
     <string name="not_a_backup">此文件不是 HomeTint 的设置备份</string>
     <string name="reset_done">已恢复默认设置</string>
-    <string name="chain_reset_done">已恢复默认顺序</string>
     <string name="app_reset_done">已恢复“%s”的默认图标</string>
     <string name="undo">撤销</string>
     <string name="export_failed">无法写入文件，请选择其他位置</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">最新</string>
     <string name="community_sort_likes">赞最多</string>
     <string name="community_sort_name">名称</string>
+    <string name="sort_by">排序方式</string>
+    <string name="community_sort_here">可用应用最多</string>
     <string name="community_kept">收藏</string>
     <string name="community_export">导出我的数据</string>
     <string name="community_exported">已导出数据</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">转换 APK 或主题文件</string>
     <string name="converting">正在转换…</string>
     <string name="convert_unknown">不是图标包，也不是主题</string>
-    <string name="convert_to">转换为</string>
-    <string name="convert_to_hwt">华为/荣耀主题</string>
+    <string name="convert_into_pack">转换为图标包</string>
+    <string name="convert_into_theme">转换为华为/荣耀主题</string>
     <string name="convert">转换</string>
     <string name="theme_locked">此主题的图标已加密</string>
     <string name="system_themes">本机主题</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">将保留未列出应用的 %s 个图标</string>
     <string name="import_title">导入图标库</string>
     <string name="install">安装</string>
+    <string name="install_and_use">安装并使用</string>
     <string name="library_author">作者</string>
     <string name="library_version">版本</string>
     <string name="section_app_info">应用信息</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">单独设置的图标</string>
     <string name="migrate_none">%1$s 中没有单独设置的图标</string>
     <string name="migrate_failed">无法读取 %1$s 的设置</string>
-    <string name="convert_pack">转换图标包</string>
     <string name="library_license">许可协议</string>
     <string name="library_homepage">主页</string>
     <string name="update">更新</string>
@@ -353,6 +359,7 @@
     <string name="section_color">彩色图标</string>
     <string name="content_both">莫奈和彩色</string>
     <string name="library_installed">已安装“%1$s”</string>
+    <string name="library_in_use">正在使用“%1$s”</string>
     <string name="apply_library">应用“%1$s”</string>
     <string name="library_applied">已应用“%1$s”</string>
     <string name="color_shape">彩色图标形状</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">换成图片</string>
     <string name="icon_replaced">已替换图标</string>
     <string name="color_image">图片</string>
-    <string name="import_zip">导入</string>
+    <string name="open_file">打开文件</string>
+    <string name="open_file_summary">图标库、主题、图标包 APK 或备份</string>
     <string name="library_name">名称</string>
     <string name="name_required">请输入名称</string>
     <string name="importing">正在安装…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">开放源代码许可</string>
     <string name="loading">正在加载</string>
     <string name="community">社区图标库</string>
+    <string name="has_news">有新动态</string>
     <string name="community_setting_summary">连接社区服务器，用于浏览、上传图标库和检查更新</string>
     <string name="community_unavailable">无法连接到社区图标库</string>
     <string name="community_offline">无法连接，以下是上次获取的列表。</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">安装支持图标包的桌面</string>
     <string name="guide_launcher_summary">当前桌面不支持图标包；Lawnchair、Nova、Kvaesitso 等桌面支持。</string>
     <string name="guide_launcher_summary_samsung">One UI 桌面需借助 Good Lock 的 Theme Park 使用图标包。</string>
+    <string name="get_launcher">获取</string>
+    <string name="get_launcher_title">获取桌面</string>
     <string name="guide_make">生成图标包</string>
     <string name="guide_make_summary">把 HomeTint 的图标做成图标包，安装到本机</string>
     <string name="guide_apply">在 %1$s 中应用</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">社区</string>
     <string name="tab_make">制作</string>
     <string name="icon_effects">图标效果</string>
+    <string name="schemes">图标方案</string>
+    <string name="schemes_about">方案会保存正在使用的图标库、单独更换的图标和图标效果，可随时整套切换。</string>
+    <string name="scheme_save">保存当前设置</string>
+    <string name="scheme_name">名称</string>
+    <string name="scheme_update">更新为当前设置</string>
+    <string name="scheme_applied">已切换到“%s”</string>
+    <string name="scheme_saved">已保存“%s”</string>
+    <string name="scheme_deleted">已删除“%s”</string>
     <string name="settings_appearance">外观与语言</string>
+    <string name="settings_make">制作选项</string>
+    <string name="section_general">通用</string>
+    <string name="section_maintenance">数据与维护</string>
     <string name="settings_backup">备份与恢复</string>
     <string name="settings_trouble">故障排查</string>
     <string name="show_details">查看详情</string>
@@ -876,6 +898,7 @@
     <string name="launcher_menu_summary">在长按应用图标的菜单中加入“%1$s”</string>
     <string name="change_icon">更换图标</string>
     <string name="in_use">正在使用</string>
+    <string name="not_in_use">未使用</string>
     <string name="use_library">使用此图标库</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">许愿池</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">作者暂无计划制作“%s”的图标</string>
     <string name="wish_mine">“%s”已在你的愿望中</string>
     <string name="wish_others">其他图标库已收录“%s”</string>
+    <string name="wishes_known">以下应用无需再次许愿</string>
+    <string name="wish_already">已在你的愿望中</string>
+    <string name="wish_remove_app">移除“%s”</string>
     <string name="wish_made">已为“%s”许愿</string>
     <string name="wishes_mine">我的愿望</string>
     <string name="wishes_received">我的图标库收到的愿望</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">已实现</string>
     <string name="wish_not_planned">暂无计划</string>
     <string name="wish_removed">已被作者移除</string>
-    <string name="wish_on">%s 许愿</string>
     <string name="wish_withdraw">撤回愿望</string>
     <string name="wish_withdrawn">愿望已撤回</string>
     <string name="wish_came_true">“%s”的愿望已实现</string>
     <string name="wishes_take">接受许愿</string>
     <string name="wishes_open">未实现的愿望</string>
     <string name="wishes_apps">涉及的应用</string>
+    <string name="wishes_number">愿望数</string>
     <string name="wishes_confirm_header">确认已实现的愿望</string>
     <string name="wishes_confirm">确认</string>
     <string name="wish_guess">按名称匹配：%s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">标记为计划中</string>
     <string name="wish_mark_granted">标记为已实现</string>
     <string name="wish_mark_declined">标记为暂无计划</string>
+    <string name="answer_reason">说明（可选）</string>
+    <string name="author_reason">作者说明：%s</string>
+    <string name="report_reason">举报作者说明</string>
     <string name="wish_reopen">标记为等待中</string>
     <string name="wishes_pool_none">暂无愿望</string>
+    <string name="copy_list">复制列表</string>
+    <string name="export_list">导出为 CSV</string>
+    <string name="list_exported">已导出列表</string>
     <string name="wishes_no_library">暂无接受许愿的图标库</string>
     <string name="wish_report">举报这个愿望</string>
     <string name="feedback">问题反馈</string>
     <string name="feedback_write">反馈问题</string>
+    <string name="feedback_icon">反馈此图标</string>
     <string name="feedback_app">相关应用</string>
     <string name="feedback_app_none">可选</string>
     <string name="feedback_app_clear">取消选择应用</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">标记为待处理</string>
     <string name="feedback_updated">反馈已更新</string>
     <string name="feedback_deleted">反馈已删除</string>
+    <string name="feedback_confirm_header">确认已修复的反馈</string>
     <string name="feedback_take">接受反馈</string>
     <string name="feedback_report">举报这条反馈</string>
     <string name="err_feedback_off">这个图标库暂不接受反馈</string>
@@ -1037,6 +1071,12 @@
     <plurals name="wishes_came_true">
         <item quantity="other">你的 %d 个愿望已实现</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="other">已提交 %d 个愿望</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="other">提交其余 %d 个</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d 个愿望</item>
     </plurals>
@@ -1048,6 +1088,9 @@
     </plurals>
     <plurals name="feedback_were_fixed">
         <item quantity="other">%d 条反馈已修复</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="other">%d 条待确认</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d 个新愿望</item>

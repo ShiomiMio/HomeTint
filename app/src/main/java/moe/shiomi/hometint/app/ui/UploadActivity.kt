@@ -192,8 +192,11 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
             // (Whole percents: the bar doesn't need more, and the page isn't drawn again for less.)
             Community.upload(app, s, current, replace, asPrivate, maxSize) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
         }) { r ->
-            // (It has icons that were wished for: the author says which wishes came true.)
-            r.getOrNull()?.takeIf { it.toConfirm > 0 }?.let { UiTasks.opens[into] = WishPoolActivity.intent(app, it.id) }
+            // (It has icons that were wished for, or others for an app with feedback: the author says what they settle.)
+            r.getOrNull()?.let {
+                if (it.toConfirm > 0) UiTasks.opens[into] = WishPoolActivity.intent(app, it.id)
+                else if (it.toFix > 0) UiTasks.opens[into] = FeedbackInboxActivity.intent(app, it.id)
+            }
             UiTasks.say(into, UiTasks.Message({ res ->
                 r.fold(
                     { e ->
@@ -224,13 +227,14 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                     else PreviewImage("auto:${lib.id}:$px:${lib.count}:${lib.color}", Spacing.Space700) { Covers.forLibrary(ctx, lib, px) }
                 },
                 supportingContent = {
-                    // Which version, then what it holds as one phrase.
+                    // What it holds, as one phrase.
                     val held = buildList {
                         if (lib.count > 0 || lib.color == 0) add(pluralStringResource(R.plurals.mono_count, lib.count, lib.count))
                         if (lib.color > 0) add(pluralStringResource(R.plurals.color_count, lib.color, lib.color))
                     }
-                    Text(lines(lib.version.ifEmpty { null }?.let { stringResource(R.string.version_value, it) }, listPhrase(held)))
+                    Text(listPhrase(held))
                 },
+                trailingContent = trailing(lib.version.ifEmpty { null }?.let { stringResource(R.string.version_value, it) }),
             ) { Text(lib.title(locale)) }
         }
         // Where it goes, as whom, who sees it, and how people can support the user (shown with all their libraries).
@@ -255,7 +259,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                 "visibility" -> Triple(
                     R.string.upload_visibility,
                     if (unknown) (if (unknownWhy == null) stringResource(R.string.loading) else communityError(resources, unknownWhy))
-                    else if (private) lines(stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, privateDays, privateDays))
+                    else if (private) stringResource(R.string.value_detail, stringResource(R.string.upload_private), pluralStringResource(R.plurals.upload_private_summary, privateDays, privateDays))
                     else stringResource(R.string.upload_public),
                     unknownWhy != null,
                 )

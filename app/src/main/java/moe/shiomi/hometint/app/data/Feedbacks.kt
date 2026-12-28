@@ -4,6 +4,7 @@ package moe.shiomi.hometint.app.data
 
 import android.content.Context
 import androidx.annotation.WorkerThread
+import androidx.core.content.edit
 import java.io.IOException
 import java.util.Locale
 import moe.shiomi.hometint.format.Json
@@ -39,8 +40,8 @@ object Feedbacks {
         }
     }
 
-    /** What is new since the user last looked: feedback of theirs that was [fixed], and feedback their libraries received ([new]). */
-    class News(val fixed: Int, val new: Int)
+    /** What is new since the user last looked: feedback of theirs that was [fixed], feedback their libraries received ([new]), and what to [confirm]. */
+    class News(val fixed: Int, val new: Int, val confirm: Int = 0)
 
     /** The app a feedback is about: its [name], and its package [pkg]. */
     data class App(val name: String, val pkg: String)
@@ -49,21 +50,24 @@ object Feedbacks {
     data class Mine(
         val id: String, val library: String, private val libraryName: String, private val translations: Map<String, LocalText>, val listed: Boolean,
         val text: String, val app: App?, val at: Long, val status: Status, val version: String, val new: Boolean,
+        /** Why its author declined it ("": they didn't say). */
+        val reason: String = "",
     ) {
         fun libraryTitle(locale: Locale): String = Wishes.titleOf(libraryName, translations, locale)
     }
 
-    /** The feedback on the user's library [library]: [open] ones, [new] since they last looked; [on]: it takes feedback. */
+    /** The feedback on the user's library [library]: [open] ones, [new] since they last looked, [confirm] ones a new version may have dealt with; [on]: it takes feedback. */
     class Inbox(
         val library: String, private val name: String, private val translations: Map<String, LocalText>, val on: Boolean, val open: Int, val new: Int,
-        val rows: List<Row> = emptyList(),
+        val rows: List<Row> = emptyList(), val confirm: Int = 0,
     ) {
         fun title(locale: Locale): String = Wishes.titleOf(name, translations, locale)
     }
 
-    /** Feedback received on [day], about version [about] of the library; [icons]: the library's now for its [app]. */
+    /** Feedback received on [day], about version [about] of the library; [icons]: the library's now for its [app]; [maybe]: a version whose icons for it are others. */
     data class Row(
         val id: String, val text: String, val app: App?, val day: Long, val about: String, val status: Status, val version: String, val icons: List<Wishes.Icon>,
+        val maybe: String? = null, val reason: String = "",
     )
 
     // ---- what the server says ----------------------------------------------------------------------------------------
@@ -77,7 +81,7 @@ object Feedbacks {
 
     private fun text(o: Map<String, Any?>) = Safe.text(o.str("text"), TEXT_MAX, multiline = true).trim().ifEmpty { null }
 
-    internal fun news(o: Map<String, Any?>?): News? = o?.let { News(count(it, "fixed"), count(it, "new")) }
+    internal fun news(o: Map<String, Any?>?): News? = o?.let { News(count(it, "fixed"), count(it, "new"), count(it, "confirm")) }
 
     internal fun mine(o: Map<String, Any?>?): Mine? {
         if (o == null) return null
@@ -88,6 +92,7 @@ object Feedbacks {
             translations = LibraryInfo.translations(o["translations"].asObject()),
             listed = o.bool("listed"), text = text(o) ?: return null, app = app(o), at = o.long("at").coerceAtLeast(0),
             status = Status.of(o.str("status")), version = Safe.text(o.str("version"), Limits.VERSION_MAX), new = o.bool("new"),
+            reason = Safe.text(o.str("reason"), Wishes.REASON_MAX),
         )
     }
 
@@ -97,7 +102,7 @@ object Feedbacks {
             library = o.str("library").takeIf(Community::isId) ?: return null, name = Safe.text(o.str("libraryName"), Limits.NAME_MAX),
             translations = LibraryInfo.translations(o["translations"].asObject()),
             on = o.bool("on"), open = count(o, "open"), new = count(o, "new"),
-            rows = o.list("feedback").take(MAX).mapNotNull { row(source, it.asObject()) }.distinctBy { it.id },
+            rows = o.list("feedback").take(MAX).mapNotNull { row(source, it.asObject()) }.distinctBy { it.id }, confirm = count(o, "confirm"),
         )
     }
 
@@ -107,6 +112,7 @@ object Feedbacks {
             id = o.str("id").takeIf { ID.matches(it) } ?: return null, text = text(o) ?: return null, app = app(o), day = o.long("day").coerceIn(0, 1_000_000),
             about = Safe.text(o.str("libraryVersion"), Limits.VERSION_MAX), status = Status.of(o.str("status")),
             version = Safe.text(o.str("version"), Limits.VERSION_MAX), icons = Wishes.icons(source, o),
+            maybe = o.obj("maybe")?.let { Safe.text(it.str("version"), Limits.VERSION_MAX) }, reason = Safe.text(o.str("reason"), Wishes.REASON_MAX),
         )
     }
 
@@ -164,10 +170,41 @@ object Feedbacks {
     @WorkerThread
     fun take(ctx: Context, source: String, library: String, on: Boolean): Inbox = inbox(source, send(ctx, source, "PUT", library(library), mapOf("on" to on))).orBad()
 
-    /** Answers feedback [id]: "fix", "decline", "reopen", "delete", or "undo" for the answer before. */
+    /** Answers feedback [ids]: "fix", "decline" ([reason]: why), "reopen", "delete", "keep" (not fixed yet), or "undo" for the answer before. */
     @WorkerThread
-    fun answer(ctx: Context, source: String, library: String, id: String, action: String): Inbox =
-        inbox(source, send(ctx, source, "POST", library(library) + "/answer", mapOf("id" to id, "action" to action))).orBad()
+    fun answer(ctx: Context, source: String, library: String, ids: List<String>, action: String, reason: String = ""): Inbox =
+        inbox(source, send(ctx, source, "POST", library(library) + "/answer", mapOf("ids" to ids, "action" to action) + Wishes.why(reason))).orBad()
+
+    /** Reports what the author said when they declined the user's feedback [id]. */
+    @WorkerThread
+    fun reportReason(ctx: Context, source: String, id: String, reason: String, note: String) {
+        send(ctx, source, "POST", own(id) + "/report", mapOf("reason" to reason, "note" to Safe.text(note, Limits.DESCRIPTION_MAX, multiline = true)))
+    }
+
+    // ---- what is being written ---------------------------------------------------------------------------------------
+
+    /** What was typed about a library and not sent yet: kept until it is (or cleared), the last [DRAFTS] libraries' of them. */
+    class Draft(val text: String, val app: App?)
+
+    private const val DRAFTS = 20
+
+    private fun drafts(ctx: Context) = ctx.getSharedPreferences("feedback_drafts", Context.MODE_PRIVATE)
+
+    fun draft(ctx: Context, source: String, library: String): Draft? {
+        val o = drafts(ctx).getString("$source$library", null)?.let { Json.obj(it.toByteArray()) } ?: return null
+        return Draft(o.str("text"), app(o))
+    }
+
+    fun keepDraft(ctx: Context, source: String, library: String, text: String, app: App?) {
+        val prefs = drafts(ctx)
+        val key = "$source$library"
+        if (text.isBlank()) return prefs.edit { remove(key) }
+        val old = (prefs.all - key).entries.map { it.key to (it.value as? String)?.let { v -> Json.obj(v.toByteArray()) }?.long("at") }.sortedByDescending { it.second ?: 0L }.drop(DRAFTS - 1)
+        prefs.edit {
+            old.forEach { remove(it.first) }
+            putString(key, Json.write(mapOf("text" to text, "at" to System.currentTimeMillis()) + if (app == null) emptyMap() else mapOf("package" to app.pkg, "name" to app.name)))
+        }
+    }
 
     @WorkerThread
     fun report(ctx: Context, source: String, library: String, id: String, reason: String, note: String): Inbox =

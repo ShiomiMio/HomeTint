@@ -45,6 +45,8 @@
     <string name="pick_app">Elegir una aplicación</string>
     <string name="search_apps">Buscar aplicaciones</string>
     <string name="search_icons">Buscar iconos</string>
+    <string name="search_settings">Buscar ajustes</string>
+    <string name="no_matching_settings">No hay ajustes que coincidan</string>
     <string name="no_matching_apps">No hay aplicaciones que coincidan</string>
     <string name="no_matching_icons">No hay iconos que coincidan</string>
     <string name="suggested">Sugerencias</string>
@@ -67,6 +69,7 @@
     <string name="move_left">Mover a la izquierda</string>
     <string name="move_right">Mover a la derecha</string>
     <string name="section_icons">Iconos</string>
+    <string name="section_home_screen">Pantalla de inicio</string>
     <string name="restart_launcher">Reiniciar launcher</string>
     <string name="restarting">Reiniciando el launcher</string>
     <string name="restart_failed">No se pudo reiniciar el launcher. Concede acceso root a HomeTint en tu gestor de root o reinicia el dispositivo.</string>
@@ -93,6 +96,8 @@
     <string name="theme">Tema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
+    <string name="show_light">Ver en claro</string>
+    <string name="show_dark">Ver en oscuro</string>
     <string name="follow_system">Según el sistema</string>
     <string name="color_mode">Especificación de color</string>
     <string name="color_mode_summary">Versión de la especificación de color de Material</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">No se pudieron restaurar los ajustes</string>
     <string name="not_a_backup">Este archivo no es una copia de seguridad de ajustes de HomeTint</string>
     <string name="reset_done">Valores predeterminados restablecidos</string>
-    <string name="chain_reset_done">Orden de fuentes restablecido</string>
     <string name="app_reset_done">Se ha restablecido %s</string>
     <string name="undo">Deshacer</string>
     <string name="export_failed">No se pudo escribir el archivo. Elige otra ubicación.</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">Más recientes</string>
     <string name="community_sort_likes">Con más Me gusta</string>
     <string name="community_sort_name">Nombre</string>
+    <string name="sort_by">Ordenar por</string>
+    <string name="community_sort_here">Más apps compatibles</string>
     <string name="community_kept">Guardados</string>
     <string name="community_export">Exportar mis datos</string>
     <string name="community_exported">Datos exportados</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">Convertir archivo APK o de tema</string>
     <string name="converting">Convirtiendo…</string>
     <string name="convert_unknown">No es un paquete de iconos ni un tema</string>
-    <string name="convert_to">Convertir en</string>
-    <string name="convert_to_hwt">Tema de Huawei/Honor</string>
+    <string name="convert_into_pack">Convertir en paquete de iconos</string>
+    <string name="convert_into_theme">Convertir en tema de Huawei/Honor</string>
     <string name="convert">Convertir</string>
     <string name="theme_locked">Los iconos de este tema están cifrados</string>
     <string name="system_themes">Temas de este dispositivo</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">Iconos conservados de aplicaciones que no aparecen aquí: %s</string>
     <string name="import_title">Importar biblioteca de iconos</string>
     <string name="install">Instalar</string>
+    <string name="install_and_use">Instalar y usar</string>
     <string name="library_author">Autor</string>
     <string name="library_version">Versión</string>
     <string name="section_app_info">Detalles de la aplicación</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">Iconos definidos por aplicación</string>
     <string name="migrate_none">%1$s no tiene iconos definidos por aplicación</string>
     <string name="migrate_failed">No se pudieron leer los ajustes de %1$s</string>
-    <string name="convert_pack">Convertir paquete de iconos</string>
     <string name="library_license">Licencia</string>
     <string name="library_homepage">Sitio web</string>
     <string name="update">Actualizar</string>
@@ -353,6 +359,7 @@
     <string name="section_color">Iconos a color</string>
     <string name="content_both">Monet y a color</string>
     <string name="library_installed">Se ha instalado “%1$s”</string>
+    <string name="library_in_use">En uso: “%1$s”</string>
     <string name="apply_library">Aplicar “%1$s”</string>
     <string name="library_applied">Se ha aplicado “%1$s”</string>
     <string name="color_shape">Forma de los iconos a color</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">Reemplazar por una imagen</string>
     <string name="icon_replaced">Icono reemplazado</string>
     <string name="color_image">Imagen</string>
-    <string name="import_zip">Importar</string>
+    <string name="open_file">Abrir archivo</string>
+    <string name="open_file_summary">Bibliotecas de iconos, temas, APK de paquetes de iconos o copias de seguridad</string>
     <string name="library_name">Nombre</string>
     <string name="name_required">Escribe un nombre</string>
     <string name="importing">Instalando…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">Licencias de código abierto</string>
     <string name="loading">Cargando</string>
     <string name="community">Bibliotecas de la comunidad</string>
+    <string name="has_news">Hay novedades</string>
     <string name="community_setting_summary">Se conecta a servidores de la comunidad para explorar y subir bibliotecas y buscar actualizaciones</string>
     <string name="community_unavailable">No se pudo conectar con las bibliotecas de la comunidad</string>
     <string name="community_offline">Sin conexión. Se muestra la lista de tu última visita.</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">Instala un launcher compatible con paquetes de iconos</string>
     <string name="guide_launcher_summary">El launcher actual no usa paquetes de iconos; Lawnchair, Nova y Kvaesitso sí.</string>
     <string name="guide_launcher_summary_samsung">One UI Home muestra paquetes de iconos mediante Theme Park de Good Lock.</string>
+    <string name="get_launcher">Obtener</string>
+    <string name="get_launcher_title">Obtener un launcher</string>
     <string name="guide_make">Crea tu paquete de iconos</string>
     <string name="guide_make_summary">Los iconos de HomeTint como paquete de iconos, instalado en este dispositivo</string>
     <string name="guide_apply">Aplícalo en %1$s</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">Comunidad</string>
     <string name="tab_make">Crear</string>
     <string name="icon_effects">Aspecto de los iconos</string>
+    <string name="schemes">Preajustes de iconos</string>
+    <string name="schemes_about">Un preajuste guarda las bibliotecas en uso, los iconos cambiados uno a uno y el aspecto de los iconos, y los recupera todos a la vez.</string>
+    <string name="scheme_save">Guardar los ajustes actuales</string>
+    <string name="scheme_name">Nombre</string>
+    <string name="scheme_update">Reemplazar por los ajustes actuales</string>
+    <string name="scheme_applied">Ahora se usa «%s»</string>
+    <string name="scheme_saved">«%s» guardado</string>
+    <string name="scheme_deleted">«%s» eliminado</string>
     <string name="settings_appearance">Apariencia e idioma</string>
+    <string name="settings_make">Opciones de creación</string>
+    <string name="section_general">General</string>
+    <string name="section_maintenance">Datos y mantenimiento</string>
     <string name="settings_backup">Copia de seguridad y restauración</string>
     <string name="settings_trouble">Solución de problemas</string>
     <string name="show_details">Detalles</string>
@@ -876,6 +898,7 @@
     <string name="launcher_menu_summary">Añade “%1$s” al menú que aparece al mantener pulsada una aplicación</string>
     <string name="change_icon">Cambiar icono</string>
     <string name="in_use">En uso</string>
+    <string name="not_in_use">Sin usar</string>
     <string name="use_library">Usar esta biblioteca</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Pozo de los deseos</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">El autor no tiene previsto “%s”</string>
     <string name="wish_mine">“%s” ya está en tus deseos</string>
     <string name="wish_others">“%s” está en otras bibliotecas</string>
+    <string name="wishes_known">Estas apps no necesitan un nuevo deseo</string>
+    <string name="wish_already">Ya está en tus deseos</string>
+    <string name="wish_remove_app">Quitar %s</string>
     <string name="wish_made">Has pedido “%s”</string>
     <string name="wishes_mine">Mis deseos</string>
     <string name="wishes_received">Deseos para mis bibliotecas</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">Cumplido</string>
     <string name="wish_not_planned">No previsto</string>
     <string name="wish_removed">Eliminado por el autor</string>
-    <string name="wish_on">Pedido el %s</string>
     <string name="wish_withdraw">Retirar deseo</string>
     <string name="wish_withdrawn">Deseo retirado</string>
     <string name="wish_came_true">Tu deseo “%s” se ha cumplido</string>
     <string name="wishes_take">Aceptar deseos</string>
     <string name="wishes_open">Deseos pendientes</string>
     <string name="wishes_apps">Aplicaciones pedidas</string>
+    <string name="wishes_number">Deseos</string>
     <string name="wishes_confirm_header">Confirmar deseos cumplidos</string>
     <string name="wishes_confirm">Confirmar</string>
     <string name="wish_guess">Por el nombre: %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">Marcar como previsto</string>
     <string name="wish_mark_granted">Marcar como cumplido</string>
     <string name="wish_mark_declined">Marcar como no previsto</string>
+    <string name="answer_reason">Motivo (opcional)</string>
+    <string name="author_reason">Motivo del autor: %s</string>
+    <string name="report_reason">Denunciar el motivo</string>
     <string name="wish_reopen">Marcar como en espera</string>
     <string name="wishes_pool_none">Aún no hay deseos</string>
+    <string name="copy_list">Copiar la lista</string>
+    <string name="export_list">Exportar como CSV</string>
+    <string name="list_exported">Lista exportada</string>
     <string name="wishes_no_library">Actualmente ninguna biblioteca acepta deseos</string>
     <string name="wish_report">Denunciar este deseo</string>
     <string name="feedback">Comentarios</string>
     <string name="feedback_write">Enviar comentarios</string>
+    <string name="feedback_icon">Comentar este icono</string>
     <string name="feedback_app">App relacionada</string>
     <string name="feedback_app_none">Opcional</string>
     <string name="feedback_app_clear">Quitar la app</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">Marcar como pendiente</string>
     <string name="feedback_updated">Comentarios actualizados</string>
     <string name="feedback_deleted">Comentarios eliminados</string>
+    <string name="feedback_confirm_header">Confirmar comentarios resueltos</string>
     <string name="feedback_take">Aceptar comentarios</string>
     <string name="feedback_report">Denunciar estos comentarios</string>
     <string name="err_feedback_off">Esta biblioteca no acepta comentarios</string>
@@ -1097,6 +1131,16 @@
         <item quantity="many">Se han cumplido %d de deseos</item>
         <item quantity="other">Se han cumplido %d deseos</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="one">%d deseo enviado</item>
+        <item quantity="many">%d deseos enviados</item>
+        <item quantity="other">%d deseos enviados</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="one">Enviar el %d restante</item>
+        <item quantity="many">Enviar los %d restantes</item>
+        <item quantity="other">Enviar los %d restantes</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="one">%d deseo</item>
         <item quantity="many">%d de deseos</item>
@@ -1116,6 +1160,11 @@
         <item quantity="one">%d corregido</item>
         <item quantity="many">%d corregidos</item>
         <item quantity="other">%d corregidos</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="one">%d por confirmar</item>
+        <item quantity="many">%d por confirmar</item>
+        <item quantity="other">%d por confirmar</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d nuevo</item>

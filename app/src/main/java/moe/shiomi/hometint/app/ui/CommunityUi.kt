@@ -73,6 +73,7 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.Community
 import moe.shiomi.hometint.app.data.Previews
+import moe.shiomi.hometint.app.data.Wishes
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.bestEffort
 
@@ -493,6 +494,26 @@ fun ReportDialog(
         },
         dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
+}
+
+/** Declining a wish or feedback ([title]): why, if the author wants to say. */
+@Composable
+internal fun DeclineDialog(title: Int, onDismiss: () -> Unit, onDecline: (reason: String) -> Unit) = TextInputDialog(
+    title = stringResource(title), initial = "", confirm = stringResource(android.R.string.ok), message = stringResource(R.string.answer_reason),
+    invalid = stringResource(R.string.err_too_long), multiline = true, check = { t -> Safe.text(t, Wishes.REASON_MAX + 1).trim().takeIf { it.length <= Wishes.REASON_MAX } },
+    onDismiss = onDismiss,
+) {
+    onDismiss()
+    onDecline(it)
+}
+
+/** Reporting what an author said when they declined. */
+@Composable
+internal fun ReasonReport(onDismiss: () -> Unit, onReport: (reason: String, note: String) -> Unit) = ReportDialog(
+    title = stringResource(R.string.report_reason), reasons = listOf("inappropriate" to R.string.reason_inappropriate, "other" to R.string.reason_other), onDismiss = onDismiss,
+) { reason, note ->
+    onDismiss()
+    onReport(reason, note)
 }
 
 /**

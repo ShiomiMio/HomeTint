@@ -159,6 +159,7 @@
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.AppsActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.AppDetailActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.ChainActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.SchemesActivity" android:exported="false" />
         <!-- Opening or sharing a zip (Files app) imports it as an icon library, after the user names it. -->
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.LibraryActivity" android:exported="true">
             <intent-filter android:label="@string/import_library">

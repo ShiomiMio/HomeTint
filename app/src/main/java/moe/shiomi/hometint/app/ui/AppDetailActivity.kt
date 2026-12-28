@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -47,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
@@ -83,12 +88,16 @@ class AppDetailActivity : ComposeActivity() {
             LaunchedEffect(Unit) { finish() }
             return
         }
-        AppDetailScreen(component, ActivityNav(this), androidx.core.content.IntentCompat.getParcelableExtra(intent, EXTRA_PICTURE, Uri::class.java))
+        AppDetailScreen(component, ActivityNav(this), androidx.core.content.IntentCompat.getParcelableExtra(intent, EXTRA_PICTURE, Uri::class.java),
+            if (intent.hasExtra(EXTRA_COLOR)) intent.getBooleanExtra(EXTRA_COLOR, false) else null)
     }
 
     companion object {
         /** A picture shared with HomeTint for this app (SharePictureActivity), to be made its icon. */
         const val EXTRA_PICTURE = "picture"
+
+        /** Opens on its colour icon (or its Monet one); without it, on the kind the home screen shows. */
+        const val EXTRA_COLOR = "color"
     }
 }
 
@@ -142,7 +151,7 @@ private enum class SaveKind(val label: Int) {
 }
 
 @Composable
-internal fun AppDetailScreen(component: String, nav: Nav, shared: Uri? = null) {
+internal fun AppDetailScreen(component: String, nav: Nav, shared: Uri? = null, colorFirst: Boolean? = null) {
     val ctx = LocalContext.current
     val cn = remember(component) { ComponentName.unflattenFromString(component) }
     // The app list is usually cached by the list page; when it isn't (restored process), load it off the main thread.
@@ -157,12 +166,12 @@ internal fun AppDetailScreen(component: String, nav: Nav, shared: Uri? = null) {
     when {
         !done -> Box(Modifier.fillMaxSize().background(pageColor()))
         entry == null -> LaunchedEffect(component) { nav.back?.invoke() }
-        else -> AppDetailContent(entry, nav, shared)
+        else -> AppDetailContent(entry, nav, shared, colorFirst)
     }
 }
 
 @Composable
-private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
+private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst: Boolean?) {
     val ctx = LocalContext.current
     val resources = LocalResources.current
     val editor = remember(entry) { AppEditor(ctx.applicationContext, entry) }
@@ -180,7 +189,9 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
     HeldMessages(held, snackbar)
     fun fail(name: String? = null, e: Throwable? = null) = pictureFailed(page, name, e)
     // The Monet icon's settings, or the colour icon's.
-    var color by rememberSaveable { mutableStateOf(false) }
+    var color by rememberSaveable { mutableStateOf(colorFirst ?: UiPrefs.showsColor(ctx)) }
+    // The sources to choose from are open.
+    var changing by rememberSaveable { mutableStateOf(false) }
     // The settings before [change], for the Undo of the message that follows.
     fun changed(before: AppEditor.Before) {
         Failures.clear(page, "picture")
@@ -329,6 +340,12 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
     }
 
     // Options that can't do anything for this app are hidden rather than shown disabled.
+    // Whether a library in use has an icon for it (null: not known yet).
+    val inLibrary by produceState<Boolean?>(null, entry.pkg, Store.tick.intValue) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { Store.config.libraries.any { l -> l.enabled && Store.libraryIcons(l.id).any { it.target?.substringBefore('/') == entry.pkg } } }.getOrNull()
+        }
+    }
     val options = Option.entries.filter {
         when (it) {
             Option.NATIVE -> info?.native == true || selected == it
@@ -361,7 +378,79 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
     // Drag and drop: a picture dropped on the page becomes this app's icon, like "From an image" (its colour icon while
     // that is what the page shows).
     DropTarget(accept = PictureImport::accepts, onDrop = { uri -> import(uri, if (color) IMPORT_COLOR else IMPORT_IMAGE) }) {
+    // One source of the icon, with what it gives.
+    val monoRow = @Composable { o: Option, shapes: ListItemShapes ->
+        val isSel = o == selected
+        val summary = when {
+            o == Option.AUTO -> info?.let { if (it.autoPack) stringResource(R.string.launcher_pack) else Labels.source(ctx, it.auto) }
+            !isSel -> null
+            o == Option.BORROW_APP || o == Option.BORROW_REDRAW -> remember(rule?.arg) { appLabel(ctx, rule?.arg) }
+            o == Option.LIBRARY || o == Option.PACK || o == Option.IMAGE || o == Option.MONO -> rule?.origin?.name
+            else -> null
+        }
+        SegmentedListItem(
+            verticalAlignment = listItemAlignment(),
+            selected = isSel,
+            onClick = {
+                changing = false
+                choose(o)
+            },
+            shapes = shapes,
+            colors = segmentedColors(),
+            // What it gives, before it is chosen; the one chosen as it is.
+            leadingContent = {
+                OptionPicture(o.icon, when {
+                    isSel -> "detail:${entry.activityTarget}:${Store.revision}:$pageDark"
+                    o.kind != null -> "option:${o.name}:${entry.activityTarget}:${Store.revision}:$pageDark"
+                    else -> null
+                }) { size ->
+                    if (o == Option.NONE) Previews.drawerIcon(ctx, entry, size)
+                    else Previews.forApp(ctx, entry, editor.rulesWith(if (isSel || o.kind == null) rule else AppRule(o.kind, scale = rule?.scale ?: 1f)), size, pageDark).bitmap
+                }
+            },
+            trailingContent = { RadioButton(selected = isSel, onClick = null) },
+            supportingContent = summary?.let { { Text(it) } },
+        ) { Text(stringResource(o.label)) }
+    }
+    val colorRow = @Composable { o: ColorOption, shapes: ListItemShapes ->
+        val isSel = o == colorSelected
+        val summary = when {
+            // (Nothing until it is known, as the Monet options' Auto.)
+            o == ColorOption.AUTO -> if (info == null) null else colorAuto?.let { stringResource(R.string.color_from, it) } ?: stringResource(R.string.color_icon_system)
+            isSel && colorRule?.label?.isNotEmpty() == true -> colorRule.label
+            else -> null
+        }
+        SegmentedListItem(
+            verticalAlignment = listItemAlignment(),
+            selected = isSel,
+            onClick = {
+                changing = false
+                chooseColor(o)
+            },
+            shapes = shapes,
+            colors = segmentedColors(),
+            leadingContent = {
+                OptionPicture(o.icon, when {
+                    isSel -> "color:${entry.activityTarget}:${Store.revision}:$pageDark"
+                    o == ColorOption.AUTO || o == ColorOption.SYSTEM -> "coloroption:${o.name}:${entry.activityTarget}:${Store.revision}:$pageDark"
+                    else -> null
+                }) { size ->
+                    if (o == ColorOption.SYSTEM) Previews.colorIcon(ctx, entry, mapOf(entry.activityTarget to "-"), size, pageDark)
+                    else Previews.colorIcon(ctx, entry, editor.colorsWith(if (isSel) colorRule else null), size, pageDark)
+                }
+            },
+            trailingContent = { RadioButton(selected = isSel, onClick = null) },
+            supportingContent = summary?.let { { Text(it) } },
+        ) { Text(stringResource(o.label)) }
+    }
     val appInfoHeader = stringResource(R.string.section_app_info)
+    if (changing) ListSheet(stringResource(R.string.change_icon), { changing = false }) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            // (Auto is on the page itself.)
+            if (color) (colorOptions - ColorOption.AUTO).let { l -> l.forEachIndexed { i, o -> colorRow(o, ListItemDefaults.segmentedShapes(index = i, count = l.size)) } }
+            else (options - Option.AUTO).let { l -> l.forEachIndexed { i, o -> monoRow(o, ListItemDefaults.segmentedShapes(index = i, count = l.size)) } }
+        }
+    }
     Page(title = entry.label, onBack = nav.back, snackbar = snackbar, failures = page) {
         item(contentType = "look", key = "look") { AppLook(entry, color) }
         group(null, 1, id = "style") { _, shapes ->
@@ -371,36 +460,14 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
             ) { color = it }
         }
 
-        if (!color) group(null, options.size, key = { options[it] }, id = "mono") { i, shapes ->
-            val o = options[i]
-            val isSel = o == selected
-            val summary = when {
-                o == Option.AUTO -> info?.let { if (it.autoPack) stringResource(R.string.launcher_pack) else Labels.source(ctx, it.auto) }
-                !isSel -> null
-                o == Option.BORROW_APP || o == Option.BORROW_REDRAW -> remember(rule?.arg) { appLabel(ctx, rule?.arg) }
-                o == Option.LIBRARY || o == Option.PACK || o == Option.IMAGE || o == Option.MONO -> rule?.origin?.name
-                else -> null
+        // How it is now: Auto, and what was chosen in its place; the other sources are asked for.
+        val now = if (color) listOf(ColorOption.AUTO, colorSelected).distinct() else listOf(Option.AUTO, selected).distinct()
+        group(null, now.size + 1, key = { now.getOrNull(it)?.name ?: "change" }, id = if (color) "color" else "mono") { i, shapes ->
+            when (val o = now.getOrNull(i)) {
+                is Option -> monoRow(o, shapes)
+                is ColorOption -> colorRow(o, shapes)
+                else -> NavItem(R.drawable.ic_edit, stringResource(R.string.change_icon), null, shapes) { changing = true }
             }
-            SegmentedListItem(
-                verticalAlignment = listItemAlignment(),
-                selected = isSel,
-                onClick = { choose(o) },
-                shapes = shapes,
-                colors = segmentedColors(),
-                // What it gives, before it is chosen; the one chosen as it is.
-                leadingContent = {
-                    OptionPicture(o.icon, when {
-                        isSel -> "detail:${entry.activityTarget}:${Store.revision}:$pageDark"
-                        o.kind != null -> "option:${o.name}:${entry.activityTarget}:${Store.revision}:$pageDark"
-                        else -> null
-                    }) { size ->
-                        if (o == Option.NONE) Previews.drawerIcon(ctx, entry, size)
-                        else Previews.forApp(ctx, entry, editor.rulesWith(if (isSel || o.kind == null) rule else AppRule(o.kind, scale = rule?.scale ?: 1f)), size, pageDark).bitmap
-                    }
-                },
-                trailingContent = { RadioButton(selected = isSel, onClick = null) },
-                supportingContent = summary?.let { { Text(it) } },
-            ) { Text(stringResource(o.label)) }
         }
 
         val modeEditable = !color && (selected == Option.GENERATED || selected == Option.IMAGE || selected == Option.PACK)
@@ -422,36 +489,6 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
             ScaleItem(rule?.scale ?: 1f, scaleLabel, shapes) { editor.setScale(it) }
         }
 
-        // Colour icon: elsewhere than the home screen's Monet icon (drawer, search, recents).
-        if (color) group(null, colorOptions.size, key = { "c_" + colorOptions[it] }, id = "color") { i, shapes ->
-            val o = colorOptions[i]
-            val isSel = o == colorSelected
-            val summary = when {
-                // (Nothing until it is known, as the Monet options' Auto.)
-                o == ColorOption.AUTO -> if (info == null) null else colorAuto?.let { stringResource(R.string.color_from, it) } ?: stringResource(R.string.color_icon_system)
-                isSel && colorRule?.label?.isNotEmpty() == true -> colorRule.label
-                else -> null
-            }
-            SegmentedListItem(
-                verticalAlignment = listItemAlignment(),
-                selected = isSel,
-                onClick = { chooseColor(o) },
-                shapes = shapes,
-                colors = segmentedColors(),
-                leadingContent = {
-                    OptionPicture(o.icon, when {
-                        isSel -> "color:${entry.activityTarget}:${Store.revision}:$pageDark"
-                        o == ColorOption.AUTO || o == ColorOption.SYSTEM -> "coloroption:${o.name}:${entry.activityTarget}:${Store.revision}:$pageDark"
-                        else -> null
-                    }) { size ->
-                        if (o == ColorOption.SYSTEM) Previews.colorIcon(ctx, entry, mapOf(entry.activityTarget to "-"), size, pageDark)
-                        else Previews.colorIcon(ctx, entry, editor.colorsWith(if (isSel) colorRule else null), size, pageDark)
-                    }
-                },
-                trailingContent = { RadioButton(selected = isSel, onClick = null) },
-                supportingContent = summary?.let { { Text(it) } },
-            ) { Text(stringResource(o.label)) }
-        }
         if (color && colorRule?.file != null) {
             group(null, 1, id = "color_shape") { _, shapes ->
                 ChoiceRow(
@@ -464,10 +501,13 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?) {
 
         val actions = buildList {
             if (!color) add("save")
+            // (No library has it: its author can be asked for one.)
+            if (CommunityFeature.enabled && inLibrary == false) add("wish")
             if (rule != null || colorRule != null) add("reset")
         }
         group(null, actions.size, id = "actions") { i, shapes ->
-            if (actions[i] == "save") {
+            if (actions[i] == "wish") NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wish_make), null, shapes) { WishActivity.open(ctx, apps = listOf(entry.pkg)) }
+            else if (actions[i] == "save") {
                 // With one kind to save, it is saved at once (a dialog with a single choice is a step for nothing);
                 // the row says which.
                 val only = saveKinds.singleOrNull()

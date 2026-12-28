@@ -41,6 +41,7 @@ import moe.shiomi.hometint.app.data.ColorShape
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.using
 import moe.shiomi.hometint.format.Safe
 
 /** Renaming library [libId] (its current name [initial], selected): the field focused, Done confirms. */
@@ -131,8 +132,7 @@ internal fun ApplyLibraryDialog(lib: LibraryRef, tick: Int, held: String, onDone
                 val replacing = !keep && (beforeMono.isNotEmpty() || beforeColor.isNotEmpty())
                 if (replacing) Store.keepFilesForUndo()
                 Store.update { cfg ->
-                    cfg.copy(
-                        libraries = cfg.libraries.map { if (it.id == lib.id) it.copy(enabled = true, shape = shape) else it },
+                    cfg.using(lib.id) { it.copy(shape = shape) }.copy(
                         rules = if (keep) cfg.rules else cfg.rules.filterKeys { it !in monoConflicts },
                         colorRules = if (keep) cfg.colorRules else cfg.colorRules.filterKeys { it !in colorConflicts },
                     )

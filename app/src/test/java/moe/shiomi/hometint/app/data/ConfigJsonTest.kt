@@ -49,6 +49,30 @@ class ConfigJsonTest {
         assertEquals(Config(), Config.fromJson(JSONObject(Config().toJson().toString())))
     }
 
+    /** A scheme brings its look back whatever changed since, and only the look; its icons' files stay in use meanwhile. */
+    @Test
+    fun aSchemeBringsItsLookBack() {
+        val a = LibraryRef("La", "A", true, 1, 1, shape = ColorShape.SYSTEM)
+        val b = LibraryRef("Lb", "B", false, 1, 1)
+        val saved = Config(scale = 0.8f, genMode = GenMode.LUMA, rules = mapOf("com.a" to AppRule(Rules.Kind.FILE, mask)),
+            colorRules = mapOf("com.b" to ColorRule(color)), libraries = listOf(a, b), systemIcons = true, debug = true)
+        val s = Scheme.of("L1", "Mine", saved)
+        assertTrue(s.isUsed(saved))
+        // Another library since, one gone, another order, other choices.
+        val now = Config(libraries = listOf(LibraryRef("Lc", "C", true, 2, 2), b.copy(enabled = true), a.copy(name = "A2", shape = ColorShape.KEEP)), schemes = listOf(s), launcherMenu = true)
+        assertFalse(s.isUsed(now))
+        val back = s.apply(now)
+        assertEquals(listOf("La" to true, "Lb" to false, "Lc" to false), back.libraries.map { it.id to it.enabled })
+        assertEquals(listOf("A2", ColorShape.SYSTEM), back.libraries[0].let { listOf(it.name, it.shape) })
+        assertEquals(saved.rules, back.rules)
+        assertEquals(listOf(0.8f, GenMode.LUMA, false, false, true), listOf(back.scale, back.genMode, back.systemIcons, back.debug, back.launcherMenu))
+        assertEquals(listOf(s), back.schemes)
+        assertTrue(s.isUsed(back))
+        assertEquals(listOf("Lb", "Lc"), s.apply(now.copy(libraries = now.libraries.filter { it.id != "La" })).libraries.map { it.id })
+        assertEquals(now, Config.fromJson(JSONObject(now.toJson().toString())))
+        assertEquals(setOf(mask), now.looks().flatMap { it.rules.values }.mapNotNull { it.arg }.toSet())
+    }
+
     /** A configuration as HomeTint 0.4.8 (the first in this repository) wrote it. */
     @Test
     fun oldConfigurationsReadTheSame() {

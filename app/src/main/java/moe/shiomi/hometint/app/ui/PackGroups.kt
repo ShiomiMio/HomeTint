@@ -61,7 +61,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.Launchers
+import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Exports
 import moe.shiomi.hometint.app.data.Failures
@@ -96,7 +98,7 @@ private enum class PassOn { SHARE, SAVE, PROJECT }
  * changed since, opened, removed; and the key they are signed with. [held]: the page's messages, [page] its failures.
  */
 @Composable
-internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.() -> Unit> {
+internal fun rememberPackGroups(page: String, held: String, guided: Boolean = false): List<LazyListScope.() -> Unit> {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     val resumed = LocalResumeCount.current
@@ -128,7 +130,6 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
         }.distinctBy { it.pkg }
     }
     val packsHeader = stringResource(R.string.icon_packs)
-    val keyHeader = stringResource(R.string.pack_key)
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     val app = ctx.applicationContext
@@ -368,7 +369,9 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
     // A home app that reads no icon packs (Launchers.readsPacks): said, since then a pack does nothing here.
     val home = remember(resumed) { Launchers.home(ctx) }
     // (Asked again on each return: Theme Park may have been installed, vivo's launcher updated.)
-    val unsupported = remember(resumed, home) { home?.let { !Launchers.readsPacks(ctx, it) } ?: false }
+    // ([guided]: the page's next step says so already, with the way to one.)
+    val unsupported = !guided && remember(resumed, home) { home?.let { !Launchers.readsPacks(ctx, it) } ?: false }
+    val getLauncher = rememberLauncherGetter(page)
 
     val packs: LazyListScope.() -> Unit = {
         val list = rows.orEmpty()
@@ -387,6 +390,9 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                     supporting = if (!unsupported) null else stringResource(
                         if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported,
                     ),
+                    action = if (!unsupported) null else ({
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { getLauncher(home == Launchers.SAMSUNG) }) { Text(stringResource(R.string.get_launcher_title)) }
+                    }),
                 )
             }
         }
@@ -401,14 +407,19 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
             }
         }
         if (unsupported && list.isNotEmpty()) {
-            item(contentType = "notice", key = "packs:unsupported") {
-                Text(
-                    stringResource(if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = Spacing.Space200, end = Spacing.Space200, bottom = Spacing.Space200),
-                )
+            group(null, 1, id = "packs:unsupported") { _, shapes ->
+                SegmentedListItem(
+                    verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+                    leadingContent = { ListIcon(R.drawable.ic_info) },
+                    trailingContent = {
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { getLauncher(home == Launchers.SAMSUNG) }) { Text(stringResource(R.string.get_launcher)) }
+                    },
+                ) {
+                    Text(stringResource(if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported),
+                        style = MaterialTheme.typography.bodyMedium)
+                }
             }
+            item(contentType = "gap") { Spacer(Modifier.size(Spacing.Space200)) }
         }
         rows(list.size, key = { list[it].pkg }, id = "packs") { i, shapes ->
             val row = list[i]
@@ -472,7 +483,8 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
                                 }
                             }
                         }
-                        Text(lines(parts))
+                        // (The last one says most: what there is to do, else its version.)
+                        parts.lastOrNull()?.let { Text(it) }
                     },
                 ) { Text(r?.name ?: inst?.label ?: row.pkg) }
                 val actions = buildList<Triple<Int, Int, () -> Unit>> {
@@ -538,7 +550,7 @@ internal fun rememberPackGroups(page: String, held: String): List<LazyListScope.
     }
     // What new packs are signed with, and the author's key's menu.
     val key: LazyListScope.() -> Unit = {
-        group(keyHeader, 1, id = "key") { _, shapes ->
+        group(null, 1, id = "key") { _, shapes ->
             Box {
                 SegmentedListItem(
                     onClick = { keyMenu = true },
@@ -744,6 +756,7 @@ internal fun rememberCurrentPack(resumed: Int): CurrentPack? {
             runCatching {
                 val (r, inst) = IconPackExport.records(ctx).sortedByDescending { it.at }
                     .firstNotNullOfOrNull { r -> IconPackExport.installed(ctx, r.pkg)?.let { r to it } } ?: return@runCatching null
+                if (!Edition.MODULE) UiPrefs.setShowsColor(ctx, r.style == IconPackExport.Style.COLOR)
                 val gone = r.library != null && Store.config.libraries.none { it.id == r.library }
                 val m = IconPackExport.match(ctx, r)
                 CurrentPack(r, inst.versionCode, inst.ours && !gone && m.changed, m.missing,
@@ -791,14 +804,16 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
                 return@SegmentedListItem
             }
             Column {
-                val facts = lines(
-                    if (busy) stringResource(R.string.pack_installing) else null,
-                    if (p.inUse) stringResource(R.string.in_use) else null,
-                    if (state is State.Failed && p.icon < state.version) failedText(state)
-                    else if (p.changed && !busy) stringResource(R.string.pack_changed) else null,
-                )
-                if (facts.isNotEmpty()) {
-                    Text(facts)
+                // (What there is to do first.)
+                val said = when {
+                    busy -> stringResource(R.string.pack_installing)
+                    state is State.Failed && p.icon < state.version -> failedText(state)
+                    p.changed -> stringResource(R.string.pack_changed)
+                    p.inUse -> stringResource(R.string.in_use)
+                    else -> null
+                }
+                if (said != null) {
+                    Text(said)
                     Spacer(Modifier.height(Spacing.Space100))
                 }
                 // (Buttons under the text, as on the status card.)

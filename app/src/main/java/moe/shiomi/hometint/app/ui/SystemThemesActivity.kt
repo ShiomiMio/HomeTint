@@ -203,7 +203,6 @@ internal fun SystemThemesScreen(nav: Nav) {
                             is SystemThemes.Place.SystemFile -> listOf(f.folder)
                             else -> listOf(
                                 identity?.description?.let { d -> d.author.ifEmpty { d.designer } },
-                                identity?.system?.let { s -> systemName(s) },
                                 f.name.takeIf { it != title },
                             )
                         }
@@ -220,8 +219,8 @@ internal fun SystemThemesScreen(nav: Nav) {
                                     PreviewImage("system-theme:${f.key}:${f.size}:${f.modified}:$px", Spacing.Space700) { SystemThemes.cover(app, f, px) }
                                 } else ListIcon(if (f.place is SystemThemes.Place.System) R.drawable.ic_settings else R.drawable.ic_collections)
                             },
-                            trailingContent = if (opening == f.key) ({ LoadingIndicator(Modifier.size(Spacing.Space300)) }) else null,
-                            supportingContent = if (facts.any { !it.isNullOrEmpty() }) ({ Text(lines(facts)) }) else null,
+                            trailingContent = if (opening == f.key) ({ LoadingIndicator(Modifier.size(Spacing.Space300)) }) else trailing(identity?.system?.takeIf { f.place !is SystemThemes.Place.System && f.place !is SystemThemes.Place.SystemFile }?.let { s -> systemName(s) }),
+                            supportingContent = facts.firstOrNull { !it.isNullOrEmpty() }?.let { { Text(it) } },
                         ) { Text(title) }
                     }
                     DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {

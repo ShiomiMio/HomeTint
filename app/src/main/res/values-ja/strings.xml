@@ -45,6 +45,8 @@
     <string name="pick_app">アプリを選択</string>
     <string name="search_apps">アプリを検索</string>
     <string name="search_icons">アイコンを検索</string>
+    <string name="search_settings">設定を検索</string>
+    <string name="no_matching_settings">一致する設定はありません</string>
     <string name="no_matching_apps">一致するアプリはありません</string>
     <string name="no_matching_icons">一致するアイコンはありません</string>
     <string name="suggested">おすすめ</string>
@@ -67,6 +69,7 @@
     <string name="move_left">左へ移動</string>
     <string name="move_right">右へ移動</string>
     <string name="section_icons">アイコン</string>
+    <string name="section_home_screen">ホーム画面</string>
     <string name="restart_launcher">ランチャーを再起動</string>
     <string name="restarting">ランチャーを再起動しています</string>
     <string name="restart_failed">ランチャーを再起動できませんでした。root 管理アプリで HomeTint を許可するか、端末を再起動してください</string>
@@ -93,6 +96,8 @@
     <string name="theme">テーマ</string>
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
+    <string name="show_light">ライトで表示</string>
+    <string name="show_dark">ダークで表示</string>
     <string name="follow_system">システムに従う</string>
     <string name="color_mode">カラー仕様</string>
     <string name="color_mode_summary">Material のカラー仕様のバージョン</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">設定を復元できませんでした</string>
     <string name="not_a_backup">このファイルは HomeTint の設定バックアップではありません</string>
     <string name="reset_done">デフォルトに戻しました</string>
-    <string name="chain_reset_done">取得元の順序をリセットしました</string>
     <string name="app_reset_done">「%s」をリセットしました</string>
     <string name="undo">元に戻す</string>
     <string name="export_failed">ファイルを書き込めませんでした。別の場所を選択してください</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">新着</string>
     <string name="community_sort_likes">いいねが多い順</string>
     <string name="community_sort_name">名前</string>
+    <string name="sort_by">並べ替え</string>
+    <string name="community_sort_here">対応アプリが多い順</string>
     <string name="community_kept">お気に入り</string>
     <string name="community_export">自分のデータをエクスポート</string>
     <string name="community_exported">データをエクスポートしました</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">APK またはテーマファイルを変換</string>
     <string name="converting">変換しています…</string>
     <string name="convert_unknown">アイコンパックでもテーマでもありません</string>
-    <string name="convert_to">変換先</string>
-    <string name="convert_to_hwt">Huawei/Honor テーマ</string>
+    <string name="convert_into_pack">アイコンパックに変換</string>
+    <string name="convert_into_theme">Huawei/Honor テーマに変換</string>
     <string name="convert">変換</string>
     <string name="theme_locked">このテーマのアイコンは暗号化されています</string>
     <string name="system_themes">この端末のテーマ</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">ここに表示されていないアプリのアイコン %s 個は保持されます</string>
     <string name="import_title">アイコンライブラリをインポート</string>
     <string name="install">インストール</string>
+    <string name="install_and_use">インストールして使用</string>
     <string name="library_author">作者</string>
     <string name="library_version">バージョン</string>
     <string name="section_app_info">アプリ情報</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">個別に設定したアイコン</string>
     <string name="migrate_none">%1$s には個別に設定したアイコンがありません</string>
     <string name="migrate_failed">%1$s の設定を読み取れませんでした</string>
-    <string name="convert_pack">アイコンパックを変換</string>
     <string name="library_license">ライセンス</string>
     <string name="library_homepage">ウェブサイト</string>
     <string name="update">更新</string>
@@ -353,6 +359,7 @@
     <string name="section_color">カラーアイコン</string>
     <string name="content_both">Monet とカラー</string>
     <string name="library_installed">「%1$s」をインストールしました</string>
+    <string name="library_in_use">「%1$s」を使用中</string>
     <string name="apply_library">「%1$s」を適用</string>
     <string name="library_applied">「%1$s」を適用しました</string>
     <string name="color_shape">カラーアイコンの形</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">画像に置き換え</string>
     <string name="icon_replaced">アイコンを置き換えました</string>
     <string name="color_image">画像</string>
-    <string name="import_zip">インポート</string>
+    <string name="open_file">ファイルを開く</string>
+    <string name="open_file_summary">アイコンライブラリ、テーマ、アイコンパックの APK、バックアップ</string>
     <string name="library_name">名前</string>
     <string name="name_required">名前を入力してください</string>
     <string name="importing">インストール中…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">オープンソース ライセンス</string>
     <string name="loading">読み込み中</string>
     <string name="community">コミュニティのライブラリ</string>
+    <string name="has_news">新着あり</string>
     <string name="community_setting_summary">コミュニティのサーバーに接続して、ライブラリの閲覧、アップロード、更新の確認を行います</string>
     <string name="community_unavailable">コミュニティのライブラリに接続できませんでした</string>
     <string name="community_offline">接続できません。前回取得したリストを表示しています。</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">アイコンパック対応のランチャーをインストール</string>
     <string name="guide_launcher_summary">現在のランチャーはアイコンパックに対応していません。Lawnchair、Nova、Kvaesitso などは対応しています。</string>
     <string name="guide_launcher_summary_samsung">One UI ホームでは Good Lock の Theme Park を使ってアイコンパックを表示します。</string>
+    <string name="get_launcher">入手</string>
+    <string name="get_launcher_title">ランチャーを入手</string>
     <string name="guide_make">アイコンパックを作成</string>
     <string name="guide_make_summary">HomeTint のアイコンをアイコンパックにして、この端末にインストールします</string>
     <string name="guide_apply">%1$s で適用</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">コミュニティ</string>
     <string name="tab_make">作成</string>
     <string name="icon_effects">アイコンの見た目</string>
+    <string name="schemes">アイコンのプリセット</string>
+    <string name="schemes_about">プリセットには、使用中のアイコンライブラリ、個別に変更したアイコン、アイコンの見た目が保存され、いつでもまとめて切り替えられます。</string>
+    <string name="scheme_save">現在の設定を保存</string>
+    <string name="scheme_name">名前</string>
+    <string name="scheme_update">現在の設定で更新</string>
+    <string name="scheme_applied">「%s」に切り替えました</string>
+    <string name="scheme_saved">「%s」を保存しました</string>
+    <string name="scheme_deleted">「%s」を削除しました</string>
     <string name="settings_appearance">外観と言語</string>
+    <string name="settings_make">作成オプション</string>
+    <string name="section_general">全般</string>
+    <string name="section_maintenance">データとメンテナンス</string>
     <string name="settings_backup">バックアップと復元</string>
     <string name="settings_trouble">トラブルシューティング</string>
     <string name="show_details">詳細</string>
@@ -876,6 +898,7 @@
     <string name="launcher_menu_summary">アプリの長押しメニューに「%1$s」を追加します</string>
     <string name="change_icon">アイコンを変更</string>
     <string name="in_use">使用中</string>
+    <string name="not_in_use">未使用</string>
     <string name="use_library">このライブラリを使用</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">願いの泉</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">作者は「%s」を作る予定がありません</string>
     <string name="wish_mine">「%s」はすでに願いごとに登録されています</string>
     <string name="wish_others">「%s」はほかのライブラリに収録されています</string>
+    <string name="wishes_known">次のアプリは新しい願いごとが不要です</string>
+    <string name="wish_already">願いごとに登録済み</string>
+    <string name="wish_remove_app">「%s」を外す</string>
     <string name="wish_made">「%s」をお願いしました</string>
     <string name="wishes_mine">自分の願いごと</string>
     <string name="wishes_received">自分のライブラリへの願いごと</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">実現済み</string>
     <string name="wish_not_planned">予定なし</string>
     <string name="wish_removed">作者が削除しました</string>
-    <string name="wish_on">%s にお願い</string>
     <string name="wish_withdraw">願いごとを取り消す</string>
     <string name="wish_withdrawn">願いごとを取り消しました</string>
     <string name="wish_came_true">「%s」の願いごとが実現しました</string>
     <string name="wishes_take">願いごとを受け付ける</string>
     <string name="wishes_open">かなえる前の願いごと</string>
     <string name="wishes_apps">対象のアプリ</string>
+    <string name="wishes_number">願いごとの数</string>
     <string name="wishes_confirm_header">実現した願いごとの確認</string>
     <string name="wishes_confirm">確定</string>
     <string name="wish_guess">名前による一致: %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">「予定あり」にする</string>
     <string name="wish_mark_granted">「実現済み」にする</string>
     <string name="wish_mark_declined">「予定なし」にする</string>
+    <string name="answer_reason">理由（任意）</string>
+    <string name="author_reason">作者のコメント：%s</string>
+    <string name="report_reason">作者のコメントを報告</string>
     <string name="wish_reopen">「待機中」に戻す</string>
     <string name="wishes_pool_none">願いごとはまだありません</string>
+    <string name="copy_list">リストをコピー</string>
+    <string name="export_list">CSV で書き出す</string>
+    <string name="list_exported">リストを書き出しました</string>
     <string name="wishes_no_library">現在、願いごとを受け付けているライブラリはありません</string>
     <string name="wish_report">この願いごとを報告</string>
     <string name="feedback">フィードバック</string>
     <string name="feedback_write">フィードバックを送信</string>
+    <string name="feedback_icon">このアイコンについてフィードバック</string>
     <string name="feedback_app">関連するアプリ</string>
     <string name="feedback_app_none">任意</string>
     <string name="feedback_app_clear">アプリの選択を解除</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">「未対応」に戻す</string>
     <string name="feedback_updated">フィードバックを更新しました</string>
     <string name="feedback_deleted">フィードバックを削除しました</string>
+    <string name="feedback_confirm_header">修正済みフィードバックの確認</string>
     <string name="feedback_take">フィードバックを受け付ける</string>
     <string name="feedback_report">このフィードバックを報告</string>
     <string name="err_feedback_off">このライブラリはフィードバックを受け付けていません</string>
@@ -1037,6 +1071,12 @@
     <plurals name="wishes_came_true">
         <item quantity="other">願いごとが %d 件実現しました</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="other">願いごとを %d 件送信しました</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="other">残り %d 件を送信</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d 件の願いごと</item>
     </plurals>
@@ -1048,6 +1088,9 @@
     </plurals>
     <plurals name="feedback_were_fixed">
         <item quantity="other">%d 件が修正されました</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="other">確認待ち %d 件</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">新着 %d 件</item>

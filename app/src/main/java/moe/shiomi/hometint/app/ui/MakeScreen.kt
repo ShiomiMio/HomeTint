@@ -15,12 +15,12 @@ import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,12 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import moe.shiomi.hometint.R
-import moe.shiomi.hometint.app.data.Convert
 import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HwtThemes
 
@@ -48,19 +45,23 @@ private const val MAKE = Failures.MAKE
  * files converted from one to the other; and the key the packs are signed with.
  */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun MakeScreen(nav: Nav) {
     val ctx = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val held = heldKey(MAKE)
     HeldMessages(held, snackbar)
     PackInstalls(MAKE)
-    val packs = rememberPackGroups(MAKE, held)
+    val guide = rememberGuide(nav, MAKE)
+    val packs = rememberPackGroups(MAKE, held, guided = guide.next is Guide.Launcher)
     val themes = if (HwtThemes.shown(ctx)) rememberThemeGroup(MAKE, held) else null
-    val convert = rememberConverter(MAKE, held)
+    val openFile = rememberFileOpener(MAKE, held, snackbar)
     val create = stringResource(R.string.create)
-    val converting = Convert.running
     Page(
         title = stringResource(R.string.tab_make), onBack = nav.back, snackbar = snackbar, failures = MAKE, fabSpace = true,
+        actions = {
+            TooltipIconButton(R.drawable.ic_settings, stringResource(R.string.settings_make), TooltipAnchorPosition.Below) { nav.open(Dest.SettingsPage(SettingsSection.MAKE)) }
+        },
         fab = {
             val theme = stringResource(R.string.new_theme)
             val items = buildList<Triple<String, Int, () -> Unit>> {
@@ -71,20 +72,15 @@ internal fun MakeScreen(nav: Nav) {
                 themes?.fromFile?.let {
                     add(Triple(stringResource(R.string.labelled_choice, theme, stringResource(R.string.new_theme_pack)), R.drawable.ic_file_open, it))
                 }
-                add(Triple(stringResource(R.string.convert_files), R.drawable.ic_sync, convert))
+                add(Triple(stringResource(R.string.open_file), R.drawable.ic_folder_open, openFile))
             }
             // (m3 FAB menu: "Don't use a FAB menu with a toolbar or navigation rail": beside the rail a menu instead.)
             if (showsRail()) CreateButton(create, items) else CreateMenu(create, items)
         },
     ) {
-        if (converting != null) group(null, 1, id = "converting") { _, shapes ->
-            SegmentedListItem(
-                verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                leadingContent = { ListIcon(R.drawable.ic_sync) },
-                supportingContent = { MakingProgress(Convert.progress.done, Convert.progress.all, stringResource(R.string.converting)) },
-            ) { Text(stringResource(R.string.convert_files)) }
-        }
+        // (What is left between a pack made here and the home screen; making one is what this page is for anyway.)
+        if (guide.next is Guide.Launcher || guide.next is Guide.Apply || guide.next is Guide.Home || guide.next is Guide.Repick) guide.show(this)
+        converting()
         packs.first()()
         themes?.let { it.content(this) }
         packs.drop(1).forEach { it() }

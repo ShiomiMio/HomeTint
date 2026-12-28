@@ -223,6 +223,16 @@ object UiPrefs {
      */
     fun lastActive(ctx: Context): String? = p(ctx).getString("last_active", null)
 
+    /**
+     * Whether the home screen shows colour icons (themed icons off in the launcher; without root, a colour pack made last),
+     * as last seen: the kind the icon pages open on. Monet icons until known.
+     */
+    fun showsColor(ctx: Context): Boolean = p(ctx).getBoolean("shows_color", false)
+
+    fun setShowsColor(ctx: Context, on: Boolean) {
+        if (showsColor(ctx) != on) p(ctx).edit { putBoolean("shows_color", on) }
+    }
+
     /** Whether App icons shows its grid (the icons as HomeTint draws them) rather than the list. */
     fun appsGrid(ctx: Context): Boolean = p(ctx).getBoolean("apps_grid", false)
 

@@ -109,17 +109,16 @@ internal fun UpdateScreen(nav: Nav, done: () -> Unit) {
         }
         group(null, rows.size, key = { rows[it] }, id = "release") { i, shapes ->
             if (rows[i] == "version") {
-                // (A test version says so on its own line; then its date, its size after it.)
+                // (Its date, its size after it; a test version says so at the end.)
                 val size = Formatter.formatShortFileSize(ctx, release.size)
                 val date = if (release.published > 0) DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(release.published)) else null
-                val facts = lines(resources.getString(R.string.app_update_test_version).takeIf { release.test },
-                    date?.let { resources.getString(R.string.value_detail, it, size) } ?: size)
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
                     shapes = shapes,
                     colors = segmentedColors(),
                     leadingContent = { ListIcon(R.drawable.ic_tag) },
-                    supportingContent = { Text(facts) },
+                    supportingContent = { Text(date?.let { stringResource(R.string.value_detail, it, size) } ?: size) },
+                    trailingContent = trailing(stringResource(R.string.app_update_test_version).takeIf { release.test }),
                 ) { Text(stringResource(R.string.app_update_from_to, BuildConfig.VERSION_NAME, release.version)) }
             } else {
                 val (label, url) = if (rows[i] == "page") stringResource(R.string.app_update_release_page) to release.page

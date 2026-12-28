@@ -45,6 +45,8 @@
     <string name="pick_app">Uygulama seçin</string>
     <string name="search_apps">Uygulama ara</string>
     <string name="search_icons">Simge ara</string>
+    <string name="search_settings">Ayarlarda ara</string>
+    <string name="no_matching_settings">Eşleşen ayar yok</string>
     <string name="no_matching_apps">Eşleşen uygulama yok</string>
     <string name="no_matching_icons">Eşleşen simge yok</string>
     <string name="suggested">Önerilen</string>
@@ -67,6 +69,7 @@
     <string name="move_left">Sola taşı</string>
     <string name="move_right">Sağa taşı</string>
     <string name="section_icons">Simgeler</string>
+    <string name="section_home_screen">Ana ekran</string>
     <string name="restart_launcher">Başlatıcıyı yeniden başlat</string>
     <string name="restarting">Başlatıcı yeniden başlatılıyor</string>
     <string name="restart_failed">Başlatıcı yeniden başlatılamadı. HomeTint’e root yöneticinizden root erişimi verin veya cihazı yeniden başlatın.</string>
@@ -93,6 +96,8 @@
     <string name="theme">Tema</string>
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
+    <string name="show_light">Açık göster</string>
+    <string name="show_dark">Koyu göster</string>
     <string name="follow_system">Sistemle aynı</string>
     <string name="color_mode">Renk spesifikasyonu</string>
     <string name="color_mode_summary">Material renk spesifikasyonu sürümü</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">Ayarlar geri yüklenemedi</string>
     <string name="not_a_backup">Bu dosya bir HomeTint ayar yedeği değil</string>
     <string name="reset_done">Ayarlar varsayılanlara sıfırlandı</string>
-    <string name="chain_reset_done">Kaynak sırası sıfırlandı</string>
     <string name="app_reset_done">“%s” sıfırlandı</string>
     <string name="undo">Geri al</string>
     <string name="export_failed">Dosya yazılamadı. Başka bir konum seçin.</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">En yeni</string>
     <string name="community_sort_likes">En çok beğenilen</string>
     <string name="community_sort_name">Ad</string>
+    <string name="sort_by">Sıralama</string>
+    <string name="community_sort_here">En çok uygulama</string>
     <string name="community_kept">Kaydedilenler</string>
     <string name="community_export">Verilerimi dışa aktar</string>
     <string name="community_exported">Veriler dışa aktarıldı</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">APK veya tema dosyasını dönüştür</string>
     <string name="converting">Dönüştürülüyor…</string>
     <string name="convert_unknown">Simge paketi ya da tema değil</string>
-    <string name="convert_to">Şuna dönüştür</string>
-    <string name="convert_to_hwt">Huawei/Honor teması</string>
+    <string name="convert_into_pack">Simge paketine dönüştür</string>
+    <string name="convert_into_theme">Huawei/Honor temasına dönüştür</string>
     <string name="convert">Dönüştür</string>
     <string name="theme_locked">Bu temanın simgeleri şifreli</string>
     <string name="system_themes">Bu cihazdaki temalar</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">Burada listelenmeyen uygulamaların korunan simgeleri: %s</string>
     <string name="import_title">Simge kitaplığını içe aktar</string>
     <string name="install">Yükle</string>
+    <string name="install_and_use">Yükle ve kullan</string>
     <string name="library_author">Yazar</string>
     <string name="library_version">Sürüm</string>
     <string name="section_app_info">Uygulama bilgileri</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">Uygulamalara ayrıca atanan simgeler</string>
     <string name="migrate_none">%1$s içinde uygulamalara ayrıca atanmış simge yok</string>
     <string name="migrate_failed">%1$s ayarları okunamadı</string>
-    <string name="convert_pack">Simge paketini dönüştür</string>
     <string name="library_license">Lisans</string>
     <string name="library_homepage">Web sitesi</string>
     <string name="update">Güncelle</string>
@@ -353,6 +359,7 @@
     <string name="section_color">Renkli simgeler</string>
     <string name="content_both">Monet ve renkli</string>
     <string name="library_installed">“%1$s” yüklendi</string>
+    <string name="library_in_use">“%1$s” kullanılıyor</string>
     <string name="apply_library">“%1$s” kitaplığını uygula</string>
     <string name="library_applied">“%1$s” uygulandı</string>
     <string name="color_shape">Renkli simge şekli</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">Görselle değiştir</string>
     <string name="icon_replaced">Simge değiştirildi</string>
     <string name="color_image">Görsel</string>
-    <string name="import_zip">İçe aktar</string>
+    <string name="open_file">Dosya aç</string>
+    <string name="open_file_summary">Simge kitaplıkları, temalar, simge paketi APK’ları veya yedekler</string>
     <string name="library_name">Ad</string>
     <string name="name_required">Bir ad girin</string>
     <string name="importing">Yükleniyor…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">Açık kaynak lisansları</string>
     <string name="loading">Yükleniyor</string>
     <string name="community">Topluluk kitaplıkları</string>
+    <string name="has_news">Yeni etkinlik var</string>
     <string name="community_setting_summary">Kitaplıklara göz atmak, kitaplık yüklemek ve güncellemeleri denetlemek için topluluk sunucularına bağlanır</string>
     <string name="community_unavailable">Topluluk kitaplıklarına bağlanılamadı</string>
     <string name="community_offline">Bağlantı yok. Son ziyaretinizdeki liste gösteriliyor.</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">Simge paketlerini destekleyen bir başlatıcı yükleyin</string>
     <string name="guide_launcher_summary">Geçerli başlatıcı simge paketlerini kullanmıyor; Lawnchair, Nova ve Kvaesitso kullanıyor.</string>
     <string name="guide_launcher_summary_samsung">One UI Home, simge paketlerini Good Lock’un Theme Park’ı ile gösterir.</string>
+    <string name="get_launcher">Edin</string>
+    <string name="get_launcher_title">Başlatıcı edin</string>
     <string name="guide_make">Simge paketinizi oluşturun</string>
     <string name="guide_make_summary">HomeTint simgeleri, bu cihaza yüklenen bir simge paketi olarak</string>
     <string name="guide_apply">%1$s içinde uygulayın</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">Topluluk</string>
     <string name="tab_make">Oluştur</string>
     <string name="icon_effects">Simge görünümü</string>
+    <string name="schemes">Simge ön ayarları</string>
+    <string name="schemes_about">Bir ön ayar; kullanılan kitaplıkları, özel olarak değiştirilen simgeleri ve simge görünümünü saklar ve hepsini birlikte geri getirir.</string>
+    <string name="scheme_save">Geçerli ayarları kaydet</string>
+    <string name="scheme_name">Ad</string>
+    <string name="scheme_update">Geçerli ayarlarla değiştir</string>
+    <string name="scheme_applied">Artık “%s” kullanılıyor</string>
+    <string name="scheme_saved">“%s” kaydedildi</string>
+    <string name="scheme_deleted">“%s” silindi</string>
     <string name="settings_appearance">Görünüm ve dil</string>
+    <string name="settings_make">Oluşturma seçenekleri</string>
+    <string name="section_general">Genel</string>
+    <string name="section_maintenance">Veri ve bakım</string>
     <string name="settings_backup">Yedekleme ve geri yükleme</string>
     <string name="settings_trouble">Sorun giderme</string>
     <string name="show_details">Ayrıntılar</string>
@@ -875,7 +897,8 @@
     <string name="launcher_menu">Simgeyi ana ekrandan değiştir</string>
     <string name="launcher_menu_summary">Bir uygulamaya basılı tutunca açılan menüye “%1$s” ekler</string>
     <string name="change_icon">Simgeyi değiştir</string>
-    <string name="in_use">Kullanılıyor</string>
+    <string name="in_use">Kullanılanlar</string>
+    <string name="not_in_use">Kullanılmayanlar</string>
     <string name="use_library">Bu kitaplığı kullan</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Dilek kuyusu</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">Yazar “%s” için bir simge planlamıyor</string>
     <string name="wish_mine">“%s” zaten dileklerinizde</string>
     <string name="wish_others">“%s” başka kitaplıklarda var</string>
+    <string name="wishes_known">Bu uygulamalar için yeni dilek gerekmiyor</string>
+    <string name="wish_already">Zaten dileklerinizde</string>
+    <string name="wish_remove_app">%s öğesini kaldır</string>
     <string name="wish_made">“%s” için dilek tutuldu</string>
     <string name="wishes_mine">Dileklerim</string>
     <string name="wishes_received">Kitaplıklarım için dilekler</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">Gerçekleşti</string>
     <string name="wish_not_planned">Planlanmıyor</string>
     <string name="wish_removed">Yazar tarafından kaldırıldı</string>
-    <string name="wish_on">Dilek tarihi: %s</string>
     <string name="wish_withdraw">Dileği geri çek</string>
     <string name="wish_withdrawn">Dilek geri çekildi</string>
     <string name="wish_came_true">“%s” dileğiniz gerçekleşti</string>
     <string name="wishes_take">Dilekleri kabul et</string>
     <string name="wishes_open">Bekleyen dilekler</string>
     <string name="wishes_apps">İstenen uygulamalar</string>
+    <string name="wishes_number">Dilek sayısı</string>
     <string name="wishes_confirm_header">Gerçekleşen dilekleri onayla</string>
     <string name="wishes_confirm">Onayla</string>
     <string name="wish_guess">Ada göre eşleşen: %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">Planlandı olarak işaretle</string>
     <string name="wish_mark_granted">Gerçekleşti olarak işaretle</string>
     <string name="wish_mark_declined">Planlanmıyor olarak işaretle</string>
+    <string name="answer_reason">Gerekçe (isteğe bağlı)</string>
+    <string name="author_reason">Yazarın gerekçesi: %s</string>
+    <string name="report_reason">Gerekçeyi bildir</string>
     <string name="wish_reopen">Bekliyor olarak işaretle</string>
     <string name="wishes_pool_none">Henüz dilek yok</string>
+    <string name="copy_list">Listeyi kopyala</string>
+    <string name="export_list">CSV olarak dışa aktar</string>
+    <string name="list_exported">Liste dışa aktarıldı</string>
     <string name="wishes_no_library">Şu anda dilek kabul eden kitaplık yok</string>
     <string name="wish_report">Bu dileği bildir</string>
     <string name="feedback">Geri bildirim</string>
     <string name="feedback_write">Geri bildirim gönder</string>
+    <string name="feedback_icon">Bu simge için geri bildirim</string>
     <string name="feedback_app">İlgili uygulama</string>
     <string name="feedback_app_none">İsteğe bağlı</string>
     <string name="feedback_app_clear">Uygulama seçimini kaldır</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">Açık olarak işaretle</string>
     <string name="feedback_updated">Geri bildirim güncellendi</string>
     <string name="feedback_deleted">Geri bildirim silindi</string>
+    <string name="feedback_confirm_header">Düzeltilen geri bildirimleri onayla</string>
     <string name="feedback_take">Geri bildirimleri kabul et</string>
     <string name="feedback_report">Bu geri bildirimi şikayet et</string>
     <string name="err_feedback_off">Bu kitaplık geri bildirim kabul etmiyor</string>
@@ -1067,6 +1101,14 @@
         <item quantity="one">%d dilek gerçekleşti</item>
         <item quantity="other">%d dilek gerçekleşti</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="one">%d dilek gönderildi</item>
+        <item quantity="other">%d dilek gönderildi</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="one">Kalan %d tanesini gönder</item>
+        <item quantity="other">Kalan %d tanesini gönder</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="one">%d dilek</item>
         <item quantity="other">%d dilek</item>
@@ -1082,6 +1124,10 @@
     <plurals name="feedback_were_fixed">
         <item quantity="one">%d düzeltildi</item>
         <item quantity="other">%d düzeltildi</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="one">%d onay bekliyor</item>
+        <item quantity="other">%d onay bekliyor</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d yeni</item>

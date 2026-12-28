@@ -5,11 +5,9 @@
 package moe.shiomi.hometint.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -17,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.Community
@@ -32,15 +29,10 @@ internal val AUTHOR_SORTS = listOf(
     "new" to R.string.community_sort_new,
 )
 
-/** The authors' ranking, as chips that wrap rather than scroll, so none is cut off at the margin. */
+/** The authors' ranking. */
 internal fun LazyListScope.authorSorts(sort: String, onSort: (String) -> Unit) {
     item(contentType = "chips", key = "authors:sort") {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100), modifier = Modifier.padding(top = Spacing.Space100)) {
-            AUTHOR_SORTS.forEach { (key, label) ->
-                FilterChip(shapes = FilterChipDefaults.shapes(), selected = sort == key, onClick = { onSort(key) },
-                    label = { ChipLabel(stringResource(label)) }, leadingIcon = filterCheck(sort == key))
-            }
-        }
+        Box(Modifier.padding(top = Spacing.Space100)) { SortChip(AUTHOR_SORTS, sort, onSort) }
     }
 }
 
@@ -60,12 +52,13 @@ internal fun AuthorRow(a: Community.Author, sort: String, source: String, shapes
         shapes = shapes,
         colors = segmentedColors(),
         leadingContent = { CommunityAvatar(a.who, a.avatar, LIST_AVATAR, source = source) },
-        supportingContent = {
-            if (a.role == null) Text(lines(a.name?.let { "@" + a.login }, figure))
-            else androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space50)) {
-                Text(lines(a.name?.let { "@" + a.login }, figure))
+        // (Their account name where they go by another; what they are ranked by at the end.)
+        supportingContent = if (a.name == null && a.role == null) null else ({
+            androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space50)) {
+                if (a.name != null) Text("@" + a.login)
                 RoleLabel(a.role)
             }
-        },
+        }),
+        trailingContent = trailing(figure),
     ) { Text(a.who) }
 }

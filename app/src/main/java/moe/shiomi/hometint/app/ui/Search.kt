@@ -6,63 +6,71 @@
 package moe.shiomi.hometint.app.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.maxLengthReject
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AppBarWithSearch
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberContainedSearchBarState
-import androidx.compose.runtime.remember
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import moe.shiomi.hometint.format.Search
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.maxLengthReject
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.AppBarWithSearchColors
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExpandedDockedSearchBarWithGap
 import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SearchBarColors
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import moe.shiomi.hometint.R
 import kotlinx.coroutines.launch
+import moe.shiomi.hometint.R
+import moe.shiomi.hometint.format.Search
 
 /**
  * The expanded search view: full screen on compact windows, docked under the bar (with a gap) from medium up, as
@@ -150,6 +158,39 @@ fun filterCheck(selected: Boolean): (@Composable () -> Unit)? = if (selected) {
     { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
 } else null
 
+/** How a list is ordered: the choice made now, on a chip that opens the others (m3 Chips: a filter chip can open a menu). */
+@Composable
+internal fun SortChip(options: List<Pair<String, Int>>, selected: String, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val now = stringResource(options.first { it.first == selected }.second)
+    val what = stringResource(R.string.labelled_choice, stringResource(R.string.sort_by), now)
+    Box {
+        FilterChip(
+            shapes = FilterChipDefaults.shapes(), selected = false, onClick = { open = true },
+            label = { ChipLabel(now) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_sort), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+            trailingIcon = { Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+            modifier = Modifier.semantics { contentDescription = what },
+        )
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                options.forEachIndexed { i, (key, label) ->
+                    SelectableDropdownMenuItem(
+                        selected = key == selected,
+                        onClick = {
+                            open = false
+                            onSelect(key)
+                        },
+                        text = { Text(stringResource(label)) },
+                        shapes = MenuDefaults.itemShape(i, options.size),
+                        selectedLeadingIcon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 /**
  * A page whose top bar is a search bar (m3 Search: app bar with search; the search view opens over the page), the
  * page's list under it, as App icons. [results] fills the search view for the words typed, only while there are some:
@@ -162,7 +203,7 @@ fun SearchPage(
     hint: String,
     onBack: (() -> Unit)?,
     snackbar: SnackbarHostState? = null,
-    results: @Composable (terms: List<String>) -> Unit,
+    results: @Composable (terms: List<String>, close: () -> Unit) -> Unit,
     tabs: (@Composable () -> Unit)? = null,
     listKey: Any? = null,
     content: LazyListScope.() -> Unit,
@@ -170,6 +211,7 @@ fun SearchPage(
     ActivityTitle(title)
     val text = rememberTextFieldState()
     val searchState = rememberContainedSearchBarState()
+    val scope = rememberCoroutineScope()
     SearchShortcutEffect(searchState)
     snackbar?.let { UndoShortcutEffect(it) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -209,7 +251,7 @@ fun SearchPage(
                 ExpandedSearch(state = searchState, inputField = inputField, colors = expandedColors) {
                     val typed = text.text.toString()
                     val terms = remember(typed) { Search.terms(typed) }
-                    if (terms.isNotEmpty()) results(terms)
+                    if (terms.isNotEmpty()) results(terms) { scope.launch { searchState.animateToCollapsed() } }
                 }
             },
         ) { padding ->

@@ -301,16 +301,16 @@ internal fun rememberThemeGroup(page: String, held: String): ThemeGroup {
                         },
                         trailingContent = if (writing) ({ LoadingIndicator(Modifier.size(Spacing.Space300)) }) else null,
                         supportingContent = {
-                            // Who made it, and the library its icons are from (HomeTint's record); a newer state of that
-                            // library as a label under them.
+                            // The library its icons are from (HomeTint's record), else who made it; a newer state of that
+                            // library as a label under it.
                             Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
                                 val facts = listOf(
-                                    t.description?.author?.ifEmpty { t.description.designer },
                                     if (t.description == null) stringResource(R.string.theme_unreadable) else null,
                                     row.library?.let { stringResource(R.string.theme_from, it.title(locale)) },
                                     if (t.record != null && row.library == null) stringResource(R.string.theme_library_gone) else null,
+                                    t.description?.author?.ifEmpty { t.description.designer },
                                 )
-                                if (facts.any { !it.isNullOrEmpty() }) Text(lines(facts))
+                                facts.firstOrNull { !it.isNullOrEmpty() }?.let { Text(it) }
                                 if (row.outdated && !writing) StatusLabel(stringResource(R.string.update_available),
                                     MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
                             }

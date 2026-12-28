@@ -159,8 +159,7 @@ private fun ReviewItem(
                     tint = if (r.up) c.primary else c.onSurfaceVariant, modifier = Modifier.size(Spacing.Space200))
                 Text(rating)
             }
-            // (One fact a line, as in the app's other lists: who, when.)
-            Text(lines(who.takeIf { library != null }, if (r.edited > 0) stringResource(R.string.review_edited, date(r.edited)) else date(r.at)))
+            if (library != null) Text(who)
             if (r.text.isNotEmpty()) Text(r.text, color = c.onSurface)
             val labels = buildList {
                 // (Anonymous, yet named here: to its writer, and to admins, who see who wrote it.)
@@ -188,7 +187,8 @@ private fun ReviewItem(
             }
         }
     }
-    val trailing: (@Composable () -> Unit)? = if (actions.isEmpty()) null else ({ ActionsMenu(actions) })
+    val day = if (r.edited > 0) stringResource(R.string.review_edited, shortDay(LocalContext.current, r.edited)) else shortDay(LocalContext.current, r.at)
+    val trailing = trailing(day, if (actions.isEmpty()) null else ({ ActionsMenu(actions) }))
     if (onClick != null) {
         SegmentedListItem(onClick = onClick, shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = supporting,
             trailingContent = trailing) { Text(library ?: who) }

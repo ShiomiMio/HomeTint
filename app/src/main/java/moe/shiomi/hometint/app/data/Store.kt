@@ -1231,7 +1231,7 @@ object Store {
         if (configUnreadable || filesHeld.get() > 0) return
         val keepIcons = HashSet<String>()
         val keepSources = HashSet<String>()
-        c.rules.values.forEach { r ->
+        c.looks().flatMap { it.rules.values }.forEach { r ->
             if (r.kind == Rules.Kind.FILE) r.arg?.let(keepIcons::add)
             r.origin?.src?.let(keepSources::add)
         }
@@ -1241,7 +1241,7 @@ object Store {
             lib.cover?.let(keepColors::add)
             packExtras(lib.id)?.files?.forEach { if (Config.isColorId(it)) keepColors += it else keepIcons += it }
         }
-        c.colorRules.values.forEach { r -> r.file?.let(keepColors::add) }
+        c.looks().flatMap { it.colorRules.values }.forEach { r -> r.file?.let(keepColors::add) }
         if (c.libraries.any { it.id in unreadable || it.id in unreadableExtras }) return
         // Versions before updates installed by themselves, while those can still be looked at and undone (when that
         // list can't be read, what it holds is unknown: nothing is deleted).

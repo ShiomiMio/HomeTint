@@ -45,6 +45,8 @@
     <string name="pick_app">Pilih aplikasi</string>
     <string name="search_apps">Telusuri aplikasi</string>
     <string name="search_icons">Telusuri ikon</string>
+    <string name="search_settings">Telusuri setelan</string>
+    <string name="no_matching_settings">Tidak ada setelan yang cocok</string>
     <string name="no_matching_apps">Tidak ada aplikasi yang cocok</string>
     <string name="no_matching_icons">Tidak ada ikon yang cocok</string>
     <string name="suggested">Disarankan</string>
@@ -67,6 +69,7 @@
     <string name="move_left">Pindahkan ke kiri</string>
     <string name="move_right">Pindahkan ke kanan</string>
     <string name="section_icons">Ikon</string>
+    <string name="section_home_screen">Layar utama</string>
     <string name="restart_launcher">Mulai ulang peluncur</string>
     <string name="restarting">Memulai ulang peluncur</string>
     <string name="restart_failed">Tidak dapat memulai ulang peluncur. Berikan akses root ke HomeTint di pengelola root, atau mulai ulang perangkat.</string>
@@ -93,6 +96,8 @@
     <string name="theme">Tema</string>
     <string name="theme_light">Terang</string>
     <string name="theme_dark">Gelap</string>
+    <string name="show_light">Tampilkan terang</string>
+    <string name="show_dark">Tampilkan gelap</string>
     <string name="follow_system">Ikuti sistem</string>
     <string name="color_mode">Spesifikasi warna</string>
     <string name="color_mode_summary">Versi spesifikasi warna Material</string>
@@ -149,7 +154,6 @@
     <string name="restore_failed">Tidak dapat memulihkan setelan</string>
     <string name="not_a_backup">File ini bukan cadangan setelan HomeTint</string>
     <string name="reset_done">Setelan disetel ulang ke default</string>
-    <string name="chain_reset_done">Urutan sumber disetel ulang</string>
     <string name="app_reset_done">“%s” disetel ulang</string>
     <string name="undo">Urungkan</string>
     <string name="export_failed">Tidak dapat menulis file. Pilih lokasi lain.</string>
@@ -172,6 +176,8 @@
     <string name="community_sort_new">Terbaru</string>
     <string name="community_sort_likes">Paling disukai</string>
     <string name="community_sort_name">Nama</string>
+    <string name="sort_by">Urutkan menurut</string>
+    <string name="community_sort_here">Paling banyak aplikasi</string>
     <string name="community_kept">Ditandai</string>
     <string name="community_export">Ekspor data saya</string>
     <string name="community_exported">Data diekspor</string>
@@ -220,8 +226,8 @@
     <string name="convert_files">Konversi file APK atau tema</string>
     <string name="converting">Mengonversi…</string>
     <string name="convert_unknown">Bukan paket ikon atau tema</string>
-    <string name="convert_to">Konversi ke</string>
-    <string name="convert_to_hwt">Tema Huawei/Honor</string>
+    <string name="convert_into_pack">Konversi menjadi paket ikon</string>
+    <string name="convert_into_theme">Konversi menjadi tema Huawei/Honor</string>
     <string name="convert">Konversi</string>
     <string name="theme_locked">Ikon tema ini dienkripsi</string>
     <string name="system_themes">Tema di perangkat ini</string>
@@ -252,6 +258,7 @@
     <string name="update_kept">Ikon yang dipertahankan dari aplikasi yang tidak tercantum di sini: %s</string>
     <string name="import_title">Impor pustaka ikon</string>
     <string name="install">Instal</string>
+    <string name="install_and_use">Instal dan gunakan</string>
     <string name="library_author">Pembuat</string>
     <string name="library_version">Versi</string>
     <string name="section_app_info">Detail aplikasi</string>
@@ -275,7 +282,6 @@
     <string name="migrate_launcher">Ikon yang disetel per aplikasi</string>
     <string name="migrate_none">%1$s tidak memiliki ikon yang disetel per aplikasi</string>
     <string name="migrate_failed">Tidak dapat membaca setelan %1$s</string>
-    <string name="convert_pack">Konversi paket ikon</string>
     <string name="library_license">Lisensi</string>
     <string name="library_homepage">Situs</string>
     <string name="update">Perbarui</string>
@@ -353,6 +359,7 @@
     <string name="section_color">Ikon berwarna</string>
     <string name="content_both">Monet dan berwarna</string>
     <string name="library_installed">“%1$s” diinstal</string>
+    <string name="library_in_use">Menggunakan “%1$s”</string>
     <string name="apply_library">Terapkan “%1$s”</string>
     <string name="library_applied">“%1$s” diterapkan</string>
     <string name="color_shape">Bentuk ikon berwarna</string>
@@ -397,7 +404,8 @@
     <string name="replace_with_image">Ganti dengan gambar</string>
     <string name="icon_replaced">Ikon diganti</string>
     <string name="color_image">Gambar</string>
-    <string name="import_zip">Impor</string>
+    <string name="open_file">Buka file</string>
+    <string name="open_file_summary">Pustaka ikon, tema, APK paket ikon, atau cadangan</string>
     <string name="library_name">Nama</string>
     <string name="name_required">Masukkan nama</string>
     <string name="importing">Menginstal…</string>
@@ -417,6 +425,7 @@
     <string name="open_source">Lisensi open source</string>
     <string name="loading">Memuat</string>
     <string name="community">Pustaka komunitas</string>
+    <string name="has_news">Ada aktivitas baru</string>
     <string name="community_setting_summary">Terhubung ke server komunitas untuk menjelajah, mengunggah, dan memeriksa pembaruan pustaka</string>
     <string name="community_unavailable">Tidak dapat terhubung ke pustaka komunitas</string>
     <string name="community_offline">Tidak ada koneksi. Menampilkan daftar dari kunjungan terakhir Anda.</string>
@@ -575,6 +584,8 @@
     <string name="guide_launcher">Instal peluncur yang mendukung paket ikon</string>
     <string name="guide_launcher_summary">Peluncur saat ini tidak memakai paket ikon; Lawnchair, Nova, dan Kvaesitso memakainya.</string>
     <string name="guide_launcher_summary_samsung">One UI Home menampilkan paket ikon melalui Theme Park dari Good Lock.</string>
+    <string name="get_launcher">Dapatkan</string>
+    <string name="get_launcher_title">Dapatkan launcher</string>
     <string name="guide_make">Buat paket ikon</string>
     <string name="guide_make_summary">Ikon HomeTint sebagai paket ikon, terpasang di perangkat ini</string>
     <string name="guide_apply">Terapkan di %1$s</string>
@@ -848,7 +859,18 @@
     <string name="tab_community">Komunitas</string>
     <string name="tab_make">Buat</string>
     <string name="icon_effects">Tampilan ikon</string>
+    <string name="schemes">Preset ikon</string>
+    <string name="schemes_about">Preset menyimpan pustaka yang sedang digunakan, ikon yang diubah satu per satu, dan tampilan ikon, lalu mengembalikan semuanya sekaligus.</string>
+    <string name="scheme_save">Simpan setelan saat ini</string>
+    <string name="scheme_name">Nama</string>
+    <string name="scheme_update">Ganti dengan setelan saat ini</string>
+    <string name="scheme_applied">Kini menggunakan “%s”</string>
+    <string name="scheme_saved">“%s” disimpan</string>
+    <string name="scheme_deleted">“%s” dihapus</string>
     <string name="settings_appearance">Tampilan dan bahasa</string>
+    <string name="settings_make">Opsi pembuatan</string>
+    <string name="section_general">Umum</string>
+    <string name="section_maintenance">Data dan pemeliharaan</string>
     <string name="settings_backup">Pencadangan dan pemulihan</string>
     <string name="settings_trouble">Pemecahan masalah</string>
     <string name="show_details">Detail</string>
@@ -875,7 +897,8 @@
     <string name="launcher_menu">Ubah ikon dari layar utama</string>
     <string name="launcher_menu_summary">Menambahkan “%1$s” ke menu saat aplikasi disentuh lama</string>
     <string name="change_icon">Ubah ikon</string>
-    <string name="in_use">Digunakan</string>
+    <string name="in_use">Sedang digunakan</string>
+    <string name="not_in_use">Tidak digunakan</string>
     <string name="use_library">Gunakan pustaka ini</string>
     <string name="progress_count">%1$d / %2$d</string>
     <string name="wishes">Sumur harapan</string>
@@ -890,6 +913,9 @@
     <string name="wish_declined">Pembuat tidak merencanakan “%s”</string>
     <string name="wish_mine">“%s” sudah ada di harapan Anda</string>
     <string name="wish_others">“%s” ada di pustaka lain</string>
+    <string name="wishes_known">Aplikasi ini tidak perlu harapan baru</string>
+    <string name="wish_already">Sudah ada di harapan Anda</string>
+    <string name="wish_remove_app">Hapus %s</string>
     <string name="wish_made">“%s” sudah diharapkan</string>
     <string name="wishes_mine">Harapan saya</string>
     <string name="wishes_received">Harapan untuk pustaka saya</string>
@@ -900,13 +926,13 @@
     <string name="wish_granted">Terkabul</string>
     <string name="wish_not_planned">Tidak direncanakan</string>
     <string name="wish_removed">Dihapus oleh pembuat</string>
-    <string name="wish_on">Diharapkan pada %s</string>
     <string name="wish_withdraw">Tarik harapan</string>
     <string name="wish_withdrawn">Harapan ditarik</string>
     <string name="wish_came_true">Harapan Anda “%s” terkabul</string>
     <string name="wishes_take">Terima harapan</string>
     <string name="wishes_open">Harapan terbuka</string>
     <string name="wishes_apps">Aplikasi yang diharapkan</string>
+    <string name="wishes_number">Jumlah harapan</string>
     <string name="wishes_confirm_header">Konfirmasi harapan yang terkabul</string>
     <string name="wishes_confirm">Konfirmasi</string>
     <string name="wish_guess">Cocok menurut nama: %s</string>
@@ -914,12 +940,19 @@
     <string name="wish_mark_planned">Tandai sebagai direncanakan</string>
     <string name="wish_mark_granted">Tandai sebagai terkabul</string>
     <string name="wish_mark_declined">Tandai sebagai tidak direncanakan</string>
+    <string name="answer_reason">Alasan (opsional)</string>
+    <string name="author_reason">Alasan pembuat: %s</string>
+    <string name="report_reason">Laporkan alasan pembuat</string>
     <string name="wish_reopen">Tandai sebagai menunggu</string>
     <string name="wishes_pool_none">Belum ada harapan</string>
+    <string name="copy_list">Salin daftar</string>
+    <string name="export_list">Ekspor sebagai CSV</string>
+    <string name="list_exported">Daftar diekspor</string>
     <string name="wishes_no_library">Saat ini tidak ada pustaka yang menerima harapan</string>
     <string name="wish_report">Laporkan harapan ini</string>
     <string name="feedback">Masukan</string>
     <string name="feedback_write">Kirim masukan</string>
+    <string name="feedback_icon">Beri masukan tentang ikon ini</string>
     <string name="feedback_app">Aplikasi terkait</string>
     <string name="feedback_app_none">Opsional</string>
     <string name="feedback_app_clear">Hapus pilihan aplikasi</string>
@@ -940,6 +973,7 @@
     <string name="feedback_reopen">Tandai terbuka</string>
     <string name="feedback_updated">Masukan diperbarui</string>
     <string name="feedback_deleted">Masukan dihapus</string>
+    <string name="feedback_confirm_header">Konfirmasi masukan yang sudah diperbaiki</string>
     <string name="feedback_take">Terima masukan</string>
     <string name="feedback_report">Laporkan masukan ini</string>
     <string name="err_feedback_off">Pustaka ini tidak menerima masukan</string>
@@ -1037,6 +1071,12 @@
     <plurals name="wishes_came_true">
         <item quantity="other">%d harapan terkabul</item>
     </plurals>
+    <plurals name="wishes_made">
+        <item quantity="other">%d harapan terkirim</item>
+    </plurals>
+    <plurals name="wishes_rest">
+        <item quantity="other">Kirim %d lainnya</item>
+    </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d harapan</item>
     </plurals>
@@ -1048,6 +1088,9 @@
     </plurals>
     <plurals name="feedback_were_fixed">
         <item quantity="other">%d diperbaiki</item>
+    </plurals>
+    <plurals name="feedback_to_confirm">
+        <item quantity="other">%d perlu dikonfirmasi</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d baru</item>
