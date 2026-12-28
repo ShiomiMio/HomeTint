@@ -406,6 +406,10 @@
     <string name="library_deleted">Đã xóa “%s”</string>
     <string name="source_code">Mã nguồn</string>
     <string name="about_translation">Báo lỗi bản dịch</string>
+    <string name="own_icons">Khôi phục biểu tượng gốc của trình khởi chạy</string>
+    <string name="own_icons_summary">Bật trước khi tắt hoặc gỡ cài đặt HomeTint</string>
+    <string name="own_icons_working">Đang khôi phục…</string>
+    <string name="own_icons_done">Đã khôi phục. Giờ bạn có thể tắt hoặc gỡ cài đặt HomeTint.</string>
     <string name="about_support">Ủng hộ phát triển</string>
     <string name="about_avatar_credit">Ảnh hồ sơ: %1$s</string>
     <string name="about_contributors">Người đóng góp</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Chưa có ai ước</string>
     <string name="wishes_no_library">Hiện không có thư viện nào nhận điều ước</string>
     <string name="wish_report">Báo cáo điều ước này</string>
+    <string name="feedback">Phản hồi</string>
+    <string name="feedback_write">Gửi phản hồi</string>
+    <string name="feedback_app">Ứng dụng liên quan</string>
+    <string name="feedback_app_none">Chưa chọn</string>
+    <string name="feedback_app_clear">Bỏ chọn ứng dụng</string>
+    <string name="feedback_text">Mô tả vấn đề</string>
+    <string name="feedback_send">Gửi</string>
+    <string name="feedback_sent">Đã gửi phản hồi</string>
+    <string name="feedback_mine">Phản hồi của tôi</string>
+    <string name="feedback_received">Phản hồi về thư viện của tôi</string>
+    <string name="feedback_none">Chưa có phản hồi</string>
+    <string name="feedback_sign_in">Đăng nhập để xem phản hồi của bạn</string>
+    <string name="feedback_open">Chờ xử lý</string>
+    <string name="feedback_fixed">Đã sửa</string>
+    <string name="feedback_declined">Không sửa</string>
+    <string name="feedback_withdraw">Rút lại phản hồi</string>
+    <string name="feedback_withdrawn">Đã rút lại phản hồi</string>
+    <string name="feedback_mark_fixed">Đánh dấu là đã sửa</string>
+    <string name="feedback_mark_declined">Đánh dấu là không sửa</string>
+    <string name="feedback_reopen">Đánh dấu là chờ xử lý</string>
+    <string name="feedback_updated">Đã cập nhật phản hồi</string>
+    <string name="feedback_deleted">Đã xóa phản hồi</string>
+    <string name="feedback_take">Nhận phản hồi</string>
+    <string name="feedback_report">Báo cáo phản hồi này</string>
+    <string name="err_feedback_off">Thư viện này không nhận phản hồi</string>
+    <string name="err_too_much_feedback">Bạn có quá nhiều phản hồi đang chờ cho thư viện này. Hãy chờ tác giả hoặc rút lại bớt.</string>
+    <string name="srv_admin_feedback">Phản hồi bị báo cáo</string>
     <string name="err_wishes_off">Thư viện này không nhận điều ước</string>
     <string name="err_already_wished">Bạn đã ước ứng dụng này rồi</string>
     <string name="err_too_many_wishes">Bạn có quá nhiều điều ước đang chờ ở thư viện này. Hãy chờ một số thành hiện thực hoặc rút lại một điều.</string>
@@ -1009,6 +1040,15 @@
     </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d điều ước</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="other">%d phản hồi mới</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="other">%d phản hồi chờ xử lý</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="other">%d vấn đề đã được sửa</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d điều ước mới</item>

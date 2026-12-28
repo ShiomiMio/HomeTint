@@ -101,39 +101,37 @@ fun TabFrame(tab: Tab, tabs: List<Tab>, onTab: (Tab) -> Unit, content: @Composab
         if (t == tab) reselected.tryEmit(Unit) else onTab(t)
     }
 
-    @Composable
-    fun Pages(modifier: Modifier) {
-        // (Top-level pages have no place in relation to each other: the old one fades out, then the new one in (m3
-        // Transitions, Top level), in the times of AnimatedContent's own fade through. Springs can't wait for each other.)
-        AnimatedContent(tab, modifier, transitionSpec = { fadeIn(tween(220, delayMillis = 90)) togetherWith fadeOut(tween(90)) }, label = "tab") { t ->
-            holder.SaveableStateProvider(t) {
-                CompositionLocalProvider(LocalTabReselected provides if (t == tab) reselected else null) { content(t) }
+    // (The page ends above the bar, which has taken the bottom inset: also the part of the keyboard behind it.)
+    var bar by remember { mutableIntStateOf(0) }
+    Row(Modifier.fillMaxSize()) {
+        // (m3 Navigation rail: in the middle on tablets, where hands hold them; the rail shows on nothing smaller.)
+        if (rail) WideNavigationRail(arrangement = Arrangement.Center) {
+            tabs.forEach { t ->
+                WideNavigationRailItem(
+                    selected = t == tab,
+                    onClick = { tap(t) },
+                    icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
+                    label = { TabLabel(t) },
+                    railExpanded = false,
+                )
             }
         }
-    }
-
-    if (rail) {
-        Row(Modifier.fillMaxSize()) {
-            // (m3 Navigation rail: in the middle on tablets, where hands hold them; the rail shows on nothing smaller.)
-            WideNavigationRail(arrangement = Arrangement.Center) {
-                tabs.forEach { t ->
-                    WideNavigationRailItem(
-                        selected = t == tab,
-                        onClick = { tap(t) },
-                        icon = { Icon(painterResource(if (t == tab) t.selectedIcon else t.icon), contentDescription = null) },
-                        label = { TabLabel(t) },
-                        railExpanded = false,
-                    )
+        Column(Modifier.weight(1f)) {
+            // (In one place for the bar and the rail: what the pages keep is found again by where they stand, and would be
+            // lost on unfolding.)
+            // (Top-level pages have no place in relation to each other: the old one fades out, then the new one in (m3
+            // Transitions, Top level), in the times of AnimatedContent's own fade through. Springs can't wait for each other.)
+            AnimatedContent(
+                tab,
+                Modifier.weight(1f).consumeWindowInsets(if (rail) WindowInsets.safeDrawing.only(WindowInsetsSides.Start) else WindowInsets(bottom = bar)),
+                transitionSpec = { fadeIn(tween(220, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
+                label = "tab",
+            ) { t ->
+                holder.SaveableStateProvider(t) {
+                    CompositionLocalProvider(LocalTabReselected provides if (t == tab) reselected else null) { content(t) }
                 }
             }
-            Pages(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)))
-        }
-    } else {
-        // (The page ends above the bar, which has taken the bottom inset: also the part of the keyboard behind it.)
-        var bar by remember { mutableIntStateOf(0) }
-        Column(Modifier.fillMaxSize()) {
-            Pages(Modifier.weight(1f).consumeWindowInsets(WindowInsets(bottom = bar)))
-            Box(Modifier.onSizeChanged { bar = it.height }) {
+            if (!rail) Box(Modifier.onSizeChanged { bar = it.height }) {
                 ShortNavigationBar {
                     tabs.forEach { t ->
                         ShortNavigationBarItem(

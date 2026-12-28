@@ -425,6 +425,10 @@
   "library_deleted": "‘%s’ 라이브러리를 삭제했습니다",
   "source_code": "소스 코드",
   "about_translation": "번역 문제 신고",
+  "own_icons": "런처 기본 아이콘 복원",
+  "own_icons_summary": "HomeTint를 끄거나 제거하기 전에 켜세요",
+  "own_icons_working": "복원 중…",
+  "own_icons_done": "복원했습니다. 이제 HomeTint를 끄거나 제거할 수 있습니다.",
   "about_support": "개발 후원",
   "about_avatar_credit": "프로필 사진: %1$s",
   "about_contributors": "기여자",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "아직 소원을 빈 사람이 없습니다",
   "wishes_no_library": "지금 소원을 받는 라이브러리가 없습니다",
   "wish_report": "이 소원 신고",
+  "feedback": "피드백",
+  "feedback_write": "피드백 보내기",
+  "feedback_app": "관련 앱",
+  "feedback_app_none": "선택 안 함",
+  "feedback_app_clear": "앱 선택 해제",
+  "feedback_text": "문제 설명",
+  "feedback_send": "보내기",
+  "feedback_sent": "피드백을 보냈습니다",
+  "feedback_mine": "내 피드백",
+  "feedback_received": "내 라이브러리에 온 피드백",
+  "feedback_none": "아직 피드백이 없습니다",
+  "feedback_sign_in": "로그인하여 피드백 보기",
+  "feedback_open": "대기 중",
+  "feedback_fixed": "수정됨",
+  "feedback_declined": "수정 안 함",
+  "feedback_withdraw": "피드백 취소",
+  "feedback_withdrawn": "피드백을 취소했습니다",
+  "feedback_mark_fixed": "수정됨으로 표시",
+  "feedback_mark_declined": "수정 안 함으로 표시",
+  "feedback_reopen": "대기 중으로 표시",
+  "feedback_updated": "피드백을 업데이트했습니다",
+  "feedback_deleted": "피드백을 삭제했습니다",
+  "feedback_take": "피드백 받기",
+  "feedback_report": "이 피드백 신고",
+  "err_feedback_off": "이 라이브러리는 피드백을 받지 않습니다",
+  "err_too_much_feedback": "이 라이브러리에 대기 중인 피드백이 너무 많습니다. 처리되기를 기다리거나 일부를 취소하세요",
+  "srv_admin_feedback": "신고된 피드백",
   "err_wishes_off": "이 라이브러리는 소원을 받지 않습니다",
   "err_already_wished": "이 앱은 이미 소원을 빌었습니다",
   "err_too_many_wishes": "이 라이브러리에 대기 중인 소원이 너무 많습니다. 이루어지기를 기다리거나 하나를 취소하세요",
@@ -1252,6 +1283,15 @@
   },
   "wishes_count": {
    "other": "소원 %d개"
+  },
+  "feedback_new": {
+   "other": "새 피드백 %d개"
+  },
+  "feedback_count": {
+   "other": "대기 중 %d개"
+  },
+  "feedback_were_fixed": {
+   "other": "%d개 수정됨"
   },
   "wishes_new": {
    "other": "새 소원 %d개"

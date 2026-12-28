@@ -56,6 +56,8 @@ data class Library(
     val print: String = "",
     /** Its uploader takes no wishes for it ([Wish]). */
     val wishesOff: Boolean = false,
+    /** Its uploader takes no feedback on it ([Feedback]). */
+    val feedbackOff: Boolean = false,
 ) {
     /** What preview [i] is; for libraries from before that was kept, what the library holds (a guess the server fills in at start). */
     fun kind(i: Int): String = previewKinds.getOrNull(i) ?: if (color == 0) "mono" else "color"
@@ -302,6 +304,11 @@ class Store(private val dir: File) {
     private val wishes = LinkedHashMap<String, Wish>()
     /** Wisher's user id -> when they last looked at their wishes; author's -> when they last looked at those they received. */
     private val wishesSeen = HashMap<Long, Long>()
+    /** Feedback id -> feedback ([Feedback]), in the order it was written. */
+    private val feedback = LinkedHashMap<String, Feedback>()
+    /** Writer's user id -> when they last looked at their feedback; author's -> when they last looked at what they received. */
+    private val feedbackSeen = HashMap<Long, Long>()
+    private val inboxSeen = HashMap<Long, Long>()
     private val poolSeen = HashMap<Long, Long>()
     /** Library id -> the GitHub repository it comes from. */
     private val repos = HashMap<String, RepoLink>()
@@ -474,6 +481,7 @@ class Store(private val dir: File) {
         deletedReviews.keys.removeAll(gone)
         reports.removeAll { reviewOf(it.library) in gone }
         dropWishes { it.library == id }
+        dropFeedback { it.library == id }
         repos.remove(id)
         favorites.values.forEach { it.remove(id) }
         save()
@@ -508,7 +516,7 @@ class Store(private val dir: File) {
             drop()
             throw e
         }
-        val kept = next.copy(hidden = next.hidden || current.hidden, wishesOff = current.wishesOff)
+        val kept = next.copy(hidden = next.hidden || current.hidden, wishesOff = current.wishesOff, feedbackOff = current.feedbackOff)
         libraries[kept.id] = kept
         // (A hidden library's reports stay for the admin who decides on it.)
         if (!kept.hidden) reports.removeAll { it.library == kept.id }
@@ -1123,6 +1131,111 @@ class Store(private val dir: File) {
         if (dropWishes { w -> if (w.state.status == "withdrawn") w.state.changed < withdrawnBefore else !w.state.open && w.state.changed < answeredBefore }) write()
     }
 
+    // ---- feedback on libraries ---------------------------------------------------------------------------------------
+
+    @Synchronized
+    fun feedback(id: String): Feedback? = feedback[id]
+
+    /** What user [userId] wrote, newest first (not what they withdrew). */
+    @Synchronized
+    fun feedbackBy(userId: Long): List<Feedback> = feedback.values.filter { it.userId == userId && it.state.status != "withdrawn" }.sortedByDescending { it.at }
+
+    /** What library [library]'s author sees: neither deleted nor withdrawn, nor written by people banned or leaving; open first, then newest first. */
+    @Synchronized
+    fun feedbackFor(library: String): List<Feedback> {
+        val out = HashMap<Long, Boolean>()
+        return feedback.values.filter { it.library == library && it.state.status != "removed" && it.state.status != "withdrawn" }
+            .filter { f -> !out.getOrPut(f.userId) { banned(f.userId) || (profiles[f.userId]?.deleteAt ?: 0L) != 0L } }
+            .sortedWith(compareByDescending<Feedback> { it.state.open }.thenByDescending { it.at })
+    }
+
+    /** Adds what [make] makes of what they wrote so far, as it is at this moment (it may refuse by throwing, or give one that is there already). */
+    @Synchronized
+    fun addFeedback(library: String, userId: Long, make: (mine: List<Feedback>) -> Feedback): Feedback {
+        if (library !in libraries || userId in deleted) throw Rejected("not_found", 404)
+        val f = make(feedbackBy(userId))
+        if (feedback.putIfAbsent(f.id, f) == null) write()
+        return f
+    }
+
+    /**
+     * User [userId] takes back their feedback [id]: gone, or, reported, kept for the admins who look at the report. As it
+     * was, or null when they have none such.
+     */
+    @Synchronized
+    fun withdrawFeedback(id: String, userId: Long): Feedback? {
+        val f = feedback[id]?.takeIf { it.userId == userId && it.state.status != "withdrawn" } ?: return null
+        if (reports.any { it.library == feedbackKey(id) }) feedback[id] = f.copy(state = FeedbackState("withdrawn", changed = System.currentTimeMillis()), before = null)
+        else feedback.remove(id)
+        write()
+        return f
+    }
+
+    /** Feedback [f], taken back a moment ago, is there again. */
+    @Synchronized
+    fun restoreFeedback(f: Feedback) {
+        if (f.library !in libraries || f.userId in deleted) throw Rejected("not_found", 404)
+        feedback[f.id] = f
+        write()
+    }
+
+    /** Changes feedback [id] of library [library] as [change] says; [final]: [undoFeedback] doesn't take it back. False: there is none such. */
+    @Synchronized
+    fun answerFeedback(library: String, id: String, final: Boolean = false, change: (Feedback) -> FeedbackState?): Boolean {
+        val f = feedback[id]?.takeIf { it.library == library && it.state.status != "withdrawn" && it.state.status != "removed" } ?: return false
+        val s = change(f) ?: return false
+        if (s.status == f.state.status && s.version == f.state.version) return true
+        feedback[id] = f.copy(state = s, before = if (final) null else f.state)
+        write()
+        return true
+    }
+
+    /** Feedback [id] of library [library] is as it was before its author's last answer. False: there is nothing to undo. */
+    @Synchronized
+    fun undoFeedback(library: String, id: String): Boolean {
+        val f = feedback[id]?.takeIf { it.library == library && it.state.status != "withdrawn" } ?: return false
+        feedback[id] = f.copy(state = f.before ?: return false, before = null)
+        write()
+        return true
+    }
+
+    @Synchronized
+    fun feedbackSeen(userId: Long): Long = feedbackSeen[userId] ?: 0L
+
+    @Synchronized
+    fun inboxSeen(userId: Long): Long = inboxSeen[userId] ?: 0L
+
+    @Synchronized
+    fun setFeedbackSeen(userId: Long, at: Long) = seen(feedbackSeen, userId, at)
+
+    @Synchronized
+    fun setInboxSeen(userId: Long, at: Long) = seen(inboxSeen, userId, at)
+
+    /** The feedback [which] says, gone, and what was reported of it (saved by the caller). */
+    private fun dropFeedback(which: (Feedback) -> Boolean): Boolean {
+        val gone = feedback.values.filter(which).map { it.id }
+        if (gone.isEmpty()) return false
+        feedback.keys.removeAll(gone.toSet())
+        val keys = gone.map(::feedbackKey).toSet()
+        reports.removeAll { it.library in keys }
+        return true
+    }
+
+    /** An admin has looked at the reports of feedback [id]: they are done, and one withdrawn meanwhile goes. False: none. */
+    @Synchronized
+    fun feedbackReviewed(id: String): Boolean {
+        if (!reports.removeAll { it.library == feedbackKey(id) }) return false
+        if (feedback[id]?.state?.status == "withdrawn") feedback.remove(id)
+        write()
+        return true
+    }
+
+    /** Forgets feedback answered before [answeredBefore], and withdrawn kept for a report since before [withdrawnBefore]. */
+    @Synchronized
+    fun pruneFeedback(answeredBefore: Long, withdrawnBefore: Long) {
+        if (dropFeedback { f -> !f.state.open && f.state.changed < (if (f.state.status == "withdrawn") withdrawnBefore else answeredBefore) }) write()
+    }
+
     /** Notes that user [userId] downloaded library [library] signed in: they may review it. */
     @Synchronized
     fun addDownloader(library: String, userId: Long) {
@@ -1260,6 +1373,7 @@ class Store(private val dir: File) {
         profiles.values.forEach { add(it.userId, it.login) }
         reviews.values.forEach { add(it.userId, it.login) }
         wishes.values.forEach { add(it.userId) }
+        feedback.values.forEach { add(it.userId) }
         appointments.values.forEach { add(it.userId, it.login) }
         return m
     }
@@ -1487,6 +1601,9 @@ class Store(private val dir: File) {
         reviewsSeen.remove(userId)
         repliesSeen.remove(userId)
         dropWishes { it.userId == userId }
+        dropFeedback { it.userId == userId }
+        feedbackSeen.remove(userId)
+        inboxSeen.remove(userId)
         wishesSeen.remove(userId)
         poolSeen.remove(userId)
         appointments.remove(userId)
@@ -1655,6 +1772,9 @@ class Store(private val dir: File) {
             "reviewsSeen" to reviewsSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
             "repliesSeen" to repliesSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
             "wishes" to wishes.values.map(::wishJson),
+            "feedback" to feedback.values.map { it.json() },
+            "feedbackSeen" to feedbackSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
+            "inboxSeen" to inboxSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
             "wishesSeen" to wishesSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
             "poolSeen" to poolSeen.map { (user, at) -> mapOf("user" to user, "at" to at) },
             "appointments" to appointments.values.map { mapOf("user" to it.userId, "login" to it.login, "invited" to it.invited, "accepted" to it.accepted) },
@@ -1720,7 +1840,7 @@ class Store(private val dir: File) {
                 created = m.long("created"),
                 updated = m.long("updated"), hidden = m.bool("hidden"), private = m.bool("private"), expires = m.long("expires"),
                 privateSince = m.long("privateSince"), privateUsed = m.long("privateUsed"),
-                print = m.str("print"), wishesOff = m.bool("wishesOff"),
+                print = m.str("print"), wishesOff = m.bool("wishesOff"), feedbackOff = m.bool("feedbackOff"),
             )
             if (l.id.isNotEmpty()) libraries[l.id] = l
         }
@@ -1855,7 +1975,11 @@ class Store(private val dir: File) {
             val w = readWish(v.asObject() ?: continue)
             if (w.id.isNotEmpty() && w.name.isNotEmpty() && w.library in libraries && w.userId != 0L) wishes[w.id] = w
         }
-        for ((key, map) in listOf("wishesSeen" to wishesSeen, "poolSeen" to poolSeen)) for (v in o.list(key)) {
+        for (v in o.list("feedback")) {
+            val f = Feedback.of(v.asObject() ?: continue)
+            if (f.id.isNotEmpty() && f.text.isNotEmpty() && f.library in libraries && f.userId != 0L) feedback[f.id] = f
+        }
+        for ((key, map) in listOf("wishesSeen" to wishesSeen, "poolSeen" to poolSeen, "feedbackSeen" to feedbackSeen, "inboxSeen" to inboxSeen)) for (v in o.list(key)) {
             val m = v.asObject() ?: continue
             if (m.long("user") != 0L) map[m.long("user")] = m.long("at")
         }
@@ -1928,6 +2052,9 @@ class Store(private val dir: File) {
         /** What reports of wish [id] are filed under. */
         fun wishKey(id: String) = "wish:$id"
 
+        /** What reports of feedback [id] are filed under. */
+        fun feedbackKey(id: String) = "feedback:$id"
+
         private fun stateJson(s: WishState): Map<String, Any?> = linkedMapOf<String, Any?>().apply {
             if (s.status.isNotEmpty()) put("status", s.status)
             if (s.version.isNotEmpty()) put("version", s.version)
@@ -1979,7 +2106,7 @@ class Store(private val dir: File) {
             "size" to l.size, "sha256" to l.sha256, "previews" to l.previews, "previewKinds" to l.previewKinds,
             "created" to l.created, "updated" to l.updated,
             "hidden" to l.hidden, "private" to l.private, "expires" to l.expires, "privateSince" to l.privateSince,
-            "privateUsed" to l.privateUsed, "print" to l.print, "wishesOff" to l.wishesOff,
+            "privateUsed" to l.privateUsed, "print" to l.print, "wishesOff" to l.wishesOff, "feedbackOff" to l.feedbackOff,
         )
     }
 }

@@ -982,7 +982,7 @@ ${back(lang, "/")}
         val sb = StringBuilder("""<main class="page admin">
 ${adminNav(lang, "")}
 <div class="page-head"><h1 class="display">${lang.t("srv_admin_queue")}</h1></div>""")
-        if (review.isEmpty() && appeals.isEmpty() && accounts.isEmpty() && names.isEmpty() && q.avatars.isEmpty() && q.reported.isEmpty() && q.done.isEmpty() && reviews.isEmpty() && q.wishes.isEmpty()) sb.append("""<p class="empty">${lang.t("srv_admin_empty")}</p>""")
+        if (review.isEmpty() && appeals.isEmpty() && accounts.isEmpty() && names.isEmpty() && q.avatars.isEmpty() && q.reported.isEmpty() && q.done.isEmpty() && reviews.isEmpty() && q.wishes.isEmpty() && q.feedback.isEmpty()) sb.append("""<p class="empty">${lang.t("srv_admin_empty")}</p>""")
         // A library to decide on: what it is, who sent it and what speaks against them, its reports; take down or leave.
         fun case(k: Server.Case, hidden: Boolean) {
             val l = k.lib
@@ -1064,6 +1064,19 @@ ${adminNav(lang, "")}
                 sb.append("<ul class=\"reports\">" + w.reports.joinToString("") { r ->
                     "<li>${lang.t("reason_" + r.reason)}${if (r.note.isNotEmpty()) "<br><span dir=\"auto\">" + lines(r.note) + "</span>" else ""}</li>" } + "</ul>")
                 sb.append(post("admin-wish-done/${w.wish.id}", "", """<button class="button tonal" type="submit">${lang.t("srv_admin_wish_done")}</button>"""))
+                sb.append("</section>")
+            }
+        }
+        // Feedback a library's author reported (gone from their list already).
+        if (q.feedback.isNotEmpty()) {
+            sb.append(sectionTitle(lang.t("srv_admin_feedback")))
+            for (f in q.feedback) {
+                val app = if (f.feedback.app.isEmpty()) "" else bdi(f.feedback.name) + "<br>"
+                sb.append("""<section class="notice plain"><p dir="auto">${lines(f.feedback.text)}</p>""")
+                sb.append("""<p class="meta">$app${person(f.feedback.userId, f.login)}<br><a href="${esc(base)}admin/library/${esc(f.feedback.library)}">${bdi(f.libraryName)}</a><br>${lang.date(f.feedback.at)}</p>""")
+                sb.append("<ul class=\"reports\">" + f.reports.joinToString("") { r ->
+                    "<li>${lang.t("reason_" + r.reason)}${if (r.note.isNotEmpty()) "<br><span dir=\"auto\">" + lines(r.note) + "</span>" else ""}</li>" } + "</ul>")
+                sb.append(post("admin-feedback-done/${f.feedback.id}", "", """<button class="button tonal" type="submit">${lang.t("srv_admin_wish_done")}</button>"""))
                 sb.append("</section>")
             }
         }
@@ -1316,7 +1329,7 @@ ${adminNav(lang, "")}
         }
         // What waits for an admin (as on /admin, which each leads to), and what was decided in the last 30 days.
         val waits = listOf("review" to "srv_admin_review", "reported" to "srv_admin_reported", "appeals" to "srv_admin_appeals", "accounts" to "srv_admin_accounts",
-            "names" to "srv_admin_names", "avatars" to "srv_admin_avatars", "wishes" to "srv_admin_wishes", "decided" to "srv_admin_done").filter { (o.waiting[it.first] ?: 0) > 0 }
+            "names" to "srv_admin_names", "avatars" to "srv_admin_avatars", "wishes" to "srv_admin_wishes", "feedback" to "srv_admin_feedback", "decided" to "srv_admin_done").filter { (o.waiting[it.first] ?: 0) > 0 }
         val open = waits.any { it.first != "decided" }
         val queue = (if (open) "" else """<p class="quiet">${lang.t("srv_admin_empty")}</p>""") +
             (if (waits.isEmpty()) "" else figures(waits.map { (k, label) -> Triple(lang.whole(o.waiting[k] ?: 0), lang.t(label), base + "admin") }))

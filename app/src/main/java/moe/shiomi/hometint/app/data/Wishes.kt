@@ -103,7 +103,7 @@ object Wishes {
         )
     }
 
-    private fun icons(source: String, o: Map<String, Any?>): List<Icon> = o.list("icons").take(4).mapNotNull { v ->
+    internal fun icons(source: String, o: Map<String, Any?>): List<Icon> = o.list("icons").take(4).mapNotNull { v ->
         val i = v.asObject() ?: return@mapNotNull null
         Community.fileUrl(source, i.str("url"))?.let { Icon(it, i.str("kind") == "mono") }
     }

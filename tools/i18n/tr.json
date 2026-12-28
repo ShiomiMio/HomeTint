@@ -425,6 +425,10 @@
   "library_deleted": "“%s” silindi",
   "source_code": "Kaynak kodu",
   "about_translation": "Çeviri sorunu bildir",
+  "own_icons": "Başlatıcının kendi simgelerini geri yükle",
+  "own_icons_summary": "HomeTint’i kapatmadan veya kaldırmadan önce açın",
+  "own_icons_working": "Geri yükleniyor…",
+  "own_icons_done": "Geri yüklendi. Artık HomeTint’i kapatabilir veya kaldırabilirsiniz.",
   "about_support": "Geliştirmeyi destekle",
   "about_avatar_credit": "Profil resmi: %1$s",
   "about_contributors": "Katkıda bulunanlar",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "Henüz kimse dilek tutmadı",
   "wishes_no_library": "Şu anda dilek kabul eden kitaplık yok",
   "wish_report": "Bu dileği bildir",
+  "feedback": "Geri bildirim",
+  "feedback_write": "Geri bildirim gönder",
+  "feedback_app": "İlgili uygulama",
+  "feedback_app_none": "Seçilmedi",
+  "feedback_app_clear": "Uygulama seçimini kaldır",
+  "feedback_text": "Sorunu açıklayın",
+  "feedback_send": "Gönder",
+  "feedback_sent": "Geri bildirim gönderildi",
+  "feedback_mine": "Geri bildirimlerim",
+  "feedback_received": "Kitaplıklarıma gelen geri bildirimler",
+  "feedback_none": "Henüz geri bildirim yok",
+  "feedback_sign_in": "Geri bildirimlerinizi görmek için oturum açın",
+  "feedback_open": "Açık",
+  "feedback_fixed": "Düzeltildi",
+  "feedback_declined": "Düzeltilmeyecek",
+  "feedback_withdraw": "Geri bildirimi geri çek",
+  "feedback_withdrawn": "Geri bildirim geri çekildi",
+  "feedback_mark_fixed": "Düzeltildi olarak işaretle",
+  "feedback_mark_declined": "Düzeltilmeyecek olarak işaretle",
+  "feedback_reopen": "Açık olarak işaretle",
+  "feedback_updated": "Geri bildirim güncellendi",
+  "feedback_deleted": "Geri bildirim silindi",
+  "feedback_take": "Geri bildirimleri kabul et",
+  "feedback_report": "Bu geri bildirimi şikayet et",
+  "err_feedback_off": "Bu kitaplık geri bildirim kabul etmiyor",
+  "err_too_much_feedback": "Bu kitaplık için çok fazla açık geri bildiriminiz var. Yazarı bekleyin veya birini geri çekin.",
+  "srv_admin_feedback": "Şikayet edilen geri bildirimler",
   "err_wishes_off": "Bu kitaplık dilek kabul etmiyor",
   "err_already_wished": "Bu uygulama için zaten dilek tuttunuz",
   "err_too_many_wishes": "Bu kitaplık için çok fazla bekleyen dileğiniz var. Bazılarının gerçekleşmesini bekleyin veya birini geri çekin.",
@@ -1290,6 +1321,18 @@
   "wishes_count": {
    "one": "%d dilek",
    "other": "%d dilek"
+  },
+  "feedback_new": {
+   "one": "%d yeni",
+   "other": "%d yeni"
+  },
+  "feedback_count": {
+   "one": "%d açık",
+   "other": "%d açık"
+  },
+  "feedback_were_fixed": {
+   "one": "%d düzeltildi",
+   "other": "%d düzeltildi"
   },
   "wishes_new": {
    "one": "%d yeni",

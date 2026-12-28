@@ -406,6 +406,10 @@
     <string name="library_deleted">「%s」を削除しました</string>
     <string name="source_code">ソースコード</string>
     <string name="about_translation">翻訳の問題を報告</string>
+    <string name="own_icons">ランチャー本来のアイコンに戻す</string>
+    <string name="own_icons_summary">HomeTint を無効化またはアンインストールする前にオンにしてください</string>
+    <string name="own_icons_working">元に戻しています…</string>
+    <string name="own_icons_done">元に戻しました。HomeTint を無効化またはアンインストールできます。</string>
     <string name="about_support">開発を支援</string>
     <string name="about_avatar_credit">プロフィール画像：%1$s</string>
     <string name="about_contributors">コントリビューター</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">まだ願いごとは届いていません</string>
     <string name="wishes_no_library">いま願いごとを受け付けているライブラリはありません</string>
     <string name="wish_report">この願いごとを報告</string>
+    <string name="feedback">フィードバック</string>
+    <string name="feedback_write">フィードバックを送信</string>
+    <string name="feedback_app">関連するアプリ</string>
+    <string name="feedback_app_none">未選択</string>
+    <string name="feedback_app_clear">アプリの選択を解除</string>
+    <string name="feedback_text">問題の内容</string>
+    <string name="feedback_send">送信</string>
+    <string name="feedback_sent">フィードバックを送信しました</string>
+    <string name="feedback_mine">送信したフィードバック</string>
+    <string name="feedback_received">自分のライブラリへのフィードバック</string>
+    <string name="feedback_none">フィードバックはまだありません</string>
+    <string name="feedback_sign_in">ログインしてフィードバックを表示</string>
+    <string name="feedback_open">未対応</string>
+    <string name="feedback_fixed">修正済み</string>
+    <string name="feedback_declined">対応なし</string>
+    <string name="feedback_withdraw">フィードバックを取り消す</string>
+    <string name="feedback_withdrawn">フィードバックを取り消しました</string>
+    <string name="feedback_mark_fixed">「修正済み」にする</string>
+    <string name="feedback_mark_declined">「対応なし」にする</string>
+    <string name="feedback_reopen">「未対応」に戻す</string>
+    <string name="feedback_updated">フィードバックを更新しました</string>
+    <string name="feedback_deleted">フィードバックを削除しました</string>
+    <string name="feedback_take">フィードバックを受け付ける</string>
+    <string name="feedback_report">このフィードバックを報告</string>
+    <string name="err_feedback_off">このライブラリはフィードバックを受け付けていません</string>
+    <string name="err_too_much_feedback">このライブラリへの未対応のフィードバックが多すぎます。対応を待つか、どれかを取り消してください</string>
+    <string name="srv_admin_feedback">報告されたフィードバック</string>
     <string name="err_wishes_off">このライブラリは願いごとを受け付けていません</string>
     <string name="err_already_wished">このアプリはもうお願いしています</string>
     <string name="err_too_many_wishes">このライブラリへの願いごとが多すぎます。かなうのを待つか、どれかを取り消してください</string>
@@ -1009,6 +1040,15 @@
     </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d 件の願いごと</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="other">新着 %d 件</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="other">未対応 %d 件</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="other">%d 件が修正されました</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">新着 %d 件</item>

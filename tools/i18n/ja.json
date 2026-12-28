@@ -425,6 +425,10 @@
   "library_deleted": "「%s」を削除しました",
   "source_code": "ソースコード",
   "about_translation": "翻訳の問題を報告",
+  "own_icons": "ランチャー本来のアイコンに戻す",
+  "own_icons_summary": "HomeTint を無効化またはアンインストールする前にオンにしてください",
+  "own_icons_working": "元に戻しています…",
+  "own_icons_done": "元に戻しました。HomeTint を無効化またはアンインストールできます。",
   "about_support": "開発を支援",
   "about_avatar_credit": "プロフィール画像：%1$s",
   "about_contributors": "コントリビューター",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "まだ願いごとは届いていません",
   "wishes_no_library": "いま願いごとを受け付けているライブラリはありません",
   "wish_report": "この願いごとを報告",
+  "feedback": "フィードバック",
+  "feedback_write": "フィードバックを送信",
+  "feedback_app": "関連するアプリ",
+  "feedback_app_none": "未選択",
+  "feedback_app_clear": "アプリの選択を解除",
+  "feedback_text": "問題の内容",
+  "feedback_send": "送信",
+  "feedback_sent": "フィードバックを送信しました",
+  "feedback_mine": "送信したフィードバック",
+  "feedback_received": "自分のライブラリへのフィードバック",
+  "feedback_none": "フィードバックはまだありません",
+  "feedback_sign_in": "ログインしてフィードバックを表示",
+  "feedback_open": "未対応",
+  "feedback_fixed": "修正済み",
+  "feedback_declined": "対応なし",
+  "feedback_withdraw": "フィードバックを取り消す",
+  "feedback_withdrawn": "フィードバックを取り消しました",
+  "feedback_mark_fixed": "「修正済み」にする",
+  "feedback_mark_declined": "「対応なし」にする",
+  "feedback_reopen": "「未対応」に戻す",
+  "feedback_updated": "フィードバックを更新しました",
+  "feedback_deleted": "フィードバックを削除しました",
+  "feedback_take": "フィードバックを受け付ける",
+  "feedback_report": "このフィードバックを報告",
+  "err_feedback_off": "このライブラリはフィードバックを受け付けていません",
+  "err_too_much_feedback": "このライブラリへの未対応のフィードバックが多すぎます。対応を待つか、どれかを取り消してください",
+  "srv_admin_feedback": "報告されたフィードバック",
   "err_wishes_off": "このライブラリは願いごとを受け付けていません",
   "err_already_wished": "このアプリはもうお願いしています",
   "err_too_many_wishes": "このライブラリへの願いごとが多すぎます。かなうのを待つか、どれかを取り消してください",
@@ -1252,6 +1283,15 @@
   },
   "wishes_count": {
    "other": "%d 件の願いごと"
+  },
+  "feedback_new": {
+   "other": "新着 %d 件"
+  },
+  "feedback_count": {
+   "other": "未対応 %d 件"
+  },
+  "feedback_were_fixed": {
+   "other": "%d 件が修正されました"
   },
   "wishes_new": {
    "other": "新着 %d 件"

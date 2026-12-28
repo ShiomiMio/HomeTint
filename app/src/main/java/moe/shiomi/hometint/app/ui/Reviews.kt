@@ -590,10 +590,18 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
         if (owner != null) group(null, 1, id = "author") { _, shapes ->
             NavItem(R.drawable.ic_account_circle, stringResource(R.string.community_author_page), e.who, shapes) { CommunityFeature.author(ctx, owner) }
         }
-        // Wishing for an app's icon in it, or, one's own, the wishes it received.
-        if (e != null && (e.wishes == true || p.author && e.wishes != null)) group(null, 1, id = "wishes") { _, shapes ->
-            if (p.author) NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wishes), null, shapes) { WishPoolActivity.open(ctx, id) }
-            else NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wish_make), null, shapes) { WishActivity.open(ctx, source, id) }
+        // Wishing for an app's icon in it and telling its author of a problem, or, one's own, what it received of both.
+        val words = buildList {
+            if (e != null && (e.wishes == true || p.author && e.wishes != null)) add("wishes")
+            if (e != null && (e.feedback == true || p.author && e.feedback != null)) add("feedback")
+        }
+        group(null, words.size, key = { words[it] }, id = "wishes") { i, shapes ->
+            when (words[i]) {
+                "wishes" -> if (p.author) NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wishes), null, shapes) { WishPoolActivity.open(ctx, id) }
+                    else NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wish_make), null, shapes) { WishActivity.open(ctx, source, id) }
+                else -> if (p.author) NavItem(R.drawable.ic_feedback, stringResource(R.string.feedback), null, shapes) { FeedbackInboxActivity.open(ctx, id) }
+                    else NavItem(R.drawable.ic_feedback, stringResource(R.string.feedback_write), null, shapes) { FeedbackWriteActivity.open(ctx, source, id) }
+            }
         }
         // The user's own review, or how to write one.
         val mine = p.mine

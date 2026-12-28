@@ -406,6 +406,10 @@
     <string name="library_deleted">“%s” dihapus</string>
     <string name="source_code">Kode sumber</string>
     <string name="about_translation">Laporkan masalah terjemahan</string>
+    <string name="own_icons">Pulihkan ikon bawaan peluncur</string>
+    <string name="own_icons_summary">Aktifkan sebelum menonaktifkan atau mencopot HomeTint</string>
+    <string name="own_icons_working">Memulihkan…</string>
+    <string name="own_icons_done">Dipulihkan. Kini Anda dapat menonaktifkan atau mencopot HomeTint.</string>
     <string name="about_support">Dukung pengembangan</string>
     <string name="about_avatar_credit">Foto profil: %1$s</string>
     <string name="about_contributors">Kontributor</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Belum ada yang membuat harapan</string>
     <string name="wishes_no_library">Saat ini tidak ada pustaka yang menerima harapan</string>
     <string name="wish_report">Laporkan harapan ini</string>
+    <string name="feedback">Masukan</string>
+    <string name="feedback_write">Kirim masukan</string>
+    <string name="feedback_app">Aplikasi terkait</string>
+    <string name="feedback_app_none">Tidak dipilih</string>
+    <string name="feedback_app_clear">Hapus pilihan aplikasi</string>
+    <string name="feedback_text">Jelaskan masalahnya</string>
+    <string name="feedback_send">Kirim</string>
+    <string name="feedback_sent">Masukan terkirim</string>
+    <string name="feedback_mine">Masukan saya</string>
+    <string name="feedback_received">Masukan untuk pustaka saya</string>
+    <string name="feedback_none">Belum ada masukan</string>
+    <string name="feedback_sign_in">Login untuk melihat masukan Anda</string>
+    <string name="feedback_open">Terbuka</string>
+    <string name="feedback_fixed">Diperbaiki</string>
+    <string name="feedback_declined">Tidak akan diperbaiki</string>
+    <string name="feedback_withdraw">Tarik masukan</string>
+    <string name="feedback_withdrawn">Masukan ditarik</string>
+    <string name="feedback_mark_fixed">Tandai sudah diperbaiki</string>
+    <string name="feedback_mark_declined">Tandai tidak akan diperbaiki</string>
+    <string name="feedback_reopen">Tandai terbuka</string>
+    <string name="feedback_updated">Masukan diperbarui</string>
+    <string name="feedback_deleted">Masukan dihapus</string>
+    <string name="feedback_take">Terima masukan</string>
+    <string name="feedback_report">Laporkan masukan ini</string>
+    <string name="err_feedback_off">Pustaka ini tidak menerima masukan</string>
+    <string name="err_too_much_feedback">Terlalu banyak masukan terbuka untuk pustaka ini. Tunggu pembuatnya atau tarik sebagian.</string>
+    <string name="srv_admin_feedback">Masukan yang dilaporkan</string>
     <string name="err_wishes_off">Pustaka ini tidak menerima harapan</string>
     <string name="err_already_wished">Anda sudah mengharapkan aplikasi ini</string>
     <string name="err_too_many_wishes">Harapan Anda yang menunggu di pustaka ini terlalu banyak. Tunggu beberapa terkabul, atau tarik salah satu.</string>
@@ -1009,6 +1040,15 @@
     </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d harapan</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="other">%d baru</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="other">%d terbuka</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="other">%d diperbaiki</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d baru</item>

@@ -216,6 +216,9 @@
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.WishesActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.WishActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.WishPoolActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.FeedbackActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.FeedbackWriteActivity" android:exported="false" />
+        <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.FeedbackInboxActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.CreatorStatsActivity" android:exported="false" />
         <activity android:configChanges="locale|layoutDirection" android:name=".app.ui.CommunityAdminsActivity" android:exported="false" />
         <!-- Results of installing an exported icon pack (PackageInstaller sessions; only the system sends them). -->

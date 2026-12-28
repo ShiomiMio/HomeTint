@@ -406,6 +406,10 @@
     <string name="library_deleted">« %s » supprimée</string>
     <string name="source_code">Code source</string>
     <string name="about_translation">Signaler un problème de traduction</string>
+    <string name="own_icons">Rétablir les icônes du lanceur</string>
+    <string name="own_icons_summary">À activer avant de désactiver ou de désinstaller HomeTint</string>
+    <string name="own_icons_working">Rétablissement…</string>
+    <string name="own_icons_done">Icônes rétablies. Vous pouvez désactiver ou désinstaller HomeTint.</string>
     <string name="about_support">Soutenir le développement</string>
     <string name="about_avatar_credit">Photo de profil : %1$s</string>
     <string name="about_contributors">Contributeurs</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Personne n’a encore fait de vœu</string>
     <string name="wishes_no_library">Aucune bibliothèque n’accepte de vœux pour le moment</string>
     <string name="wish_report">Signaler ce vœu</string>
+    <string name="feedback">Commentaires</string>
+    <string name="feedback_write">Envoyer un commentaire</string>
+    <string name="feedback_app">Application concernée</string>
+    <string name="feedback_app_none">Non sélectionnée</string>
+    <string name="feedback_app_clear">Retirer l’application</string>
+    <string name="feedback_text">Décrivez le problème</string>
+    <string name="feedback_send">Envoyer</string>
+    <string name="feedback_sent">Commentaire envoyé</string>
+    <string name="feedback_mine">Mes commentaires</string>
+    <string name="feedback_received">Commentaires sur mes bibliothèques</string>
+    <string name="feedback_none">Aucun commentaire pour l’instant</string>
+    <string name="feedback_sign_in">Connectez-vous pour voir vos commentaires</string>
+    <string name="feedback_open">En attente</string>
+    <string name="feedback_fixed">Corrigé</string>
+    <string name="feedback_declined">Ne sera pas corrigé</string>
+    <string name="feedback_withdraw">Retirer le commentaire</string>
+    <string name="feedback_withdrawn">Commentaire retiré</string>
+    <string name="feedback_mark_fixed">Marquer comme corrigé</string>
+    <string name="feedback_mark_declined">Marquer comme « Ne sera pas corrigé »</string>
+    <string name="feedback_reopen">Marquer comme en attente</string>
+    <string name="feedback_updated">Commentaire mis à jour</string>
+    <string name="feedback_deleted">Commentaire supprimé</string>
+    <string name="feedback_take">Accepter les commentaires</string>
+    <string name="feedback_report">Signaler ce commentaire</string>
+    <string name="err_feedback_off">Cette bibliothèque n’accepte pas de commentaires</string>
+    <string name="err_too_much_feedback">Vous avez trop de commentaires en attente sur cette bibliothèque. Attendez l’auteur ou retirez-en un.</string>
+    <string name="srv_admin_feedback">Commentaires signalés</string>
     <string name="err_wishes_off">Cette bibliothèque n’accepte pas de vœux</string>
     <string name="err_already_wished">Vous avez déjà fait un vœu pour cette appli</string>
     <string name="err_too_many_wishes">Vous avez trop de vœux en attente pour cette bibliothèque. Attendez que certains soient exaucés ou retirez-en un.</string>
@@ -1071,6 +1102,21 @@
         <item quantity="one">%d vœu</item>
         <item quantity="many">%d de vœux</item>
         <item quantity="other">%d vœux</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="one">%d nouveau</item>
+        <item quantity="many">%d nouveaux</item>
+        <item quantity="other">%d nouveaux</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="one">%d en attente</item>
+        <item quantity="many">%d en attente</item>
+        <item quantity="other">%d en attente</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="one">%d corrigé</item>
+        <item quantity="many">%d corrigés</item>
+        <item quantity="other">%d corrigés</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d nouveau</item>

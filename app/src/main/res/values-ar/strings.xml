@@ -406,6 +406,10 @@
     <string name="library_deleted">تم حذف «%s»</string>
     <string name="source_code">الرمز المصدري</string>
     <string name="about_translation">الإبلاغ عن مشكلة في الترجمة</string>
+    <string name="own_icons">استعادة أيقونات المشغّل الأصلية</string>
+    <string name="own_icons_summary">فعّل هذا الخيار قبل إيقاف HomeTint أو إلغاء تثبيته</string>
+    <string name="own_icons_working">جارٍ الاستعادة…</string>
+    <string name="own_icons_done">تمت الاستعادة. يمكنك الآن إيقاف HomeTint أو إلغاء تثبيته.</string>
     <string name="about_support">دعم التطوير</string>
     <string name="about_avatar_credit">صورة الملف الشخصي: %1$s</string>
     <string name="about_contributors">المساهمون</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">لم يتمنَّ أحد شيئًا بعد</string>
     <string name="wishes_no_library">لا توجد مكتبة تستقبل الأمنيات حاليًا</string>
     <string name="wish_report">الإبلاغ عن هذه الأمنية</string>
+    <string name="feedback">الملاحظات</string>
+    <string name="feedback_write">إرسال ملاحظات</string>
+    <string name="feedback_app">التطبيق المعني</string>
+    <string name="feedback_app_none">لم يتم التحديد</string>
+    <string name="feedback_app_clear">إلغاء تحديد التطبيق</string>
+    <string name="feedback_text">وصف المشكلة</string>
+    <string name="feedback_send">إرسال</string>
+    <string name="feedback_sent">تم إرسال الملاحظات</string>
+    <string name="feedback_mine">ملاحظاتي</string>
+    <string name="feedback_received">الملاحظات على مكتباتي</string>
+    <string name="feedback_none">لا توجد ملاحظات بعد</string>
+    <string name="feedback_sign_in">سجّل الدخول لعرض ملاحظاتك</string>
+    <string name="feedback_open">قيد الانتظار</string>
+    <string name="feedback_fixed">تم الإصلاح</string>
+    <string name="feedback_declined">لن يتم الإصلاح</string>
+    <string name="feedback_withdraw">سحب الملاحظات</string>
+    <string name="feedback_withdrawn">تم سحب الملاحظات</string>
+    <string name="feedback_mark_fixed">وضع علامة «تم الإصلاح»</string>
+    <string name="feedback_mark_declined">وضع علامة «لن يتم الإصلاح»</string>
+    <string name="feedback_reopen">وضع علامة «قيد الانتظار»</string>
+    <string name="feedback_updated">تم تحديث الملاحظات</string>
+    <string name="feedback_deleted">تم حذف الملاحظات</string>
+    <string name="feedback_take">قبول الملاحظات</string>
+    <string name="feedback_report">الإبلاغ عن هذه الملاحظات</string>
+    <string name="err_feedback_off">لا تقبل هذه المكتبة الملاحظات</string>
+    <string name="err_too_much_feedback">لديك ملاحظات كثيرة قيد الانتظار على هذه المكتبة. انتظر المؤلف أو اسحب بعضها.</string>
+    <string name="srv_admin_feedback">الملاحظات المبلّغ عنها</string>
     <string name="err_wishes_off">هذه المكتبة لا تستقبل الأمنيات</string>
     <string name="err_already_wished">سبق أن تمنّيت هذا التطبيق</string>
     <string name="err_too_many_wishes">لديك أمنيات كثيرة قيد الانتظار في هذه المكتبة. انتظر حتى تتحقّق بعضها أو اسحب واحدة.</string>
@@ -1164,6 +1195,30 @@
         <item quantity="few">%d أمنيات</item>
         <item quantity="many">%d أمنية</item>
         <item quantity="other">%d أمنية</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="zero">لا توجد ملاحظات جديدة</item>
+        <item quantity="one">ملاحظة جديدة واحدة</item>
+        <item quantity="two">ملاحظتان جديدتان</item>
+        <item quantity="few">%d ملاحظات جديدة</item>
+        <item quantity="many">%d ملاحظة جديدة</item>
+        <item quantity="other">%d ملاحظة جديدة</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="zero">لا توجد ملاحظات قيد الانتظار</item>
+        <item quantity="one">ملاحظة واحدة قيد الانتظار</item>
+        <item quantity="two">ملاحظتان قيد الانتظار</item>
+        <item quantity="few">%d ملاحظات قيد الانتظار</item>
+        <item quantity="many">%d ملاحظة قيد الانتظار</item>
+        <item quantity="other">%d ملاحظة قيد الانتظار</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="zero">لم يتم إصلاح أي مشكلة</item>
+        <item quantity="one">تم إصلاح مشكلة واحدة</item>
+        <item quantity="two">تم إصلاح مشكلتين</item>
+        <item quantity="few">تم إصلاح %d مشكلات</item>
+        <item quantity="many">تم إصلاح %d مشكلة</item>
+        <item quantity="other">تم إصلاح %d مشكلة</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="zero">لا توجد أمنيات جديدة</item>

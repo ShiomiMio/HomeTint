@@ -425,6 +425,10 @@
   "library_deleted": "Deleted “%s”",
   "source_code": "Source code",
   "about_translation": "Report a translation problem",
+  "own_icons": "Restore the launcher’s own icons",
+  "own_icons_summary": "Use this before you turn off or uninstall HomeTint",
+  "own_icons_working": "Restoring…",
+  "own_icons_done": "Restored. You can now turn off or uninstall HomeTint.",
   "about_support": "Support development",
   "about_avatar_credit": "Profile picture: %1$s",
   "about_contributors": "Contributors",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "No one has made a wish yet",
   "wishes_no_library": "No library is taking wishes right now",
   "wish_report": "Report this wish",
+  "feedback": "Feedback",
+  "feedback_write": "Send feedback",
+  "feedback_app": "Related app",
+  "feedback_app_none": "Not selected",
+  "feedback_app_clear": "Clear app",
+  "feedback_text": "Describe the problem",
+  "feedback_send": "Send",
+  "feedback_sent": "Feedback sent",
+  "feedback_mine": "My feedback",
+  "feedback_received": "Feedback on my libraries",
+  "feedback_none": "No feedback yet",
+  "feedback_sign_in": "Sign in to see your feedback",
+  "feedback_open": "Open",
+  "feedback_fixed": "Fixed",
+  "feedback_declined": "Won’t fix",
+  "feedback_withdraw": "Withdraw feedback",
+  "feedback_withdrawn": "Feedback withdrawn",
+  "feedback_mark_fixed": "Mark as fixed",
+  "feedback_mark_declined": "Mark as won’t fix",
+  "feedback_reopen": "Mark as open",
+  "feedback_updated": "Feedback updated",
+  "feedback_deleted": "Feedback deleted",
+  "feedback_take": "Accept feedback",
+  "feedback_report": "Report this feedback",
+  "err_feedback_off": "This library isn’t taking feedback",
+  "err_too_much_feedback": "You have too much open feedback on this library. Withdraw some or wait for the author.",
+  "srv_admin_feedback": "Reported feedback",
   "err_wishes_off": "This library isn’t taking wishes",
   "err_already_wished": "You already wished for this app",
   "err_too_many_wishes": "You have too many open wishes for this library. Wait for some to come true, or withdraw one.",
@@ -1290,6 +1321,18 @@
   "wishes_count": {
    "one": "%d wish",
    "other": "%d wishes"
+  },
+  "feedback_new": {
+   "one": "%d new",
+   "other": "%d new"
+  },
+  "feedback_count": {
+   "one": "%d open",
+   "other": "%d open"
+  },
+  "feedback_were_fixed": {
+   "one": "%d fixed",
+   "other": "%d fixed"
   },
   "wishes_new": {
    "one": "%d new",

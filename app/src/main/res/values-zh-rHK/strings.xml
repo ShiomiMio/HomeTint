@@ -406,6 +406,10 @@
     <string name="library_deleted">已刪除「%s」</string>
     <string name="source_code">原始碼</string>
     <string name="about_translation">報告翻譯問題</string>
+    <string name="own_icons">還原桌面內建圖示</string>
+    <string name="own_icons_summary">請在停用或解除安裝 HomeTint 之前開啟</string>
+    <string name="own_icons_working">正在還原…</string>
+    <string name="own_icons_done">已還原，現在可以停用或解除安裝 HomeTint</string>
     <string name="about_support">支持開發</string>
     <string name="about_avatar_credit">頭像：%1$s</string>
     <string name="about_contributors">貢獻者</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">還沒有收到願望</string>
     <string name="wishes_no_library">目前沒有圖示庫接受許願</string>
     <string name="wish_report">舉報這個願望</string>
+    <string name="feedback">問題回報</string>
+    <string name="feedback_write">回報問題</string>
+    <string name="feedback_app">相關應用程式</string>
+    <string name="feedback_app_none">未選擇</string>
+    <string name="feedback_app_clear">取消選擇應用程式</string>
+    <string name="feedback_text">問題描述</string>
+    <string name="feedback_send">傳送</string>
+    <string name="feedback_sent">已傳送回報</string>
+    <string name="feedback_mine">我的回報</string>
+    <string name="feedback_received">我的圖示庫收到的回報</string>
+    <string name="feedback_none">尚無回報</string>
+    <string name="feedback_sign_in">登入後查看回報</string>
+    <string name="feedback_open">待處理</string>
+    <string name="feedback_fixed">已修正</string>
+    <string name="feedback_declined">不處理</string>
+    <string name="feedback_withdraw">撤回回報</string>
+    <string name="feedback_withdrawn">已撤回回報</string>
+    <string name="feedback_mark_fixed">標示為已修正</string>
+    <string name="feedback_mark_declined">標示為不處理</string>
+    <string name="feedback_reopen">標示為待處理</string>
+    <string name="feedback_updated">已更新回報</string>
+    <string name="feedback_deleted">已刪除回報</string>
+    <string name="feedback_take">接受回報</string>
+    <string name="feedback_report">舉報這則回報</string>
+    <string name="err_feedback_off">這個圖示庫不接受回報</string>
+    <string name="err_too_much_feedback">你對這個圖示庫的待處理回報太多了。請等作者處理，或撤回一些。</string>
+    <string name="srv_admin_feedback">被舉報的回報</string>
     <string name="err_wishes_off">這個圖示庫暫不接受許願</string>
     <string name="err_already_wished">這個應用程式已在你的願望中</string>
     <string name="err_too_many_wishes">你在這個圖示庫中未實現的願望已達上限。請等待願望實現，或撤回部分願望。</string>
@@ -1009,6 +1040,15 @@
     </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d 人許願</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="other">%d 則新回報</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="other">%d 則待處理</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="other">%d 則回報已修正</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d 個新願望</item>

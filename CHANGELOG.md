@@ -21,6 +21,12 @@
   hand shows the time and the date.
 - Updates: the tenth and later test versions of a series are found, and a check asks GitHub every time.
 - Texts in 15 languages read again and corrected; more room for long titles, and better use of tablets.
+- Apps installed later get their library icon at once. Archived apps keep theirs.
+- Crop page: works with a keyboard and TalkBack, and goes on after HomeTint was ended in the background.
+- Settings › Troubleshooting › Restore the launcher's own icons (One UI and OriginOS): before you turn off or uninstall
+  HomeTint.
+- Unfolding, or a window made wider, keeps the tab chosen, the place scrolled to and what was typed on the main pages.
+- Automatic backup no longer overwrites backups another installation left in the folder.
 
 ### Icon packs, libraries and themes
 
@@ -35,8 +41,33 @@
 - Library tools: messages say what is wrong with a file. Samsung Internet, Samsung Email and Galaxy Store no longer get
   Chrome's, Gmail's or Google Play's icon.
 
+- Icon packs: colour icons cut to the system icon shape fill the launcher's shape, and a pack is made again only when an
+  icon changed.
+- Updating a library made in HomeTint keeps its cover, the icons you replaced and those of apps no longer on the phone.
+  Changing the icon source keeps what you typed.
+- Pictures: wide ones keep their proportions, large ones are analysed at full quality, and more SVG files are drawn
+  correctly.
+- One UI and OriginOS themes: more apps get their icons, and a clock is kept when only its second hand can't be read. A
+  damaged picture is left out instead of the import failing; themes made to be slow or huge no longer hang it. "Theme in
+  use" imports your own theme, not HomeTint's icons.
+
+### Launchers (LSPosed edition)
+
+- ColorOS / OxygenOS: enlarged icons and Recents use the library's icons; Monet icons show the progress of an app being
+  installed or updated, darken when pressed, and are used in dock folders. No more old icons after switching between
+  light and dark mode or choosing another library. Fill the icon shape works there too.
+- One UI and OriginOS: Monet icons, Fill the icon shape and Change icon in the touch-and-hold menu. Clocks are right at
+  once after a change.
+- Pixel / AOSP: icons of older apps are no longer too large, Original icon also holds against Android 17's own themed
+  icons, a new day changes only the calendars, and clocks follow the time zone. Home sees the module on Android 16 and
+  later.
+- HyperOS: the theme's own icons come back when the switch goes off, also after a power cut, and icons are written only
+  when they changed. The clock of HyperOS 4 themes runs after importing. Themes on this device shows each theme once.
+
 ### Community
 
+- Feedback: tell a library's author about a problem, with an app's icon or with the library. The author reads it without
+  seeing who wrote it; you see whether it was fixed.
 - Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps. HomeTint says when the
   library has it already, and when your wish came true. Only you see your wishes; authors see which apps are wished for
   and how often, never by whom. After an update they are asked which wishes came true, and can mark or delete wishes, or

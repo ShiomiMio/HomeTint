@@ -406,6 +406,10 @@
     <string name="library_deleted">“%s” excluída</string>
     <string name="source_code">Código-fonte</string>
     <string name="about_translation">Informar problema de tradução</string>
+    <string name="own_icons">Restaurar os ícones do launcher</string>
+    <string name="own_icons_summary">Ative antes de desativar ou desinstalar o HomeTint</string>
+    <string name="own_icons_working">Restaurando…</string>
+    <string name="own_icons_done">Restaurados. Agora você pode desativar ou desinstalar o HomeTint.</string>
     <string name="about_support">Apoiar o desenvolvimento</string>
     <string name="about_avatar_credit">Foto do perfil: %1$s</string>
     <string name="about_contributors">Colaboradores</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Ninguém fez um pedido ainda</string>
     <string name="wishes_no_library">Nenhuma biblioteca está aceitando pedidos agora</string>
     <string name="wish_report">Denunciar este pedido</string>
+    <string name="feedback">Feedback</string>
+    <string name="feedback_write">Enviar feedback</string>
+    <string name="feedback_app">App relacionado</string>
+    <string name="feedback_app_none">Não selecionado</string>
+    <string name="feedback_app_clear">Remover o app</string>
+    <string name="feedback_text">Descreva o problema</string>
+    <string name="feedback_send">Enviar</string>
+    <string name="feedback_sent">Feedback enviado</string>
+    <string name="feedback_mine">Meu feedback</string>
+    <string name="feedback_received">Feedback das minhas bibliotecas</string>
+    <string name="feedback_none">Nenhum feedback ainda</string>
+    <string name="feedback_sign_in">Faça login para ver seu feedback</string>
+    <string name="feedback_open">Em aberto</string>
+    <string name="feedback_fixed">Corrigido</string>
+    <string name="feedback_declined">Não será corrigido</string>
+    <string name="feedback_withdraw">Retirar feedback</string>
+    <string name="feedback_withdrawn">Feedback retirado</string>
+    <string name="feedback_mark_fixed">Marcar como corrigido</string>
+    <string name="feedback_mark_declined">Marcar como “Não será corrigido”</string>
+    <string name="feedback_reopen">Marcar como em aberto</string>
+    <string name="feedback_updated">Feedback atualizado</string>
+    <string name="feedback_deleted">Feedback excluído</string>
+    <string name="feedback_take">Aceitar feedback</string>
+    <string name="feedback_report">Denunciar este feedback</string>
+    <string name="err_feedback_off">Esta biblioteca não aceita feedback</string>
+    <string name="err_too_much_feedback">Você tem feedback demais em aberto nesta biblioteca. Aguarde o autor ou retire algum.</string>
+    <string name="srv_admin_feedback">Feedback denunciado</string>
     <string name="err_wishes_off">Esta biblioteca não aceita pedidos</string>
     <string name="err_already_wished">Você já pediu este app</string>
     <string name="err_too_many_wishes">Você tem pedidos demais em aberto nesta biblioteca. Espere algum se realizar ou retire um.</string>
@@ -1071,6 +1102,21 @@
         <item quantity="one">%d pedido</item>
         <item quantity="many">%d de pedidos</item>
         <item quantity="other">%d pedidos</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="one">%d novo</item>
+        <item quantity="many">%d novos</item>
+        <item quantity="other">%d novos</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="one">%d em aberto</item>
+        <item quantity="many">%d em aberto</item>
+        <item quantity="other">%d em aberto</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="one">%d corrigido</item>
+        <item quantity="many">%d corrigidos</item>
+        <item quantity="other">%d corrigidos</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d novo</item>

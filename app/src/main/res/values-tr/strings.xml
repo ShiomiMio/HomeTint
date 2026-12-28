@@ -406,6 +406,10 @@
     <string name="library_deleted">“%s” silindi</string>
     <string name="source_code">Kaynak kodu</string>
     <string name="about_translation">Çeviri sorunu bildir</string>
+    <string name="own_icons">Başlatıcının kendi simgelerini geri yükle</string>
+    <string name="own_icons_summary">HomeTint’i kapatmadan veya kaldırmadan önce açın</string>
+    <string name="own_icons_working">Geri yükleniyor…</string>
+    <string name="own_icons_done">Geri yüklendi. Artık HomeTint’i kapatabilir veya kaldırabilirsiniz.</string>
     <string name="about_support">Geliştirmeyi destekle</string>
     <string name="about_avatar_credit">Profil resmi: %1$s</string>
     <string name="about_contributors">Katkıda bulunanlar</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Henüz kimse dilek tutmadı</string>
     <string name="wishes_no_library">Şu anda dilek kabul eden kitaplık yok</string>
     <string name="wish_report">Bu dileği bildir</string>
+    <string name="feedback">Geri bildirim</string>
+    <string name="feedback_write">Geri bildirim gönder</string>
+    <string name="feedback_app">İlgili uygulama</string>
+    <string name="feedback_app_none">Seçilmedi</string>
+    <string name="feedback_app_clear">Uygulama seçimini kaldır</string>
+    <string name="feedback_text">Sorunu açıklayın</string>
+    <string name="feedback_send">Gönder</string>
+    <string name="feedback_sent">Geri bildirim gönderildi</string>
+    <string name="feedback_mine">Geri bildirimlerim</string>
+    <string name="feedback_received">Kitaplıklarıma gelen geri bildirimler</string>
+    <string name="feedback_none">Henüz geri bildirim yok</string>
+    <string name="feedback_sign_in">Geri bildirimlerinizi görmek için oturum açın</string>
+    <string name="feedback_open">Açık</string>
+    <string name="feedback_fixed">Düzeltildi</string>
+    <string name="feedback_declined">Düzeltilmeyecek</string>
+    <string name="feedback_withdraw">Geri bildirimi geri çek</string>
+    <string name="feedback_withdrawn">Geri bildirim geri çekildi</string>
+    <string name="feedback_mark_fixed">Düzeltildi olarak işaretle</string>
+    <string name="feedback_mark_declined">Düzeltilmeyecek olarak işaretle</string>
+    <string name="feedback_reopen">Açık olarak işaretle</string>
+    <string name="feedback_updated">Geri bildirim güncellendi</string>
+    <string name="feedback_deleted">Geri bildirim silindi</string>
+    <string name="feedback_take">Geri bildirimleri kabul et</string>
+    <string name="feedback_report">Bu geri bildirimi şikayet et</string>
+    <string name="err_feedback_off">Bu kitaplık geri bildirim kabul etmiyor</string>
+    <string name="err_too_much_feedback">Bu kitaplık için çok fazla açık geri bildiriminiz var. Yazarı bekleyin veya birini geri çekin.</string>
+    <string name="srv_admin_feedback">Şikayet edilen geri bildirimler</string>
     <string name="err_wishes_off">Bu kitaplık dilek kabul etmiyor</string>
     <string name="err_already_wished">Bu uygulama için zaten dilek tuttunuz</string>
     <string name="err_too_many_wishes">Bu kitaplık için çok fazla bekleyen dileğiniz var. Bazılarının gerçekleşmesini bekleyin veya birini geri çekin.</string>
@@ -1040,6 +1071,18 @@
     <plurals name="wishes_count">
         <item quantity="one">%d dilek</item>
         <item quantity="other">%d dilek</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="one">%d yeni</item>
+        <item quantity="other">%d yeni</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="one">%d açık</item>
+        <item quantity="other">%d açık</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="one">%d düzeltildi</item>
+        <item quantity="other">%d düzeltildi</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d yeni</item>

@@ -425,6 +425,10 @@
   "library_deleted": "Đã xóa “%s”",
   "source_code": "Mã nguồn",
   "about_translation": "Báo lỗi bản dịch",
+  "own_icons": "Khôi phục biểu tượng gốc của trình khởi chạy",
+  "own_icons_summary": "Bật trước khi tắt hoặc gỡ cài đặt HomeTint",
+  "own_icons_working": "Đang khôi phục…",
+  "own_icons_done": "Đã khôi phục. Giờ bạn có thể tắt hoặc gỡ cài đặt HomeTint.",
   "about_support": "Ủng hộ phát triển",
   "about_avatar_credit": "Ảnh hồ sơ: %1$s",
   "about_contributors": "Người đóng góp",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "Chưa có ai ước",
   "wishes_no_library": "Hiện không có thư viện nào nhận điều ước",
   "wish_report": "Báo cáo điều ước này",
+  "feedback": "Phản hồi",
+  "feedback_write": "Gửi phản hồi",
+  "feedback_app": "Ứng dụng liên quan",
+  "feedback_app_none": "Chưa chọn",
+  "feedback_app_clear": "Bỏ chọn ứng dụng",
+  "feedback_text": "Mô tả vấn đề",
+  "feedback_send": "Gửi",
+  "feedback_sent": "Đã gửi phản hồi",
+  "feedback_mine": "Phản hồi của tôi",
+  "feedback_received": "Phản hồi về thư viện của tôi",
+  "feedback_none": "Chưa có phản hồi",
+  "feedback_sign_in": "Đăng nhập để xem phản hồi của bạn",
+  "feedback_open": "Chờ xử lý",
+  "feedback_fixed": "Đã sửa",
+  "feedback_declined": "Không sửa",
+  "feedback_withdraw": "Rút lại phản hồi",
+  "feedback_withdrawn": "Đã rút lại phản hồi",
+  "feedback_mark_fixed": "Đánh dấu là đã sửa",
+  "feedback_mark_declined": "Đánh dấu là không sửa",
+  "feedback_reopen": "Đánh dấu là chờ xử lý",
+  "feedback_updated": "Đã cập nhật phản hồi",
+  "feedback_deleted": "Đã xóa phản hồi",
+  "feedback_take": "Nhận phản hồi",
+  "feedback_report": "Báo cáo phản hồi này",
+  "err_feedback_off": "Thư viện này không nhận phản hồi",
+  "err_too_much_feedback": "Bạn có quá nhiều phản hồi đang chờ cho thư viện này. Hãy chờ tác giả hoặc rút lại bớt.",
+  "srv_admin_feedback": "Phản hồi bị báo cáo",
   "err_wishes_off": "Thư viện này không nhận điều ước",
   "err_already_wished": "Bạn đã ước ứng dụng này rồi",
   "err_too_many_wishes": "Bạn có quá nhiều điều ước đang chờ ở thư viện này. Hãy chờ một số thành hiện thực hoặc rút lại một điều.",
@@ -1252,6 +1283,15 @@
   },
   "wishes_count": {
    "other": "%d điều ước"
+  },
+  "feedback_new": {
+   "other": "%d phản hồi mới"
+  },
+  "feedback_count": {
+   "other": "%d phản hồi chờ xử lý"
+  },
+  "feedback_were_fixed": {
+   "other": "%d vấn đề đã được sửa"
   },
   "wishes_new": {
    "other": "%d điều ước mới"

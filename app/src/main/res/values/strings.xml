@@ -410,6 +410,10 @@
     <string name="library_deleted">Deleted “%s”</string>
     <string name="source_code">Source code</string>
     <string name="about_translation">Report a translation problem</string>
+    <string name="own_icons">Restore the launcher’s own icons</string>
+    <string name="own_icons_summary">Use this before you turn off or uninstall HomeTint</string>
+    <string name="own_icons_working">Restoring…</string>
+    <string name="own_icons_done">Restored. You can now turn off or uninstall HomeTint.</string>
     <string name="about_support">Support development</string>
     <string name="about_avatar_credit">Profile picture: %1$s</string>
     <string name="about_contributors">Contributors</string>
@@ -918,6 +922,33 @@
     <string name="wishes_pool_none">No one has made a wish yet</string>
     <string name="wishes_no_library">No library is taking wishes right now</string>
     <string name="wish_report">Report this wish</string>
+    <string name="feedback">Feedback</string>
+    <string name="feedback_write">Send feedback</string>
+    <string name="feedback_app">Related app</string>
+    <string name="feedback_app_none">Not selected</string>
+    <string name="feedback_app_clear">Clear app</string>
+    <string name="feedback_text">Describe the problem</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_sent">Feedback sent</string>
+    <string name="feedback_mine">My feedback</string>
+    <string name="feedback_received">Feedback on my libraries</string>
+    <string name="feedback_none">No feedback yet</string>
+    <string name="feedback_sign_in">Sign in to see your feedback</string>
+    <string name="feedback_open">Open</string>
+    <string name="feedback_fixed">Fixed</string>
+    <string name="feedback_declined">Won’t fix</string>
+    <string name="feedback_withdraw">Withdraw feedback</string>
+    <string name="feedback_withdrawn">Feedback withdrawn</string>
+    <string name="feedback_mark_fixed">Mark as fixed</string>
+    <string name="feedback_mark_declined">Mark as won’t fix</string>
+    <string name="feedback_reopen">Mark as open</string>
+    <string name="feedback_updated">Feedback updated</string>
+    <string name="feedback_deleted">Feedback deleted</string>
+    <string name="feedback_take">Accept feedback</string>
+    <string name="feedback_report">Report this feedback</string>
+    <string name="err_feedback_off">This library isn’t taking feedback</string>
+    <string name="err_too_much_feedback">You have too much open feedback on this library. Withdraw some or wait for the author.</string>
+    <string name="srv_admin_feedback">Reported feedback</string>
     <string name="err_wishes_off">This library isn’t taking wishes</string>
     <string name="err_already_wished">You already wished for this app</string>
     <string name="err_too_many_wishes">You have too many open wishes for this library. Wait for some to come true, or withdraw one.</string>
@@ -1044,6 +1075,18 @@
     <plurals name="wishes_count">
         <item quantity="one">%d wish</item>
         <item quantity="other">%d wishes</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="one">%d fixed</item>
+        <item quantity="other">%d fixed</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d new</item>

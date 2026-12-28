@@ -41,6 +41,10 @@ On the Icon libraries page, tap + → Community libraries.
   for and by how many people, never by whom. When a new version brings a wished-for app, the author is asked whether
   the wish came true, and only their answer changes its status. Authors can also mark wishes as planned, came true or
   not planned, delete them, report one, or stop taking wishes for a library.
+- **Feedback**: once signed in, tell the author of someone else's library about a problem, from the library's page or its
+  menu: with its icon for an app you choose, or with the library as a whole. The author reads it but not who wrote it,
+  and marks it as fixed or won't fix, deletes or reports it, or stops taking feedback for a library. "Feedback" on the
+  You tab shows what became of yours.
 - **Search**: the search bar at the top searches names, descriptions (in every language), authors, uploaders and
   licences, with name matches first. The search runs on the device over the downloaded catalogue, and search terms are
   not sent to the server; they are compared as plain text only (not as regular expressions or query syntax), using at
@@ -181,6 +185,10 @@ On the Icon libraries page, tap + → Community libraries.
   the account is deleted; an answered one is removed a year after the answer. A withdrawn wish can be restored for 10
   minutes (kept in memory only); if it had been reported, the server keeps it until an administrator has looked at it,
   for at most 30 days.
+- Feedback stores the user number, the text (up to 1,000 characters), the name and package name of the app chosen, the
+  library's version at the time, the day and time, and the author's answer. The author isn't told who wrote it, and gets
+  whole days only. One person can have 10 open ones on a library and write 20 a day. Open feedback stays until it is
+  withdrawn or the library or the account is deleted; everything else is as for wishes.
 
 ## 4. Server API (v1)
 
@@ -233,6 +241,13 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `POST /api/v1/libraries/<id>/wishes/answer` | Yes | For the author: `{"changes": [{"app": "<row id>", "action": "grant\|plan\|decline\|reopen\|delete\|keep"}]}` (`keep`: not granted by this version, don't ask again for it), answered with `undo`; `{"undo": "…"}` takes that back |
 | `POST /api/v1/libraries/<id>/wishes/report` | Yes | For the author: reports a wish's text: `{"app": "<row id>", "reason": "spam\|inappropriate\|other", "note": "…"}` |
 | `GET /api/v1/me/pools`, `POST /api/v1/me/pools/seen` | Yes | Your libraries with the figures of their wishes / marks the wishes received as seen |
+| `GET /api/v1/me/feedback`, `POST /api/v1/me/feedback/seen` | Yes | Your own feedback, newest first (`id`, `library`, `libraryName`, `text`, `name`, `package`, `status`: `open`, `fixed`, `declined` or `removed`, `version` it was fixed in, dates), what was fixed since you last looked marked / marks it as seen |
+| `DELETE` / `PUT /api/v1/me/feedback/<id>` | Yes | Withdraws feedback / restores what was withdrawn in the last 10 minutes |
+| `POST /api/v1/libraries/<id>/feedback` | Yes | `{"text": "…", "package": "…", "name": "…"}`: sends feedback to the library's author (201). `package` and `name` say which app's icon it is about and are optional. Errors: 400 `too_long`, 403 `own_library`, 403 `feedback_off`, 409 `too_much_feedback`, 429 `rate_limited` |
+| `GET` / `PUT /api/v1/libraries/<id>/feedback` | Yes | For the library's author: the feedback received (`id`, `text`, `name`, `package`, `day`, `libraryVersion`, `status`, `version`, the library's `icons` for the app) and figures (`open`, `new`, `fixed`) / `{"on": false}` stops taking feedback |
+| `POST /api/v1/libraries/<id>/feedback/answer` | Yes | For the author: `{"id": "…", "action": "fix\|decline\|reopen\|delete\|undo"}` (`undo`: takes the last answer to it back) |
+| `POST /api/v1/libraries/<id>/feedback/report` | Yes | For the author: reports feedback: `{"id": "…", "reason": "spam\|inappropriate\|other", "note": "…"}` |
+| `GET /api/v1/me/inboxes`, `POST /api/v1/me/inboxes/seen` | Yes | Your libraries with the figures of their feedback / marks the feedback received as seen |
 | `GET /api/v1/me/stats` | Yes | Downloads, likes and new followers of your libraries for each of the last 30 days, with totals and ratings |
 | `POST /api/v1/decisions/<id>/appeal` | Yes | `{"text": "…"}` appeals a decision about you: once, within 30 days (up to 2000 characters) |
 | `POST /api/v1/me/admin` | Yes | `{"action": "accept\|decline\|resign"}`: answers the site owner's invitation to be an administrator, or steps down |
@@ -245,9 +260,10 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 | `GET /api/v1/admin/libraries/<id>` | Admin | Library record: `state` (`public\|hidden\|taken-down\|private\|owner-banned\|owner-leaving`), reports (without reporters), decisions, likes / bookmarks / downloads (total, last 7 days, last 30 days), linked GitHub repository, other libraries with the same content, the uploader's risk signals |
 | `GET /api/v1/admin/audit?limit=50&offset=0&action=…&target=…&admin=…` | Admin | Audit log, newest first; `action` filters by prefix (such as `user:ban`), `target` by substring; `next` is the `offset` of the next page |
 | `GET /api/v1/admin/kept`, `GET /api/v1/admin/kept/<sha256>.zip` | Admin | Copies of deleted library files, newest first (`sha256`, `library`, `name`, `ownerId`, `why`: `deleted`, `replaced`, `expired` or `account`, `at`, `until`, `size`, `url`); one copy's zip (not cached, recorded in the audit log as `kept:download`) |
-| `GET /api/v1/admin/queue` | Admin | Everything waiting for an administrator: reported libraries, appeals, accounts, names, profile pictures, reviews and wishes |
+| `GET /api/v1/admin/queue` | Admin | Everything waiting for an administrator: reported libraries, appeals, accounts, names, profile pictures, reviews, wishes and feedback |
 | `GET /api/v1/admin/reviews`, `POST /api/v1/admin/reviews/<id>` | Admin | Reviews reported or hidden / `{"action": "remove\|show\|remove-reply\|show-reply", "rule": "…", "note": "…"}` |
 | `POST /api/v1/admin/wishes/<id>` | Admin | `{"action": "done"}`: settles a reported wish; its author no longer sees it in the wishing well |
+| `POST /api/v1/admin/feedback/<id>` | Admin | `{"action": "done"}`: settles reported feedback; its author no longer sees it |
 | `POST /api/v1/admin/decisions/<id>` | Admin | `{"action": "uphold\|overturn", "answer": "…"}`: answers an appeal (`uphold` requires `answer`) or reverses a decision |
 | `GET` / `POST /api/v1/admin/admins` | Admin | The administrators / `{"login": "…", "action": "invite\|revoke"}`: the site owner invites someone or ends their appointment |
 
@@ -258,7 +274,7 @@ counted), `previewKinds` (one for each item of `previews`: `cover`, `color` or `
 a transparent background and should be tinted with the theme), `ownerName` (the display name the uploader set),
 `ownerAvatar` (address of the uploader's profile picture shown, `null` when none is shown), `github` (`false` means a
 local account added by the operator, with no corresponding GitHub user), `wishes` (whether the library takes wishes; a
-server without this field has no wishes).
+server without this field has no wishes), `feedback` (the same for feedback).
 
 ### 4.1 Web pages
 

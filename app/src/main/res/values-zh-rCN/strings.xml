@@ -406,6 +406,10 @@
     <string name="library_deleted">已删除“%s”</string>
     <string name="source_code">源代码</string>
     <string name="about_translation">报告翻译问题</string>
+    <string name="own_icons">恢复桌面自带图标</string>
+    <string name="own_icons_summary">请在停用或卸载 HomeTint 之前开启</string>
+    <string name="own_icons_working">正在恢复…</string>
+    <string name="own_icons_done">已恢复，现在可以停用或卸载 HomeTint</string>
     <string name="about_support">支持开发</string>
     <string name="about_avatar_credit">头像：%1$s</string>
     <string name="about_contributors">贡献者</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">还没有收到愿望</string>
     <string name="wishes_no_library">目前没有图标库接受许愿</string>
     <string name="wish_report">举报这个愿望</string>
+    <string name="feedback">问题反馈</string>
+    <string name="feedback_write">反馈问题</string>
+    <string name="feedback_app">相关应用</string>
+    <string name="feedback_app_none">未选择</string>
+    <string name="feedback_app_clear">取消选择应用</string>
+    <string name="feedback_text">问题描述</string>
+    <string name="feedback_send">发送</string>
+    <string name="feedback_sent">反馈已发送</string>
+    <string name="feedback_mine">我的反馈</string>
+    <string name="feedback_received">我的图标库收到的反馈</string>
+    <string name="feedback_none">还没有反馈</string>
+    <string name="feedback_sign_in">登录后查看反馈</string>
+    <string name="feedback_open">待处理</string>
+    <string name="feedback_fixed">已修复</string>
+    <string name="feedback_declined">不处理</string>
+    <string name="feedback_withdraw">撤回反馈</string>
+    <string name="feedback_withdrawn">反馈已撤回</string>
+    <string name="feedback_mark_fixed">标记为已修复</string>
+    <string name="feedback_mark_declined">标记为不处理</string>
+    <string name="feedback_reopen">标记为待处理</string>
+    <string name="feedback_updated">反馈已更新</string>
+    <string name="feedback_deleted">反馈已删除</string>
+    <string name="feedback_take">接受反馈</string>
+    <string name="feedback_report">举报这条反馈</string>
+    <string name="err_feedback_off">这个图标库不接受反馈</string>
+    <string name="err_too_much_feedback">你对这个图标库的待处理反馈太多了。请等作者处理，或撤回一些。</string>
+    <string name="srv_admin_feedback">被举报的反馈</string>
     <string name="err_wishes_off">这个图标库暂不接受许愿</string>
     <string name="err_already_wished">这个应用已在你的愿望中</string>
     <string name="err_too_many_wishes">你在这个图标库中未实现的愿望已达上限。请等待愿望实现，或撤回部分愿望。</string>
@@ -1009,6 +1040,15 @@
     </plurals>
     <plurals name="wishes_count">
         <item quantity="other">%d 人许愿</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="other">%d 条新反馈</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="other">%d 条待处理</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="other">%d 条反馈已修复</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">%d 个新愿望</item>

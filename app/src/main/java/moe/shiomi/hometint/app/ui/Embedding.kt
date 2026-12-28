@@ -111,7 +111,7 @@ internal object Embedding {
                 CommunityActivity::class.java, CommunityLibraryActivity::class.java, CommunityProfileActivity::class.java,
                 CommunitySupportActivity::class.java, CreatorStatsActivity::class.java, CommunityAdminsActivity::class.java,
                 ReviewListActivity::class.java, UploadActivity::class.java, WishesActivity::class.java, WishActivity::class.java,
-                WishPoolActivity::class.java)
+                WishPoolActivity::class.java, FeedbackActivity::class.java, FeedbackWriteActivity::class.java, FeedbackInboxActivity::class.java)
             RuleController.getInstance(app).setRules(
                 pages.map { pair(starts, it, "$TAG_START:${it.simpleName}") }.toSet() +
                     pair(listOf(c(AppsActivity::class.java)), AppDetailActivity::class.java, TAG_APPS) + home,

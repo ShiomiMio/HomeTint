@@ -406,6 +406,10 @@
     <string name="library_deleted">‘%s’ 라이브러리를 삭제했습니다</string>
     <string name="source_code">소스 코드</string>
     <string name="about_translation">번역 문제 신고</string>
+    <string name="own_icons">런처 기본 아이콘 복원</string>
+    <string name="own_icons_summary">HomeTint를 끄거나 제거하기 전에 켜세요</string>
+    <string name="own_icons_working">복원 중…</string>
+    <string name="own_icons_done">복원했습니다. 이제 HomeTint를 끄거나 제거할 수 있습니다.</string>
     <string name="about_support">개발 후원</string>
     <string name="about_avatar_credit">프로필 사진: %1$s</string>
     <string name="about_contributors">기여자</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">아직 소원을 빈 사람이 없습니다</string>
     <string name="wishes_no_library">지금 소원을 받는 라이브러리가 없습니다</string>
     <string name="wish_report">이 소원 신고</string>
+    <string name="feedback">피드백</string>
+    <string name="feedback_write">피드백 보내기</string>
+    <string name="feedback_app">관련 앱</string>
+    <string name="feedback_app_none">선택 안 함</string>
+    <string name="feedback_app_clear">앱 선택 해제</string>
+    <string name="feedback_text">문제 설명</string>
+    <string name="feedback_send">보내기</string>
+    <string name="feedback_sent">피드백을 보냈습니다</string>
+    <string name="feedback_mine">내 피드백</string>
+    <string name="feedback_received">내 라이브러리에 온 피드백</string>
+    <string name="feedback_none">아직 피드백이 없습니다</string>
+    <string name="feedback_sign_in">로그인하여 피드백 보기</string>
+    <string name="feedback_open">대기 중</string>
+    <string name="feedback_fixed">수정됨</string>
+    <string name="feedback_declined">수정 안 함</string>
+    <string name="feedback_withdraw">피드백 취소</string>
+    <string name="feedback_withdrawn">피드백을 취소했습니다</string>
+    <string name="feedback_mark_fixed">수정됨으로 표시</string>
+    <string name="feedback_mark_declined">수정 안 함으로 표시</string>
+    <string name="feedback_reopen">대기 중으로 표시</string>
+    <string name="feedback_updated">피드백을 업데이트했습니다</string>
+    <string name="feedback_deleted">피드백을 삭제했습니다</string>
+    <string name="feedback_take">피드백 받기</string>
+    <string name="feedback_report">이 피드백 신고</string>
+    <string name="err_feedback_off">이 라이브러리는 피드백을 받지 않습니다</string>
+    <string name="err_too_much_feedback">이 라이브러리에 대기 중인 피드백이 너무 많습니다. 처리되기를 기다리거나 일부를 취소하세요</string>
+    <string name="srv_admin_feedback">신고된 피드백</string>
     <string name="err_wishes_off">이 라이브러리는 소원을 받지 않습니다</string>
     <string name="err_already_wished">이 앱은 이미 소원을 빌었습니다</string>
     <string name="err_too_many_wishes">이 라이브러리에 대기 중인 소원이 너무 많습니다. 이루어지기를 기다리거나 하나를 취소하세요</string>
@@ -1009,6 +1040,15 @@
     </plurals>
     <plurals name="wishes_count">
         <item quantity="other">소원 %d개</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="other">새 피드백 %d개</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="other">대기 중 %d개</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="other">%d개 수정됨</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="other">새 소원 %d개</item>

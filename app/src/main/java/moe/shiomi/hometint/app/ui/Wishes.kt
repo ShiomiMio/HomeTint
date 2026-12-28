@@ -189,7 +189,7 @@ internal fun WishGranted(news: Wishes.News, onClick: () -> Unit) {
 
 /** The apps here, read once (off the main thread). */
 @Composable
-private fun rememberApps(): List<AppEntry> {
+internal fun rememberApps(): List<AppEntry> {
     val ctx = LocalContext.current
     val apps by produceState(Apps.cached().orEmpty()) { value = withContext(Dispatchers.IO) { runCatching { Apps.load(ctx) }.getOrDefault(emptyList()) } }
     return apps
@@ -197,7 +197,7 @@ private fun rememberApps(): List<AppEntry> {
 
 /** A wished-for app's picture: the library's [icon] for it, else its own icon when it is installed, else its initial. */
 @Composable
-private fun WishIcon(name: String, app: AppEntry?, source: String, icon: Wishes.Icon? = null) {
+internal fun WishIcon(name: String, app: AppEntry?, source: String, icon: Wishes.Icon? = null) {
     val ctx = LocalContext.current
     val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
     when {
@@ -208,7 +208,7 @@ private fun WishIcon(name: String, app: AppEntry?, source: String, icon: Wishes.
 }
 
 @Composable
-private fun PageState(failed: Throwable?, retry: () -> Unit) {
+internal fun PageState(failed: Throwable?, retry: () -> Unit) {
     if (failed != null) EmptyState(communityError(LocalResources.current, failed), R.drawable.ic_error, error = true) {
         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = retry) { Text(stringResource(R.string.retry)) }
     } else {
@@ -219,7 +219,7 @@ private fun PageState(failed: Throwable?, retry: () -> Unit) {
     }
 }
 
-private fun signedOut(e: Throwable?) = e is Community.ApiException && e.code == "signed_out"
+internal fun signedOut(e: Throwable?) = e is Community.ApiException && e.code == "signed_out"
 
 // ---- the wishing well ------------------------------------------------------------------------------------------------
 

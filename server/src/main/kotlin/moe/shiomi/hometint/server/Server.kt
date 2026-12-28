@@ -314,6 +314,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         store.pruneOverruled(now - REPORT_MS)
         store.pruneDeletedReviews(now - Store.DELETED_KEEP_MS)
         store.pruneWishes(now - WISH_KEEP_MS, now - Store.DELETED_KEEP_MS)
+        store.pruneFeedback(now - WISH_KEEP_MS, now - Store.DELETED_KEEP_MS)
         store.pruneSessions(now)
         // (Counts older than their window count for nothing: the maps keep only the recent.)
         limiter.prune(now)
@@ -403,6 +404,20 @@ class Server(private val config: ServerConfig, private val store: Store) {
             m == "POST" && p.startsWith("/api/v1/libraries/") && p.endsWith("/wishes") -> wish(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/wishes"))
             m == "GET" && p.startsWith("/api/v1/libraries/") && p.endsWith("/wishes") -> pool(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/wishes"))
             m == "PUT" && p.startsWith("/api/v1/libraries/") && p.endsWith("/wishes") -> takeWishes(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/wishes"))
+            m == "GET" && p == "/api/v1/me/feedback" -> myFeedback(c)
+            m == "POST" && p == "/api/v1/me/feedback/seen" -> feedbackSeen(c, received = false)
+            m == "DELETE" && p.startsWith("/api/v1/me/feedback/") -> withdrawFeedback(c, p.removePrefix("/api/v1/me/feedback/"))
+            m == "PUT" && p.startsWith("/api/v1/me/feedback/") -> restoreFeedback(c, p.removePrefix("/api/v1/me/feedback/"))
+            m == "GET" && p == "/api/v1/me/inboxes" -> myInboxes(c)
+            m == "POST" && p == "/api/v1/me/inboxes/seen" -> feedbackSeen(c, received = true)
+            m == "POST" && p.startsWith("/api/v1/libraries/") && p.endsWith("/feedback/answer") ->
+                answerFeedback(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/feedback/answer"))
+            m == "POST" && p.startsWith("/api/v1/libraries/") && p.endsWith("/feedback/report") ->
+                reportFeedback(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/feedback/report"))
+            m == "POST" && p.startsWith("/api/v1/libraries/") && p.endsWith("/feedback") -> writeFeedback(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/feedback"))
+            m == "GET" && p.startsWith("/api/v1/libraries/") && p.endsWith("/feedback") -> inbox(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/feedback"))
+            m == "PUT" && p.startsWith("/api/v1/libraries/") && p.endsWith("/feedback") -> takeFeedback(c, p.removePrefix("/api/v1/libraries/").removeSuffix("/feedback"))
+            m == "POST" && p.startsWith("/api/v1/admin/feedback/") -> adminFeedback(c, p.removePrefix("/api/v1/admin/feedback/"))
             m == "POST" && p.startsWith("/api/v1/admin/wishes/") -> adminWish(c, p.removePrefix("/api/v1/admin/wishes/"))
             m == "POST" && p == "/api/v1/me/admin" -> answerAppointment(c)
             m == "GET" && p == "/api/v1/admin/reviews" -> adminReviews(c)
@@ -899,6 +914,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
                     if (!isAdmin(s)) throw Rejected(if (adminAccount(s)) "admin_reauth" else "not_admin", 403)
                     wishLookedAt(s, id)
                 }
+                "admin-feedback-done" -> {
+                    if (!isAdmin(s)) throw Rejected(if (adminAccount(s)) "admin_reauth" else "not_admin", 403)
+                    feedbackLookedAt(s, id)
+                }
                 "admin-appoint" -> {
                     if (!isAdmin(s)) throw Rejected(if (adminAccount(s)) "admin_reauth" else "not_admin", 403)
                     appointAdmin(s, f["login"].orEmpty(), f["action"].orEmpty())
@@ -1078,6 +1097,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         "ratings" to store.ratings(l.id).let { (up, down) -> mapOf("up" to up, "down" to down) },
         // (Whether it takes wishes; a server from before them says nothing, and the app then shows none.)
         "wishes" to !l.wishesOff,
+        "feedback" to !l.feedbackOff,
     ).apply {
         role(l.ownerId, l.owner)?.let { put("ownerRole", it) }
         putSupport(this, store.supportFor(l))
@@ -1806,6 +1826,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
             // (Answers from library authors to their reviews since they last looked.)
             "newReplies" to newReplies(s),
             "wishes" to wishNews(s, mine),
+            "feedback" to feedbackNews(s, mine),
         ).apply {
             // (Always there, an empty list too: the app can tell "none" from a server without support entries.)
             put("support", emptyList<Any>())
@@ -1930,7 +1951,12 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val reviews: List<Review> = emptyList(),
         /** Wishes a library's author reported, with their reports. */
         val wishes: List<WishCase> = emptyList(),
+        /** Feedback a library's author reported, with the reports. */
+        val feedback: List<FeedbackCase> = emptyList(),
     )
+
+    /** Feedback [feedback] reported: who wrote it ([login]), on which library ([libraryName]). */
+    internal class FeedbackCase(val feedback: Feedback, val login: String, val libraryName: String, val reports: List<Report>)
 
     /** Wish [wish] reported: who wished it ([login]), for which library ([libraryName]). */
     internal class WishCase(val wish: Wish, val login: String, val libraryName: String, val reports: List<Report>)
@@ -1979,12 +2005,16 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val reviewed = reports.keys.mapNotNull { Store.reviewOf(it) }.toSet()
         val reviews = (store.reviews().filter { (it.hidden && it.removedBy.isEmpty()) || (it.reply.isNotEmpty() && it.replyHidden && it.replyRemovedBy.isEmpty()) || it.id in reviewed } +
             store.deletedReviews().map { it.review }.filter { it.id in reviewed && it.removedBy.isEmpty() }).sortedByDescending { it.at }
-        val people = if (reports.keys.any { it.startsWith("wish:") }) store.people() else emptyMap()
+        val people = if (reports.keys.any { it.startsWith("wish:") || it.startsWith("feedback:") }) store.people() else emptyMap()
         val wishes = reports.filterKeys { it.startsWith("wish:") }.mapNotNull { (key, rs) ->
             val w = store.wish(key.removePrefix("wish:")) ?: return@mapNotNull null
             WishCase(w, people[w.userId].orEmpty(), store.get(w.library)?.name.orEmpty(), rs)
         }
-        return Queue(review, appeals, reported, done, accounts, names, avatars, reviews, wishes)
+        val feedback = reports.filterKeys { it.startsWith("feedback:") }.mapNotNull { (key, rs) ->
+            val f = store.feedback(key.removePrefix("feedback:")) ?: return@mapNotNull null
+            FeedbackCase(f, people[f.userId].orEmpty(), store.get(f.library)?.name.orEmpty(), rs)
+        }
+        return Queue(review, appeals, reported, done, accounts, names, avatars, reviews, wishes, feedback)
     }
 
     private fun adminQueue(c: Call) {
@@ -2005,6 +2035,11 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "wishes" to q.wishes.map { w ->
                 mapOf("id" to w.wish.id, "name" to w.wish.name, "package" to w.wish.app, "at" to w.wish.at, "library" to w.wish.library, "libraryName" to w.libraryName,
                     "user" to w.wish.userId, "login" to w.login, "reports" to w.reports.map { mapOf("reason" to it.reason, "note" to it.note, "at" to it.at) })
+            },
+            "feedback" to q.feedback.map { f ->
+                mapOf("id" to f.feedback.id, "text" to f.feedback.text, "name" to f.feedback.name, "package" to f.feedback.app, "at" to f.feedback.at,
+                    "library" to f.feedback.library, "libraryName" to f.libraryName, "user" to f.feedback.userId, "login" to f.login,
+                    "reports" to f.reports.map { mapOf("reason" to it.reason, "note" to it.note, "at" to it.at) })
             },
         ))
     }
@@ -2148,7 +2183,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         )
         val q = queue()
         val waiting = linkedMapOf("review" to q.review.size, "reported" to q.reported.size, "appeals" to q.appeals.size,
-            "accounts" to q.accounts.size, "names" to q.names.size, "avatars" to q.avatars.size, "reviews" to q.reviews.size, "wishes" to q.wishes.size, "decided" to q.done.size)
+            "accounts" to q.accounts.size, "names" to q.names.size, "avatars" to q.avatars.size, "reviews" to q.reviews.size, "wishes" to q.wishes.size, "feedback" to q.feedback.size, "decided" to q.done.size)
         val rt = Runtime.getRuntime()
         val files = store.files.listFiles().orEmpty()
         val server = linkedMapOf<String, Any?>(
@@ -3072,8 +3107,8 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "libraries" to store.byOwnerId(s.userId, s.login).map { l -> entry(l, withState = true) + mapOf("created" to l.created) },
             "liked" to store.likedBy(s.userId),
             "favorites" to store.favoritesOf(s.userId),
-            // (A wish they reported as an author: not which, so that nothing here can be matched with anyone's own export.)
-            "reports" to store.reportsBy(s.userId, s.login).map { mapOf("library" to (if (it.library.startsWith("wish:")) "wish" else it.library), "reason" to it.reason, "note" to it.note, "at" to it.at) },
+            // (A wish or feedback they reported as an author: not which, so that nothing here can be matched with anyone's own export.)
+            "reports" to store.reportsBy(s.userId, s.login).map { mapOf("library" to (if (it.library.startsWith("wish:") || it.library.startsWith("feedback:")) it.library.substringBefore(':') else it.library), "reason" to it.reason, "note" to it.note, "at" to it.at) },
             "sessions" to store.sessionsOf(s.userId).map { mapOf("expires" to it.expires, "current" to (it.hash == s.hash)) },
             "decisions" to store.decisionsOf(s.userId).map { decisionJson(it, full = true) },
             "reviews" to store.reviewsBy(s.userId).map {
@@ -3093,6 +3128,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "wishes" to store.wishesBy(s.userId).map {
                 linkedMapOf("library" to it.library, "name" to it.name, "package" to it.app, "at" to it.at, "status" to it.state.status.ifEmpty { "waiting" },
                     "version" to it.state.version, "changed" to it.state.changed)
+            },
+            "feedback" to store.feedbackBy(s.userId).map {
+                linkedMapOf("library" to it.library, "text" to it.text, "name" to it.name, "package" to it.app, "libraryVersion" to it.version, "at" to it.at,
+                    "status" to it.state.status.ifEmpty { "open" }, "version" to it.state.version, "changed" to it.state.changed)
             },
             "adminAppointment" to store.appointment(s.userId)?.let { mapOf("invited" to it.invited, "accepted" to it.accepted) },
         )
@@ -3428,7 +3467,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
         val mine = libs + "user:$userId" + store.reviewsBy(userId).map { "review:${it.id}" } +
             store.deletedReviews().map { it.review }.filter { it.userId == userId }.map { "review:${it.id}" } +
             store.reviewsOf(libs).filter { it.reply.isNotEmpty() }.map { "reply:${it.id}" } +
-            store.wishesBy(userId).map { Store.wishKey(it.id) }
+            store.wishesBy(userId).map { Store.wishKey(it.id) } + store.feedbackBy(userId).map { Store.feedbackKey(it.id) }
         val reporters = store.reports().filter { (it.library in mine || it.library.startsWith(Store.avatarKey(userId, ""))) && it.counts }
             .map { if (it.byId > 0) "#${it.byId}" else it.by.lowercase() }.distinct().size
         val incidents = store.incidentsOf(userId, since).groupingBy { it.kind }.eachCount()
@@ -4160,6 +4199,174 @@ class Server(private val config: ServerConfig, private val store: Store) {
         audited(s, "wish:done", id)
     }
 
+    // ---- feedback on a library ---------------------------------------------------------------------------------------
+
+    /** What [s] has to hear of feedback: theirs fixed since they last looked; as an author, open feedback written since they last looked. */
+    private fun feedbackNews(s: Session, mine: List<Library>): Map<String, Any?> {
+        val seen = store.feedbackSeen(s.userId)
+        val looked = store.inboxSeen(s.userId)
+        return mapOf("fixed" to store.feedbackBy(s.userId).count { it.state.status == "fixed" && it.state.changed > seen },
+            "new" to mine.sumOf { l -> store.feedbackFor(l.id).count { it.state.open && it.at > looked } })
+    }
+
+    /** [f] as its writer sees it. */
+    private fun feedbackJson(f: Feedback, seen: Long): Map<String, Any?> {
+        val l = store.get(f.library)
+        return linkedMapOf("id" to f.id, "library" to f.library, "libraryName" to l?.name, "translations" to l?.translations.orEmpty().mapValues { (_, t) -> mapOf("name" to t.name) }.filterValues { it["name"] != null },
+            "listed" to (l != null && listed(l)), "text" to f.text, "name" to f.name, "package" to f.app, "at" to f.at, "status" to f.state.status.ifEmpty { "open" },
+            "version" to f.state.version, "changed" to f.state.changed, "new" to (f.state.status == "fixed" && f.state.changed > seen))
+    }
+
+    /** [s]'s feedback, newest first. */
+    private fun myFeedback(c: Call) {
+        val s = user(c)
+        limiter.check("me:" + s.userId, 300, 60_000)
+        val seen = store.feedbackSeen(s.userId)
+        c.json(200, mapOf("feedback" to store.feedbackBy(s.userId).map { feedbackJson(it, seen) }))
+    }
+
+    /** [s] has seen which of their feedback was fixed, or ([received]) the feedback on their libraries. */
+    private fun feedbackSeen(c: Call, received: Boolean) {
+        val s = user(c)
+        if (received) store.setInboxSeen(s.userId, store.stamp()) else store.setFeedbackSeen(s.userId, store.stamp())
+        c.send(204, null, ByteArray(0))
+    }
+
+    /** Feedback just taken back, for [WISH_UNDO_MS] to undo it (in memory only: a restart forgets it). */
+    private val feedbackTaken = ConcurrentHashMap<String, Pair<Feedback, Long>>()
+
+    /** [s] takes back feedback of theirs, whatever became of it (banned too). */
+    private fun withdrawFeedback(c: Call, id: String) {
+        val s = user(c)
+        val f = store.withdrawFeedback(id, s.userId) ?: throw Rejected("not_found", 404)
+        val now = System.currentTimeMillis()
+        feedbackTaken.values.removeIf { now - it.second > WISH_UNDO_MS }
+        if (feedbackTaken.size < WISH_UNDO_MAX) feedbackTaken[id] = f to now
+        c.send(204, null, ByteArray(0))
+    }
+
+    /** `PUT`: the feedback [s] has just taken back is there again as it was. */
+    private fun restoreFeedback(c: Call, id: String) {
+        val s = active(user(c))
+        limiter.check("me:" + s.userId, 300, 60_000)
+        val f = feedbackTaken[id]?.takeIf { it.first.userId == s.userId && System.currentTimeMillis() - it.second <= WISH_UNDO_MS }?.first ?: throw Rejected("not_found", 404)
+        store.restoreFeedback(f)
+        feedbackTaken.remove(id)
+        c.json(200, mapOf("feedback" to feedbackJson(f, 0)))
+    }
+
+    /**
+     * `{"text", "package"?, "name"?}`: [s] tells the author of library [id] of a problem, with its icon for an app or with
+     * the library. [FEEDBACK_OPEN] open ones a library, [FEEDBACK_PER_DAY] a day; the same text again is the one there is.
+     */
+    private fun writeFeedback(c: Call, id: String) {
+        val s = active(user(c))
+        val l = visible(id)
+        if (owns(s, l)) throw Rejected("own_library", 403)
+        if (l.feedbackOff) throw Rejected("feedback_off", 403)
+        val o = Json.obj(c.body(16 shl 10)) ?: throw Rejected("bad_request")
+        val text = Safe.text(o.str("text"), Feedback.TEXT_MAX + 1, multiline = true).trim()
+        if (text.none { it.isLetterOrDigit() || Character.isSurrogate(it) }) throw Rejected("bad_request")
+        if (text.length > Feedback.TEXT_MAX) throw Rejected("too_long")
+        val app = o.str("package")
+        if (app.isNotEmpty() && !Safe.isPackage(app)) throw Rejected("bad_request")
+        val name = if (app.isEmpty()) "" else Safe.text(o.str("name"), Feedback.NAME_MAX).trim().ifEmpty { app }
+        if ((store.profile(s.userId)?.deleteAt ?: 0L) > 0) throw Rejected("account_deleting", 409)
+        val f = store.addFeedback(l.id, s.userId) { mine ->
+            val open = mine.filter { it.library == l.id && it.state.open }
+            open.firstOrNull { it.text == text && it.app == app }?.let { return@addFeedback it }
+            if (open.size >= FEEDBACK_OPEN) throw Rejected("too_much_feedback", 409)
+            limiter.check("feedback:" + s.userId, FEEDBACK_PER_DAY, 86_400_000)
+            Feedback(store.newId(), l.id, s.userId, text, app, name, l.version, store.stamp())
+        }
+        c.json(201, mapOf("feedback" to feedbackJson(f, 0)))
+    }
+
+    /** The feedback on library [l], for its author: figures and, with [rows], what was written, never by whom and only on which day. */
+    private fun inboxJson(l: Library, looked: Long, rows: Boolean = true): Map<String, Any?> {
+        val all = store.feedbackFor(l.id)
+        val open = all.filter { it.state.open }
+        return linkedMapOf<String, Any?>("library" to l.id, "libraryName" to l.name, "on" to !l.feedbackOff, "open" to open.size, "new" to open.count { it.at > looked },
+            "fixed" to all.count { it.state.status == "fixed" }).apply {
+            if (rows) put("feedback", all.take(POOL_MAX).map { f ->
+                linkedMapOf("id" to f.id, "text" to f.text, "name" to f.name, "package" to f.app, "day" to f.at / 86_400_000, "libraryVersion" to f.version,
+                    "status" to f.state.status.ifEmpty { "open" }, "version" to f.state.version, "icons" to if (f.app.isEmpty()) emptyList() else iconsOf(l, f.app))
+            })
+        }
+    }
+
+    /** `GET`: the feedback on [s]'s library [id]. */
+    private fun inbox(c: Call, id: String) {
+        val s = user(c)
+        limiter.check("me:" + s.userId, 300, 60_000)
+        c.json(200, inboxJson(ownPool(s, id), store.inboxSeen(s.userId)))
+    }
+
+    /** [s]'s libraries with the figures of their feedback: those others see, and any with feedback. */
+    private fun myInboxes(c: Call) {
+        val s = user(c)
+        limiter.check("me:" + s.userId, 300, 60_000)
+        val looked = store.inboxSeen(s.userId)
+        c.json(200, mapOf("inboxes" to store.byOwnerId(s.userId, s.login).sortedByDescending { it.updated }
+            .filter { listed(it) || store.feedbackFor(it.id).isNotEmpty() }.map { inboxJson(it, looked, rows = false) }))
+    }
+
+    /** `PUT {"on"}`: whether [s]'s library [id] takes feedback (what was written stays). */
+    private fun takeFeedback(c: Call, id: String) {
+        val s = active(user(c))
+        limiter.check("visibility:" + s.userId, 100, 86_400_000)
+        val on = Json.obj(c.body(256))?.get("on") as? Boolean ?: throw Rejected("bad_request")
+        ownPool(s, id)
+        val l = store.update(id) { it.copy(feedbackOff = !on) } ?: throw Rejected("not_found", 404)
+        c.json(200, inboxJson(l, store.inboxSeen(s.userId)))
+    }
+
+    /** `{"id", "action"}`: [s] answers feedback on their library [id]: "fix", "decline", "reopen", "delete", or "undo" for the answer before. */
+    private fun answerFeedback(c: Call, id: String) {
+        val s = active(user(c))
+        limiter.check("feedback-answer:" + s.userId, 300, 3_600_000)
+        val o = Json.obj(c.body(4096)) ?: throw Rejected("bad_request")
+        val l = ownPool(s, id)
+        val action = o.str("action")
+        val now = store.stamp()
+        if (action != "undo" && FeedbackState().answered(action, l.version, now) == null) throw Rejected("bad_request")
+        val done = if (action == "undo") store.undoFeedback(id, o.str("id")) else store.answerFeedback(id, o.str("id")) { it.state.answered(action, l.version, now) }
+        if (!done) throw Rejected("not_found", 404)
+        c.json(200, inboxJson(l, store.inboxSeen(s.userId)))
+    }
+
+    /** `{"id", "reason", "note"}`: [s] reports feedback on their library [id] to the admins, who alone see whose it is; it leaves the author's list. */
+    private fun reportFeedback(c: Call, id: String) {
+        val s = active(user(c))
+        limiter.check("report:" + s.userId, 30, 86_400_000)
+        val o = Json.obj(c.body(4096)) ?: throw Rejected("bad_request")
+        val l = ownPool(s, id)
+        val reason = o.str("reason").takeIf { it in REVIEW_REASONS } ?: throw Rejected("bad_request")
+        val note = Safe.text(o.str("note"), Limits.DESCRIPTION_MAX, multiline = true)
+        if (reason == "other" && note.isBlank()) throw Rejected("note_required", 400)
+        val f = store.feedbackFor(id).firstOrNull { it.id == o.str("id") } ?: throw Rejected("not_found", 404)
+        stats.add("report")
+        store.report(Report(Store.feedbackKey(f.id), s.login, reason, note, System.currentTimeMillis(), s.userId, counts(s), Store.subject(f.text)), f.text)
+        store.answerFeedback(id, f.id, final = true) { it.state.answered("delete", l.version, store.stamp()) }
+        c.json(200, inboxJson(l, store.inboxSeen(s.userId)))
+    }
+
+    /** `{"action": "done"}`: an admin has looked at what was reported of feedback [id]. */
+    private fun adminFeedback(c: Call, id: String) {
+        val s = admin(user(c))
+        if (Json.obj(c.body(4096))?.str("action") != "done") throw Rejected("bad_request")
+        feedbackLookedAt(s, id)
+        c.send(204, null, ByteArray(0))
+    }
+
+    private fun feedbackLookedAt(s: Session, id: String) {
+        val f = store.feedback(id) ?: throw Rejected("not_found", 404)
+        mayModerate(s, f.userId)
+        store.get(f.library)?.let { if (owns(s, it)) throw Rejected("own_library", 403) }
+        if (!store.feedbackReviewed(id)) throw Rejected("not_found", 404)
+        audited(s, "feedback:done", id)
+    }
+
     // ---- the site owner and the admins they appoint ------------------------------------------------------------------
 
     /**
@@ -4596,7 +4803,10 @@ class Server(private val config: ServerConfig, private val store: Store) {
         /** Open wishes a person may have in one library, and wishes they may make a day. */
         internal const val WISHES_OPEN = 20
         internal const val WISHES_PER_DAY = 20
-        /** How long a wish taken back can come back, and how many are held for it; how long one stays after it was answered. */
+        /** Open feedback a person may have on one library, and feedback they may write a day. */
+        internal const val FEEDBACK_OPEN = 10
+        internal const val FEEDBACK_PER_DAY = 20
+        /** How long a wish or feedback taken back can come back, and how many are held for it; how long one stays after it was answered. */
         private const val WISH_UNDO_MS = 10L * 60_000
         private const val WISH_UNDO_MAX = 5000
         private const val WISH_KEEP_MS = 365L * 86_400_000
@@ -4686,7 +4896,7 @@ class Server(private val config: ServerConfig, private val store: Store) {
             "/web/avatar-delete", "/me/written", "/regions")
 
         private fun regionFree(m: String, p: String): Boolean = p in REGION_FREE ||
-            (m == "GET" && p in setOf("/api/v1/me", "/api/v1/me/export", "/api/v1/me/written", "/api/v1/me/wishes")) ||
+            (m == "GET" && p in setOf("/api/v1/me", "/api/v1/me/export", "/api/v1/me/written", "/api/v1/me/wishes", "/api/v1/me/feedback")) ||
             // (Every DELETE takes back something of the user's own.)
             m == "DELETE" ||
             (m == "POST" && (p == "/api/v1/me/restore" || p == "/api/v1/logout" || p == "/api/v1/login" || p.startsWith("/api/v1/login/") ||

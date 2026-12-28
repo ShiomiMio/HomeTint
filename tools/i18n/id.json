@@ -425,6 +425,10 @@
   "library_deleted": "“%s” dihapus",
   "source_code": "Kode sumber",
   "about_translation": "Laporkan masalah terjemahan",
+  "own_icons": "Pulihkan ikon bawaan peluncur",
+  "own_icons_summary": "Aktifkan sebelum menonaktifkan atau mencopot HomeTint",
+  "own_icons_working": "Memulihkan…",
+  "own_icons_done": "Dipulihkan. Kini Anda dapat menonaktifkan atau mencopot HomeTint.",
   "about_support": "Dukung pengembangan",
   "about_avatar_credit": "Foto profil: %1$s",
   "about_contributors": "Kontributor",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "Belum ada yang membuat harapan",
   "wishes_no_library": "Saat ini tidak ada pustaka yang menerima harapan",
   "wish_report": "Laporkan harapan ini",
+  "feedback": "Masukan",
+  "feedback_write": "Kirim masukan",
+  "feedback_app": "Aplikasi terkait",
+  "feedback_app_none": "Tidak dipilih",
+  "feedback_app_clear": "Hapus pilihan aplikasi",
+  "feedback_text": "Jelaskan masalahnya",
+  "feedback_send": "Kirim",
+  "feedback_sent": "Masukan terkirim",
+  "feedback_mine": "Masukan saya",
+  "feedback_received": "Masukan untuk pustaka saya",
+  "feedback_none": "Belum ada masukan",
+  "feedback_sign_in": "Login untuk melihat masukan Anda",
+  "feedback_open": "Terbuka",
+  "feedback_fixed": "Diperbaiki",
+  "feedback_declined": "Tidak akan diperbaiki",
+  "feedback_withdraw": "Tarik masukan",
+  "feedback_withdrawn": "Masukan ditarik",
+  "feedback_mark_fixed": "Tandai sudah diperbaiki",
+  "feedback_mark_declined": "Tandai tidak akan diperbaiki",
+  "feedback_reopen": "Tandai terbuka",
+  "feedback_updated": "Masukan diperbarui",
+  "feedback_deleted": "Masukan dihapus",
+  "feedback_take": "Terima masukan",
+  "feedback_report": "Laporkan masukan ini",
+  "err_feedback_off": "Pustaka ini tidak menerima masukan",
+  "err_too_much_feedback": "Terlalu banyak masukan terbuka untuk pustaka ini. Tunggu pembuatnya atau tarik sebagian.",
+  "srv_admin_feedback": "Masukan yang dilaporkan",
   "err_wishes_off": "Pustaka ini tidak menerima harapan",
   "err_already_wished": "Anda sudah mengharapkan aplikasi ini",
   "err_too_many_wishes": "Harapan Anda yang menunggu di pustaka ini terlalu banyak. Tunggu beberapa terkabul, atau tarik salah satu.",
@@ -1252,6 +1283,15 @@
   },
   "wishes_count": {
    "other": "%d harapan"
+  },
+  "feedback_new": {
+   "other": "%d baru"
+  },
+  "feedback_count": {
+   "other": "%d terbuka"
+  },
+  "feedback_were_fixed": {
+   "other": "%d diperbaiki"
   },
   "wishes_new": {
    "other": "%d baru"

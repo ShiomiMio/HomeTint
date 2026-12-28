@@ -406,6 +406,10 @@
     <string name="library_deleted">Библиотека «%s» удалена</string>
     <string name="source_code">Исходный код</string>
     <string name="about_translation">Сообщить об ошибке перевода</string>
+    <string name="own_icons">Вернуть значки лаунчера</string>
+    <string name="own_icons_summary">Включите перед отключением или удалением HomeTint</string>
+    <string name="own_icons_working">Восстановление…</string>
+    <string name="own_icons_done">Значки восстановлены. Теперь HomeTint можно отключить или удалить.</string>
     <string name="about_support">Поддержать разработку</string>
     <string name="about_avatar_credit">Фото профиля: %1$s</string>
     <string name="about_contributors">Участники</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Пока никто ничего не загадал</string>
     <string name="wishes_no_library">Сейчас ни одна библиотека не принимает желания</string>
     <string name="wish_report">Жалоба на желание</string>
+    <string name="feedback">Отзывы о проблемах</string>
+    <string name="feedback_write">Сообщить о проблеме</string>
+    <string name="feedback_app">Приложение</string>
+    <string name="feedback_app_none">Не выбрано</string>
+    <string name="feedback_app_clear">Убрать приложение</string>
+    <string name="feedback_text">Описание проблемы</string>
+    <string name="feedback_send">Отправить</string>
+    <string name="feedback_sent">Сообщение отправлено</string>
+    <string name="feedback_mine">Мои сообщения</string>
+    <string name="feedback_received">Сообщения о моих библиотеках</string>
+    <string name="feedback_none">Сообщений пока нет</string>
+    <string name="feedback_sign_in">Войдите, чтобы увидеть свои сообщения</string>
+    <string name="feedback_open">Открыто</string>
+    <string name="feedback_fixed">Исправлено</string>
+    <string name="feedback_declined">Не будет исправлено</string>
+    <string name="feedback_withdraw">Отозвать сообщение</string>
+    <string name="feedback_withdrawn">Сообщение отозвано</string>
+    <string name="feedback_mark_fixed">Отметить: исправлено</string>
+    <string name="feedback_mark_declined">Отметить: не будет исправлено</string>
+    <string name="feedback_reopen">Отметить: открыто</string>
+    <string name="feedback_updated">Сообщение обновлено</string>
+    <string name="feedback_deleted">Сообщение удалено</string>
+    <string name="feedback_take">Принимать сообщения</string>
+    <string name="feedback_report">Жалоба на сообщение</string>
+    <string name="err_feedback_off">Эта библиотека не принимает сообщения</string>
+    <string name="err_too_much_feedback">У вас слишком много открытых сообщений об этой библиотеке. Подождите ответа автора или отзовите одно.</string>
+    <string name="srv_admin_feedback">Сообщения, на которые пожаловались</string>
     <string name="err_wishes_off">Эта библиотека не принимает желания</string>
     <string name="err_already_wished">Вы уже загадали это приложение</string>
     <string name="err_too_many_wishes">У вас слишком много открытых желаний для этой библиотеки. Подождите, пока какие-то исполнятся, или отзовите одно.</string>
@@ -1102,6 +1133,24 @@
         <item quantity="few">%d желания</item>
         <item quantity="many">%d желаний</item>
         <item quantity="other">%d желания</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="one">%d новое</item>
+        <item quantity="few">%d новых</item>
+        <item quantity="many">%d новых</item>
+        <item quantity="other">%d нового</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="one">%d открытое</item>
+        <item quantity="few">%d открытых</item>
+        <item quantity="many">%d открытых</item>
+        <item quantity="other">%d открытого</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="one">%d исправлено</item>
+        <item quantity="few">%d исправлено</item>
+        <item quantity="many">%d исправлено</item>
+        <item quantity="other">%d исправлено</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d новое</item>

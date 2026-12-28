@@ -406,6 +406,10 @@
     <string name="library_deleted">„%s“ gelöscht</string>
     <string name="source_code">Quellcode</string>
     <string name="about_translation">Übersetzungsfehler melden</string>
+    <string name="own_icons">Eigene Symbole des Launchers wiederherstellen</string>
+    <string name="own_icons_summary">Vor dem Deaktivieren oder Deinstallieren von HomeTint einschalten</string>
+    <string name="own_icons_working">Wird wiederhergestellt…</string>
+    <string name="own_icons_done">Wiederhergestellt. Du kannst HomeTint jetzt deaktivieren oder deinstallieren.</string>
     <string name="about_support">Entwicklung unterstützen</string>
     <string name="about_avatar_credit">Profilbild: %1$s</string>
     <string name="about_contributors">Mitwirkende</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Noch hat sich niemand etwas gewünscht</string>
     <string name="wishes_no_library">Zurzeit nimmt keine Bibliothek Wünsche an</string>
     <string name="wish_report">Diesen Wunsch melden</string>
+    <string name="feedback">Feedback</string>
+    <string name="feedback_write">Feedback senden</string>
+    <string name="feedback_app">Betroffene App</string>
+    <string name="feedback_app_none">Nicht ausgewählt</string>
+    <string name="feedback_app_clear">App-Auswahl aufheben</string>
+    <string name="feedback_text">Beschreibung des Problems</string>
+    <string name="feedback_send">Senden</string>
+    <string name="feedback_sent">Feedback gesendet</string>
+    <string name="feedback_mine">Mein Feedback</string>
+    <string name="feedback_received">Feedback zu meinen Bibliotheken</string>
+    <string name="feedback_none">Noch kein Feedback</string>
+    <string name="feedback_sign_in">Anmelden, um dein Feedback zu sehen</string>
+    <string name="feedback_open">Offen</string>
+    <string name="feedback_fixed">Behoben</string>
+    <string name="feedback_declined">Wird nicht behoben</string>
+    <string name="feedback_withdraw">Feedback zurückziehen</string>
+    <string name="feedback_withdrawn">Feedback zurückgezogen</string>
+    <string name="feedback_mark_fixed">Als behoben markieren</string>
+    <string name="feedback_mark_declined">Als „Wird nicht behoben“ markieren</string>
+    <string name="feedback_reopen">Als offen markieren</string>
+    <string name="feedback_updated">Feedback aktualisiert</string>
+    <string name="feedback_deleted">Feedback gelöscht</string>
+    <string name="feedback_take">Feedback annehmen</string>
+    <string name="feedback_report">Dieses Feedback melden</string>
+    <string name="err_feedback_off">Diese Bibliothek nimmt kein Feedback an</string>
+    <string name="err_too_much_feedback">Du hast zu viel offenes Feedback zu dieser Bibliothek. Warte auf den Autor oder zieh etwas zurück.</string>
+    <string name="srv_admin_feedback">Gemeldetes Feedback</string>
     <string name="err_wishes_off">Diese Bibliothek nimmt keine Wünsche an</string>
     <string name="err_already_wished">Diese App hast du dir schon gewünscht</string>
     <string name="err_too_many_wishes">Du hast zu viele offene Wünsche an diese Bibliothek. Warte, bis sich einige erfüllen, oder zieh einen zurück.</string>
@@ -1040,6 +1071,18 @@
     <plurals name="wishes_count">
         <item quantity="one">%d Wunsch</item>
         <item quantity="other">%d Wünsche</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="one">%d neu</item>
+        <item quantity="other">%d neu</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="one">%d offen</item>
+        <item quantity="other">%d offen</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="one">%d behoben</item>
+        <item quantity="other">%d behoben</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d neu</item>

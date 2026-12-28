@@ -425,6 +425,10 @@
   "library_deleted": "„%s“ gelöscht",
   "source_code": "Quellcode",
   "about_translation": "Übersetzungsfehler melden",
+  "own_icons": "Eigene Symbole des Launchers wiederherstellen",
+  "own_icons_summary": "Vor dem Deaktivieren oder Deinstallieren von HomeTint einschalten",
+  "own_icons_working": "Wird wiederhergestellt…",
+  "own_icons_done": "Wiederhergestellt. Du kannst HomeTint jetzt deaktivieren oder deinstallieren.",
   "about_support": "Entwicklung unterstützen",
   "about_avatar_credit": "Profilbild: %1$s",
   "about_contributors": "Mitwirkende",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "Noch hat sich niemand etwas gewünscht",
   "wishes_no_library": "Zurzeit nimmt keine Bibliothek Wünsche an",
   "wish_report": "Diesen Wunsch melden",
+  "feedback": "Feedback",
+  "feedback_write": "Feedback senden",
+  "feedback_app": "Betroffene App",
+  "feedback_app_none": "Nicht ausgewählt",
+  "feedback_app_clear": "App-Auswahl aufheben",
+  "feedback_text": "Beschreibung des Problems",
+  "feedback_send": "Senden",
+  "feedback_sent": "Feedback gesendet",
+  "feedback_mine": "Mein Feedback",
+  "feedback_received": "Feedback zu meinen Bibliotheken",
+  "feedback_none": "Noch kein Feedback",
+  "feedback_sign_in": "Anmelden, um dein Feedback zu sehen",
+  "feedback_open": "Offen",
+  "feedback_fixed": "Behoben",
+  "feedback_declined": "Wird nicht behoben",
+  "feedback_withdraw": "Feedback zurückziehen",
+  "feedback_withdrawn": "Feedback zurückgezogen",
+  "feedback_mark_fixed": "Als behoben markieren",
+  "feedback_mark_declined": "Als „Wird nicht behoben“ markieren",
+  "feedback_reopen": "Als offen markieren",
+  "feedback_updated": "Feedback aktualisiert",
+  "feedback_deleted": "Feedback gelöscht",
+  "feedback_take": "Feedback annehmen",
+  "feedback_report": "Dieses Feedback melden",
+  "err_feedback_off": "Diese Bibliothek nimmt kein Feedback an",
+  "err_too_much_feedback": "Du hast zu viel offenes Feedback zu dieser Bibliothek. Warte auf den Autor oder zieh etwas zurück.",
+  "srv_admin_feedback": "Gemeldetes Feedback",
   "err_wishes_off": "Diese Bibliothek nimmt keine Wünsche an",
   "err_already_wished": "Diese App hast du dir schon gewünscht",
   "err_too_many_wishes": "Du hast zu viele offene Wünsche an diese Bibliothek. Warte, bis sich einige erfüllen, oder zieh einen zurück.",
@@ -1290,6 +1321,18 @@
   "wishes_count": {
    "one": "%d Wunsch",
    "other": "%d Wünsche"
+  },
+  "feedback_new": {
+   "one": "%d neu",
+   "other": "%d neu"
+  },
+  "feedback_count": {
+   "one": "%d offen",
+   "other": "%d offen"
+  },
+  "feedback_were_fixed": {
+   "one": "%d behoben",
+   "other": "%d behoben"
   },
   "wishes_new": {
    "one": "%d neu",

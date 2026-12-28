@@ -406,6 +406,10 @@
     <string name="library_deleted">Se ha eliminado “%s”</string>
     <string name="source_code">Código fuente</string>
     <string name="about_translation">Informar de un error de traducción</string>
+    <string name="own_icons">Restaurar los iconos del launcher</string>
+    <string name="own_icons_summary">Actívalo antes de desactivar o desinstalar HomeTint</string>
+    <string name="own_icons_working">Restaurando…</string>
+    <string name="own_icons_done">Restaurados. Ya puedes desactivar o desinstalar HomeTint.</string>
     <string name="about_support">Apoyar el desarrollo</string>
     <string name="about_avatar_credit">Foto de perfil: %1$s</string>
     <string name="about_contributors">Colaboradores</string>
@@ -914,6 +918,33 @@
     <string name="wishes_pool_none">Nadie ha pedido ningún deseo todavía</string>
     <string name="wishes_no_library">Ahora mismo ninguna biblioteca acepta deseos</string>
     <string name="wish_report">Denunciar este deseo</string>
+    <string name="feedback">Comentarios</string>
+    <string name="feedback_write">Enviar comentarios</string>
+    <string name="feedback_app">App relacionada</string>
+    <string name="feedback_app_none">Sin seleccionar</string>
+    <string name="feedback_app_clear">Quitar la app</string>
+    <string name="feedback_text">Describe el problema</string>
+    <string name="feedback_send">Enviar</string>
+    <string name="feedback_sent">Comentarios enviados</string>
+    <string name="feedback_mine">Mis comentarios</string>
+    <string name="feedback_received">Comentarios sobre mis bibliotecas</string>
+    <string name="feedback_none">Aún no hay comentarios</string>
+    <string name="feedback_sign_in">Inicia sesión para ver tus comentarios</string>
+    <string name="feedback_open">Pendiente</string>
+    <string name="feedback_fixed">Corregido</string>
+    <string name="feedback_declined">No se corregirá</string>
+    <string name="feedback_withdraw">Retirar comentarios</string>
+    <string name="feedback_withdrawn">Comentarios retirados</string>
+    <string name="feedback_mark_fixed">Marcar como corregido</string>
+    <string name="feedback_mark_declined">Marcar como «No se corregirá»</string>
+    <string name="feedback_reopen">Marcar como pendiente</string>
+    <string name="feedback_updated">Comentarios actualizados</string>
+    <string name="feedback_deleted">Comentarios eliminados</string>
+    <string name="feedback_take">Aceptar comentarios</string>
+    <string name="feedback_report">Denunciar estos comentarios</string>
+    <string name="err_feedback_off">Esta biblioteca no acepta comentarios</string>
+    <string name="err_too_much_feedback">Tienes demasiados comentarios pendientes en esta biblioteca. Espera al autor o retira alguno.</string>
+    <string name="srv_admin_feedback">Comentarios denunciados</string>
     <string name="err_wishes_off">Esta biblioteca no acepta deseos</string>
     <string name="err_already_wished">Ya has pedido esta aplicación</string>
     <string name="err_too_many_wishes">Tienes demasiados deseos pendientes en esta biblioteca. Espera a que se cumpla alguno o retira uno.</string>
@@ -1071,6 +1102,21 @@
         <item quantity="one">%d deseo</item>
         <item quantity="many">%d de deseos</item>
         <item quantity="other">%d deseos</item>
+    </plurals>
+    <plurals name="feedback_new">
+        <item quantity="one">%d nuevo</item>
+        <item quantity="many">%d nuevos</item>
+        <item quantity="other">%d nuevos</item>
+    </plurals>
+    <plurals name="feedback_count">
+        <item quantity="one">%d pendiente</item>
+        <item quantity="many">%d pendientes</item>
+        <item quantity="other">%d pendientes</item>
+    </plurals>
+    <plurals name="feedback_were_fixed">
+        <item quantity="one">%d corregido</item>
+        <item quantity="many">%d corregidos</item>
+        <item quantity="other">%d corregidos</item>
     </plurals>
     <plurals name="wishes_new">
         <item quantity="one">%d nuevo</item>

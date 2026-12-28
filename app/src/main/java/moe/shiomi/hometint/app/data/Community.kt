@@ -137,6 +137,8 @@ object Community {
         val ownerRole: String? = null,
         /** It takes wishes ([Wishes]); null at a server without them. */
         val wishes: Boolean? = null,
+        /** It takes feedback ([Feedbacks]); null at a server without it. */
+        val feedback: Boolean? = null,
         /** How many wished-for apps the version just uploaded may have brought (in the answer to an upload only). */
         val toConfirm: Int = 0,
     ) {
@@ -274,6 +276,8 @@ object Community {
         val newReplies: Int = 0,
         /** What is new of the wishes they made and received; null at a server without wishes. */
         val wishes: Wishes.News? = null,
+        /** What is new of the feedback they wrote and received; null at a server without feedback. */
+        val feedback: Feedbacks.News? = null,
     )
 
     /** Where an upload is: making the zip ([progress] over its pictures), sending it, then waiting for the server's checks. */
@@ -497,6 +501,7 @@ object Community {
             ratingDown = e["ratings"].asObject()?.int("down")?.coerceAtLeast(0) ?: 0,
             ownerRole = e.str("ownerRole").takeIf { it in ROLES },
             wishes = e["wishes"] as? Boolean,
+            feedback = e["feedback"] as? Boolean,
         )
     }
 
@@ -1059,6 +1064,7 @@ object Community {
             newReviews = o.int("newReviews").coerceAtLeast(0),
             newReplies = o.int("newReplies").coerceAtLeast(0),
             wishes = Wishes.news(o["wishes"].asObject()),
+            feedback = Feedbacks.news(o["feedback"].asObject()),
         )
     }
 

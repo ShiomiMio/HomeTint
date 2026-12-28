@@ -126,6 +126,8 @@ fun communityError(res: android.content.res.Resources, e: Throwable): String = r
             "already_admin" -> R.string.err_already_admin
             "too_long" -> R.string.err_too_long
             "wishes_off" -> R.string.err_wishes_off
+            "feedback_off" -> R.string.err_feedback_off
+            "too_much_feedback" -> R.string.err_too_much_feedback
             "already_wished" -> R.string.err_already_wished
             "too_many_wishes" -> R.string.err_too_many_wishes
             else -> R.string.err_server
@@ -245,7 +247,8 @@ fun rememberSignIn(source: String?, onError: (Throwable) -> Unit, signedIn: (Str
     }
     /** Opens the sign-in page from page [p]; without an app to open it in, the sign-in ends here (it could only expire). */
     fun browse(p: android.content.Context, url: String) {
-        runCatching { p.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }.onFailure {
+        // (A task of its own, for browsers that would open inside this one: they would stay on top of the page after it.)
+        runCatching { p.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
             request = null
             onError(it)
         }

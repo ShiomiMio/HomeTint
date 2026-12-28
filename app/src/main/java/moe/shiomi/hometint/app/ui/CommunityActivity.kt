@@ -489,6 +489,8 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             if (!e.private || own) add(Triple(R.string.review_page, R.drawable.ic_reviews) { CommunityLibraryActivity.open(ctx, e.id, src, e.title(locale)) })
             if (e.wishes != null && mine && (own || !e.private)) add(Triple(R.string.wishes, R.drawable.ic_wand_stars) { WishPoolActivity.open(ctx, e.id) })
             else if (e.wishes == true && !mine && !banned) add(Triple(R.string.wish_make, R.drawable.ic_wand_stars) { WishActivity.open(ctx, src, e.id) })
+            if (e.feedback != null && mine && (own || !e.private)) add(Triple(R.string.feedback, R.drawable.ic_feedback) { FeedbackInboxActivity.open(ctx, e.id) })
+            else if (e.feedback == true && !mine && !banned) add(Triple(R.string.feedback_write, R.drawable.ic_feedback) { FeedbackWriteActivity.open(ctx, src, e.id) })
             val down = me?.decisions.orEmpty().lastOrNull { it.kind == "library" && it.standing && it.library == e.id }
             if (own) {
                 if (down != null) add(Triple(R.string.mod_view_reason, R.drawable.ic_error) {
@@ -826,6 +828,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     }
                     add("written")
                     if (account.wishes != null) add("wishes")
+                    if (account.feedback != null) add("feedback")
                     if (account.role != null && !account.banned) add("admins")
                     add("export")
                 }
@@ -863,6 +866,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                             if (n > 0) pluralStringResource(R.plurals.me_replies_new, n, n) else null, shapes) { ReviewListActivity.open(ctx, received = false) }
                     }
                     "wishes" -> NavItem(R.drawable.ic_wand_stars, stringResource(R.string.wishes), wishNews(account?.wishes), shapes) { WishesActivity.open(ctx) }
+                    "feedback" -> NavItem(R.drawable.ic_feedback, stringResource(R.string.feedback), feedbackNews(account?.feedback), shapes) { FeedbackActivity.open(ctx) }
                     "stats" -> NavItem(R.drawable.ic_insights, stringResource(R.string.me_stats), null, shapes) { CreatorStatsActivity.open(ctx) }
                     "admins" -> NavItem(R.drawable.ic_manage_accounts, stringResource(R.string.me_admins),
                         stringResource(if (account?.role == "owner") R.string.role_owner else R.string.role_admin), shapes) { CommunityAdminsActivity.open(ctx) }

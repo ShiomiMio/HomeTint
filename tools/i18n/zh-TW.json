@@ -425,6 +425,10 @@
   "library_deleted": "已刪除「%s」",
   "source_code": "原始碼",
   "about_translation": "回報翻譯問題",
+  "own_icons": "恢復桌面內建圖示",
+  "own_icons_summary": "請在停用或解除安裝 HomeTint 之前開啟",
+  "own_icons_working": "正在恢復…",
+  "own_icons_done": "已恢復，現在可以停用或解除安裝 HomeTint",
   "about_support": "支持開發",
   "about_avatar_credit": "大頭貼：%1$s",
   "about_contributors": "貢獻者",
@@ -1132,6 +1136,33 @@
   "wishes_pool_none": "還沒有收到願望",
   "wishes_no_library": "目前沒有圖示庫接受許願",
   "wish_report": "檢舉這個願望",
+  "feedback": "問題回報",
+  "feedback_write": "回報問題",
+  "feedback_app": "相關應用程式",
+  "feedback_app_none": "未選擇",
+  "feedback_app_clear": "取消選擇應用程式",
+  "feedback_text": "問題描述",
+  "feedback_send": "傳送",
+  "feedback_sent": "已傳送回報",
+  "feedback_mine": "我的回報",
+  "feedback_received": "我的圖示庫收到的回報",
+  "feedback_none": "尚無回報",
+  "feedback_sign_in": "登入後查看回報",
+  "feedback_open": "待處理",
+  "feedback_fixed": "已修正",
+  "feedback_declined": "不處理",
+  "feedback_withdraw": "撤回回報",
+  "feedback_withdrawn": "已撤回回報",
+  "feedback_mark_fixed": "標示為已修正",
+  "feedback_mark_declined": "標示為不處理",
+  "feedback_reopen": "標示為待處理",
+  "feedback_updated": "已更新回報",
+  "feedback_deleted": "已刪除回報",
+  "feedback_take": "接受回報",
+  "feedback_report": "檢舉這則回報",
+  "err_feedback_off": "這個圖示庫不接受回報",
+  "err_too_much_feedback": "你對這個圖示庫的待處理回報太多了。請等作者處理，或撤回一些。",
+  "srv_admin_feedback": "被檢舉的回報",
   "err_wishes_off": "這個圖示庫暫不接受許願",
   "err_already_wished": "這個應用程式已在你的願望中",
   "err_too_many_wishes": "你在這個圖示庫中未實現的願望已達上限。請等待願望實現，或撤回部分願望。",
@@ -1252,6 +1283,15 @@
   },
   "wishes_count": {
    "other": "%d 人許願"
+  },
+  "feedback_new": {
+   "other": "%d 則新回報"
+  },
+  "feedback_count": {
+   "other": "%d 則待處理"
+  },
+  "feedback_were_fixed": {
+   "other": "%d 則回報已修正"
   },
   "wishes_new": {
    "other": "%d 個新願望"

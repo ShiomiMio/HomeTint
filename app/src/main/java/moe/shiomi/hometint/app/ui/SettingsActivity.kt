@@ -55,6 +55,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
@@ -609,8 +610,20 @@ private fun TroubleScreen(nav: Nav) {
     }
     // The icons are drawn again through the module; the debug log is the module's. The no-root edition keeps the log
     // export.
+    // One UI Home and vivo's launcher keep HomeTint's icons after it is gone: their own are put back while it is still
+    // here. Asked about until they are (the launcher draws them one by one).
+    var ownIcons by remember(tick, resumed) { mutableStateOf(Store.ownIcons) }
+    val keepsIcons = moduleActive && remember(resumed) { Launchers.current(ctx) in Keys.PACK_LAUNCHERS }
+    val ownBack by produceState(false, ownIcons, keepsIcons) {
+        value = false
+        while (ownIcons && keepsIcons && !value) {
+            value = withContext(Dispatchers.IO) { LauncherBridge.query(ctx)?.ownIcons == true }
+            if (!value) delay(1_000)
+        }
+    }
     val rows = buildList {
         if (moduleActive) add("refresh")
+        if (keepsIcons || ownIcons) add("own")
         if (Edition.MODULE) add("debug")
         add("log")
         // (The start page's hint while no framework loads HomeTint: where "don't show again" is taken back.)
@@ -625,6 +638,14 @@ private fun TroubleScreen(nav: Nav) {
                         if (problem == null) UiTasks.say(held, UiTasks.Message({ it.getString(R.string.refreshed) }, long = false))
                         else Failures.show(Failures.Failure(TROUBLE_PAGE, "refresh", { it.getString(R.string.publish_failed) }, problem))
                     }
+                }
+                "own" -> SettingItem(R.drawable.ic_settings_backup_restore, stringResource(R.string.own_icons), stringResource(when {
+                    !ownIcons -> R.string.own_icons_summary
+                    ownBack -> R.string.own_icons_done
+                    else -> R.string.own_icons_working
+                }), ownIcons, shapes) { on ->
+                    ownIcons = on
+                    Store.setOwnIcons(on)
                 }
                 "debug" -> SettingItem(R.drawable.ic_bug_report, stringResource(R.string.debug_log), stringResource(R.string.debug_log_summary), c.debug, shapes) { on ->
                     Store.update { it.copy(debug = on) }
