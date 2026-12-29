@@ -512,6 +512,9 @@ object Store {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 
+    /** As [Previews.trim], for what they are drawn from. */
+    fun trim() = previewMasks.evictAll()
+
     val localFiles = Resolver.Files { id ->
         previewMasks.get(id) ?: mask(id)?.let { argb ->
             val a = IconRender.toAlpha8(argb) ?: argb

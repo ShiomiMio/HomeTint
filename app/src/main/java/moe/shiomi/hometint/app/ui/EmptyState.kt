@@ -5,11 +5,6 @@
 // A page with nothing in it (or nothing it could show): an expressive shape, the page's symbol and one line.
 package moe.shiomi.hometint.app.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,10 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -37,9 +30,6 @@ import androidx.compose.ui.unit.dp
 
 /** The shape's size: the large FAB's container (m3 FAB specs, 96 dp), with its 36 dp icon. */
 private val SHAPE_SIZE = 96.dp
-
-/** One turn of the shape (m3 gives no speed for decorative motion: slow enough to sit behind the text). */
-private const val TURN_MS = 20_000
 
 /**
  * A page with nothing to show: a Material shape holding the page's [icon], then [text] (title medium, the message),
@@ -71,11 +61,9 @@ fun EmptyState(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val turn by rememberInfiniteTransition(label = "emptyState")
-            .animateFloat(0f, 360f, infiniteRepeatable(tween(TURN_MS, easing = LinearEasing)), label = "turn")
         val shape = MaterialShapes.Cookie9Sided.toShape()
         Box(Modifier.size(SHAPE_SIZE), contentAlignment = Alignment.Center) {
-            Box(Modifier.matchParentSize().graphicsLayer { rotationZ = turn }.background(container, shape))
+            Box(Modifier.matchParentSize().slowTurn().background(container, shape))
             Icon(painterResource(icon), contentDescription = null, tint = onContainer, modifier = Modifier.size(FloatingActionButtonDefaults.LargeIconSize))
         }
         Text(

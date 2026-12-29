@@ -99,6 +99,12 @@ object Previews {
     }
     private val plates = HashMap<String, Bitmap>()
 
+    /** The app is in the background and the system wants memory: pictures are drawn again when they are next shown. */
+    fun trim() {
+        cache.evictAll()
+        synchronized(plates) { plates.clear() }
+    }
+
     /** [pack]: the glyph is the monochrome layer of the launcher's icon pack (LauncherPackGlyph), [source] what it stands in for. */
     class Result(val bitmap: Bitmap?, val source: Resolver.Source, val pack: Boolean = false)
 

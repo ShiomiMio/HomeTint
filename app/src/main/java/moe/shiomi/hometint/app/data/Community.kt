@@ -29,6 +29,7 @@ import moe.shiomi.hometint.format.obj
 import moe.shiomi.hometint.format.str
 import java.io.File
 import java.io.IOException
+import java.lang.ref.SoftReference
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.Socket
@@ -353,8 +354,9 @@ object Community {
     fun catalog(ctx: Context, source: String): Catalog {
         cleanup(ctx)
         val cached = File(dir(ctx, source), "catalog.json")
-        val fresh = runCatching { refreshed(source, "catalog", cached, MAX_CATALOG_BYTES) { parse(source, it) } }
-        fresh.getOrNull()?.let { return parse(source, it) }
+        var read: Catalog? = null
+        val fresh = runCatching { refreshed(source, "catalog", cached, MAX_CATALOG_BYTES) { read = parse(source, it) } }
+        fresh.getOrNull()?.let { return read ?: parse(source, it) }
         val why = fresh.exceptionOrNull()
         if (cached.isFile) bestEffort { return parse(source, cached.readBytes(), stale = true, refused = why as? ApiException) }
         throw why as? ApiException ?: UnavailableException(why ?: IOException("unavailable"))
@@ -409,9 +411,15 @@ object Community {
 
     /** [source]'s libraries as at the last visit (nothing is fetched); null when it was never visited. */
     @WorkerThread
-    fun remembered(ctx: Context, source: String): List<Entry>? = runCatching {
-        parse(source, File(dir(ctx, source), "catalog.json").readBytes(), stale = true).entries
-    }.getOrNull()
+    fun remembered(ctx: Context, source: String): List<Entry>? {
+        val file = File(dir(ctx, source), "catalog.json")
+        val version = listOf(file.path, file.lastModified(), file.length())
+        lastRead?.get()?.takeIf { it.first == version }?.let { return it.second }
+        return runCatching { parse(source, file.readBytes(), stale = true).entries }.getOrNull()?.also { lastRead = SoftReference(version to it) }
+    }
+
+    /** The catalog [remembered] read last, by its file as it was then: several pages ask for it one after the other. */
+    @Volatile private var lastRead: SoftReference<Pair<List<Any>, List<Entry>>>? = null
 
     /**
      * Libraries installed from a catalog whose copy from the last visit (nothing is fetched) lists a newer version:
@@ -424,9 +432,7 @@ object Community {
         if (mine.isEmpty()) return emptyMap()
         val out = LinkedHashMap<String, Pair<String, Entry>>()
         for (source in sources(ctx)) {
-            val file = File(dir(ctx, source), "catalog.json").takeIf { it.isFile } ?: continue
-            val catalog = runCatching { parse(source, file.readBytes(), stale = true) }.getOrNull() ?: continue
-            for (e in catalog.entries) {
+            for (e in remembered(ctx, source) ?: continue) {
                 if (e.hidden) continue
                 for (lib in mine) {
                     if (lib.community != e.id || lib.id in out || cameFrom(ctx, lib) != source) continue

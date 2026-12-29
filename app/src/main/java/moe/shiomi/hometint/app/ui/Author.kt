@@ -6,12 +6,7 @@ package moe.shiomi.hometint.app.ui
 
 import android.content.Intent
 import android.graphics.Matrix
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,7 +53,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -272,15 +266,12 @@ fun ltr(text: String): String =
  */
 @Composable
 private fun LayeredAvatar(image: ImageBitmap, size: Dp, back: Color, onClick: () -> Unit) {
-    val turn by rememberInfiniteTransition(label = "avatar").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(TURN_MS, easing = LinearEasing)), label = "avatarTurn",
-    )
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val progress by animateFloatAsState(if (pressed) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "avatarMorph")
     val morph = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.Circle) }
     Box(Modifier.size(size * 1.3f), contentAlignment = Alignment.Center) {
-        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = turn }.background(back, MaterialShapes.Cookie12Sided.toShape()))
+        Box(Modifier.matchParentSize().slowTurn().background(back, MaterialShapes.Cookie12Sided.toShape()))
         val front = Modifier.size(size).clip(MorphShape(morph, progress))
             // (Not a stop for the keyboard, which it would show nothing of.)
             .focusProperties { canFocus = false }
@@ -310,9 +301,6 @@ private fun AvatarCredit() {
     }
     Text(linked, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
 }
-
-/** One turn of the shape behind the avatar (as the empty states' one). */
-private const val TURN_MS = 20_000
 
 /** [morph] at [progress] as a shape: Material shapes are in the unit square, scaled here to the size drawn. */
 private class MorphShape(private val morph: Morph, private val progress: Float) : Shape {
