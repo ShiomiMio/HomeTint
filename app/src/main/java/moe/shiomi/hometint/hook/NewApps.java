@@ -13,7 +13,7 @@ import moe.shiomi.hometint.core.Keys;
 /**
  * An app just installed has no icon from HomeTint yet: the launcher is only given those of the apps there were. So the
  * settings app is told, and publishes again with the ones it has for it (StatusProvider). Where the system doesn't let the
- * launcher start it (ColorOS may not), its background job does so later (PackRefreshJob).
+ * launcher start it (ColorOS may not), a job of its own is started by the system (Keys.NEW_APPS_URI).
  */
 final class NewApps {
     private NewApps() {}
@@ -49,8 +49,12 @@ final class NewApps {
         try {
             ctx.getContentResolver().call(Uri.parse("content://" + Keys.STATUS_AUTHORITY), Keys.ASK_PUBLISH, null, null);
         } catch (RuntimeException e) {
-            // (Not started for it, or not there: the job.)
-            ModuleMain.log("HomeTint not told of a new app: " + e);
+            // (Not started for it: by the system then.)
+            try {
+                ctx.getContentResolver().notifyChange(Uri.parse(Keys.NEW_APPS_URI), null);
+            } catch (RuntimeException gone) {
+                ModuleMain.log("HomeTint not told of a new app: " + gone);
+            }
         }
     }
 

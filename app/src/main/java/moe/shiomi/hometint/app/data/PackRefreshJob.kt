@@ -9,17 +9,20 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.util.Log
-import java.util.concurrent.TimeUnit
+import androidx.core.net.toUri
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.Xposed
+import moe.shiomi.hometint.core.Keys
 
 /**
  * Keeps HomeTint's icons in step with the apps on the phone while it isn't open: an app installed since gets its icon
  * without opening HomeTint, from the module (the launcher is only given the icons of installed apps) and in the packs
- * that update by themselves. A periodic job; for the packs it first asks the system cheaply whether any app was
- * installed, updated or removed since its last run, and only then compares them; a pack is made again (and checked by
- * PackGuard) only when its icons changed, and updates without asking as when HomeTint is open. It ends itself once
- * there is nothing for it to do ([needed]).
+ * that update by themselves. The module tells of a new app at once, by [NEW_APPS] where the system doesn't let the
+ * launcher start HomeTint. The periodic job does the rest and what was missed (no job waits for a word over a restart of
+ * the phone): seldom, as each run starts HomeTint's process. For the packs it first asks the system cheaply whether any
+ * app was installed, updated or removed since its last run, and only then compares them; a pack is made again (and
+ * checked by PackGuard) only when its icons changed, and updates without asking as when HomeTint is open. It ends itself
+ * once there is nothing for it to do ([needed]).
  */
 class PackRefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
@@ -44,7 +47,13 @@ class PackRefreshJob : JobService() {
                 // (HyperOS: the theme's icons may still have to be put back after the switch went off.)
                 val left = Edition.MODULE && (HyperOsIcons.problem != null || HyperOsIcons.leftOver)
                 if (!left && !needed(Store.config, packs.any { it.auto })) {
-                    getSystemService(JobScheduler::class.java)?.cancel(ID)
+                    getSystemService(JobScheduler::class.java)?.run {
+                        cancel(ID)
+                        cancel(NEW_APPS)
+                    }
+                } else if (params.jobId == NEW_APPS) {
+                    // (Such a job runs once.)
+                    getSystemService(JobScheduler::class.java)?.let { awaitNewApps(applicationContext, it) }
                 }
                 jobFinished(params, false)
             }
@@ -52,11 +61,18 @@ class PackRefreshJob : JobService() {
         return true
     }
 
-    /** Stopped by the system: the next period tries again. */
-    override fun onStopJob(params: JobParameters): Boolean = false
+    /** Stopped by the system: the next period tries again; a new app's icon doesn't wait for that. */
+    override fun onStopJob(params: JobParameters): Boolean = params.jobId == NEW_APPS
 
     companion object {
         const val ID = 4201
+
+        /** The job that waits for the module's word of a new app (Keys.NEW_APPS_URI). */
+        const val NEW_APPS = 4206
+
+        /** Apps restored or installed together are one run. */
+        private const val TOGETHER_MS = 2_000L
+        private const val AT_MOST_MS = 20_000L
 
         /**
          * Whether anything here follows the apps on the phone: a pack that updates by itself ([autoPack]) or, with the
@@ -71,14 +87,27 @@ class PackRefreshJob : JobService() {
          */
         fun schedule(ctx: Context) {
             val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+            if (Edition.MODULE && js.getPendingJob(NEW_APPS) == null) awaitNewApps(ctx, js)
             // (HyperOS: fewer, or they leave none for the jobs that follow dark mode.)
             val period = HyperOsIconsJob.refreshPeriod(ctx)
             if (js.getPendingJob(ID)?.intervalMillis == period) return
             js.schedule(
                 JobInfo.Builder(ID, ComponentName(ctx, PackRefreshJob::class.java))
-                    .setPeriodic(period, TimeUnit.MINUTES.toMillis(30))
+                    // (Anywhere in its second half: with other apps' jobs, while the phone is awake for them.)
+                    .setPeriodic(period, period / 2)
                     .setRequiresBatteryNotLow(true)
                     .setPersisted(true)
+                    .build(),
+            )
+        }
+
+        /** The job that waits for the module's word of a new app, set (again). */
+        internal fun awaitNewApps(ctx: Context, js: JobScheduler) {
+            js.schedule(
+                JobInfo.Builder(NEW_APPS, ComponentName(ctx, PackRefreshJob::class.java))
+                    .addTriggerContentUri(JobInfo.TriggerContentUri(Keys.NEW_APPS_URI.toUri(), 0))
+                    .setTriggerContentUpdateDelay(TOGETHER_MS)
+                    .setTriggerContentMaxDelay(AT_MOST_MS)
                     .build(),
             )
         }
