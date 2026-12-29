@@ -170,6 +170,8 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     // Several apps at once: the button in the bar or a long press starts choosing (the bar then says how many and what can be done to them).
     var choosing by rememberSaveable { mutableStateOf(false) }
     var chosen by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // (No wish where no library takes any: the community's server may be without them.)
+    val wishes by produceState(false, UiPrefs.community) { value = withContext(Dispatchers.IO) { CommunityFeature.takesWishes(ctx) } }
     var editing by rememberSaveable { mutableStateOf<BatchEdit?>(null) }
     // The list, or the icons as a grid as HomeTint draws them (what was the icon preview); the last one is kept.
     var grid by rememberSaveable { mutableStateOf(!pick && UiPrefs.appsGrid(ctx)) }
@@ -272,7 +274,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                                         choosing = false
                                         chosen = emptyList()
                                         WishActivity.open(ctx, apps = packages)
-                                    }.takeIf { CommunityFeature.enabled })) { menu = false }
+                                    }.takeIf { wishes })) { menu = false }
                                 }
                             }
                         }

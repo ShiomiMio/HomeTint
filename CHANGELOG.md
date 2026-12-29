@@ -4,6 +4,15 @@
 
 ### The app
 
+- Icon presets: save the libraries in use, the icons you changed and the icon look together, and switch between them,
+  with Undo.
+- Home shows the icons in use and what to do next: add a library, install a launcher that takes icon packs, or apply
+  the icon pack.
+- Settings can be searched, the options of Icon look too; a result opens where the option is.
+- Libraries and icon sources are put in order by dragging. Resetting to defaults and changing the library can be
+  undone.
+- Add library opens any file HomeTint can read: a library, a theme, an icon pack APK or a backup.
+- Shorter lists: one fact under each name; counts, dates and versions at the end.
 - Importing, exporting, backing up, restoring and updating go on when you leave the page or the app, and show how far
   they are. An import the system cut off is said on Home at the next start; an export that fails no longer leaves an
   empty file or damages the one it was to replace.
@@ -67,12 +76,14 @@
 
 ### Community
 
-- Feedback: tell a library's author about a problem, with an app's icon or with the library. The author reads it without
-  seeing who wrote it; you see whether it was fixed.
-- Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps. HomeTint says when the
-  library has it already, and when your wish came true. Only you see your wishes; authors see which apps are wished for
-  and how often, never by whom. After an update they are asked which wishes came true, and can mark or delete wishes, or
-  take none.
+- Feedback: tell a library's author about a problem, with an app's icon or with the library, also straight from an
+  icon in the library. The author reads it without seeing who wrote it; you see whether it was fixed.
+- Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps, from an app's page,
+  or for several apps at once. HomeTint says when the library has it already, and when your wish came true. Only you
+  see your wishes; authors see which apps are wished for and how often, never by whom. After an update they are asked
+  which wishes came true, and can mark or delete wishes, or take none. An author can say why a wish or feedback is
+  declined.
+- The Community tab shows a dot when there are new reviews, wishes or feedback.
 - A library only you can see stays that way in every update.
 - Updates come only from a library's own source.
 - A review, an answer or a report that couldn't be sent opens again with what you typed. Downloads go on when the phone is

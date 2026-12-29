@@ -405,8 +405,12 @@ object Community {
 
     /** Library [id] as [source]'s catalog had it at the last visit (nothing is fetched). */
     @WorkerThread
-    fun remembered(ctx: Context, source: String, id: String): Entry? = runCatching {
-        parse(source, File(dir(ctx, source), "catalog.json").readBytes(), stale = true).entries.firstOrNull { it.id == id }
+    fun remembered(ctx: Context, source: String, id: String): Entry? = remembered(ctx, source)?.firstOrNull { it.id == id }
+
+    /** [source]'s libraries as at the last visit (nothing is fetched); null when it was never visited. */
+    @WorkerThread
+    fun remembered(ctx: Context, source: String): List<Entry>? = runCatching {
+        parse(source, File(dir(ctx, source), "catalog.json").readBytes(), stale = true).entries
     }.getOrNull()
 
     /**

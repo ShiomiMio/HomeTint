@@ -341,6 +341,8 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
 
     // Options that can't do anything for this app are hidden rather than shown disabled.
     // Whether a library in use has an icon for it (null: not known yet).
+    // (No wish where no library takes any: the community's server may be without them.)
+    val wishes by produceState(false, UiPrefs.community) { value = withContext(Dispatchers.IO) { CommunityFeature.takesWishes(ctx) } }
     val inLibrary by produceState<Boolean?>(null, entry.pkg, Store.tick.intValue) {
         value = withContext(Dispatchers.IO) {
             runCatching { Store.config.libraries.any { l -> l.enabled && Store.libraryIcons(l.id).any { it.target?.substringBefore('/') == entry.pkg } } }.getOrNull()
@@ -502,7 +504,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
         val actions = buildList {
             if (!color) add("save")
             // (No library has it: its author can be asked for one.)
-            if (CommunityFeature.enabled && inLibrary == false) add("wish")
+            if (wishes && inLibrary == false) add("wish")
             if (rule != null || colorRule != null) add("reset")
         }
         group(null, actions.size, id = "actions") { i, shapes ->

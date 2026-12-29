@@ -168,6 +168,10 @@ object Wishes {
 
     private fun wished(name: String, app: String) = mapOf("name" to name) + if (app.isEmpty()) emptyMap() else mapOf("package" to app)
 
+    /** Library [e] takes wishes of [login] (null: not signed in): listed for everyone, and not their own. */
+    fun takes(e: Community.Entry, login: String?) =
+        e.wishes == true && !e.private && !e.hidden && (login == null || !e.owner.equals(login, ignoreCase = true))
+
     /** The user's wishes, newest first. */
     @WorkerThread
     fun mine(ctx: Context, source: String): List<Wish> =

@@ -28,6 +28,7 @@ class CommunityFeatureTest {
         assertEquals(emptyMap<String, String>(), CommunityFeature.updates(ctx, libraries))
         assertNull(CommunityFeature.downloadUpdate(ctx, "L1"))
         assertNull(CommunityFeature.me(ctx))
+        assertEquals(false, CommunityFeature.takesWishes(ctx))
         assertEquals(before, ctx.touched)
         // (The same calls with the switch on do read the community's files: the count above means something.)
         UiPrefs.setCommunity(ctx, true)
@@ -57,7 +58,7 @@ class CommunityFeatureTest {
             assertTrue("$page must close when the switch is off", Regex("""override fun Content\(\) = CommunityFeature\.Page\(this\)""").containsMatchIn(text))
         }
         val feature = File(sources, "app/CommunityFeature.kt").readText()
-        for (fn in listOf("updates", "downloadUpdate", "finishSignIn", "signedInAt", "me")) {
+        for (fn in listOf("updates", "downloadUpdate", "finishSignIn", "signedInAt", "me", "takesWishes")) {
             assertTrue("$fn must check the switch first", Regex("""fun $fn\([^)]*\)[^=]*= if \(!enabled\)""").containsMatchIn(feature))
         }
     }

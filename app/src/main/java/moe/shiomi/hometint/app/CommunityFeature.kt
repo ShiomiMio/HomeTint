@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import moe.shiomi.hometint.app.data.Community
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.Wishes
 import moe.shiomi.hometint.app.ui.ImportPreviewActivity
 import moe.shiomi.hometint.app.ui.CommunityActivity
 import moe.shiomi.hometint.app.ui.UploadActivity
@@ -59,6 +60,14 @@ object CommunityFeature {
         val e = library.community?.let { Community.remembered(ctx, source, it) } ?: return null
         (source to e).takeIf { e.owner == null || !e.owner.equals(Community.login(ctx, source), ignoreCase = true) }
     }.getOrNull()
+
+    /** Something can be wished for: a library takes wishes, as far as the last visit tells (nothing is fetched; never visited: maybe). */
+    @WorkerThread
+    fun takesWishes(ctx: Context): Boolean = if (!enabled) false else runCatching {
+        val source = Community.current(ctx) ?: return false
+        val login = Community.login(ctx, source)
+        Community.remembered(ctx, source)?.any { Wishes.takes(it, login) } != false
+    }.getOrDefault(false)
 
     /** Signed in at the current source (libraries are downloaded only then). */
     fun signedIn(ctx: Context): Boolean = enabled && runCatching { Community.current(ctx)?.let { Community.login(ctx, it) } != null }.getOrDefault(false)

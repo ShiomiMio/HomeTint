@@ -396,7 +396,7 @@ internal fun WishScreen(nav: Nav, sourceArg: String?, fixed: String?, packages: 
     // The libraries to wish to: those here first, then the most recently updated.
     val libraries = remember(catalog, login) {
         val installed = Store.config.libraries.filter { Community.cameFrom(ctx, it) == source }.mapNotNullTo(HashSet()) { it.community }
-        catalog.orEmpty().filter { it.wishes == true && !it.private && !it.hidden && (login == null || !it.owner.equals(login, ignoreCase = true)) }
+        catalog.orEmpty().filter { Wishes.takes(it, login) }
             .sortedWith(compareByDescending<Community.Entry> { it.id in installed }.thenByDescending { it.updated }) to installed
     }
     var picked by rememberSaveable { mutableStateOf(fixed) }
