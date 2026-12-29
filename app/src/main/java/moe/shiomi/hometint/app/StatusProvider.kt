@@ -9,6 +9,8 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import androidx.core.net.toUri
+import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Keys
 
@@ -27,6 +29,8 @@ class StatusProvider : ContentProvider() {
         if (method == Keys.ASK_PUBLISH) {
             if (!hooked(ctx.packageManager.getPackagesForUid(uid))) return null
             Store.appsChanged()
+            // (Packs that update by themselves may have an icon for it too: in the job, as making one takes long.)
+            if (IconPackExport.records(ctx).any { it.auto }) ctx.contentResolver.notifyChange(Keys.NEW_APPS_URI.toUri(), null)
             return Bundle()
         }
         if (uid != 0 && uid != android.os.Process.SHELL_UID) return null

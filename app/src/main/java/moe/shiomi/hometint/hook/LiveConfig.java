@@ -50,12 +50,17 @@ final class LiveConfig {
     /** A remote file couldn't be read for the icon being built on this thread (see MonoLayer.attach). */
     private static final ThreadLocal<boolean[]> fileFailed = ThreadLocal.withInitial(() -> new boolean[1]);
 
+    /** The settings the icon being built on this thread began with. */
+    private static final ThreadLocal<moe.shiomi.hometint.core.IconStamps> begunWith = new ThreadLocal<>();
+
     static void beginIcon() {
         fileFailed.get()[0] = false;
+        begunWith.set(stamps);
     }
 
+    /** Whether the icon isn't the one its app is to have: a file missing, or new settings read while it was made. */
     static boolean iconFileFailed() {
-        return fileFailed.get()[0];
+        return fileFailed.get()[0] || begunWith.get() != stamps;
     }
 
     /**
@@ -364,26 +369,37 @@ final class LiveConfig {
         return c == null || c.bitmap(size) != null;
     }
 
+    /** The packages of [colors] with a picture for one of their targets, and those the system's own icon ("-") is set for one of. */
+    private static volatile java.util.Set<String> pictured = java.util.Collections.emptySet();
+    private static volatile java.util.Set<String> systemIcons = java.util.Collections.emptySet();
+
     /** Whether package [pkg] or one of its activities has a colour icon with a picture (not the system's own icon). */
     static boolean anyColorPicture(String pkg) {
-        java.util.Map<String, ColorIcon> m = colors;
-        if (m.isEmpty() || pkg == null) return false;
-        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
-            String k = e.getKey();
-            if (e.getValue().file != null && (k.equals(pkg) || k.startsWith(pkg + "/"))) return true;
-        }
-        return false;
+        return pkg != null && pictured.contains(pkg);
     }
 
     /** Whether the system's own icon ("-") is set for package [pkg] or one of its activities. */
     static boolean systemIconSet(String pkg) {
-        java.util.Map<String, ColorIcon> m = colors;
-        if (m.isEmpty() || pkg == null) return false;
-        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
-            String k = e.getKey();
-            if (e.getValue().file == null && (k.equals(pkg) || k.startsWith(pkg + "/"))) return true;
-        }
-        return false;
+        return pkg != null && systemIcons.contains(pkg);
+    }
+
+    private static void setColors(java.util.Map<String, ColorIcon> m) {
+        pictured = packages(m, c -> c.file != null);
+        systemIcons = packages(m, c -> c.file == null);
+        colors = m;
+    }
+
+    /** The packages of [m]'s targets whose colour icon is [like]. */
+    private static java.util.Set<String> packages(java.util.Map<String, ColorIcon> m, java.util.function.Predicate<ColorIcon> like) {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) if (like.test(e.getValue())) out.add(packageOf(e.getKey()));
+        return out;
+    }
+
+    /** The package of a target ("package" or "package/activity"). */
+    private static String packageOf(String target) {
+        int slash = target.indexOf('/');
+        return slash < 0 ? target : target.substring(0, slash);
     }
 
     /**
@@ -457,18 +473,6 @@ final class LiveConfig {
         return m;
     }
 
-    /** The packages of [m]'s targets whose colour icon has a picture for dark mode. */
-    private static java.util.Set<String> darkPackages(java.util.Map<String, ColorIcon> m) {
-        java.util.HashSet<String> out = new java.util.HashSet<>();
-        for (java.util.Map.Entry<String, ColorIcon> e : m.entrySet()) {
-            if (e.getValue().dark == null) continue;
-            String t = e.getKey();
-            int slash = t.indexOf('/');
-            out.add(slash < 0 ? t : t.substring(0, slash));
-        }
-        return out;
-    }
-
     /** Each app's icon state for the launcher's icon cache (see IconStamps). */
     private static volatile moe.shiomi.hometint.core.IconStamps stamps = moe.shiomi.hometint.core.IconStamps.EMPTY;
 
@@ -505,30 +509,41 @@ final class LiveConfig {
      * of them is updated; "" when none.
      */
     private static String sourcesPart(String pkg) {
-        Rules r = rules;
         android.content.pm.PackageManager pm = packages;
-        if (pkg == null || pm == null || r.rules.isEmpty()) return "";
-        StringBuilder b = null;
-        for (java.util.Map.Entry<String, Rules.Rule> e : r.rules.entrySet()) {
-            Rules.Rule rule = e.getValue();
-            String key = e.getKey();
-            if (rule.kind != Rules.Kind.PKG || rule.pkg == null || !(key.equals(pkg) || key.startsWith(pkg + "/"))) continue;
-            long v = sourceVersions.computeIfAbsent(rule.pkg, source -> {
+        java.util.List<String> sources = pkg == null || pm == null ? null : borrowed.get(pkg);
+        if (sources == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (String from : sources) {
+            long v = sourceVersions.computeIfAbsent(from, source -> {
                 try {
                     return pm.getPackageInfo(source, 0).lastUpdateTime;
                 } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException x) {
                     return -1L;
                 }
             });
-            if (b == null) b = new StringBuilder();
             b.append("-s").append(Long.toHexString(v));
         }
-        return b == null ? "" : b.toString();
+        return b.toString();
+    }
+
+    /** The apps the rules take glyphs from, by the package that shows them (in the rules' order: the state has theirs). */
+    private static volatile java.util.Map<String, java.util.List<String>> borrowed = java.util.Collections.emptyMap();
+
+    private static void setRules(Rules r) {
+        java.util.HashMap<String, java.util.List<String>> m = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, Rules.Rule> e : r.rules.entrySet()) {
+            Rules.Rule rule = e.getValue();
+            if (rule.kind == Rules.Kind.PKG && rule.pkg != null) {
+                m.computeIfAbsent(packageOf(e.getKey()), k -> new java.util.ArrayList<>()).add(rule.pkg);
+            }
+        }
+        borrowed = m;
+        rules = r;
     }
 
     /** Whether a rule takes a glyph from package [source]. */
     static boolean isSource(String source) {
-        for (Rules.Rule rule : rules.rules.values()) if (rule.kind == Rules.Kind.PKG && source.equals(rule.pkg)) return true;
+        for (java.util.List<String> sources : borrowed.values()) if (sources.contains(source)) return true;
         return false;
     }
 
@@ -563,17 +578,14 @@ final class LiveConfig {
             f.addAction(android.content.Intent.ACTION_DATE_CHANGED);
             f.addAction(android.content.Intent.ACTION_TIME_CHANGED);
             f.addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED);
-            // (Each minute: a default app chosen since moves an icon pack's keyword icon; no broadcast tells of it.)
-            f.addAction(android.content.Intent.ACTION_TIME_TICK);
             // (Before the first unlock most default apps can't be asked for.)
             f.addAction(android.content.Intent.ACTION_USER_UNLOCKED);
             android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, android.content.Intent i) {
-                    boolean unlocked = android.content.Intent.ACTION_USER_UNLOCKED.equals(i.getAction());
-                    if (unlocked || android.content.Intent.ACTION_TIME_TICK.equals(i.getAction())) {
-                        if (unlocked || Screens.shown()) checkKeywords();
-                        if (unlocked && PackLaunchers.active()) PackLaunchers.refresh();
+                    if (android.content.Intent.ACTION_USER_UNLOCKED.equals(i.getAction())) {
+                        checkKeywords();
+                        if (PackLaunchers.active()) PackLaunchers.refresh();
                         return;
                     }
                     // (The clock is often set by a second or two: no icon changes by that.)
@@ -587,7 +599,11 @@ final class LiveConfig {
             day = Resolver.day();
             if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
             else app.registerReceiver(r, f);
-            Screens.onBack(app, LiveConfig::checkKeywords);
+            // (Each minute: a default app chosen since moves an icon pack's keyword icon; no broadcast tells of it.)
+            if (app instanceof android.app.Application a) {
+                Screens.eachMinute(a, new android.os.Handler(android.os.Looper.getMainLooper()),
+                        () -> Screens.shown() && PackLayer.packChosen(), LiveConfig::checkKeywords);
+            }
             NewApps.watch(app);
         } catch (Throwable t) {
             ModuleMain.log("date changes not watched: " + t);
@@ -734,6 +750,7 @@ final class LiveConfig {
 
     private static void reload() {
         SharedPreferences from = prefs;
+        String packBefore = iconPack;
         try {
             ownIcons = Keys.PACK_LAUNCHERS.contains(ModuleMain.launcher) && from != null && from.getBoolean(Keys.OWN_ICONS, false);
         } catch (Throwable t) {
@@ -742,10 +759,10 @@ final class LiveConfig {
         // (As if nothing was set.)
         if (ownIcons) from = null;
         try {
-            rules = Rules.from(from);
+            setRules(Rules.from(from));
         } catch (Throwable t) {
             ModuleMain.log("config unreadable, using defaults: " + t);
-            rules = Rules.DEFAULT;
+            setRules(Rules.DEFAULT);
         }
         try {
             SharedPreferences p = from;
@@ -755,9 +772,9 @@ final class LiveConfig {
             launcherMenu = p != null && p.getBoolean(Keys.LAUNCHER_MENU, false);
             monet = p != null && p.getBoolean(Keys.MONET, false);
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
-            colors = parseColors(colorText);
+            setColors(parseColors(colorText));
             LibraryLive.load(p == null ? null : p.getString(Keys.LIVE, ""));
-            java.util.Set<String> dark = darkPackages(colors);
+            java.util.Set<String> dark = packages(colors, c -> c.dark != null);
             dark.addAll(LibraryLive.darkPackages());
             darkPackages = dark;
             stamps = p == null ? moe.shiomi.hometint.core.IconStamps.EMPTY : moe.shiomi.hometint.core.IconStamps.of(
@@ -772,7 +789,7 @@ final class LiveConfig {
             fillShape = false;
             launcherMenu = false;
             monet = false;
-            colors = java.util.Collections.emptyMap();
+            setColors(java.util.Collections.emptyMap());
             LibraryLive.load(null);
             darkPackages = java.util.Collections.emptySet();
             stamps = moe.shiomi.hometint.core.IconStamps.EMPTY;
@@ -781,7 +798,8 @@ final class LiveConfig {
         for (java.util.Map.Entry<String, Object> e : files.snapshot().entrySet()) if (e.getValue() == MISSING) files.remove(e.getKey());
         for (java.util.Map.Entry<String, Object> e : colorFiles.snapshot().entrySet()) if (e.getValue() == MISSING) colorFiles.remove(e.getKey());
         Resolver.clearCache();
-        PackSource.clearCache();
+        if (iconPack.equals(packBefore)) PackSource.settingsChanged();
+        else PackSource.clearCache();
     }
 
     /** Same path the launcher takes when the icon theme changes: drop cached icons, reload the model. */

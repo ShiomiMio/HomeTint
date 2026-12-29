@@ -330,23 +330,22 @@ final class PackClocks {
 
     private static synchronized void start() {
         Context ctx = StatusReport.application();
-        if (handler != null || !(ctx instanceof Application)) return;
+        if (handler != null || !(ctx instanceof Application app)) return;
         HandlerThread t = new HandlerThread("HomeTint-clock", Process.THREAD_PRIORITY_BACKGROUND);
         t.start();
         handler = new Handler(t.getLooper());
-        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
-        f.addAction(Intent.ACTION_TIME_CHANGED);
+        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         BroadcastReceiver r = new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
-                if (!Intent.ACTION_TIME_TICK.equals(i.getAction())) drawnMinute = -1;
+                drawnMinute = -1;
                 draw();
             }
         };
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ctx.registerReceiver(r, f, null, handler, Context.RECEIVER_NOT_EXPORTED);
         else ctx.registerReceiver(r, f, null, handler);
-        Screens.onBack(ctx, () -> handler.post(PackClocks::draw));
+        Screens.eachMinute(app, handler, PackClocks::onScreen, PackClocks::draw);
         // (The launcher is still loading its home screen: what is not there yet keeps its stored picture.)
         for (long after : START_DRAWS_MS) handler.postDelayed(() -> {
             drawnMinute = -1;

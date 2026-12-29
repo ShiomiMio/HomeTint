@@ -98,9 +98,14 @@ public final class Keys {
     public static final String STATUS_AUTHORITY = "moe.shiomi.hometint.status";
     /**
      * Method of that provider, the only one it answers a hooked launcher: an app was installed, so HomeTint publishes
-     * again, with the icons it has for it. (ColorOS may refuse to start HomeTint for it: PackRefreshJob does it too.)
+     * again, with the icons it has for it.
      */
     public static final String ASK_PUBLISH = "ask_publish";
+    /**
+     * Of that provider: told as changed where the system refuses to start HomeTint for the launcher (ColorOS may). A job
+     * waits for it (PackRefreshJob), and the system starts that itself.
+     */
+    public static final String NEW_APPS_URI = "content://" + STATUS_AUTHORITY + "/new_apps";
 
     // ---- settings app → launcher bridge -----------------------------------------------------------------------------
     // Settings app → launcher queries. The app calls an exported provider of the launcher; the hook answers

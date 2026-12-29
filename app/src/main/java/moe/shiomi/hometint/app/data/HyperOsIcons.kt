@@ -188,6 +188,9 @@ object HyperOsIcons {
     /** Whether the theme has HomeTint's icons. */
     internal fun written(ctx: Context): Boolean = prefs(ctx).getBoolean("written", false)
 
+    /** Whether some of them show the day, as written last. */
+    internal fun dayIcons(ctx: Context): Boolean = prefs(ctx).getBoolean("day_icons", false)
+
     /** [request] on the calling thread (background jobs), with the settings as they are now. */
     @WorkerThread
     fun syncNow(ctx: Context) {
@@ -343,6 +346,7 @@ object HyperOsIcons {
                         putBoolean("mode_icons", modeIcons)
                         putString("inputs", inputs.hash(dayIcons, modeIcons))
                     }
+                    HyperOsIconsJob.followDays(ctx)
                     if (out.lineSequence().none { it == ThemeRefresh.DONE || it == "same" || it == "later" }) Log.w(TAG, "hyperos icons: refresh: $out")
                     problem = null
                 }

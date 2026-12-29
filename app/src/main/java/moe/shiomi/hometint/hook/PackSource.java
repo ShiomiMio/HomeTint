@@ -132,6 +132,13 @@ final class PackSource {
 
     static void clearCache() {
         cache.clear();
+        settingsChanged();
+    }
+
+    /** HomeTint's settings changed: what was made with them goes, the packs read (long for a large one) stay. */
+    static void settingsChanged() {
+        // (One that couldn't be read is tried again.)
+        cache.values().removeIf(c -> c.source == NONE);
         PackLayer.forgetClocks();
         keywordApps.clear();
     }

@@ -37,6 +37,7 @@ class HookTargetsTest {
             "getHistoricalProcessExitReasons", "getReason", "getTimestamp", "getList", // the crash guard's exit reasons
             "getOplusExtraConfiguration", // ColorOS' Configuration
             "onVisibilityAggregated", // View
+            "mActivities", // ActivityThread
         )
     }
 }

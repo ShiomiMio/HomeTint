@@ -37,6 +37,9 @@
 - Unfolding, or a window made wider, keeps the tab chosen, the place scrolled to and what was typed on the main pages.
 - Automatic backup no longer overwrites backups another installation left in the folder.
 - Starts a little faster.
+- Uses less power: HomeTint starts in the background far less often, and the module no longer runs each minute while the
+  launcher is off screen.
+- New apps get their icon at once also where the system doesn't let the launcher start HomeTint.
 - Uses less power: the turning shapes on empty pages and About are drawn less often and rest after a minute, and icon
   previews are released from memory in the background.
 

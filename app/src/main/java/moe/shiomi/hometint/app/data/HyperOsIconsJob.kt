@@ -15,6 +15,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import java.time.Duration
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import moe.shiomi.hometint.app.Edition
 
@@ -22,13 +24,16 @@ import moe.shiomi.hometint.app.Edition
  * HyperOS: the theme's icons drawn again when the system colours or dark mode change while HomeTint isn't open
  * (HyperOsIcons: Monet icons take the colours, and the launcher shows one set of icons, the mode's). Jobs the system
  * starts when one of those settings is written; each schedules itself again, as such a job runs once. After a restart
- * HyperOsBootReceiver starts one more. (New apps and the day come with PackRefreshJob.)
+ * HyperOsBootReceiver starts one more, and with icons that show the day one runs after midnight. (New apps come with
+ * PackRefreshJob.)
  */
 class HyperOsIconsJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread({
             try {
                 HyperOsIcons.syncNow(applicationContext)
+                // (Instead of a run of PackRefreshJob, seldom then: see refreshPeriod.)
+                if (params.jobId == NEXT_DAY) IconPackExport.refreshInBackground(applicationContext)
             } catch (t: Throwable) {
                 Log.w("HomeTint", "hyperos icons job failed", t)
             } finally {
@@ -62,6 +67,9 @@ class HyperOsIconsJob : JobService() {
 
         private const val AFTER_BOOT = 4205
 
+        /** After midnight, for the icons that show the day; with the phone's first waking, not waking it. */
+        private const val NEXT_DAY = 4207
+
         /** The first moments after a restart are left to the system and the launcher. */
         private const val AFTER_BOOT_MS = 5_000L
 
@@ -80,7 +88,26 @@ class HyperOsIconsJob : JobService() {
                 b.setTriggerContentUpdateDelay(t.delayMs)
                 js.schedule(b.build())
             }
+            if (!HyperOsIcons.supported || !Store.config.systemIcons || !HyperOsIcons.dayIcons(ctx)) js.cancel(NEXT_DAY)
+            else if (again == NEXT_DAY) nextDay(ctx, js)
+            else followDays(ctx)
         }
+
+        /** The icons were just written, or HomeTint starts: with some that show the day, NEXT_DAY waits for the next. */
+        internal fun followDays(ctx: Context) {
+            val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+            if (HyperOsIcons.dayIcons(ctx) && js.getPendingJob(NEXT_DAY) == null) nextDay(ctx, js)
+        }
+
+        private fun nextDay(ctx: Context, js: JobScheduler) {
+            js.schedule(
+                JobInfo.Builder(NEXT_DAY, ComponentName(ctx, HyperOsIconsJob::class.java)).setMinimumLatency(untilTomorrow(ZonedDateTime.now())).build(),
+            )
+        }
+
+        /** Milliseconds from [now] to just after the next midnight there. */
+        internal fun untilTomorrow(now: ZonedDateTime): Long =
+            Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay(now.zone)).toMillis() + TimeUnit.MINUTES.toMillis(1)
 
         /** HyperOsBootReceiver is off in the manifest, and on only while it has something to do. */
         private fun followBoot(ctx: Context, on: Boolean) {
@@ -101,16 +128,27 @@ class HyperOsIconsJob : JobService() {
         /**
          * How often PackRefreshJob is to run. The longer an app isn't opened, the fewer jobs Android lets it start,
          * whether they find something to do or not (JobScheduler's quota, HyperOS 4: 8 in as many hours after a day,
-         * 3 in a day after two): hourly ones would leave none for the jobs that follow dark mode and the colours.
+         * 3 in a day after two): frequent ones would leave none for the jobs that follow dark mode and the colours. And
+         * each starts HomeTint's process, mostly to find nothing: seldom, but on HyperOS, where the module isn't in the
+         * launcher to tell of new apps, and without the module, not as seldom as elsewhere.
          */
         fun refreshPeriod(ctx: Context): Long = refreshPeriod(
             HyperOsIcons.supported && Store.config.systemIcons,
+            HyperOsIcons.dayIcons(ctx),
             ctx.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket ?: UsageStatsManager.STANDBY_BUCKET_ACTIVE,
         )
 
-        /** [refreshPeriod] with the icons written into the theme or not ([icons]), for an app in standby [bucket]. */
-        internal fun refreshPeriod(icons: Boolean, bucket: Int): Long =
-            if (icons && bucket > UsageStatsManager.STANDBY_BUCKET_WORKING_SET) TimeUnit.DAYS.toMillis(1) else TimeUnit.HOURS.toMillis(1)
+        /**
+         * [refreshPeriod] with the icons written into the theme or not ([icons]), some of them showing the day ([days]:
+         * NEXT_DAY then does the same each day, and two runs would leave too few), for an app in standby [bucket], with the
+         * [module] or without.
+         */
+        internal fun refreshPeriod(icons: Boolean, days: Boolean, bucket: Int, module: Boolean = Edition.MODULE): Long =
+            when {
+                !icons -> TimeUnit.HOURS.toMillis(if (module) 6 else 3)
+                bucket > UsageStatsManager.STANDBY_BUCKET_WORKING_SET -> TimeUnit.DAYS.toMillis(if (days) 7 else 1)
+                else -> TimeUnit.HOURS.toMillis(3)
+            }
     }
 }
 

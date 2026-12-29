@@ -349,11 +349,26 @@ class HyperOsIconsTest {
     fun packRefreshJobLeavesJobsForDarkMode() {
         val hour = 3600_000L
         // (UsageStatsManager's buckets: active 10, working set 20, frequent 30, rare 40.)
-        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 10))
-        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 20))
-        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 30))
-        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, bucket = 40))
-        assertEquals(hour, HyperOsIconsJob.refreshPeriod(icons = false, bucket = 40))
+        assertEquals(3 * hour, HyperOsIconsJob.refreshPeriod(icons = true, days = false, bucket = 10))
+        assertEquals(3 * hour, HyperOsIconsJob.refreshPeriod(icons = true, days = false, bucket = 20))
+        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, days = false, bucket = 30))
+        assertEquals(24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, days = false, bucket = 40))
+        // (The job after midnight does its work.)
+        assertEquals(7 * 24 * hour, HyperOsIconsJob.refreshPeriod(icons = true, days = true, bucket = 40))
+        assertEquals(3 * hour, HyperOsIconsJob.refreshPeriod(icons = true, days = true, bucket = 10))
+        assertEquals(6 * hour, HyperOsIconsJob.refreshPeriod(icons = false, days = false, bucket = 40, module = true))
+        assertEquals(3 * hour, HyperOsIconsJob.refreshPeriod(icons = false, days = false, bucket = 40, module = false))
+    }
+
+    @Test
+    fun theDaysIconsAreDrawnJustAfterMidnight() {
+        val minute = 60_000L
+        val tokyo = java.time.ZoneId.of("Asia/Tokyo")
+        assertEquals(minute + minute, HyperOsIconsJob.untilTomorrow(java.time.ZonedDateTime.of(2026, 12, 29, 23, 59, 0, 0, tokyo)))
+        assertEquals(24 * 60 * minute + minute, HyperOsIconsJob.untilTomorrow(java.time.ZonedDateTime.of(2026, 12, 29, 0, 0, 0, 0, tokyo)))
+        // (Clocks go back an hour that day.)
+        val berlin = java.time.ZoneId.of("Europe/Berlin")
+        assertEquals(25 * 60 * minute + minute, HyperOsIconsJob.untilTomorrow(java.time.ZonedDateTime.of(2026, 10, 25, 0, 0, 0, 0, berlin)))
     }
 
     @Test
