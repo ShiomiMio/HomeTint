@@ -159,7 +159,7 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
     var packUpdates by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(Unit) {
         // Matched-app counts change when apps are installed or removed.
-        val counts = withContext(Dispatchers.IO) { Store.config.libraries.associate { it.id to Libraries.matchedCount(ctx, it.id) } }
+        val counts = withContext(Dispatchers.IO) { Libraries.matchedCounts(ctx, Store.config.libraries.map(LibraryRef::id)) }
         Store.update { c -> c.copy(libraries = c.libraries.map { l -> counts[l.id]?.let { l.copy(matched = it) } ?: l }) }
     }
     LaunchedEffect(tick) {
