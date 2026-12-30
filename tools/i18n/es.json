@@ -415,6 +415,7 @@
   "system_icons_summary_hyperos": "Se aplica como iconos del tema a la pantalla de inicio, Ajustes y otras pantallas.",
   "system_icons_no_scope": "Selecciona “System Framework” en el ámbito de LSPosed y reinicia el teléfono.",
   "system_icons_replaced": "Se aplicaron los iconos de otro tema. Desactiva y vuelve a activar esta opción para usar los de HomeTint.",
+  "system_icons_other_theme": "Se aplicaron los iconos de otro tema.",
   "experimental": "Experimental",
   "color_icon_system": "Icono del sistema",
   "color_from": "De %1$s",

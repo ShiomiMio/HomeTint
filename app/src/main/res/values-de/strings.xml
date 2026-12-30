@@ -396,6 +396,7 @@
     <string name="system_icons_summary_hyperos">Gilt für den Startbildschirm, die Einstellungen und andere Ansichten, als Symbole des Designs.</string>
     <string name="system_icons_no_scope">Wähle im LSPosed-Geltungsbereich „System Framework“ aus und starte das Telefon neu.</string>
     <string name="system_icons_replaced">Die Symbole eines anderen Designs wurden angewendet. Schalte dies aus und wieder ein, um die von HomeTint zu verwenden.</string>
+    <string name="system_icons_other_theme">Die Symbole eines anderen Designs wurden angewendet.</string>
     <string name="experimental">Experimentell</string>
     <string name="color_icon_system">Systemsymbol</string>
     <string name="color_from">Aus %1$s</string>

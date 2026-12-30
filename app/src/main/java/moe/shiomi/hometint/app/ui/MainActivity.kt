@@ -154,7 +154,7 @@ private enum class StatusAction(val label: Int) {
     REARM(R.string.rearm), SCOPE(R.string.status_scope_action), RESTART(R.string.restart_launcher), ICON_STYLE(R.string.open),
     THEMED_ON(R.string.turn_on), EXPORT_LOG(R.string.export_log),
     SYSTEM_SCOPE(R.string.status_scope_action), RESTART_PHONE(R.string.restart_phone),
-    SYSTEM_ON(R.string.turn_on), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
+    SYSTEM_ON(R.string.turn_on), SYSTEM_APPLY(R.string.apply), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
 }
 /** [more]: a second, lesser action beside [action] (a text button). */
 private class Status(val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null) {
@@ -239,6 +239,7 @@ internal fun HomeScreen(nav: Nav) {
                 Store.update { it.copy(systemIcons = true) }
                 if (!HyperOsIcons.scoped()) act(StatusAction.SYSTEM_SCOPE)
             }
+            StatusAction.SYSTEM_APPLY -> HyperOsIcons.replaceTheme(ctx)
             StatusAction.RESTART_PHONE -> askRestart = true
             StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { openOrSay(ctx, Failures.START, it) }
             StatusAction.EXPORT_LOG -> exportLog.launch(LogExport.fileName())
@@ -691,7 +692,7 @@ private fun status(ctx: Context): Status? {
 private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
     val problem = when (HyperOsIcons.problem) {
         HyperOsIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
-        HyperOsIcons.Problem.THEME -> R.string.system_icons_replaced
+        HyperOsIcons.Problem.THEME -> R.string.system_icons_other_theme
         HyperOsIcons.Problem.FAILED -> R.string.system_icons_failed
         HyperOsIcons.Problem.NO_SCOPE, null -> null
     }
@@ -702,7 +703,8 @@ private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
         !HyperOsIcons.scoped() ->
             Status(Tone.WARN, R.string.system_icons, ctx.getString(R.string.system_icons_no_scope), StatusAction.SYSTEM_SCOPE)
         !HyperOsIcons.guardRunning() -> Status(Tone.WARN, R.string.status_restart_phone, null, StatusAction.RESTART_PHONE)
-        problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem), null)
+        problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem),
+            StatusAction.SYSTEM_APPLY.takeIf { problem == R.string.system_icons_other_theme })
         else -> Status(Tone.GOOD, R.string.status_active,
             ctx.getString(R.string.value_detail, ctx.getString(R.string.status_framework, s.framework), "API ${s.api}"), null)
     }

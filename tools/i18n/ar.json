@@ -415,6 +415,7 @@
   "system_icons_summary_hyperos": "ينطبق على الشاشة الرئيسية و«الإعدادات» والشاشات الأخرى بوصفه أيقونات السمة.",
   "system_icons_no_scope": "اختر «System Framework» في نطاق LSPosed، ثم أعد تشغيل الهاتف.",
   "system_icons_replaced": "تم تطبيق أيقونات سمة أخرى. أوقف هذا الخيار ثم شغّله مجددًا لاستخدام أيقونات HomeTint.",
+  "system_icons_other_theme": "تم تطبيق أيقونات سمة أخرى.",
   "experimental": "تجريبي",
   "color_icon_system": "أيقونة النظام",
   "color_from": "من «%1$s»",

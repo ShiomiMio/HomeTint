@@ -182,6 +182,17 @@ object HyperOsIcons {
         }
     }
 
+    /** HomeTint's icons once more, over the theme they gave way to ([Problem.THEME]): only when the user asks for it. */
+    fun replaceTheme(ctx: Context) {
+        if (!Edition.MODULE || !supported || keepAsIs(Store.config)) return
+        val app = ctx.applicationContext
+        // (As after turning the switch on: how it went shows once they are written, which takes seconds.)
+        problem = null
+        // (In turn with the runs: one under way may be about to give way.)
+        exec.execute { prefs(app).edit { remove("yielded") } }
+        request(app, Store.config)
+    }
+
     /** Settings or libraries that can't be read name no icons: the theme keeps the ones it has until they can be again. */
     private fun keepAsIs(c: Config) = Store.configUnreadable || c.systemIcons && Store.cannotRead()
 
