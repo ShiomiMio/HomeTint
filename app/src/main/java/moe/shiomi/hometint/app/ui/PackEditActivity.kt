@@ -380,7 +380,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         // Its icons as they are now.
         item(contentType = "look", key = "look") {
             Box(Modifier.padding(top = Spacing.Space200).fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceBright)) {
-                IconStrip(previewData, familiar, isDark(), Spacing.Space600, Modifier.padding(horizontal = Spacing.Space200, vertical = Spacing.Space150), color = style == Style.COLOR, pack = sample)
+                IconStrip(previewData, familiar, isDark(), Spacing.Space600, Modifier.padding(horizontal = Spacing.Space200, vertical = Spacing.Space150), color = style == Style.COLOR)
             }
         }
         // For whoever else gets the pack: who made it, what it is, its page.

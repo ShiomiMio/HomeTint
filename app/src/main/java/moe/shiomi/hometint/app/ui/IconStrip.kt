@@ -41,13 +41,18 @@ import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Rules
 
-/** The apps and what draws them (read off the main thread). */
+/** The apps and what draws them (read off the main thread); [pack]: as this icon pack has them. */
 internal class PreviewData(
     val apps: List<AppEntry>,
     val rules: Rules,
     val colors: Map<String, String>,
     val revision: Long,
-)
+    val pack: IconPackExport.Record? = null,
+) {
+    val look = pack?.let(PackLook::of)
+    /** What tells its pictures from those of the settings as they are, in the previews' cache. */
+    val of = if (pack == null) "" else ":${pack.library}:${pack.size}:${look?.id}"
+}
 
 /** [PreviewData] as the settings are now, followed as they change; [of]: as icon pack [of] is made from them. */
 @Composable
@@ -59,7 +64,7 @@ internal fun rememberPreviewData(of: IconPackExport.Record? = null): State<Previ
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val c = of?.let(IconPackExport::configFor) ?: Store.config
-                PreviewData(Apps.load(ctx), Store.previewRules(c), Store.colorMap(c, null), Store.revision)
+                PreviewData(Apps.load(ctx), Store.previewRules(c), Store.colorMap(c, null), Store.revision, of)
             }.getOrNull() ?: value
         }
     }
@@ -95,17 +100,11 @@ internal fun rememberFamiliar(data: PreviewData?): List<AppEntry> {
 /** More icons than any strip has room for aren't drawn. */
 private const val MOST = 24
 
-/**
- * As many of [apps]' Monet ([color]: colour) icons as fit side by side, [size] each; decorative (the row or page names
- * them). [pack]: as this icon pack has them.
- */
+/** As many of [apps]' Monet ([color]: colour) icons as fit side by side, [size] each; decorative (the row or page names them). */
 @Composable
-internal fun IconStrip(data: PreviewData?, apps: List<AppEntry>, dark: Boolean, size: Dp, modifier: Modifier = Modifier, color: Boolean = false,
-                       pack: IconPackExport.Record? = null) {
+internal fun IconStrip(data: PreviewData?, apps: List<AppEntry>, dark: Boolean, size: Dp, modifier: Modifier = Modifier, color: Boolean = false) {
     val ctx = LocalContext.current
     val px = LocalResources.current.getDimensionPixelSize(R.dimen.list_icon)
-    val look = remember(pack) { pack?.let(PackLook::of) }
-    val of = if (pack == null) "" else ":${pack.library}:${pack.size}:${look?.id}"
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val gap = Spacing.Space100
         val n = ((maxWidth + gap) / (size + gap)).toInt().coerceIn(1, MOST)
@@ -113,10 +112,10 @@ internal fun IconStrip(data: PreviewData?, apps: List<AppEntry>, dark: Boolean, 
             // (Its place is kept while the apps are read: the page doesn't move.)
             if (data == null || apps.isEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.padding(top = size))
             else apps.take(n).forEach { e ->
-                if (color) PreviewImage("color:${e.activityTarget}:${data.revision}:$dark$of", size) {
-                    if (look != null) Previews.packIcon(ctx, e, data.colors, look, px, dark) else Previews.colorIcon(ctx, e, data.colors, px, dark)
+                if (color) PreviewImage("color:${e.activityTarget}:${data.revision}:$dark${data.of}", size) {
+                    if (data.look != null) Previews.packIcon(ctx, e, data.colors, data.look, px, dark) else Previews.colorIcon(ctx, e, data.colors, px, dark)
                 }
-                else PreviewImage("app:${e.activityTarget}:${data.revision}:$dark$of", size, { Previews.drawerIcon(ctx, e, px) }) {
+                else PreviewImage("app:${e.activityTarget}:${data.revision}:$dark${data.of}", size, { Previews.drawerIcon(ctx, e, px) }) {
                     Previews.forApp(ctx, e, data.rules, px, dark).bitmap
                 }
             }
