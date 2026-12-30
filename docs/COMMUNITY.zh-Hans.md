@@ -64,8 +64,8 @@
 
 | 方法和路径 | 登录 | 说明 |
 |---|---|---|
-| `GET /api/v1/catalog` | 否 | 目录（见第 5 节），支持 `ETag` / `If-None-Match` |
-| `GET /api/v1/apps` | 否 | 目录中每个图标库包含的应用，按图标库文件列出：`packages` 是包名列表，`libraries` 以文件的 SHA-256 为键，值是在该列表中的位置。应用在设备上与已安装的应用比对；支持 `ETag` |
+| `GET /api/v1/catalog` | 否 | 目录（见第 5 节），支持 `ETag` / `If-None-Match`。应用最多读取 4 MB：达到 3.75 MB 后不能再公开更多图标库，会使目录接近 4 MB 的新版本也会被拒绝（507 `server_full`） |
+| `GET /api/v1/apps` | 否 | 目录中每个图标库包含的应用，按图标库文件列出：`packages` 是包名列表，`libraries` 以文件的 SHA-256 为键，值是在该列表中的位置。应用在设备上与已安装的应用比对；支持 `ETag`。同样不超过 4 MB：放不下时，列表最长的图标库不列出 |
 | `GET /api/v1/info` | 否 | 登录前显示的服务器信息：`name`、`operator`、`contact`、`location`、`privacy` 和 `rules`（政策页面的地址）、`policies`（政策版本）、`available`（所在地区是否可用） |
 | `GET /files/<sha256>.zip`、`/files/<sha256>-<n>.png`、`/files/code-<sha256>.png`、`/files/avatar-<sha256>.png` | 否 | 图标库、预览图、收款码图片和头像；图标库永久缓存，图片缓存一天；仅自己可见的图标库和审核期间不显示的收款码、头像只给本人和管理员（`private, no-store`）；下载限额见第 3 节 |
 | `POST /api/v1/login` | 否 | 开始登录，请求体 `{"challenge": base64url(SHA-256(校验串)), "app": 应用的链接方案}`：返回 `request`、`url`（在浏览器中打开）、`interval`、`expires`；缺少 `challenge` 或 `app`（或格式不对）时返回 `update_required` |

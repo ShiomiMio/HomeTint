@@ -35,7 +35,8 @@ import java.util.concurrent.Executors
  * uploading, deleting and reporting for signed-in users; hiding and reading reports for admins. Uploads are published
  * as soon as they pass [Validator]; reports from enough different users hide a library until an admin decides.
  */
-class Server(private val config: ServerConfig, private val store: Store, private val catalogFull: Int = CATALOG_FULL) {
+class Server(private val config: ServerConfig, private val store: Store,
+             private val catalogFull: Int = CATALOG_FULL, private val catalogMost: Int = CATALOG_MOST) {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build()
     private val logins = ConcurrentHashMap<String, LoginRequest>()
     private val uploads = ConcurrentHashMap<String, MutableList<Long>>()
@@ -1229,6 +1230,21 @@ class Server(private val config: ServerConfig, private val store: Store, private
         if (catalogNow().second.size > catalogFull) throw Rejected("server_full", 507)
     }
 
+    /**
+     * A new version ([checked]) of [old] is refused when what it says about itself (a longer description, translations)
+     * would take the catalog past what every app reads ([catalogMost]). One that says no more than before never is.
+     */
+    private fun catalogStillFits(old: Library, checked: Checked) {
+        if (!listed(old)) return
+        val info = checked.info
+        val new = old.copy(name = info.name.orEmpty(), author = info.author, description = info.description, translations = withinBudget(info.translations),
+            license = info.license, homepage = info.homepage, version = info.version, mono = checked.mono, color = checked.color,
+            previews = checked.previews.mapIndexed { i, (ext, _) -> "${old.sha256}-$i.$ext" }, previewKinds = checked.kinds)
+        fun size(l: Library) = Json.write(entry(l)).toByteArray().size
+        val more = size(new) - size(old)
+        if (more > 0 && catalogNow().second.size + more > catalogMost) throw Rejected("server_full", 507)
+    }
+
     private fun catalog(c: Call) {
         limiter.check("catalog:" + c.client, 600, 60_000)
         val cached = catalogNow()
@@ -1249,6 +1265,8 @@ class Server(private val config: ServerConfig, private val store: Store, private
     /**
      * `{"packages": […], "libraries": {"<zip's SHA-256>": [indexes into packages]}}`: which apps the libraries of the catalog
      * have icons for. The same for everyone: an app counts by itself which of them are on its device, and says nothing of it.
+     * Never more than an app reads ([catalogMost]): the shortest lists of names come first, and a library whose own doesn't
+     * fit any more is left out (an app shows no figure for it), so one with very many can't take the rest away from everyone.
      */
     private fun catalogApps(c: Call) {
         limiter.check("catalog:" + c.client, 600, 60_000)
@@ -1258,7 +1276,16 @@ class Server(private val config: ServerConfig, private val store: Store, private
                 val zips = store.all().filter(::listed).map { it.sha256 }.distinct()
                 appsOf.keys.retainAll(zips.toSet())
                 val packages = LinkedHashMap<String, Int>()
-                val libraries = zips.associateWith { sha -> appsOf.getOrPut(sha) { apps.of(sha).keys.sorted() }.map { packages.getOrPut(it) { packages.size } } }
+                val libraries = LinkedHashMap<String, List<Int>>()
+                var size = 64
+                for ((sha, names) in zips.map { it to appsOf.getOrPut(it) { apps.of(it).keys.sorted() } }.sortedBy { (_, names) -> names.sumOf { it.length } }) {
+                    // (As written below: the zip's name, each place in the list and each name new to it, with quotes and commas.)
+                    val place = (packages.size + names.size).toString().length + 1
+                    val more = sha.length + 6 + names.sumOf { place + if (it in packages) 0 else it.length + 3 }
+                    if (size + more > catalogMost) continue
+                    size += more
+                    libraries[sha] = names.map { packages.getOrPut(it) { packages.size } }
+                }
                 val bytes = Json.write(linkedMapOf("packages" to packages.keys.toList(), "libraries" to libraries)).toByteArray()
                 Triple(version, bytes, "\"" + sha256(bytes).take(32) + "\"").also { appsCache = it }
             }
@@ -3398,6 +3425,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
                         store.addIncident(s.userId, "reupload")
                         throw Rejected("taken_down", 403)
                     }
+                    if (replace != null && private != true) catalogStillFits(replace, checked)
                     // (Deleted by its uploader while hidden and sent again: hidden again, for the admin it never reached.)
                     val again = store.wasWithdrawn(sha, checked.print)
                     if (again) store.addIncident(s.userId, "reupload")
@@ -5051,6 +5079,8 @@ class Server(private val config: ServerConfig, private val store: Store, private
         const val CONTACTS_MAX = Contacts.MAX_ENTRIES
         /** The catalog's size from which no more libraries are added to it: apps read 4 MiB (the rest is for new versions). */
         private const val CATALOG_FULL = (4 shl 20) - (256 shl 10)
+        /** The size new versions may bring it to, and that of the list of its libraries' apps: a little less than apps read. */
+        private const val CATALOG_MOST = (4 shl 20) - (64 shl 10)
         /** Authors one may follow. */
         private const val FOLLOW_MAX = 1000
         /** Authors in one answer at most. */

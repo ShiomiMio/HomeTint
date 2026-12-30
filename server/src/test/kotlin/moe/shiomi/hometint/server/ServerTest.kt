@@ -607,6 +607,67 @@ class ServerTest {
         assertEquals(true, json(post("replace=$id&private=1", next)).obj("library")!!["private"])
     }
 
+    /** The server started again on another port, with [most] bytes as what an app reads of the catalog. */
+    private fun restartWithAtMost(most: Int) {
+        server.stop()
+        val port = nextPort()
+        base = "http://127.0.0.1:$port/"
+        server = Server(ServerConfig(port = port, dataDir = dir, publicUrl = base, mockGithub = true), Store(dir), catalogMost = most).also { it.start() }
+    }
+
+    @Test
+    fun aNewVersionCantTakeTheCatalogPastWhatAppsRead() {
+        val alice = signIn("alice")
+        fun version(n: String, description: String) = zip(mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to "Long", "license" to "CC0 1.0",
+            "version" to n, "description" to description)).toByteArray(), "com.a/icon.png" to png(64), "com.v${n.replace('.', '_')}/icon.png" to png(64)))
+        fun post(query: String, body: ByteArray) = send("POST", "api/v1/libraries?$query", body, alice, "application/zip")
+        val id = json(post("", version("1.0", "x".repeat(200)))).obj("library")!!.str("id")
+        restartWithAtMost(send("GET", "api/v1/catalog").body().size + 100)
+        // (The two versions differ in their icons as well: the catalog has room for that, not for 200 characters more.)
+        val refused = post("replace=$id", version("1.1", "x".repeat(400)))
+        assertEquals("server_full", json(refused).str("error"))
+        assertEquals(507, refused.statusCode())
+        assertEquals("1.0", entryOf(id)!!["version"])
+        // A version that says as much as before, or less, is taken, also in a catalog past its size; so is a private one.
+        assertEquals(201, post("replace=$id", version("1.2", "x".repeat(200))).statusCode())
+        restartWithAtMost(0)
+        assertEquals(201, post("replace=$id", version("1.3", "x".repeat(100))).statusCode())
+        assertEquals("1.3", entryOf(id)!!["version"])
+        assertEquals(201, post("replace=$id&private=1", version("1.4", "x".repeat(400))).statusCode())
+        assertEquals(201, post("replace=$id", version("1.5", "x".repeat(500))).statusCode())
+    }
+
+    @Test
+    fun theListOfAppsStaysWithinWhatAppsReadWhateverIsUploaded() {
+        val alice = signIn("alice")
+        val picture = png(64)
+        fun add(name: String, icons: List<String>) = json(send("POST", "api/v1/libraries",
+            zip(mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to name, "license" to "CC0 1.0")).toByteArray()) + icons.associate { "$it/icon.png" to picture }),
+            alice, "application/zip")).obj("library")!!.str("sha256")
+        val huge = add("Huge", (1..300).map { "com." + "a".repeat(200) + it })
+        val small = add("Small", (1..150).map { "com.example.app$it" })
+        val other = add("Other", (100..220).map { "com.example.app$it" })
+        fun shown(): Map<String, Set<String>> = json(send("GET", "api/v1/apps")).let { o ->
+            val packages = o.list("packages")
+            o.obj("libraries")!!.mapValues { (_, places) -> (places as List<*>).map { packages[(it as Number).toInt()] as String }.toSet() }
+        }
+        val all = shown()
+        assertEquals(setOf(huge, small, other), all.keys)
+        val whole = send("GET", "api/v1/apps").body().size
+        // Too much with the huge one: it alone is left out, and the others' apps are as before.
+        restartWithAtMost(whole - 1)
+        assertEquals(all - huge, shown())
+        assertTrue(send("GET", "api/v1/apps").body().size < whole)
+        // Room for one library, for all, for none: never past the limit.
+        for (most in listOf(0, 100, 3_000, 5_000, 6_000, 20_000, whole + 2_000)) {
+            restartWithAtMost(most)
+            val size = send("GET", "api/v1/apps").body().size
+            assertTrue("$most: $size", size <= maxOf(most, 64))
+            assertTrue(shown().all { (sha, apps) -> apps == all[sha] })
+        }
+        assertEquals(all, shown())
+    }
+
     @Test
     fun privateLibrariesAreTheUploadersAloneAndExpire() {
         val alice = signIn("alice")

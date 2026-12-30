@@ -205,8 +205,8 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 
 | Method and path | Sign-in | Description |
 |---|---|---|
-| `GET /api/v1/catalog` | No | Catalogue (see section 5); supports `ETag` / `If-None-Match` |
-| `GET /api/v1/apps` | No | The apps of every library in the catalogue, by library file: `packages` lists package names, `libraries` maps a file's SHA-256 to positions in that list. The app matches it against the installed apps on the device; supports `ETag` |
+| `GET /api/v1/catalog` | No | Catalogue (see section 5); supports `ETag` / `If-None-Match`. The app reads at most 4 MB of it: from 3.75 MB on, no more libraries can be made public, and a new version that would bring it close to 4 MB is refused (507 `server_full`) |
+| `GET /api/v1/apps` | No | The apps of every library in the catalogue, by library file: `packages` lists package names, `libraries` maps a file's SHA-256 to positions in that list. The app matches it against the installed apps on the device; supports `ETag`. It stays below 4 MB as well: the libraries with the longest lists are left out if it would get larger |
 | `GET /api/v1/info` | No | Server information shown before sign-in: `name`, `operator`, `contact`, `location`, `privacy` and `rules` (addresses of the policy pages), `policies` (policy versions), `available` (whether the service is available in the requester's region) |
 | `GET /files/<sha256>.zip`, `/files/<sha256>-<n>.png`, `/files/code-<sha256>.png`, `/files/avatar-<sha256>.png` | No | Libraries, previews, payment code images and profile pictures; a library is cached permanently, a picture for a day; "Only you" libraries, and payment codes and profile pictures not shown during moderation, are served only to their owner and administrators (`private, no-store`); for download limits see section 3 |
 | `POST /api/v1/login` | No | Starts a sign-in; request body `{"challenge": base64url(SHA-256(verifier)), "app": app's link scheme}`: returns `request`, `url` (to open in the browser), `interval`, `expires`; returns `update_required` when `challenge` or `app` is missing (or malformed) |

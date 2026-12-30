@@ -64,8 +64,8 @@
 
 | 方法和路徑 | 登入 | 說明 |
 |---|---|---|
-| `GET /api/v1/catalog` | 否 | 目錄（見第 5 節），支援 `ETag` / `If-None-Match` |
-| `GET /api/v1/apps` | 否 | 目錄中每個圖示庫包含的應用程式，依圖示庫檔案列出：`packages` 是套件名稱清單，`libraries` 以檔案的 SHA-256 為鍵，值是在該清單中的位置。應用程式在裝置上與已安裝的應用程式比對；支援 `ETag` |
+| `GET /api/v1/catalog` | 否 | 目錄（見第 5 節），支援 `ETag` / `If-None-Match`。應用程式最多讀取 4 MB：達到 3.75 MB 後不能再公開更多圖示庫，會使目錄接近 4 MB 的新版本也會被拒絕（507 `server_full`） |
+| `GET /api/v1/apps` | 否 | 目錄中每個圖示庫包含的應用程式，依圖示庫檔案列出：`packages` 是套件名稱清單，`libraries` 以檔案的 SHA-256 為鍵，值是在該清單中的位置。應用程式在裝置上與已安裝的應用程式比對；支援 `ETag`。同樣不超過 4 MB：放不下時，清單最長的圖示庫不列出 |
 | `GET /api/v1/info` | 否 | 登入前顯示的伺服器資訊：`name`、`operator`、`contact`、`location`、`privacy` 和 `rules`（政策頁面的網址）、`policies`（政策版本）、`available`（所在地區是否可用） |
 | `GET /files/<sha256>.zip`、`/files/<sha256>-<n>.png`、`/files/code-<sha256>.png`、`/files/avatar-<sha256>.png` | 否 | 圖示庫、預覽圖、收款碼圖片和頭像；圖示庫永久快取，圖片快取一天；僅限自己的圖示庫和審核期間不顯示的收款碼、頭像只提供給本人和管理員（`private, no-store`）；下載限額見第 3 節 |
 | `POST /api/v1/login` | 否 | 開始登入，請求主體 `{"challenge": base64url(SHA-256(驗證字串)), "app": 應用程式的連結配置}`：傳回 `request`、`url`（在瀏覽器中開啟）、`interval`、`expires`；缺少 `challenge` 或 `app`（或格式不正確）時傳回 `update_required` |
