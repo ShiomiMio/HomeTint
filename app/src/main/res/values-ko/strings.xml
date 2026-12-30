@@ -145,7 +145,8 @@
     <string name="export_backup">설정 백업</string>
     <string name="auto_backup">자동 백업</string>
     <string name="auto_backup_to">변경할 때마다 %1$s에 백업</string>
-    <string name="auto_backup_failed">마지막 백업에 실패했습니다. 이 설정을 껐다가 다시 켜서 폴더를 다시 선택하세요.</string>
+    <string name="auto_backup_failed">마지막 백업에 실패했습니다</string>
+    <string name="auto_backup_choose">폴더 선택</string>
     <string name="import_backup">설정 복원</string>
     <string name="reset_all">기본값으로 재설정</string>
     <string name="backed_up">설정을 백업했습니다</string>

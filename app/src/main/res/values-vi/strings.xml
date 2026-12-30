@@ -145,7 +145,8 @@
     <string name="export_backup">Sao lưu cài đặt</string>
     <string name="auto_backup">Tự động sao lưu</string>
     <string name="auto_backup_to">Vào %1$s sau mỗi lần thay đổi</string>
-    <string name="auto_backup_failed">Lần sao lưu gần nhất không thành công. Hãy tắt rồi bật lại để chọn lại thư mục.</string>
+    <string name="auto_backup_failed">Lần sao lưu gần nhất không thành công</string>
+    <string name="auto_backup_choose">Chọn thư mục</string>
     <string name="import_backup">Khôi phục cài đặt</string>
     <string name="reset_all">Đặt lại về mặc định</string>
     <string name="backed_up">Đã sao lưu cài đặt</string>

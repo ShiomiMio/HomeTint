@@ -145,7 +145,8 @@
     <string name="export_backup">Резервная копия настроек</string>
     <string name="auto_backup">Автоматическое копирование</string>
     <string name="auto_backup_to">В папку %1$s после каждого изменения</string>
-    <string name="auto_backup_failed">Последнее копирование не удалось. Выключите и снова включите параметр, чтобы выбрать папку заново.</string>
+    <string name="auto_backup_failed">Последнее копирование не удалось</string>
+    <string name="auto_backup_choose">Выбрать папку</string>
     <string name="import_backup">Восстановить настройки</string>
     <string name="reset_all">Сбросить до значений по умолчанию</string>
     <string name="backed_up">Резервная копия создана</string>

@@ -145,7 +145,8 @@
     <string name="export_backup">Ayarları yedekle</string>
     <string name="auto_backup">Otomatik yedekle</string>
     <string name="auto_backup_to">Her değişiklikten sonra %1$s klasörüne</string>
-    <string name="auto_backup_failed">Son yedekleme başarısız oldu. Klasörü yeniden seçmek için bu seçeneği kapatıp tekrar açın.</string>
+    <string name="auto_backup_failed">Son yedekleme başarısız oldu</string>
+    <string name="auto_backup_choose">Klasör seç</string>
     <string name="import_backup">Ayarları geri yükle</string>
     <string name="reset_all">Varsayılanlara sıfırla</string>
     <string name="backed_up">Ayarlar yedeklendi</string>

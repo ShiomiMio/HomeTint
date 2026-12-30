@@ -145,7 +145,8 @@
     <string name="export_backup">備份設定</string>
     <string name="auto_backup">自動備份</string>
     <string name="auto_backup_to">每次更改後備份至 %1$s</string>
-    <string name="auto_backup_failed">上次備份失敗。關閉後重新開啟以再次選擇資料夾。</string>
+    <string name="auto_backup_failed">上次備份失敗</string>
+    <string name="auto_backup_choose">選擇資料夾</string>
     <string name="import_backup">還原設定</string>
     <string name="reset_all">還原預設設定</string>
     <string name="backed_up">已備份設定</string>

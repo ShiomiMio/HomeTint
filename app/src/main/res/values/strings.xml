@@ -149,7 +149,8 @@
     <string name="export_backup">Back up settings</string>
     <string name="auto_backup">Back up automatically</string>
     <string name="auto_backup_to">To %1$s after each change</string>
-    <string name="auto_backup_failed">The last backup failed. Turn it off and on to choose the folder again.</string>
+    <string name="auto_backup_failed">The last backup failed</string>
+    <string name="auto_backup_choose">Choose folder</string>
     <string name="import_backup">Restore settings</string>
     <string name="reset_all">Reset to defaults</string>
     <string name="backed_up">Settings backed up</string>

@@ -227,12 +227,13 @@ fun Modifier.switchRow(on: Boolean): Modifier = semantics(mergeDescendants = tru
 
 /**
  * A setting that is on or off: the whole row switches it. [summary]: what it does, in the error colour when it says what
- * keeps it from working ([error]); [overline]: a word above the title ("Experimental").
+ * keeps it from working ([error]); [overline]: a word above the title ("Experimental"); [action]: a button under the
+ * summary that mends it.
  */
 @Composable
 fun SettingItem(
     icon: Int?, title: String, summary: String?, on: Boolean, shapes: ListItemShapes, error: Boolean = false, overline: String? = null,
-    enabled: Boolean = true, onChange: (Boolean) -> Unit,
+    enabled: Boolean = true, action: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit,
 ) {
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
@@ -244,7 +245,14 @@ fun SettingItem(
         leadingContent = icon?.let { { ListIcon(it) } },
         overlineContent = overline?.let { { Text(it) } },
         supportingContent = summary?.let {
-            { if (error) Text(it, color = MaterialTheme.colorScheme.error) else Text(it) }
+            {
+                val text = @Composable { if (error) Text(it, color = MaterialTheme.colorScheme.error) else Text(it) }
+                if (action == null) text() else Column {
+                    text()
+                    Spacer(Modifier.height(Spacing.Space100))
+                    action()
+                }
+            }
         },
         trailingContent = { SettingSwitch(on) },
     ) { Text(title) }

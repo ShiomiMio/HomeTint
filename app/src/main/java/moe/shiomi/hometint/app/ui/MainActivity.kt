@@ -357,11 +357,18 @@ internal fun HomeScreen(nav: Nav) {
     ) {
         kept.forEach { k ->
             group(null, 1, id = "kept:" + k.tag) { _, shapes ->
-                // (What a file or the create page was needed for can't be tried again from here.)
-                val again = k.job != Failures.Job.CUT_OFF
-                FailureItem(stringResource(k.job.text, k.name), k.detail, if (again) R.string.retry else null, shapes, onAction = {
-                    Failures.solved(ctx, k.job, k.id)
-                    retry(ctx.applicationContext, k)
+                val action = when (k.job) {
+                    // (What a file or the create page was needed for can't be tried again from here.)
+                    Failures.Job.CUT_OFF -> null
+                    // (Tried again by itself; mended on its page, where another folder is chosen.)
+                    Failures.Job.BACKUP -> R.string.open
+                    else -> R.string.retry
+                }
+                FailureItem(stringResource(k.job.text, k.name), k.detail, action, shapes, onAction = {
+                    if (k.job == Failures.Job.BACKUP) nav.open(Dest.SettingsPage(SettingsSection.BACKUP)) else {
+                        Failures.solved(ctx, k.job, k.id)
+                        retry(ctx.applicationContext, k)
+                    }
                 }) { Failures.solved(ctx, k.job, k.id) }
             }
         }
@@ -523,7 +530,7 @@ private fun retry(app: Context, k: Failures.Kept) {
         when (k.job) {
             Failures.Job.LIBRARY -> bestEffort { LibraryUpdates.check(app, fetch = true) }
             Failures.Job.PACK, Failures.Job.PACKS -> bestEffort { IconPackExport.updateStale(app) }
-            Failures.Job.CUT_OFF -> {}
+            Failures.Job.BACKUP, Failures.Job.CUT_OFF -> {}
         }
     }, "HomeTintRetry").start()
 }

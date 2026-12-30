@@ -11,6 +11,7 @@ import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import moe.shiomi.hometint.app.TestContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -166,6 +167,38 @@ class AutoBackupTest {
         // (Turned off and on again: its own are found again.)
         assertEquals(base, AutoBackup.settle(f, own = setOf(sum("two"), sum("one")), both = true, empty = false))
         assertEquals(3, f.names.size)
+    }
+
+    @Test
+    fun aBackupThatFailsIsToldOfOnce() {
+        val ctx = TestContext()
+        try {
+            val prefs = ctx.getSharedPreferences("auto_backup", 0)
+            // (Failing since before HomeTint told of it: told then as well.)
+            prefs.edit().putString("tree", "content://a").putString("name", "Backups").putBoolean("failed", true).apply()
+            fun told() = Failures.kept(ctx).filter { it.job == Failures.Job.BACKUP }.map { it.name to it.detail }
+            AutoBackup.ended(ctx, "content://a", IOException("gone"))
+            assertEquals(listOf("Backups" to "IOException: gone"), told())
+            // Closed on the start page: the next tries, one at every start, don't bring it back.
+            Failures.solved(ctx, Failures.Job.BACKUP, "")
+            AutoBackup.ended(ctx, "content://a", IOException("gone"))
+            assertEquals(emptyList<Any>(), told())
+            assertEquals(true, prefs.getBoolean("failed", false))
+            // One that went through takes the card with it, and a later failure is told anew.
+            AutoBackup.ended(ctx, "content://a", null)
+            assertEquals(false, prefs.getBoolean("failed", true))
+            AutoBackup.ended(ctx, "content://a", IOException("gone again"))
+            assertEquals(1, told().size)
+            AutoBackup.ended(ctx, "content://a", null)
+            assertEquals(emptyList<Any>(), told())
+            // Another folder chosen while it was written: the old one's failure is nobody's concern.
+            prefs.edit().putString("tree", "content://b").apply()
+            AutoBackup.ended(ctx, "content://a", IOException("gone"))
+            assertEquals(emptyList<Any>(), told())
+            assertEquals(false, prefs.getBoolean("failed", true))
+        } finally {
+            ctx.delete()
+        }
     }
 
     private companion object {

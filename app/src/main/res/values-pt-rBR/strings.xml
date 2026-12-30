@@ -145,7 +145,8 @@
     <string name="export_backup">Fazer backup das configurações</string>
     <string name="auto_backup">Backup automático</string>
     <string name="auto_backup_to">Em %1$s após cada alteração</string>
-    <string name="auto_backup_failed">O último backup falhou. Desative e reative esta opção para escolher a pasta de novo.</string>
+    <string name="auto_backup_failed">O último backup falhou</string>
+    <string name="auto_backup_choose">Escolher pasta</string>
     <string name="import_backup">Restaurar configurações</string>
     <string name="reset_all">Redefinir para o padrão</string>
     <string name="backed_up">Backup criado</string>

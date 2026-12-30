@@ -145,7 +145,8 @@
     <string name="export_backup">نسخ الإعدادات احتياطيًا</string>
     <string name="auto_backup">النسخ الاحتياطي التلقائي</string>
     <string name="auto_backup_to">إلى %1$s بعد كل تغيير</string>
-    <string name="auto_backup_failed">فشلت آخر عملية نسخ احتياطي. أوقف الخيار ثم فعّله لاختيار المجلد من جديد.</string>
+    <string name="auto_backup_failed">فشلت آخر عملية نسخ احتياطي</string>
+    <string name="auto_backup_choose">اختيار المجلد</string>
     <string name="import_backup">استعادة الإعدادات</string>
     <string name="reset_all">إعادة الضبط على الإعدادات التلقائية</string>
     <string name="backed_up">تم نسخ الإعدادات احتياطيًا</string>

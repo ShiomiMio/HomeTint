@@ -145,7 +145,8 @@
     <string name="export_backup">設定をバックアップ</string>
     <string name="auto_backup">自動でバックアップ</string>
     <string name="auto_backup_to">変更のたびに %1$s へ</string>
-    <string name="auto_backup_failed">前回のバックアップに失敗しました。オフにしてからオンにし、フォルダを選び直してください。</string>
+    <string name="auto_backup_failed">前回のバックアップに失敗しました</string>
+    <string name="auto_backup_choose">フォルダを選択</string>
     <string name="import_backup">設定を復元</string>
     <string name="reset_all">デフォルトに戻す</string>
     <string name="backed_up">設定をバックアップしました</string>

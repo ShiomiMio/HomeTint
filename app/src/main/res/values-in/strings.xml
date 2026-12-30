@@ -145,7 +145,8 @@
     <string name="export_backup">Cadangkan setelan</string>
     <string name="auto_backup">Cadangkan otomatis</string>
     <string name="auto_backup_to">Ke %1$s setelah setiap perubahan</string>
-    <string name="auto_backup_failed">Pencadangan terakhir gagal. Nonaktifkan lalu aktifkan lagi untuk memilih folder kembali.</string>
+    <string name="auto_backup_failed">Pencadangan terakhir gagal</string>
+    <string name="auto_backup_choose">Pilih folder</string>
     <string name="import_backup">Pulihkan setelan</string>
     <string name="reset_all">Setel ulang ke default</string>
     <string name="backed_up">Setelan dicadangkan</string>

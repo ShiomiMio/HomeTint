@@ -49,6 +49,8 @@ unlike English's, or plural forms Android doesn't use for it.
 - `status_themed_off_body`: quotes Pixel's Wallpaper & style › Icons › Minimal; use Pixel's own words in your language.
 - `hide_icon_synthetic`: quotes the LSPosed manager's own switch ("Stop apps hiding their launcher icons"); translate
   it as a switch name, in quotes.
+- `auto_backup_failed`, `auto_backup_choose`: the automatic backup's row while it fails (also a card on the start page),
+  and the button under it that opens the system's folder picker, to back up to that folder from then on.
 - `opt_mono`: a choice: make the icon from a monochrome image the user picks.
 - `mode_silhouette`, `mode_luma`, `mode_luma_inverse`: how an image becomes a one-colour glyph: its whole silhouette,
   its light parts, its dark parts.

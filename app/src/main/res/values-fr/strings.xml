@@ -145,7 +145,8 @@
     <string name="export_backup">Sauvegarder les paramètres</string>
     <string name="auto_backup">Sauvegarder automatiquement</string>
     <string name="auto_backup_to">Dans %1$s après chaque modification</string>
-    <string name="auto_backup_failed">La dernière sauvegarde a échoué. Désactivez puis réactivez l’option pour choisir à nouveau le dossier.</string>
+    <string name="auto_backup_failed">La dernière sauvegarde a échoué</string>
+    <string name="auto_backup_choose">Choisir un dossier</string>
     <string name="import_backup">Restaurer les paramètres</string>
     <string name="reset_all">Rétablir les valeurs par défaut</string>
     <string name="backed_up">Paramètres sauvegardés</string>
