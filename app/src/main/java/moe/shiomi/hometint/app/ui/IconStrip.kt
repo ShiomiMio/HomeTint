@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Theming
@@ -99,12 +100,13 @@ internal fun rememberFamiliar(data: PreviewData?, colored: Boolean = false): Lis
     return picked.value
 }
 
-/** How far the size of the colour icons goes up: as long as it changes one of [apps]' (Previews.largest); [shaped]: they all fill a shape. */
+/** How far the size of the colour icons goes up: as long as it changes one app's (Previews.largest); [shaped]: they all fill a shape. */
 @Composable
-internal fun rememberLargest(data: PreviewData?, apps: List<AppEntry>, shaped: Boolean): Float {
+internal fun rememberLargest(data: PreviewData?, shaped: Boolean): Float {
+    val apps = data?.apps
     val colors = data?.colors
     val most by produceState(Keys.MAX_SCALE, colors, apps) {
-        if (colors != null && apps.isNotEmpty()) value = withContext(Dispatchers.IO) { runCatching { Previews.largest(apps, colors) }.getOrDefault(Keys.MAX_SCALE) }
+        if (colors != null && apps != null) value = withContext(Dispatchers.IO) { Previews.largest(apps, colors) { ensureActive() } }
     }
     return if (shaped) 1f else most
 }

@@ -227,16 +227,25 @@ object Previews {
         return out to drawn.place(image.width, image.height).apply { offset(place.left.toFloat(), place.top.toFloat()) }
     }
 
-    /** The largest size that still changes a colour icon ([colors], as for colorIcon) of [apps]: until its picture reaches the edge (ColorLook). */
+    /**
+     * The largest size that still changes a colour icon ([colors], as for colorIcon) of one of [apps], in light or dark mode:
+     * until its picture reaches the edge (ColorLook). [go] is asked before each is read.
+     */
     @WorkerThread
-    fun largest(apps: List<AppEntry>, colors: Map<String, String>): Float {
-        val most = apps.maxOfOrNull { e ->
-            val spec = (colors[e.activityTarget] ?: colors[e.pkg])?.takeIf { it != "-" }?.split(':')
+    fun largest(apps: List<AppEntry>, colors: Map<String, String>, go: () -> Unit = {}): Float {
+        var most = 1f
+        for (given in apps.mapNotNullTo(LinkedHashSet()) { colors[it.activityTarget] ?: colors[it.pkg] }) {
+            val spec = given.takeIf { it != "-" }?.split(':') ?: continue
             // (Cut to the system's shape: it fills its place.)
-            if (spec == null || spec.getOrNull(1) == "system") 1f else Store.color(spec[0])?.let(ColorLook::reach) ?: 1f
-        } ?: 1f
+            if (spec.getOrNull(1) == "system") continue
+            for (file in listOfNotNull(spec[0], spec.getOrNull(2)?.takeIf { it.isNotEmpty() })) {
+                go()
+                most = maxOf(most, Store.color(file)?.let(ColorLook::reach) ?: 1f)
+                if (most >= Keys.MAX_SCALE) return Keys.MAX_SCALE
+            }
+        }
         // (Whole percents, as the slider has them.)
-        return (kotlin.math.floor(most * 100f) / 100f).coerceIn(1f, Keys.MAX_SCALE)
+        return kotlin.math.floor(most * 100f) / 100f
     }
 
     /** Whether HomeTint draws the colour icons on the launcher here itself, so that a shape and a size for all of them hold (Config.colorLook). */

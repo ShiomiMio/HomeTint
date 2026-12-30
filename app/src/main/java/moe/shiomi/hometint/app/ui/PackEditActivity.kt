@@ -220,7 +220,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     }
     val previewData = rememberPreviewData(sample).value
     val familiar = rememberFamiliar(previewData)
-    val colorLargest = rememberLargest(previewData, familiar, packCut)
+    val colorLargest = rememberLargest(previewData, packCut)
     val sizeEnd = if (style == Style.COLOR) colorLargest else largest
     val supportHeader = stringResource(R.string.support_author)
     val contactsHeader = stringResource(R.string.community_contacts)

@@ -107,7 +107,7 @@ internal fun ChainScreen(nav: Nav) {
     }
     val colorData = if (colorRows.isEmpty()) null else rememberPreviewData().value
     val colorApps = rememberFamiliar(colorData, colored = true)
-    val colorLargest = rememberLargest(colorData, colorApps, shaped = c.colorShape != null || c.fillShape)
+    val colorLargest = rememberLargest(colorData, shaped = c.colorShape != null || c.fillShape)
     var choosingPack by rememberSaveable { mutableStateOf(false) }
     val pinned = LocalWindowInfo.current.containerDpSize.height >= PINNED_FROM
     Page(title = stringResource(R.string.icon_effects), onBack = nav.back, snackbar = snackbar, failures = EFFECTS) {
