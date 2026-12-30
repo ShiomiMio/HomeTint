@@ -24,8 +24,10 @@ import io.github.libxposed.api.XposedInterface;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -84,10 +86,12 @@ final class PackClocks {
     private static Method itemSupplier;
     private static Method supplierForget;
     private static Method supplierGet;
-    /** vivo: its icon cache, that cache's update for an activity, and its updater's step showing updated icons. */
+    /** vivo: its icon cache, that cache's update for an activity, and its updater's steps showing updated icons. */
     private static Method cacheInstance;
     private static Method cacheUpdate;
     private static Method updaterInstance;
+    private static final List<Method> updaterSteps = new ArrayList<>();
+    /** The one of them used; null until the first minute. */
     private static Method updaterShow;
     static Handler handler;
     static int drawnMinute = -1;
@@ -221,18 +225,16 @@ final class PackClocks {
             if (!Modifier.isStatic(m.getModifiers())) continue;
             if (p.length == 0 && m.getReturnType() == updater) {
                 updaterInstance = m;
-            } else if (p.length == 2 && p[0] == updater && p[1] == List.class && m.getReturnType() == void.class
-                    && (updaterShow == null || m.getName().compareTo(updaterShow.getName()) < 0)) {
-                // (Two of these, for its clock and its weather app: both show whatever apps they are given.)
-                updaterShow = m;
+            } else if (p.length == 2 && p[0] == updater && p[1] == List.class && m.getReturnType() == void.class) {
+                m.setAccessible(true);
+                updaterSteps.add(m);
             }
         }
-        if (cacheInstance == null || cacheUpdate == null || updaterInstance == null || updaterShow == null) {
+        if (cacheInstance == null || cacheUpdate == null || updaterInstance == null || updaterSteps.isEmpty()) {
             ModuleMain.log("pack clocks show as drawn: no icon updater");
             return false;
         }
         updaterInstance.setAccessible(true);
-        updaterShow.setAccessible(true);
         followFolderViews(x, updater);
         return true;
     }
@@ -287,7 +289,7 @@ final class PackClocks {
     /** [lai]'s icon in the app list is a library's clock ([clock]) or not. */
     static void noteListed(LauncherActivityInfo lai, boolean clock) {
         String key = key(lai.getComponentName(), lai.getUser());
-        if (!clock || updaterShow == null) listed.remove(key);
+        if (!clock || updaterSteps.isEmpty()) listed.remove(key);
         else if (listed.put(key, lai) == null) start();
     }
 
@@ -407,7 +409,38 @@ final class PackClocks {
         // (Shown anew only: their picture in the cache has no clock.)
         if (!VivoIcons.colourList()) listed.clear();
         for (Map.Entry<String, LauncherActivityInfo> e : listed.entrySet()) if (!clocks.containsKey(e.getKey())) all.add(e.getValue());
-        if (!all.isEmpty()) updaterShow.invoke(null, updater, all);
+        // (It shows the app of every user.)
+        Set<ComponentName> shown = new HashSet<>();
+        all.removeIf(lai -> !shown.add(lai.getComponentName()));
+        if (all.isEmpty()) return;
+        if (updaterShow == null) updaterShow = step(updater);
+        updaterShow.invoke(null, updater, all);
+    }
+
+    /**
+     * Of the [updater]'s two steps, the one for its weather app, if there: it goes through the launcher's items at once,
+     * and passes over folders. The one for its clock app does so later, and stops at a folder in the app list: from then
+     * on no clock is shown anew.
+     */
+    private static Method step(Object updater) throws ReflectiveOperationException {
+        Thread here = Thread.currentThread();
+        for (Method m : updaterSteps) {
+            boolean[] atOnce = {false};
+            m.invoke(null, updater, new AbstractList<LauncherActivityInfo>() {
+                @Override
+                public LauncherActivityInfo get(int index) {
+                    throw new IndexOutOfBoundsException(index);
+                }
+
+                @Override
+                public int size() {
+                    if (Thread.currentThread() == here) atOnce[0] = true;
+                    return 0;
+                }
+            });
+            if (atOnce[0]) return m;
+        }
+        return updaterSteps.get(0);
     }
 
     // ----------------------------------------------------------------------------------------------------- One UI

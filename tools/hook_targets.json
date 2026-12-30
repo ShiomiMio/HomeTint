@@ -1281,7 +1281,7 @@
     },
     {
       "id": "DynamicIconUpdateManager", "launchers": ["vivo"], "kind": "class", "source": "PackClocks.installVivo, PackClocks.followFolderViews",
-      "note": "its static getter and its static (itself, List) method, both renamed in each version: without them a pack's clock shows the time it was drawn at; its only instance method given one launcher object: when folders look at their icons again",
+      "note": "its static getter and its two static (itself, List) methods, renamed in each version (the one for its weather app is told by being done at once: the other stops at a folder in the app list): without them a pack's clock shows the time it was drawn at; its only instance method given one launcher object: when folders look at their icons again",
       "candidates": [{"class": "com.bbk.launcher2.changed.dynamicicon.DynamicIconUpdateManager"}]
     },
     {
