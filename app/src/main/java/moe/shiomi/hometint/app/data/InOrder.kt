@@ -18,10 +18,9 @@ internal object InOrder {
     /**
      * Each of [items] (taken one by one on this thread, only as far as there is room) given to [work] on another thread,
      * and its result to [take] on this thread, in the items' order. [weight]: the bytes an item holds on to. What [work]
-     * throws is thrown here, and nothing more is taken.
+     * throws is thrown here, and nothing more is taken. [threads]: how many work at once, besides this one.
      */
-    fun <T, R> run(items: Sequence<T>, weight: (T) -> Int = { 0 }, work: (T) -> R, take: (T, R) -> Unit) {
-        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+    fun <T, R> run(items: Sequence<T>, weight: (T) -> Int = { 0 }, work: (T) -> R, threads: Int = THREADS, take: (T, R) -> Unit) {
         val pool = Executors.newFixedThreadPool(threads)
         val waiting = ArrayDeque<Pair<T, Future<R>>>()
         var held = 0L
@@ -46,6 +45,8 @@ internal object InOrder {
             pool.shutdownNow()
         }
     }
+
+    private val THREADS = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
 
     /** Items waiting for each thread. */
     private const val AHEAD = 4
