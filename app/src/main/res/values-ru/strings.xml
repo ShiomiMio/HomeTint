@@ -6,7 +6,7 @@
     <string name="settings">Настройки</string>
     <string name="about">О приложении</string>
     <string name="status_inactive">Модуль HomeTint не загружен</string>
-    <string name="status_inactive_body">Включите модуль в LSPosed, Vector или другом фреймворке Xposed и выберите «System Launcher» в области действия.</string>
+    <string name="status_inactive_body">Включите модуль в LSPosed, Vector или другом фреймворке Xposed и выберите «%1$s» в области действия.</string>
     <string name="status_guard">Приостановлен автоматически</string>
     <string name="status_guard_body">Лаунчер несколько раз аварийно завершил работу, поэтому HomeTint приостановил работу.</string>
     <string name="rearm">Включить снова</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Этот лаунчер не поддерживается</string>
     <string name="status_broken">HomeTint не удалось запустить в лаунчере</string>
     <string name="status_broken_body">Это ошибка HomeTint, а не лаунчера. Отправьте журналы разработчику. (%1$s)</string>
-    <string name="status_no_scope">«System Launcher» не в области действия</string>
+    <string name="status_no_scope">«%1$s» не в области действия</string>
     <string name="turn_on">Включить</string>
     <string name="status_themed_off">Тематические значки отключены</string>
     <string name="status_themed_off_body">Значки Monet появятся, если выбрать «Минимализм» в разделе «Обои и стиль» › «Значки».</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint работает только в системном лаунчере.</string>
     <string name="status_scope_action">Запросить</string>
     <string name="scope_requested">Запрос отправлен. Подтвердите его в LSPosed.</string>
-    <string name="scope_failed">Не удалось запросить область действия (%1$s). Выберите «System Launcher» в LSPosed вручную.</string>
+    <string name="scope_failed">Не удалось запросить область действия (%1$s). Выберите «%2$s» в LSPosed вручную.</string>
     <string name="status_failed">Не удалось загрузить</string>
     <string name="status_failed_body">Перезапустите лаунчер и повторите попытку.</string>
     <string name="status_active">Активен</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Перерисовка системой</string>
     <string name="stage_generated">Сгенерировано</string>
     <string name="source_art">Оригинал (ART+)</string>
+    <string name="source_original">Оригинал</string>
     <string name="source_file">Своё изображение</string>
     <string name="source_borrow_app">Значок другого приложения</string>
     <string name="source_borrow_redraw">Системная перерисовка другого приложения</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">Резервная копия настроек</string>
     <string name="auto_backup">Автоматическое копирование</string>
     <string name="auto_backup_to">В папку %1$s после каждого изменения</string>
-    <string name="auto_backup_failed">Последнее копирование не удалось. Выключите и снова включите параметр, чтобы выбрать папку заново.</string>
+    <string name="auto_backup_failed">Последнее копирование не удалось</string>
+    <string name="auto_backup_choose">Выбрать папку</string>
     <string name="import_backup">Восстановить настройки</string>
     <string name="reset_all">Сбросить до значений по умолчанию</string>
     <string name="backed_up">Резервная копия создана</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">Действует на главном экране, в «Настройках» и на других экранах как значки темы.</string>
     <string name="system_icons_no_scope">Выберите «System Framework» в области действия LSPosed и перезагрузите телефон.</string>
     <string name="system_icons_replaced">Применены значки другой темы. Выключите и снова включите этот параметр, чтобы вернуть значки HomeTint.</string>
+    <string name="system_icons_other_theme">Применены значки другой темы.</string>
     <string name="experimental">Экспериментально</string>
     <string name="color_icon_system">Системный значок</string>
     <string name="color_from">Из «%1$s»</string>

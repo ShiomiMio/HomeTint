@@ -67,6 +67,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.ColorShape
@@ -199,6 +200,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val tick = Store.tick.intValue
+    val oplus = remember { Launchers.isOplus(ctx) }
     // A new version of a library made here: its info and how it was made, as the starting point.
     val updating = remember(updateId) { updateId?.let { id -> Store.config.libraries.firstOrNull { it.id == id } } }
     val made = updating?.source
@@ -730,7 +732,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                                 PreviewImage("app-color:$target:$size", Spacing.Space700) { LibraryMaker.colorPreview(ctx, cand.entry, size) }
                             }
                         },
-                        supportingContent = { Text(Labels.source(ctx, cand.source)) },
+                        supportingContent = { Text(Labels.source(ctx, cand.source, oplus)) },
                         trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
                     ) { Text(cand.entry.label) }
                 }

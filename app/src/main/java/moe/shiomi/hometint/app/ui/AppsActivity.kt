@@ -75,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
+import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.AppRule
@@ -133,8 +134,8 @@ private enum class AppFilter(val label: Int, val mono: Boolean = true, val color
     SYSTEM(R.string.stage_system), GENERATED(R.string.stage_generated),
 }
 
-/** [own]: an app is being picked for something else than its Monet icon: each shows as itself. */
-private class AppsData(val items: List<AppItem>, val preview: PreviewData, val own: Boolean = false) {
+/** [own]: an app is being picked for something else than its Monet icon: each shows as itself. [oplus]: on ColorOS (Labels.original). */
+private class AppsData(val items: List<AppItem>, val preview: PreviewData, val own: Boolean = false, val oplus: Boolean = false) {
     val rules get() = preview.rules
     val revision get() = preview.revision
 }
@@ -390,7 +391,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     when (editing) {
         BatchEdit.SOURCE -> ChoiceDialog(
             title = stringResource(R.string.batch_source),
-            options = BATCH.map { it.first to stringResource(it.second) },
+            options = BATCH.map { (kind, label) -> kind to stringResource(if (kind == Rules.Kind.NONE) Labels.original(data?.oplus == true) else label) },
             selected = null,
             confirm = stringResource(R.string.apply),
             onDismiss = { editing = null },
@@ -520,7 +521,7 @@ private fun LazyListScope.appGroup(
         val resources = LocalResources.current
         val selected = if (pick) null else openBeside(Dest.AppDetail(item.entry.component.flattenToString()))
         // Where its icon comes from (its size after it, when not the usual one); one with settings of its own says so at the end.
-        val from = (if (item.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, item.source)).let { s ->
+        val from = (if (item.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, item.source, d.oplus)).let { s ->
             if (item.scale != 1f && item.source != Resolver.Source.ORIGINAL) stringResource(R.string.value_detail, s, Labels.percent(item.scale)) else s
         }
         val parts = if (color) item.color ?: stringResource(R.string.color_icon_system) else from
@@ -621,5 +622,5 @@ private fun loadApps(ctx: Context, pick: Boolean, any: Boolean): AppsData {
     // (Timing for the log export, which carries the app's logcat on purpose.)
     @Suppress("LogConditional")
     android.util.Log.i("HomeTint", "apps list: ${items.size} apps in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-    return AppsData(items, PreviewData(apps, rules, colors, revision), own = any)
+    return AppsData(items, PreviewData(apps, rules, colors, revision), own = any, oplus = Launchers.isOplus(ctx))
 }

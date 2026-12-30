@@ -6,7 +6,7 @@
     <string name="settings">設定</string>
     <string name="about">關於</string>
     <string name="status_inactive">HomeTint 模組未載入</string>
-    <string name="status_inactive_body">請在 LSPosed、Vector 等 Xposed 框架中啟用本模組，並在範圍中勾選「系統桌面」。</string>
+    <string name="status_inactive_body">請在 LSPosed、Vector 等 Xposed 框架中啟用本模組，並在範圍中勾選「%1$s」。</string>
     <string name="status_guard">已自動暫停</string>
     <string name="status_guard_body">由於桌面多次當機，HomeTint 已自動暫停執行。</string>
     <string name="rearm">重新啟用</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">不支援這個桌面</string>
     <string name="status_broken">HomeTint 無法在桌面中啟動</string>
     <string name="status_broken_body">這是 HomeTint 本身的問題，不是桌面的問題。請將記錄傳送給開發者。（%1$s）</string>
-    <string name="status_no_scope">範圍中未勾選「系統桌面」</string>
+    <string name="status_no_scope">範圍中未勾選「%1$s」</string>
     <string name="turn_on">開啟</string>
     <string name="status_themed_off">桌面未開啟主題圖示</string>
     <string name="status_themed_off_body">在「桌布和樣式」›「圖示」中選擇「極簡」後，才會顯示 Monet 圖示。</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint 僅在系統桌面中執行。</string>
     <string name="status_scope_action">申請</string>
     <string name="scope_requested">已送出申請，請在 LSPosed 中核准</string>
-    <string name="scope_failed">無法申請範圍（%1$s），請在 LSPosed 中手動勾選「系統桌面」</string>
+    <string name="scope_failed">無法申請範圍（%1$s），請在 LSPosed 中手動勾選「%2$s」</string>
     <string name="status_failed">載入失敗</string>
     <string name="status_failed_body">請重新啟動桌面後再試一次。</string>
     <string name="status_active">已啟用</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">系統重繪</string>
     <string name="stage_generated">自動產生</string>
     <string name="source_art">原始圖示（ART+）</string>
+    <string name="source_original">原始圖示</string>
     <string name="source_file">自訂圖片</string>
     <string name="source_borrow_app">其他應用程式的圖示</string>
     <string name="source_borrow_redraw">其他應用程式的系統重繪</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">備份設定</string>
     <string name="auto_backup">自動備份</string>
     <string name="auto_backup_to">每次變更後備份至 %1$s</string>
-    <string name="auto_backup_failed">上次備份失敗。關閉後重新開啟以再次選擇資料夾。</string>
+    <string name="auto_backup_failed">上次備份失敗</string>
+    <string name="auto_backup_choose">選擇資料夾</string>
     <string name="import_backup">還原設定</string>
     <string name="reset_all">還原預設設定</string>
     <string name="backed_up">已備份設定</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">以主題圖示的形式套用至桌面、設定等介面。</string>
     <string name="system_icons_no_scope">請在 LSPosed 範圍中勾選「系統框架」，然後重新啟動手機。</string>
     <string name="system_icons_replaced">已套用其他主題的圖示。關閉後再開啟即可改用 HomeTint 的圖示。</string>
+    <string name="system_icons_other_theme">已套用其他主題的圖示。</string>
     <string name="experimental">實驗性</string>
     <string name="color_icon_system">系統圖示</string>
     <string name="color_from">來自「%1$s」</string>

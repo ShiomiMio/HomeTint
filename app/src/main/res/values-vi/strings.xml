@@ -6,7 +6,7 @@
     <string name="settings">Cài đặt</string>
     <string name="about">Giới thiệu</string>
     <string name="status_inactive">Mô-đun HomeTint chưa được tải</string>
-    <string name="status_inactive_body">Hãy bật mô-đun này trong LSPosed, Vector hoặc framework Xposed khác và chọn “Trình khởi tạo hệ thống” trong phạm vi.</string>
+    <string name="status_inactive_body">Hãy bật mô-đun này trong LSPosed, Vector hoặc framework Xposed khác và chọn “%1$s” trong phạm vi.</string>
     <string name="status_guard">Đã tự động tạm dừng</string>
     <string name="status_guard_body">Trình khởi chạy gặp sự cố nhiều lần nên HomeTint đã tự tạm dừng.</string>
     <string name="rearm">Bật lại</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Không hỗ trợ trình khởi chạy này</string>
     <string name="status_broken">HomeTint không khởi động được trong trình khởi chạy</string>
     <string name="status_broken_body">Đây là lỗi của HomeTint, không phải của trình khởi chạy. Hãy gửi nhật ký cho nhà phát triển. (%1$s)</string>
-    <string name="status_no_scope">“Trình khởi tạo hệ thống” chưa có trong phạm vi</string>
+    <string name="status_no_scope">“%1$s” chưa có trong phạm vi</string>
     <string name="turn_on">Bật</string>
     <string name="status_themed_off">Biểu tượng theo giao diện đang tắt</string>
     <string name="status_themed_off_body">Biểu tượng Monet sẽ hiển thị sau khi bạn chọn “Tối giản” trong “Hình nền và phong cách” › “Biểu tượng”.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint chỉ chạy trong trình khởi chạy hệ thống.</string>
     <string name="status_scope_action">Yêu cầu</string>
     <string name="scope_requested">Đã gửi yêu cầu. Hãy phê duyệt trong LSPosed.</string>
-    <string name="scope_failed">Không yêu cầu được phạm vi (%1$s). Hãy tự chọn “Trình khởi tạo hệ thống” trong LSPosed.</string>
+    <string name="scope_failed">Không yêu cầu được phạm vi (%1$s). Hãy tự chọn “%2$s” trong LSPosed.</string>
     <string name="status_failed">Không tải được</string>
     <string name="status_failed_body">Hãy khởi động lại trình khởi chạy rồi thử lại.</string>
     <string name="status_active">Đang hoạt động</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Hệ thống vẽ lại</string>
     <string name="stage_generated">Tự tạo</string>
     <string name="source_art">Gốc (ART+)</string>
+    <string name="source_original">Gốc</string>
     <string name="source_file">Hình ảnh tùy chỉnh</string>
     <string name="source_borrow_app">Biểu tượng của ứng dụng khác</string>
     <string name="source_borrow_redraw">Bản hệ thống vẽ lại của ứng dụng khác</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">Sao lưu cài đặt</string>
     <string name="auto_backup">Tự động sao lưu</string>
     <string name="auto_backup_to">Vào %1$s sau mỗi lần thay đổi</string>
-    <string name="auto_backup_failed">Lần sao lưu gần nhất không thành công. Hãy tắt rồi bật lại để chọn lại thư mục.</string>
+    <string name="auto_backup_failed">Lần sao lưu gần nhất không thành công</string>
+    <string name="auto_backup_choose">Chọn thư mục</string>
     <string name="import_backup">Khôi phục cài đặt</string>
     <string name="reset_all">Đặt lại về mặc định</string>
     <string name="backed_up">Đã sao lưu cài đặt</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">Áp dụng cho màn hình chính, Cài đặt và các màn hình khác dưới dạng biểu tượng của chủ đề.</string>
     <string name="system_icons_no_scope">Hãy chọn “System Framework” trong phạm vi LSPosed rồi khởi động lại điện thoại.</string>
     <string name="system_icons_replaced">Biểu tượng của chủ đề khác đã được áp dụng. Tắt rồi bật lại để dùng biểu tượng của HomeTint.</string>
+    <string name="system_icons_other_theme">Biểu tượng của chủ đề khác đã được áp dụng.</string>
     <string name="experimental">Thử nghiệm</string>
     <string name="color_icon_system">Biểu tượng hệ thống</string>
     <string name="color_from">Từ %1$s</string>

@@ -3,6 +3,7 @@
 package moe.shiomi.hometint.app.data
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -224,40 +225,54 @@ object LibraryUpdates {
     fun offered(ctx: Context, libs: List<LibraryRef>): Map<String, String> =
         CommunityFeature.updates(ctx, libs).filter { (id, v) -> libs.firstOrNull { it.id == id }?.let { decide(it, v) } != Offer.NONE }
 
+    /** What a check did: how many updates it [installed], and how many are [waiting] for a network that isn't metered. */
+    class Checked(val installed: Int, val waiting: Int)
+
     /**
      * Fetches the catalogs ([fetch]: the ones libraries here come from, each only re-sent when it changed) and installs
      * the newer versions of libraries set to update by themselves, each checked as every download is and recorded for
-     * the start page. Returns how many were installed. (Does nothing with the community switched off.)
+     * the start page. [background]: nobody asked for it, so nothing is downloaded over a [metered] network (a library can
+     * be many megabytes); what waits for another one is offered meanwhile like any update ([offered]). (Does nothing with the
+     * community switched off.)
      */
     @WorkerThread
-    fun check(ctx: Context, fetch: Boolean): Int = synchronized(checking) { checkNow(ctx, fetch) }
+    internal fun check(ctx: Context, fetch: Boolean, background: Boolean = false, metered: () -> Boolean = { isMetered(ctx) }): Checked =
+        synchronized(checking) { checkNow(ctx, fetch, background, metered) }
+
+    /** (Without a network to tell of, as if it were: the system says so too.) */
+    private fun isMetered(ctx: Context): Boolean = ctx.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered != false
 
     /** One check at a time (the daily job and the community page may overlap): the second finds the update installed. */
     private val checking = Any()
 
-    private fun checkNow(ctx: Context, fetch: Boolean): Int {
+    private fun checkNow(ctx: Context, fetch: Boolean, background: Boolean, metered: () -> Boolean): Checked {
         val libs = Store.config.libraries
         // (Nothing to update any more, the community switched off or the libraries gone: no failure to tell of either.)
         if (!CommunityFeature.enabled || libs.none { it.community != null }) {
             solved(ctx, emptySet())
-            return 0
+            return Checked(0, 0)
         }
         if (fetch) CommunityFeature.refreshCatalogs(ctx, libs)
         var n = 0
         val failed = HashSet<String>()
+        val waiting = HashSet<String>()
         for ((id, found) in CommunityFeature.newerVersions(ctx, Store.config.libraries)) {
             val lib = Store.config.libraries.firstOrNull { it.id == id } ?: continue
             val (source, entry) = found
             if (decide(lib, entry.version) != Offer.INSTALL) continue
+            if (background && metered()) {
+                waiting += lib.id
+                continue
+            }
             runCatching { if (install(ctx, lib, source, entry)) n++ }.onFailure {
                 Log.w(TAG, "library updates: ${lib.id} not updated", it)
                 failed += lib.id
                 Failures.background(ctx, Failures.Job.LIBRARY, lib.id, lib.name, it.said())
             }
         }
-        // (Said on the start page until it works, or there is nothing to install any more.)
-        solved(ctx, failed)
-        return n
+        // (Said on the start page until it works, or there is nothing to install any more: not tried again yet, it stays.)
+        solved(ctx, failed + waiting)
+        return Checked(n, waiting.size)
     }
 
     /** Takes back the failures told of before, but for the libraries in [failed]. */

@@ -3,8 +3,10 @@
 package moe.shiomi.hometint.app.data
 
 import java.io.File
+import java.security.MessageDigest
 import moe.shiomi.hometint.app.TestContext
 import moe.shiomi.hometint.core.Rules
+import moe.shiomi.hometint.format.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +43,41 @@ class LibraryUpdatesTest {
         // Only libraries from a catalog install by themselves.
         assertEquals(LibraryUpdates.Offer.SHOW, LibraryUpdates.decide(lib.copy(autoUpdate = true, community = null), "1.1"))
         assertEquals(LibraryUpdates.Offer.NONE, LibraryUpdates.decide(lib, ""))
+    }
+
+    @Test
+    fun onlyDownloadsNobodyAskedForWaitForAnotherNetwork() {
+        // (A server that isn't there: whatever is downloaded fails at once.)
+        val source = "http://127.0.0.1:1/"
+        assertEquals(source, Community.addSource(ctx, source))
+        val key = MessageDigest.getInstance("SHA-256").digest(source.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
+        File(ctx.cacheDir, "community/$key").apply { mkdirs() }.resolve("catalog.json").writeText(Json.write(mapOf("format" to 1, "name" to "Test", "libraries" to
+            listOf("theirs", "shown").map { mapOf("id" to it, "name" to it, "sha256" to "0".repeat(64), "size" to 10, "url" to source + "files/a.zip", "version" to "1.1") })))
+        val auto = lib.copy(autoUpdate = true, communitySource = source)
+        Store.init(ctx)
+        Store.replaceAll(Config(libraries = listOf(auto, auto.copy(id = "Lb", community = "shown", autoUpdate = false))))
+        fun failed() = Failures.kept(ctx).filter { it.job == Failures.Job.LIBRARY }.map { it.id }
+
+        // By itself over a metered network: not downloaded, which is no failure; the version is offered like any other.
+        val waited = LibraryUpdates.check(ctx, fetch = false, background = true) { true }
+        assertEquals(0 to 1, waited.installed to waited.waiting)
+        assertEquals(emptyList<String>(), failed())
+        assertEquals(setOf("La", "Lb"), LibraryUpdates.offered(ctx, Store.config.libraries).keys)
+
+        // Over another one, or asked for by the user: downloaded at once.
+        for (background in listOf(true, false)) {
+            Failures.solved(ctx, Failures.Job.LIBRARY, "La")
+            val tried = LibraryUpdates.check(ctx, fetch = false, background = background) { !background }
+            assertEquals(0 to 0, tried.installed to tried.waiting)
+            assertEquals(listOf("La"), failed())
+        }
+
+        // What went wrong before stays told while it waits, and goes once nothing is left to install.
+        LibraryUpdates.check(ctx, fetch = false, background = true) { true }
+        assertEquals(listOf("La"), failed())
+        Store.replaceAll(Config(libraries = listOf(auto.copy(version = "1.1"))))
+        LibraryUpdates.check(ctx, fetch = false, background = true) { true }
+        assertEquals(emptyList<String>(), failed())
     }
 
     @Test

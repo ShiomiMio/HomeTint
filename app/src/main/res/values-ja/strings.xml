@@ -6,7 +6,7 @@
     <string name="settings">設定</string>
     <string name="about">情報</string>
     <string name="status_inactive">HomeTint モジュールが読み込まれていません</string>
-    <string name="status_inactive_body">LSPosed や Vector などの Xposed フレームワークでこのモジュールを有効にし、適用範囲で「システムランチャー」を選択してください。</string>
+    <string name="status_inactive_body">LSPosed や Vector などの Xposed フレームワークでこのモジュールを有効にし、適用範囲で「%1$s」を選択してください。</string>
     <string name="status_guard">自動的に一時停止しました</string>
     <string name="status_guard_body">ランチャーが何度もクラッシュしたため、HomeTint を自動的に一時停止しました。</string>
     <string name="rearm">再度有効にする</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">このランチャーには対応していません</string>
     <string name="status_broken">HomeTint をランチャーで起動できませんでした</string>
     <string name="status_broken_body">ランチャーではなく HomeTint の問題です。ログを開発者に送ってください。（%1$s）</string>
-    <string name="status_no_scope">適用範囲に「システムランチャー」が含まれていません</string>
+    <string name="status_no_scope">適用範囲に「%1$s」が含まれていません</string>
     <string name="turn_on">オンにする</string>
     <string name="status_themed_off">ランチャーのテーマアイコンがオフです</string>
     <string name="status_themed_off_body">「壁紙とスタイル」›「アイコン」で「ミニマル」を選ぶと、Monet アイコンが表示されます。</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint はシステムランチャーの中でのみ動作します。</string>
     <string name="status_scope_action">リクエスト</string>
     <string name="scope_requested">リクエストを送信しました。LSPosed で承認してください</string>
-    <string name="scope_failed">適用範囲をリクエストできませんでした（%1$s）。LSPosed で「システムランチャー」を手動で選択してください</string>
+    <string name="scope_failed">適用範囲をリクエストできませんでした（%1$s）。LSPosed で「%2$s」を手動で選択してください</string>
     <string name="status_failed">読み込めませんでした</string>
     <string name="status_failed_body">ランチャーを再起動してから、もう一度お試しください。</string>
     <string name="status_active">有効</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">システムの再描画</string>
     <string name="stage_generated">自動生成</string>
     <string name="source_art">元のアイコン（ART+）</string>
+    <string name="source_original">元のアイコン</string>
     <string name="source_file">カスタム画像</string>
     <string name="source_borrow_app">別のアプリのアイコン</string>
     <string name="source_borrow_redraw">別のアプリのシステム再描画</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">設定をバックアップ</string>
     <string name="auto_backup">自動でバックアップ</string>
     <string name="auto_backup_to">変更のたびに %1$s へ</string>
-    <string name="auto_backup_failed">前回のバックアップに失敗しました。オフにしてからオンにし、フォルダを選び直してください。</string>
+    <string name="auto_backup_failed">前回のバックアップに失敗しました</string>
+    <string name="auto_backup_choose">フォルダを選択</string>
     <string name="import_backup">設定を復元</string>
     <string name="reset_all">デフォルトに戻す</string>
     <string name="backed_up">設定をバックアップしました</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">テーマのアイコンとして、ホーム画面や設定などの画面に適用されます。</string>
     <string name="system_icons_no_scope">LSPosed の適用範囲で「システムフレームワーク」を選択し、スマートフォンを再起動してください。</string>
     <string name="system_icons_replaced">別のテーマのアイコンが適用されました。オフにしてから再度オンにすると HomeTint のアイコンに戻ります。</string>
+    <string name="system_icons_other_theme">別のテーマのアイコンが適用されました。</string>
     <string name="experimental">試験運用</string>
     <string name="color_icon_system">システムのアイコン</string>
     <string name="color_from">「%1$s」から</string>

@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -58,8 +59,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -311,8 +314,13 @@ private class ReviewActions(
         snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
     }
 
-    fun failed(e: Throwable) {
+    /** After [e] the page may show what isn't so any more: read again. */
+    fun reloadAfter(e: Throwable) {
         if (e is Community.ApiException && e.code in setOf("not_found", "taken_down", "signed_out")) reload()
+    }
+
+    fun failed(e: Throwable) {
+        reloadAfter(e)
         message(communityError(res, e))
     }
 
@@ -486,6 +494,14 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
             more = false
         }
     }
+    // Getting it, or a version newer than the copies of it here (installed from this catalog, or uploaded from here).
+    val held = heldKey("community_library:$source$id")
+    HeldMessages(held, snackbar)
+    val download = rememberLibraryDownload(held, actions::reloadAfter)
+    val local = remember(Store.tick.intValue, resumed, reload) {
+        Store.config.libraries.filter { it.community == id && Community.cameFrom(ctx, it) == source || Community.uploaded(ctx, it.id, source) == id }.map { it.version }
+    }
+    val get = entry?.let { getLabel(it, local, mine = login != null && it.owner.equals(login, ignoreCase = true)) }?.takeIf { download.running == null }
     // Installed here (from this catalog): the server may not know yet that the user has it (installed before it kept that).
     val installed = remember(Store.tick.intValue) { Store.config.libraries.any { it.community == id && Community.cameFrom(ctx, it) == source } }
     var composing by rememberSaveable { mutableStateOf(false) }
@@ -555,9 +571,33 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
     }
 
     val yoursHeader = stringResource(R.string.review_yours)
-    Page(title = title, onBack = nav.back, snackbar = snackbar) {
+    Page(
+        title = title, onBack = nav.back, snackbar = snackbar, fabSpace = true,
+        fab = {
+            if (get != null) {
+                val label = stringResource(get)
+                SmallExtendedFloatingActionButton(
+                    text = { Text(label) },
+                    icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = label) },
+                    onClick = { download.start(source, id, entry) },
+                )
+            }
+        },
+    ) {
         val p = page
         val e = entry
+        // How far its download is, in place of the button.
+        if (download.running == id) group(null, 1, id = "download") { _, shapes ->
+            val label = stringResource(R.string.downloading)
+            SegmentedListItem(
+                verticalAlignment = listItemAlignment(),
+                shapes = shapes,
+                colors = segmentedColors(),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                leadingContent = { ListIcon(R.drawable.ic_download) },
+                supportingContent = { FractionProgress(download.fraction, label) },
+            ) { Text(label) }
+        }
         if (p == null) {
             item(contentType = "loading") {
                 val why = failedLoad

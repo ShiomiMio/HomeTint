@@ -74,6 +74,7 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.format.RatingLevel
 import moe.shiomi.hometint.format.Search
 import moe.shiomi.hometint.format.Versions
@@ -105,9 +106,6 @@ private const val TAB_ME = 2
 
 /** A GitHub user name as the community uses them (also in the address of their GitHub page). */
 internal val LOGIN_NAME = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
-
-/** The id of a library's download in [UiTasks], before its entry's. */
-private const val DOWNLOAD = "download:"
 
 /**
  * Downloads of the community pages, by page ([heldKey]): what was [asked] for last, and once it is [done] how it went,
@@ -179,8 +177,8 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
     var reportDraft by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     // The download under way, outside the page (UiTasks): turning the phone doesn't lose it.
     val downloads = heldKey("downloads:" + owner.orEmpty())
-    val download = UiTasks.running.entries.firstOrNull { it.key.startsWith(DOWNLOAD) }
-    val downloading = download?.key?.removePrefix(DOWNLOAD)
+    val download = UiTasks.running.entries.firstOrNull { it.key.startsWith(LIBRARY_DOWNLOAD) }
+    val downloading = download?.key?.removePrefix(LIBRARY_DOWNLOAD)
     // The library whose uploader's ways to support them are shown.
     var supporting by rememberSaveable { mutableStateOf<String?>(null) }
     val progress = download?.value?.fraction?.coerceAtLeast(0f) ?: 0f
@@ -362,10 +360,12 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         val app = ctx.applicationContext
         val title = e.title(locale)
         Downloads.asked[downloads] = e.id
-        UiTasks.start(DOWNLOAD + e.id, { report ->
-            // (Whole percents, as an upload's.)
-            val f = Community.download(app, s, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
-            f to if (asPack) Libraries.inspectFile(app, f, title) else null
+        UiTasks.start(LIBRARY_DOWNLOAD + e.id, { report ->
+            // (Goes on when HomeTint is left. Whole percents, as an upload's.)
+            WorkJob.during(app) {
+                val f = Community.download(app, s, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
+                f to if (asPack) Libraries.inspectFile(app, f, title) else null
+            }
         }) { r ->
             val d = Downloads.Done(e, r)
             if (Downloads.asked[downloads] == e.id) Downloads.done[downloads] = d else Downloads.drop(d)

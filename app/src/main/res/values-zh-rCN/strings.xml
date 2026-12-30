@@ -6,7 +6,7 @@
     <string name="settings">设置</string>
     <string name="about">关于</string>
     <string name="status_inactive">HomeTint 模块未加载</string>
-    <string name="status_inactive_body">请在 LSPosed、Vector 等 Xposed 框架中启用本模块，并在作用域中勾选“系统桌面”。</string>
+    <string name="status_inactive_body">请在 LSPosed、Vector 等 Xposed 框架中启用本模块，并在作用域中勾选“%1$s”。</string>
     <string name="status_guard">已自动暂停</string>
     <string name="status_guard_body">由于桌面多次崩溃，HomeTint 已自动暂停运行。</string>
     <string name="rearm">重新启用</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">不支持此桌面</string>
     <string name="status_broken">HomeTint 无法在桌面中启动</string>
     <string name="status_broken_body">这是 HomeTint 自身的问题，不是桌面的问题。请把日志发给开发者。（%1$s）</string>
-    <string name="status_no_scope">作用域中未勾选“系统桌面”</string>
+    <string name="status_no_scope">作用域中未勾选“%1$s”</string>
     <string name="turn_on">开启</string>
     <string name="status_themed_off">桌面未开启主题图标</string>
     <string name="status_themed_off_body">在“壁纸与风格”›“图标”中选择“极简”后，才会显示莫奈图标。</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint 仅在系统桌面中运行。</string>
     <string name="status_scope_action">申请</string>
     <string name="scope_requested">已发送申请，请在 LSPosed 中批准</string>
-    <string name="scope_failed">无法申请作用域（%1$s），请在 LSPosed 中手动勾选“系统桌面”</string>
+    <string name="scope_failed">无法申请作用域（%1$s），请在 LSPosed 中手动勾选“%2$s”</string>
     <string name="status_failed">加载失败</string>
     <string name="status_failed_body">请重启桌面后重试。</string>
     <string name="status_active">已激活</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">系统重绘</string>
     <string name="stage_generated">自动生成</string>
     <string name="source_art">原图标（ART+）</string>
+    <string name="source_original">原图标</string>
     <string name="source_file">自定义图片</string>
     <string name="source_borrow_app">其他应用的图标</string>
     <string name="source_borrow_redraw">其他应用的系统重绘</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">备份设置</string>
     <string name="auto_backup">自动备份</string>
     <string name="auto_backup_to">每次更改后备份到 %1$s</string>
-    <string name="auto_backup_failed">上次备份失败。关闭后重新打开以再次选择文件夹。</string>
+    <string name="auto_backup_failed">上次备份失败</string>
+    <string name="auto_backup_choose">选择文件夹</string>
     <string name="import_backup">恢复设置</string>
     <string name="reset_all">恢复默认设置</string>
     <string name="backed_up">已备份设置</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">以主题图标的形式应用于桌面、设置等界面。</string>
     <string name="system_icons_no_scope">请在 LSPosed 作用域中勾选“系统框架”，然后重启手机。</string>
     <string name="system_icons_replaced">已应用其他主题的图标。关闭后再开启即可改用 HomeTint 的图标。</string>
+    <string name="system_icons_other_theme">已应用其他主题的图标。</string>
     <string name="experimental">实验性</string>
     <string name="color_icon_system">系统图标</string>
     <string name="color_from">来自“%1$s”</string>
