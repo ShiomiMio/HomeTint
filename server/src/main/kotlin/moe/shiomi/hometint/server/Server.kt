@@ -35,7 +35,8 @@ import java.util.concurrent.Executors
  * uploading, deleting and reporting for signed-in users; hiding and reading reports for admins. Uploads are published
  * as soon as they pass [Validator]; reports from enough different users hide a library until an admin decides.
  */
-class Server(private val config: ServerConfig, private val store: Store, private val catalogFull: Int = CATALOG_FULL) {
+class Server(private val config: ServerConfig, private val store: Store,
+             private val catalogFull: Int = CATALOG_FULL, private val catalogMost: Int = CATALOG_MOST) {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build()
     private val logins = ConcurrentHashMap<String, LoginRequest>()
     private val uploads = ConcurrentHashMap<String, MutableList<Long>>()
@@ -49,8 +50,13 @@ class Server(private val config: ServerConfig, private val store: Store, private
     /** Totals by day for the admins' overview (see [Stats]: counts only, nothing about who). */
     private val stats = Stats(File(config.dataDir, "stats.json"))
     private val startedAt = System.currentTimeMillis()
-    /** Requests under way per client, and zips being sent per client and in all: see [start]. */
+    /**
+     * Requests under way per client, those for pictures counted apart ([Call.picture]), and zips being sent per client;
+     * pictures and zips in all as well: see [start].
+     */
     private val clients = AtOnce(CLIENT_AT_ONCE)
+    private val pictures = AtOnce(PICTURES_PER_CLIENT)
+    private val pictureGate = java.util.concurrent.Semaphore(PICTURES_AT_ONCE)
     private val downloaders = AtOnce(DOWNLOADS_PER_CLIENT)
     private val downloadGate = java.util.concurrent.Semaphore(DOWNLOADS_AT_ONCE)
     /** Uploads arriving side by side, in all (each may take minutes from a slow phone). */
@@ -82,8 +88,10 @@ class Server(private val config: ServerConfig, private val store: Store, private
     /** The catalog and library pages for browsers. */
     private val webCss: ByteArray = Server::class.java.classLoader.getResourceAsStream("web/web.css")?.use { it.readBytes() } ?: ByteArray(0)
     private val webJs: ByteArray = Server::class.java.classLoader.getResourceAsStream("web/web.js")?.use { it.readBytes() } ?: ByteArray(0)
-    // (The stylesheet's address names its content: a new one is fetched as soon as it changes, though cached an hour.)
-    private val web = Web(messages, URI(config.publicUrl).path.ifEmpty { "/" }, sha256(webCss).take(12), sha256(webJs).take(12), config.publicUrl, icons::index)
+    // (The stylesheet's and the script's addresses name their content: see [asset].)
+    private val cssVersion = sha256(webCss).take(12)
+    private val jsVersion = sha256(webJs).take(12)
+    private val web = Web(messages, URI(config.publicUrl).path.ifEmpty { "/" }, cssVersion, jsVersion, config.publicUrl, icons::index)
     private lateinit var server: HttpServer
 
     /**
@@ -156,9 +164,10 @@ class Server(private val config: ServerConfig, private val store: Store, private
         server.executor = pool
         server.createContext("/") { ex ->
             val c = Call(ex)
-            // (A few requests at once per client: one client's slow requests can't take every thread.)
+            // (A few requests at once per client: one client's slow requests can't take every thread. More of a page's
+            // pictures, which are small and asked for together; those of all clients leave threads for the rest.)
             val client = runCatching { c.client }.getOrDefault("")
-            val entered = clients.enter(client)
+            val entered = enter(c, client)
             try {
                 ex.responseHeaders.add("X-Content-Type-Options", "nosniff")
                 if (entered) route(c) else busy(c)
@@ -173,7 +182,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
                 // (A body left unread is read and dropped here, still counted as one of the client's requests: see
                 // drainAmount above.)
                 bestEffort { ex.close() }
-                if (entered) clients.leave(client)
+                if (entered) leave(c, client)
             }
         }
         server.start()
@@ -207,6 +216,20 @@ class Server(private val config: ServerConfig, private val store: Store, private
         bestEffort { traffic.save() }
         bestEffort { stats.save(force = true) }
         bestEffort { store.flush() }
+    }
+
+    /** Counts request [c] among those of [client] under way; false (nothing counted) when there are too many. */
+    private fun enter(c: Call, client: String): Boolean {
+        if (!c.picture) return clients.enter(client)
+        if (!pictures.enter(client)) return false
+        return pictureGate.tryAcquire().also { if (!it) pictures.leave(client) }
+    }
+
+    /** The request [enter] counted is over. */
+    private fun leave(c: Call, client: String) {
+        if (!c.picture) return clients.leave(client)
+        pictureGate.release()
+        pictures.leave(client)
     }
 
     /** Too much at once: come back in a moment (503 "busy"). */
@@ -492,24 +515,27 @@ class Server(private val config: ServerConfig, private val store: Store, private
             m == "POST" && p == "/web/upload" -> webUpload(c)
             m == "POST" && p == "/web/avatar" -> webAvatar(c)
             m == "POST" && p.startsWith("/web/") -> webAction(c, p.removePrefix("/web/"))
-            m == "GET" && p == "/web.js" -> {
-                c.ex.responseHeaders.add("Cache-Control", "public, max-age=3600")
-                c.send(200, "text/javascript; charset=utf-8", webJs)
-            }
+            m == "GET" && p == "/web.js" -> asset(c, "text/javascript; charset=utf-8", webJs, jsVersion)
             m == "GET" && p.startsWith("/library/") && p.endsWith("/reviews") && p.count { it == '/' } == 3 ->
                 webLibraryReviews(c, p.removePrefix("/library/").removeSuffix("/reviews"))
             m == "GET" && p.startsWith("/library/") && p.count { it == '/' } == 2 -> webLibrary(c, p.removePrefix("/library/"))
             m == "GET" && p.startsWith("/user/") && p.count { it == '/' } == 2 -> webUser(c, p.removePrefix("/user/"))
-            m == "GET" && p == "/web.css" -> {
-                c.ex.responseHeaders.add("Cache-Control", "public, max-age=3600")
-                c.send(200, "text/css; charset=utf-8", webCss)
-            }
+            m == "GET" && p == "/web.css" -> asset(c, "text/css; charset=utf-8", webCss, cssVersion)
             m == "GET" && !p.startsWith("/api/") && !p.startsWith("/files/") && !p.startsWith("/login/") -> {
                 val lang = webLang(c)
                 c.webHtml(404, web.page(lang, "404 · " + config.name, web.notFound(lang), webViewer(c)), lang.tag)
             }
             else -> c.error(404, "not_found")
         }
+    }
+
+    /**
+     * The pages' stylesheet or script: kept for good under the address that names this very one ([version]: "v"); under
+     * any other, as a page from before a new server asks for it, for an hour.
+     */
+    private fun asset(c: Call, type: String, bytes: ByteArray, version: String) {
+        c.ex.responseHeaders.add("Cache-Control", if (c.query["v"] == version) "public, max-age=31536000, immutable" else "public, max-age=3600")
+        c.send(200, type, bytes)
     }
 
     /**
@@ -849,7 +875,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val s = webAdminOnly(c, if (known) "/admin/library/$id" else "/admin") ?: return
         val f = (if (known) libraryFile(id) else null)
             ?: return webAdminPage(c, lang, "404", web.notFound(lang, "err_not_found"), status = 404)
-        webAdminPage(c, lang, f.lib.name, web.adminLibrary(lang, webViewer(s), f, f.sameContent.associate { it.id to libraryState(it) }, REASONS))
+        webAdminPage(c, lang, f.lib.name, web.adminLibrary(lang, webViewer(s), f, f.sameContent.associate { it.id to libraryState(it) }, REASONS, iconsFrom(c)))
     }
 
     /** The admins' log, [Web.ADMIN_LOG_PAGE] lines a page, narrowed by admin, action or target; each target linked to its file. */
@@ -1085,9 +1111,12 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val item = webItem(l)
         val more = store.byOwnerId(l.ownerId, l.owner).filter { it.id != l.id && listed(it) }.sortedByDescending { it.updated }.take(MORE_FROM).map(::webItem)
         val reviews = webReviews(reviewsPage(webSession(c), l, null, 0), 0)
-        c.webHtml(200, web.page(lang, l.name + " · " + config.name, web.library(lang, item, viewer, more, reviews), viewer, current = "catalog",
+        c.webHtml(200, web.page(lang, l.name + " · " + config.name, web.library(lang, item, viewer, more, reviews, iconsFrom(c)), viewer, current = "catalog",
             preview = web.libraryPreview(lang, item), back = "/", here = "/library/$id"), lang.tag)
     }
+
+    /** From which of its icons on a library's page shows them ("icons"). */
+    private fun iconsFrom(c: Call): Int = c.query["icons"]?.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0
 
     /** An uploader's page: found while they have public libraries. */
     private fun webUser(c: Call, login: String) {
@@ -1204,18 +1233,31 @@ class Server(private val config: ServerConfig, private val store: Store, private
         if (catalogNow().second.size > catalogFull) throw Rejected("server_full", 507)
     }
 
+    /**
+     * A new version ([checked]) of [old] is refused when what it says about itself (a longer description, translations)
+     * would take the catalog past what every app reads ([catalogMost]). One that says no more than before never is.
+     */
+    private fun catalogStillFits(old: Library, checked: Checked) {
+        if (!listed(old)) return
+        val info = checked.info
+        val new = old.copy(name = info.name.orEmpty(), author = info.author, description = info.description, translations = withinBudget(info.translations),
+            license = info.license, homepage = info.homepage, version = info.version, mono = checked.mono, color = checked.color,
+            previews = checked.previews.mapIndexed { i, (ext, _) -> "${old.sha256}-$i.$ext" }, previewKinds = checked.kinds)
+        fun size(l: Library) = Json.write(entry(l)).toByteArray().size
+        val more = size(new) - size(old)
+        if (more > 0 && catalogNow().second.size + more > catalogMost) throw Rejected("server_full", 507)
+    }
+
     private fun catalog(c: Call) {
         limiter.check("catalog:" + c.client, 600, 60_000)
         val cached = catalogNow()
         // (Counted for the admins' overview, and by which version of the app.)
         stats.add("catalog")
         Stats.appVersion(c.header("User-Agent"))?.let { stats.add("app:$it") }
-        val body = cached.second
-        val etag = cached.third
-        c.ex.responseHeaders.add("ETag", etag)
+        if (c.has(cached.third)) return c.unchanged(cached.third, "no-cache")
+        c.ex.responseHeaders.add("ETag", cached.third)
         c.ex.responseHeaders.add("Cache-Control", "no-cache")
-        if (c.header("If-None-Match") == etag) return c.send(304, null, ByteArray(0))
-        c.send(200, "application/json; charset=utf-8", body)
+        c.send(200, "application/json; charset=utf-8", cached.second)
     }
 
     /** Which apps each library in the catalog has icons for ([catalogApps]), by its zip; those no longer in it are dropped. */
@@ -1226,6 +1268,8 @@ class Server(private val config: ServerConfig, private val store: Store, private
     /**
      * `{"packages": […], "libraries": {"<zip's SHA-256>": [indexes into packages]}}`: which apps the libraries of the catalog
      * have icons for. The same for everyone: an app counts by itself which of them are on its device, and says nothing of it.
+     * Never more than an app reads ([catalogMost]): the shortest lists of names come first, and a library whose own doesn't
+     * fit any more is left out (an app shows no figure for it), so one with very many can't take the rest away from everyone.
      */
     private fun catalogApps(c: Call) {
         limiter.check("catalog:" + c.client, 600, 60_000)
@@ -1235,14 +1279,23 @@ class Server(private val config: ServerConfig, private val store: Store, private
                 val zips = store.all().filter(::listed).map { it.sha256 }.distinct()
                 appsOf.keys.retainAll(zips.toSet())
                 val packages = LinkedHashMap<String, Int>()
-                val libraries = zips.associateWith { sha -> appsOf.getOrPut(sha) { apps.of(sha).keys.sorted() }.map { packages.getOrPut(it) { packages.size } } }
+                val libraries = LinkedHashMap<String, List<Int>>()
+                var size = 64
+                for ((sha, names) in zips.map { it to appsOf.getOrPut(it) { apps.of(it).keys.sorted() } }.sortedBy { (_, names) -> names.sumOf { it.length } }) {
+                    // (As written below: the zip's name, each place in the list and each name new to it, with quotes and commas.)
+                    val place = (packages.size + names.size).toString().length + 1
+                    val more = sha.length + 6 + names.sumOf { place + if (it in packages) 0 else it.length + 3 }
+                    if (size + more > catalogMost) continue
+                    size += more
+                    libraries[sha] = names.map { packages.getOrPut(it) { packages.size } }
+                }
                 val bytes = Json.write(linkedMapOf("packages" to packages.keys.toList(), "libraries" to libraries)).toByteArray()
                 Triple(version, bytes, "\"" + sha256(bytes).take(32) + "\"").also { appsCache = it }
             }
         }
+        if (c.has(cached.third)) return c.unchanged(cached.third, "no-cache")
         c.ex.responseHeaders.add("ETag", cached.third)
         c.ex.responseHeaders.add("Cache-Control", "no-cache")
-        if (c.header("If-None-Match") == cached.third) return c.send(304, null, ByteArray(0))
         c.send(200, "application/json; charset=utf-8", cached.second)
     }
 
@@ -1252,7 +1305,8 @@ class Server(private val config: ServerConfig, private val store: Store, private
      * A file by its content hash. A private library's zip and previews only for its uploader (or an admin); a picture
      * moderation holds back ([Store.heldBack]) only for the user it belongs to (or an admin). Previews and payment codes of
      * public libraries are public: the catalog is for everyone to look through. So are people's pictures (whether one is
-     * shown is the profile's to say).
+     * shown is the profile's to say). A public picture asked for again after its day isn't sent again: its name, which
+     * says its content, is its tag.
      */
     private fun file(c: Call, name: String) {
         iconName.matchEntire(name)?.let { return icon(c, it.groupValues[1], it.groupValues[2].toInt()) }
@@ -1277,6 +1331,9 @@ class Server(private val config: ServerConfig, private val store: Store, private
             restricted = holders.isNotEmpty() && shown == null
             if (restricted && (viewer == null || (holders.none { owns(viewer, it) } && !isAdmin(viewer)))) return c.error(404, "not_found")
         }
+        val cache = cacheControl(zip, restricted, shown != null)
+        val etag = if (zip || restricted) null else "\"$name\""
+        if (etag != null && c.has(etag)) return c.unchanged(etag, cache)
         val size = f.length()
         // Zips: a few at once per client and in all (a slow reader holds a thread while it reads), and charged to the day's
         // allowances only once every check passed, then only for what was sent. (HEAD sends nothing: nothing charged.)
@@ -1297,7 +1354,8 @@ class Server(private val config: ServerConfig, private val store: Store, private
                 name.endsWith(".png") -> "image/png"
                 else -> "image/webp"
             }
-            c.ex.responseHeaders.add("Cache-Control", cacheControl(zip, restricted, shown != null))
+            c.ex.responseHeaders.add("Cache-Control", cache)
+            if (etag != null) c.ex.responseHeaders.add("ETag", etag)
             c.ex.responseHeaders.add("Content-Type", type)
             // (Named after the library here, not by the link: a link that says it is a download can't lead to the sign-in
             // page when signed-out visitors' downloads are used up.)
@@ -1340,8 +1398,8 @@ class Server(private val config: ServerConfig, private val store: Store, private
 
     /**
      * Icon [n] of the library zip named [sha] ([LibraryIcons]), for the library's page: shown to whom the zip is ([file]),
-     * cached as its previews are. Its bytes count against the day's byte allowances as a zip's do ([allowances]; not as
-     * a download), and a page's worth a minute at most (a few hundred icons).
+     * cached and asked for again as its previews are. Its bytes count against the day's byte allowances as a zip's do
+     * ([allowances]; not as a download), and a page's worth a minute at most (a few hundred icons).
      */
     private fun icon(c: Call, sha: String, n: Int) {
         limiter.check("icon:" + c.client, 1200, 60_000)
@@ -1351,10 +1409,15 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val shown = holders.firstOrNull(::listed)
         val restricted = shown == null
         if (restricted && (viewer == null || (holders.none { owns(viewer, it) } && !isAdmin(viewer)))) return c.error(404, "not_found")
+        val cache = cacheControl(false, restricted, !restricted)
+        val etag = if (restricted) null else "\"$sha-$n\""
+        // (Only of a picture the zip has: any other number stays "not found".)
+        if (etag != null && c.has(etag) && n < (icons.index(sha)?.images?.size ?: 0)) return c.unchanged(etag, cache)
         val (type, bytes) = icons.image(sha, n) ?: return c.error(404, "not_found")
         val asks = if (c.method == "HEAD") emptyList() else allowances(c, viewer, bytes.size.toLong())
         if (asks.isNotEmpty() && traffic.takeAll(asks) != null) return c.error(429, "rate_limited")
-        c.ex.responseHeaders.add("Cache-Control", cacheControl(false, restricted, !restricted))
+        c.ex.responseHeaders.add("Cache-Control", cache)
+        if (etag != null) c.ex.responseHeaders.add("ETag", etag)
         try {
             c.send(200, type, bytes)
         } catch (e: java.io.IOException) {
@@ -3365,6 +3428,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
                         store.addIncident(s.userId, "reupload")
                         throw Rejected("taken_down", 403)
                     }
+                    if (replace != null && private != true) catalogStillFits(replace, checked)
                     // (Deleted by its uploader while hidden and sent again: hidden again, for the admin it never reached.)
                     val again = store.wasWithdrawn(sha, checked.print)
                     if (again) store.addIncident(s.userId, "reupload")
@@ -4716,6 +4780,11 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val method: String = ex.requestMethod.uppercase()
         val path: String = ex.requestURI.rawPath
         val query: Map<String, String> by lazy { parseForm(ex.requestURI.rawQuery.orEmpty()) }
+        /**
+         * One of a page's pictures (a library's icon or preview, a person's picture). Not one asked for with a body: that
+         * may never arrive, and holds a thread meanwhile.
+         */
+        val picture: Boolean = (method == "GET" || method == "HEAD") && path.startsWith("/files/") && !path.endsWith(".zip") && !hasBody()
 
         /**
          * Who is asking, for the rate limits (kept in memory only). Behind the reverse proxy on this machine (Caddy)
@@ -4738,6 +4807,16 @@ class Server(private val config: ServerConfig, private val store: Store, private
 
         /** Whether the request comes with a body (one that isn't empty). */
         private fun hasBody(): Boolean = header("Transfer-Encoding") != null || (header("Content-Length")?.trim()?.toLongOrNull() ?: 0L) > 0L
+
+        /** Whether the client has the answer tagged [etag] already ("If-None-Match"). */
+        fun has(etag: String): Boolean = matches(header("If-None-Match"), etag)
+
+        /** The answer tagged [etag], which the client [has]: not sent again, kept on as [cache] says. */
+        fun unchanged(etag: String, cache: String) {
+            ex.responseHeaders.add("ETag", etag)
+            ex.responseHeaders.add("Cache-Control", cache)
+            send(304, null, ByteArray(0))
+        }
 
         fun bearer(): String? = header("Authorization")?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")?.trim()?.takeIf { it.length in 8..200 }
 
@@ -4804,7 +4883,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
         /** GitHub's origin (or the stand-in's), where a sign-in's form goes on to. */
         private val githubOrigin: String get() = runCatching { java.net.URI(config.githubBase).let { "${it.scheme}://${it.authority}" } }.getOrDefault("")
 
-        /** A page of [Web]: its own stylesheet only, pictures from this server, no script. */
+        /** A page of [Web]: its own stylesheet and script only, pictures from this server. */
         fun webHtml(status: Int, page: String, language: String, formTo: String = "", noStore: Boolean = false) {
             ex.responseHeaders.add("Content-Security-Policy",
                 "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'${if (formTo.isEmpty()) "" else " $formTo"}; base-uri 'none'; frame-ancestors 'none'")
@@ -4959,6 +5038,9 @@ class Server(private val config: ServerConfig, private val store: Store, private
         private const val MAX_CONNECTIONS = 400
         /** Requests one client has under way at once (beyond: 503 "busy"). */
         private const val CLIENT_AT_ONCE = 8
+        /** Pictures being sent at once, to one client and in all (beyond: 503 "busy"; web.js asks again): fewer than [THREADS]. */
+        internal const val PICTURES_PER_CLIENT = 40
+        private const val PICTURES_AT_ONCE = 48
         /** Zips being sent at once, to one client and in all (beyond: 503 "busy"). */
         private const val DOWNLOADS_PER_CLIENT = 3
         /** Lines in each of the overview's lists (sites, app versions, libraries, authors). */
@@ -5000,6 +5082,8 @@ class Server(private val config: ServerConfig, private val store: Store, private
         const val CONTACTS_MAX = Contacts.MAX_ENTRIES
         /** The catalog's size from which no more libraries are added to it: apps read 4 MiB (the rest is for new versions). */
         private const val CATALOG_FULL = (4 shl 20) - (256 shl 10)
+        /** The size new versions may bring it to, and that of the list of its libraries' apps: a little less than apps read. */
+        private const val CATALOG_MOST = (4 shl 20) - (64 shl 10)
         /** Authors one may follow. */
         private const val FOLLOW_MAX = 1000
         /** Authors in one answer at most. */
@@ -5028,6 +5112,12 @@ class Server(private val config: ServerConfig, private val store: Store, private
                 p.startsWith("/web/delete/") || p.startsWith("/web/appeal/") || p.startsWith("/web/repo-unlink/") ||
                 p.startsWith("/web/review-delete/") || p.startsWith("/web/review-reply-delete/"))) ||
             (m == "GET" && (p.startsWith("/login/") || p.startsWith("/me/delete/")))
+
+        /**
+         * Whether [asked] ("If-None-Match": one tag or several) names [etag]. A tag marked weak ("W/") counts as well: a
+         * proxy that compresses an answer marks its tag so.
+         */
+        internal fun matches(asked: String?, etag: String): Boolean = asked.orEmpty().split(',').any { it.trim().removePrefix("W/") == etag }
 
         /** An address as one client: an IPv6 address by its first 64 bits, an IPv4 one as it is. */
         fun clientOf(ip: String): String {

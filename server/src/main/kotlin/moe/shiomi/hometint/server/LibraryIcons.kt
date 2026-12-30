@@ -10,9 +10,10 @@ import java.io.File
  * uploaded before this show all their icons too). The list is the app's import preview's: Monet icons, then colour
  * icons, each as the zip orders them, an app sharing another's icon through an alias listed with that icon again.
  * Images are the entries the upload check takes ([Validator.usable]), each at most [MAX_BYTES] (an icon is a few KB; a
- * larger one shows as its empty cell). Images read are kept in memory up to [cacheBytes], the latest used.
+ * larger one shows as its empty cell). Images read are kept in memory up to [cacheBytes], the latest used; so are the
+ * lists of up to [max] libraries, with [maxListed] icons and images in all.
  */
-internal class LibraryIcons(private val files: File, private val max: Int = 32, private val cacheBytes: Long = 16L shl 20) {
+internal class LibraryIcons(private val files: File, private val max: Int = 32, private val maxListed: Int = 100_000, private val cacheBytes: Long = 16L shl 20) {
     /**
      * One icon shown: "mono" or "color", the image it shows ([Index.images]; -1 for one too large to serve) and the app
      * it is for (null: none named).
@@ -20,18 +21,30 @@ internal class LibraryIcons(private val files: File, private val max: Int = 32, 
     class Cell(val kind: String, val image: Int, val app: String?)
 
     /** A zip's images ([LibraryZip.Item]s, each served once) and the icons shown with them, Monet first. */
-    class Index(val images: List<LibraryZip.Item>, val cells: List<Cell>)
+    class Index(val images: List<LibraryZip.Item>, val cells: List<Cell>) {
+        val size get() = images.size + cells.size
+    }
 
-    // (A few libraries' lists, the latest used kept: a page asks for one list and then each of its images.)
-    private val cache = object : LinkedHashMap<String, Index>(16, .75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Index>) = size > max
+    // (A few libraries' lists, the latest used kept: a page asks for one list and then each of its images. By what is in
+    // them too: one library's may be thousands of times another's.)
+    private val cache = LinkedHashMap<String, Index>(16, .75f, true)
+
+    /** Keeps [built] as [sha]'s and drops the least recently used lists until the rest is within the limits (the newest always stays). */
+    private fun keep(sha: String, built: Index) = synchronized(cache) {
+        cache[sha] = built
+        var listed = cache.values.sumOf { it.size }
+        val oldest = cache.entries.iterator()
+        while ((cache.size > max || listed > maxListed) && cache.size > 1) {
+            listed -= oldest.next().value.size
+            oldest.remove()
+        }
     }
 
     /** The icons of the zip named [sha] (its SHA-256); null when it isn't kept or can't be read. */
     fun index(sha: String): Index? {
         synchronized(cache) { cache[sha]?.let { return it } }
         val built = runCatching { build(File(files, "$sha.zip")) }.getOrNull() ?: return null
-        synchronized(cache) { cache[sha] = built }
+        keep(sha, built)
         return built
     }
 

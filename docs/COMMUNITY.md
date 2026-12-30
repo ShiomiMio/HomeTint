@@ -123,15 +123,16 @@ On the Icon libraries page, tap + → Community libraries.
   part of an interrupted download that was never sent do not. The site-wide total is kept in `dataDir/traffic.json` and
   is not reset by a restart; per-address and per-person counts are kept in memory only.
 - Load: 64 requests are handled at once, with at most 256 queued and at most 400 connections; connections beyond that
-  are closed at once. Each client can have at most 8 requests and 3 library downloads at once (24 site-wide); beyond
-  that, 503 `busy` is returned at once (with `Retry-After: 10`). Request headers are limited to 32 KB; a request not
-  received in full within the time limit (the largest file at 32 KB/s plus 2 minutes, at least 5 minutes; about 15
-  minutes for 25 MB) and a response read too slowly (time limit computed from the largest file at 16 KB/s) are cut
-  off; for a refused request, its body is not read any further and the connection is closed at once. Web forms check
-  the sign-in before reading the body, which is limited to 2–24 KB depending on the kind of form (appeals 24 KB,
-  profile 16 KB, administrator actions 12 KB, reports 8 KB, all others 2 KB). These JDK parameters can be overridden
-  with `-D` (`sun.net.httpserver.maxReqTime`, `maxRspTime`, `maxReqHeaderSize`, `drainAmount`,
-  `jdk.httpserver.maxConnections`).
+  are closed at once. Each client can have at most 8 requests and 3 library downloads at once (24 site-wide); images
+  requested without a body (icons, previews, profile pictures, payment codes) are counted separately, at most 40 at
+  once (48 site-wide). Beyond that, 503 `busy` is returned at once (with `Retry-After: 10`); the web pages request a
+  refused image again, twice at most. Request headers are limited to 32 KB; a request not received in full within the
+  time limit (the largest file at 32 KB/s plus 2 minutes, at least 5 minutes; about 15 minutes for 25 MB) and a
+  response read too slowly (time limit computed from the largest file at 16 KB/s) are cut off; for a refused request,
+  its body is not read any further and the connection is closed at once. Web forms check the sign-in before reading
+  the body, which is limited to 2–24 KB depending on the kind of form (appeals 24 KB, profile 16 KB, administrator
+  actions 12 KB, reports 8 KB, all others 2 KB). These JDK parameters can be overridden with `-D`
+  (`sun.net.httpserver.maxReqTime`, `maxRspTime`, `maxReqHeaderSize`, `drainAmount`, `jdk.httpserver.maxConnections`).
 - An upload can be set to "Only you": it is not listed in the catalogue, others cannot like, bookmark or report it, and
   it is deleted with its file once it has been "Only you" for `privateDays` (default 30) days in all: making it public
   stops the count and making it "Only you" again carries on from where it stopped (409 `private_used_up` once nothing
@@ -171,8 +172,11 @@ On the Icon libraries page, tap + → Community libraries.
   library zips in the catalogue are cached only in the downloader's own browser
   (`private, max-age=31536000, immutable`; shared caches do not keep them, or they would still be distributed after a
   take-down and would get around the daily download limits); previews, payment codes and profile pictures are cached
-  for at most a day (`public, max-age=86400`, so they leave caches within a day of a take-down or removal); files that
-  only some people may open are not cached (`private, no-store`), and neither are other zips.
+  for at most a day (`public, max-age=86400`, so they leave caches within a day of a take-down or removal; asked for
+  again after that with their `ETag`, they are answered with 304 and not sent again); files that only some people may
+  open are not cached (`private, no-store`), and neither are other zips. The web pages' style sheet and script are
+  cached for a year under the address the pages give them, which names their content (`?v=`), and for an hour under
+  any other.
 - The server does not record visitors' IP addresses (rate limits are kept in memory only; `traffic.json` holds only
   the site-wide total of bytes downloaded that day).
 - Files are first written to disk (fsync) and then moved into `files/`, and so is the state file; temporary files left
@@ -201,8 +205,8 @@ Every endpoint returns JSON. Errors return `{"error": "<code>"}`.
 
 | Method and path | Sign-in | Description |
 |---|---|---|
-| `GET /api/v1/catalog` | No | Catalogue (see section 5); supports `ETag` / `If-None-Match` |
-| `GET /api/v1/apps` | No | The apps of every library in the catalogue, by library file: `packages` lists package names, `libraries` maps a file's SHA-256 to positions in that list. The app matches it against the installed apps on the device; supports `ETag` |
+| `GET /api/v1/catalog` | No | Catalogue (see section 5); supports `ETag` / `If-None-Match`. The app reads at most 4 MB of it: from 3.75 MB on, no more libraries can be made public, and a new version that would bring it close to 4 MB is refused (507 `server_full`) |
+| `GET /api/v1/apps` | No | The apps of every library in the catalogue, by library file: `packages` lists package names, `libraries` maps a file's SHA-256 to positions in that list. The app matches it against the installed apps on the device; supports `ETag`. It stays below 4 MB as well: the libraries with the longest lists are left out if it would get larger |
 | `GET /api/v1/info` | No | Server information shown before sign-in: `name`, `operator`, `contact`, `location`, `privacy` and `rules` (addresses of the policy pages), `policies` (policy versions), `available` (whether the service is available in the requester's region) |
 | `GET /files/<sha256>.zip`, `/files/<sha256>-<n>.png`, `/files/code-<sha256>.png`, `/files/avatar-<sha256>.png` | No | Libraries, previews, payment code images and profile pictures; a library is cached permanently, a picture for a day; "Only you" libraries, and payment codes and profile pictures not shown during moderation, are served only to their owner and administrators (`private, no-store`); for download limits see section 3 |
 | `POST /api/v1/login` | No | Starts a sign-in; request body `{"challenge": base64url(SHA-256(verifier)), "app": app's link scheme}`: returns `request`, `url` (to open in the browser), `interval`, `expires`; returns `update_required` when `challenge` or `app` is missing (or malformed) |
@@ -285,15 +289,16 @@ server without this field has no wishes), `feedback` (the same for feedback).
 
 ### 4.1 Web pages
 
-The same server also serves web pages to browsers. They load only this server's style sheet, images and (on the My
-uploads page only) script, and are shown in the browser's language (or the one chosen on the language page):
+The same server also serves web pages to browsers. They load only this server's style sheet, images and script, and
+are shown in the browser's language (or the one chosen on the language page):
 
 - `/`: the catalogue; `?q=` searches (with the same rules as the app), `?sort=new|likes|downloads|rating|name` sorts,
   `?kind=mono|color` shows only Monet icons or only colour icons, `?n=` sets the number shown (48 more each time, Show
   more);
 - `/authors`: the author list; `?q=` searches, `?sort=popular|likes|downloads|followers|libraries|new` sorts, `?n=` as
   above;
-- `/library/<id>`: the library's images, details, download button and the uploader's ways to support;
+- `/library/<id>`: the library's images, details, download button and the uploader's ways to support; `?icons=` starts
+  its icons at that position (240 of each kind at a time, Show more);
 - `/user/<GitHub user name>`: the author's profile picture, display name, about text, statistics, contacts, GitHub
   account, ways to support and public libraries; signed-in users can follow the author.
 - `/sign-in?next=<page on this site>`: signs in with GitHub (a consent page is shown first), then returns to that
@@ -421,14 +426,8 @@ so it cannot clash with a real user.
 
 ### 6.4 HTTPS
 
-The server itself listens only on HTTP (127.0.0.1:8787 by default); a reverse proxy provides HTTPS. With Caddy, for
-example:
-
-```
-icons.example.org {
-    reverse_proxy 127.0.0.1:8787
-}
-```
+The server itself listens only on HTTP (127.0.0.1:8787 by default); a reverse proxy provides HTTPS. For an example
+with Caddy, see [SELF_HOSTING.md](SELF_HOSTING.md#reverse-proxy-caddy-example).
 
 ### 6.5 Administration
 
