@@ -1270,6 +1270,11 @@
       "what": "android.app.ApplicationPackageManager.getActivityInfo(ComponentName, int) and loadUnbadgedItemIcon(PackageItemInfo, ApplicationInfo) (LargerIcons: the icon on an enlarged icon)"
     },
     {
+      "id": "Bitmap.getPixels", "launchers": ["vivo"], "framework": true, "kind": "hook", "source": "LargerIcons.installVivo",
+      "names": ["getPixels"],
+      "what": "android.graphics.Bitmap.getPixels(int[], int, int, int, int, int, int) (LargerIcons: the colour of an enlarged icon's plate)"
+    },
+    {
       "id": "ThirdPartyIconPackHelper.isIconHit", "launchers": ["vivo"], "framework": true, "kind": "hook", "source": "PackLaunchers.hookHit",
       "names": ["com.vivo.content.iconsplit.ThirdPartyIconPackHelper", "isIconHit"],
       "what": "com.vivo.content.iconsplit.ThirdPartyIconPackHelper.isIconHit(String, String) (PackLaunchers.hookHit: icons added to the pack not on its back plate)"
@@ -1499,7 +1504,7 @@
     },
     {
       "id": "own live icons: the custom icon flag", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookOwnLive",
-      "note": "renamed in each version; without it vivo draws its own live clock, calendar and weather icons over colour icons",
+      "note": "renamed in each version, then looked for in the launcher's code (CodeSearch, by its log tag Launcher.CustomIconResourceHandler); without it vivo draws its own live clock, calendar and weather icons over colour icons",
       "candidates": [{"class": "s3.c", "name": "A", "params": ["java.lang.String", "java.lang.String"]}]
     },
     {

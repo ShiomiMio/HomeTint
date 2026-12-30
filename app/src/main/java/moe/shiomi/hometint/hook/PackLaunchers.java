@@ -14,6 +14,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
@@ -37,6 +38,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -179,36 +181,89 @@ final class PackLaunchers {
 
     /**
      * vivo's word on what the user gave an app as its icon (0: nothing, 1: another icon), which its own live icons stay
-     * out for: the class by launcher version, renamed in each, and the method's name there.
+     * out for: the class by launcher version, renamed in each, and the method's name there. In a version not listed it is
+     * looked for in the launcher's code, once (CodeSearch): its class is the one with this text for the log.
      */
     private static final String[][] CHOSEN_ICONS = {{"s3.c", "A"}};
+    private static final String CHOSEN_LOG = "Launcher.CustomIconResourceHandler";
+    /** What was found for which version: the launcher's file as it was, the class and the method (nothing where there is none). */
+    private static final String CHOSEN_FILE = "own_live";
 
     /** Without a pack, vivo's own live clock, calendar and weather icons leave room for a Monet icon or a colour icon set in HomeTint. */
     private static void hookOwnLive(XposedInterface x, ClassLoader cl) {
-        Method chosen = null;
-        for (String[] at : CHOSEN_ICONS) {
-            Class<?> c = Ref.find(at[0], cl);
-            // (By its shape, too: in another version this may be the name of something else.)
-            boolean kept = false;
-            if (c != null) for (Field f : c.getDeclaredFields()) kept |= f.getType() == ConcurrentHashMap.class;
-            Method m = kept ? Ref.declared(c, at[1], String.class, String.class) : null;
-            if (m != null && m.getReturnType() == int.class && Modifier.isStatic(m.getModifiers())) chosen = m;
+        for (String[] at : CHOSEN_ICONS) if (hookChosen(x, cl, at)) return;
+        // (Once the launcher is up: not while it starts.)
+        ownLiveOpen = true;
+        String[] noted = notedChosen();
+        if (noted != null && (noted.length != 3 || hookChosen(x, cl, new String[]{noted[1], noted[2]}))) ownLiveOpen = false;
+    }
+
+    /** Whether vivo's word on chosen icons is still to be looked for in the launcher's code. */
+    private static volatile boolean ownLiveOpen;
+
+    /** On the worker, after the start: looks for it, and has the apps it is for drawn again. */
+    private static void findOwnLive() {
+        XposedInterface x = xposed;
+        ClassLoader cl = classLoader;
+        String apk = ModuleMain.launcherApk;
+        if (!ownLiveOpen || x == null || cl == null || apk == null) return;
+        ownLiveOpen = false;
+        try {
+            String[] found = CodeSearch.lookup(new File(apk), CHOSEN_LOG);
+            boolean hooked = found != null && hookChosen(x, cl, found);
+            CrashGuard.replace(new File(CrashGuard.dir(), CHOSEN_FILE), version(apk) + (hooked ? "\n" + found[0] + "\n" + found[1] : ""));
+            if (!hooked) {
+                ModuleMain.log("the launcher's own live clock, calendar and weather icons stay: not found in this version");
+                return;
+            }
+            ModuleMain.log("the launcher's own live icons: " + found[0] + "." + found[1]);
+            Map<String, String> states = new HashMap<>(drawn());
+            for (String pkg : OWN_LIVE) states.computeIfPresent(pkg, (app, state) -> NOT_STORED);
+            keepDrawn(states);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            ModuleMain.log("the launcher's own live clock, calendar and weather icons stay: " + e);
         }
-        if (chosen == null) {
-            ModuleMain.log("the launcher's own live clock, calendar and weather icons stay: not found in this version");
-            return;
+    }
+
+    /** What was found in this version of the launcher before: its file, the class and the method, or its file alone; null when it wasn't looked for yet. */
+    private static String[] notedChosen() {
+        File f = new File(CrashGuard.dir(), CHOSEN_FILE);
+        if (!f.isFile()) return null;
+        try {
+            String[] noted = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n");
+            String apk = ModuleMain.launcherApk;
+            return apk != null && noted[0].equals(version(apk)) ? noted : null;
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
+    }
+
+    /** The launcher's file [apk] as it is now: another one after each update. */
+    private static String version(String apk) {
+        File f = new File(apk);
+        return apk + ' ' + f.length() + ' ' + f.lastModified();
+    }
+
+    /** Hooks vivo's word on chosen icons, the method [at] this class and name; whether it is there. */
+    private static boolean hookChosen(XposedInterface x, ClassLoader cl, String[] at) {
+        Class<?> c = Ref.find(at[0], cl);
+        // (By its shape, too: in another version this may be the name of something else.)
+        boolean kept = false;
+        if (c != null) for (Field f : c.getDeclaredFields()) kept |= f.getType() == ConcurrentHashMap.class;
+        Method chosen = kept ? Ref.declared(c, at[1], String.class, String.class) : null;
+        if (chosen == null || chosen.getReturnType() != int.class || !Modifier.isStatic(chosen.getModifiers())) return false;
         x.hook(chosen).intercept(chain -> {
             Object r = chain.proceed();
             if (!Integer.valueOf(0).equals(r) || !(chain.getArg(0) instanceof String pkg) || !OWN_LIVE.contains(pkg)) return r;
             // (Asked for the app alone, too, as for its size when enlarged: its main activity's.)
-            String cls = chain.getArg(1) instanceof String c ? c : String.valueOf(MonetPictures.mainOf(pkg));
+            String cls = chain.getArg(1) instanceof String of ? of : String.valueOf(MonetPictures.mainOf(pkg));
             Context ctx = context();
             // (One it has and that can be read: else vivo's own is better than a still one.)
             if (ctx != null && MonetPictures.on() && MonetPictures.has(new ComponentName(pkg, cls))) return 1;
             LiveConfig.ColorIcon color = LiveConfig.colorFor(pkg, cls);
             return ctx != null && color != null && color.bitmap(size(ctx)) != null ? 1 : r;
         });
+        return true;
     }
 
     /**
@@ -279,11 +334,8 @@ final class PackLaunchers {
     }
 
     /**
-     * [picture], [scale] times as large as the circle the launcher cuts an enlarged icon to, for a plate of [color]. The
-     * launcher takes the plate's colour from lines across the square: of the hue there is most of, the colour there is most
-     * of, a little lighter and paler (plateSource). So the corners, which are cut off, have the one that gives [color], and
-     * nothing else has one colour throughout: what is painted is a trace darker from pixel to pixel, and what is
-     * clear is a trace of [color], for its hue to count.
+     * [picture], [scale] times as large as the circle the launcher cuts an enlarged icon to, for a plate of [color]: the
+     * corners, which are cut off, have the colour the launcher is to make the plate of (LargerIcons.plate).
      */
     private static Drawable onPlate(Context ctx, Drawable picture, float scale, int color) {
         int side = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
@@ -291,26 +343,16 @@ final class PackLaunchers {
         int at = Math.round(side * (1 - scale) / 2);
         picture.setBounds(at, at, side - at, side - at);
         picture.draw(new Canvas(b));
-        int[] px = new int[side * side];
-        b.getPixels(px, 0, side, 0, 0, side, side);
         int corner = plateSource(color);
-        float r = side / 2f;
-        for (int y = 0, i = 0; y < side; y++) for (int x = 0; x < side; x++, i++) {
-            float dx = x + 0.5f - r, dy = y + 0.5f - r;
-            int alpha = px[i] >>> 24;
-            float far = (float) Math.hypot(dx, dy);
-            // (Not up to the circle's edge, where some of it would be left.)
-            if (far > r + 3) px[i] = corner;
-            else if (alpha == 0 || far > r) px[i] = 24 + ((x * 5 ^ y * 3) & 31) << 24 | color & 0xFFFFFF;
-            else if (alpha == 255) px[i] = darker(px[i], (x * 5 ^ y * 3) & 7);
-        }
-        b.setPixels(px, 0, side, 0, 0, side, side);
+        Path outside = new Path();
+        outside.setFillType(Path.FillType.INVERSE_WINDING);
+        // (Not up to the circle's edge, where some of it would be left.)
+        outside.addCircle(side / 2f, side / 2f, side / 2f + 3, Path.Direction.CW);
+        Paint paint = new Paint();
+        paint.setColor(corner);
+        new Canvas(b).drawPath(outside, paint);
+        LargerIcons.plate.set(corner);
         return new BitmapDrawable(ctx.getResources(), b);
-    }
-
-    /** Opaque [color] with [by] taken off each channel: a grey stays one. */
-    private static int darker(int color, int by) {
-        return Color.rgb(Math.max(0, Color.red(color) - by), Math.max(0, Color.green(color) - by), Math.max(0, Color.blue(color) - by));
     }
 
     /** The colour vivo's launcher makes a plate of about [color] of: its own rule, by hue, the other way round. */
@@ -552,6 +594,7 @@ final class PackLaunchers {
         if (ctx != null) LiveConfig.watchDate(ctx);
         if (samsung()) worker.execute(PackLaunchers::followIcons);
         settled = samsung();
+        if (ownLiveOpen) worker.execute(PackLaunchers::findOwnLive);
         refresh();
         if (samsung()) return;
         Handler main = new Handler(Looper.getMainLooper());

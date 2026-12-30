@@ -44,6 +44,7 @@ public final class ModuleMain extends XposedModule {
         if (!(Keys.LAUNCHERS.contains(pkg) || Keys.PACK_LAUNCHERS.contains(pkg)) || !param.isFirstPackage()) return;
         if (process != null && !process.equals(pkg)) return;
         launcher = pkg;
+        launcherApk = param.getApplicationInfo().sourceDir;
         long t0 = SystemClock.elapsedRealtimeNanos();
         CrashGuard.init(param.getApplicationInfo());
         synchronized (this) {
@@ -58,6 +59,8 @@ public final class ModuleMain extends XposedModule {
 
     /** The launcher package this process runs (one of Keys.LAUNCHERS or Keys.PACK_LAUNCHERS). */
     static volatile String launcher = Keys.LAUNCHER;
+    /** The launcher's file; null until it is known. */
+    static volatile String launcherApk;
 
     /** OplusLauncher (ColorOS): the full hooks; any other launcher is Launcher3-based. */
     static boolean oplus() {
