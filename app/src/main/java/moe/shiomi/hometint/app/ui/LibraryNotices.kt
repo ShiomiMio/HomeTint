@@ -52,6 +52,7 @@ import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Provenance
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.WorkJob
 
 /** A community library's update being downloaded (UiTasks), by the library's id behind it. */
 private const val JOB_UPDATE = "library_update:"
@@ -145,9 +146,9 @@ fun rememberLibraryNotices(owner: String?, held: String): LibraryNotices {
             return
         }
         if (UiTasks.running.keys.any { it.startsWith(JOB_UPDATE) }) return
-        // (Outside the page: another tab or a phone turned meanwhile doesn't lose the download.)
+        // (Outside the page: another tab, a phone turned meanwhile or HomeTint left doesn't lose the download.)
         UiTasks.start(JOB_UPDATE + o.lib.id, {
-            val intent = CommunityFeature.downloadUpdate(app, o.lib.id)
+            val intent = WorkJob.during(app) { CommunityFeature.downloadUpdate(app, o.lib.id) }
             intent to (intent != null || CommunityFeature.signedIn(app))
         }) { r ->
             val (intent, signedIn) = r.getOrDefault(null to true)

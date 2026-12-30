@@ -74,6 +74,7 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryUpdates
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.format.RatingLevel
 import moe.shiomi.hometint.format.Search
 import moe.shiomi.hometint.format.Versions
@@ -363,9 +364,11 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         val title = e.title(locale)
         Downloads.asked[downloads] = e.id
         UiTasks.start(DOWNLOAD + e.id, { report ->
-            // (Whole percents, as an upload's.)
-            val f = Community.download(app, s, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
-            f to if (asPack) Libraries.inspectFile(app, f, title) else null
+            // (Goes on when HomeTint is left. Whole percents, as an upload's.)
+            WorkJob.during(app) {
+                val f = Community.download(app, s, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
+                f to if (asPack) Libraries.inspectFile(app, f, title) else null
+            }
         }) { r ->
             val d = Downloads.Done(e, r)
             if (Downloads.asked[downloads] == e.id) Downloads.done[downloads] = d else Downloads.drop(d)

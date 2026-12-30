@@ -95,6 +95,7 @@ import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.Wishes
+import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
 import moe.shiomi.hometint.format.bestEffort
@@ -287,9 +288,12 @@ internal fun WishesScreen(nav: Nav) {
         val app = ctx.applicationContext
         val title = w.libraryTitle(locale)
         UiTasks.start("$job:${w.id}", { report ->
-            val e = Community.library(app, source, w.library)
-            val f = Community.download(app, source, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
-            ImportPreviewActivity.intent(app, Community.uriOf(app, f), title, e.id, e.owner, e.ownerName, e.ownerAvatar)
+            // (Goes on when HomeTint is left.)
+            WorkJob.during(app) {
+                val e = Community.library(app, source, w.library)
+                val f = Community.download(app, source, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
+                ImportPreviewActivity.intent(app, Community.uriOf(app, f), title, e.id, e.owner, e.ownerName, e.ownerAvatar)
+            }
         }) { r -> r.onSuccess { UiTasks.opens[held] = it }.onFailure(::failed) }
     }
     val downloading = UiTasks.running.keys.any { it.startsWith("$job:") }
