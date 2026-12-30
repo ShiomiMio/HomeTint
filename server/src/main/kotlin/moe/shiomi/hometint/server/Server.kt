@@ -50,7 +50,10 @@ class Server(private val config: ServerConfig, private val store: Store,
     /** Totals by day for the admins' overview (see [Stats]: counts only, nothing about who). */
     private val stats = Stats(File(config.dataDir, "stats.json"))
     private val startedAt = System.currentTimeMillis()
-    /** Requests under way per client, its pictures counted apart ([Call.picture]), and zips being sent; pictures and zips also in all: see [start]. */
+    /**
+     * Requests under way per client, those for pictures counted apart ([Call.picture]), and zips being sent per client;
+     * pictures and zips in all as well: see [start].
+     */
     private val clients = AtOnce(CLIENT_AT_ONCE)
     private val pictures = AtOnce(PICTURES_PER_CLIENT)
     private val pictureGate = java.util.concurrent.Semaphore(PICTURES_AT_ONCE)
