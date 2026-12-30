@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -41,7 +40,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -109,21 +107,6 @@ internal fun PackEditScreen(nav: Nav, pkg: String?, done: () -> Unit) {
         return
     }
     PackForm(nav, data.first, data.second, done)
-}
-
-/** Brings the item [key] on screen, wherever it is in the list. */
-private suspend fun LazyListState.reveal(key: Any) {
-    // (What was just unfolded is there from the next frame on.)
-    repeat(2) { withFrameNanos {} }
-    scrollToItem(0)
-    while (true) {
-        val seen = layoutInfo.visibleItemsInfo
-        val at = seen.firstOrNull { it.key == key }
-        if (at != null) return animateScrollToItem(at.index)
-        val last = seen.lastOrNull()?.index ?: return
-        if (last >= layoutInfo.totalItemsCount - 1 || last == firstVisibleItemIndex) return
-        scrollToItem(last)
-    }
 }
 
 @Composable
@@ -260,7 +243,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                         val (text, key) = wrong
                         if (key != "name") forOthers = true
                         if (key == "advanced:group") advanced = true
-                        scope.launch { listState.reveal(key) }
+                        scope.launch { listState.revealItem(key) }
                         scope.launch {
                             snackbar.currentSnackbarData?.dismiss()
                             snackbar.showSnackbar(resources.getString(text), withDismissAction = true)
