@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -227,12 +228,13 @@ fun Modifier.switchRow(on: Boolean): Modifier = semantics(mergeDescendants = tru
 
 /**
  * A setting that is on or off: the whole row switches it. [summary]: what it does, in the error colour when it says what
- * keeps it from working ([error]); [overline]: a word above the title ("Experimental").
+ * keeps it from working ([error]); [overline]: a word above the title ("Experimental"); [action]: a button under the
+ * summary that mends it ([onAction]).
  */
 @Composable
 fun SettingItem(
     icon: Int?, title: String, summary: String?, on: Boolean, shapes: ListItemShapes, error: Boolean = false, overline: String? = null,
-    enabled: Boolean = true, onChange: (Boolean) -> Unit,
+    enabled: Boolean = true, action: Int? = null, onAction: () -> Unit = {}, onChange: (Boolean) -> Unit,
 ) {
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
@@ -244,7 +246,14 @@ fun SettingItem(
         leadingContent = icon?.let { { ListIcon(it) } },
         overlineContent = overline?.let { { Text(it) } },
         supportingContent = summary?.let {
-            { if (error) Text(it, color = MaterialTheme.colorScheme.error) else Text(it) }
+            {
+                val text = @Composable { if (error) Text(it, color = MaterialTheme.colorScheme.error) else Text(it) }
+                if (action == null) text() else Column {
+                    text()
+                    Spacer(Modifier.height(Spacing.Space100))
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(stringResource(action)) }
+                }
+            }
         },
         trailingContent = { SettingSwitch(on) },
     ) { Text(title) }
@@ -253,16 +262,17 @@ fun SettingItem(
 /**
  * Glyph size: the value as the item's headline with the slider under it (the value-above-slider layout of the
  * official slider sample, in a list item), a reset button once it differs from 100 %. [onChange] gets the new
- * scale when a drag or tap ends.
+ * scale when a drag or tap ends; [largest]: how far it goes. [overline]: [label] is shown too, where no header says it.
  */
 @Composable
-fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, onChange: (Float) -> Unit) {
+fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, largest: Float = Keys.MAX_SCALE, overline: Boolean = false, onChange: (Float) -> Unit) {
     // Whole percents only: the slider's own steps would draw a tick for each.
-    val state = remember(scale) { SliderState(scale * 100f, 0, Keys.MIN_SCALE * 100f..Keys.MAX_SCALE * 100f) }
+    val state = remember(scale, largest) { SliderState(scale * 100f, 0, Keys.MIN_SCALE * 100f..largest * 100f) }
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
+        overlineContent = if (overline) ({ Text(label, modifier = Modifier.clearAndSetSemantics {}) }) else null,
         leadingContent = { ListIcon(R.drawable.ic_zoom_in) },
         trailingContent = if (scale != 1f) ({ TooltipIconButton(R.drawable.ic_reset_settings, stringResource(R.string.reset)) { onChange(1f) } }) else null,
         supportingContent = {

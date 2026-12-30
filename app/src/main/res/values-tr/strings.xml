@@ -6,7 +6,7 @@
     <string name="settings">Ayarlar</string>
     <string name="about">Hakkında</string>
     <string name="status_inactive">HomeTint modülü yüklenmedi</string>
-    <string name="status_inactive_body">Modülü LSPosed, Vector veya başka bir Xposed çerçevesinde etkinleştirin ve kapsamda “System Launcher” öğesini seçin.</string>
+    <string name="status_inactive_body">Modülü LSPosed, Vector veya başka bir Xposed çerçevesinde etkinleştirin ve kapsamda “%1$s” öğesini seçin.</string>
     <string name="status_guard">Otomatik olarak duraklatıldı</string>
     <string name="status_guard_body">Başlatıcı birkaç kez çöktüğü için HomeTint kendini duraklattı.</string>
     <string name="rearm">Yeniden aç</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Bu başlatıcı desteklenmiyor</string>
     <string name="status_broken">HomeTint başlatıcıda başlatılamadı</string>
     <string name="status_broken_body">Sorun başlatıcınızda değil, HomeTint’te. Günlükleri geliştiriciye gönderin. (%1$s)</string>
-    <string name="status_no_scope">“System Launcher” kapsamda değil</string>
+    <string name="status_no_scope">“%1$s” kapsamda değil</string>
     <string name="turn_on">Aç</string>
     <string name="status_themed_off">Temalı simgeler kapalı</string>
     <string name="status_themed_off_body">Monet simgeleri, “Duvar kağıdı ve stil” › “Simgeler” bölümünde “Minimal” seçeneğini belirlediğinizde görünür.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint yalnızca sistem başlatıcısında çalışır.</string>
     <string name="status_scope_action">İste</string>
     <string name="scope_requested">İstek gönderildi. LSPosed’de onaylayın.</string>
-    <string name="scope_failed">Kapsam istenemedi (%1$s). LSPosed’de “System Launcher” öğesini elle seçin.</string>
+    <string name="scope_failed">Kapsam istenemedi (%1$s). LSPosed’de “%2$s” öğesini elle seçin.</string>
     <string name="status_failed">Yüklenemedi</string>
     <string name="status_failed_body">Başlatıcıyı yeniden başlatıp tekrar deneyin.</string>
     <string name="status_active">Etkin</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Sistem yeniden çizimi</string>
     <string name="stage_generated">Oluşturulan</string>
     <string name="source_art">Orijinal (ART+)</string>
+    <string name="source_original">Orijinal</string>
     <string name="source_file">Özel görsel</string>
     <string name="source_borrow_app">Başka bir uygulamanın simgesi</string>
     <string name="source_borrow_redraw">Başka bir uygulamanın sistem yeniden çizimi</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">Ayarları yedekle</string>
     <string name="auto_backup">Otomatik yedekle</string>
     <string name="auto_backup_to">Her değişiklikten sonra %1$s klasörüne</string>
-    <string name="auto_backup_failed">Son yedekleme başarısız oldu. Klasörü yeniden seçmek için bu seçeneği kapatıp tekrar açın.</string>
+    <string name="auto_backup_failed">Son yedekleme başarısız oldu</string>
+    <string name="auto_backup_choose">Klasör seç</string>
     <string name="import_backup">Ayarları geri yükle</string>
     <string name="reset_all">Varsayılanlara sıfırla</string>
     <string name="backed_up">Ayarlar yedeklendi</string>
@@ -306,7 +308,7 @@
     <string name="pack_uninstall_anyway">Yine de kaldır</string>
     <string name="pack_version">Sürüm %1$d</string>
     <string name="pack_not_installed">Yüklü değil</string>
-    <string name="pack_unmanaged">Bu cihazda oluşturulmadı</string>
+    <string name="pack_unmanaged">İmza anahtarı bu cihazda değil, güncellenemez</string>
     <string name="pack_changed">Simgeler o zamandan beri değişti</string>
     <string name="packs_launcher_unsupported">Mevcut başlatıcı simge paketlerini kullanmıyor. Paketi, bunları kullanan bir başlatıcıda (ör. Lawnchair veya Nova) uygulayın.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home simge paketlerini kendisi kullanmaz. Good Lock’un Theme Park’ını yükleyin ve orada bu paketten bir simge teması oluşturun.</string>
@@ -387,6 +389,7 @@
     <string name="pack_shape_open">Açık</string>
     <string name="pack_shape_open_summary">OriginOS ve ColorOS’ta geçerlidir</string>
     <string name="pack_shape_summary">Yalnızca OriginOS’ta geçerlidir</string>
+    <string name="pack_shape_keep_summary">OriginOS’ta yuvarlatılmış dikdörtgen olarak gösterilir</string>
     <string name="system_icons_no_root">HomeTint’in root erişimine ihtiyacı var. Bu erişimi root yöneticinizden verin.</string>
     <string name="system_icons_art_off">Önce sistemin simge ayarlarında ART+ seçeneğini açın.</string>
     <string name="system_icons_theme">Üçüncü taraf bir tema veya simge paketi uygulanmışken kullanılamaz.</string>
@@ -395,6 +398,7 @@
     <string name="system_icons_summary_hyperos">Tema simgeleri olarak ana ekran, Ayarlar ve diğer ekranlar için geçerlidir.</string>
     <string name="system_icons_no_scope">LSPosed kapsamında “System Framework” öğesini seçin, ardından telefonu yeniden başlatın.</string>
     <string name="system_icons_replaced">Başka bir temanın simgeleri uygulandı. HomeTint simgelerini kullanmak için bunu kapatıp yeniden açın.</string>
+    <string name="system_icons_other_theme">Başka bir temanın simgeleri uygulandı.</string>
     <string name="experimental">Deneysel</string>
     <string name="color_icon_system">Sistem simgesi</string>
     <string name="color_from">Kaynak: %1$s</string>
@@ -543,6 +547,7 @@
     <string name="email_invalid">Geçerli bir e-posta adresi değil</string>
     <string name="pack_package">Paket adı</string>
     <string name="pack_package_invalid">com.adiniz.icons gibi küçük harfle; başka bir uygulamada kullanılmayan ve ayrılmamış</string>
+    <string name="pack_package_taken">Yüklü bir uygulama bu paket adını zaten kullanıyor</string>
     <string name="pack_version_name">Sürüm adı</string>
     <string name="pack_version_invalid">Yalnızca harf, rakam ve . _ + -, en fazla 30</string>
     <string name="pack_share_apk">Yükleyiciyi paylaş</string>
@@ -553,7 +558,7 @@
     <string name="pack_apk_saved">Yükleyici kaydedildi</string>
     <string name="pack_save_anyway">Yine de kaydet</string>
     <string name="pack_key">İmza anahtarı</string>
-    <string name="pack_key_device">Bu telefonun anahtarı: paketler yalnızca buradan güncellenebilir</string>
+    <string name="pack_key_device">Bu cihazın anahtarı: HomeTint kaldırılırsa veya cihaz değişirse paketler güncellenemez</string>
     <string name="pack_key_author">Anahtarım · %1$s</string>
     <string name="pack_key_author_hint">Yeni paketler bununla imzalanır. Paylaştığınız paketleri güncellemeye devam etmek için telefon değiştirmeden önce dışa aktarın.</string>
     <string name="pack_key_generate">Anahtar oluştur</string>
@@ -570,6 +575,7 @@
     <string name="pack_key_exported">Anahtar dışa aktarıldı</string>
     <string name="pack_key_removed">Anahtar kaldırıldı</string>
     <string name="pack_key_missing">Bu paketin imza anahtarı bu telefonda değil. Paketi güncellemek için içe aktarın.</string>
+    <string name="pack_key_unreadable">Anahtarınız okunamıyor. Yeniden içe aktarın veya kaldırın.</string>
     <string name="view_grid">Izgara görünümü</string>
     <string name="view_list">Liste görünümü</string>
     <string name="pack_verify">Doğrula</string>
@@ -1060,6 +1066,10 @@
     <plurals name="pack_missing_apps">
         <item quantity="one">%d uygulama simgesiz</item>
         <item quantity="other">%d uygulama simgesiz</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">%d simge paketi mevcut anahtarla imzalandı. Anahtar kaldırılır veya değiştirilirse artık güncellenemez.</item>
+        <item quantity="other">%d simge paketi mevcut anahtarla imzalandı. Anahtar kaldırılır veya değiştirilirse artık güncellenemezler.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Ayarlarınız buraya taşındı. Oluşturduğu %d simge paketini hâlâ o güncelliyor; kaldırıldığında bu paketler artık güncellenemez.</item>

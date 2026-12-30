@@ -6,7 +6,7 @@
     <string name="settings">設定</string>
     <string name="about">情報</string>
     <string name="status_inactive">HomeTint モジュールが読み込まれていません</string>
-    <string name="status_inactive_body">LSPosed や Vector などの Xposed フレームワークでこのモジュールを有効にし、適用範囲で「システムランチャー」を選択してください。</string>
+    <string name="status_inactive_body">LSPosed や Vector などの Xposed フレームワークでこのモジュールを有効にし、適用範囲で「%1$s」を選択してください。</string>
     <string name="status_guard">自動的に一時停止しました</string>
     <string name="status_guard_body">ランチャーが何度もクラッシュしたため、HomeTint を自動的に一時停止しました。</string>
     <string name="rearm">再度有効にする</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">このランチャーには対応していません</string>
     <string name="status_broken">HomeTint をランチャーで起動できませんでした</string>
     <string name="status_broken_body">ランチャーではなく HomeTint の問題です。ログを開発者に送ってください。（%1$s）</string>
-    <string name="status_no_scope">適用範囲に「システムランチャー」が含まれていません</string>
+    <string name="status_no_scope">適用範囲に「%1$s」が含まれていません</string>
     <string name="turn_on">オンにする</string>
     <string name="status_themed_off">ランチャーのテーマアイコンがオフです</string>
     <string name="status_themed_off_body">「壁紙とスタイル」›「アイコン」で「ミニマル」を選ぶと、Monet アイコンが表示されます。</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint はシステムランチャーの中でのみ動作します。</string>
     <string name="status_scope_action">リクエスト</string>
     <string name="scope_requested">リクエストを送信しました。LSPosed で承認してください</string>
-    <string name="scope_failed">適用範囲をリクエストできませんでした（%1$s）。LSPosed で「システムランチャー」を手動で選択してください</string>
+    <string name="scope_failed">適用範囲をリクエストできませんでした（%1$s）。LSPosed で「%2$s」を手動で選択してください</string>
     <string name="status_failed">読み込めませんでした</string>
     <string name="status_failed_body">ランチャーを再起動してから、もう一度お試しください。</string>
     <string name="status_active">有効</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">システムの再描画</string>
     <string name="stage_generated">自動生成</string>
     <string name="source_art">元のアイコン（ART+）</string>
+    <string name="source_original">元のアイコン</string>
     <string name="source_file">カスタム画像</string>
     <string name="source_borrow_app">別のアプリのアイコン</string>
     <string name="source_borrow_redraw">別のアプリのシステム再描画</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">設定をバックアップ</string>
     <string name="auto_backup">自動でバックアップ</string>
     <string name="auto_backup_to">変更のたびに %1$s へ</string>
-    <string name="auto_backup_failed">前回のバックアップに失敗しました。オフにしてからオンにし、フォルダを選び直してください。</string>
+    <string name="auto_backup_failed">前回のバックアップに失敗しました</string>
+    <string name="auto_backup_choose">フォルダを選択</string>
     <string name="import_backup">設定を復元</string>
     <string name="reset_all">デフォルトに戻す</string>
     <string name="backed_up">設定をバックアップしました</string>
@@ -306,7 +308,7 @@
     <string name="pack_uninstall_anyway">このままアンインストール</string>
     <string name="pack_version">バージョン %1$d</string>
     <string name="pack_not_installed">未インストール</string>
-    <string name="pack_unmanaged">この端末で作成されたものではありません</string>
+    <string name="pack_unmanaged">署名鍵がこの端末にないため更新できません</string>
     <string name="pack_changed">その後アイコンが変更されています</string>
     <string name="packs_launcher_unsupported">現在のランチャーはアイコンパックに対応していません。Lawnchair や Nova など、対応しているランチャーで適用してください。</string>
     <string name="packs_launcher_unsupported_samsung">One UI ホームはアイコンパックに対応していません。Good Lock の Theme Park をインストールし、このパックからアイコンテーマを作成してください。</string>
@@ -387,6 +389,7 @@
     <string name="pack_shape_open">オープン</string>
     <string name="pack_shape_open_summary">OriginOS と ColorOS で有効です</string>
     <string name="pack_shape_summary">OriginOS でのみ有効です</string>
+    <string name="pack_shape_keep_summary">OriginOS では角丸四角形で表示されます</string>
     <string name="system_icons_no_root">root 権限が必要です。root 管理アプリで HomeTint を許可してください。</string>
     <string name="system_icons_art_off">先にシステムのアイコン設定で ART+ をオンにしてください。</string>
     <string name="system_icons_theme">サードパーティのテーマやアイコンパックを適用している間は使用できません。</string>
@@ -395,6 +398,7 @@
     <string name="system_icons_summary_hyperos">テーマのアイコンとして、ホーム画面や設定などの画面に適用されます。</string>
     <string name="system_icons_no_scope">LSPosed の適用範囲で「システムフレームワーク」を選択し、スマートフォンを再起動してください。</string>
     <string name="system_icons_replaced">別のテーマのアイコンが適用されました。オフにしてから再度オンにすると HomeTint のアイコンに戻ります。</string>
+    <string name="system_icons_other_theme">別のテーマのアイコンが適用されました。</string>
     <string name="experimental">試験運用</string>
     <string name="color_icon_system">システムのアイコン</string>
     <string name="color_from">「%1$s」から</string>
@@ -543,6 +547,7 @@
     <string name="email_invalid">メールアドレスが正しくありません</string>
     <string name="pack_package">パッケージ名</string>
     <string name="pack_package_invalid">com.yourname.icons のような小文字の形式で、他のアプリや予約済みの名前と重ならないもの</string>
+    <string name="pack_package_taken">インストール済みのアプリがこのパッケージ名を使用しています</string>
     <string name="pack_version_name">バージョン名</string>
     <string name="pack_version_invalid">英数字と . _ + - のみ、30 文字まで</string>
     <string name="pack_share_apk">インストーラーを共有</string>
@@ -553,7 +558,7 @@
     <string name="pack_apk_saved">インストーラーを保存しました</string>
     <string name="pack_save_anyway">このまま保存</string>
     <string name="pack_key">署名鍵</string>
-    <string name="pack_key_device">この端末の鍵：アイコンパックはこの端末からしか更新できません</string>
+    <string name="pack_key_device">この端末の鍵で署名します。HomeTint をアンインストールするか端末を変更すると、アイコンパックを更新できなくなります</string>
     <string name="pack_key_author">自分の鍵 · %1$s</string>
     <string name="pack_key_author_hint">新しいアイコンパックはこの鍵で署名されます。共有したパックを更新し続けるには、機種変更の前にエクスポートしてください。</string>
     <string name="pack_key_generate">鍵を生成</string>
@@ -570,6 +575,7 @@
     <string name="pack_key_exported">鍵をエクスポートしました</string>
     <string name="pack_key_removed">鍵を削除しました</string>
     <string name="pack_key_missing">このアイコンパックの署名鍵はこの端末にありません。更新するには読み込んでください。</string>
+    <string name="pack_key_unreadable">個人の鍵を読み取れません。もう一度読み込むか、鍵を削除してください。</string>
     <string name="view_grid">グリッド表示</string>
     <string name="view_list">リスト表示</string>
     <string name="pack_verify">検証</string>
@@ -1040,6 +1046,9 @@
     </plurals>
     <plurals name="pack_missing_apps">
         <item quantity="other">アイコンのないアプリ %d 個</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="other">%d 個のアイコンパックが現在の鍵で署名されています。鍵を削除または変更すると、これらのアイコンパックは更新できなくなります。</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="other">設定はこちらに移行されました。作成した %d 個のアイコンパックは引き続きそちらで更新され、アンインストールすると更新できなくなります。</item>

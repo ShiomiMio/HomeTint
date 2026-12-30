@@ -39,8 +39,8 @@ class PackInstallReceiver : BroadcastReceiver() {
                 // (commitPending and dropPending never throw; false: the record couldn't be saved, which the row says.)
                 val update = status == PackageInstaller.STATUS_SUCCESS && IconPackExport.records(app).any { it.pkg == pkg && !it.neverInstalled }
                 val otherIcons = update && IconPackExport.iconsChanged(app, pkg)
-                val saved = when (status) {
-                    PackageInstaller.STATUS_SUCCESS -> IconPackExport.commitPending(app, pkg)
+                val saved = when {
+                    status == PackageInstaller.STATUS_SUCCESS || IconPackExport.arrived(app, pkg) -> IconPackExport.commitPending(app, pkg)
                     else -> IconPackExport.dropPending(app, pkg, refused = InstallAnswer.developerBlocked(intent))
                 }
                 if (status == PackageInstaller.STATUS_SUCCESS) Failures.solved(app, Failures.Job.PACK, pkg)

@@ -308,9 +308,9 @@ class IconPickerActivity : ComposeActivity() {
                     ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                         .forEach { if (Resolver.systemRedrawFile(it.activityInfo.packageName, null) != null) pkgs += it.activityInfo.packageName }
                 }
-                val pm = ctx.packageManager
+                val here = AppNames.here(ctx)
                 val cells = pkgs.sorted().map { pkg ->
-                    val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
+                    val label = pkg.takeIf(here::contains)?.let { AppNames.read(ctx, it) } ?: pkg
                     Cell("redraw:$pkg", label, pkg == target?.packageName, Intent().putExtra(EXTRA_PKG, pkg)) {
                         Resolver.systemRedrawFile(pkg, null)?.let(Resolver::redrawBitmap)?.let {
                             Previews.themed(ctx, it.toDrawable(ctx.resources), size)
@@ -330,12 +330,9 @@ class IconPickerActivity : ComposeActivity() {
                 }
                 val lib = libs.firstOrNull { it.id == selected } ?: libs.firstOrNull() ?: return Groups(emptyList(), emptyList())
                 // A matched icon is named after its app ("Phone", not com.google.android.dialer); search finds both.
-                val pm = ctx.packageManager
                 val locale = ctx.resources.configuration.locales[0]
-                val appLabels = HashMap<String, String?>()
-                fun appLabel(target: String?): String? = target?.substringBefore('/')?.let { p ->
-                    appLabels.getOrPut(p) { runCatching { pm.getApplicationInfo(p, 0).loadLabel(pm).toString() }.getOrNull() }
-                }
+                val here = AppNames.here(ctx)
+                fun appLabel(target: String?): String? = target?.substringBefore('/')?.takeIf(here::contains)?.let { AppNames.read(ctx, it) }
                 // Colour mode: the colour icons; Monet mode: the Monet icons; browsing: both, colour ones first.
                 val all = Store.libraryIcons(lib.id)
                 val icons = (if (mode == MODE_BROWSE) Libraries.hereFirst(ctx, all) { it.target } else all).filter {

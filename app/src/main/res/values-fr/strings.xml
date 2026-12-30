@@ -6,7 +6,7 @@
     <string name="settings">Paramètres</string>
     <string name="about">À propos</string>
     <string name="status_inactive">Le module HomeTint n’est pas chargé</string>
-    <string name="status_inactive_body">Activez le module dans LSPosed, Vector ou un autre framework Xposed et sélectionnez « Lanceur système » dans sa portée.</string>
+    <string name="status_inactive_body">Activez le module dans LSPosed, Vector ou un autre framework Xposed et sélectionnez « %1$s » dans sa portée.</string>
     <string name="status_guard">Mis en pause automatiquement</string>
     <string name="status_guard_body">Le lanceur a planté plusieurs fois, HomeTint s’est donc mis en pause.</string>
     <string name="rearm">Réactiver</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Ce lanceur n’est pas pris en charge</string>
     <string name="status_broken">HomeTint n’a pas pu démarrer dans le lanceur</string>
     <string name="status_broken_body">Un problème de HomeTint, pas de votre lanceur. Envoyez les journaux au développeur. (%1$s)</string>
-    <string name="status_no_scope">« Lanceur système » n’est pas dans la portée</string>
+    <string name="status_no_scope">« %1$s » n’est pas dans la portée</string>
     <string name="turn_on">Activer</string>
     <string name="status_themed_off">Les icônes à thème sont désactivées</string>
     <string name="status_themed_off_body">Les icônes Monet s’affichent dès que vous choisissez « Minimal » dans Fond d’écran et style › Icônes.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint ne fonctionne que dans le lanceur système.</string>
     <string name="status_scope_action">Demander</string>
     <string name="scope_requested">Demande envoyée. Approuvez-la dans LSPosed.</string>
-    <string name="scope_failed">Impossible de demander la portée (%1$s). Sélectionnez « Lanceur système » manuellement dans LSPosed.</string>
+    <string name="scope_failed">Impossible de demander la portée (%1$s). Sélectionnez « %2$s » manuellement dans LSPosed.</string>
     <string name="status_failed">Échec du chargement</string>
     <string name="status_failed_body">Redémarrez le lanceur et réessayez.</string>
     <string name="status_active">Actif</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Redessinée par le système</string>
     <string name="stage_generated">Générée</string>
     <string name="source_art">D’origine (ART+)</string>
+    <string name="source_original">D’origine</string>
     <string name="source_file">Image personnalisée</string>
     <string name="source_borrow_app">Icône d’une autre application</string>
     <string name="source_borrow_redraw">Version redessinée par le système d’une autre application</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">Sauvegarder les paramètres</string>
     <string name="auto_backup">Sauvegarder automatiquement</string>
     <string name="auto_backup_to">Dans %1$s après chaque modification</string>
-    <string name="auto_backup_failed">La dernière sauvegarde a échoué. Désactivez puis réactivez l’option pour choisir à nouveau le dossier.</string>
+    <string name="auto_backup_failed">La dernière sauvegarde a échoué</string>
+    <string name="auto_backup_choose">Choisir un dossier</string>
     <string name="import_backup">Restaurer les paramètres</string>
     <string name="reset_all">Rétablir les valeurs par défaut</string>
     <string name="backed_up">Paramètres sauvegardés</string>
@@ -306,7 +308,7 @@
     <string name="pack_uninstall_anyway">Désinstaller quand même</string>
     <string name="pack_version">Version %1$d</string>
     <string name="pack_not_installed">Non installé</string>
-    <string name="pack_unmanaged">Non créé sur cet appareil</string>
+    <string name="pack_unmanaged">Clé de signature absente de cet appareil, mise à jour impossible</string>
     <string name="pack_changed">Les icônes ont changé depuis</string>
     <string name="packs_launcher_unsupported">Le lanceur actuel n’utilise pas les packs d’icônes. Appliquez le pack dans un lanceur compatible, comme Lawnchair ou Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home n’utilise pas lui-même les packs d’icônes. Installez Theme Park de Good Lock et créez-y un thème d’icônes à partir du pack.</string>
@@ -387,6 +389,7 @@
     <string name="pack_shape_open">Ouvert</string>
     <string name="pack_shape_open_summary">S’applique sur OriginOS et ColorOS</string>
     <string name="pack_shape_summary">S’applique uniquement sur OriginOS</string>
+    <string name="pack_shape_keep_summary">Affiché en rectangle arrondi sur OriginOS</string>
     <string name="system_icons_no_root">L’accès root est requis. Accordez-le à HomeTint dans votre gestionnaire root.</string>
     <string name="system_icons_art_off">Activez d’abord ART+ dans les paramètres d’icônes du système.</string>
     <string name="system_icons_theme">Indisponible tant qu’un thème ou un pack d’icônes tiers est appliqué.</string>
@@ -395,6 +398,7 @@
     <string name="system_icons_summary_hyperos">S’applique à l’écran d’accueil, aux Paramètres et aux autres écrans, en tant qu’icônes du thème.</string>
     <string name="system_icons_no_scope">Sélectionnez « System Framework » dans la portée LSPosed, puis redémarrez le téléphone.</string>
     <string name="system_icons_replaced">Les icônes d’un autre thème ont été appliquées. Désactivez puis réactivez cette option pour utiliser celles de HomeTint.</string>
+    <string name="system_icons_other_theme">Les icônes d’un autre thème ont été appliquées.</string>
     <string name="experimental">Expérimental</string>
     <string name="color_icon_system">Icône système</string>
     <string name="color_from">Source : %1$s</string>
@@ -543,6 +547,7 @@
     <string name="email_invalid">Adresse e-mail non valide</string>
     <string name="pack_package">Nom du package</string>
     <string name="pack_package_invalid">En minuscules, comme com.votrenom.icons, ni utilisé par une autre appli ni réservé</string>
+    <string name="pack_package_taken">Une appli installée utilise déjà ce nom de package</string>
     <string name="pack_version_name">Nom de version</string>
     <string name="pack_version_invalid">Lettres, chiffres et . _ + - uniquement, 30 au maximum</string>
     <string name="pack_share_apk">Partager le fichier d’installation</string>
@@ -553,7 +558,7 @@
     <string name="pack_apk_saved">Fichier d’installation enregistré</string>
     <string name="pack_save_anyway">Enregistrer quand même</string>
     <string name="pack_key">Clé de signature</string>
-    <string name="pack_key_device">Clé de cet appareil : les packs ne se mettent à jour que depuis ici</string>
+    <string name="pack_key_device">Clé de cet appareil : après la désinstallation de HomeTint ou un changement d’appareil, les packs ne peuvent plus être mis à jour</string>
     <string name="pack_key_author">Ma clé · %1$s</string>
     <string name="pack_key_author_hint">Les nouveaux packs sont signés avec. Exportez-la avant de changer d’appareil pour continuer à mettre à jour vos packs partagés.</string>
     <string name="pack_key_generate">Générer une clé</string>
@@ -570,6 +575,7 @@
     <string name="pack_key_exported">Clé exportée</string>
     <string name="pack_key_removed">Clé supprimée</string>
     <string name="pack_key_missing">La clé de signature de ce pack n’est pas sur cet appareil. Importez-la pour le mettre à jour.</string>
+    <string name="pack_key_unreadable">Votre clé est illisible. Importez-la à nouveau ou supprimez-la.</string>
     <string name="view_grid">Vue en grille</string>
     <string name="view_list">Vue en liste</string>
     <string name="pack_verify">Vérifier</string>
@@ -1080,6 +1086,11 @@
         <item quantity="one">%d application sans icône</item>
         <item quantity="many">%d d’applications sans icône</item>
         <item quantity="other">%d applications sans icône</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">%d pack d’icônes est signé avec la clé actuelle. Il ne pourra plus être mis à jour si la clé est supprimée ou remplacée.</item>
+        <item quantity="many">%d de packs d’icônes sont signés avec la clé actuelle. Ils ne pourront plus être mis à jour si la clé est supprimée ou remplacée.</item>
+        <item quantity="other">%d packs d’icônes sont signés avec la clé actuelle. Ils ne pourront plus être mis à jour si la clé est supprimée ou remplacée.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Vos paramètres ont été transférés ici. Elle met toujours à jour le %d pack d’icônes qu’elle a créé ; une fois désinstallée, il ne pourra plus être mis à jour.</item>

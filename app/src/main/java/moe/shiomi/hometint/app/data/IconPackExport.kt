@@ -139,6 +139,10 @@ object IconPackExport {
         val contacts: List<Contacts.Entry> = emptyList(),
         /** The shape OriginOS cuts its icons to (PackShape). */
         val shape: PackShape = PackShape.SYSTEM,
+        /** Its colour icons are cut to [shape] themselves, for every launcher (PackLook). */
+        val cut: Boolean = false,
+        /** The size of its icons, beside HomeTint's own setting for Monet icons (1: as they are). */
+        val size: Float = 1f,
         /** Its first install was cancelled or refused: kept with what was typed for it, to install or edit. */
         val neverInstalled: Boolean = false,
         /**
@@ -201,6 +205,7 @@ object IconPackExport {
                 contacts(o.optJSONArray("con")),
                 // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
                 if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape,
+                o.optBoolean("cut"), moe.shiomi.hometint.core.Rules.clampScale(o.optDouble("size", 1.0).toFloat()),
                 o.optBoolean("new"), o.optBoolean("refused"))
         }
     }.getOrElse { emptyList() }
@@ -258,6 +263,8 @@ object IconPackExport {
                         it.library?.let { l -> put("lib", l) }
                         if (it.savedVersion > 0) put("svc", it.savedVersion)
                         put("shape", it.shape.id)
+                        if (it.cut) put("cut", true)
+                        if (it.size != 1f) put("size", it.size.toDouble())
                         if (it.neverInstalled) put("new", true)
                         if (it.refused) put("refused", true)
                         if (it.support.isNotEmpty()) put("sup", JSONArray().apply {
@@ -274,7 +281,8 @@ object IconPackExport {
         PackSupport.prune(ctx, (packs + pending).flatMap { it.support }.filter { it.kind == PackSupport.Kind.CODE }.mapTo(HashSet()) { it.value })
         PackState.prune(ctx, packs + pending)
         // (The job ends itself while no pack updates by itself: PackRefreshJob.)
-        if ((packs + pending).any { it.auto }) PackRefreshJob.schedule(ctx)
+        autos = (packs + pending).any { it.auto }
+        if (autos) PackRefreshJob.schedule(ctx)
         main.post { recordsTick.intValue++ }
     }
 
@@ -283,6 +291,27 @@ object IconPackExport {
     internal fun savePending(ctx: Context, r: Record) {
         r.state?.let { PackState.write(ctx, r, it) }
         save(ctx, records(ctx), pending(ctx).filter { it.pkg != r.pkg } + r)
+    }
+
+    /**
+     * Keeps [r], about to be made for the first time, as a pack not installed yet ([Record.neverInstalled]): what was typed
+     * for it is nowhere else, should HomeTint end or the pack not come out. True when it had no record, so a cancelled one
+     * is forgotten again.
+     */
+    @Synchronized
+    internal fun keepNew(ctx: Context, r: Record): Boolean {
+        if ((records(ctx) + pending(ctx)).any { it.pkg == r.pkg } || installed(ctx, r.pkg) != null) return false
+        return saving { save(ctx, records(ctx) + r.copy(neverInstalled = true), pending(ctx)) }
+    }
+
+    /**
+     * Whether the pending version of pack [pkg] is installed, whatever the installer answered: a maker's own installer may
+     * put it in place and call HomeTint's session given up.
+     */
+    @WorkerThread
+    internal fun arrived(ctx: Context, pkg: String): Boolean {
+        val p = pending(ctx).firstOrNull { it.pkg == pkg } ?: return false
+        return installed(ctx, pkg)?.let { it.ours && it.versionCode == p.versionCode } == true
     }
 
     /** Pack [pkg] was installed: its pending record becomes its record. False when that couldn't be saved. */
@@ -420,9 +449,7 @@ object IconPackExport {
         @WorkerThread
         fun orphans(ctx: Context): List<Record> {
             val made = records(ctx).filter { !it.neverInstalled }.map { it.pkg }.toSet()
-            return pending(ctx).filter { it.pkg !in made }.filterNot { p ->
-                installed(ctx, p.pkg)?.let { it.ours && it.versionCode == p.versionCode } == true && commitPending(ctx, p.pkg)
-            }
+            return pending(ctx).filter { it.pkg !in made }.filterNot { p -> arrived(ctx, p.pkg) && commitPending(ctx, p.pkg) }
         }
 
         /**
@@ -458,7 +485,8 @@ object IconPackExport {
             begin(r.pkg)
             if (auto) byItself += r.pkg else byItself -= r.pkg
             drafts[r.pkg] = r
-            Thread({
+            keptRunning(app, "HomeTintPack") {
+                var created = false
                 // (Whatever fails, the task ends and the row says so: nothing may leave it running.)
                 val apk = try {
                     // (Above the installed version, whichever way that was installed: a lower one wouldn't install. Above
@@ -468,6 +496,7 @@ object IconPackExport {
                     val floor = maxOf(inst?.versionCode ?: 0, saved)
                     val next = (if (r.versionCode <= floor) r.copy(versionCode = floor + 1) else r)
                         .let { if (it.savedVersion < saved) it.copy(savedVersion = saved) else it }
+                    if (!auto) created = keepNew(app, next)
                     val (file, made) = build(app, next) { n, all -> step(n, all) }
                     try {
                         // (Given up after the last icon: before anything is installed.)
@@ -479,12 +508,13 @@ object IconPackExport {
                     }
                     file
                 } catch (_: CancellationException) {
+                    if (created) forget(app, r.pkg)
                     main.post {
                         running = null
                         states.remove(r.pkg)
                         drafts.remove(r.pkg)
                     }
-                    return@Thread
+                    return@keptRunning
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
                     val itself = byItself.remove(r.pkg)
@@ -497,7 +527,7 @@ object IconPackExport {
                         drafts.remove(r.pkg)
                         if (!itself) failed = Failure(r.pkg, message, row = known)
                     }
-                    return@Thread
+                    return@keptRunning
                 }
                 main.post {
                     running = null
@@ -517,7 +547,19 @@ object IconPackExport {
                         if (!itself) failed = Failure(r.pkg, message, row = true)
                     }
                 }
-            }, "HomeTintPack").start()
+            }
+        }
+
+        /** [work] on a thread of its own named [name], with HomeTint kept running until it is done (WorkJob). */
+        private fun keptRunning(app: Context, name: String, work: () -> Unit) {
+            WorkJob.begin(app)
+            Thread({
+                try {
+                    work()
+                } finally {
+                    WorkJob.end(app)
+                }
+            }, name).start()
         }
 
         /** The last [save]'s outcome: the file written (true) or not (false), until a page has said it. */
@@ -536,7 +578,7 @@ object IconPackExport {
                 return
             }
             begin(r.pkg)
-            Thread({
+            keptRunning(app, "HomeTintPackSave") {
                 val made = try {
                     val known = (records(app) + pending(app)).filter { it.pkg == r.pkg }.map { maxOf(it.versionCode, it.savedVersion) }
                     val floor = (known + r.versionCode + (installed(app, r.pkg)?.versionCode ?: 0)).max()
@@ -547,7 +589,7 @@ object IconPackExport {
                         running = null
                         states.remove(r.pkg)
                     }
-                    return@Thread
+                    return@keptRunning
                 } catch (e: Throwable) {
                     Log.w(TAG, "icon pack: build failed", e)
                     Convert.deleteIfEmpty(app, uri)
@@ -555,7 +597,7 @@ object IconPackExport {
                         running = null
                         states[r.pkg] = State.Failed(e.message ?: e.toString(), false)
                     }
-                    return@Thread
+                    return@keptRunning
                 }
                 val (file, record) = made
                 val ok = try {
@@ -574,7 +616,7 @@ object IconPackExport {
                     states.remove(r.pkg)
                     saved = ok
                 }
-            }, "HomeTintPackSave").start()
+            }
         }
     }
 
@@ -602,6 +644,21 @@ object IconPackExport {
     private var appContext: Context? = null
     private val autoTask = Runnable { autoRun() }
 
+    /** Whether a pack here updates by itself. */
+    @Volatile
+    private var autos = false
+
+    /** HomeTint is kept running (WorkJob) for a change its packs are still to follow: taken once, however many changes. */
+    private var held = false
+
+    /** Counts HomeTint's own changes, so one made while the packs are looked at isn't taken for followed ([DUE]). */
+    private val changes = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Preference: a change of HomeTint's own that its packs haven't followed yet; PackRefreshJob makes up for it. */
+    private const val DUE = "due"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("icon_packs", Context.MODE_PRIVATE)
+
     /**
      * Keeps packs set to update automatically in step with HomeTint's icons: after configuration changes, and once at
      * start (apps installed or updated meanwhile). Only packs HomeTint installed itself and signed with this phone's key
@@ -613,14 +670,32 @@ object IconPackExport {
         // up (a pack that still needs installing is made again; a new one by the icon pack page, see [Task.interrupted]).
         bestEffort {
             val installer = ctx.packageManager.packageInstaller
+            autos = (records(ctx) + pending(ctx)).any { it.auto }
             val new = Task.orphans(ctx).map { it.pkg }.toSet()
             installer.mySessions.forEach {
                 if (it.appPackageName in new) Task.interrupted += it.sessionId
                 bestEffort { installer.abandonSession(it.sessionId) }
             }
         }
-        Store.observe { scheduleAuto() }
+        Store.observe {
+            if (autos) {
+                changes.incrementAndGet()
+                prefs(ctx).edit { putBoolean(DUE, true) }
+                if (!held) {
+                    held = true
+                    WorkJob.begin(ctx)
+                }
+            }
+            scheduleAuto()
+        }
         scheduleAuto()
+    }
+
+    /** The packs follow the last change, or one is being made (which keeps HomeTint running itself). */
+    private fun release(ctx: Context) {
+        if (!held || main.hasCallbacks(autoTask)) return
+        held = false
+        WorkJob.end(ctx)
     }
 
     fun scheduleAuto() {
@@ -652,9 +727,12 @@ object IconPackExport {
             return
         }
         Thread({
-            val next = nextStale(ctx) ?: return@Thread
+            val next = nextStale(ctx)
             // (The next stale pack, if any, follows when this one is installed: see PackInstallReceiver.)
-            main.post { Task.export(ctx, next, auto = true) }
+            main.post {
+                if (next != null) Task.export(ctx, next, auto = true)
+                release(ctx)
+            }
         }, "HomeTintPackAuto").start()
     }
 
@@ -665,7 +743,9 @@ object IconPackExport {
      */
     @WorkerThread
     private fun nextStale(ctx: Context, asked: Boolean = false): Record? = runCatching {
-        records(ctx).firstNotNullOfOrNull { r ->
+        val seen = changes.get()
+        val records = records(ctx)
+        val next = records.firstNotNullOfOrNull { r ->
             if (!r.auto || (r.refused && !asked) || Task.states[r.pkg].let { it != null && it !is State.Done && it !is State.Failed }) return@firstNotNullOfOrNull null
             if (r.library != null && Store.config.libraries.none { it.id == r.library }) return@firstNotNullOfOrNull null
             if (Store.cannotRead(r.library)) return@firstNotNullOfOrNull null
@@ -673,6 +753,10 @@ object IconPackExport {
             if (!inst.ours || !installedByUs(ctx, r.pkg) || !match(ctx, r).changed) null
             else r.copy(versionCode = maxOf(r.versionCode, inst.versionCode) + 1)
         }
+        // (Not while what a pack is made of can't be read: whether it follows isn't known.)
+        if (next == null && !recordsUnreadable && records.none { it.auto && Store.cannotRead(it.library) } && seen == changes.get())
+            prefs(ctx).let { if (it.contains(DUE)) it.edit { remove(DUE) } }
+        next
     }.getOrNull()
 
     /**
@@ -684,18 +768,18 @@ object IconPackExport {
     fun refreshInBackground(ctx: Context) {
         appContext = appContext ?: ctx.applicationContext
         if (records(ctx).none { it.auto }) return
-        val prefs = ctx.getSharedPreferences("icon_packs", Context.MODE_PRIVATE)
+        val prefs = prefs(ctx)
         val boot = android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
         val seq = changedSince(prefs.getInt("changed_seq", -1), prefs.getInt("changed_boot", Int.MIN_VALUE), boot)
         val changed = ctx.packageManager.getChangedPackages(maxOf(seq, 0))
-        // (Nothing installed or removed since the last run: the packs still match; HomeTint's own changes are made
-        // while it is open.)
-        if (changed == null && seq >= 0) return
+        // (Nothing installed or removed since the last run, and HomeTint's own changes followed while it was open: the
+        // packs still match.)
+        if (changed == null && seq >= 0 && !prefs.getBoolean(DUE, false)) return
         updateStale(ctx, asked = false)
         // (Kept only once the packs are in step: a run stopped halfway is made again. The number from before the
         // packs were made: their own installs show up next time, which finds them in step.)
         prefs.edit {
-            putInt("changed_seq", changed?.sequenceNumber ?: 0)
+            putInt("changed_seq", changed?.sequenceNumber ?: maxOf(seq, 0))
             putInt("changed_boot", boot)
         }
     }
@@ -835,7 +919,7 @@ object IconPackExport {
         val apps = all.filter { !it.pkg.startsWith(PACKAGE_PREFIX) && it.pkg !in packs }
         val here = apps.map { it.activityTarget }
         val covered = covers(c, r.style)
-        val changed = state.stale || stamp(r.style, r.library, r.shape) != r.stamp || state.lacks(here, covered) ||
+        val changed = state.stale || stamp(r) != r.stamp || state.lacks(here, covered) ||
             (r.style == Style.MONET && r.library == null && otherIcon(ctx, c, r, state, all, apps))
         return Match(changed, state.missing(here, covered))
     }
@@ -885,30 +969,32 @@ object IconPackExport {
     private const val STAMP = "2:"
 
     /**
-     * What a pack made now would be made from, the apps here aside: the icon settings and the icons they and the libraries
-     * give, the style, the OriginOS shape and HomeTint's version (a pack carries its page template, text and languages, so
+     * What pack [r] made now would be made from, the apps here aside: the icon settings and the icons they and the libraries
+     * give, the style, the shape and size of its icons and HomeTint's version (a pack carries its page template, text and languages, so
      * an update of HomeTint makes the packs that update by themselves again). A pack whose stamp differs no longer matches
      * what HomeTint makes (for the rest see [match]).
      */
     @WorkerThread
-    fun stamp(style: Style, library: String? = null, shape: PackShape = PackShape.SYSTEM): String {
-        val lib = library?.let { id -> Store.config.libraries.firstOrNull { it.id == id } }
+    fun stamp(r: Record): String {
         // (A pack of a library that was removed matches nothing: it is made of nothing any more.)
-        if (library != null && lib == null) return ""
-        return settingsOf(if (lib != null) libraryConfig(lib) else Store.config, style, shape, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib)
+        val c = configFor(r) ?: return ""
+        val lib = r.library?.let { id -> c.libraries.firstOrNull { it.id == id } }
+        return settingsOf(c, r.style, r.shape, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib, PackLook.of(r))
     }
 
     /**
      * [stamp] of a pack made from [c]. (All a library has goes into a pack, for apps not here too: its maps count whole,
-     * whatever apps are here.) A pack of library [lib] adds what its credits and page say about it.
+     * whatever apps are here.) A pack of library [lib] adds what its credits and page say about it, one that changes its
+     * icons ([look]) how; without either the stamp is the one such a pack always had.
      */
-    internal fun settingsOf(c: Config, style: Style, shape: PackShape, version: Int, lib: LibraryRef? = null): String = STAMP + hash(listOf(
+    internal fun settingsOf(c: Config, style: Style, shape: PackShape, version: Int, lib: LibraryRef? = null, look: PackLook? = null): String = STAMP + hash(listOf(
         c.rulesText(), Store.libraryMap(c, null), c.chainText(), c.scale, c.genMode.id, Store.colorMap(c, null), kept(c), style.id, shape.id, version,
         lib?.let { listOf(it.name, it.author, it.license, it.homepage, it.version, it.description, it.translations) },
-    ))
+    ) + listOfNotNull(look?.id))
 
-    /** What the look of a pack's icons depends on besides the pictures PackState names: what libraries keep beside them, the shape, HomeTint's version. */
-    internal fun lookOf(c: Config, shape: PackShape): String = hash(listOf(kept(c), shape.id, moe.shiomi.hometint.BuildConfig.VERSION_CODE))
+    /** What the look of a pack's icons depends on besides the pictures PackState names: what libraries keep beside them, their shape and size, HomeTint's version. */
+    internal fun lookOf(c: Config, r: Record): String =
+        hash(listOf(kept(c), r.shape.id, moe.shiomi.hometint.BuildConfig.VERSION_CODE) + listOfNotNull(PackLook.of(r)?.id))
 
     /** What the applied libraries keep of icon packs, as hashes that are the same in every process (an enum's, a clock layer's role, isn't). */
     private fun kept(c: Config): List<Any> = c.libraries.filter { it.enabled }.mapNotNull { l ->
@@ -963,9 +1049,16 @@ object IconPackExport {
         sameKind = Store.config.sameKind,
     )
 
-    /** What pack [r] is made from now: its library alone, or HomeTint's configuration; null when its library was removed. */
+    /**
+     * What pack [r] is made from now: its library alone, or HomeTint's configuration; null when its library was removed.
+     * A Monet pack's own size is the glyphs', beside the one set for all of HomeTint.
+     */
     fun configFor(r: Record): Config? =
-        if (r.library == null) Store.config else Store.config.libraries.firstOrNull { it.id == r.library }?.let(::libraryConfig)
+        (if (r.library == null) Store.config else Store.config.libraries.firstOrNull { it.id == r.library }?.let(::libraryConfig))
+            ?.let { if (r.style == Style.MONET && r.size != 1f) sized(it, r.size) else it }
+
+    /** [c] with its Monet icons at [size] of what they are. */
+    internal fun sized(c: Config, size: Float): Config = c.copy(scale = moe.shiomi.hometint.core.Rules.clampScale(c.scale * size))
 
     // ---- making a pack (IconPackBuild.kt) ------------------------------------------------------------------
 

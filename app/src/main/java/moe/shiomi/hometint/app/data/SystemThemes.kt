@@ -346,6 +346,9 @@ object SystemThemes {
 
     // ---- opening ---------------------------------------------------------------------------------------------------
 
+    /** How long a copy stays in the cache. */
+    internal const val COPY_MAX_AGE_MS = 3_600_000L
+
     private fun cache(ctx: Context) = File(ctx.cacheDir, "system-themes").apply { mkdirs() }
 
     /**
@@ -355,7 +358,7 @@ object SystemThemes {
     private fun sweep(ctx: Context): File {
         val dir = cache(ctx)
         val now = System.currentTimeMillis()
-        dir.listFiles()?.forEach { if (now - it.lastModified() > 3_600_000L) it.deleteRecursively() }
+        dir.listFiles()?.forEach { if (now - it.lastModified() > COPY_MAX_AGE_MS) it.deleteRecursively() }
         return dir
     }
 

@@ -138,6 +138,7 @@ fun TextFieldRow(
     keyboardType: KeyboardType = KeyboardType.Text,
     error: String? = null,
     check: (suspend (String) -> Boolean)? = null,
+    refused: String? = error,
     valid: (String) -> Boolean = { true },
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -150,7 +151,7 @@ fun TextFieldRow(
         supportingContent = { Text(value.ifEmpty { stringResource(R.string.not_set) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     ) { Text(label) }
     if (editing) {
-        TextFieldDialog(label, value, keyboardType, error, valid, check, onDismiss = { editing = false }) {
+        TextFieldDialog(label, value, keyboardType, error, refused, valid, check, onDismiss = { editing = false }) {
             state.setTextAndPlaceCursorAtEnd(it)
             editing = false
         }
@@ -159,7 +160,8 @@ fun TextFieldRow(
 
 /**
  * m3 dialog with one text field: save (once the text is valid and changed) and cancel. [check]: a slower test of a
- * text [valid] accepts (one that asks the system), run off the main thread a moment after typing stops.
+ * text [valid] accepts (one that asks the system), run off the main thread a moment after typing stops; [refused] is said
+ * when it fails.
  */
 @Composable
 private fun TextFieldDialog(
@@ -167,6 +169,7 @@ private fun TextFieldDialog(
     initial: String,
     keyboardType: KeyboardType,
     error: String?,
+    refused: String?,
     valid: (String) -> Boolean,
     check: (suspend (String) -> Boolean)?,
     onDismiss: () -> Unit,
@@ -201,7 +204,7 @@ private fun TextFieldDialog(
                     }
                 },
                 isError = wrong,
-                supportingText = if (wrong && error != null) ({ Text(error) }) else null,
+                supportingText = (if (formOk) refused else error)?.takeIf { wrong }?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         },

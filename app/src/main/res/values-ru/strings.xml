@@ -6,7 +6,7 @@
     <string name="settings">Настройки</string>
     <string name="about">О приложении</string>
     <string name="status_inactive">Модуль HomeTint не загружен</string>
-    <string name="status_inactive_body">Включите модуль в LSPosed, Vector или другом фреймворке Xposed и выберите «System Launcher» в области действия.</string>
+    <string name="status_inactive_body">Включите модуль в LSPosed, Vector или другом фреймворке Xposed и выберите «%1$s» в области действия.</string>
     <string name="status_guard">Приостановлен автоматически</string>
     <string name="status_guard_body">Лаунчер несколько раз аварийно завершил работу, поэтому HomeTint приостановил работу.</string>
     <string name="rearm">Включить снова</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Этот лаунчер не поддерживается</string>
     <string name="status_broken">HomeTint не удалось запустить в лаунчере</string>
     <string name="status_broken_body">Это ошибка HomeTint, а не лаунчера. Отправьте журналы разработчику. (%1$s)</string>
-    <string name="status_no_scope">«System Launcher» не в области действия</string>
+    <string name="status_no_scope">«%1$s» не в области действия</string>
     <string name="turn_on">Включить</string>
     <string name="status_themed_off">Тематические значки отключены</string>
     <string name="status_themed_off_body">Значки Monet появятся, если выбрать «Минимализм» в разделе «Обои и стиль» › «Значки».</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint работает только в системном лаунчере.</string>
     <string name="status_scope_action">Запросить</string>
     <string name="scope_requested">Запрос отправлен. Подтвердите его в LSPosed.</string>
-    <string name="scope_failed">Не удалось запросить область действия (%1$s). Выберите «System Launcher» в LSPosed вручную.</string>
+    <string name="scope_failed">Не удалось запросить область действия (%1$s). Выберите «%2$s» в LSPosed вручную.</string>
     <string name="status_failed">Не удалось загрузить</string>
     <string name="status_failed_body">Перезапустите лаунчер и повторите попытку.</string>
     <string name="status_active">Активен</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Перерисовка системой</string>
     <string name="stage_generated">Сгенерировано</string>
     <string name="source_art">Оригинал (ART+)</string>
+    <string name="source_original">Оригинал</string>
     <string name="source_file">Своё изображение</string>
     <string name="source_borrow_app">Значок другого приложения</string>
     <string name="source_borrow_redraw">Системная перерисовка другого приложения</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">Резервная копия настроек</string>
     <string name="auto_backup">Автоматическое копирование</string>
     <string name="auto_backup_to">В папку %1$s после каждого изменения</string>
-    <string name="auto_backup_failed">Последнее копирование не удалось. Выключите и снова включите параметр, чтобы выбрать папку заново.</string>
+    <string name="auto_backup_failed">Последнее копирование не удалось</string>
+    <string name="auto_backup_choose">Выбрать папку</string>
     <string name="import_backup">Восстановить настройки</string>
     <string name="reset_all">Сбросить до значений по умолчанию</string>
     <string name="backed_up">Резервная копия создана</string>
@@ -306,7 +308,7 @@
     <string name="pack_uninstall_anyway">Всё равно удалить</string>
     <string name="pack_version">Версия %1$d</string>
     <string name="pack_not_installed">Не установлен</string>
-    <string name="pack_unmanaged">Создан не на этом устройстве</string>
+    <string name="pack_unmanaged">Ключа подписи нет на этом устройстве, обновить нельзя</string>
     <string name="pack_changed">Значки с тех пор изменились</string>
     <string name="packs_launcher_unsupported">Текущий лаунчер не работает с наборами значков. Примените набор в лаунчере, который их поддерживает, например Lawnchair или Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home сам не использует наборы значков. Установите Theme Park из Good Lock и создайте в нём тему значков из этого набора.</string>
@@ -387,6 +389,7 @@
     <string name="pack_shape_open">Открытая</string>
     <string name="pack_shape_open_summary">Действует в OriginOS и ColorOS</string>
     <string name="pack_shape_summary">Действует только в OriginOS</string>
+    <string name="pack_shape_keep_summary">В OriginOS отображается скруглённым прямоугольником</string>
     <string name="system_icons_no_root">Требуется root-доступ. Предоставьте его HomeTint в root-менеджере.</string>
     <string name="system_icons_art_off">Сначала включите ART+ в системных настройках значков.</string>
     <string name="system_icons_theme">Недоступно, пока применена сторонняя тема или набор значков.</string>
@@ -395,6 +398,7 @@
     <string name="system_icons_summary_hyperos">Действует на главном экране, в «Настройках» и на других экранах как значки темы.</string>
     <string name="system_icons_no_scope">Выберите «System Framework» в области действия LSPosed и перезагрузите телефон.</string>
     <string name="system_icons_replaced">Применены значки другой темы. Выключите и снова включите этот параметр, чтобы вернуть значки HomeTint.</string>
+    <string name="system_icons_other_theme">Применены значки другой темы.</string>
     <string name="experimental">Экспериментально</string>
     <string name="color_icon_system">Системный значок</string>
     <string name="color_from">Из «%1$s»</string>
@@ -543,6 +547,7 @@
     <string name="email_invalid">Неверный адрес почты</string>
     <string name="pack_package">Имя пакета</string>
     <string name="pack_package_invalid">Строчными буквами, например com.yourname.icons, не занято другим приложением и не зарезервировано</string>
+    <string name="pack_package_taken">Это имя пакета уже занято установленным приложением</string>
     <string name="pack_version_name">Название версии</string>
     <string name="pack_version_invalid">Только буквы, цифры и . _ + -, не более 30</string>
     <string name="pack_share_apk">Поделиться установщиком</string>
@@ -553,7 +558,7 @@
     <string name="pack_apk_saved">Установщик сохранён</string>
     <string name="pack_save_anyway">Всё равно сохранить</string>
     <string name="pack_key">Ключ подписи</string>
-    <string name="pack_key_device">Ключ этого телефона: наборы можно обновлять только отсюда</string>
+    <string name="pack_key_device">Ключ этого устройства: после удаления HomeTint или смены устройства обновить наборы будет нельзя</string>
     <string name="pack_key_author">Мой ключ · %1$s</string>
     <string name="pack_key_author_hint">Новые наборы подписываются им. Экспортируйте его перед сменой телефона, чтобы и дальше обновлять наборы, которыми вы поделились.</string>
     <string name="pack_key_generate">Создать ключ</string>
@@ -570,6 +575,7 @@
     <string name="pack_key_exported">Ключ экспортирован</string>
     <string name="pack_key_removed">Ключ удалён</string>
     <string name="pack_key_missing">Ключа подписи этого набора нет на телефоне. Импортируйте его, чтобы обновить набор.</string>
+    <string name="pack_key_unreadable">Не удаётся прочитать ваш ключ. Импортируйте его снова или удалите.</string>
     <string name="view_grid">Сетка</string>
     <string name="view_list">Список</string>
     <string name="pack_verify">Проверить</string>
@@ -1100,6 +1106,12 @@
         <item quantity="few">%d приложения без значка</item>
         <item quantity="many">%d приложений без значка</item>
         <item quantity="other">%d приложения без значка</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">Текущим ключом подписан %d набор значков. Если удалить или заменить ключ, обновить его будет нельзя.</item>
+        <item quantity="few">Текущим ключом подписаны %d набора значков. Если удалить или заменить ключ, обновить их будет нельзя.</item>
+        <item quantity="many">Текущим ключом подписано %d наборов значков. Если удалить или заменить ключ, обновить их будет нельзя.</item>
+        <item quantity="other">Текущим ключом подписано %d набора значков. Если удалить или заменить ключ, обновить их будет нельзя.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Настройки перенесены сюда. Созданный ею %d набор значков по-прежнему обновляет она; после удаления его нельзя будет обновить.</item>

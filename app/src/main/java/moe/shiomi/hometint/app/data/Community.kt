@@ -58,6 +58,7 @@ object Community {
     const val FORMAT = 1
     private const val MAX_CATALOG_BYTES = 4 shl 20
     private const val MAX_PREVIEW_BYTES = 512 shl 10
+    private const val PREVIEW_RETRY_MS = 1500L
     private const val MAX_ZIP_BYTES = 64L shl 20
     /** An answer of the server's (an account with many libraries, or its export, is a few hundred KB). */
     private const val MAX_RESPONSE_BYTES = 4 shl 20
@@ -708,19 +709,31 @@ object Community {
     private fun previewPicture(ctx: Context, source: String, url: String, mono: Boolean, session: String? = null): Bitmap? {
         val f = File(dir(ctx), "preview-" + (if (mono) "m-" else "") + hex(MessageDigest.getInstance("SHA-256").digest(url.toByteArray())).take(32) + ".png")
         if (!f.isFile) {
-            val bytes = runCatching {
-                val c = open(source, url, session = session)
-                try {
-                    if (c.responseCode == HttpURLConnection.HTTP_OK) c.inputStream.use { LibraryZip.readLimited(it, MAX_PREVIEW_BYTES) } else null
-                } finally {
-                    c.disconnect()
-                }
-            }.getOrNull() ?: return null
+            val bytes = previewBytes(source, url, session) ?: return null
             val png = (if (mono) Libraries.normalize(bytes) else Libraries.normalizeColor(bytes)) ?: return null
             if (!keep(f, png)) return BitmapFactory.decodeByteArray(png, 0, png.size)
         }
         return BitmapFactory.decodeFile(f.path)
     }
+
+    /**
+     * The picture at [url]; null when it fails. Asked for once more where the server had too many requests at once (503):
+     * a moment later rather than after its Retry-After, as pictures are sent in moments.
+     */
+    @WorkerThread
+    private fun previewBytes(source: String, url: String, session: String?): ByteArray? = runCatching {
+        repeat(2) { n ->
+            if (n > 0) Thread.sleep(PREVIEW_RETRY_MS)
+            val c = open(source, url, session = session)
+            try {
+                if (c.responseCode == HttpURLConnection.HTTP_OK) return c.inputStream.use { LibraryZip.readLimited(it, MAX_PREVIEW_BYTES) }
+                if (c.responseCode != HttpURLConnection.HTTP_UNAVAILABLE) return null
+            } finally {
+                c.disconnect()
+            }
+        }
+        null
+    }.getOrNull()
 
     /** One icon of a library as its page shows it ([url], [mono]: a Monet one, drawn in the app's colours), [px] square. */
     @WorkerThread
@@ -930,14 +943,7 @@ object Community {
     fun preview(ctx: Context, source: String, url: String, px: Int, session: String? = null): Bitmap? {
         val f = File(dir(ctx), "preview-" + hex(MessageDigest.getInstance("SHA-256").digest(url.toByteArray())).take(32) + ".png")
         if (!f.isFile) {
-            val bytes = runCatching {
-                val c = open(source, url, session = session)
-                try {
-                    if (c.responseCode == HttpURLConnection.HTTP_OK) c.inputStream.use { LibraryZip.readLimited(it, MAX_PREVIEW_BYTES) } else null
-                } finally {
-                    c.disconnect()
-                }
-            }.getOrNull() ?: return null
+            val bytes = previewBytes(source, url, session) ?: return null
             val png = Libraries.normalizeColor(bytes) ?: return null
             if (!keep(f, png)) return BitmapFactory.decodeByteArray(png, 0, png.size)?.let { if (it.width == px) it else it.scale(px, px) }
         }

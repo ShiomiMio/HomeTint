@@ -154,10 +154,12 @@ private enum class StatusAction(val label: Int) {
     REARM(R.string.rearm), SCOPE(R.string.status_scope_action), RESTART(R.string.restart_launcher), ICON_STYLE(R.string.open),
     THEMED_ON(R.string.turn_on), EXPORT_LOG(R.string.export_log),
     SYSTEM_SCOPE(R.string.status_scope_action), RESTART_PHONE(R.string.restart_phone),
-    SYSTEM_ON(R.string.turn_on), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
+    SYSTEM_ON(R.string.turn_on), SYSTEM_APPLY(R.string.apply), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
 }
-/** [more]: a second, lesser action beside [action] (a text button). */
-private class Status(val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null) {
+/** [more]: a second, lesser action beside [action] (a text button). [launcher]: its name, where [title] has it. */
+private class Status(
+    val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null, val launcher: String? = null,
+) {
     /** The module is in the launcher: whatever else it says, not that LSPosed or the launcher's tick in it is missing. */
     val loaded get() = tone != Tone.CHECKING && tone != Tone.HIDDEN && action != StatusAction.SCOPE && more != StatusAction.NOT_AGAIN
 }
@@ -228,9 +230,10 @@ internal fun HomeScreen(nav: Nav) {
                 val done = { failure: String? ->
                     Xposed.changed()
                     scope.launch { snackbar.currentSnackbarData?.dismiss() }
+                    val launcher = Launchers.label(ctx)
                     if (failure != null) Failures.show(Failures.Failure(Failures.START, "scope", {
                         if (a == StatusAction.SYSTEM_SCOPE) it.getString(R.string.system_icons_no_scope)
-                        else it.getString(R.string.scope_failed, failure.ifBlank { "—" })
+                        else it.getString(R.string.scope_failed, failure.ifBlank { "—" }, launcher)
                     }, failure, R.string.retry) { act(a) })
                 }
                 if (a == StatusAction.SCOPE) Xposed.requestScope(done = done) else HyperOsIcons.requestScope(done)
@@ -239,6 +242,7 @@ internal fun HomeScreen(nav: Nav) {
                 Store.update { it.copy(systemIcons = true) }
                 if (!HyperOsIcons.scoped()) act(StatusAction.SYSTEM_SCOPE)
             }
+            StatusAction.SYSTEM_APPLY -> HyperOsIcons.replaceTheme(ctx)
             StatusAction.RESTART_PHONE -> askRestart = true
             StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { openOrSay(ctx, Failures.START, it) }
             StatusAction.EXPORT_LOG -> exportLog.launch(LogExport.fileName())
@@ -357,11 +361,18 @@ internal fun HomeScreen(nav: Nav) {
     ) {
         kept.forEach { k ->
             group(null, 1, id = "kept:" + k.tag) { _, shapes ->
-                // (What a file or the create page was needed for can't be tried again from here.)
-                val again = k.job != Failures.Job.CUT_OFF
-                FailureItem(stringResource(k.job.text, k.name), k.detail, if (again) R.string.retry else null, shapes, onAction = {
-                    Failures.solved(ctx, k.job, k.id)
-                    retry(ctx.applicationContext, k)
+                val action = when (k.job) {
+                    // (What a file or the create page was needed for can't be tried again from here.)
+                    Failures.Job.CUT_OFF -> null
+                    // (Tried again by itself; mended on its page, where another folder is chosen.)
+                    Failures.Job.BACKUP -> R.string.open
+                    else -> R.string.retry
+                }
+                FailureItem(stringResource(k.job.text, k.name), k.detail, action, shapes, onAction = {
+                    if (k.job == Failures.Job.BACKUP) nav.open(Dest.SettingsPage(SettingsSection.BACKUP)) else {
+                        Failures.solved(ctx, k.job, k.id)
+                        retry(ctx.applicationContext, k)
+                    }
                 }) { Failures.solved(ctx, k.job, k.id) }
             }
         }
@@ -523,7 +534,7 @@ private fun retry(app: Context, k: Failures.Kept) {
         when (k.job) {
             Failures.Job.LIBRARY -> bestEffort { LibraryUpdates.check(app, fetch = true) }
             Failures.Job.PACK, Failures.Job.PACKS -> bestEffort { IconPackExport.updateStale(app) }
-            Failures.Job.CUT_OFF -> {}
+            Failures.Job.BACKUP, Failures.Job.CUT_OFF -> {}
         }
     }, "HomeTintRetry").start()
 }
@@ -643,7 +654,7 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
                 }
             }
         }),
-    ) { Text(stringResource(s.title)) }
+    ) { Text(if (s.launcher == null) stringResource(s.title) else stringResource(s.title, s.launcher)) }
 }
 
 /**
@@ -665,7 +676,8 @@ private fun status(ctx: Context): Status? {
         else Status(
             Tone.WARN, R.string.status_inactive,
             // (HyperOS: its launcher isn't in the scope, the module works in the system framework there.)
-            ctx.getString(if (hyperOnly(ctx)) R.string.system_icons_no_scope else R.string.status_inactive_body) + "\n" + ctx.getString(R.string.status_inactive_noroot),
+            (if (hyperOnly(ctx)) ctx.getString(R.string.system_icons_no_scope) else ctx.getString(R.string.status_inactive_body, Launchers.label(ctx))) +
+                "\n" + ctx.getString(R.string.status_inactive_noroot),
             when {
                 Edition.otherInstalled(ctx) -> StatusAction.MOVE
                 BuildConfig.REPO_URL.isNotEmpty() -> StatusAction.GET
@@ -684,7 +696,7 @@ private fun status(ctx: Context): Status? {
 private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
     val problem = when (HyperOsIcons.problem) {
         HyperOsIcons.Problem.NO_ROOT -> R.string.system_icons_no_root
-        HyperOsIcons.Problem.THEME -> R.string.system_icons_replaced
+        HyperOsIcons.Problem.THEME -> R.string.system_icons_other_theme
         HyperOsIcons.Problem.FAILED -> R.string.system_icons_failed
         HyperOsIcons.Problem.NO_SCOPE, null -> null
     }
@@ -695,7 +707,8 @@ private fun hyperStatus(ctx: Context, s: Xposed.Status): Status {
         !HyperOsIcons.scoped() ->
             Status(Tone.WARN, R.string.system_icons, ctx.getString(R.string.system_icons_no_scope), StatusAction.SYSTEM_SCOPE)
         !HyperOsIcons.guardRunning() -> Status(Tone.WARN, R.string.status_restart_phone, null, StatusAction.RESTART_PHONE)
-        problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem), null)
+        problem != null -> Status(Tone.WARN, R.string.system_icons, ctx.getString(problem),
+            StatusAction.SYSTEM_APPLY.takeIf { problem == R.string.system_icons_other_theme })
         else -> Status(Tone.GOOD, R.string.status_active,
             ctx.getString(R.string.value_detail, ctx.getString(R.string.status_framework, s.framework), "API ${s.api}"), null)
     }
@@ -707,7 +720,7 @@ private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
     if (live != null) UiPrefs.setShowsColor(ctx, live.themed == false)
     val target = s.target
     return when {
-        !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE)
+        !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE, launcher = Launchers.label(ctx))
         // (Before what the module there says: after an update that is the previous version's word, which the new one may
         // have mended, and LSPosed passes nothing on to it, so "Turn back on" wouldn't reach it either.)
         target?.state == HookedTarget.State.STALE || (live != null && live.version < BuildConfig.VERSION_CODE) ->

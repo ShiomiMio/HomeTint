@@ -397,7 +397,9 @@ object Store {
     @Volatile private var oldPngMinGone = false
     @Volatile private var pngMinSwept = false
 
-    private fun smallest(name: String, read: () -> ByteArray): ByteArray {
+    /** What [read] gives as [smallest] makes a file of it, cached under [name], which has to name what it holds. */
+    @WorkerThread
+    internal fun smallest(name: String, read: () -> ByteArray): ByteArray {
         if (!oldPngMinGone) {
             oldPngMinGone = true
             bestEffort { File(app.cacheDir, "png-min").deleteRecursively() }
@@ -485,6 +487,9 @@ object Store {
 
     fun mask(id: String?): Bitmap? =
         if (Keys.isFileId(id)) BitmapFactory.decodeFile(File(iconsDir, "$id.png").path) else null
+
+    /** Whether [mask] has a file for [id] (not whether it can be read). */
+    fun hasMask(id: String?) = Keys.isFileId(id) && File(iconsDir, "$id.png").isFile
 
     fun source(id: String?): Bitmap? =
         if (id != null && id.matches(Regex("s[0-9a-f]{40}"))) BitmapFactory.decodeFile(File(sourcesDir, "$id.png").path) else null

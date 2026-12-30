@@ -6,7 +6,7 @@
     <string name="settings">Cài đặt</string>
     <string name="about">Giới thiệu</string>
     <string name="status_inactive">Mô-đun HomeTint chưa được tải</string>
-    <string name="status_inactive_body">Hãy bật mô-đun này trong LSPosed, Vector hoặc framework Xposed khác và chọn “Trình khởi tạo hệ thống” trong phạm vi.</string>
+    <string name="status_inactive_body">Hãy bật mô-đun này trong LSPosed, Vector hoặc framework Xposed khác và chọn “%1$s” trong phạm vi.</string>
     <string name="status_guard">Đã tự động tạm dừng</string>
     <string name="status_guard_body">Trình khởi chạy gặp sự cố nhiều lần nên HomeTint đã tự tạm dừng.</string>
     <string name="rearm">Bật lại</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Không hỗ trợ trình khởi chạy này</string>
     <string name="status_broken">HomeTint không khởi động được trong trình khởi chạy</string>
     <string name="status_broken_body">Đây là lỗi của HomeTint, không phải của trình khởi chạy. Hãy gửi nhật ký cho nhà phát triển. (%1$s)</string>
-    <string name="status_no_scope">“Trình khởi tạo hệ thống” chưa có trong phạm vi</string>
+    <string name="status_no_scope">“%1$s” chưa có trong phạm vi</string>
     <string name="turn_on">Bật</string>
     <string name="status_themed_off">Biểu tượng theo giao diện đang tắt</string>
     <string name="status_themed_off_body">Biểu tượng Monet sẽ hiển thị sau khi bạn chọn “Tối giản” trong “Hình nền và phong cách” › “Biểu tượng”.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint chỉ chạy trong trình khởi chạy hệ thống.</string>
     <string name="status_scope_action">Yêu cầu</string>
     <string name="scope_requested">Đã gửi yêu cầu. Hãy phê duyệt trong LSPosed.</string>
-    <string name="scope_failed">Không yêu cầu được phạm vi (%1$s). Hãy tự chọn “Trình khởi tạo hệ thống” trong LSPosed.</string>
+    <string name="scope_failed">Không yêu cầu được phạm vi (%1$s). Hãy tự chọn “%2$s” trong LSPosed.</string>
     <string name="status_failed">Không tải được</string>
     <string name="status_failed_body">Hãy khởi động lại trình khởi chạy rồi thử lại.</string>
     <string name="status_active">Đang hoạt động</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Hệ thống vẽ lại</string>
     <string name="stage_generated">Tự tạo</string>
     <string name="source_art">Gốc (ART+)</string>
+    <string name="source_original">Gốc</string>
     <string name="source_file">Hình ảnh tùy chỉnh</string>
     <string name="source_borrow_app">Biểu tượng của ứng dụng khác</string>
     <string name="source_borrow_redraw">Bản hệ thống vẽ lại của ứng dụng khác</string>
@@ -145,7 +146,8 @@
     <string name="export_backup">Sao lưu cài đặt</string>
     <string name="auto_backup">Tự động sao lưu</string>
     <string name="auto_backup_to">Vào %1$s sau mỗi lần thay đổi</string>
-    <string name="auto_backup_failed">Lần sao lưu gần nhất không thành công. Hãy tắt rồi bật lại để chọn lại thư mục.</string>
+    <string name="auto_backup_failed">Lần sao lưu gần nhất không thành công</string>
+    <string name="auto_backup_choose">Chọn thư mục</string>
     <string name="import_backup">Khôi phục cài đặt</string>
     <string name="reset_all">Đặt lại về mặc định</string>
     <string name="backed_up">Đã sao lưu cài đặt</string>
@@ -306,7 +308,7 @@
     <string name="pack_uninstall_anyway">Vẫn gỡ cài đặt</string>
     <string name="pack_version">Phiên bản %1$d</string>
     <string name="pack_not_installed">Chưa cài đặt</string>
-    <string name="pack_unmanaged">Không được tạo trên thiết bị này</string>
+    <string name="pack_unmanaged">Khóa ký không có trên thiết bị này, không thể cập nhật</string>
     <string name="pack_changed">Biểu tượng đã thay đổi kể từ đó</string>
     <string name="packs_launcher_unsupported">Trình khởi chạy hiện tại không dùng gói biểu tượng. Hãy áp dụng gói trong trình khởi chạy có hỗ trợ, chẳng hạn như Lawnchair hoặc Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home không tự dùng gói biểu tượng. Hãy cài Theme Park của Good Lock và tạo chủ đề biểu tượng từ gói này ở đó.</string>
@@ -387,6 +389,7 @@
     <string name="pack_shape_open">Mở</string>
     <string name="pack_shape_open_summary">Có hiệu lực trên OriginOS và ColorOS</string>
     <string name="pack_shape_summary">Chỉ có hiệu lực trên OriginOS</string>
+    <string name="pack_shape_keep_summary">Hiển thị dưới dạng hình chữ nhật bo góc trên OriginOS</string>
     <string name="system_icons_no_root">Cần có quyền root. Hãy cấp quyền này cho HomeTint trong trình quản lý root.</string>
     <string name="system_icons_art_off">Hãy bật ART+ trong phần cài đặt biểu tượng của hệ thống trước.</string>
     <string name="system_icons_theme">Không dùng được khi đang áp dụng chủ đề hoặc gói biểu tượng của bên thứ ba.</string>
@@ -395,6 +398,7 @@
     <string name="system_icons_summary_hyperos">Áp dụng cho màn hình chính, Cài đặt và các màn hình khác dưới dạng biểu tượng của chủ đề.</string>
     <string name="system_icons_no_scope">Hãy chọn “System Framework” trong phạm vi LSPosed rồi khởi động lại điện thoại.</string>
     <string name="system_icons_replaced">Biểu tượng của chủ đề khác đã được áp dụng. Tắt rồi bật lại để dùng biểu tượng của HomeTint.</string>
+    <string name="system_icons_other_theme">Biểu tượng của chủ đề khác đã được áp dụng.</string>
     <string name="experimental">Thử nghiệm</string>
     <string name="color_icon_system">Biểu tượng hệ thống</string>
     <string name="color_from">Từ %1$s</string>
@@ -543,6 +547,7 @@
     <string name="email_invalid">Địa chỉ email không hợp lệ</string>
     <string name="pack_package">Tên gói</string>
     <string name="pack_package_invalid">Chữ thường như com.tencuaban.icons, chưa được ứng dụng khác dùng hoặc giữ chỗ</string>
+    <string name="pack_package_taken">Một ứng dụng đã cài đặt đang dùng tên gói này</string>
     <string name="pack_version_name">Tên phiên bản</string>
     <string name="pack_version_invalid">Chỉ chữ, số và . _ + -, tối đa 30</string>
     <string name="pack_share_apk">Chia sẻ tệp cài đặt</string>
@@ -553,7 +558,7 @@
     <string name="pack_apk_saved">Đã lưu tệp cài đặt</string>
     <string name="pack_save_anyway">Vẫn lưu</string>
     <string name="pack_key">Khóa ký</string>
-    <string name="pack_key_device">Khóa của thiết bị này: chỉ cập nhật được gói từ thiết bị này</string>
+    <string name="pack_key_device">Khóa của thiết bị này: sau khi gỡ HomeTint hoặc đổi thiết bị, không thể cập nhật các gói</string>
     <string name="pack_key_author">Khóa của tôi · %1$s</string>
     <string name="pack_key_author_hint">Gói mới được ký bằng khóa này. Hãy xuất nó trước khi đổi thiết bị để tiếp tục cập nhật các gói đã chia sẻ.</string>
     <string name="pack_key_generate">Tạo khóa</string>
@@ -570,6 +575,7 @@
     <string name="pack_key_exported">Đã xuất khóa</string>
     <string name="pack_key_removed">Đã xóa khóa</string>
     <string name="pack_key_missing">Khóa ký của gói này không có trên thiết bị này. Hãy nhập khóa để cập nhật gói.</string>
+    <string name="pack_key_unreadable">Không đọc được khóa của bạn. Hãy nhập lại hoặc xóa khóa.</string>
     <string name="view_grid">Dạng lưới</string>
     <string name="view_list">Dạng danh sách</string>
     <string name="pack_verify">Kiểm tra</string>
@@ -1040,6 +1046,9 @@
     </plurals>
     <plurals name="pack_missing_apps">
         <item quantity="other">%d ứng dụng chưa có biểu tượng</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="other">%d gói biểu tượng được ký bằng khóa hiện tại. Nếu xóa hoặc thay khóa, bạn sẽ không thể cập nhật các gói này nữa.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="other">Cài đặt đã được chuyển sang đây. Bản kia vẫn cập nhật %d gói biểu tượng do nó tạo; sau khi gỡ cài đặt, các gói này sẽ không thể cập nhật nữa.</item>

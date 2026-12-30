@@ -607,6 +607,67 @@ class ServerTest {
         assertEquals(true, json(post("replace=$id&private=1", next)).obj("library")!!["private"])
     }
 
+    /** The server started again on another port, with [most] bytes as what an app reads of the catalog. */
+    private fun restartWithAtMost(most: Int) {
+        server.stop()
+        val port = nextPort()
+        base = "http://127.0.0.1:$port/"
+        server = Server(ServerConfig(port = port, dataDir = dir, publicUrl = base, mockGithub = true), Store(dir), catalogMost = most).also { it.start() }
+    }
+
+    @Test
+    fun aNewVersionCantTakeTheCatalogPastWhatAppsRead() {
+        val alice = signIn("alice")
+        fun version(n: String, description: String) = zip(mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to "Long", "license" to "CC0 1.0",
+            "version" to n, "description" to description)).toByteArray(), "com.a/icon.png" to png(64), "com.v${n.replace('.', '_')}/icon.png" to png(64)))
+        fun post(query: String, body: ByteArray) = send("POST", "api/v1/libraries?$query", body, alice, "application/zip")
+        val id = json(post("", version("1.0", "x".repeat(200)))).obj("library")!!.str("id")
+        restartWithAtMost(send("GET", "api/v1/catalog").body().size + 100)
+        // (The two versions differ in their icons as well: the catalog has room for that, not for 200 characters more.)
+        val refused = post("replace=$id", version("1.1", "x".repeat(400)))
+        assertEquals("server_full", json(refused).str("error"))
+        assertEquals(507, refused.statusCode())
+        assertEquals("1.0", entryOf(id)!!["version"])
+        // A version that says as much as before, or less, is taken, also in a catalog past its size; so is a private one.
+        assertEquals(201, post("replace=$id", version("1.2", "x".repeat(200))).statusCode())
+        restartWithAtMost(0)
+        assertEquals(201, post("replace=$id", version("1.3", "x".repeat(100))).statusCode())
+        assertEquals("1.3", entryOf(id)!!["version"])
+        assertEquals(201, post("replace=$id&private=1", version("1.4", "x".repeat(400))).statusCode())
+        assertEquals(201, post("replace=$id", version("1.5", "x".repeat(500))).statusCode())
+    }
+
+    @Test
+    fun theListOfAppsStaysWithinWhatAppsReadWhateverIsUploaded() {
+        val alice = signIn("alice")
+        val picture = png(64)
+        fun add(name: String, icons: List<String>) = json(send("POST", "api/v1/libraries",
+            zip(mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to name, "license" to "CC0 1.0")).toByteArray()) + icons.associate { "$it/icon.png" to picture }),
+            alice, "application/zip")).obj("library")!!.str("sha256")
+        val huge = add("Huge", (1..300).map { "com." + "a".repeat(200) + it })
+        val small = add("Small", (1..150).map { "com.example.app$it" })
+        val other = add("Other", (100..220).map { "com.example.app$it" })
+        fun shown(): Map<String, Set<String>> = json(send("GET", "api/v1/apps")).let { o ->
+            val packages = o.list("packages")
+            o.obj("libraries")!!.mapValues { (_, places) -> (places as List<*>).map { packages[(it as Number).toInt()] as String }.toSet() }
+        }
+        val all = shown()
+        assertEquals(setOf(huge, small, other), all.keys)
+        val whole = send("GET", "api/v1/apps").body().size
+        // Too much with the huge one: it alone is left out, and the others' apps are as before.
+        restartWithAtMost(whole - 1)
+        assertEquals(all - huge, shown())
+        assertTrue(send("GET", "api/v1/apps").body().size < whole)
+        // Room for one library, for all, for none: never past the limit.
+        for (most in listOf(0, 100, 3_000, 5_000, 6_000, 20_000, whole + 2_000)) {
+            restartWithAtMost(most)
+            val size = send("GET", "api/v1/apps").body().size
+            assertTrue("$most: $size", size <= maxOf(most, 64))
+            assertTrue(shown().all { (sha, apps) -> apps == all[sha] })
+        }
+        assertEquals(all, shown())
+    }
+
     @Test
     fun privateLibrariesAreTheUploadersAloneAndExpire() {
         val alice = signIn("alice")
@@ -719,12 +780,14 @@ class ServerTest {
             mapOf("kind" to "code", "label" to "WeChat Pay", "value" to code),
         )), alice)
 
-        // The catalog: public libraries only, names escaped, in the browser's language; no script anywhere.
+        // The catalog: public libraries only, names escaped, in the browser's language; no script but the site's own.
         val page = send("GET", "", language = "zh-CN,zh;q=0.9")
         assertEquals(200, page.statusCode())
         val html = String(page.body())
         assertTrue(html.contains("Sea &lt;Salt&gt;"))
-        assertFalse(html.contains("Sea <Salt>") || html.contains("Hidden one") || html.contains("<script"))
+        assertFalse(html.contains("Sea <Salt>") || html.contains("Hidden one"))
+        assertEquals(1, html.split("<script").size - 1)
+        assertTrue(Regex("<script src=\"[^\"]*/web\\.js\\?v=[0-9a-f]{12}\" defer></script>").containsMatchIn(html))
         assertTrue(html.contains("lang=\"zh-CN\"") && html.contains("社区图标库"))
         val csp = page.headers().firstValue("Content-Security-Policy").orElse("")
         assertTrue(csp.contains("default-src 'none'") && !csp.contains("unsafe"))
@@ -2146,11 +2209,11 @@ class ServerTest {
         val client = "X-Forwarded-For: 192.0.2.50\r\n"
         fun info(from: String?) = http.send(HttpRequest.newBuilder(URI(base + "api/v1/info")).apply { if (from != null) header("X-Forwarded-For", from) }.build(),
             HttpResponse.BodyHandlers.ofByteArray())
-        val held = (1..8).map { hold("/api/v1/login", 1000, client) }
+        // (A few more than the 8: a question asked below may take one's place for a moment, and that one is then refused.)
+        val held = (1..12).map { hold("/api/v1/login", 1000, client) }
         try {
-            // (Failed once on a GitHub runner, never here: what was answered instead is printed if it happens again.)
             var last = 0
-            if (!eventually { last = info("192.0.2.50").statusCode(); last == 503 }) fail("with 8 requests held, still $last")
+            if (!eventually { last = info("192.0.2.50").statusCode(); last == 503 }) fail("with 12 requests held, still $last")
             val busy = info("192.0.2.50")
             assertEquals(503, busy.statusCode())
             assertEquals("busy", json(busy).str("error"))
@@ -2161,6 +2224,41 @@ class ServerTest {
             held.forEach { it.close() }
         }
         assertTrue(eventually { info("192.0.2.50").statusCode() == 200 })
+    }
+
+    @Test
+    fun aPagesPicturesHaveTheirOwnRoom() {
+        val alice = signIn("alice")
+        val lib = json(send("POST", "api/v1/libraries", library("Pictures", extra = (0 until Server.PICTURES_PER_CLIENT).associate { "com.p$it.x/icon.png" to png(16) }), alice, "application/zip")).obj("library")!!
+        server.awaitBackground()
+        val port = URI(base).port
+        fun get(path: String, from: String) = HttpRequest.newBuilder(URI(base + path)).header("X-Forwarded-For", from).build()
+        fun status(path: String, from: String) = http.send(get(path, from), HttpResponse.BodyHandlers.ofByteArray()).statusCode()
+        val picture = "files/${lib.str("sha256")}/icon/0"
+        /** A request that says a body comes, which never does. */
+        fun hold(line: String, from: String) = java.net.Socket("127.0.0.1", port).apply {
+            getOutputStream().write("$line HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: $from\r\nContent-Length: 1000\r\n\r\nx".toByteArray())
+            getOutputStream().flush()
+        }
+        // As many other requests as one client may have under way: its pictures still come, as many at once as it may have.
+        // Pictures asked for with a body are among the others: it may never come, and holds a thread meanwhile.
+        // (Twelve held, not eight: as above.)
+        for ((line, from) in listOf("POST /api/v1/login" to "192.0.2.60", "GET /$picture" to "192.0.2.61")) {
+            val held = (1..12).map { hold(line, from) }
+            try {
+                var last = 0
+                if (!eventually { last = status("api/v1/info", from); last == 503 }) fail("$line: with 12 requests held, still $last")
+                val asked = (0 until Server.PICTURES_PER_CLIENT).map { n ->
+                    http.sendAsync(get("files/${lib.str("sha256")}/icon/$n", from), HttpResponse.BodyHandlers.ofByteArray()).thenApply { it.statusCode() }
+                }
+                assertEquals(line, List(Server.PICTURES_PER_CLIENT) { 200 }, asked.map { it.join() })
+                // (A zip is no picture.)
+                assertEquals(line, 503, status("files/${lib.str("sha256")}.zip", from))
+            } finally {
+                held.forEach { it.close() }
+            }
+            assertTrue(line, eventually { status("api/v1/info", from) == 200 })
+        }
     }
 
     @Test
@@ -2567,6 +2665,72 @@ class ServerTest {
     }
 
     @Test
+    fun aLibrarysPageShowsItsIconsAPartAtATime() {
+        val alice = signIn("alice")
+        val icon = png(16)
+        val long = "com." + "a".repeat(200) + "/com." + "B".repeat(200)
+        fun lib(mono: Int, color: Int, aliases: Map<String, String> = emptyMap()) = zip(
+            mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to "Many", "license" to "CC0 1.0", "aliases" to aliases)).toByteArray()) +
+                (0 until mono).associate { "com.m$it.x/monochrome.png" to icon } + (0 until color).associate { "com.c$it.x/icon.png" to icon })
+        val made = json(send("POST", "api/v1/libraries", lib(Web.ICONS_PAGE * 2 + 10, 3, mapOf(long to "com.m0.x")), alice, "application/zip")).obj("library")!!
+        val id = made.str("id")
+        fun page(query: String = "") = String(send("GET", "library/$id$query").body())
+        fun icons(page: String) = Regex("files/${made.str("sha256")}/icon/([0-9]+)\"").findAll(page).map { it.groupValues[1].toInt() }.toList()
+        val next = "library/$id?icons="
+        // The first of each kind, and the way to the next where the list is cut; the figures count them all.
+        val first = page()
+        assertEquals((0 until Web.ICONS_PAGE).toList() + (490 until 493), icons(first))
+        assertTrue(first.contains("$next${Web.ICONS_PAGE}#icons-mono\"") && !first.contains("#icons-color\""))
+        assertTrue(first.contains("<span class=\"stat-value\">491</span>"))
+        assertTrue(first.contains("title=\"com.m0.x\""))
+        // The next ones only, back to the library by its name, signing in and the shared picture as on the first.
+        val second = page("?icons=${Web.ICONS_PAGE}")
+        assertEquals((Web.ICONS_PAGE until Web.ICONS_PAGE * 2).toList(), icons(second))
+        assertTrue(second.contains("<nav class=\"crumbs\"><a href=\"/library/$id\">") && second.contains("<bdi>Many</bdi></span></a></nav>"))
+        fun kept(page: String) = Regex("sign-in\\?next=[^\"]*|og:image\" content=\"[^\"]*").findAll(page).map { it.value }.toList()
+        assertEquals(kept(first), kept(second))
+        // The last ones, an app sharing another's icon among them: its long name is left out.
+        val last = page("?icons=${Web.ICONS_PAGE * 2}")
+        assertEquals((Web.ICONS_PAGE * 2 until Web.ICONS_PAGE * 2 + 10).toList() + 0, icons(last))
+        assertFalse(last.contains("?icons=") || last.contains(long))
+        assertTrue(last.contains("icon/0\" alt=\"\" loading"))
+        // Past the end, or no number: the first ones.
+        for (q in listOf("?icons=100000", "?icons=-5", "?icons=x", "?icons=")) assertEquals(q, icons(first), icons(page(q)))
+        // The admins' page of it: the same parts, on that page.
+        val admin = webSignIn("admin")
+        fun forAdmins(query: String = "") = String(send("GET", "admin/library/$id$query", cookie = admin).body())
+        assertEquals(icons(first), icons(forAdmins()))
+        assertTrue(forAdmins().contains("\"/admin/library/$id?icons=${Web.ICONS_PAGE}#icons-mono\""))
+        assertEquals(icons(second), icons(forAdmins("?icons=${Web.ICONS_PAGE}")))
+    }
+
+    @Test
+    fun theListsOfIconsInMemoryAreBoundedByWhatIsInThem() {
+        fun make(name: String, icons: Int) = File(dir, "$name.zip").writeBytes(zip(
+            mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to name)).toByteArray()) + (0 until icons).associate { "com.a$it.x/icon.png" to png(16) }))
+        // (A list no longer in memory can't be made again once its zip is gone.)
+        fun gone(name: String) = File(dir, "$name.zip").delete()
+        val icons = LibraryIcons(dir, max = 3, maxListed = 40)
+        for (name in listOf("a", "b", "c", "d")) {
+            make(name, 5)
+            assertEquals(5, icons.index(name)!!.cells.size)
+            gone(name)
+        }
+        // By their number: the least recently used went.
+        assertNull(icons.index("a"))
+        assertTrue(icons.index("b") != null && icons.index("d") != null)
+        // By their icons: one of 30 icons (and images) is over the limit alone, and stays as the newest.
+        make("large", 30)
+        assertEquals(30, icons.index("large")!!.images.size)
+        gone("large")
+        assertTrue(icons.index("large") != null)
+        assertTrue(listOf("b", "c", "d").all { icons.index(it) == null })
+        make("e", 5)
+        assertEquals(5, icons.index("e")!!.cells.size)
+        assertNull(icons.index("large").takeIf { gone("e") })
+    }
+
+    @Test
     fun contentTakenDownIsKnownByItsIconsAndItsUploaderWaitsForAnAdmin() {
         val alice = signIn("alice")
         val bob = signIn("bob")
@@ -2843,6 +3007,60 @@ class ServerTest {
         assertEquals("private, no-store", cache(zipUrl, alice))
         assertEquals("private, no-store", cache(preview, alice))
         assertEquals(404, send("GET", preview).statusCode())
+    }
+
+    @Test
+    fun whatTheClientHasAlreadyIsNotSentAgain() {
+        val etag = "\"abc\""
+        for (asked in listOf("\"abc\"", "W/\"abc\"", "\"x\", \"abc\"", "\"x\",W/\"abc\"")) assertTrue(asked, Server.matches(asked, etag))
+        for (asked in listOf(null, "", "abc", "\"abcd\"", "W/\"x\"", "\"abc-gzip\"")) assertFalse("$asked", Server.matches(asked, etag))
+
+        val alice = signIn("alice")
+        val lib = json(send("POST", "api/v1/libraries", library("Seen"), alice, "application/zip")).obj("library")!!
+        server.awaitBackground()
+        fun again(path: String, tag: String?, who: String? = null): HttpResponse<ByteArray> =
+            http.send(HttpRequest.newBuilder(URI(if (path.startsWith("http")) path else base + path)).apply {
+                if (tag != null) header("If-None-Match", tag)
+                if (who != null) header("Authorization", "Bearer $who")
+            }.build(), HttpResponse.BodyHandlers.ofByteArray())
+        fun HttpResponse<ByteArray>.header(name: String) = headers().allValues(name).joinToString(" + ")
+        val icon = "files/${lib.str("sha256")}/icon/0"
+        val preview = (lib["previews"] as List<*>).first() as String
+        for (path in listOf(icon, preview, "api/v1/catalog", "api/v1/apps")) {
+            val first = again(path, null)
+            assertEquals(path, 200, first.statusCode())
+            val tag = first.header("ETag")
+            assertTrue(path, tag.length > 2)
+            for (asked in listOf(tag, "W/$tag")) {
+                val second = again(path, asked)
+                assertEquals(path, 304, second.statusCode())
+                assertEquals(path, 0, second.body().size)
+                assertEquals(path, tag, second.header("ETag"))
+                assertEquals(path, first.header("Cache-Control"), second.header("Cache-Control"))
+            }
+            assertEquals(path, 200, again(path, "\"other\"").statusCode())
+        }
+        // An icon the zip doesn't have isn't there, whatever tag it is asked with.
+        val none = again("files/${lib.str("sha256")}/icon/7", "\"${lib.str("sha256")}-7\"")
+        assertEquals(404, none.statusCode())
+        assertEquals("no-store", none.header("Cache-Control"))
+        // Taken out of the catalog: gone for others though they have it, sent whole and untagged to its uploader.
+        val tags = listOf(icon, preview).associateWith { again(it, null).header("ETag") }
+        assertEquals(200, send("PUT", "api/v1/libraries/${lib.str("id")}/visibility", body("private" to true), alice).statusCode())
+        for ((path, tag) in tags) {
+            assertEquals(path, 404, again(path, tag).statusCode())
+            val own = again(path, tag, alice)
+            assertEquals(path, 200, own.statusCode())
+            assertEquals(path, "private, no-store", own.header("Cache-Control"))
+            assertEquals(path, "", own.header("ETag"))
+        }
+        // The stylesheet and the script: for good where the address names them, as the pages do; else for an hour.
+        val page = String(again("", null).body())
+        for (file in listOf("web.css", "web.js")) {
+            val named = Regex(Regex.escape(file) + "\\?v=[0-9a-f]{12}").find(page)!!.value
+            assertEquals("public, max-age=31536000, immutable", again(named, null).header("Cache-Control"))
+            for (other in listOf(file, "$file?v=000000000000")) assertEquals(other, "public, max-age=3600", again(other, null).header("Cache-Control"))
+        }
     }
 
     @Test

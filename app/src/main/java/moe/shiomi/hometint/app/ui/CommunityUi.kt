@@ -5,6 +5,7 @@
 package moe.shiomi.hometint.app.ui
 
 import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,6 +52,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -73,8 +76,11 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
 import moe.shiomi.hometint.app.data.Community
 import moe.shiomi.hometint.app.data.Previews
+import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.Wishes
+import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.format.Safe
+import moe.shiomi.hometint.format.Versions
 import moe.shiomi.hometint.format.bestEffort
 
 /** What went wrong, in words for the user (codes as in docs/COMMUNITY.md §4). */
@@ -139,6 +145,70 @@ fun communityError(res: android.content.res.Resources, e: Throwable): String = r
 
 /** Sending the same again may still work after [e]: the connection, or a limit; not what the server refuses for good. */
 fun mayStillWork(e: Throwable): Boolean = e !is Community.ApiException || e.code in setOf("rate_limited", "server_error", "too_long")
+
+/** A community library being downloaded (UiTasks; one at a time, whichever page asked for it), by its catalog id behind it. */
+internal const val LIBRARY_DOWNLOAD = "download:"
+
+/** The pages whose download opens its preview once it is there, by the key it is held under: one closed meanwhile opens nothing. */
+private val expecting = HashSet<String>()
+
+/**
+ * A community library got from a page about it (the catalog's own downloads also make icon packs): [running] is the one
+ * being downloaded, [fraction] how far it is (negative: not known yet). [start] downloads library `id` of `source`, as the
+ * catalog lists it (`entry`, looked up when null), and opens its import preview, where it is installed or updated.
+ */
+class LibraryDownload(val running: String?, val fraction: Float, val start: (source: String, id: String, entry: Community.Entry?) -> Unit)
+
+/** The [LibraryDownload] of a page: its messages are held under [held] (HeldMessages, which the page shows); [failed]: what else the page does then. */
+@Composable
+fun rememberLibraryDownload(held: String, failed: (Throwable) -> Unit = {}): LibraryDownload {
+    val app = LocalContext.current.applicationContext
+    val locale = LocalConfiguration.current.locales[0]
+    val activity = LocalActivity.current
+    fun say(e: Throwable) = UiTasks.say(held,
+        // (Signed out, the server may ask for an account beyond a day's downloads; or the session ended.)
+        if (signedOut(e)) UiTasks.Message({ it.getString(R.string.community_sign_in_to_download) }, action = R.string.community_sign_in_short,
+            act = { UiTasks.opens[held] = CommunityFeature.signInIntent(app) }, dismissible = true)
+        else UiTasks.Message({ communityError(it, e) }, dismissible = true))
+    OpenHeld(held, ::say)
+    DisposableEffect(held) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                expecting -= held
+                UiTasks.opens.remove(held)
+            }
+        }
+    }
+    val running = UiTasks.running.entries.firstOrNull { it.key.startsWith(LIBRARY_DOWNLOAD) }
+    return LibraryDownload(running?.key?.removePrefix(LIBRARY_DOWNLOAD), running?.value?.fraction ?: -1f) { source, id, entry ->
+        if (!CommunityFeature.enabled || UiTasks.running.keys.any { it.startsWith(LIBRARY_DOWNLOAD) }) return@LibraryDownload
+        expecting += held
+        UiTasks.start(LIBRARY_DOWNLOAD + id, { report ->
+            // (Goes on when HomeTint is left. Whole percents: the bar doesn't need more.)
+            WorkJob.during(app) {
+                val e = entry ?: Community.library(app, source, id)
+                val f = Community.download(app, source, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
+                ImportPreviewActivity.intent(app, Community.uriOf(app, f), e.title(locale), e.id, e.owner, e.ownerName, e.ownerAvatar)
+            }
+        }) { r ->
+            if (expecting.remove(held)) r.onSuccess { UiTasks.opens[held] = it }.onFailure {
+                say(it)
+                failed(it)
+            }
+        }
+    }
+}
+
+/**
+ * What library [e]'s page has a button for: installing it, or updating it when no copy here ([local]: their versions) is as
+ * new; null for neither. Someone else's that isn't public has none ([mine]: the user's own).
+ */
+internal fun getLabel(e: Community.Entry, local: List<String>, mine: Boolean): Int? = when {
+    !mine && (e.hidden || e.private) -> null
+    local.isEmpty() -> R.string.install
+    local.none { it == e.version || (Versions.compare(it, e.version) ?: -1) >= 0 } -> R.string.update_library
+    else -> null
+}
 
 /**
  * Signing out at a source, asked first: [start] opens a dialog saying what signing out means; once confirmed the

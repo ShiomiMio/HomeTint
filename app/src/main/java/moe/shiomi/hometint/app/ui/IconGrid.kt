@@ -37,6 +37,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
@@ -44,6 +50,7 @@ import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Resolver
+import moe.shiomi.hometint.core.Rules
 
 /** Cells a row of [iconGrid] has. */
 @Composable
@@ -177,11 +184,49 @@ internal object MissingMono {
     @Volatile
     private var entry: Pair<Any, Set<String>>? = null
 
-    @WorkerThread
-    fun of(ctx: Context, d: PreviewData): Set<String> {
-        val key = d.revision to d.apps.map { it.activityTarget }
+    /** The app versions a glyph could be generated for, by mode: the slow part, which no other setting changes. */
+    private val generated = ConcurrentHashMap.newKeySet<String>()
+
+    /** A few apps are resolved at once: each has its icon decoded. */
+    private val few = Dispatchers.IO.limitedParallelism(4)
+
+    /** [apps] with where each one's icon comes from (Sources.of): that tells for most of them, the others are resolved. */
+    suspend fun of(ctx: Context, d: PreviewData, apps: List<Pair<AppEntry, Resolver.Source>>): Set<String> {
+        val key = d.revision to apps.map { (e, source) -> version(e) to source }
         entry?.takeIf { it.first == key }?.let { return it.second }
-        return d.apps.filter { e -> runCatching { Resolver.resolve(ctx, e.component, e.info, d.rules, Store.localFiles).glyph == null }.getOrDefault(true) }
-            .mapTo(HashSet()) { it.activityTarget }.also { entry = key to it }
+        val missing = coroutineScope {
+            apps.map { (e, source) ->
+                val act = e.component.className
+                val told = told(source, d.rules.find(e.pkg, act)?.kind) { Store.hasMask(d.rules.libraryFile(e.pkg, act)) }
+                if (told != null) CompletableDeferred(told) else async(few) { resolved(ctx, e, d.rules) }
+            }.awaitAll()
+        }
+        return apps.indices.filter { missing[it] }.mapTo(HashSet()) { apps[it].first.activityTarget }.also { entry = key to it }
     }
+
+    /**
+     * Whether an app has no Monet icon, as its [source] and its rule's kind tell; null: only resolving it does. (A
+     * generated glyph may not come out; a picture or another app's icon chosen for it, or a library's file ([hasMask]),
+     * may be gone.)
+     */
+    internal fun told(source: Resolver.Source, rule: Rules.Kind?, hasMask: () -> Boolean): Boolean? = when {
+        rule == Rules.Kind.PKG || rule == Rules.Kind.REDRAW || rule == Rules.Kind.FILE -> null
+        source == Resolver.Source.ORIGINAL -> true
+        source == Resolver.Source.NATIVE || source == Resolver.Source.SYSTEM -> false
+        source == Resolver.Source.LIBRARY && hasMask() -> false
+        else -> null
+    }
+
+    @WorkerThread
+    private fun resolved(ctx: Context, e: AppEntry, rules: Rules): Boolean {
+        val key = version(e) + ":" + (rules.find(e.pkg, e.component.className)?.mode ?: rules.genMode).id
+        if (key in generated) return false
+        val r = runCatching { Resolver.resolve(ctx, e.component, e.info, rules, Store.localFiles) }.getOrNull()
+        if (r?.glyph == null) return true
+        if (r.source == Resolver.Source.GENERATED) generated += key
+        return false
+    }
+
+    /** App [e] as it is installed: an update may bring an icon of its own. */
+    private fun version(e: AppEntry) = e.activityTarget + "@" + e.info.applicationInfo.sourceDir
 }

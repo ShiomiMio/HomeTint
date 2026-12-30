@@ -14,6 +14,7 @@ import androidx.annotation.WorkerThread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -66,6 +67,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.ColorShape
@@ -167,6 +169,25 @@ private fun loadPackCandidates(ctx: Context, pack: String): PackCandidates {
     return PackCandidates(pack, index, apps, if (fallback != null) rest else emptyList(), fallback, whole, IconPacks.themedByTarget(themed))
 }
 
+/**
+ * What still has to be put right before a library can be made, if anything: what the create button says, and the item of
+ * the page it goes to. [pack]: whether one is chosen, and [gone]: it can't be read (it was uninstalled). [offered] and
+ * [chosen]: how many apps are listed and ticked, which doesn't matter when every icon of the pack is taken ([whole]).
+ */
+internal fun missingForLibrary(
+    name: String, homepageOk: Boolean, fromPack: Boolean, pack: Boolean, gone: Boolean, whole: Boolean, offered: Int, chosen: Int,
+): Pair<Int, String>? = when {
+    name.isEmpty() -> R.string.name_required to "name"
+    !homepageOk -> R.string.homepage_invalid to "advanced:group"
+    fromPack && !pack -> R.string.choose_pack to "g:source:1"
+    fromPack && gone -> R.string.pack_missing to "g:source:1"
+    fromPack && whole -> null
+    // (No app to choose: what the library is made of has to change.)
+    offered == 0 -> (if (fromPack) R.string.no_pack_apps else R.string.no_glyph_apps) to "g:source:0"
+    chosen == 0 -> R.string.pick_app to "g:all:0"
+    else -> null
+}
+
 private fun authorPrefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
 /** One pack file is opened at a time: opening one ends by deleting the cache's other copies, one still being written too. */
@@ -179,6 +200,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val tick = Store.tick.intValue
+    val oplus = remember { Launchers.isOplus(ctx) }
     // A new version of a library made here: its info and how it was made, as the starting point.
     val updating = remember(updateId) { updateId?.let { id -> Store.config.libraries.firstOrNull { it.id == id } } }
     val made = updating?.source
@@ -387,20 +409,36 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     val nameText = Safe.text(name.text.toString(), LibraryRef.NAME_MAX)
     val homepageText = homepage.text.toString().trim()
     val homepageOk = homepageText.isEmpty() || Safe.https(homepageText) != null
-    val ready = (allIcons || chosenShown > 0) && nameText.isNotEmpty() && homepageOk && !busy &&
-        (source == IconSource.CURRENT || (pd != null && meta != null))
+    // The apps, or the pack chosen, still being read (with which of them are ticked): what is missing isn't known yet.
+    val reading = if (source == IconSource.CURRENT) cur == null || picked == null
+    else openingFile != null || (pack != null && (!metaRead || (meta != null && (pd == null || picked == null))))
+    val listState = rememberLazyListState()
+    // (Made once: a second press may come before the page is gone.)
+    var making by remember { mutableStateOf(false) }
 
     Page(
         title = stringResource(if (updating != null) R.string.update_library else R.string.new_library),
         onBack = nav.back,
         snackbar = snackbar,
         fabSpace = true,
+        listState = listState,
         fab = {
-            // Once it has a name and an app; one library job at a time (an install may be running).
-            if (ready) SmallExtendedFloatingActionButton(
+            // One library job at a time (an install may be running). With something missing, it goes there and says it.
+            if (!busy) SmallExtendedFloatingActionButton(
                 text = { Text(create) },
                 icon = { Icon(painterResource(if (updating != null) R.drawable.ic_refresh else R.drawable.ic_library_add), contentDescription = create) },
-                onClick = {
+                onClick = click@{
+                    if (making || reading || Libraries.Task.running) return@click
+                    val wrong = missingForLibrary(nameText, homepageOk, source == IconSource.PACK, pack != null, metaRead && meta == null, whole,
+                        shownTargets.size, chosenShown)
+                    if (wrong != null) {
+                        val (text, key) = wrong
+                        if (key == "advanced:group") advanced = true
+                        scope.launch { listState.revealItem(key) }
+                        say(text)
+                        return@click
+                    }
+                    making = true
                     val a = Safe.text(author.text.toString(), LibraryRef.AUTHOR_MAX)
                     val about = Safe.text(description.text.toString(), LibraryRef.DESCRIPTION_MAX, multiline = true)
                     // (A pack's author and licence are its author's, not the user's to start from next time.)
@@ -694,7 +732,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                                 PreviewImage("app-color:$target:$size", Spacing.Space700) { LibraryMaker.colorPreview(ctx, cand.entry, size) }
                             }
                         },
-                        supportingContent = { Text(Labels.source(ctx, cand.source)) },
+                        supportingContent = { Text(Labels.source(ctx, cand.source, oplus)) },
                         trailingContent = { Checkbox(checked = on, onCheckedChange = null) },
                     ) { Text(cand.entry.label) }
                 }

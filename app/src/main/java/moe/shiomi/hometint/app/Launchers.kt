@@ -2,9 +2,12 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app
 
+import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
 import androidx.annotation.WorkerThread
 import io.github.libxposed.service.HookedTarget
 import moe.shiomi.hometint.app.data.HyperOsIcons
@@ -43,6 +46,25 @@ object Launchers {
     internal fun pick(home: String?, installed: (String) -> Boolean): String {
         val hooked = Keys.LAUNCHERS + Keys.PACK_LAUNCHERS
         return home?.takeIf { it in hooked } ?: hooked.firstOrNull(installed) ?: Keys.LAUNCHER
+    }
+
+    /**
+     * The name of the launcher to work with, as LSPosed's scope list shows it: its label in the system's language (which
+     * HomeTint may not be set to), or its package where it has none.
+     */
+    // (Lint's AppBundleLocaleChanges: the locale is the launcher's resources', read here; HomeTint's own never changes.)
+    @android.annotation.SuppressLint("AppBundleLocaleChanges")
+    fun label(ctx: Context): String {
+        val pkg = current(ctx)
+        return runCatching {
+            val pm = ctx.packageManager
+            val app = pm.getApplicationInfo(pkg, 0)
+            if (Build.VERSION.SDK_INT >= 33 && app.labelRes != 0) {
+                val config = Configuration(ctx.resources.configuration)
+                config.setLocales(ctx.getSystemService(LocaleManager::class.java).systemLocales)
+                pm.getResourcesForApplication(app, config).getString(app.labelRes)
+            } else pm.getApplicationLabel(app).toString()
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
     }
 
     /**

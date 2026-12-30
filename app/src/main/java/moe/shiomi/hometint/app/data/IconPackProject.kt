@@ -59,9 +59,11 @@ internal object IconPackProject {
         total.intValue = 0
         Thread({
             val ok = runCatching {
-                export(app, r, uri) { n, all ->
-                    progress.intValue = n
-                    total.intValue = all
+                WorkJob.during(app) {
+                    export(app, r, uri) { n, all ->
+                        progress.intValue = n
+                        total.intValue = all
+                    }
                 }
             }.onFailure {
                 Log.w(IconPackExport.TAG, "project export failed", it)

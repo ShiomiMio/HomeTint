@@ -115,6 +115,11 @@ android {
     }
 
     packaging {
+        dex {
+            // (Compressed: the APK is downloaded from GitHub as it is, by the app's own updates too; stored, as is usual
+            // from Android 9 on, it is half as large again. The phone keeps an unpacked copy beside it.)
+            useLegacyPackaging = true
+        }
         resources {
             excludes += setOf("META-INF/*.version", "META-INF/**/LICENSE*", "kotlin/**", "DebugProbesKt.bin")
         }

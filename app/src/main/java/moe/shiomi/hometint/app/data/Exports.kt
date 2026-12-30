@@ -90,20 +90,31 @@ object Exports {
     private fun dir(ctx: Context) = File(ctx.cacheDir, "exports").apply { mkdirs() }
 
     /**
-     * What an import, an export or a conversion HomeTint was killed in the middle of left in the cache (hundreds of
-     * megabytes with a large library) goes at the next start. Listed at once, as this run writes there too, and deleted
-     * in the background.
+     * What work HomeTint was killed in the middle of left in the cache (an import, an export, a conversion, an icon pack
+     * being made: hundreds of megabytes with a large library) goes at the next start. Moved aside at once, as this run
+     * writes there too (a pack made again has the same folder), and deleted in the background.
      */
     fun cleanUp(ctx: Context) {
+        val now = System.currentTimeMillis()
         val left = LEFTOVERS.flatMap { File(ctx.cacheDir, it).listFiles()?.asList().orEmpty() } +
-            ctx.cacheDir.listFiles { f -> LEFT_FILES.matches(f.name) }?.asList().orEmpty()
-        if (left.isNotEmpty()) Thread({ left.forEach { bestEffort { it.deleteRecursively() } } }, "HomeTintLeftovers").start()
+            ctx.cacheDir.listFiles { f -> LEFT_FILES.matches(f.name) }?.asList().orEmpty() +
+            // (An import page opened again after HomeTint was killed still reads its copy: SystemThemes.sweep.)
+            File(ctx.cacheDir, "system-themes").listFiles { f -> now - f.lastModified() > SystemThemes.COPY_MAX_AGE_MS }?.asList().orEmpty()
+        val trash = File(ctx.cacheDir, "trash")
+        if (left.isNotEmpty()) trash.mkdirs()
+        // (One that can't be moved stays for the next start.)
+        for (f in left) f.renameTo(File(trash, "${System.nanoTime()}-${f.name}"))
+        // (Also there when HomeTint was killed while deleting.)
+        if (trash.exists()) Thread({ bestEffort { trash.deleteRecursively() } }, "HomeTintLeftovers").start()
     }
 
     /** Room left on the phone beside an export's two copies. */
     private const val ROOM = 200L shl 20
-    /** The folders of the cache only work under way uses: exports, imports (Libraries.incoming) and conversions. */
-    private val LEFTOVERS = listOf("exports", "incoming", "convert")
-    /** Single files of such work: the library a theme holds, projects, themes being read, exports of older versions. */
-    private val LEFT_FILES = Regex("library\\d+\\.zip|export-\\d+\\.hwt|project\\d+\\.tmp|(foreign|overrides)-\\d+")
+    /**
+     * The folders of the cache only work under way uses: exports, imports (Libraries.incoming), conversions, icon packs
+     * being made (IconPackBuild), themes being written (HwtThemes) and packs being checked (PackGuard).
+     */
+    private val LEFTOVERS = listOf("exports", "incoming", "convert", "iconpack", "themes", "verify")
+    /** Single files of such work: the library a theme holds, projects, themes being read or written, exports of older versions. */
+    private val LEFT_FILES = Regex("library\\d+\\.zip|export-\\d+\\.hwt|project\\d+\\.tmp|(foreign|overrides)-\\d+|hwt.*\\.(zip|part)")
 }
