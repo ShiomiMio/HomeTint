@@ -370,6 +370,7 @@
     <string name="themed_scope">Nơi hiển thị biểu tượng Monet</string>
     <string name="scope_home">Chỉ màn hình chính</string>
     <string name="scope_system">Theo hệ thống</string>
+    <string name="scope_all">Mọi nơi</string>
     <string name="system_icons">Dùng biểu tượng màu trong màn hình hệ thống</string>
     <string name="system_icons_summary">Áp dụng cho Cài đặt, bảng chia sẻ và các màn hình hệ thống khác. Biểu tượng được cắt theo hình dạng biểu tượng hệ thống.</string>
     <string name="same_kind">Dùng cùng biểu tượng cho ứng dụng hệ thống cùng loại</string>

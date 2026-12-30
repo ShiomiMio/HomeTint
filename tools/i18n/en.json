@@ -389,6 +389,7 @@
   "themed_scope": "Where Monet icons show",
   "scope_home": "Home screen only",
   "scope_system": "Follow system",
+  "scope_all": "Everywhere",
   "system_icons": "Use color icons in system screens",
   "system_icons_summary": "Applies to Settings, the share sheet and other system screens. Icons are cropped to the system icon shape.",
   "same_kind": "Icons of the same kind of system app",

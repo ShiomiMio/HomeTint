@@ -171,7 +171,8 @@ final class LiveConfig {
     /**
      * Requested from the settings app: end the process; the system restarts the launcher (an exit by signal, which
      * the crash guard doesn't count as a crash). The icon cache stays: its entries carry the config stamp, so stale
-     * ones rebuild by themselves, while deleting it would make the launcher rebuild every ART+ icon at once.
+     * ones rebuild by themselves, while deleting it would make the launcher rebuild every ART+ icon at once. (vivo's
+     * entries have no stamp: PackLaunchers writes down what its database may not have yet.)
      */
     private static void restartLauncher() {
         ModuleMain.log("restart requested by the settings app");

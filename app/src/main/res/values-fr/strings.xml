@@ -370,6 +370,7 @@
     <string name="themed_scope">Où afficher les icônes Monet</string>
     <string name="scope_home">Écran d’accueil uniquement</string>
     <string name="scope_system">Selon le système</string>
+    <string name="scope_all">Partout</string>
     <string name="system_icons">Icônes en couleur dans le système</string>
     <string name="system_icons_summary">S’applique aux Paramètres, au menu de partage et aux autres écrans système. Les icônes sont recadrées selon la forme des icônes système.</string>
     <string name="same_kind">Mêmes icônes pour les applis système du même type</string>

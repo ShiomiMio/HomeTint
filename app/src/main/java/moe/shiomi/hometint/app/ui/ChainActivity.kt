@@ -148,7 +148,9 @@ internal fun ChainScreen(nav: Nav) {
             when (iconRows[i]) {
                 "scope" -> ChoiceRow(
                     stringResource(R.string.themed_scope), shapes,
-                    listOf(ThemedScope.HOME to stringResource(R.string.scope_home), ThemedScope.SYSTEM to stringResource(R.string.scope_system)),
+                    // (The launchers with Monet icons as pictures have no themed icons of the system's to follow.)
+                    listOf(ThemedScope.HOME to stringResource(R.string.scope_home),
+                        ThemedScope.SYSTEM to stringResource(if ("monet" in iconRows) R.string.scope_all else R.string.scope_system)),
                     c.scope,
                 ) { v -> Store.update { it.copy(scope = v) } }
                 "monet" -> SettingItem(R.drawable.ic_palette, stringResource(R.string.section_mono), null, c.monetPictures, shapes) { on ->
@@ -244,6 +246,7 @@ internal fun effectRows(): List<String> {
     return buildList {
         if (oplus && moduleActive) add("scope")
         if (monetRow) add("monet")
+        if (monetRow && c.monetPictures) add("scope")
         if (packRow) add("pack")
         if (fillRow) add("fill")
         if ((oplus || hyperOs) && Edition.MODULE) add("system")

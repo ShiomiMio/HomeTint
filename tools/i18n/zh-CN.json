@@ -389,6 +389,7 @@
   "themed_scope": "莫奈图标显示位置",
   "scope_home": "仅主屏幕",
   "scope_system": "跟随系统",
+  "scope_all": "所有位置",
   "system_icons": "在系统界面使用彩色图标",
   "system_icons_summary": "适用于设置、分享菜单等系统界面。图标将裁剪为系统图标形状。",
   "same_kind": "同类系统应用使用相同图标",

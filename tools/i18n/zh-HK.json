@@ -389,6 +389,7 @@
   "themed_scope": "Monet 圖示顯示位置",
   "scope_home": "只限主畫面",
   "scope_system": "跟隨系統",
+  "scope_all": "所有位置",
   "system_icons": "在系統介面使用彩色圖示",
   "system_icons_summary": "適用於設定、分享選單等系統介面。圖示將裁剪為系統圖示形狀。",
   "same_kind": "同類系統應用程式使用相同圖示",

@@ -389,6 +389,7 @@
   "themed_scope": "Monet 아이콘 표시 위치",
   "scope_home": "홈 화면만",
   "scope_system": "시스템 설정 따르기",
+  "scope_all": "모든 위치",
   "system_icons": "시스템 화면에 컬러 아이콘 사용",
   "system_icons_summary": "설정, 공유 시트 등 시스템 화면에 적용됩니다. 아이콘은 시스템 아이콘 모양으로 잘립니다.",
   "same_kind": "같은 종류의 시스템 앱에 같은 아이콘 사용",

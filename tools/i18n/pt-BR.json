@@ -389,6 +389,7 @@
   "themed_scope": "Onde os ícones Monet aparecem",
   "scope_home": "Apenas na tela inicial",
   "scope_system": "Seguir o sistema",
+  "scope_all": "Em todos os lugares",
   "system_icons": "Usar ícones coloridos nas telas do sistema",
   "system_icons_summary": "Vale para Configurações, o menu de compartilhamento e outras telas do sistema. Os ícones são recortados no formato de ícone do sistema.",
   "same_kind": "Mesmos ícones para apps do sistema do mesmo tipo",

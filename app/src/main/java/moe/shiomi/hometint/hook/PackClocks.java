@@ -234,54 +234,15 @@ final class PackClocks {
         updaterInstance.setAccessible(true);
         updaterShow.setAccessible(true);
         followFolderViews(x, updater);
-        try {
-            followDock(x, cache);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            ModuleMain.log("clocks in the dock show as stored: " + e);
-        }
         return true;
     }
 
-    /** vivo's kinds of items that show an app's own icon: an app, a cloned one, a work profile's. */
-    private static final Set<Integer> APP_ITEMS = Set.of(30, 31, 46);
-
-    /**
-     * vivo's dock has pictures of its own, those stored when the home screen loads: for a clock from here its [cache]
-     * gives it the one all other places show.
-     */
-    private static void followDock(XposedInterface x, Class<?> cache) throws ReflectiveOperationException {
-        Method ofItem = null;
-        Method ofApp = null;
-        for (Method m : Ref.methods(cache)) {
-            Class<?>[] p = m.getParameterTypes();
-            if ("getDrawable".equals(m.getName()) && p.length == 1 && p[0].isInterface()) ofItem = m;
-            else if ("getIconDrawable".equals(m.getName()) && p.length == 2 && p[0] == Intent.class) ofApp = m;
-        }
-        if (ofItem == null || ofApp == null) throw new NoSuchMethodException("getDrawable");
-        Class<?> item = ofItem.getParameterTypes()[0];
-        Method kind = item.getMethod("getItemType");
-        Method component = item.getMethod("getComponentName");
-        Method intent = item.getMethod("getIntent");
-        Method user = null;
-        for (Method m : item.getMethods()) if (m.getParameterCount() == 0 && m.getReturnType() == ofApp.getParameterTypes()[1]) user = m;
-        if (user == null) throw new NoSuchMethodException("an item's user");
-        Method userOf = user;
-        Method shared = ofApp;
-        shared.setAccessible(true);
-        x.hook(ofItem).intercept(chain -> {
-            Object r = chain.proceed();
-            Object i = chain.getArg(0);
-            if (clocks.isEmpty() || i == null || !(kind.invoke(i) instanceof Integer type) || !APP_ITEMS.contains(type)
-                    || !(component.invoke(i) instanceof ComponentName cn) || !anyClock(cn)) return r;
-            Object target = intent.invoke(i);
-            Object by = userOf.invoke(i);
-            Object clock = target == null || by == null ? null : shared.invoke(chain.getThisObject(), target, by);
-            return clock != null ? clock : r;
-        });
+    static boolean anyClock() {
+        return !clocks.isEmpty();
     }
 
     /** Whether activity [cn] of any user shows a clock from here. */
-    private static boolean anyClock(ComponentName cn) {
+    static boolean anyClock(ComponentName cn) {
         String app = cn.flattenToString() + "#";
         for (String key : clocks.keySet()) if (key.startsWith(app)) return true;
         return false;
@@ -318,6 +279,16 @@ final class PackClocks {
             return;
         }
         if (clocks.put(key, lai) == null) start();
+    }
+
+    /** vivo: the clocks in colour in the app list alone (VivoIcons), whose icon everywhere else is another one. */
+    private static final Map<String, LauncherActivityInfo> listed = new ConcurrentHashMap<>();
+
+    /** [lai]'s icon in the app list is a library's clock ([clock]) or not. */
+    static void noteListed(LauncherActivityInfo lai, boolean clock) {
+        String key = key(lai.getComponentName(), lai.getUser());
+        if (!clock || updaterShow == null) listed.remove(key);
+        else if (listed.put(key, lai) == null) start();
     }
 
     private static String key(ComponentName cn, UserHandle user) {
@@ -403,14 +374,14 @@ final class PackClocks {
         return Screens.shown() || itemIcon != null && ctx != null && ctx.getResources().getConfiguration().smallestScreenWidthDp >= TASKBAR_DP;
     }
 
-    private static int minute() {
+    static int minute() {
         return (int) (System.currentTimeMillis() / 60_000);
     }
 
     /** On the clock thread: the clocks drawn again, once a minute, while the launcher is on screen. */
     static void draw() {
         int minute = minute();
-        if (!onScreen() || clocks.isEmpty() || minute == drawnMinute) return;
+        if (!onScreen() || clocks.isEmpty() && listed.isEmpty() || minute == drawnMinute) return;
         drawnMinute = minute;
         try {
             if (itemIcon != null) drawSamsung();
@@ -433,6 +404,9 @@ final class PackClocks {
             else all.add(e.getValue());
         }
         for (LauncherActivityInfo lai : all) cacheUpdate.invoke(cache, lai);
+        // (Shown anew only: their picture in the cache has no clock.)
+        if (!VivoIcons.colourList()) listed.clear();
+        for (Map.Entry<String, LauncherActivityInfo> e : listed.entrySet()) if (!clocks.containsKey(e.getKey())) all.add(e.getValue());
         if (!all.isEmpty()) updaterShow.invoke(null, updater, all);
     }
 

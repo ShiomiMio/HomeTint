@@ -370,6 +370,7 @@
     <string name="themed_scope">Onde os ícones Monet aparecem</string>
     <string name="scope_home">Apenas na tela inicial</string>
     <string name="scope_system">Seguir o sistema</string>
+    <string name="scope_all">Em todos os lugares</string>
     <string name="system_icons">Usar ícones coloridos nas telas do sistema</string>
     <string name="system_icons_summary">Vale para Configurações, o menu de compartilhamento e outras telas do sistema. Os ícones são recortados no formato de ícone do sistema.</string>
     <string name="same_kind">Mesmos ícones para apps do sistema do mesmo tipo</string>

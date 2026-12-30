@@ -13,6 +13,7 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Process;
 import java.util.Collection;
 import java.util.HashMap;
@@ -104,6 +105,12 @@ final class MonetPictures {
 
     private static Resolver.Result glyph(Context ctx, LauncherActivityInfo lai) {
         return Resolver.resolve(ctx, lai.getComponentName(), lai.getActivityInfo(), LiveConfig.rules(), LiveConfig.FILES);
+    }
+
+    /** Whether [lai] has a Monet icon (on vivo's launcher, where they are on). */
+    static boolean gives(Context ctx, LauncherActivityInfo lai) {
+        Resolver.Result r = glyph(ctx, lai);
+        return r.glyph != null && (fromLibrary(r) || Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM || !lai.getActivityInfo().isArchived);
     }
 
     /** Whether [r] is a library's icon (a clock's layers go with it). */

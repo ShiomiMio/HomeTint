@@ -389,6 +389,7 @@
   "themed_scope": "Monet simgelerinin gösterileceği yer",
   "scope_home": "Yalnızca ana ekran",
   "scope_system": "Sistemle aynı",
+  "scope_all": "Her yerde",
   "system_icons": "Sistem ekranlarında renkli simgeler kullan",
   "system_icons_summary": "Ayarlar, paylaşım sayfası ve diğer sistem ekranları için geçerlidir. Simgeler sistem simge şekline kırpılır.",
   "same_kind": "Aynı türdeki sistem uygulamalarına aynı simge",
