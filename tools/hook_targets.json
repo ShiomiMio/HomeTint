@@ -1556,13 +1556,60 @@
       ]
     },
     {
-      "id": "ComponentKey.getPackageName", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackLaunchers.hookWidgetList",
+      "id": "ComponentKey.getPackageName", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.widgetList",
       "candidates": [{"class": "com.honeyspace.sdk.source.entity.ComponentKey", "name": "getPackageName", "params": []}]
     },
     {
-      "id": "WidgetProviderUtils.getLiveIcon", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookWidgetList",
-      "note": "without it Samsung's clock and calendar keep their own icon in the widget list",
+      "id": "WidgetProviderUtils.getLiveIcon", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiIcons.widgetList",
+      "note": "without it Samsung's clock and calendar, and apps with more than one entry in the launcher, keep their own icon in the widget list",
       "candidates": [{"class": "com.honeyspace.ui.common.widget.WidgetProviderUtils", "name": "getLiveIcon", "params": ["com.honeyspace.sdk.source.entity.ComponentKey"]}]
+    },
+    {
+      "id": "DataLoaderImpl.createAppIcon", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiIcons.picker",
+      "note": "without it the pages to hide apps and to add apps to a folder show the apps' own icons",
+      "candidates": [{"class": "androidx.picker.loader.DataLoaderImpl", "name": "createAppIcon", "params": ["androidx.picker.model.AppInfo"]}]
+    },
+    {
+      "id": "picker AppInfo.getPackageName", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.picker",
+      "candidates": [{"class": "androidx.picker.model.AppInfo", "name": "getPackageName", "params": []}]
+    },
+    {
+      "id": "picker AppInfo.getActivityName", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.picker",
+      "candidates": [{"class": "androidx.picker.model.AppInfo", "name": "getActivityName", "params": []}]
+    },
+    {
+      "id": "picker AppInfo.getUser", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.picker",
+      "candidates": [{"class": "androidx.picker.model.AppInfo", "name": "getUser", "params": []}]
+    },
+    {
+      "id": "RunningTaskInfoExtensionKt.getDrawable", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiIcons.switcher",
+      "note": "without it the row of apps on Alt+Tab shows the apps' own icons",
+      "candidates": [{"class": "com.honeyspace.common.reflection.RunningTaskInfoExtensionKt", "name": "getDrawable", "params": ["android.app.ActivityManager$RunningTaskInfo", "android.content.Context"]}]
+    },
+    {
+      "id": "RunningTaskInfoExtensionKt.getUserId", "launchers": ["oneui"], "kind": "call", "lookup": "declared", "source": "OneUiIcons.switcher",
+      "candidates": [{"class": "com.honeyspace.common.reflection.RunningTaskInfoExtensionKt", "name": "getUserId", "params": ["android.app.ActivityManager$RunningTaskInfo"]}]
+    },
+    {
+      "id": "PairAppsIconSupplier.<init>", "launchers": ["oneui"], "kind": "constructor", "source": "OneUiIcons.pairs",
+      "note": "without it a clock in an app pair stands still; its first boolean says whether it is for recents",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.PairAppsIconSupplier", "params": ["android.content.Context", "com.honeyspace.sdk.source.entity.PairAppsItem", "com.honeyspace.sdk.source.IconSource", "int", "android.view.View", "java.lang.ref.WeakReference", "boolean", "kotlinx.coroutines.CoroutineScope", "boolean"]}]
+    },
+    {
+      "id": "PairAppsIconSupplier.updateIcon", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.pairs",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.PairAppsIconSupplier", "name": "updateIcon", "params": []}]
+    },
+    {
+      "id": "PairAppsIconSupplier.pairAppsItem", "launchers": ["oneui"], "kind": "field", "source": "OneUiIcons.pairs",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.PairAppsIconSupplier", "name": "pairAppsItem"}]
+    },
+    {
+      "id": "PairAppsItem.getChildren", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.pairs",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.PairAppsItem", "name": "getChildren", "params": []}]
+    },
+    {
+      "id": "PairAppChildren.getComponentKey", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.pairs",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.PairAppsItem$PairAppChildren", "name": "getComponentKey", "params": []}]
     },
     {
       "id": "own live icons: the custom icon flag", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookOwnLive",

@@ -111,7 +111,7 @@ final class PackLaunchers {
             if (lookup == null) throw new IllegalStateException("framework has no LauncherActivityInfo.getIcon");
         }
         final boolean full = samsung();
-        if (full) hookWidgetList(x, cl);
+        if (full) OneUiIcons.install(x, cl);
         if (!full) {
             hookHit(x, cl);
             hookDrawn(x, cl);
@@ -178,34 +178,23 @@ final class PackLaunchers {
     }
 
     /**
-     * One UI's list of widgets has the icons of the launcher's store, but for Samsung's clock and calendar, whose own it
-     * asks the package manager for.
+     * One UI: what goes in place of the icon [own] (null: there is none yet) of app [pkg] of [user], of its activity
+     * [cls] or, where the launcher has no such one, of its first; null where the app's own stays. [badge]: with the profile's.
      */
-    private static void hookWidgetList(XposedInterface x, ClassLoader cl) {
-        Class<?> key = Ref.find("com.honeyspace.sdk.source.entity.ComponentKey", cl);
-        Method live = Ref.declared(Ref.find("com.honeyspace.ui.common.widget.WidgetProviderUtils", cl), "getLiveIcon", key);
-        Method pkg = Ref.method(key, "getPackageName");
-        Method user = Ref.method(key, "getUser");
-        if (live == null || pkg == null || user == null) {
-            ModuleMain.log("the clock and the calendar keep their own icon in the widget list: not found in this version");
-            return;
+    static Drawable instead(String pkg, String cls, UserHandle user, Drawable own, boolean badge) {
+        Context ctx = context();
+        LauncherApps apps = ctx == null ? null : ctx.getSystemService(LauncherApps.class);
+        LauncherActivityInfo of = null;
+        if (apps != null) for (LauncherActivityInfo lai : apps.getActivityList(pkg, user)) {
+            if (of == null || lai.getComponentName().getClassName().equals(cls)) of = lai;
         }
-        x.hook(live).intercept(chain -> {
-            Object r = chain.proceed();
-            Context ctx = context();
-            LauncherApps apps = ctx == null ? null : ctx.getSystemService(LauncherApps.class);
-            if (!(r instanceof Drawable own) || apps == null) return r;
-            try {
-                UserHandle of = (UserHandle) user.invoke(chain.getArg(0));
-                List<LauncherActivityInfo> activities = apps.getActivityList((String) pkg.invoke(chain.getArg(0)), of);
-                Drawable d = activities.isEmpty() ? null : icon(activities.get(0), own, true);
-                // (Of another profile: the stored one, for its badge.)
-                return d == null ? r : Process.myUserHandle().equals(of) ? d : null;
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                ModuleMain.log("icon in the widget list left as it is: " + e);
-                return r;
-            }
-        });
+        if (of == null) return null;
+        LiveConfig.beginIcon();
+        try {
+            return icon(of, own != null ? own : of.getIcon(0), true, badge);
+        } finally {
+            LiveConfig.endIcon(pkg);
+        }
     }
 
     /** vivo's launcher draws these apps' icons itself (a clock, a calendar, the weather): it asks for none. */
@@ -489,6 +478,11 @@ final class PackLaunchers {
      * what a library or the pack has for it goes in its place.
      */
     private static Drawable icon(LauncherActivityInfo lai, Drawable own, boolean full) {
+        return icon(lai, own, full, full);
+    }
+
+    /** The same, with the profile's badge ([badge]) or without. */
+    private static Drawable icon(LauncherActivityInfo lai, Drawable own, boolean full, boolean badge) {
         Context ctx = context();
         if (ctx == null) return null;
         // (Dark mode is known from the first icon on.)
@@ -497,13 +491,13 @@ final class PackLaunchers {
         ComponentName cn = lai.getComponentName();
         // Monet icons first, as on other launchers: a colour icon shows where an app has none.
         Drawable monet = MonetPictures.on() ? MonetPictures.picture(ctx, lai, archived) : null;
-        if (monet != null) return finished(ctx, monet, lai, full);
+        if (monet != null) return finished(ctx, monet, lai, full, badge);
         // A colour icon set in HomeTint shows in the pack's place; the system's own icon ("-") leaves the app's alone.
         LiveConfig.ColorIcon color = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
         Bitmap picture = color == null ? null : color.bitmap(size(ctx));
         Drawable clock = picture == null ? null : LibraryLive.colorClock(ctx, cn);
-        if (clock != null) return finished(ctx, clock, lai, full);
-        if (picture != null) return finished(ctx, shown(ctx, picture, color.shaped, full), lai, full);
+        if (clock != null) return finished(ctx, clock, lai, full, badge);
+        if (picture != null) return finished(ctx, shown(ctx, picture, color.shaped, full), lai, full, badge);
         // (One whose file can't be read: the pack's.)
         if (color == null && LiveConfig.colorSet(cn.getPackageName(), cn.getClassName())) return null;
         PackSource p = PackLayer.active(ctx);
@@ -512,13 +506,13 @@ final class PackLaunchers {
         Drawable plain = full && !Process.myUserHandle().equals(lai.getUser()) ? lai.getIcon(0) : null;
         Drawable app = archived ? null : plain != null ? plain : own;
         Drawable d = full ? PackLayer.full(ctx, p, cn, app) : PackLayer.rest(ctx, p, cn, archived ? null : own);
-        return d == null ? null : finished(ctx, d, lai, full);
+        return d == null ? null : finished(ctx, d, lai, full, badge);
     }
 
     /** [d] with what goes on top: the cloud of an archived app where only the picture tells (One UI; vivo's has one by the name), the profile's badge. */
-    private static Drawable finished(Context ctx, Drawable d, LauncherActivityInfo lai, boolean full) {
+    private static Drawable finished(Context ctx, Drawable d, LauncherActivityInfo lai, boolean full, boolean badge) {
         Drawable shown = full && archived(lai) ? clouded(ctx, d) : d;
-        return shown == null ? null : badged(ctx, shown, lai.getUser(), full);
+        return shown == null || !badge ? shown : badged(ctx, shown, lai.getUser(), full);
     }
 
     /** [d] as Android draws an archived app's icon: darkened, under its cloud; null when the system has no such cloud. */

@@ -466,6 +466,7 @@ final class PackClocks {
     private static void drawSamsung() throws ReflectiveOperationException {
         Map<String, Drawable> icons = new HashMap<>();
         for (Object item : kept(items)) give(item, icons, false);
+        OneUiIcons.drawPairs(key -> clockKey(key) != null && !SAMSUNG_CLOCK.equals(((ComponentName) keyComponent.invoke(key)).getPackageName()));
         if (folders == null) return;
         for (Object folder : kept(folders)) drawFolder(folder, icons);
     }
