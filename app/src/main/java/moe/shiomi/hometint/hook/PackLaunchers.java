@@ -645,6 +645,12 @@ final class PackLaunchers {
     /** What the launcher is told now reaches its icons (startRefresh). */
     private static volatile boolean settled;
 
+    /** vivo: the apps it was asked to draw again before that: with a change taken back by then, they look unchanged since the last start. */
+    private static final Set<String> asked = new HashSet<>();
+
+    /** One UI: the states it is emptying its store of icons for, until that is through; as with [asked], one taken back meanwhile looks unchanged. */
+    private static Map<String, String> clearing;
+
     /** What takes a while of a refresh, one after the other, off the main thread. */
     private static final ThreadPoolExecutor worker = new ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
         Thread t = new Thread(r, "HomeTint-pack");
@@ -693,13 +699,13 @@ final class PackLaunchers {
         try {
             Map<String, String> before = drawn();
             if (!samsung() && !(now.isEmpty() && before.isEmpty())) now.put(LAYOUT, layout(ctx));
-            if (now.equals(before)) return;
+            if (now.equals(before) && asked.isEmpty() && clearing == null) return;
             PackClocks.again();
             if (samsung()) {
                 Set<String> changed = new HashSet<>(before.keySet());
                 changed.addAll(now.keySet());
                 changed.removeIf(pkg -> Objects.equals(now.get(pkg), before.get(pkg)));
-                if (!changed.contains("") && changed.size() <= FEW) {
+                if (clearing == null && !changed.contains("") && changed.size() <= FEW) {
                     for (Map.Entry<UserHandle, List<LauncherActivityInfo>> e : all.entrySet()) {
                         List<LauncherActivityInfo> of = new ArrayList<>(e.getValue());
                         of.removeIf(lai -> !changed.contains(lai.getComponentName().getPackageName()));
@@ -719,8 +725,10 @@ final class PackLaunchers {
                 // database: the stored ones have to go first.
                 Method reload = icons.getMethod("reload", String.class);
                 // (Counted as drawn once that is through: until then the stored ones may come back.)
+                clearing = now;
                 clearStored(cl, icons, source, cleared -> {
                     try {
+                        cleared(now);
                         ctx.getSharedPreferences("com.sec.android.app.launcher.prefs.IconCache", Context.MODE_PRIVATE).edit()
                                 .remove("dark_mode_icon_enabled").apply();
                         reload.invoke(source, REASON);
@@ -737,18 +745,27 @@ final class PackLaunchers {
                     List<LauncherActivityInfo> changed = new ArrayList<>();
                     for (LauncherActivityInfo lai : e.getValue()) {
                         String pkg = lai.getComponentName().getPackageName();
-                        if (!moved && Objects.equals(now.get(pkg), before.get(pkg))) continue;
+                        if (!moved && !asked.contains(pkg) && Objects.equals(now.get(pkg), before.get(pkg))) continue;
                         changed.add(lai);
-                        if (last && (folders == null || folders.contains(pkg))) unstored.add(pkg);
-                        else if (last) unstored.remove(pkg);
+                        if (!last) asked.add(pkg);
+                        else if (folders == null || folders.contains(pkg)) unstored.add(pkg);
+                        else unstored.remove(pkg);
                     }
                     if (!changed.isEmpty()) redraw(apps, cl, e.getKey(), changed);
                 }
-                if (last) keepDrawn(now);
+                if (last) {
+                    asked.clear();
+                    keepDrawn(now);
+                }
             }
         } catch (Throwable t) {
             ModuleMain.log("icon pack applies after the launcher restarts: " + t);
         }
+    }
+
+    /** One UI's store is empty, for [states]: unless it is being emptied for later ones by now. */
+    private static synchronized void cleared(Map<String, String> states) {
+        if (clearing == states) clearing = null;
     }
 
     private static final String ICON_SOURCE = "com.honeyspace.sdk.source.IconSource";
