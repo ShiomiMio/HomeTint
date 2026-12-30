@@ -295,7 +295,7 @@ object IconPacks {
     }
 
     /** Pack [pkg]'s resources: the file it was opened from, else the installed app's. */
-    private fun resources(ctx: Context, pkg: String): Resources = opened[pkg]?.res ?: ctx.packageManager.getResourcesForApplication(pkg)
+    internal fun resources(ctx: Context, pkg: String): Resources = opened[pkg]?.res ?: ctx.packageManager.getResourcesForApplication(pkg)
 
     /** The themed-icon map (Android 12's Pixel format, which Lawnicons ships): package -> monochrome drawable. */
     private const val THEMED_MAP = "grayscale_icon_map"
@@ -637,7 +637,7 @@ object IconPacks {
      * Whether drawable [id] of a pack can be decoded: a picture at most [Libraries.MAX_IMAGE_SIDE] on a side (read from
      * its header), or a drawable in XML.
      */
-    private fun fits(res: Resources, id: Int): Boolean {
+    internal fun fits(res: Resources, id: Int): Boolean {
         val v = TypedValue()
         res.getValue(id, v, true)
         val path = v.string?.toString() ?: return true
@@ -744,7 +744,7 @@ object IconPacks {
 
     /** Drawable [name]'s resource id in pack [pkg] (a drawable, else a mipmap, as launchers look it up); 0 when missing. */
     @SuppressLint("DiscouragedApi")
-    private fun idOf(res: Resources, pkg: String, name: String): Int =
+    internal fun idOf(res: Resources, pkg: String, name: String): Int =
         res.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: res.getIdentifier(name, "mipmap", pkg)
 
     /** A library's colour pictures are at most this a side (Libraries.normalizeColor); pack drawables are taken up to it. */
@@ -756,7 +756,7 @@ object IconPacks {
      * configuration: a Resources made on another's assets changes the configuration of both, so that the light pictures
      * became the dark ones once a dark one was asked for.
      */
-    private fun dense(ctx: Context, pkg: String, night: Boolean = false): Resources {
+    internal fun dense(ctx: Context, pkg: String, night: Boolean = false): Resources {
         val config = android.content.res.Configuration().apply {
             densityDpi = android.util.DisplayMetrics.DENSITY_XXXHIGH
             uiMode = if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
@@ -766,30 +766,72 @@ object IconPacks {
     }
 
     /**
+     * Pack [pkg]'s drawables for work on many of them: its resources are asked of the system once for each mode, and each
+     * name's id is looked up once (a pack of a few thousand icons takes seconds to search for them all). For one thread.
+     */
+    @SuppressLint("UseCompatLoadingForDrawables")
+    internal class Drawables(private val ctx: Context, private val pkg: String) {
+        private val plain by lazy(LazyThreadSafetyMode.NONE) { resources(ctx, pkg) }
+        private val day by lazy(LazyThreadSafetyMode.NONE) { dense(ctx, pkg) }
+        private val dark by lazy(LazyThreadSafetyMode.NONE) { dense(ctx, pkg, night = true) }
+        private val ids = HashMap<String, Int>()
+
+        /** [idOf] (the same for every mode). */
+        private fun id(name: String): Int = ids.getOrPut(name) { idOf(day, pkg, name) }
+
+        private fun load(res: Resources, name: String): Drawable? {
+            val id = id(name)
+            return if (id == 0 || !fits(res, id)) null else res.getDrawable(id, null)
+        }
+
+        /** [IconPacks.drawable]. */
+        fun drawable(name: String): Drawable? = runCatching { load(plain, name) }.getOrNull()
+
+        /** [IconPacks.denseDrawable]. */
+        fun denseDrawable(name: String, night: Boolean = false): Drawable? = runCatching { load(if (night) dark else day, name) }.getOrNull()
+
+        /** [IconPacks.picture]. */
+        fun picture(name: String, night: Boolean = false): Bitmap? = runCatching {
+            val r = if (night) dark else day
+            val id = id(name).takeIf { it != 0 } ?: return@runCatching null
+            if (!fits(r, id)) return@runCatching null
+            val path = path(r, id)
+            if (path != null && !path.endsWith(".xml", ignoreCase = true)) {
+                val b = r.openRawResource(id).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false }) }
+                    ?: return@runCatching null
+                val side = maxOf(b.width, b.height)
+                if (side <= PICTURE_MAX) return@runCatching b
+                val k = PICTURE_MAX / side.toFloat()
+                return@runCatching android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
+            }
+            val d = r.getDrawable(id, null)
+            drawn(d, drawSide(d, PICTURE_MAX, PICTURE_MAX))
+        }.getOrNull()
+
+        /** The file behind drawable [id]; null for a value (a colour). */
+        private fun path(r: Resources, id: Int): String? = TypedValue().also { r.getValue(id, it, true) }.string?.toString()
+
+        /**
+         * Whether drawable [name] may look different in dark mode: another file then, or one in XML (what it is made of may
+         * have others). False when it can't be read.
+         */
+        fun nightChanges(name: String): Boolean = runCatching {
+            val id = id(name).takeIf { it != 0 } ?: return@runCatching false
+            val dayPath = path(day, id)
+            dayPath != path(dark, id) || dayPath != null && dayPath.endsWith(".xml", ignoreCase = true)
+        }.getOrDefault(false)
+
+        /** [IconPacks.nightPicture]. */
+        fun nightPicture(name: String): Bitmap? = if (nightChanges(name)) picture(name, night = true) else null
+    }
+
+    /**
      * Drawable [name] of pack [pkg] as a picture with nothing lost: a bitmap as the densest file the pack has for it holds
      * it (its own pixels, not scaled to any density; larger than [PICTURE_MAX] scaled down), anything else drawn at its
      * own size where it draws pictures (an adaptive icon of picture layers: their pixels as they are, [drawSide]), else
      * (a vector) at [PICTURE_MAX]. Null when it can't be read or is past the size limits.
      */
-    @SuppressLint("DiscouragedApi", "UseCompatLoadingForDrawables")
-    fun picture(ctx: Context, pkg: String, name: String, night: Boolean = false): Bitmap? = runCatching {
-        val r = dense(ctx, pkg, night)
-        val id = idOf(r, pkg, name).takeIf { it != 0 } ?: return@runCatching null
-        if (!fits(r, id)) return@runCatching null
-        val v = TypedValue()
-        r.getValue(id, v, true)
-        val path = v.string?.toString()
-        if (path != null && !path.endsWith(".xml", ignoreCase = true)) {
-            val b = r.openRawResource(id).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false }) }
-                ?: return@runCatching null
-            val side = maxOf(b.width, b.height)
-            if (side <= PICTURE_MAX) return@runCatching b
-            val k = PICTURE_MAX / side.toFloat()
-            return@runCatching android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
-        }
-        val d = r.getDrawable(id, null)
-        drawn(d, drawSide(d, PICTURE_MAX, PICTURE_MAX))
-    }.getOrNull()
+    fun picture(ctx: Context, pkg: String, name: String, night: Boolean = false): Bitmap? = Drawables(ctx, pkg).picture(name, night)
 
     /**
      * [d] on a square of [side]. (Layers with nothing behind them in places: the whole picture, without the black Android
@@ -840,27 +882,12 @@ object IconPacks {
     }
 
     /**
-     * Whether drawable [name] of pack [pkg] may look different in dark mode: another file then, or one in XML (what it is
-     * made of may have others). False when it can't be read.
-     */
-    fun nightChanges(ctx: Context, pkg: String, name: String): Boolean = runCatching {
-        val day = dense(ctx, pkg)
-        val id = idOf(day, pkg, name).takeIf { it != 0 } ?: return@runCatching false
-        fun path(r: Resources) = TypedValue().also { r.getValue(id, it, true) }.string?.toString()
-        val dayPath = path(day)
-        dayPath != path(dense(ctx, pkg, night = true)) || dayPath != null && dayPath.endsWith(".xml", ignoreCase = true)
-    }.getOrDefault(false)
-
-    /**
      * Drawable [name] of pack [pkg] as a picture in dark mode ([picture]'s way), where the pack may draw it otherwise
      * there: another file for it (a "-night" resource), or a drawable in XML (colours of its own for dark mode), which
      * may come out the same as in light mode (the caller compares the two pictures). Null for a picture file that is
      * the same in both modes, or one that can't be read.
      */
-    @SuppressLint("DiscouragedApi")
-    fun nightPicture(ctx: Context, pkg: String, name: String): Bitmap? = runCatching {
-        if (nightChanges(ctx, pkg, name)) picture(ctx, pkg, name, night = true) else null
-    }.getOrNull()
+    fun nightPicture(ctx: Context, pkg: String, name: String): Bitmap? = Drawables(ctx, pkg).nightPicture(name)
 
     /**
      * The file of drawable [name] of pack [pkg] as it is in the pack (a PNG or WebP picture, the densest one), at most
@@ -894,12 +921,7 @@ object IconPacks {
     }.getOrNull()
 
     /** Drawable [name] of pack [pkg] as the densest file the pack has gives it (for layers to be read from it), in light mode or with [night] dark. */
-    @SuppressLint("UseCompatLoadingForDrawables")
-    fun denseDrawable(ctx: Context, pkg: String, name: String, night: Boolean = false): Drawable? = runCatching {
-        val r = dense(ctx, pkg, night)
-        val id = idOf(r, pkg, name)
-        if (id == 0 || !fits(r, id)) null else r.getDrawable(id, null)
-    }.getOrNull()
+    fun denseDrawable(ctx: Context, pkg: String, name: String, night: Boolean = false): Drawable? = Drawables(ctx, pkg).denseDrawable(name, night)
 
     /** Size a pack drawable is drawn at to generate a Monet icon from (kept as the rule's source picture). */
     private const val SOURCE_SIZE = 256
