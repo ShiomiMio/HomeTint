@@ -126,6 +126,7 @@ final class PackLaunchers {
             LauncherActivityInfo lai = (LauncherActivityInfo) arg;
             boolean[] listed = VivoIcons.drawing.get();
             if (listed != null) return inColour(lai, r, listed);
+            VivoIcons.drawn(lai.getComponentName());
             LiveConfig.beginIcon();
             try {
                 Drawable d = icon(lai, (Drawable) r, full);
@@ -999,7 +1000,7 @@ final class PackLaunchers {
      */
     private static final Set<String> storing = new HashSet<>();
     private static final Handler stores = new Handler(Looper.getMainLooper());
-    private static final Runnable stored = () -> worker.execute(PackLaunchers::allStored);
+    private static final Runnable stored = PackLaunchers::allStored;
 
     private static synchronized void storing(Set<String> packages) {
         if (packages.isEmpty()) return;

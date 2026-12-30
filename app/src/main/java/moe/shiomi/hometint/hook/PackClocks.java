@@ -262,7 +262,7 @@ final class PackClocks {
         }
         AtomicBoolean posted = new AtomicBoolean();
         x.hook(show).intercept(chain -> {
-            Object r = chain.proceed();
+            Object r = VivoIcons.showOther(chain.getArg(0)) ? null : chain.proceed();
             if (!clocks.isEmpty() && posted.compareAndSet(false, true)) new Handler(Looper.getMainLooper()).post(() -> {
                 posted.set(false);
                 VivoFolders.refresh();

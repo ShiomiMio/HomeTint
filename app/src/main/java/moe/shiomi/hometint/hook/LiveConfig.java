@@ -712,6 +712,7 @@ final class LiveConfig {
                     if (level < TRIM_MEMORY_UI_HIDDEN) return;
                     files.trimToSize(1 << 20);
                     colorFiles.trimToSize(2 << 20);
+                    VivoIcons.letGo();
                 }
 
                 // (Required by the interface on every Android version this runs on; nothing to do.)

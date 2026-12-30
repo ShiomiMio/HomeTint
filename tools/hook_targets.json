@@ -1617,12 +1617,100 @@
       "candidates": [{"class": "s3.c", "name": "A", "params": ["java.lang.String", "java.lang.String"]}]
     },
     {
-      "id": "IconManager.getDrawable", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackClocks.followDock",
+      "id": "IconManager.getDrawable", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "VivoIcons.find",
       "note": "the parameter is any interface: found by name",
       "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getDrawable", "params": ["com.bbk.launcher2.launcherCommon.mode.e"]}]
     },
     {
-      "id": "IconManager.getIconDrawable", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "PackClocks.followDock",
+      "id": "IconManager.getExploreHotseatIcon", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "VivoIcons.dock",
+      "note": "without it a dock with a style of its own shows icons as they are",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getExploreHotseatIcon", "params": ["com.bbk.launcher2.launcherCommon.mode.e", "boolean", "int", "android.graphics.Bitmap", "android.graphics.drawable.Drawable"]}]
+    },
+    {
+      "id": "IconManager.getDrawableAllappsUpdate", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "VivoIcons.findList",
+      "note": "found by name and shape; without the lookups of findList the app list shows Monet icons, too",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getDrawableAllappsUpdate", "params": ["v3.l", "com.bbk.launcher2.launcherCommon.mode.a"]}]
+    },
+    {
+      "id": "IconManager.getExploreAppIcon", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.findList",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getExploreAppIcon", "params": ["java.lang.String", "java.lang.String", "android.graphics.drawable.Drawable"]}]
+    },
+    {
+      "id": "IconManager.getCloneAppIconFromPackageManager", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.findList",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getCloneAppIconFromPackageManager", "params": ["android.content.Context", "com.bbk.launcher2.launcherCommon.mode.e", "android.content.pm.PackageManager", "java.lang.String", "java.lang.String", "android.graphics.drawable.Drawable", "android.os.UserHandle"]}]
+    },
+    {
+      "id": "IconManager.getAllAppsOccupiedDrawable", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.findList",
+      "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getAllAppsOccupiedDrawable", "params": []}]
+    },
+    {
+      "id": "AllAppIcon.getInfo", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.findList",
+      "candidates": [{"class": "com.bbk.launcher2.icon.AllAppIcon", "name": "getInfo", "params": []}]
+    },
+    {
+      "id": "AllAppIcon.getItemContainer", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.folders",
+      "note": "without the lookups of folders() the folders in the app list show Monet icons, too",
+      "candidates": [{"class": "com.bbk.launcher2.icon.AllAppIcon", "name": "getItemContainer", "params": []}]
+    },
+    {
+      "id": "a view shows its icon anew", "launchers": ["vivo"], "kind": "call", "lookup": "declared", "source": "VivoIcons.findList",
+      "note": "obfuscated: found by its parameters in the type getItemIcon gives; without it a work app's changed icon shows once the app list is opened again",
+      "candidates": [{"class": "l8.e", "name": "f6", "params": ["com.bbk.launcher2.launcherCommon.mode.e", "com.bbk.launcher2.launcherCommon.mode.a", "java.lang.String"]}]
+    },
+    {
+      "id": "item.getItemType", "launchers": ["vivo"], "kind": "call", "lookup": "public", "source": "VivoIcons.find",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.f", "name": "getItemType", "params": []}]
+    },
+    {
+      "id": "item.getComponentName", "launchers": ["vivo"], "kind": "call", "lookup": "public", "source": "VivoIcons.find",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.f", "name": "getComponentName", "params": []}]
+    },
+    {
+      "id": "item.getIntent", "launchers": ["vivo"], "kind": "call", "lookup": "public", "source": "VivoIcons.find",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.f", "name": "getIntent", "params": []}]
+    },
+    {
+      "id": "item.getItemIcon", "launchers": ["vivo"], "kind": "call", "lookup": "public", "source": "VivoIcons.find",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.f", "name": "getItemIcon", "params": []}]
+    },
+    {
+      "id": "item.getId", "launchers": ["vivo"], "kind": "call", "lookup": "public", "source": "VivoIcons.folders",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.f", "name": "getId", "params": []}]
+    },
+    {
+      "id": "an item's attributes: setIconBitmap", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.find",
+      "note": "its class is the return type of the item's only method without parameters that has it (U4)",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.a", "name": "setIconBitmap", "params": ["android.graphics.Bitmap", "boolean"]}]
+    },
+    {
+      "id": "HideAppsManager: takes the list", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "VivoIcons.hidden",
+      "note": "obfuscated: its only void method with one List",
+      "candidates": [{"class": "com.bbk.launcher2.hideapps.HideAppsManager", "name": "N", "params": ["java.util.List"]}]
+    },
+    {
+      "id": "HideAppsManager: takes it again", "launchers": ["vivo"], "kind": "call", "lookup": "declared", "source": "VivoIcons.hidden",
+      "note": "obfuscated: its only synchronized void method without parameters",
+      "candidates": [{"class": "com.bbk.launcher2.hideapps.HideAppsManager", "name": "J", "params": []}]
+    },
+    {
+      "id": "DrawerFolderIcon", "launchers": ["vivo"], "kind": "constructor", "source": "VivoIcons.folders",
+      "candidates": [{"class": "com.bbk.launcher2.folder.DrawerFolderIcon", "params": ["android.content.Context", "android.util.AttributeSet"]}]
+    },
+    {
+      "id": "OriginDrawerFolderIcon", "launchers": ["vivo"], "kind": "constructor", "source": "VivoIcons.folders",
+      "candidates": [{"class": "com.bbk.launcher2.folder.OriginDrawerFolderIcon", "params": ["android.content.Context", "android.util.AttributeSet"]}]
+    },
+    {
+      "id": "OriginFolderClickIcon: shows a picture", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "VivoIcons.folders",
+      "note": "obfuscated: the abstract method of this shape in com.bbk.launcher2.icon.morph.SquareIcon",
+      "candidates": [{"class": "com.bbk.launcher2.folder.OriginFolderClickIcon", "name": "Ua", "params": ["android.graphics.Bitmap", "int", "int", "int", "boolean"]}]
+    },
+    {
+      "id": "OriginFolderClickIcon.getOriginFolderIcon", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.folders",
+      "candidates": [{"class": "com.bbk.launcher2.folder.OriginFolderClickIcon", "name": "getOriginFolderIcon", "params": []}]
+    },
+    {
+      "id": "IconManager.getIconDrawable", "launchers": ["vivo"], "kind": "call", "lookup": "inherited", "source": "VivoIcons.find",
       "candidates": [{"class": "com.bbk.launcher2.icon.data.iconcache.IconManager", "name": "getIconDrawable", "params": ["android.content.Intent", "com.bbk.launcher2.launcherCommon.environment.compat.usercompat.UserHandleCompat"]}]
     },
     {
