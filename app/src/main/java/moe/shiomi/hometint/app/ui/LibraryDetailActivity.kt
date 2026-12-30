@@ -4,7 +4,9 @@
 
 package moe.shiomi.hometint.app.ui
 
+import android.content.Context
 import android.content.Intent
+import androidx.annotation.WorkerThread
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,10 +114,10 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
     val icons by produceState<List<LibIcon>?>(null, id, tick) {
         value = withContext(Dispatchers.IO) { runCatching { Libraries.hereFirst(ctx, Store.libraryIcons(id)) { it.target } }.getOrNull() } ?: value
     }
-    // (Made here, or converted from an icon pack that has a newer version since.)
-    val newer by produceState<String?>(null, id, tick, LocalResumeCount.current) {
-        value = withContext(Dispatchers.IO) { runCatching { LibraryMaker.packUpdates(ctx, listOf(lib))[id] }.getOrNull() }
+    val newer by produceState<NewerVersion?>(null, id, tick, LocalResumeCount.current) {
+        value = withContext(Dispatchers.IO) { runCatching { newerVersion(ctx, lib) }.getOrNull() }
     }
+    val download = rememberLibraryDownload(held)
     val community = lib.community?.takeIf { CommunityFeature.enabled }
     // Where it came from, when wishes can be made there and problems told (as it was at the last visit).
     val there by produceState<Pair<String, Community.Entry>?>(null, id, tick, LocalResumeCount.current) {
@@ -174,14 +176,22 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
                     if (on) actions.apply(lib) else actions.disable(lib)
                 }
                 "auto" -> SettingItem(R.drawable.ic_sync, stringResource(R.string.pack_auto_update), null, lib.autoUpdate, shapes) { actions.setAutoUpdate(lib, it) }
-                "newer" -> SegmentedListItem(
-                    verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
-                    leadingContent = { ListIcon(R.drawable.ic_download) },
-                    trailingContent = {
-                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { actions.update(lib) }) { Text(stringResource(R.string.update)) }
-                    },
-                    supportingContent = newer?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
-                ) { Text(stringResource(R.string.update_available)) }
+                "newer" -> {
+                    // (From its community: downloaded and shown in the import preview first, as from the catalog.)
+                    val listed = newer?.listed
+                    val busy = listed != null && download.running == listed.second.id
+                    SegmentedListItem(
+                        verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+                        leadingContent = { ListIcon(R.drawable.ic_download) },
+                        trailingContent = if (busy) null else ({
+                            FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = listed == null || download.running == null, onClick = {
+                                if (listed == null) actions.update(lib) else download.start(listed.first, listed.second.id, listed.second)
+                            }) { Text(stringResource(R.string.update)) }
+                        }),
+                        supportingContent = if (busy) ({ FractionProgress(download.fraction, stringResource(R.string.downloading)) })
+                        else newer?.version?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                    ) { Text(stringResource(R.string.update_available)) }
+                }
                 "license" -> SegmentedListItem(
                     verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                     leadingContent = { ListIcon(R.drawable.ic_license) },
@@ -200,6 +210,18 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
             onTell = tell?.let { (s, e) -> { icon, name -> FeedbackWriteActivity.open(ctx, s, e.id, Feedbacks.App(name, icon.target.orEmpty().substringBefore('/'))) } }) { icon, how -> replace(id, icon, how) }
     }
 }
+
+/** A newer version of a library: of the icon pack it was made from, or the one its community lists ([listed]: where, and its entry there). */
+internal class NewerVersion(val version: String, val listed: Pair<String, Community.Entry>? = null)
+
+/**
+ * The version [lib] can be updated to, if any: of the icon pack it was made from, else in its community's catalog as read
+ * last. (One the user ignored too: the notices are quiet about it, its own page is where it is looked for.)
+ */
+@WorkerThread
+internal fun newerVersion(ctx: Context, lib: LibraryRef): NewerVersion? =
+    LibraryMaker.packUpdates(ctx, listOf(lib))[lib.id]?.let { NewerVersion(it) }
+        ?: CommunityFeature.newerVersions(ctx, listOf(lib))[lib.id]?.let { NewerVersion(it.second.version, it) }
 
 /** A library's [icons] in rows of [columns] cells: each opens what can be done to it. */
 private fun LazyListScope.editableIcons(

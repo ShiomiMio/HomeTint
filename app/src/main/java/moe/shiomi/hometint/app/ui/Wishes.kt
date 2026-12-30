@@ -95,7 +95,6 @@ import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.Wishes
-import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
 import moe.shiomi.hometint.format.bestEffort
@@ -281,22 +280,8 @@ internal fun WishesScreen(nav: Nav) {
             }.onFailure(::failed)
         }
     }
-    // Getting the version a wish came true in: downloaded outside the page, then its preview opens (as from the catalog).
-    val job = "wish_download"
-    OpenHeld(held) { failed(it) }
-    fun download(w: Wishes.Wish) {
-        val app = ctx.applicationContext
-        val title = w.libraryTitle(locale)
-        UiTasks.start("$job:${w.id}", { report ->
-            // (Goes on when HomeTint is left.)
-            WorkJob.during(app) {
-                val e = Community.library(app, source, w.library)
-                val f = Community.download(app, source, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
-                ImportPreviewActivity.intent(app, Community.uriOf(app, f), title, e.id, e.owner, e.ownerName, e.ownerAvatar)
-            }
-        }) { r -> r.onSuccess { UiTasks.opens[held] = it }.onFailure(::failed) }
-    }
-    val downloading = UiTasks.running.keys.any { it.startsWith("$job:") }
+    // Getting the version a wish came true in.
+    val download = rememberLibraryDownload(held) { if (signedOut(it)) reload++ }
     val here = remember(Store.tick.intValue) { Store.config.libraries.filter { it.community != null && Community.cameFrom(ctx, it) == source }.groupBy { it.community } }
     val apps = rememberApps()
     val byPackage = remember(apps) { apps.distinctBy { it.pkg }.associateBy { it.pkg } }
@@ -327,8 +312,8 @@ internal fun WishesScreen(nav: Nav) {
                     Text(detailed(w.libraryTitle(locale), w.version.takeIf { w.status == Wishes.Status.GRANTED && it.isNotEmpty() }?.let { stringResource(R.string.version_value, it) }).orEmpty())
                     WishStatus(w.status)
                     if (w.reason.isNotEmpty()) Text(stringResource(R.string.author_reason, w.reason))
-                    if (get) FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !downloading, onClick = { download(w) }) {
-                        Text(stringResource(if ("$job:${w.id}" in UiTasks.running) R.string.downloading else if (local.isEmpty()) R.string.install else R.string.update_library))
+                    if (get) FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = download.running == null, onClick = { download.start(source, w.library, null) }) {
+                        Text(stringResource(if (download.running == w.library) R.string.downloading else if (local.isEmpty()) R.string.install else R.string.update_library))
                     }
                 }
             },
