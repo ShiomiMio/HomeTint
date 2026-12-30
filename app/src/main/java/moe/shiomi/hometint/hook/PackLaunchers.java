@@ -111,6 +111,7 @@ final class PackLaunchers {
             if (lookup == null) throw new IllegalStateException("framework has no LauncherActivityInfo.getIcon");
         }
         final boolean full = samsung();
+        if (full) hookWidgetList(x, cl);
         if (!full) {
             hookHit(x, cl);
             hookDrawn(x, cl);
@@ -174,6 +175,37 @@ final class PackLaunchers {
         } catch (Throwable t) {
             ModuleMain.log("icons added to the pack show on its back plate: " + t);
         }
+    }
+
+    /**
+     * One UI's list of widgets has the icons of the launcher's store, but for Samsung's clock and calendar, whose own it
+     * asks the package manager for.
+     */
+    private static void hookWidgetList(XposedInterface x, ClassLoader cl) {
+        Class<?> key = Ref.find("com.honeyspace.sdk.source.entity.ComponentKey", cl);
+        Method live = Ref.declared(Ref.find("com.honeyspace.ui.common.widget.WidgetProviderUtils", cl), "getLiveIcon", key);
+        Method pkg = Ref.method(key, "getPackageName");
+        Method user = Ref.method(key, "getUser");
+        if (live == null || pkg == null || user == null) {
+            ModuleMain.log("the clock and the calendar keep their own icon in the widget list: not found in this version");
+            return;
+        }
+        x.hook(live).intercept(chain -> {
+            Object r = chain.proceed();
+            Context ctx = context();
+            LauncherApps apps = ctx == null ? null : ctx.getSystemService(LauncherApps.class);
+            if (!(r instanceof Drawable own) || apps == null) return r;
+            try {
+                UserHandle of = (UserHandle) user.invoke(chain.getArg(0));
+                List<LauncherActivityInfo> activities = apps.getActivityList((String) pkg.invoke(chain.getArg(0)), of);
+                Drawable d = activities.isEmpty() ? null : icon(activities.get(0), own, true);
+                // (Of another profile: the stored one, for its badge.)
+                return d == null ? r : Process.myUserHandle().equals(of) ? d : null;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                ModuleMain.log("icon in the widget list left as it is: " + e);
+                return r;
+            }
+        });
     }
 
     /** vivo's launcher draws these apps' icons itself (a clock, a calendar, the weather): it asks for none. */

@@ -1503,6 +1503,15 @@
       ]
     },
     {
+      "id": "ComponentKey.getPackageName", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "PackLaunchers.hookWidgetList",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.ComponentKey", "name": "getPackageName", "params": []}]
+    },
+    {
+      "id": "WidgetProviderUtils.getLiveIcon", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookWidgetList",
+      "note": "without it Samsung's clock and calendar keep their own icon in the widget list",
+      "candidates": [{"class": "com.honeyspace.ui.common.widget.WidgetProviderUtils", "name": "getLiveIcon", "params": ["com.honeyspace.sdk.source.entity.ComponentKey"]}]
+    },
+    {
       "id": "own live icons: the custom icon flag", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookOwnLive",
       "note": "renamed in each version, then looked for in the launcher's code (CodeSearch, by its log tag Launcher.CustomIconResourceHandler); without it vivo draws its own live clock, calendar and weather icons over colour icons",
       "candidates": [{"class": "s3.c", "name": "A", "params": ["java.lang.String", "java.lang.String"]}]

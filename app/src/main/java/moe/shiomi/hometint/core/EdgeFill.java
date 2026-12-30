@@ -15,6 +15,10 @@ final class EdgeFill {
     private static final int OPAQUE = 250;
     /** How far a colour channel may change from one point of the edge to the next. */
     private static final int JUMP = 24;
+    /** How far inside the edge its colour is read: the outermost points are mixed with what was behind them. */
+    private static final int INSIDE = 1;
+    /** A part of the picture's side, over which on both sides the colours along the edge are evened out: one point's noise would be a stripe. */
+    private static final int EVENED = 32;
 
     /** The opaque colours to draw behind picture [px] ([w] × [h], ARGB, not premultiplied); [average] is its edge's. */
     static int[] behind(int[] px, int w, int h, int average) {
@@ -33,14 +37,41 @@ final class EdgeFill {
             bottom[x] = y;
         }
         if (!even(px, w, left, right, true) || !even(px, w, top, bottom, false)) return out;
+        int[] lefts = along(px, w, left, right, true, true), rights = along(px, w, left, right, true, false);
+        int[] tops = along(px, w, top, bottom, false, true), bottoms = along(px, w, top, bottom, false, false);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
             int beside = left[y] > right[y] ? -1 : x < left[y] ? left[y] : x > right[y] ? right[y] : -1;
             int along = top[x] > bottom[x] ? -1 : y < top[x] ? top[x] : y > bottom[x] ? bottom[x] : -1;
             if (beside < 0 && along < 0) continue;
             int i = y * w + x;
-            if (along < 0) out[i] = px[y * w + beside] | 0xFF000000;
-            else if (beside < 0) out[i] = px[along * w + x] | 0xFF000000;
-            else out[i] = mix(px[y * w + beside], Math.abs(x - beside), px[along * w + x], Math.abs(y - along));
+            int row = x < left[y] ? lefts[y] : rights[y], column = y < top[x] ? tops[x] : bottoms[x];
+            if (along < 0) out[i] = row;
+            else if (beside < 0) out[i] = column;
+            else out[i] = mix(row, Math.abs(x - beside), column, Math.abs(y - along));
+        }
+        return out;
+    }
+
+    /** The colours along one side of the picture, line by line: at the [first] or the last point of each, evened out. */
+    private static int[] along(int[] px, int w, int[] first, int[] last, boolean rows, boolean atFirst) {
+        int n = first.length, from = 0, to = n - 1;
+        while (from < n && first[from] > last[from]) from++;
+        while (to >= from && first[to] > last[to]) to--;
+        int[] out = new int[n];
+        for (int k = from; k <= to; k++) {
+            // (As many lines on either side: a gradient keeps its colour.)
+            int reach = Math.min(n / EVENED, Math.min(k - from, to - k));
+            int red = 0, green = 0, blue = 0, count = 0;
+            for (int j = k - reach; j <= k + reach; j++) {
+                if (first[j] > last[j]) continue;
+                int at = atFirst ? Math.min(first[j] + INSIDE, last[j]) : Math.max(last[j] - INSIDE, first[j]);
+                int c = rows ? px[j * w + at] : px[at * w + j];
+                red += c >> 16 & 0xFF;
+                green += c >> 8 & 0xFF;
+                blue += c & 0xFF;
+                count++;
+            }
+            if (count > 0) out[k] = 0xFF000000 | (red + count / 2) / count << 16 | (green + count / 2) / count << 8 | (blue + count / 2) / count;
         }
         return out;
     }

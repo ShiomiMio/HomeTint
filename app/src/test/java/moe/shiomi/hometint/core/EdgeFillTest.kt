@@ -32,7 +32,7 @@ class EdgeFillTest {
         for (colour in listOf<(Int, Int) -> Int>({ _, y -> grey(40 + y) }, { x, _ -> grey(40 + x) })) {
             val out = EdgeFill.behind(disc(colour), n, n, average)
             // (A few steps in, where a rounded square ends; the very corner is far from any edge.)
-            for ((x, y) in listOf(10 to 10, n - 11 to 10, 10 to n - 11, n - 11 to n - 11)) assertNear(colour(x, y), out[y * n + x], 4)
+            for ((x, y) in listOf(10 to 10, n - 11 to 10, 10 to n - 11, n - 11 to n - 11)) assertNear(colour(x, y), out[y * n + x], 5)
         }
     }
 
@@ -60,7 +60,13 @@ class EdgeFillTest {
         // A wide picture: rows with nothing painted take the colour of the row nearest to them.
         val px = IntArray(n * n) { if (it / n in 20..70) grey(100 + it / n) else 0 }
         val out = EdgeFill.behind(px, n, n, average)
-        assertEquals(grey(120), out[5 * n + 40])
-        assertEquals(grey(170), out[90 * n + 40])
+        assertNear(grey(120), out[5 * n + 40], 2)
+        assertNear(grey(170), out[90 * n + 40], 2)
+    }
+
+    @Test
+    fun noiseAlongTheEdgeIsNoStripes() {
+        val out = EdgeFill.behind(disc { x, y -> grey(150 + (x * 31 + y * 17) % 13 - 6) }, n, n, average)
+        for (y in 6..20) for (x in 6..20) if (hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) > n / 2) assertNear(grey(150), out[y * n + x], 3)
     }
 }
