@@ -84,10 +84,10 @@ enum class PackShape(val id: String, val pathData: String?) {
         /** Android's own squircle (its icon shape of that name), close to the one vivo gives a pack without a shape. */
         private const val SQUIRCLE = "M50,0 C10,0 0,10 0,50 0,90 10,100 50,100 90,100 100,90 100,50 100,10 90,0 50,0 Z"
 
-        private fun scaled(path: String, size: Int): Path =
+        internal fun scaled(path: String, size: Int): Path =
             PathParser.createPathFromPathData(path).apply { transform(Matrix().apply { setScale(size / 100f, size / 100f) }) }
 
-        private fun draw(path: String, size: Int): Bitmap = createBitmap(size, size)
+        internal fun draw(path: String, size: Int): Bitmap = createBitmap(size, size)
             .also { Canvas(it).drawPath(scaled(path, size), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
 
         fun of(s: String?) = entries.firstOrNull { it.id == s } ?: SYSTEM

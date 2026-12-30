@@ -1038,6 +1038,7 @@ internal object IconPackBuild {
         table.bool("hometint_show_guide", r.guide)
         table.bool("hometint_monet", r.style == Style.MONET)
         // (For HomeTint, should it have to make the pack's record again: PackAdoption.)
+        table.string(PackAdoption.LIBRARY, lib?.let { it.libId ?: it.id }.orEmpty())
         if (r.cut) table.string("hometint_cut", r.shape.id)
         if (r.size != 1f) table.integer("hometint_size", Math.round(r.size * 100))
         if (r.author.isNotEmpty()) table.string("hometint_author", r.author)
