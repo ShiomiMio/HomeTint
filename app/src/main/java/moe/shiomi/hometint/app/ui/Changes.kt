@@ -6,7 +6,6 @@
 // removed. Used by the import preview (an update before it is installed) and the changes page (after).
 package moe.shiomi.hometint.app.ui
 
-import android.util.LruCache
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,20 +64,17 @@ internal fun iconGridCells(): Pair<Int, Dp> {
 internal fun iconLabel(icon: DiffIcon): String {
     val ctx = LocalContext.current
     val pkg = icon.target?.substringBefore('/') ?: return shownName(icon.name)
-    val key = pkg + "|" + LocalConfiguration.current.locales.toLanguageTags()
+    // (Most of a library's icons are for apps that aren't here: nothing to ask, so named at once.)
+    val here = LocalPackagesHere.current
+    if (here != null && pkg !in here) return shownName(icon.name)
+    val languages = LocalConfiguration.current.locales.toLanguageTags()
     // (Asking for it may open the app's APK: not while the list is drawn. It comes after the icon, once.)
-    var label by remember(key, icon.name) { mutableStateOf(appLabels[key]) }
-    LaunchedEffect(key, icon.name) {
-        if (label == null) label = withContext(Dispatchers.IO) {
-            runCatching { ctx.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } }.getOrNull()
-                ?.takeIf { it.isNotBlank() }?.also { appLabels.put(key, it) } ?: shownName(icon.name)
-        }
+    var label by remember(pkg, languages, icon.name) { mutableStateOf(AppNames.known(pkg, languages)) }
+    LaunchedEffect(pkg, languages, icon.name) {
+        if (label == null) label = withContext(Dispatchers.IO) { AppNames.read(ctx, pkg, languages) } ?: shownName(icon.name)
     }
     return label ?: ""
 }
-
-/** App names [iconLabel] has read, by package and language. */
-private val appLabels = LruCache<String, String>(1000)
 
 /** An icon's [name] as it is said: of one named after its file in an app's folder ("com.app/icon"), the app's part. */
 internal fun shownName(name: String): String =

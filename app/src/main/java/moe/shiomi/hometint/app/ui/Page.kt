@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
@@ -244,6 +245,21 @@ fun Page(
             failures(failures)
             content()
         }
+    }
+}
+
+/** Brings the item [key] on screen, wherever it is in the list. */
+internal suspend fun LazyListState.revealItem(key: Any) {
+    // (What was just unfolded is there from the next frame on.)
+    repeat(2) { withFrameNanos {} }
+    scrollToItem(0)
+    while (true) {
+        val seen = layoutInfo.visibleItemsInfo
+        val at = seen.firstOrNull { it.key == key }
+        if (at != null) return animateScrollToItem(at.index)
+        val last = seen.lastOrNull()?.index ?: return
+        if (last >= layoutInfo.totalItemsCount - 1 || last == firstVisibleItemIndex) return
+        scrollToItem(last)
     }
 }
 
