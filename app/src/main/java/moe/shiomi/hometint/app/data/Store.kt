@@ -397,7 +397,9 @@ object Store {
     @Volatile private var oldPngMinGone = false
     @Volatile private var pngMinSwept = false
 
-    private fun smallest(name: String, read: () -> ByteArray): ByteArray {
+    /** What [read] gives as [smallest] makes a file of it, cached under [name], which has to name what it holds. */
+    @WorkerThread
+    internal fun smallest(name: String, read: () -> ByteArray): ByteArray {
         if (!oldPngMinGone) {
             oldPngMinGone = true
             bestEffort { File(app.cacheDir, "png-min").deleteRecursively() }

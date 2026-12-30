@@ -306,7 +306,7 @@
     <string name="pack_uninstall_anyway">إلغاء التثبيت على أي حال</string>
     <string name="pack_version">الإصدار %1$d</string>
     <string name="pack_not_installed">غير مثبّتة</string>
-    <string name="pack_unmanaged">لم يتم إنشاؤها على هذا الجهاز</string>
+    <string name="pack_unmanaged">مفتاح التوقيع غير موجود على هذا الجهاز، لا يمكن التحديث</string>
     <string name="pack_changed">تغيّرت الأيقونات منذ ذلك الحين</string>
     <string name="packs_launcher_unsupported">لا يستخدم مشغّل التطبيقات الحالي حزم الأيقونات. طبّق الحزمة في مشغّل يدعمها، مثل Lawnchair أو Nova.</string>
     <string name="packs_launcher_unsupported_samsung">لا تستخدم One UI Home حزم الأيقونات بنفسها. ثبّت Theme Park من Good Lock وأنشئ فيه سمة أيقونات من هذه الحزمة.</string>
@@ -387,6 +387,7 @@
     <string name="pack_shape_open">مفتوح</string>
     <string name="pack_shape_open_summary">يسري على OriginOS وColorOS</string>
     <string name="pack_shape_summary">يسري على OriginOS فقط</string>
+    <string name="pack_shape_keep_summary">يظهر على OriginOS كمستطيل بزوايا مستديرة</string>
     <string name="system_icons_no_root">يلزم الحصول على صلاحية الروت. امنح HomeTint هذه الصلاحية في مدير الروت.</string>
     <string name="system_icons_art_off">فعّل ART+ أولًا من إعدادات الأيقونات في النظام.</string>
     <string name="system_icons_theme">غير متاح أثناء تطبيق سمة أو حزمة أيقونات من جهة خارجية.</string>
@@ -543,6 +544,7 @@
     <string name="email_invalid">عنوان بريد إلكتروني غير صالح</string>
     <string name="pack_package">اسم الحزمة</string>
     <string name="pack_package_invalid">بأحرف صغيرة مثل com.yourname.icons، وغير مستخدم لتطبيق آخر وغير محجوز</string>
+    <string name="pack_package_taken">يستخدم تطبيق مثبت اسم الحزمة هذا بالفعل</string>
     <string name="pack_version_name">اسم الإصدار</string>
     <string name="pack_version_invalid">أحرف وأرقام و . _ + - فقط، 30 كحد أقصى</string>
     <string name="pack_share_apk">مشاركة ملف التثبيت</string>
@@ -553,7 +555,7 @@
     <string name="pack_apk_saved">تم حفظ ملف التثبيت</string>
     <string name="pack_save_anyway">الحفظ على أي حال</string>
     <string name="pack_key">مفتاح التوقيع</string>
-    <string name="pack_key_device">مفتاح هذا الجهاز: لا يمكن تحديث الحزم إلا منه</string>
+    <string name="pack_key_device">مفتاح هذا الجهاز: بعد إلغاء تثبيت HomeTint أو تغيير الجهاز لا يمكن تحديث الحزم</string>
     <string name="pack_key_author">مفتاحي · %1$s</string>
     <string name="pack_key_author_hint">تُوقَّع الحزم الجديدة به. صدّره قبل تغيير الجهاز لتواصل تحديث الحزم التي شاركتها.</string>
     <string name="pack_key_generate">إنشاء مفتاح</string>
@@ -570,6 +572,7 @@
     <string name="pack_key_exported">تم تصدير المفتاح</string>
     <string name="pack_key_removed">تمت إزالة المفتاح</string>
     <string name="pack_key_missing">مفتاح توقيع هذه الحزمة غير موجود على هذا الجهاز. استورده لتحديث الحزمة.</string>
+    <string name="pack_key_unreadable">تعذرت قراءة مفتاحك. استورده مجددًا أو أزله.</string>
     <string name="view_grid">عرض شبكي</string>
     <string name="view_list">عرض القائمة</string>
     <string name="pack_verify">تحقق</string>
@@ -1140,6 +1143,14 @@
         <item quantity="few">%d تطبيقات بلا أيقونة</item>
         <item quantity="many">%d تطبيقًا بلا أيقونة</item>
         <item quantity="other">%d تطبيق بلا أيقونة</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="zero">لا توجد حزم أيقونات موقعة بالمفتاح الحالي.</item>
+        <item quantity="one">حزمة أيقونات واحدة موقعة بالمفتاح الحالي. لن يمكن تحديثها بعد إزالة المفتاح أو استبداله.</item>
+        <item quantity="two">حزمتا أيقونات موقعتان بالمفتاح الحالي. لن يمكن تحديثهما بعد إزالة المفتاح أو استبداله.</item>
+        <item quantity="few">%d حزم أيقونات موقعة بالمفتاح الحالي. لن يمكن تحديثها بعد إزالة المفتاح أو استبداله.</item>
+        <item quantity="many">%d حزمة أيقونات موقعة بالمفتاح الحالي. لن يمكن تحديثها بعد إزالة المفتاح أو استبداله.</item>
+        <item quantity="other">%d حزمة أيقونات موقعة بالمفتاح الحالي. لن يمكن تحديثها بعد إزالة المفتاح أو استبداله.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="zero">نُقلت إعداداتك إلى هنا.</item>

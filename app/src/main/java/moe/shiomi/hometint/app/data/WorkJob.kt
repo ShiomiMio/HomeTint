@@ -53,9 +53,10 @@ class WorkJob : JobService() {
             // (Expedited: started at once, also while the app is on its way to the background. Without quota for that it
             // runs as an ordinary job; a refused one only means the work waits while the app is frozen, as without it.)
             runCatching {
-                ctx.getSystemService(JobScheduler::class.java)?.schedule(
-                    JobInfo.Builder(ID, ComponentName(ctx, WorkJob::class.java)).setExpedited(true).build(),
-                )
+                val scheduler = ctx.getSystemService(JobScheduler::class.java) ?: return
+                val job = ComponentName(ctx, WorkJob::class.java)
+                if (scheduler.schedule(JobInfo.Builder(ID, job).setExpedited(true).build()) != JobScheduler.RESULT_SUCCESS)
+                    scheduler.schedule(JobInfo.Builder(ID, job).build())
             }.onFailure { Log.w("HomeTint", "work not kept running", it) }
         }
 

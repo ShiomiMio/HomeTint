@@ -324,7 +324,7 @@
   "pack_uninstall_anyway": "Vẫn gỡ cài đặt",
   "pack_version": "Phiên bản %1$d",
   "pack_not_installed": "Chưa cài đặt",
-  "pack_unmanaged": "Không được tạo trên thiết bị này",
+  "pack_unmanaged": "Khóa ký không có trên thiết bị này, không thể cập nhật",
   "pack_changed": "Biểu tượng đã thay đổi kể từ đó",
   "packs_launcher_unsupported": "Trình khởi chạy hiện tại không dùng gói biểu tượng. Hãy áp dụng gói trong trình khởi chạy có hỗ trợ, chẳng hạn như Lawnchair hoặc Nova.",
   "packs_launcher_unsupported_samsung": "One UI Home không tự dùng gói biểu tượng. Hãy cài Theme Park của Good Lock và tạo chủ đề biểu tượng từ gói này ở đó.",
@@ -406,6 +406,7 @@
   "pack_shape_open": "Mở",
   "pack_shape_open_summary": "Có hiệu lực trên OriginOS và ColorOS",
   "pack_shape_summary": "Chỉ có hiệu lực trên OriginOS",
+  "pack_shape_keep_summary": "Hiển thị dưới dạng hình chữ nhật bo góc trên OriginOS",
   "system_icons_no_root": "Cần có quyền root. Hãy cấp quyền này cho HomeTint trong trình quản lý root.",
   "system_icons_art_off": "Hãy bật ART+ trong phần cài đặt biểu tượng của hệ thống trước.",
   "system_icons_theme": "Không dùng được khi đang áp dụng chủ đề hoặc gói biểu tượng của bên thứ ba.",
@@ -582,6 +583,7 @@
   "pack_licenses": "Giấy phép nguồn mở",
   "pack_package": "Tên gói",
   "pack_package_invalid": "Chữ thường như com.tencuaban.icons, chưa được ứng dụng khác dùng hoặc giữ chỗ",
+  "pack_package_taken": "Một ứng dụng đã cài đặt đang dùng tên gói này",
   "pack_version_name": "Tên phiên bản",
   "pack_version_invalid": "Chỉ chữ, số và . _ + -, tối đa 30",
   "pack_share_apk": "Chia sẻ tệp cài đặt",
@@ -592,7 +594,7 @@
   "pack_apk_saved": "Đã lưu tệp cài đặt",
   "pack_save_anyway": "Vẫn lưu",
   "pack_key": "Khóa ký",
-  "pack_key_device": "Khóa của thiết bị này: chỉ cập nhật được gói từ thiết bị này",
+  "pack_key_device": "Khóa của thiết bị này: sau khi gỡ HomeTint hoặc đổi thiết bị, không thể cập nhật các gói",
   "pack_key_author": "Khóa của tôi · %1$s",
   "pack_key_author_hint": "Gói mới được ký bằng khóa này. Hãy xuất nó trước khi đổi thiết bị để tiếp tục cập nhật các gói đã chia sẻ.",
   "pack_key_generate": "Tạo khóa",
@@ -609,6 +611,7 @@
   "pack_key_exported": "Đã xuất khóa",
   "pack_key_removed": "Đã xóa khóa",
   "pack_key_missing": "Khóa ký của gói này không có trên thiết bị này. Hãy nhập khóa để cập nhật gói.",
+  "pack_key_unreadable": "Không đọc được khóa của bạn. Hãy nhập lại hoặc xóa khóa.",
   "view_grid": "Dạng lưới",
   "view_list": "Dạng danh sách",
   "pack_sources": "Nguồn biểu tượng",
@@ -1280,6 +1283,9 @@
   },
   "pack_missing_apps": {
    "other": "%d ứng dụng chưa có biểu tượng"
+  },
+  "pack_key_in_use": {
+   "other": "%d gói biểu tượng được ký bằng khóa hiện tại. Nếu xóa hoặc thay khóa, bạn sẽ không thể cập nhật các gói này nữa."
   },
   "moved_other_packs": {
    "other": "Cài đặt đã được chuyển sang đây. Bản kia vẫn cập nhật %d gói biểu tượng do nó tạo; sau khi gỡ cài đặt, các gói này sẽ không thể cập nhật nữa."

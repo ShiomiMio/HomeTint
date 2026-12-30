@@ -324,7 +324,7 @@
   "pack_uninstall_anyway": "Desinstalar mesmo assim",
   "pack_version": "Versão %1$d",
   "pack_not_installed": "Não instalado",
-  "pack_unmanaged": "Não criado neste dispositivo",
+  "pack_unmanaged": "A chave de assinatura não está neste dispositivo; não é possível atualizar",
   "pack_changed": "Os ícones mudaram desde então",
   "packs_launcher_unsupported": "O launcher atual não usa pacotes de ícones. Aplique o pacote em um launcher compatível, como Lawnchair ou Nova.",
   "packs_launcher_unsupported_samsung": "O One UI Home não usa pacotes de ícones por conta própria. Instale o Theme Park do Good Lock e crie nele um tema de ícones com o pacote.",
@@ -406,6 +406,7 @@
   "pack_shape_open": "Aberto",
   "pack_shape_open_summary": "Tem efeito no OriginOS e no ColorOS",
   "pack_shape_summary": "Só tem efeito no OriginOS",
+  "pack_shape_keep_summary": "No OriginOS, aparece como retângulo arredondado",
   "system_icons_no_root": "É necessário acesso root. Conceda ao HomeTint no seu gerenciador de root.",
   "system_icons_art_off": "Primeiro ative o ART+ nas configurações de ícones do sistema.",
   "system_icons_theme": "Indisponível enquanto um tema ou pacote de ícones de terceiros estiver aplicado.",
@@ -582,6 +583,7 @@
   "pack_licenses": "Licenças de código aberto",
   "pack_package": "Nome do pacote",
   "pack_package_invalid": "Em minúsculas, como com.seunome.icons, sem uso por outro app nem reservado",
+  "pack_package_taken": "Um app instalado já usa este nome de pacote",
   "pack_version_name": "Nome da versão",
   "pack_version_invalid": "Somente letras, números e . _ + -, no máximo 30",
   "pack_share_apk": "Compartilhar instalador",
@@ -592,7 +594,7 @@
   "pack_apk_saved": "Instalador salvo",
   "pack_save_anyway": "Salvar mesmo assim",
   "pack_key": "Chave de assinatura",
-  "pack_key_device": "Chave deste celular: os pacotes só podem ser atualizados daqui",
+  "pack_key_device": "Chave deste dispositivo: se você desinstalar o HomeTint ou trocar de dispositivo, os pacotes não poderão ser atualizados",
   "pack_key_author": "Minha chave · %1$s",
   "pack_key_author_hint": "Pacotes novos são assinados com ela. Exporte antes de trocar de celular para continuar atualizando os pacotes compartilhados.",
   "pack_key_generate": "Gerar chave",
@@ -609,6 +611,7 @@
   "pack_key_exported": "Chave exportada",
   "pack_key_removed": "Chave removida",
   "pack_key_missing": "A chave de assinatura deste pacote não está neste celular. Importe-a para atualizá-lo.",
+  "pack_key_unreadable": "Não foi possível ler sua chave. Importe-a novamente ou remova-a.",
   "view_grid": "Visualização em grade",
   "view_list": "Visualização em lista",
   "pack_sources": "Origem dos ícones",
@@ -1332,6 +1335,11 @@
    "one": "%d app sem ícone",
    "many": "%d de apps sem ícone",
    "other": "%d apps sem ícone"
+  },
+  "pack_key_in_use": {
+   "one": "%d pacote de ícones está assinado com a chave atual. Não será mais possível atualizá-lo se você remover ou trocar a chave.",
+   "many": "%d de pacotes de ícones estão assinados com a chave atual. Não será mais possível atualizá-los se você remover ou trocar a chave.",
+   "other": "%d pacotes de ícones estão assinados com a chave atual. Não será mais possível atualizá-los se você remover ou trocar a chave."
   },
   "moved_other_packs": {
    "one": "Suas configurações foram movidas para cá. Ela ainda atualiza o %d pacote de ícones que criou; depois de desinstalada, ele não poderá mais ser atualizado.",

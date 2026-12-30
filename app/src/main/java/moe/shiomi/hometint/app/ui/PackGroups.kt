@@ -100,6 +100,7 @@ private enum class PassOn { SHARE, SAVE, PROJECT }
 @Composable
 internal fun rememberPackGroups(page: String, held: String, guided: Boolean = false): List<LazyListScope.() -> Unit> {
     val ctx = LocalContext.current
+    val app = ctx.applicationContext
     val tick = Store.tick.intValue
     val resumed = LocalResumeCount.current
     val running = IconPackExport.Task.running
@@ -113,6 +114,8 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     val drafts = IconPackExport.Task.drafts.values.toList()
     val rows by produceState<List<PackRow>?>(null, tick, resumed, running, reload, recordsTick, keyTick, states.values.toList(), drafts) {
         value = withContext(Dispatchers.IO) {
+            // (A pack this phone can sign is managed here, whatever became of its record.)
+            if (!IconPackExport.recordsUnreadable) PackAdoption.adoptAll(app)
             val records = IconPackExport.records(ctx)
             records.map { r ->
                 val inst = IconPackExport.installed(ctx, r.pkg)
@@ -132,7 +135,6 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     val packsHeader = stringResource(R.string.icon_packs)
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
-    val app = ctx.applicationContext
     // Sharing or saving a pack's APK: first a word about applied libraries whose licence may not allow passing it on (the
     // author decides). Third: what is to be done with it.
     var licenceWarning by remember { mutableStateOf<Triple<String, List<String>, PassOn>?>(null) }
@@ -233,6 +235,10 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     // The author's signing key (PackKeys): made here, imported from or exported to a .p12 file, removed; each change
     // can be undone from its snackbar.
     val author by produceState<PackKeys.Author?>(null, keyTick) { value = withContext(Dispatchers.IO) { PackKeys.author(ctx) } }
+    // (Also one that can't be read: it can still be removed.)
+    val keyKept by produceState(false, keyTick) { value = withContext(Dispatchers.IO) { PackKeys.kept(ctx) } }
+    // How many packs here are signed with it: without the key they can't be updated any more.
+    val signed = author?.let { a -> rows.orEmpty().count { it.record?.signer == a.fingerprint } } ?: 0
     var keyMenu by remember { mutableStateOf(false) }
     var keyDialog by rememberSaveable { mutableStateOf<String?>(null) }
     // (The file picked to import, kept while its password is asked: also across a rotation.)
@@ -259,7 +265,7 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     val pickKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             importUri = uri
-            keyDialog = "import"
+            keyDialog = if (signed > 0) "replace" else "import"
         }
     }
     // Exporting the key: the password waits outside the page while the picker is open (PendingKeyExport). A file
@@ -284,7 +290,28 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
             if (ok) say(R.string.pack_key_exported, null, false) else failed("key", R.string.export_failed, null)
         }
     }
-    when (keyDialog) {
+    fun removeKey() = UiTasks.scope.launch {
+        val before = withContext(Dispatchers.IO) { PackKeys.remove(app) }
+        say(R.string.pack_key_removed, before, true)
+    }
+    when (val dialog = keyDialog) {
+        // Packs are signed with the key about to go: what that means for them, first.
+        "remove", "replace" -> AlertDialog(
+            onDismissRequest = { keyDialog = null; importUri = null },
+            title = { Text(stringResource(if (dialog == "remove") R.string.pack_key_remove else R.string.pack_key_import)) },
+            text = { Text(pluralStringResource(R.plurals.pack_key_in_use, signed, signed)) },
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    if (dialog == "remove") {
+                        keyDialog = null
+                        removeKey()
+                    } else keyDialog = "import"
+                }) { Text(stringResource(if (dialog == "remove") R.string.pack_key_remove else R.string.pack_key_import)) }
+            },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { keyDialog = null; importUri = null }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
         "generate" -> KeyNameDialog(onDismiss = { keyDialog = null }) { name ->
             keyDialog = null
             UiTasks.scope.launch {
@@ -372,6 +399,10 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     // ([guided]: the page's next step says so already, with the way to one.)
     val unsupported = !guided && remember(resumed, home) { home?.let { !Launchers.readsPacks(ctx, it) } ?: false }
     val getLauncher = rememberLauncherGetter(page)
+    // The launcher a pack is applied in from here (the home app, when it reads packs; the pack's own page lists them all).
+    val applier by produceState<Launchers.PackLauncher?>(null, resumed) {
+        value = withContext(Dispatchers.IO) { runCatching { Launchers.forPacks(ctx).firstOrNull() }.getOrNull() }
+    }
 
     val packs: LazyListScope.() -> Unit = {
         val list = rows.orEmpty()
@@ -472,7 +503,8 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                                             R.string.pack_managed_by,
                                             stringResource(if (moe.shiomi.hometint.app.Edition.MODULE) R.string.edition_noroot else R.string.edition_lsposed),
                                         ))
-                                        r == null -> add(stringResource(R.string.pack_unmanaged))
+                                        // (Signed with a key of this phone, but its record can't be made again: PackAdoption.)
+                                        r == null -> add(stringResource(if (inst.ours) R.string.pack_library_removed else R.string.pack_unmanaged))
                                         // (Made here with the author's key, which is gone: say how to get it back.)
                                         !inst.ours && r.signer != null -> add(stringResource(R.string.pack_key_missing))
                                         !inst.ours -> add(stringResource(R.string.pack_conflict))
@@ -487,23 +519,19 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                         parts.lastOrNull()?.let { Text(it) }
                     },
                 ) { Text(r?.name ?: inst?.label ?: row.pkg) }
+                // (A pack set in ColorOS' icon style already has nothing to apply.)
+                val apply = applier?.takeIf { inst != null && menu && !Launchers.chosenOnColorOs(ctx, row.pkg) }
                 val actions = buildList<Triple<Int, Int, () -> Unit>> {
                     val busy = running != null
+                    if (apply != null) add(Triple(R.string.guide_apply, R.drawable.ic_check) {
+                        if (openOrSay(ctx, page, apply.open(row.pkg))) UiPrefs.setGuideDone(ctx)
+                    })
                     if (r != null && !busy && !row.libraryGone && (inst == null || inst.ours)) {
                         // Made again from the icons as they are now, as its next version.
                         add(Triple(if (inst == null) R.string.install else R.string.update, R.drawable.ic_refresh) {
                             IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, inst?.versionCode ?: 0) + 1))
                         })
                         add(Triple(R.string.edit, R.drawable.ic_edit) { PackEditActivity.open(ctx, r.pkg) })
-                    }
-                    // (The author's own pack from another phone, their key imported here: its record is made from the pack.)
-                    if (r == null && !busy && !unreadable && inst != null && inst.ours && inst.installer != moe.shiomi.hometint.app.Edition.OTHER) {
-                        add(Triple(R.string.edit, R.drawable.ic_edit) {
-                            scope.launch {
-                                val got = withContext(Dispatchers.IO) { runCatching { PackAdoption.adopt(app, row.pkg) } }
-                                got.onSuccess { PackEditActivity.open(ctx, row.pkg) }.onFailure { failed("adopt", R.string.page_open_failed, it) }
-                            }
-                        })
                     }
                     if (inst != null) {
                         add(Triple(R.string.open, R.drawable.ic_grid_view) { IconPackExport.Installer.open(ctx, row.pkg) })
@@ -537,7 +565,7 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                                     menu = false
                                     run()
                                 },
-                                text = { Text(stringResource(label)) },
+                                text = { Text(if (label == R.string.guide_apply) stringResource(label, apply?.label.orEmpty()) else stringResource(label)) },
                                 leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize)) },
                                 shape = MenuDefaults.itemShape(index, actions.size).shape,
                             )
@@ -560,7 +588,11 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                     modifier = Modifier.secondaryClick { keyMenu = true },
                     leadingContent = { ListIcon(R.drawable.ic_account_circle) },
                     supportingContent = {
-                        Text(author?.let { stringResource(R.string.pack_key_author_hint) } ?: stringResource(R.string.pack_key_device))
+                        Text(stringResource(when {
+                            author != null -> R.string.pack_key_author_hint
+                            keyKept -> R.string.pack_key_unreadable
+                            else -> R.string.pack_key_device
+                        }))
                     },
                 ) { Text(author?.let { stringResource(R.string.pack_key_author, PackKeys.short(it.fingerprint)) } ?: stringResource(R.string.pack_key)) }
                 val keyActions = buildList<Triple<Int, Int, () -> Unit>> {
@@ -569,11 +601,8 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                     add(Triple(R.string.pack_key_import, R.drawable.ic_file_open) {
                         pickKey.launch(arrayOf("application/x-pkcs12", "application/octet-stream"))
                     })
-                    if (author != null) add(Triple(R.string.pack_key_remove, R.drawable.ic_delete) {
-                        UiTasks.scope.launch {
-                            val before = withContext(Dispatchers.IO) { PackKeys.remove(app) }
-                            say(R.string.pack_key_removed, before, true)
-                        }
+                    if (author != null || keyKept) add(Triple(R.string.pack_key_remove, R.drawable.ic_delete) {
+                        if (signed > 0) keyDialog = "remove" else removeKey()
                     })
                 }
                 DropdownMenuPopup(expanded = keyMenu, onDismissRequest = { keyMenu = false }) {

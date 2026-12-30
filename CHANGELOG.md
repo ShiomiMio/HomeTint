@@ -58,6 +58,14 @@
 
 - Icon packs: colour icons cut to the system icon shape fill the launcher's shape, and a pack is made again only when an
   icon changed.
+- An icon pack can have all its icons larger or smaller, and a colour icon pack can have them cut to one shape (rounded
+  rectangle, circle, square, cookie or arch) that holds in every launcher. Moving clocks keep the launcher's shape and
+  size.
+- HomeTint no longer loses track of an icon pack that was installed; packs it had lost track of come back and can be
+  edited and updated again. A pack whose signing key isn't on the device says so, and removing or replacing a key that
+  packs are signed with asks first.
+- An icon pack's menu opens the launcher to apply it. A package name another app has is said as such. The last stage of
+  making a pack shows progress and can be cancelled.
 - Updating a library made in HomeTint keeps its cover, the icons you replaced and those of apps no longer on the phone.
   Changing the icon source keeps what you typed.
 - Pictures: wide ones keep their proportions, large ones are analysed at full quality, and more SVG files are drawn

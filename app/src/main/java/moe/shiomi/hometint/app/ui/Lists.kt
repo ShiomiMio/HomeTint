@@ -253,16 +253,17 @@ fun SettingItem(
 /**
  * Glyph size: the value as the item's headline with the slider under it (the value-above-slider layout of the
  * official slider sample, in a list item), a reset button once it differs from 100 %. [onChange] gets the new
- * scale when a drag or tap ends.
+ * scale when a drag or tap ends; [largest]: how far it goes. [overline]: [label] is shown too, where no header says it.
  */
 @Composable
-fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, onChange: (Float) -> Unit) {
+fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, largest: Float = Keys.MAX_SCALE, overline: Boolean = false, onChange: (Float) -> Unit) {
     // Whole percents only: the slider's own steps would draw a tick for each.
-    val state = remember(scale) { SliderState(scale * 100f, 0, Keys.MIN_SCALE * 100f..Keys.MAX_SCALE * 100f) }
+    val state = remember(scale, largest) { SliderState(scale * 100f, 0, Keys.MIN_SCALE * 100f..largest * 100f) }
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
+        overlineContent = if (overline) ({ Text(label, modifier = Modifier.clearAndSetSemantics {}) }) else null,
         leadingContent = { ListIcon(R.drawable.ic_zoom_in) },
         trailingContent = if (scale != 1f) ({ TooltipIconButton(R.drawable.ic_reset_settings, stringResource(R.string.reset)) { onChange(1f) } }) else null,
         supportingContent = {

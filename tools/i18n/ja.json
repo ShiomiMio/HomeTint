@@ -324,7 +324,7 @@
   "pack_uninstall_anyway": "このままアンインストール",
   "pack_version": "バージョン %1$d",
   "pack_not_installed": "未インストール",
-  "pack_unmanaged": "この端末で作成されたものではありません",
+  "pack_unmanaged": "署名鍵がこの端末にないため更新できません",
   "pack_changed": "その後アイコンが変更されています",
   "packs_launcher_unsupported": "現在のランチャーはアイコンパックに対応していません。Lawnchair や Nova など、対応しているランチャーで適用してください。",
   "packs_launcher_unsupported_samsung": "One UI ホームはアイコンパックに対応していません。Good Lock の Theme Park をインストールし、このパックからアイコンテーマを作成してください。",
@@ -406,6 +406,7 @@
   "pack_shape_open": "オープン",
   "pack_shape_open_summary": "OriginOS と ColorOS で有効です",
   "pack_shape_summary": "OriginOS でのみ有効です",
+  "pack_shape_keep_summary": "OriginOS では角丸四角形で表示されます",
   "system_icons_no_root": "root 権限が必要です。root 管理アプリで HomeTint を許可してください。",
   "system_icons_art_off": "先にシステムのアイコン設定で ART+ をオンにしてください。",
   "system_icons_theme": "サードパーティのテーマやアイコンパックを適用している間は使用できません。",
@@ -582,6 +583,7 @@
   "pack_licenses": "オープンソース ライセンス",
   "pack_package": "パッケージ名",
   "pack_package_invalid": "com.yourname.icons のような小文字の形式で、他のアプリや予約済みの名前と重ならないもの",
+  "pack_package_taken": "インストール済みのアプリがこのパッケージ名を使用しています",
   "pack_version_name": "バージョン名",
   "pack_version_invalid": "英数字と . _ + - のみ、30 文字まで",
   "pack_share_apk": "インストーラーを共有",
@@ -592,7 +594,7 @@
   "pack_apk_saved": "インストーラーを保存しました",
   "pack_save_anyway": "このまま保存",
   "pack_key": "署名鍵",
-  "pack_key_device": "この端末の鍵：アイコンパックはこの端末からしか更新できません",
+  "pack_key_device": "この端末の鍵で署名します。HomeTint をアンインストールするか端末を変更すると、アイコンパックを更新できなくなります",
   "pack_key_author": "自分の鍵 · %1$s",
   "pack_key_author_hint": "新しいアイコンパックはこの鍵で署名されます。共有したパックを更新し続けるには、機種変更の前にエクスポートしてください。",
   "pack_key_generate": "鍵を生成",
@@ -609,6 +611,7 @@
   "pack_key_exported": "鍵をエクスポートしました",
   "pack_key_removed": "鍵を削除しました",
   "pack_key_missing": "このアイコンパックの署名鍵はこの端末にありません。更新するには読み込んでください。",
+  "pack_key_unreadable": "個人の鍵を読み取れません。もう一度読み込むか、鍵を削除してください。",
   "view_grid": "グリッド表示",
   "view_list": "リスト表示",
   "pack_sources": "アイコンの出典",
@@ -1280,6 +1283,9 @@
   },
   "pack_missing_apps": {
    "other": "アイコンのないアプリ %d 個"
+  },
+  "pack_key_in_use": {
+   "other": "%d 個のアイコンパックが現在の鍵で署名されています。鍵を削除または変更すると、これらのアイコンパックは更新できなくなります。"
   },
   "moved_other_packs": {
    "other": "設定はこちらに移行されました。作成した %d 個のアイコンパックは引き続きそちらで更新され、アンインストールすると更新できなくなります。"

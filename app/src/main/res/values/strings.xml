@@ -310,7 +310,7 @@
     <string name="pack_uninstall_anyway">Uninstall anyway</string>
     <string name="pack_version">Version %1$d</string>
     <string name="pack_not_installed">Not installed</string>
-    <string name="pack_unmanaged">Not made on this device</string>
+    <string name="pack_unmanaged">Signing key isn’t on this device; can’t be updated</string>
     <string name="pack_changed">Icons have changed since</string>
     <string name="packs_launcher_unsupported">The current launcher doesn’t use icon packs. Apply the pack in a launcher that does, such as Lawnchair or Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home doesn’t use icon packs itself. Install Good Lock’s Theme Park and make an icon theme of the pack there.</string>
@@ -391,6 +391,7 @@
     <string name="pack_shape_open">Open</string>
     <string name="pack_shape_open_summary">Takes effect on OriginOS and ColorOS</string>
     <string name="pack_shape_summary">Only takes effect on OriginOS</string>
+    <string name="pack_shape_keep_summary">Shown as a rounded rectangle on OriginOS</string>
     <string name="system_icons_no_root">Root access is required. Grant it to HomeTint in your root manager.</string>
     <string name="system_icons_art_off">Turn on ART+ in the system’s icon settings first.</string>
     <string name="system_icons_theme">Not available while a third-party theme or icon pack is applied.</string>
@@ -547,6 +548,7 @@
     <string name="email_invalid">Not an e-mail address</string>
     <string name="pack_package">Package name</string>
     <string name="pack_package_invalid">Lower-case parts like com.yourname.icons, not used by another app or reserved</string>
+    <string name="pack_package_taken">An installed app already has this package name</string>
     <string name="pack_version_name">Version name</string>
     <string name="pack_version_invalid">Letters, digits and . _ + - only, at most 30</string>
     <string name="pack_share_apk">Share installer</string>
@@ -557,7 +559,7 @@
     <string name="pack_apk_saved">Installer saved</string>
     <string name="pack_save_anyway">Save anyway</string>
     <string name="pack_key">Signing key</string>
-    <string name="pack_key_device">This device’s key: packs can only be updated from this device</string>
+    <string name="pack_key_device">This device’s key: once HomeTint is uninstalled or you change devices, packs can’t be updated</string>
     <string name="pack_key_author">My key · %1$s</string>
     <string name="pack_key_author_hint">New packs are signed with it. Export it before changing devices to keep updating the packs you shared.</string>
     <string name="pack_key_generate">Generate key</string>
@@ -574,6 +576,7 @@
     <string name="pack_key_exported">Key exported</string>
     <string name="pack_key_removed">Key removed</string>
     <string name="pack_key_missing">This pack’s signing key isn’t on this device. Import it to update the pack.</string>
+    <string name="pack_key_unreadable">Your key can’t be read. Import it again or remove it.</string>
     <string name="view_grid">Grid view</string>
     <string name="view_list">List view</string>
     <string name="pack_verify">Verify</string>
@@ -1064,6 +1067,10 @@
     <plurals name="pack_missing_apps">
         <item quantity="one">%d app without an icon</item>
         <item quantity="other">%d apps without an icon</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">%d icon pack is signed with the current key. It can no longer be updated once the key is removed or replaced.</item>
+        <item quantity="other">%d icon packs are signed with the current key. They can no longer be updated once the key is removed or replaced.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Your settings moved here. It still updates the %d icon pack it made; once it’s uninstalled, that pack can’t be updated.</item>

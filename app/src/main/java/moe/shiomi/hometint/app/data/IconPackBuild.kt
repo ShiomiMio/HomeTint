@@ -198,7 +198,8 @@ internal object IconPackBuild {
         val monoSource = HashMap<ComponentName, String>()
         fun monoExtras(cn: ComponentName): PackExtras? = if (lib != null) ownExtras else monoLibrary[cn]?.let(::extrasOf)
         val ownMono = HashMap<String, String>().apply { for (i in own) if (!i.color && i.target != null) putIfAbsent(i.target, i.file) }
-        val stamp = stamp(r.style, r.library, r.shape)
+        val stamp = stamp(r)
+        val look = PackLook.of(r)
         // The template: its resources (the dialog's theme, strings, MDC's own) under the pack's package, ids unchanged
         // (its code refers to them), and the pack's own added after them.
         val template = template(ctx)
@@ -375,12 +376,25 @@ internal object IconPackBuild {
         /** The files of colour file [id]'s adaptive layers, drawn first to last; none when no library has them. */
         fun layerFiles(id: String): List<String> =
             beside.layers(id)?.let { listOfNotNull(it.background, it.foreground) }.orEmpty()
+        // (The phone's own icon shape, where a pack without one cuts to it, by what it looks like.)
+        val plateId = lazy { Previews.plate(ctx, PLATE_ID_SIDE)?.let { p -> Store.idOf('p', Store.png(p)) } }
+        /**
+         * Picture [bytes] of colour file [id] as the pack shows it ([look], [cut]: see PackLook.draw), as small as it gets;
+         * as it is without a look, or when it can't be drawn. Kept as every picture made smaller is (Store.smallest), so a
+         * pack made again draws only what is new.
+         */
+        fun shown(id: String, bytes: ByteArray, cut: Boolean): ByteArray = if (look == null) bytes
+        else Store.smallest(PackLook.VERSION + Store.idOf('c', "$id/${look.id}/${if (cut && look.shape == null) plateId.value else ""}".toByteArray()) + ".png") {
+            val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val side = if (b == null) 0 else maxOf(b.width, b.height).coerceIn(MIN_LOOK_SIDE, MAX_LOOK_SIDE)
+            if (b == null) bytes else Store.png(look.draw(b, side, cut) { Previews.plate(ctx, side) })
+        }
         // (The drawables that have one: a picture of several clocks gets it once.)
         val nights = HashSet<String>()
-        /** Colour file [id] as drawable [name]'s picture for dark mode, when it is here. */
-        fun nightPicture(name: String, id: String) {
+        /** Colour file [id] as drawable [name]'s picture for dark mode, when it is here ([raw]: a clock's layer, never changed). */
+        fun nightPicture(name: String, id: String, cut: Boolean = false, raw: Boolean = false) {
             if (name in nights) return
-            val b = wholeBytes(id, layerFiles(id), true) ?: return
+            val b = wholeBytes(id, layerFiles(id), true)?.let { if (raw) it else shown(id, it, cut) } ?: return
             nights += name
             val path = put("res/drawable-night-nodpi/ht_$name.png", b)
             pictureKinds[path] = 'c'
@@ -391,8 +405,11 @@ internal object IconPackBuild {
          * with its picture for dark mode (PackExtras.darks) as the same drawable's "-night" resource, which launchers
          * take in dark mode.
          */
-        fun colorIcon(name: String, id: String, bytes: ByteArray): Int {
+        fun colorIcon(name: String, id: String, bytes: ByteArray, cut: Boolean = false): Int {
             colorIds["ht_$name"] = id
+            // (With a look of the pack's own every icon is a picture.)
+            if (look != null) return png(name, shown(id, wholeBytes(id, layerFiles(id), true) ?: bytes, cut), 'c')
+                .also { beside.dark(id)?.let { nightPicture(name, it, cut) } }
             val layers = beside.layers(id)
             val dark = beside.dark(id)
             val darkLayers = dark?.let(beside::layers)
@@ -424,7 +441,7 @@ internal object IconPackBuild {
             val id = colorIds[base ?: d] ?: return d
             if (name.length > MAX_NAME) return d
             val clock = clockFiles[d]
-            val bytes = wholeBytes(id, clock ?: layerFiles(id), clock == null) ?: return d
+            val bytes = wholeBytes(id, clock ?: layerFiles(id), clock == null)?.let { shown(id, it, false) } ?: return d
             drawableIds["ht_$name"] = png(name, bytes, 'c')
             beside.dark(id)?.let { nightPicture(name, it) }
             return "ht_$name"
@@ -476,7 +493,8 @@ internal object IconPackBuild {
             return res
         }
         /** Colour icon [name] of colour file [id] ([bytes]), as made or [cut] to the icon shape. */
-        fun shapedIcon(name: String, id: String, bytes: ByteArray, cut: Boolean): Int = (if (cut) cutIcon(name, id) else null) ?: colorIcon(name, id, bytes)
+        fun shapedIcon(name: String, id: String, bytes: ByteArray, cut: Boolean): Int =
+            (if (cut && look == null) cutIcon(name, id) else null) ?: colorIcon(name, id, bytes, cut)
         /** Whether colour icons of library [id] are cut to the icon shape. */
         fun cuts(id: String): Boolean = c.libraries.firstOrNull { it.id == id }?.shape == ColorShape.SYSTEM
         /**
@@ -531,7 +549,7 @@ internal object IconPackBuild {
                 val name = drawableName("c_", Apps.targetOf(e), usedNames)
                 val bytes = f.readBytes()
                 drawableIds["ht_$name"] = shapedIcon(name, id, bytes, cutValue(v))
-                if (r.style == Style.COLOR && samples.size < 4 && sampled.add(id)) samples += wholeBytes(id, layerFiles(id), true) ?: bytes
+                if (r.style == Style.COLOR && samples.size < 4 && sampled.add(id)) samples += shown(id, wholeBytes(id, layerFiles(id), true) ?: bytes, cutValue(v))
                 fileNames.putIfAbsent(id, "ht_$name")
                 "ht_$name"
             }
@@ -550,9 +568,9 @@ internal object IconPackBuild {
             val dark = beside.darkDays(days)?.takeIf { d -> d.all { File(Store.colorsDir, "$it.png").isFile } }
             files.forEachIndexed { i, f ->
                 // (Each day cut to the icon shape as the icon is.)
-                if (cut && cutIcon(prefix + (i + 1), days[i], dark?.get(i)) != null) return@forEachIndexed
-                png(prefix + (i + 1), f.readBytes(), 'c')
-                dark?.let { nightPicture(prefix + (i + 1), it[i]) }
+                if (cut && look == null && cutIcon(prefix + (i + 1), days[i], dark?.get(i)) != null) return@forEachIndexed
+                png(prefix + (i + 1), shown(days[i], f.readBytes(), cut), 'c')
+                dark?.let { nightPicture(prefix + (i + 1), it[i], cut) }
             }
             return "ht_$prefix".also { colorCalendars[t] = it }
         }
@@ -576,17 +594,26 @@ internal object IconPackBuild {
         val withLayers = extras.values.flatMapTo(HashSet()) { it.layers.keys }
         val cutFiles = LinkedHashSet<String>()
         // (Each with its picture for dark mode.)
-        if (r.style == Style.COLOR) for (v in colors.values) if (cutValue(v)) cutFiles += v.split(':').let { listOfNotNull(it[0], it.getOrNull(2)) }
-        for (o in outside) if (o.cut) cutFiles += o.file
+        if (r.style == Style.COLOR && look == null) for (v in colors.values) if (cutValue(v)) cutFiles += v.split(':').let { listOfNotNull(it[0], it.getOrNull(2)) }
+        if (look == null) for (o in outside) if (o.cut) cutFiles += o.file
         cutFiles -= withLayers
-        if (cutFiles.isNotEmpty()) {
+        val ahead = cutFiles.take(CUT_DRAWABLES / 2).map { id -> { filled(fills, File(Store.colorsDir, "$id.png").readBytes()); Unit } }.toMutableList()
+        // (And every icon a pack with a look of its own changes, each with its picture for dark mode.)
+        if (look != null) (colors.values.filter { it != "-" }.flatMap { v -> v.split(':').let { listOfNotNull(it[0], it.getOrNull(2)) }.map { it to cutValue(v) } } +
+            outside.filter { it.color }.map { it.file to it.cut }).distinct().forEach { (id, cut) ->
+            val layers = layerFiles(id)
+            ahead += { wholeBytes(id, layers, true)?.let { shown(id, it, cut) } }
+        }
+        // (Where most of the work is here, it is what is counted; what comes after is quick then.)
+        val counted = ahead.size < total / 2
+        fun step(n: Int) = if (counted) progress(n, total) else progress(0, 0)
+        if (ahead.isNotEmpty()) {
             val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
             try {
-                cutFiles.take(CUT_DRAWABLES / 2).map { id -> pool.submit { filled(fills, File(Store.colorsDir, "$id.png").readBytes()) } }
-                    .forEachIndexed { n, job ->
-                        if (n % 10 == 0) progress(0, total)
-                        bestEffort { job.get() }
-                    }
+                ahead.map { work -> pool.submit { work() } }.forEachIndexed { n, job ->
+                    if (n % 10 == 0) if (counted) progress(0, total) else progress(((n + 1L) * total / ahead.size).toInt(), total)
+                    bestEffort { job.get() }
+                }
             } finally {
                 pool.shutdownNow()
             }
@@ -600,7 +627,7 @@ internal object IconPackBuild {
         val held = LinkedHashMap<String, String>()
         val packs = IconPackExport.madeHere(ctx) + r.pkg
         for ((n, e) in apps.withIndex()) {
-            if (n % 10 == 0) progress(n, total)
+            if (n % 10 == 0) step(n)
             var glyphOf: String? = null
             var mark: String? = null
             val drawable = when (r.style) {
@@ -688,7 +715,7 @@ internal object IconPackBuild {
         // (The entry points given a package's own icon, not one of its entry points': see the order below.)
         val packageWide = HashSet<ComponentName>()
         for ((n, o) in outside.withIndex()) {
-            if (n % 50 == 0) progress(apps.size + n, total)
+            if (n % 50 == 0) step(apps.size + n)
             if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) {
                 outsideLeftOut++
                 continue
@@ -812,7 +839,7 @@ internal object IconPackBuild {
             }
             val darkLayers = beside.darkLayers(k.layers)
             fun idOf(l: PackExtras.ClockLayer): Int? = fileDrawable(l.file)?.let { d ->
-                darkLayers?.getOrNull(k.layers.indexOf(l))?.file?.takeIf { it != l.file }?.let { nightPicture(d.removePrefix("ht_"), it) }
+                darkLayers?.getOrNull(k.layers.indexOf(l))?.file?.takeIf { it != l.file }?.let { nightPicture(d.removePrefix("ht_"), it, raw = true) }
                 drawableIds.getValue(d)
             }
             // (Monet layers at the app's glyph size, as its Monet icon; the size of each picture kept, so hands still turn
@@ -1010,6 +1037,9 @@ internal object IconPackBuild {
         table.bool("hometint_show_about", r.about)
         table.bool("hometint_show_guide", r.guide)
         table.bool("hometint_monet", r.style == Style.MONET)
+        // (For HomeTint, should it have to make the pack's record again: PackAdoption.)
+        if (r.cut) table.string("hometint_cut", r.shape.id)
+        if (r.size != 1f) table.integer("hometint_size", Math.round(r.size * 100))
         if (r.author.isNotEmpty()) table.string("hometint_author", r.author)
         if (r.description.isNotEmpty()) table.string("hometint_description", r.description)
         r.homepage?.let { table.string("hometint_homepage", it) }
@@ -1096,6 +1126,9 @@ internal object IconPackBuild {
             // (Full: icons to pick by hand alone are what a pack of many libraries can do without.)
             if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file, cut)?.also { fileNames[file] = it }
         }
+        // (No count for what is left, the bar moves on; asked often, so cancelling works until the installer has the pack.)
+        fun working() = progress(0, 0)
+        working()
         val picks = ArrayList<Pair<String?, List<Pair<String, String>>>>()
         val listed = packLibs.filter { extras[it]?.categories?.isNotEmpty() == true }
         if (lib == null || listed.isEmpty()) {
@@ -1105,7 +1138,8 @@ internal object IconPackBuild {
             for ((_, d, name) in map) if (seen.add(d)) items += d to name
             for ((l, icons) in iconsByLib) {
                 if (l in listed) continue
-                for (i in icons) {
+                for ((n, i) in icons.withIndex()) {
+                    if (n % 50 == 0) working()
                     if (i.target != null && !(r.style == Style.MONET && i.color && i.file !in fileNames)) continue
                     pick(i.file, cuts(l))?.let { if (seen.add(it)) items += it to i.name }
                 }
@@ -1113,6 +1147,7 @@ internal object IconPackBuild {
             picks += null to items
         }
         for (l in listed) for (cat in extras.getValue(l).categories) {
+            working()
             picks += cat.title.ifEmpty { null } to cat.files.mapNotNull { f -> pick(f, cuts(l))?.let { it to ownNames[f].orEmpty() } }
         }
         val drawables = Axml.tree {
@@ -1264,7 +1299,8 @@ internal object IconPackBuild {
             ),
         )
         // Its pictures as small as they can be without a pixel changing, since packs are shared.
-        shrink(files, pictureKinds)
+        shrink(files, pictureKinds, ::working)
+        working()
         val unsigned = File(dir, "unsigned.apk")
         val signed = File(dir, "pack.apk")
         ApkWriter(unsigned, manifest.toByteArray()).use { w ->
@@ -1276,7 +1312,11 @@ internal object IconPackBuild {
                     w.copy(z, e)
                 }
             }
-            for ((path, bytes) in files) w.add(path, bytes)
+            var n = 0
+            for ((path, bytes) in files) {
+                if (n++ % 200 == 0) working()
+                w.add(path, bytes)
+            }
             w.add("assets/appfilter.xml", assetText.toByteArray())
             asset?.let { w.add("assets/" + IconPacks.HOMETINT_ASSET, it) }
             w.add("resources.arsc", table.build())
@@ -1289,6 +1329,7 @@ internal object IconPackBuild {
         }
         // The key it was signed with before (a pack never changes signer); missing here, it can't be made.
         val (key, cert) = PackKeys.signerFor(ctx, r) ?: error(ctx.getString(moe.shiomi.hometint.R.string.pack_key_missing))
+        working()
         ApkWriter.sign(unsigned, signed, key, cert)
         unsigned.delete()
         // (Timing for the log export, which carries the app's logcat on purpose.)
@@ -1296,7 +1337,7 @@ internal object IconPackBuild {
         Log.i(TAG, "icon pack: ${map.size} icons (${map.size - mappedHere} for apps not here) from ${apps.size} apps built in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         if (outsideLeftOut > 0) Log.w(TAG, "icon pack: $outsideLeftOut icons for apps not here left out (too many resources)")
         return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis(),
-            state = PackState(held, IconPackExport.lookOf(c, r.shape), since))
+            state = PackState(held, IconPackExport.lookOf(c, r), since))
     }
 
     private val DEX = Regex("classes\\d*\\.dex")
@@ -1442,6 +1483,13 @@ internal object IconPackBuild {
      * show each picture 2 px too large.
      */
     private const val SIXTH_PERCENT = 16.66667f
+
+    /** Pictures a pack changes the look of are drawn at least and at most this large. */
+    private const val MIN_LOOK_SIDE = 192
+    private const val MAX_LOOK_SIDE = 512
+
+    /** The side the phone's icon shape is told from another at. */
+    private const val PLATE_ID_SIDE = 64
 
     /** The smallest picture glyphSide keeps at its own size (IconPacks.drawSide's least). */
     private const val MIN_GLYPH_SIDE = 16
@@ -1675,8 +1723,11 @@ internal object IconPackBuild {
         Glyphs.render(android.graphics.drawable.InsetDrawable(b.toDrawable(ctx.resources), (1f - scale) / 2f))
     }.getOrNull()
 
-    /** [files]' pictures ([kinds]: path -> kind) through Store.smallest on every core (cached); one that fails as it was. */
-    private fun shrink(files: SpooledFiles, kinds: Map<String, Char>) {
+    /**
+     * [files]' pictures ([kinds]: path -> kind) through Store.smallest on every core (cached); one that fails as it was.
+     * [working] is called on the way; what it throws ends it.
+     */
+    private fun shrink(files: SpooledFiles, kinds: Map<String, Char>, working: () -> Unit) {
         val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
         try {
             // (Each reads its picture and puts it back itself, so only the ones being worked on are in memory.)
@@ -1685,7 +1736,10 @@ internal object IconPackBuild {
                     files[path]?.let { bytes -> Store.smallest(bytes, kind).let { if (it !== bytes) files[path] = it } }
                 }
             }
-            for (job in jobs) bestEffort { job.get() }
+            jobs.forEachIndexed { n, job ->
+                if (n % 10 == 0) working()
+                bestEffort { job.get() }
+            }
         } finally {
             pool.shutdownNow()
         }

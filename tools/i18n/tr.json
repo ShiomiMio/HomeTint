@@ -324,7 +324,7 @@
   "pack_uninstall_anyway": "Yine de kaldır",
   "pack_version": "Sürüm %1$d",
   "pack_not_installed": "Yüklü değil",
-  "pack_unmanaged": "Bu cihazda oluşturulmadı",
+  "pack_unmanaged": "İmza anahtarı bu cihazda değil, güncellenemez",
   "pack_changed": "Simgeler o zamandan beri değişti",
   "packs_launcher_unsupported": "Mevcut başlatıcı simge paketlerini kullanmıyor. Paketi, bunları kullanan bir başlatıcıda (ör. Lawnchair veya Nova) uygulayın.",
   "packs_launcher_unsupported_samsung": "One UI Home simge paketlerini kendisi kullanmaz. Good Lock’un Theme Park’ını yükleyin ve orada bu paketten bir simge teması oluşturun.",
@@ -406,6 +406,7 @@
   "pack_shape_open": "Açık",
   "pack_shape_open_summary": "OriginOS ve ColorOS’ta geçerlidir",
   "pack_shape_summary": "Yalnızca OriginOS’ta geçerlidir",
+  "pack_shape_keep_summary": "OriginOS’ta yuvarlatılmış dikdörtgen olarak gösterilir",
   "system_icons_no_root": "HomeTint’in root erişimine ihtiyacı var. Bu erişimi root yöneticinizden verin.",
   "system_icons_art_off": "Önce sistemin simge ayarlarında ART+ seçeneğini açın.",
   "system_icons_theme": "Üçüncü taraf bir tema veya simge paketi uygulanmışken kullanılamaz.",
@@ -582,6 +583,7 @@
   "pack_licenses": "Açık kaynak lisansları",
   "pack_package": "Paket adı",
   "pack_package_invalid": "com.adiniz.icons gibi küçük harfle; başka bir uygulamada kullanılmayan ve ayrılmamış",
+  "pack_package_taken": "Yüklü bir uygulama bu paket adını zaten kullanıyor",
   "pack_version_name": "Sürüm adı",
   "pack_version_invalid": "Yalnızca harf, rakam ve . _ + -, en fazla 30",
   "pack_share_apk": "Yükleyiciyi paylaş",
@@ -592,7 +594,7 @@
   "pack_apk_saved": "Yükleyici kaydedildi",
   "pack_save_anyway": "Yine de kaydet",
   "pack_key": "İmza anahtarı",
-  "pack_key_device": "Bu telefonun anahtarı: paketler yalnızca buradan güncellenebilir",
+  "pack_key_device": "Bu cihazın anahtarı: HomeTint kaldırılırsa veya cihaz değişirse paketler güncellenemez",
   "pack_key_author": "Anahtarım · %1$s",
   "pack_key_author_hint": "Yeni paketler bununla imzalanır. Paylaştığınız paketleri güncellemeye devam etmek için telefon değiştirmeden önce dışa aktarın.",
   "pack_key_generate": "Anahtar oluştur",
@@ -609,6 +611,7 @@
   "pack_key_exported": "Anahtar dışa aktarıldı",
   "pack_key_removed": "Anahtar kaldırıldı",
   "pack_key_missing": "Bu paketin imza anahtarı bu telefonda değil. Paketi güncellemek için içe aktarın.",
+  "pack_key_unreadable": "Anahtarınız okunamıyor. Yeniden içe aktarın veya kaldırın.",
   "view_grid": "Izgara görünümü",
   "view_list": "Liste görünümü",
   "pack_sources": "Simge kaynakları",
@@ -1306,6 +1309,10 @@
   "pack_missing_apps": {
    "one": "%d uygulama simgesiz",
    "other": "%d uygulama simgesiz"
+  },
+  "pack_key_in_use": {
+   "one": "%d simge paketi mevcut anahtarla imzalandı. Anahtar kaldırılır veya değiştirilirse artık güncellenemez.",
+   "other": "%d simge paketi mevcut anahtarla imzalandı. Anahtar kaldırılır veya değiştirilirse artık güncellenemezler."
   },
   "moved_other_packs": {
    "one": "Ayarlarınız buraya taşındı. Oluşturduğu %d simge paketini hâlâ o güncelliyor; kaldırıldığında bu paketler artık güncellenemez.",

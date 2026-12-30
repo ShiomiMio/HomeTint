@@ -324,7 +324,7 @@
   "pack_uninstall_anyway": "Uninstall anyway",
   "pack_version": "Version %1$d",
   "pack_not_installed": "Not installed",
-  "pack_unmanaged": "Not made on this device",
+  "pack_unmanaged": "Signing key isn’t on this device; can’t be updated",
   "pack_changed": "Icons have changed since",
   "packs_launcher_unsupported": "The current launcher doesn’t use icon packs. Apply the pack in a launcher that does, such as Lawnchair or Nova.",
   "packs_launcher_unsupported_samsung": "One UI Home doesn’t use icon packs itself. Install Good Lock’s Theme Park and make an icon theme of the pack there.",
@@ -406,6 +406,7 @@
   "pack_shape_open": "Open",
   "pack_shape_open_summary": "Takes effect on OriginOS and ColorOS",
   "pack_shape_summary": "Only takes effect on OriginOS",
+  "pack_shape_keep_summary": "Shown as a rounded rectangle on OriginOS",
   "system_icons_no_root": "Root access is required. Grant it to HomeTint in your root manager.",
   "system_icons_art_off": "Turn on ART+ in the system’s icon settings first.",
   "system_icons_theme": "Not available while a third-party theme or icon pack is applied.",
@@ -582,6 +583,7 @@
   "pack_licenses": "Open-source licenses",
   "pack_package": "Package name",
   "pack_package_invalid": "Lower-case parts like com.yourname.icons, not used by another app or reserved",
+  "pack_package_taken": "An installed app already has this package name",
   "pack_version_name": "Version name",
   "pack_version_invalid": "Letters, digits and . _ + - only, at most 30",
   "pack_share_apk": "Share installer",
@@ -592,7 +594,7 @@
   "pack_apk_saved": "Installer saved",
   "pack_save_anyway": "Save anyway",
   "pack_key": "Signing key",
-  "pack_key_device": "This device’s key: packs can only be updated from this device",
+  "pack_key_device": "This device’s key: once HomeTint is uninstalled or you change devices, packs can’t be updated",
   "pack_key_author": "My key · %1$s",
   "pack_key_author_hint": "New packs are signed with it. Export it before changing devices to keep updating the packs you shared.",
   "pack_key_generate": "Generate key",
@@ -609,6 +611,7 @@
   "pack_key_exported": "Key exported",
   "pack_key_removed": "Key removed",
   "pack_key_missing": "This pack’s signing key isn’t on this device. Import it to update the pack.",
+  "pack_key_unreadable": "Your key can’t be read. Import it again or remove it.",
   "view_grid": "Grid view",
   "view_list": "List view",
   "pack_sources": "Icon sources",
@@ -1306,6 +1309,10 @@
   "pack_missing_apps": {
    "one": "%d app without an icon",
    "other": "%d apps without an icon"
+  },
+  "pack_key_in_use": {
+   "one": "%d icon pack is signed with the current key. It can no longer be updated once the key is removed or replaced.",
+   "other": "%d icon packs are signed with the current key. They can no longer be updated once the key is removed or replaced."
   },
   "moved_other_packs": {
    "one": "Your settings moved here. It still updates the %d icon pack it made; once it’s uninstalled, that pack can’t be updated.",

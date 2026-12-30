@@ -14,6 +14,7 @@ import java.util.Locale
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.Safe
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONObject
 
 /**
@@ -30,6 +31,18 @@ internal object PackAdoption {
     fun adopt(ctx: Context, pkg: String) {
         val r = record(ctx, pkg)
         IconPackExport.adopt(ctx, r)
+    }
+
+    /**
+     * Keeps a record of every pack here that has none and that this HomeTint can sign: one whose record was lost, or made
+     * on another phone with the author's key. The other edition's stay its own. One that can't be read is left as it is.
+     */
+    @WorkerThread
+    fun adoptAll(ctx: Context) {
+        for (pkg in IconPackExport.unmanaged(ctx)) {
+            val installed = IconPackExport.installed(ctx, pkg) ?: continue
+            if (installed.ours && installed.installer != moe.shiomi.hometint.app.Edition.OTHER) bestEffort { adopt(ctx, pkg) }
+        }
     }
 
     @Suppress("DEPRECATION") // (The flags as numbers: PackageInfoFlags is API 33.)
@@ -57,6 +70,8 @@ internal object PackAdoption {
             signer = MessageDigest.getInstance("SHA-256").digest(signer).joinToString("") { "%02x".format(it) },
             shape = base.string("hometint_vivo_shape").let { path -> PackShape.entries.firstOrNull { it.pathData == path } }
                 ?: if (base.bool("hometint_vivo_open", false)) PackShape.OPEN else PackShape.SYSTEM,
+            cut = base.string("hometint_cut").isNotEmpty(),
+            size = base.int("hometint_size").let { if (it == 0) 1f else moe.shiomi.hometint.core.Rules.clampScale(it / 100f) },
         )
         // A pack of one library says which (PackAsset): made of that one again, and its texts follow it.
         library(own)?.let { id ->

@@ -324,7 +324,7 @@
   "pack_uninstall_anyway": "그래도 제거",
   "pack_version": "버전 %1$d",
   "pack_not_installed": "설치되지 않음",
-  "pack_unmanaged": "이 기기에서 만들지 않음",
+  "pack_unmanaged": "서명 키가 이 기기에 없어 업데이트할 수 없습니다",
   "pack_changed": "이후 아이콘이 변경됨",
   "packs_launcher_unsupported": "현재 런처는 아이콘 팩을 사용하지 않습니다. Lawnchair나 Nova처럼 아이콘 팩을 지원하는 런처에서 적용하세요.",
   "packs_launcher_unsupported_samsung": "One UI 홈은 아이콘 팩을 직접 사용하지 않습니다. Good Lock의 Theme Park를 설치하고 이 팩으로 아이콘 테마를 만드세요.",
@@ -406,6 +406,7 @@
   "pack_shape_open": "개방형",
   "pack_shape_open_summary": "OriginOS와 ColorOS에서 적용됩니다",
   "pack_shape_summary": "OriginOS에서만 적용됩니다",
+  "pack_shape_keep_summary": "OriginOS에서는 둥근 사각형으로 표시됩니다",
   "system_icons_no_root": "루트 권한이 필요합니다. 루트 관리자에서 HomeTint에 권한을 허용하세요.",
   "system_icons_art_off": "먼저 시스템 아이콘 설정에서 ART+를 켜세요.",
   "system_icons_theme": "타사 테마나 아이콘 팩이 적용된 동안에는 사용할 수 없습니다.",
@@ -582,6 +583,7 @@
   "pack_licenses": "오픈소스 라이선스",
   "pack_package": "패키지 이름",
   "pack_package_invalid": "com.yourname.icons 같은 소문자 형식이며 다른 앱이 쓰거나 예약된 이름이 아니어야 합니다",
+  "pack_package_taken": "설치된 앱이 이 패키지 이름을 사용하고 있습니다",
   "pack_version_name": "버전 이름",
   "pack_version_invalid": "영문, 숫자와 . _ + -만, 최대 30자",
   "pack_share_apk": "설치 파일 공유",
@@ -592,7 +594,7 @@
   "pack_apk_saved": "설치 파일을 저장했습니다",
   "pack_save_anyway": "그래도 저장",
   "pack_key": "서명 키",
-  "pack_key_device": "이 기기의 키: 아이콘 팩은 이 기기에서만 업데이트할 수 있습니다",
+  "pack_key_device": "이 기기의 키로 서명합니다. HomeTint를 제거하거나 기기를 바꾸면 아이콘 팩을 업데이트할 수 없습니다",
   "pack_key_author": "내 키 · %1$s",
   "pack_key_author_hint": "새 아이콘 팩은 이 키로 서명됩니다. 공유한 팩을 계속 업데이트하려면 기기를 바꾸기 전에 내보내세요.",
   "pack_key_generate": "키 생성",
@@ -609,6 +611,7 @@
   "pack_key_exported": "키를 내보냈습니다",
   "pack_key_removed": "키를 삭제했습니다",
   "pack_key_missing": "이 아이콘 팩의 서명 키가 이 기기에 없습니다. 업데이트하려면 가져오세요.",
+  "pack_key_unreadable": "내 키를 읽을 수 없습니다. 다시 가져오거나 삭제하세요.",
   "view_grid": "그리드 보기",
   "view_list": "목록 보기",
   "pack_sources": "아이콘 출처",
@@ -1280,6 +1283,9 @@
   },
   "pack_missing_apps": {
    "other": "아이콘 없는 앱 %d개"
+  },
+  "pack_key_in_use": {
+   "other": "아이콘 팩 %d개가 현재 키로 서명되어 있습니다. 키를 삭제하거나 바꾸면 더 이상 업데이트할 수 없습니다."
   },
   "moved_other_packs": {
    "other": "설정이 이곳으로 이전되었습니다. 그 에디션이 만든 아이콘 팩 %d개는 계속 그 에디션에서 업데이트되며, 제거하면 더 이상 업데이트할 수 없습니다."

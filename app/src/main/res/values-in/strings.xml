@@ -306,7 +306,7 @@
     <string name="pack_uninstall_anyway">Tetap uninstal</string>
     <string name="pack_version">Versi %1$d</string>
     <string name="pack_not_installed">Tidak terinstal</string>
-    <string name="pack_unmanaged">Tidak dibuat di perangkat ini</string>
+    <string name="pack_unmanaged">Kunci penandatanganan tidak ada di perangkat ini, tidak dapat diperbarui</string>
     <string name="pack_changed">Ikon telah berubah sejak saat itu</string>
     <string name="packs_launcher_unsupported">Peluncur saat ini tidak menggunakan paket ikon. Terapkan paket di peluncur yang mendukungnya, seperti Lawnchair atau Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home tidak menggunakan paket ikon sendiri. Instal Theme Park dari Good Lock dan buat tema ikon dari paket ini di sana.</string>
@@ -387,6 +387,7 @@
     <string name="pack_shape_open">Terbuka</string>
     <string name="pack_shape_open_summary">Berlaku di OriginOS dan ColorOS</string>
     <string name="pack_shape_summary">Hanya berlaku di OriginOS</string>
+    <string name="pack_shape_keep_summary">Ditampilkan sebagai persegi panjang membulat di OriginOS</string>
     <string name="system_icons_no_root">Akses root diperlukan. Berikan akses ini ke HomeTint di pengelola root.</string>
     <string name="system_icons_art_off">Aktifkan ART+ di setelan ikon sistem terlebih dahulu.</string>
     <string name="system_icons_theme">Tidak tersedia selama tema atau paket ikon pihak ketiga diterapkan.</string>
@@ -543,6 +544,7 @@
     <string name="email_invalid">Alamat email tidak valid</string>
     <string name="pack_package">Nama paket</string>
     <string name="pack_package_invalid">Huruf kecil seperti com.namaanda.icons, tidak dipakai aplikasi lain atau dicadangkan</string>
+    <string name="pack_package_taken">Aplikasi yang terpasang sudah memakai nama paket ini</string>
     <string name="pack_version_name">Nama versi</string>
     <string name="pack_version_invalid">Hanya huruf, angka, dan . _ + -, maksimal 30</string>
     <string name="pack_share_apk">Bagikan penginstal</string>
@@ -553,7 +555,7 @@
     <string name="pack_apk_saved">Penginstal disimpan</string>
     <string name="pack_save_anyway">Tetap simpan</string>
     <string name="pack_key">Kunci penandatanganan</string>
-    <string name="pack_key_device">Kunci perangkat ini: paket hanya bisa diperbarui dari sini</string>
+    <string name="pack_key_device">Kunci perangkat ini: jika HomeTint dihapus atau perangkat diganti, paket tidak dapat diperbarui</string>
     <string name="pack_key_author">Kunci saya · %1$s</string>
     <string name="pack_key_author_hint">Paket baru ditandatangani dengannya. Ekspor sebelum ganti perangkat agar paket yang dibagikan tetap bisa diperbarui.</string>
     <string name="pack_key_generate">Buat kunci</string>
@@ -570,6 +572,7 @@
     <string name="pack_key_exported">Kunci diekspor</string>
     <string name="pack_key_removed">Kunci dihapus</string>
     <string name="pack_key_missing">Kunci penandatanganan paket ini tidak ada di perangkat ini. Impor untuk memperbarui paket.</string>
+    <string name="pack_key_unreadable">Kunci Anda tidak dapat dibaca. Impor lagi atau hapus kunci.</string>
     <string name="view_grid">Tampilan petak</string>
     <string name="view_list">Tampilan daftar</string>
     <string name="pack_verify">Verifikasi</string>
@@ -1040,6 +1043,9 @@
     </plurals>
     <plurals name="pack_missing_apps">
         <item quantity="other">%d aplikasi tanpa ikon</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="other">%d paket ikon ditandatangani dengan kunci saat ini. Paket tersebut tidak dapat diperbarui lagi jika kunci dihapus atau diganti.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="other">Setelan Anda sudah dipindahkan ke sini. Edisi itu masih memperbarui %d paket ikon yang dibuatnya; setelah dicopot, paket itu tidak bisa diperbarui lagi.</item>

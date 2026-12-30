@@ -306,7 +306,7 @@
     <string name="pack_uninstall_anyway">Yine de kaldır</string>
     <string name="pack_version">Sürüm %1$d</string>
     <string name="pack_not_installed">Yüklü değil</string>
-    <string name="pack_unmanaged">Bu cihazda oluşturulmadı</string>
+    <string name="pack_unmanaged">İmza anahtarı bu cihazda değil, güncellenemez</string>
     <string name="pack_changed">Simgeler o zamandan beri değişti</string>
     <string name="packs_launcher_unsupported">Mevcut başlatıcı simge paketlerini kullanmıyor. Paketi, bunları kullanan bir başlatıcıda (ör. Lawnchair veya Nova) uygulayın.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home simge paketlerini kendisi kullanmaz. Good Lock’un Theme Park’ını yükleyin ve orada bu paketten bir simge teması oluşturun.</string>
@@ -387,6 +387,7 @@
     <string name="pack_shape_open">Açık</string>
     <string name="pack_shape_open_summary">OriginOS ve ColorOS’ta geçerlidir</string>
     <string name="pack_shape_summary">Yalnızca OriginOS’ta geçerlidir</string>
+    <string name="pack_shape_keep_summary">OriginOS’ta yuvarlatılmış dikdörtgen olarak gösterilir</string>
     <string name="system_icons_no_root">HomeTint’in root erişimine ihtiyacı var. Bu erişimi root yöneticinizden verin.</string>
     <string name="system_icons_art_off">Önce sistemin simge ayarlarında ART+ seçeneğini açın.</string>
     <string name="system_icons_theme">Üçüncü taraf bir tema veya simge paketi uygulanmışken kullanılamaz.</string>
@@ -543,6 +544,7 @@
     <string name="email_invalid">Geçerli bir e-posta adresi değil</string>
     <string name="pack_package">Paket adı</string>
     <string name="pack_package_invalid">com.adiniz.icons gibi küçük harfle; başka bir uygulamada kullanılmayan ve ayrılmamış</string>
+    <string name="pack_package_taken">Yüklü bir uygulama bu paket adını zaten kullanıyor</string>
     <string name="pack_version_name">Sürüm adı</string>
     <string name="pack_version_invalid">Yalnızca harf, rakam ve . _ + -, en fazla 30</string>
     <string name="pack_share_apk">Yükleyiciyi paylaş</string>
@@ -553,7 +555,7 @@
     <string name="pack_apk_saved">Yükleyici kaydedildi</string>
     <string name="pack_save_anyway">Yine de kaydet</string>
     <string name="pack_key">İmza anahtarı</string>
-    <string name="pack_key_device">Bu telefonun anahtarı: paketler yalnızca buradan güncellenebilir</string>
+    <string name="pack_key_device">Bu cihazın anahtarı: HomeTint kaldırılırsa veya cihaz değişirse paketler güncellenemez</string>
     <string name="pack_key_author">Anahtarım · %1$s</string>
     <string name="pack_key_author_hint">Yeni paketler bununla imzalanır. Paylaştığınız paketleri güncellemeye devam etmek için telefon değiştirmeden önce dışa aktarın.</string>
     <string name="pack_key_generate">Anahtar oluştur</string>
@@ -570,6 +572,7 @@
     <string name="pack_key_exported">Anahtar dışa aktarıldı</string>
     <string name="pack_key_removed">Anahtar kaldırıldı</string>
     <string name="pack_key_missing">Bu paketin imza anahtarı bu telefonda değil. Paketi güncellemek için içe aktarın.</string>
+    <string name="pack_key_unreadable">Anahtarınız okunamıyor. Yeniden içe aktarın veya kaldırın.</string>
     <string name="view_grid">Izgara görünümü</string>
     <string name="view_list">Liste görünümü</string>
     <string name="pack_verify">Doğrula</string>
@@ -1060,6 +1063,10 @@
     <plurals name="pack_missing_apps">
         <item quantity="one">%d uygulama simgesiz</item>
         <item quantity="other">%d uygulama simgesiz</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">%d simge paketi mevcut anahtarla imzalandı. Anahtar kaldırılır veya değiştirilirse artık güncellenemez.</item>
+        <item quantity="other">%d simge paketi mevcut anahtarla imzalandı. Anahtar kaldırılır veya değiştirilirse artık güncellenemezler.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Ayarlarınız buraya taşındı. Oluşturduğu %d simge paketini hâlâ o güncelliyor; kaldırıldığında bu paketler artık güncellenemez.</item>

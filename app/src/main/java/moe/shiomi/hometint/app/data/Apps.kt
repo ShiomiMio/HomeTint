@@ -206,6 +206,14 @@ object Previews {
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
 
+    /** [entry]'s icon in a colour icon pack that changes its icons ([look]), as the pack has it; one it has none for as [colorIcon]. */
+    @WorkerThread
+    internal fun packIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, look: PackLook, size: Int, dark: Boolean = shownDark(ctx)): Bitmap? {
+        val spec = (colors[entry.activityTarget] ?: colors[entry.pkg])?.takeIf { it != "-" }?.split(':')
+        val image = spec?.let { (it.getOrNull(2)?.takeIf { dark }?.let(Store::color)) ?: Store.color(it[0]) } ?: return colorIcon(ctx, entry, colors, size, dark)
+        return look.draw(image, size, spec.getOrNull(1) == "system") { plate(ctx, size) }
+    }
+
     /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes. */
     private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.fillsShape() }
 

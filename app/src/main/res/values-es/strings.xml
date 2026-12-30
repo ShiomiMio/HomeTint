@@ -306,7 +306,7 @@
     <string name="pack_uninstall_anyway">Desinstalar de todos modos</string>
     <string name="pack_version">Versión %1$d</string>
     <string name="pack_not_installed">No instalado</string>
-    <string name="pack_unmanaged">No creado en este dispositivo</string>
+    <string name="pack_unmanaged">La clave de firma no está en este dispositivo; no se puede actualizar</string>
     <string name="pack_changed">Los iconos han cambiado desde entonces</string>
     <string name="packs_launcher_unsupported">El launcher actual no usa paquetes de iconos. Aplica el paquete en un launcher compatible, como Lawnchair o Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home no usa paquetes de iconos por sí mismo. Instala Theme Park de Good Lock y crea allí un tema de iconos con el paquete.</string>
@@ -387,6 +387,7 @@
     <string name="pack_shape_open">Abierto</string>
     <string name="pack_shape_open_summary">Tiene efecto en OriginOS y ColorOS</string>
     <string name="pack_shape_summary">Solo tiene efecto en OriginOS</string>
+    <string name="pack_shape_keep_summary">En OriginOS se muestra como rectángulo redondeado</string>
     <string name="system_icons_no_root">Se necesita acceso root. Concédelo a HomeTint en tu gestor de root.</string>
     <string name="system_icons_art_off">Primero activa ART+ en los ajustes de iconos del sistema.</string>
     <string name="system_icons_theme">No disponible mientras haya un tema o un paquete de iconos de terceros aplicado.</string>
@@ -543,6 +544,7 @@
     <string name="email_invalid">No es una dirección de correo válida</string>
     <string name="pack_package">Nombre del paquete</string>
     <string name="pack_package_invalid">En minúsculas, como com.tunombre.icons, sin usar por otra app ni reservado</string>
+    <string name="pack_package_taken">Una app instalada ya usa este nombre de paquete</string>
     <string name="pack_version_name">Nombre de la versión</string>
     <string name="pack_version_invalid">Solo letras, números y . _ + -, 30 como máximo</string>
     <string name="pack_share_apk">Compartir instalador</string>
@@ -553,7 +555,7 @@
     <string name="pack_apk_saved">Instalador guardado</string>
     <string name="pack_save_anyway">Guardar igualmente</string>
     <string name="pack_key">Clave de firma</string>
-    <string name="pack_key_device">Clave de este teléfono: los paquetes solo se actualizan desde aquí</string>
+    <string name="pack_key_device">Clave de este dispositivo: si desinstalas HomeTint o cambias de dispositivo, los paquetes no se podrán actualizar</string>
     <string name="pack_key_author">Mi clave · %1$s</string>
     <string name="pack_key_author_hint">Los paquetes nuevos se firman con ella. Expórtala antes de cambiar de teléfono para seguir actualizando los que compartiste.</string>
     <string name="pack_key_generate">Generar clave</string>
@@ -570,6 +572,7 @@
     <string name="pack_key_exported">Clave exportada</string>
     <string name="pack_key_removed">Clave quitada</string>
     <string name="pack_key_missing">La clave de firma de este paquete no está en este teléfono. Impórtala para actualizarlo.</string>
+    <string name="pack_key_unreadable">No se puede leer tu clave. Impórtala de nuevo o quítala.</string>
     <string name="view_grid">Vista de cuadrícula</string>
     <string name="view_list">Vista de lista</string>
     <string name="pack_verify">Verificar</string>
@@ -1080,6 +1083,11 @@
         <item quantity="one">%d aplicación sin icono</item>
         <item quantity="many">%d de aplicaciones sin icono</item>
         <item quantity="other">%d aplicaciones sin icono</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">%d paquete de iconos está firmado con la clave actual. No se podrá actualizar si quitas o cambias la clave.</item>
+        <item quantity="many">%d de paquetes de iconos están firmados con la clave actual. No se podrán actualizar si quitas o cambias la clave.</item>
+        <item quantity="other">%d paquetes de iconos están firmados con la clave actual. No se podrán actualizar si quitas o cambias la clave.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Tus ajustes se han movido aquí. Sigue actualizando el %d paquete de iconos que creó; si la desinstalas, ya no se podrá actualizar.</item>

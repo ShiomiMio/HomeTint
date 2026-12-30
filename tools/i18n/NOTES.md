@@ -85,7 +85,11 @@ unlike English's, or plural forms Android doesn't use for it.
   shows themed icons.
 - `pack_page*`: options for the page inside an exported icon pack (show it, a preview of icons, author, how to use).
 - `pack_range`, `range_installed`, `range_all`: which icons an exported icon pack holds: for apps on this device, or all.
-- `pack_unmanaged`: an icon pack that HomeTint on this device didn't make.
+- `pack_unmanaged`: an installed icon pack signed with a key this device doesn't have, so HomeTint can't update it.
+- `pack_key_unreadable`: the user's own signing key is stored here, but the file can't be read or decrypted.
+- `pack_key_in_use`: said before the user's own signing key is removed or another one is imported over it.
+- `pack_package_taken`: under the package name field: an app installed on this device has that name.
+- `pack_shape_keep_summary`: under "Keep original shape" for an icon pack: OriginOS rounds the icons of such a pack itself.
 - `content_both`: a library holds both Monet icons and colour icons.
 - `library_actions`: a floating button's label: add an icon library (new, convert, import, community).
 - `browse`: open a library to see its icons.

@@ -324,7 +324,7 @@
   "pack_uninstall_anyway": "Trotzdem deinstallieren",
   "pack_version": "Version %1$d",
   "pack_not_installed": "Nicht installiert",
-  "pack_unmanaged": "Nicht auf diesem Gerät erstellt",
+  "pack_unmanaged": "Signaturschlüssel nicht auf diesem Gerät, Aktualisieren nicht möglich",
   "pack_changed": "Symbole haben sich seitdem geändert",
   "packs_launcher_unsupported": "Der aktuelle Launcher nutzt keine Symbolpakete. Wende das Paket in einem Launcher an, der sie unterstützt, etwa Lawnchair oder Nova.",
   "packs_launcher_unsupported_samsung": "One UI Home nutzt Symbolpakete nicht selbst. Installiere Theme Park aus Good Lock und erstelle dort aus dem Paket ein Design.",
@@ -406,6 +406,7 @@
   "pack_shape_open": "Offen",
   "pack_shape_open_summary": "Wirkt unter OriginOS und ColorOS",
   "pack_shape_summary": "Wirkt nur unter OriginOS",
+  "pack_shape_keep_summary": "Wird unter OriginOS als abgerundetes Rechteck angezeigt",
   "system_icons_no_root": "Root-Zugriff erforderlich. Gewähre ihn HomeTint in deinem Root-Manager.",
   "system_icons_art_off": "Aktiviere zuerst ART+ in den Symboleinstellungen des Systems.",
   "system_icons_theme": "Nicht verfügbar, solange ein Design oder Symbolpaket eines Drittanbieters angewendet ist.",
@@ -582,6 +583,7 @@
   "pack_licenses": "Open-Source-Lizenzen",
   "pack_package": "Paketname",
   "pack_package_invalid": "Kleinbuchstaben wie com.deinname.icons, nicht von einer anderen App belegt oder reserviert",
+  "pack_package_taken": "Eine installierte App verwendet diesen Paketnamen bereits",
   "pack_version_name": "Versionsname",
   "pack_version_invalid": "Nur Buchstaben, Ziffern und . _ + -, höchstens 30",
   "pack_share_apk": "Installationsdatei teilen",
@@ -592,7 +594,7 @@
   "pack_apk_saved": "Installationsdatei gespeichert",
   "pack_save_anyway": "Trotzdem speichern",
   "pack_key": "Signaturschlüssel",
-  "pack_key_device": "Schlüssel dieses Geräts: Symbolpakete lassen sich nur von hier aktualisieren",
+  "pack_key_device": "Schlüssel dieses Geräts: Nach der Deinstallation von HomeTint oder einem Gerätewechsel lassen sich die Pakete nicht mehr aktualisieren",
   "pack_key_author": "Mein Schlüssel · %1$s",
   "pack_key_author_hint": "Neue Pakete werden damit signiert. Exportiere ihn vor einem Gerätewechsel, um geteilte Pakete weiter zu aktualisieren.",
   "pack_key_generate": "Schlüssel erzeugen",
@@ -609,6 +611,7 @@
   "pack_key_exported": "Schlüssel exportiert",
   "pack_key_removed": "Schlüssel entfernt",
   "pack_key_missing": "Der Signaturschlüssel dieses Pakets ist nicht auf diesem Gerät. Importiere ihn, um das Paket zu aktualisieren.",
+  "pack_key_unreadable": "Dein Schlüssel kann nicht gelesen werden. Importiere ihn erneut oder entferne ihn.",
   "view_grid": "Rasteransicht",
   "view_list": "Listenansicht",
   "pack_sources": "Herkunft der Symbole",
@@ -1306,6 +1309,10 @@
   "pack_missing_apps": {
    "one": "%d App ohne Symbol",
    "other": "%d Apps ohne Symbol"
+  },
+  "pack_key_in_use": {
+   "one": "%d Symbolpaket ist mit dem aktuellen Schlüssel signiert. Wird der Schlüssel entfernt oder ersetzt, lässt es sich nicht mehr aktualisieren.",
+   "other": "%d Symbolpakete sind mit dem aktuellen Schlüssel signiert. Wird der Schlüssel entfernt oder ersetzt, lassen sie sich nicht mehr aktualisieren."
   },
   "moved_other_packs": {
    "one": "Deine Einstellungen sind jetzt hier. Die andere Version aktualisiert weiterhin %d von ihr erstelltes Symbolpaket; nach ihrer Deinstallation lässt es sich nicht mehr aktualisieren.",

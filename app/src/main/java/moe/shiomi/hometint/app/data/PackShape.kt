@@ -59,16 +59,16 @@ enum class PackShape(val id: String, val pathData: String?) {
 
     /** The shape across [size] × [size] px; null for [SYSTEM] and [OPEN]. */
     fun path(size: Int): Path? {
-        val p = PathParser.createPathFromPathData(pathData ?: return null)
-        p.transform(Matrix().apply { setScale(size / 100f, size / 100f) })
-        return p
+        return scaled(pathData ?: return null, size)
     }
 
     /** The shape in white on transparent, [size] px square (null without a [path]): a preview's plate, the pack's back plate. */
     fun plate(size: Int): Bitmap? {
-        val p = path(size) ?: return null
-        return createBitmap(size, size).also { Canvas(it).drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
+        return draw(pathData ?: return null, size)
     }
+
+    /** As [plate], for a pack whose icons are cut to the shape themselves (PackLook): [SYSTEM] is a rounded square then too. */
+    fun cutPlate(size: Int): Bitmap? = if (this == SYSTEM) draw(SQUIRCLE, size) else plate(size)
 
     /** The pack's `<iconmask>`: opaque black outside the shape, clear inside it, as vivo's own mask is drawn. */
     fun mask(size: Int): Bitmap? {
@@ -81,6 +81,15 @@ enum class PackShape(val id: String, val pathData: String?) {
     }
 
     companion object {
+        /** Android's own squircle (its icon shape of that name), close to the one vivo gives a pack without a shape. */
+        private const val SQUIRCLE = "M50,0 C10,0 0,10 0,50 0,90 10,100 50,100 90,100 100,90 100,50 100,10 90,0 50,0 Z"
+
+        private fun scaled(path: String, size: Int): Path =
+            PathParser.createPathFromPathData(path).apply { transform(Matrix().apply { setScale(size / 100f, size / 100f) }) }
+
+        private fun draw(path: String, size: Int): Bitmap = createBitmap(size, size)
+            .also { Canvas(it).drawPath(scaled(path, size), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
+
         fun of(s: String?) = entries.firstOrNull { it.id == s } ?: SYSTEM
 
         /** The shapes a pack can have: [OPEN] only for [colour] icons (a Monet icon without its plate is a bare glyph). */

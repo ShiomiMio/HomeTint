@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,6 +64,7 @@ import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.PackKeys
+import moe.shiomi.hometint.app.data.PackLook
 import moe.shiomi.hometint.app.data.PackNames
 import moe.shiomi.hometint.app.data.PackShape
 import moe.shiomi.hometint.app.data.PackSupport
@@ -148,6 +150,13 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     val shapeOffered = remember { PackShape.offered(ctx) }
     // (One this style can't have counts as none, and is back when the style is.)
     val packShape = shape.takeIf { it in PackShape.choices(style == Style.COLOR) } ?: PackShape.SYSTEM
+    // Colour icons cut to that shape themselves, for every launcher. (A pack that had a shape for OriginOS only has it
+    // everywhere once it is made again here: its shape is what the row says.)
+    var cut by rememberSaveable { mutableStateOf(r != null && (r.cut || r.style == Style.COLOR && r.shape != PackShape.SYSTEM && r.shape != PackShape.OPEN)) }
+    val packCut = cut && style == Style.COLOR && packShape != PackShape.OPEN
+    var iconSize by rememberSaveable { mutableFloatStateOf(r?.size ?: 1f) }
+    val largest = if (style == Style.COLOR) PackLook.largest(packCut) else moe.shiomi.hometint.core.Keys.MAX_SCALE
+    val packSize = iconSize.coerceAtMost(largest)
     // (A new pack keeps its launcher entry: the pack's page is an app of its own; its switch hides it.)
     var hidden by rememberSaveable { mutableStateOf(r?.hidden ?: false) }
     var page by rememberSaveable { mutableStateOf(r?.page ?: true) }
@@ -214,7 +223,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     // What still has to be put right before it can be made (the button says it and goes there), if anything.
     fun missing(): Pair<Int, String>? = when {
         nameText.isEmpty() -> R.string.name_required to "name"
-        pkgFree != true -> R.string.pack_package_invalid to "advanced:group"
+        !packageForm(pkgText) -> R.string.pack_package_invalid to "advanced:group"
+        pkgFree != true -> R.string.pack_package_taken to "advanced:group"
         !versionOk -> R.string.pack_version_invalid to "advanced:group"
         !homepageOk -> R.string.homepage_invalid to "advanced:group"
         !requestOk -> R.string.email_invalid to "g:requests:0"
@@ -222,7 +232,11 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     }
     val action = stringResource(if (r == null) R.string.create else R.string.update)
     val pageHeader = stringResource(R.string.pack_page)
-    val previewData = rememberPreviewData().value
+    // Its icons as the options above have them.
+    val sample = remember(style, packShape, packCut, packSize) {
+        (r ?: Record("", "", 0, style, false, 0, "", 0)).copy(style = style, shape = packShape, cut = packCut, size = packSize)
+    }
+    val previewData = rememberPreviewData(sample).value
     val familiar = rememberFamiliar(previewData)
     val supportHeader = stringResource(R.string.support_author)
     val contactsHeader = stringResource(R.string.community_contacts)
@@ -259,7 +273,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                         if (!packageFree(pkgText)) {
                             making = false
                             snackbar.currentSnackbarData?.dismiss()
-                            snackbar.showSnackbar(resources.getString(R.string.pack_package_invalid), withDismissAction = true, duration = SnackbarDuration.Long)
+                            snackbar.showSnackbar(resources.getString(R.string.pack_package_taken), withDismissAction = true, duration = SnackbarDuration.Long)
                             return@launch
                         }
                         // (The key may still be on its way, or can't be read: said, nothing made.)
@@ -278,6 +292,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             hidden = if (r == null) hidden else r.hidden,
                             auto = auto,
                             shape = packShape,
+                            cut = packCut,
+                            size = packSize,
                             author = a,
                             description = Safe.text(description.text.toString(), LibraryRef.DESCRIPTION_MAX, multiline = true),
                             homepage = Safe.https(homepageText),
@@ -317,7 +333,9 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         // What it holds and how it behaves.
         val behaviour = buildList {
             add("style")
-            if (shapeOffered) add("shape")
+            // (A Monet icon has the launcher's shape: only OriginOS takes one from the pack.)
+            if (shapeOffered || style == Style.COLOR) add("shape")
+            add("size")
             add("auto")
             if (r == null) add("hidden")
         }
@@ -330,18 +348,29 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                 ) { style = it }
                 "shape" -> ChoiceRow(
                     stringResource(R.string.pack_shape), shapes,
-                    listOf(
+                    // (Null: the icons as the library has them.)
+                    listOfNotNull(
+                        (null to stringResource(R.string.shape_keep)).takeIf { style == Style.COLOR },
                         PackShape.SYSTEM to stringResource(R.string.pack_shape_default),
                         PackShape.CIRCLE to stringResource(R.string.pack_shape_circle),
                         PackShape.SQUARE to stringResource(R.string.pack_shape_square),
                         PackShape.COOKIE to stringResource(R.string.pack_shape_cookie),
                         PackShape.ARCH to stringResource(R.string.pack_shape_arch),
                         PackShape.OPEN to stringResource(R.string.pack_shape_open),
-                    ).filter { it.first in PackShape.choices(style == Style.COLOR) },
-                    packShape,
+                    ).filter { (it, _) -> it != PackShape.OPEN || style == Style.COLOR && (shapeOffered || packShape == PackShape.OPEN) },
+                    packShape.takeIf { style != Style.COLOR || packCut || it == PackShape.OPEN },
                     // (ColorOS reads the same icon map as OriginOS, and shows the whole pictures in it too.)
-                    supporting = stringResource(if (packShape == PackShape.OPEN) R.string.pack_shape_open_summary else R.string.pack_shape_summary),
-                ) { shape = it }
+                    supporting = when {
+                        packShape == PackShape.OPEN -> stringResource(R.string.pack_shape_open_summary)
+                        style != Style.COLOR -> stringResource(R.string.pack_shape_summary)
+                        !packCut && shapeOffered -> stringResource(R.string.pack_shape_keep_summary)
+                        else -> null
+                    },
+                ) {
+                    shape = it ?: PackShape.SYSTEM
+                    cut = it != null && it != PackShape.OPEN
+                }
+                "size" -> ScaleItem(packSize, stringResource(R.string.scale), shapes, largest, overline = true) { iconSize = it }
                 "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }
                 // (When it is made: afterwards the pack switches its launcher entry itself.)
                 else -> SwitchItem(stringResource(R.string.hide_icon), hidden, shapes) { hidden = it }
@@ -351,7 +380,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         // Its icons as they are now.
         item(contentType = "look", key = "look") {
             Box(Modifier.padding(top = Spacing.Space200).fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceBright)) {
-                IconStrip(previewData, familiar, isDark(), Spacing.Space600, Modifier.padding(horizontal = Spacing.Space200, vertical = Spacing.Space150), color = style == Style.COLOR)
+                IconStrip(previewData, familiar, isDark(), Spacing.Space600, Modifier.padding(horizontal = Spacing.Space200, vertical = Spacing.Space150), color = style == Style.COLOR, pack = sample)
             }
         }
         // For whoever else gets the pack: who made it, what it is, its page.
@@ -398,6 +427,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                     stringResource(R.string.pack_package), packageName, shapes, KeyboardType.Ascii,
                     error = stringResource(R.string.pack_package_invalid),
                     check = { packageFree(it) },
+                    refused = stringResource(R.string.pack_package_taken),
                 ) { packageForm(it.trim()) }
                 "version" -> TextFieldRow(
                     stringResource(R.string.pack_version_name), versionName, shapes, KeyboardType.Ascii,
