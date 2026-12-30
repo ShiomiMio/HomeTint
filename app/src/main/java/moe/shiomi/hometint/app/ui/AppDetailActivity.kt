@@ -493,7 +493,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
             ScaleItem(rule?.scale ?: 1f, scaleLabel, shapes) { editor.setScale(it) }
         }
 
-        if (color && colorRule?.file != null) {
+        if (color && colorRule?.file != null && !Previews.oneShape()) {
             group(null, 1, id = "color_shape") { _, shapes ->
                 ChoiceRow(
                     stringResource(R.string.color_shape), shapes,

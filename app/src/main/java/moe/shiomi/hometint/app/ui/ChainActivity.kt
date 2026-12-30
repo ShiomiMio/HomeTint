@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -27,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -42,6 +44,7 @@ import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.HyperOsIcons
 import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.PackShape
+import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.SystemIcons
 import moe.shiomi.hometint.app.data.ThemedScope
@@ -90,15 +93,21 @@ internal fun ChainScreen(nav: Nav) {
     val undoText = stringResource(R.string.undo)
     val resetText = stringResource(R.string.reset_done)
 
-    val globalScaleHeader = stringResource(R.string.section_global_scale)
+    val monetHeader = stringResource(R.string.section_mono)
+    val colorHeader = stringResource(R.string.section_color)
     val scaleLabel = stringResource(R.string.scale)
     val showHeader = stringResource(R.string.section_home_screen)
     val hyperOs = HyperOsIcons.supported
     val moduleActive = Edition.moduleActiveState()
-    val iconRows = effectRows()
+    val rows = effectRows()
+    val iconRows = rows - COLOR_ROWS
+    val colorRows = rows.filter { it in COLOR_ROWS }
     val packs by produceState(emptyList<IconPacks.Pack>(), resumed, "pack" in iconRows) {
         if ("pack" in iconRows) value = withContext(Dispatchers.IO) { runCatching { IconPacks.list(ctx, own = true) }.getOrDefault(emptyList()) }
     }
+    val colorData = if (colorRows.isEmpty()) null else rememberPreviewData().value
+    val colorApps = rememberFamiliar(colorData, colored = true)
+    val colorLargest = rememberLargest(colorData, colorApps, shaped = c.colorShape != null || c.fillShape)
     var choosingPack by rememberSaveable { mutableStateOf(false) }
     val pinned = LocalWindowInfo.current.containerDpSize.height >= PINNED_FROM
     Page(title = stringResource(R.string.icon_effects), onBack = nav.back, snackbar = snackbar, failures = EFFECTS) {
@@ -140,8 +149,37 @@ internal fun ChainScreen(nav: Nav) {
             }
         }
 
-        group(globalScaleHeader, 1) { _, shapes ->
-            ScaleItem(c.scale, scaleLabel, shapes) { s -> Store.update { it.copy(scale = Rules.clampScale(s)) } }
+        group(monetHeader, 1, id = "size") { _, shapes ->
+            ScaleItem(c.scale, scaleLabel, shapes, overline = true) { s -> Store.update { it.copy(scale = Rules.clampScale(s)) } }
+        }
+
+        // The same for the colour icons, with some of them as they come out now.
+        group(colorHeader, colorRows.size, key = { colorRows[it] }, id = "color") { i, shapes ->
+            when (colorRows[i]) {
+                "color_look" -> IconStrip(
+                    colorData, colorApps, isDark(), Spacing.Space600,
+                    Modifier.clip(shapes.shape).background(MaterialTheme.colorScheme.surfaceBright).padding(horizontal = Spacing.Space200, vertical = Spacing.Space150),
+                    color = true,
+                )
+                "color_shape" -> ChoiceRow(
+                    stringResource(R.string.pack_shape), shapes,
+                    // (The first: each icon as its library or its app's settings say. The second: Config.fillShape.)
+                    listOf(
+                        (false to null) to stringResource(R.string.shape_library),
+                        (true to null) to stringResource(R.string.follow_system),
+                        (false to PackShape.SYSTEM) to stringResource(R.string.pack_shape_default),
+                        (false to PackShape.CIRCLE) to stringResource(R.string.pack_shape_circle),
+                        (false to PackShape.SQUARE) to stringResource(R.string.pack_shape_square),
+                        (false to PackShape.COOKIE) to stringResource(R.string.pack_shape_cookie),
+                        (false to PackShape.ARCH) to stringResource(R.string.pack_shape_arch),
+                    ),
+                    (c.fillShape && c.colorShape == null) to c.colorShape,
+                    supporting = if (c.fillShape || c.colorShape != null) stringResource(R.string.fill_shape_summary) else null,
+                ) { (fill, shape) -> Store.update { it.copy(fillShape = fill, colorShape = shape) } }
+                else -> ScaleItem(c.colorSize.coerceAtMost(colorLargest), scaleLabel, shapes, colorLargest, overline = true) { s ->
+                    Store.update { it.copy(colorScale = Rules.clampScale(s)) }
+                }
+            }
         }
 
         group(showHeader, iconRows.size, key = { iconRows[it] }, id = "scope") { i, shapes ->
@@ -160,9 +198,6 @@ internal fun ChainScreen(nav: Nav) {
                     else packs.firstOrNull { it.pkg == c.launcherPack }?.label ?: c.launcherPack,
                     shapes,
                 ) { choosingPack = true }
-                "fill" -> SettingItem(R.drawable.ic_zoom_in, stringResource(R.string.fill_shape), stringResource(R.string.fill_shape_summary), c.fillShape, shapes) { on ->
-                    Store.update { it.copy(fillShape = on) }
-                }
                 // Colour icons outside the launcher (ColorOS' icon files, HyperOS' theme; root): what it does, or why
                 // it doesn't. (HyperOS: turning it on asks LSPosed for the system framework, ThemeGuard's scope; not yet
                 // tried on a Xiaomi phone.)
@@ -185,16 +220,16 @@ internal fun ChainScreen(nav: Nav) {
         // Everything on this page as it was at first. (Only while something shown differs: otherwise it would do nothing. A
         // stage not listed here is left out of the comparison: saving puts it last, where it changes nothing.)
         val atDefaults = c.chain.filter { it !in hidden } == Config.DEFAULT_CHAIN.filter { d -> hidden.none { it.stage == d.stage } } &&
-            defaults(c, iconRows).copy(chain = c.chain) == c
+            defaults(c, rows).copy(chain = c.chain) == c
         if (!atDefaults) group(null, 1, id = "reset") { _, shapes ->
             NavItem(R.drawable.ic_reset_settings, stringResource(R.string.reset_chain), null, shapes) {
                 // At once, with Undo (m3 snackbar), instead of asking first.
                 val before = Store.config
-                Store.update { defaults(it, iconRows) }
+                Store.update { defaults(it, rows) }
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     val r = snackbar.showSnackbar(resetText, actionLabel = undoText, duration = SnackbarDuration.Long)
-                    if (r == SnackbarResult.ActionPerformed) Store.update { defaults(it, iconRows, before) }
+                    if (r == SnackbarResult.ActionPerformed) Store.update { defaults(it, rows, before) }
                 }
             }
         }
@@ -227,8 +262,8 @@ internal fun effectRows(): List<String> {
     val packRow = Edition.MODULE && remember { Launchers.current(ctx) in Keys.NO_ICON_PACKS || Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER }
     // (HyperOS' own launcher: the pack is drawn into the theme, HyperOsPack, so it is offered while those icons are on.)
     val themePack = Edition.MODULE && hyperOs && !packRow && c.systemIcons
-    // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.filled).
-    val fillRow = Edition.MODULE && remember { Launchers.fillsShape() }
+    // The shape and size of the colour icons, where there are any and HomeTint draws them on the launcher itself.
+    val colorRows = c.hasColor() && Previews.looksHere(c)
     // One UI Home, vivo's launcher: Monet icons too, where these show no themed icons of HomeTint's by themselves.
     // (vivo's framework draws the icons of a pack chosen in the phone's settings itself: none there meanwhile.)
     val monetRow = Edition.MODULE && remember(resumed) {
@@ -245,11 +280,14 @@ internal fun effectRows(): List<String> {
         if (oplus && moduleActive) add("scope")
         if (monetRow) add("monet")
         if (packRow) add("pack")
-        if (fillRow) add("fill")
         if ((oplus || hyperOs) && Edition.MODULE) add("system")
         if (themePack) add("pack")
+        if (colorRows) addAll(COLOR_ROWS)
     }
 }
+
+/** Those of [effectRows] about the colour icons, in a group of their own. */
+private val COLOR_ROWS = listOf("color_look", "color_shape", "color_size")
 
 /** [c] with what this page sets as in [from]; of the launcher's options only the ones it shows ([rows]). */
 private fun defaults(c: Config, rows: List<String>, from: Config = Config()): Config = c.copy(
@@ -257,7 +295,9 @@ private fun defaults(c: Config, rows: List<String>, from: Config = Config()): Co
     scope = if ("scope" in rows) from.scope else c.scope,
     monetPictures = if ("monet" in rows) from.monetPictures else c.monetPictures,
     launcherPack = if ("pack" in rows) from.launcherPack else c.launcherPack,
-    fillShape = if ("fill" in rows) from.fillShape else c.fillShape,
+    fillShape = if ("color_shape" in rows) from.fillShape else c.fillShape,
+    colorShape = if ("color_shape" in rows) from.colorShape else c.colorShape,
+    colorScale = if ("color_size" in rows) from.colorScale else c.colorScale,
     systemIcons = if ("system" in rows) from.systemIcons else c.systemIcons,
 )
 

@@ -80,15 +80,15 @@ internal fun settingEntries(menu: Boolean): List<SettingEntry> {
         add(SettingEntry(s(R.string.section_order), page, R.drawable.ic_rule, Dest.Chain))
         if (Rules.Stage.GENERATED in chain) add(SettingEntry(s(R.string.section_gen_mode), page, R.drawable.ic_wand_stars, Dest.Chain, "g:gen_mode:0"))
         if (Rules.Stage.LIBRARY in chain) add(SettingEntry(s(R.string.same_kind), page, R.drawable.ic_collections, Dest.Chain, "g:kind:0", s(R.string.same_kind_summary)))
-        val scaleHeader = s(R.string.section_global_scale)
         add(SettingEntry(s(R.string.schemes), s(R.string.tab_home), R.drawable.ic_style, Dest.Schemes))
-        add(SettingEntry(scaleHeader, page, R.drawable.ic_zoom_in, Dest.Chain, "g:$scaleHeader:0"))
-        effects.forEach { r ->
+        add(SettingEntry(s(R.string.scale), s(R.string.section_mono), R.drawable.ic_zoom_in, Dest.Chain, "g:size:0"))
+        if ("color_shape" in effects) add(SettingEntry(s(R.string.pack_shape), s(R.string.section_color), R.drawable.ic_zoom_in, Dest.Chain, "g:color:color_shape", s(R.string.fill_shape_summary)))
+        if ("color_size" in effects) add(SettingEntry(s(R.string.scale), s(R.string.section_color), R.drawable.ic_zoom_in, Dest.Chain, "g:color:color_size"))
+        effects.filter { !it.startsWith("color_") }.forEach { r ->
             val (title, icon, about) = when (r) {
                 "scope" -> Triple(R.string.themed_scope, R.drawable.ic_home, null)
                 "monet" -> Triple(R.string.section_mono, R.drawable.ic_palette, null)
                 "pack" -> Triple(R.string.launcher_pack, R.drawable.ic_grid_view, null)
-                "fill" -> Triple(R.string.fill_shape, R.drawable.ic_zoom_in, R.string.fill_shape_summary)
                 else -> Triple(R.string.system_icons, R.drawable.ic_apps, R.string.system_icons_summary)
             }
             add(SettingEntry(s(title), page, icon, Dest.Chain, "g:scope:$r", about?.let { s(it) }.orEmpty()))

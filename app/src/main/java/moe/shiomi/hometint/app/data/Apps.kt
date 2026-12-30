@@ -12,6 +12,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -31,6 +33,7 @@ import moe.shiomi.hometint.app.LauncherShape
 import moe.shiomi.hometint.app.NightMode
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.core.AdaptiveDraw
+import moe.shiomi.hometint.core.ColorLook
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Resolver
@@ -187,35 +190,71 @@ object Previews {
     /**
      * The colour icon the launcher shows for [entry] (drawer, search, recents; the home screen where it has no Monet
      * icon): the one [colors] gives it (Store.colorMap: "file:shape[:dark]", "-" for the system's own), in dark mode
-     * with [dark] (its picture for dark mode, when it has one), drawn as the launcher draws it (IconRender.renderColor:
-     * cut to the system shape, or kept as made in the square an icon covers); else its own icon.
+     * with [dark] (its picture for dark mode, when it has one), drawn as the launcher draws it (colorPicture; [launcher]
+     * false: as an icon pack without a look of its own has it); else its own icon.
      */
     @WorkerThread
-    fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = shownDark(ctx)): Bitmap? {
+    fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = shownDark(ctx), launcher: Boolean = true): Bitmap? {
         val given = colors[entry.activityTarget] ?: colors[entry.pkg]
         val spec = given?.takeIf { it != "-" }?.split(':') ?: return ownIcon(ctx, entry, size, system = given != null)
         // (A picture for dark mode that can't be read: the icon, as the launcher draws it then.)
         val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return ownIcon(ctx, entry, size, system = false)
+        return colorPicture(ctx, image, size, spec.getOrNull(1) == "system", launcher)
+    }
+
+    /**
+     * A library's colour picture [image] as an icon (IconRender.renderColor): cut to the system shape ([shaped]), or kept as
+     * made in the square an icon covers. As the [launcher] draws it: in the shape and at the size set for all of them.
+     */
+    @WorkerThread
+    fun colorPicture(ctx: Context, image: Bitmap, size: Int, shaped: Boolean, launcher: Boolean = true): Bitmap? {
+        if (launcher) dressed(ctx, image, size, shaped)?.let { return it.first }
         val plate = plate(ctx, size)
-        val shaped = spec.getOrNull(1) == "system"
-        // (With Config.fillShape: a picture on a plate of its own as a cut one, any other on the launcher's
-        // white plate, scaled by its outline; as Launcher3Hooks.decorate draws them.)
-        if (!shaped && plate != null && plate.width == size && Store.config.fillShape && fillHere) {
-            return if (IconRender.isPlate(image)) IconRender.cutToShape(image, plate) else IconRender.fitOnPlate(image, plate)
-        }
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
+
+    /**
+     * [image] in the shape and at the size set for every colour icon ([c]), and where in the icon the picture went (the hands
+     * of a clock go there too); null when neither is set, or neither holds on the launcher here.
+     */
+    @WorkerThread
+    internal fun dressed(ctx: Context, image: Bitmap, size: Int, shaped: Boolean, c: Config = Store.config): Pair<Bitmap, RectF>? {
+        val look = (if (looksHere(c)) c.colorLook() else null) ?: return null
+        val plate = plate(ctx, size)
+        val place = plate?.let { IconRender.opaqueSquare(it) } ?: Rect(0, 0, size, size)
+        val drawn = look.placed(image, place.width(), shaped) { plate?.let(ColorLook::trimmed) }
+        val out = createBitmap(size, size).also { IconRender.drawAt(Canvas(it), drawn.picture, place.left, place.top, null) }
+        return out to drawn.place(image.width, image.height).apply { offset(place.left.toFloat(), place.top.toFloat()) }
+    }
+
+    /** The largest size that still changes a colour icon ([colors], as for colorIcon) of [apps]: until its picture reaches the edge (ColorLook). */
+    @WorkerThread
+    fun largest(apps: List<AppEntry>, colors: Map<String, String>): Float {
+        val most = apps.maxOfOrNull { e ->
+            val spec = (colors[e.activityTarget] ?: colors[e.pkg])?.takeIf { it != "-" }?.split(':')
+            // (Cut to the system's shape: it fills its place.)
+            if (spec == null || spec.getOrNull(1) == "system") 1f else Store.color(spec[0])?.let(ColorLook::reach) ?: 1f
+        } ?: 1f
+        // (Whole percents, as the slider has them.)
+        return (kotlin.math.floor(most * 100f) / 100f).coerceIn(1f, Keys.MAX_SCALE)
+    }
+
+    /** Whether HomeTint draws the colour icons on the launcher here itself, so that a shape and a size for all of them hold (Config.colorLook). */
+    fun looksHere(c: Config = Store.config): Boolean = shapesHere || Edition.MODULE && HyperOsIcons.supported && c.systemIcons
+
+    /** Whether every colour icon has one shape on the launcher here: what each library says about it doesn't show then. */
+    fun oneShape(c: Config = Store.config): Boolean = (c.colorShape != null || c.fillShape) && looksHere(c)
 
     /** [entry]'s icon in a colour icon pack that changes its icons ([look]), as the pack has it; one it has none for as [colorIcon]. */
     @WorkerThread
     internal fun packIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, look: PackLook, size: Int, dark: Boolean = shownDark(ctx)): Bitmap? {
         val spec = (colors[entry.activityTarget] ?: colors[entry.pkg])?.takeIf { it != "-" }?.split(':')
-        val image = spec?.let { (it.getOrNull(2)?.takeIf { dark }?.let(Store::color)) ?: Store.color(it[0]) } ?: return colorIcon(ctx, entry, colors, size, dark)
+        val image = spec?.let { (it.getOrNull(2)?.takeIf { dark }?.let(Store::color)) ?: Store.color(it[0]) } ?: return colorIcon(ctx, entry, colors, size, dark, launcher = false)
         return look.draw(image, size, spec.getOrNull(1) == "system") { plate(ctx, size) }
     }
 
-    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes. */
-    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.fillsShape() }
+    /** Whether the module draws the colour icons in this phone's launcher. */
+    private val shapesHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.drawsColor() }
 
     /** Whether the module works in Pixel's or AOSP's Launcher3 here, which reads no icon packs. */
     private val launcher3 by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }

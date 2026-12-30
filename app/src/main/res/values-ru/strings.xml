@@ -91,7 +91,6 @@
     <string name="preview_home">Главный экран</string>
     <string name="preview_drawer">Меню приложений</string>
     <string name="section_order">Порядок</string>
-    <string name="section_global_scale">Размер</string>
     <string name="section_gen_mode">Генерация</string>
     <string name="reset_chain">Сбросить</string>
     <string name="theme">Тема</string>
@@ -376,7 +375,7 @@
     <string name="system_icons_summary">Действует в приложении «Настройки», меню «Поделиться» и других системных экранах. Значки обрезаются по форме системных значков.</string>
     <string name="same_kind">Одинаковые значки для системных приложений одного типа</string>
     <string name="same_kind_summary">Если в библиотеке значков нет значка для «Контактов», «Камеры», «Часов» или другого системного приложения этого телефона, используется её значок для такого же приложения других телефонов.</string>
-    <string name="fill_shape">Заполнять форму значка</string>
+    <string name="shape_library">Как в библиотеке</string>
     <string name="fill_shape_summary">Цветные значки со своим фоном заполняют форму, остальные показываются на белом фоне</string>
     <string name="launcher_pack">Набор значков для лаунчера</string>
     <string name="launcher_pack_none">Не использовать</string>

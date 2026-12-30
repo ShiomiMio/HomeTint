@@ -62,7 +62,6 @@ import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.PackKeys
-import moe.shiomi.hometint.app.data.PackLook
 import moe.shiomi.hometint.app.data.PackNames
 import moe.shiomi.hometint.app.data.PackShape
 import moe.shiomi.hometint.app.data.PackSupport
@@ -138,7 +137,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     var cut by rememberSaveable { mutableStateOf(r != null && (r.cut || r.style == Style.COLOR && r.shape != PackShape.SYSTEM && r.shape != PackShape.OPEN)) }
     val packCut = cut && style == Style.COLOR && packShape != PackShape.OPEN
     var iconSize by rememberSaveable { mutableFloatStateOf(r?.size ?: 1f) }
-    val largest = if (style == Style.COLOR) PackLook.largest(packCut) else moe.shiomi.hometint.core.Keys.MAX_SCALE
+    val largest = if (style == Style.COLOR) moe.shiomi.hometint.core.ColorLook.largest(packCut) else moe.shiomi.hometint.core.Keys.MAX_SCALE
     val packSize = iconSize.coerceAtMost(largest)
     // (A new pack keeps its launcher entry: the pack's page is an app of its own; its switch hides it.)
     var hidden by rememberSaveable { mutableStateOf(r?.hidden ?: false) }
@@ -221,6 +220,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     }
     val previewData = rememberPreviewData(sample).value
     val familiar = rememberFamiliar(previewData)
+    val colorLargest = rememberLargest(previewData, familiar, packCut)
+    val sizeEnd = if (style == Style.COLOR) colorLargest else largest
     val supportHeader = stringResource(R.string.support_author)
     val contactsHeader = stringResource(R.string.community_contacts)
     val requestsHeader = stringResource(R.string.pack_requests)
@@ -353,7 +354,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                     shape = it ?: PackShape.SYSTEM
                     cut = it != null && it != PackShape.OPEN
                 }
-                "size" -> ScaleItem(packSize, stringResource(R.string.scale), shapes, largest, overline = true) { iconSize = it }
+                "size" -> ScaleItem(packSize.coerceAtMost(sizeEnd), stringResource(R.string.scale), shapes, sizeEnd, overline = true) { iconSize = it }
                 "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }
                 // (When it is made: afterwards the pack switches its launcher entry itself.)
                 else -> SwitchItem(stringResource(R.string.hide_icon), hidden, shapes) { hidden = it }

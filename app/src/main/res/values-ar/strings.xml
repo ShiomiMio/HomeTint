@@ -91,7 +91,6 @@
     <string name="preview_home">الشاشة الرئيسية</string>
     <string name="preview_drawer">درج التطبيقات</string>
     <string name="section_order">الترتيب</string>
-    <string name="section_global_scale">الحجم</string>
     <string name="section_gen_mode">طريقة الإنشاء</string>
     <string name="reset_chain">إعادة الضبط</string>
     <string name="theme">المظهر</string>
@@ -376,7 +375,7 @@
     <string name="system_icons_summary">ينطبق على «الإعدادات» وقائمة المشاركة وشاشات النظام الأخرى. يتم قص الأيقونات حسب شكل أيقونات النظام.</string>
     <string name="same_kind">الأيقونة نفسها لتطبيقات النظام من النوع نفسه</string>
     <string name="same_kind_summary">إذا لم تتضمن مكتبة الأيقونات أيقونة لجهات الاتصال أو الكاميرا أو الساعة أو تطبيق نظام آخر على هذا الجهاز، فستُستخدم أيقونتها للتطبيق من النوع نفسه على الأجهزة الأخرى.</string>
-    <string name="fill_shape">ملء شكل الأيقونة</string>
+    <string name="shape_library">حسب المكتبة</string>
     <string name="fill_shape_summary">تملأ الأيقونات الملونة ذات الخلفية الخاصة الشكلَ، وتوضع الأخرى على خلفية بيضاء</string>
     <string name="launcher_pack">حزمة أيقونات المشغّل</string>
     <string name="launcher_pack_none">بلا</string>

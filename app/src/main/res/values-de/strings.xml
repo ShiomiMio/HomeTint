@@ -91,7 +91,6 @@
     <string name="preview_home">Startbildschirm</string>
     <string name="preview_drawer">App-Drawer</string>
     <string name="section_order">Reihenfolge</string>
-    <string name="section_global_scale">Größe</string>
     <string name="section_gen_mode">Generierung</string>
     <string name="reset_chain">Zurücksetzen</string>
     <string name="theme">Design</string>
@@ -376,7 +375,7 @@
     <string name="system_icons_summary">Gilt für Einstellungen, das Teilen-Menü und andere Systemansichten. Symbole werden auf die Form der Systemsymbole zugeschnitten.</string>
     <string name="same_kind">Gleiche Symbole für gleichartige System-Apps</string>
     <string name="same_kind_summary">Hat eine Symbolbibliothek kein Symbol für Kontakte, Kamera, Uhr oder eine andere System-App dieses Geräts, wird ihr Symbol für die gleichartige App anderer Geräte verwendet.</string>
-    <string name="fill_shape">Symbolform ausfüllen</string>
+    <string name="shape_library">Wie in der Bibliothek</string>
     <string name="fill_shape_summary">Farbsymbole mit eigenem Hintergrund füllen die Form aus, andere liegen auf weißem Grund</string>
     <string name="launcher_pack">Symbolpaket für den Launcher</string>
     <string name="launcher_pack_none">Keins</string>

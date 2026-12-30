@@ -8,6 +8,7 @@ import android.content.pm.LauncherActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import java.util.concurrent.atomic.AtomicLong;
+import moe.shiomi.hometint.core.ColorLook;
 import moe.shiomi.hometint.core.IconRender;
 
 /**
@@ -94,6 +95,21 @@ final class ColorLayer {
         }
         Rect place = cut ? null : plate != null ? IconRender.alphaBounds(plate, 128) : content;
         return IconRender.renderColor(ctx, color, size, cut, place, cut ? plate : null);
+    }
+
+    /** The launcher's icon shape in one colour, [size] px a side with the room it keeps around icons; null when it can't be told. */
+    static Bitmap iconShape(Context ctx, int size) {
+        // (Pixel Launcher and AOSP Launcher3 have an icon shape setting of their own.)
+        Bitmap plate = Launcher3Hooks.active() ? Launcher3Hooks.shape(ctx, size) : null;
+        if (plate == null) plate = PackLaunchers.plate(size);
+        return plate != null ? plate : MonoLayer.plate(size);
+    }
+
+    /** That shape without the room, about [size] px a side: for a picture that is put where the room begins (ColorLook). */
+    static Bitmap trimmedShape(int size) {
+        Context ctx = StatusReport.application();
+        Bitmap plate = ctx == null ? null : iconShape(ctx, size);
+        return plate == null ? null : ColorLook.trimmed(plate);
     }
 
     /**

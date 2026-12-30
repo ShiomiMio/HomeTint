@@ -9,7 +9,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The shape and size a pack gives its icons: which packs have a look of their own, and how far one can be made larger. */
+/** The shape and size a pack gives its icons: which packs have a look of their own. */
 class PackLookTest {
     private fun pack(style: Style = Style.COLOR, shape: PackShape = PackShape.SYSTEM, cut: Boolean = false, size: Float = 1f) =
         Record("p", "p", 1, style, false, 0, "", 0, shape = shape, cut = cut, size = size)
@@ -51,14 +51,5 @@ class PackLookTest {
         assertEquals(0.4f, IconPackExport.sized(c, 0.5f).scale, 0.001f)
         // (Within what a size can be.)
         assertEquals(1.5f, IconPackExport.sized(c.copy(scale = 1.4f), 1.5f).scale, 0.001f)
-    }
-
-    @Test
-    fun anIconGrowsUntilItReachesTheEdge() {
-        assertEquals(2f, PackLook.room(25, 75, 100), 0.001f)
-        assertEquals(1f, PackLook.room(0, 100, 100), 0.001f)
-        // Off the middle: the nearer side counts.
-        assertEquals(1.25f, PackLook.room(10, 60, 100), 0.001f)
-        assertEquals(1f, PackLook.largest(cut = true), 0f)
     }
 }

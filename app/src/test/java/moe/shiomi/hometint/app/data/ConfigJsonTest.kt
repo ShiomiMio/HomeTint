@@ -44,6 +44,8 @@ class ConfigJsonTest {
             scope = ThemedScope.SYSTEM,
             colorRules = linkedMapOf("com.a" to ColorRule(color, ColorShape.SYSTEM, "pack", "A"), "com.h" to ColorRule(null)),
             systemIcons = true,
+            colorShape = PackShape.COOKIE,
+            colorScale = 0.9f,
         )
         assertEquals(c, Config.fromJson(JSONObject(c.toJson().toString())))
         assertEquals(Config(), Config.fromJson(JSONObject(Config().toJson().toString())))
@@ -120,11 +122,15 @@ class ConfigJsonTest {
                       "com.g":{"kind":"generated","origin":{"kind":"image","src":"../s","pack":"bad pack","name":"n"}}},
              "libraries":[{"id":"../L1","name":"x"},{"id":"L1","name":"","saved":true,"count":-5},{"id":"L2","name":"Two","saved":true,
                            "homepage":"http://plain.example","cover":"c123","lib_version":"${"9".repeat(500)}"}],
+             "color_shape":"open","color_scale":-3,
              "color_rules":{"com.h":{"f":"../c","from":"anywhere","s":"round"},"bad target!":{"f":null}}}
         """.trimIndent()
         val c = Config.fromJson(JSONObject(bad))
         assertEquals(Rules.clampScale(40f), c.scale)
         assertEquals(GenMode.AUTO, c.genMode)
+        // (Icons as they are: no shape to give all of them.)
+        assertEquals(null, c.colorShape)
+        assertEquals(Rules.clampScale(-3f), c.colorScale)
         assertEquals(ThemedScope.HOME, c.scope)
         assertEquals(listOf("com.g"), c.rules.keys.toList())
         assertEquals(Origin(Origin.KIND_IMAGE, name = "n"), c.rules.getValue("com.g").origin)

@@ -34,6 +34,7 @@ import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.Xposed
+import moe.shiomi.hometint.core.ColorLook
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Resolver
@@ -1089,8 +1090,9 @@ object Store {
             val rulesText = c.rulesText()
             val libraryText = library.entries.joinToString("\n") { "${it.key}=${it.value}" }
             val chain = c.chainText()
+            val colorLook = ColorLook.text(c.colorLook())
             val digest = listOf(rulesText, libraryText, chain, c.scale, c.genMode.id, c.debug, c.scope.id, colorsText, files.sorted(), c.launcherPack,
-                live.text, c.fillShape, c.launcherMenu, c.monetPictures, ownIcons).toString()
+                live.text, c.fillShape, colorLook, c.launcherMenu, c.monetPictures, ownIcons).toString()
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val stamp = System.currentTimeMillis()
@@ -1105,6 +1107,7 @@ object Store {
                 Keys.ICON_PACK to c.launcherPack,
                 Keys.LIVE to live.text,
                 Keys.FILL_SHAPE to c.fillShape,
+                Keys.COLOR_LOOK to colorLook,
                 Keys.LAUNCHER_MENU to c.launcherMenu,
                 Keys.MONET to c.monetPictures,
                 Keys.OWN_ICONS to ownIcons,

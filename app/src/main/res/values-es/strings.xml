@@ -91,7 +91,6 @@
     <string name="preview_home">Pantalla de inicio</string>
     <string name="preview_drawer">Panel de aplicaciones</string>
     <string name="section_order">Orden</string>
-    <string name="section_global_scale">Tamaño</string>
     <string name="section_gen_mode">Generación</string>
     <string name="reset_chain">Restablecer</string>
     <string name="theme">Tema</string>
@@ -376,7 +375,7 @@
     <string name="system_icons_summary">Se aplica a Ajustes, al menú para compartir y a otras pantallas del sistema. Los iconos se recortan a la forma de icono del sistema.</string>
     <string name="same_kind">Mismos iconos para apps del sistema del mismo tipo</string>
     <string name="same_kind_summary">Si una biblioteca de iconos no tiene icono para Contactos, Cámara, Reloj u otra app del sistema de este teléfono, usa su icono para la app del mismo tipo de otros teléfonos.</string>
-    <string name="fill_shape">Rellenar la forma del icono</string>
+    <string name="shape_library">Según la biblioteca</string>
     <string name="fill_shape_summary">Los iconos a color con fondo propio rellenan la forma; los demás van sobre un fondo blanco</string>
     <string name="launcher_pack">Paquete de iconos del launcher</string>
     <string name="launcher_pack_none">Ninguno</string>
