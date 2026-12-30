@@ -849,7 +849,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val s = webAdminOnly(c, if (known) "/admin/library/$id" else "/admin") ?: return
         val f = (if (known) libraryFile(id) else null)
             ?: return webAdminPage(c, lang, "404", web.notFound(lang, "err_not_found"), status = 404)
-        webAdminPage(c, lang, f.lib.name, web.adminLibrary(lang, webViewer(s), f, f.sameContent.associate { it.id to libraryState(it) }, REASONS))
+        webAdminPage(c, lang, f.lib.name, web.adminLibrary(lang, webViewer(s), f, f.sameContent.associate { it.id to libraryState(it) }, REASONS, iconsFrom(c)))
     }
 
     /** The admins' log, [Web.ADMIN_LOG_PAGE] lines a page, narrowed by admin, action or target; each target linked to its file. */
@@ -1085,9 +1085,12 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val item = webItem(l)
         val more = store.byOwnerId(l.ownerId, l.owner).filter { it.id != l.id && listed(it) }.sortedByDescending { it.updated }.take(MORE_FROM).map(::webItem)
         val reviews = webReviews(reviewsPage(webSession(c), l, null, 0), 0)
-        c.webHtml(200, web.page(lang, l.name + " · " + config.name, web.library(lang, item, viewer, more, reviews), viewer, current = "catalog",
+        c.webHtml(200, web.page(lang, l.name + " · " + config.name, web.library(lang, item, viewer, more, reviews, iconsFrom(c)), viewer, current = "catalog",
             preview = web.libraryPreview(lang, item), back = "/", here = "/library/$id"), lang.tag)
     }
+
+    /** From which of its icons on a library's page shows them ("icons"). */
+    private fun iconsFrom(c: Call): Int = c.query["icons"]?.toIntOrNull()?.coerceIn(0, 1_000_000) ?: 0
 
     /** An uploader's page: found while they have public libraries. */
     private fun webUser(c: Call, login: String) {

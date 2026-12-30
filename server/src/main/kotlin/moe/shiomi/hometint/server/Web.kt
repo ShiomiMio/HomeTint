@@ -429,10 +429,12 @@ ${if (kept.isEmpty()) empty(lang, lang.t("community_empty"), null, WebIcons.BOOK
 
     /**
      * One library's page (as Google Play's app pages): its header (picture, name, uploader, the download and toggles),
-     * figures; then about, its icons, details, support; the uploader's other libraries ([more]) beside it on wide windows.
+     * figures; then about, its icons (from the one numbered [icons] of each kind on), details, support; the uploader's
+     * other libraries ([more]) beside it on wide windows.
      */
-    fun library(lang: Lang, i: Item, viewer: Viewer? = null, more: List<Item> = emptyList(), reviews: Reviews? = null): String {
+    fun library(lang: Lang, i: Item, viewer: Viewer? = null, more: List<Item> = emptyList(), reviews: Reviews? = null, icons: Int = 0): String {
         val l = i.lib
+        val part = part(l, icons)
         val dialogs = StringBuilder()
         val ratings = reviews?.let { reviewsBlock(lang, viewer, i, it, "/library/${l.id}", full = false, dialogs) }.orEmpty()
         val name = esc(title(l, lang.locale))
@@ -460,7 +462,7 @@ ${if (kept.isEmpty()) empty(lang, lang.t("community_empty"), null, WebIcons.BOOK
             reportForm(lang, viewer, "report/${l.id}", "/library/${l.id}", lang.t("community_report"), listOf("copyright", "inappropriate", "broken", "other")) else ""
         val more = if (more.isEmpty()) "" else """<section class="block">${sectionTitle(lang.tn("srv_more_from", who(i)), base + "user/" + l.owner)}${cards(lang, more, showOwner = false)}</section>"""
         return """<main class="page detail">
-${back(lang, "/", lang.t("libraries"))}
+${if (part.from == 0) back(lang, "/", lang.t("libraries")) else back(lang, "/library/${l.id}", bdi(title(l, lang.locale)))}
 <header class="article-head"><div class="article-text">
 <p class="eyebrow"><a class="by" href="${esc(base)}user/${esc(l.owner)}">${avatar(who(i), "avatar tiny", i.ownerAvatar)}${bdi(who(i))}</a>${if (l.license.isEmpty()) "" else "<span>${esc(l.license)}</span>"}</p>
 <h1 class="display"><bdi>$name</bdi></h1>
@@ -470,7 +472,7 @@ ${if (reviews != null) ratingSummary(lang, i) else ""}
 <p class="hint">${lang.t("srv_import_hint")}</p>
 </div><div class="article-art">${cover(l, "cover large")}</div></header>
 $figures
-${previews(lang, l)}
+${previews(lang, l, part, "library/${l.id}")}
 <section class="block">${sectionTitle(lang.t("srv_details"))}$details</section>
 ${support(lang, i.support)}
 $ratings
@@ -480,25 +482,38 @@ $report
 $dialogs${script()}"""
     }
 
+    /** A library's icons by kind ([cells]: none where its zip can't be read), of which a page shows those [from] on. */
+    private class Part(val cells: Map<String, List<LibraryIcons.Cell>>, val from: Int)
+
+    private fun part(l: Library, from: Int): Part {
+        val cells = iconIndex(l.sha256)?.cells.orEmpty().groupBy { it.kind }
+        // (Past the last one of each kind, as after a new version with fewer: from the start.)
+        return Part(cells, if (cells.values.any { it.size > from }) from else 0)
+    }
+
     /**
-     * Every icon of the library, as the app's import preview shows them: a section of Monet icons on their plates, then
-     * one of colour icons, each named by the app it is for (the server knows no app's label). Read from the zip
-     * ([LibraryIcons]); where it can't be, the previews kept at upload (up to four besides a cover).
+     * The library's icons, as the app's import preview shows them: a section of Monet icons on their plates, then one of
+     * colour icons, each named by the app it is for (the server knows no app's label); [ICONS_PAGE] of each, the next
+     * ones behind a link to [page] again, as a library may have tens of thousands. Read from the zip ([LibraryIcons]);
+     * where it can't be, the previews kept at upload (up to four besides a cover).
      */
-    private fun previews(lang: Lang, l: Library): String {
+    private fun previews(lang: Lang, l: Library, part: Part, page: String): String {
         fun cell(src: String?, kind: String, app: String?): String {
-            val name = app?.let(::esc).orEmpty()
+            // (Longer than a package name can be: left out, or a page of such names would be mostly them.)
+            val name = app?.takeIf { it.length <= ICON_NAME_MAX }?.let(::esc).orEmpty()
             // (An icon too large to serve: its cell, empty.)
             val img = if (src == null) "" else """<img src="$src" alt="$name"${if (name.isEmpty()) "" else " title=\"$name\""} loading="lazy" decoding="async">"""
             return "<li>" + (if (kind == "mono") "<span class=\"mono\">$img</span>" else img) + "</li>"
         }
-        fun section(kind: String, cells: List<String>) =
-            if (cells.isEmpty()) "" else """<section class="block">${sectionTitle(lang.t(if (kind == "mono") "section_mono" else "section_color"))}<ul class="previews">""" +
-                cells.joinToString("") + "</ul></section>"
-        val index = iconIndex(l.sha256)
-        if (index != null && index.cells.isNotEmpty()) {
+        fun section(kind: String, shown: List<String>, more: Boolean = false) =
+            if (shown.isEmpty()) "" else """<section class="block" id="icons-$kind">${sectionTitle(lang.t(if (kind == "mono") "section_mono" else "section_color"))}<ul class="previews">""" +
+                shown.joinToString("") + "</ul>" + (if (more) showMore(lang, "$base$page?icons=${part.from + ICONS_PAGE}#icons-$kind") else "") + "</section>"
+        if (part.cells.isNotEmpty()) {
             val src = { n: Int -> if (n < 0) null else "${esc(base)}files/${l.sha256}/icon/$n" }
-            return listOf("mono", "color").joinToString("") { k -> section(k, index.cells.filter { it.kind == k }.map { cell(src(it.image), k, it.app) }) }
+            return listOf("mono", "color").joinToString("") { k ->
+                val all = part.cells[k].orEmpty()
+                section(k, all.drop(part.from).take(ICONS_PAGE).map { cell(src(it.image), k, it.app) }, all.size > part.from + ICONS_PAGE)
+            }
         }
         val kept = l.previews.indices.filter { l.kind(it) != "cover" }
         return listOf("mono", "color").joinToString("") { k ->
@@ -1644,9 +1659,9 @@ ${riskBlock(lang, p.risk)}$libraries$decisions$about$sent$incidents
      * A library's file, for admins: its head (uploader, state, name, description; its public page, the zip, hiding or
      * putting it back, taking it down); its figures; its details (the repository it comes from too); its icons; its
      * reports (never who sent them); the decisions about it; the same zip uploaded by others; what speaks against its
-     * uploader. [states]: those copies' states.
+     * uploader. [states]: those copies' states. [icons]: as in [library].
      */
-    fun adminLibrary(lang: Lang, v: Viewer, f: Server.LibraryFile, states: Map<String, String>, rules: Collection<String>): String {
+    fun adminLibrary(lang: Lang, v: Viewer, f: Server.LibraryFile, states: Map<String, String>, rules: Collection<String>, icons: Int = 0): String {
         val l = f.lib
         val back = "/admin/library/${l.id}"
         val dialogs = StringBuilder()
@@ -1699,7 +1714,7 @@ ${if (description.isEmpty()) "" else """<p class="lead" dir="auto">$description<
 ${stats(listOf(lang.n(f.downloads) to lang.t("srv_downloads"), lang.n(f.downloads7) to lang.p("srv_last_days", 7), lang.n(f.downloads30) to lang.p("srv_last_days", 30),
             lang.n(f.likes) to lang.t("srv_stat_likes"), lang.n(f.kept) to lang.t("community_kept")))}
 <section class="block">${sectionTitle(lang.t("srv_details"))}$details</section>
-${previews(lang, l)}$reports$decisions$same${riskBlock(lang, f.risk)}
+${previews(lang, l, part(l, icons), "admin/library/${l.id}")}$reports$decisions$same${riskBlock(lang, f.risk)}
 </main>$dialogs${script()}"""
     }
 
@@ -2182,6 +2197,10 @@ ${back(lang, from.ifEmpty { "/" })}
 
         /** How many cards a list shows at first, and how many more each "show more" adds. */
         const val PAGE = 48
+
+        /** How many icons of each kind a library's page shows at a time, and the longest name one is given there. */
+        const val ICONS_PAGE = 240
+        private const val ICON_NAME_MAX = 255
 
         /** How many wishes or feedback an author's page shows at a time. */
         const val REQUESTS = 100

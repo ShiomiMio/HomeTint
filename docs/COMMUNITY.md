@@ -293,7 +293,8 @@ uploads page only) script, and are shown in the browser's language (or the one c
   more);
 - `/authors`: the author list; `?q=` searches, `?sort=popular|likes|downloads|followers|libraries|new` sorts, `?n=` as
   above;
-- `/library/<id>`: the library's images, details, download button and the uploader's ways to support;
+- `/library/<id>`: the library's images, details, download button and the uploader's ways to support; `?icons=` starts
+  its icons at that position (240 of each kind at a time, Show more);
 - `/user/<GitHub user name>`: the author's profile picture, display name, about text, statistics, contacts, GitHub
   account, ways to support and public libraries; signed-in users can follow the author.
 - `/sign-in?next=<page on this site>`: signs in with GitHub (a consent page is shown first), then returns to that

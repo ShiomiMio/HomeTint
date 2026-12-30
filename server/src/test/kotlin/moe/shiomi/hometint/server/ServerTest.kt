@@ -2567,6 +2567,72 @@ class ServerTest {
     }
 
     @Test
+    fun aLibrarysPageShowsItsIconsAPartAtATime() {
+        val alice = signIn("alice")
+        val icon = png(16)
+        val long = "com." + "a".repeat(200) + "/com." + "B".repeat(200)
+        fun lib(mono: Int, color: Int, aliases: Map<String, String> = emptyMap()) = zip(
+            mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to "Many", "license" to "CC0 1.0", "aliases" to aliases)).toByteArray()) +
+                (0 until mono).associate { "com.m$it.x/monochrome.png" to icon } + (0 until color).associate { "com.c$it.x/icon.png" to icon })
+        val made = json(send("POST", "api/v1/libraries", lib(Web.ICONS_PAGE * 2 + 10, 3, mapOf(long to "com.m0.x")), alice, "application/zip")).obj("library")!!
+        val id = made.str("id")
+        fun page(query: String = "") = String(send("GET", "library/$id$query").body())
+        fun icons(page: String) = Regex("files/${made.str("sha256")}/icon/([0-9]+)\"").findAll(page).map { it.groupValues[1].toInt() }.toList()
+        val next = "library/$id?icons="
+        // The first of each kind, and the way to the next where the list is cut; the figures count them all.
+        val first = page()
+        assertEquals((0 until Web.ICONS_PAGE).toList() + (490 until 493), icons(first))
+        assertTrue(first.contains("$next${Web.ICONS_PAGE}#icons-mono\"") && !first.contains("#icons-color\""))
+        assertTrue(first.contains("<span class=\"stat-value\">491</span>"))
+        assertTrue(first.contains("title=\"com.m0.x\""))
+        // The next ones only, back to the library by its name, signing in and the shared picture as on the first.
+        val second = page("?icons=${Web.ICONS_PAGE}")
+        assertEquals((Web.ICONS_PAGE until Web.ICONS_PAGE * 2).toList(), icons(second))
+        assertTrue(second.contains("<nav class=\"crumbs\"><a href=\"/library/$id\">") && second.contains("<bdi>Many</bdi></span></a></nav>"))
+        fun kept(page: String) = Regex("sign-in\\?next=[^\"]*|og:image\" content=\"[^\"]*").findAll(page).map { it.value }.toList()
+        assertEquals(kept(first), kept(second))
+        // The last ones, an app sharing another's icon among them: its long name is left out.
+        val last = page("?icons=${Web.ICONS_PAGE * 2}")
+        assertEquals((Web.ICONS_PAGE * 2 until Web.ICONS_PAGE * 2 + 10).toList() + 0, icons(last))
+        assertFalse(last.contains("?icons=") || last.contains(long))
+        assertTrue(last.contains("icon/0\" alt=\"\" loading"))
+        // Past the end, or no number: the first ones.
+        for (q in listOf("?icons=100000", "?icons=-5", "?icons=x", "?icons=")) assertEquals(q, icons(first), icons(page(q)))
+        // The admins' page of it: the same parts, on that page.
+        val admin = webSignIn("admin")
+        fun forAdmins(query: String = "") = String(send("GET", "admin/library/$id$query", cookie = admin).body())
+        assertEquals(icons(first), icons(forAdmins()))
+        assertTrue(forAdmins().contains("\"/admin/library/$id?icons=${Web.ICONS_PAGE}#icons-mono\""))
+        assertEquals(icons(second), icons(forAdmins("?icons=${Web.ICONS_PAGE}")))
+    }
+
+    @Test
+    fun theListsOfIconsInMemoryAreBoundedByWhatIsInThem() {
+        fun make(name: String, icons: Int) = File(dir, "$name.zip").writeBytes(zip(
+            mapOf("hometint-library.json" to Json.write(mapOf("format" to 2, "name" to name)).toByteArray()) + (0 until icons).associate { "com.a$it.x/icon.png" to png(16) }))
+        // (A list no longer in memory can't be made again once its zip is gone.)
+        fun gone(name: String) = File(dir, "$name.zip").delete()
+        val icons = LibraryIcons(dir, max = 3, maxListed = 40)
+        for (name in listOf("a", "b", "c", "d")) {
+            make(name, 5)
+            assertEquals(5, icons.index(name)!!.cells.size)
+            gone(name)
+        }
+        // By their number: the least recently used went.
+        assertNull(icons.index("a"))
+        assertTrue(icons.index("b") != null && icons.index("d") != null)
+        // By their icons: one of 30 icons (and images) is over the limit alone, and stays as the newest.
+        make("large", 30)
+        assertEquals(30, icons.index("large")!!.images.size)
+        gone("large")
+        assertTrue(icons.index("large") != null)
+        assertTrue(listOf("b", "c", "d").all { icons.index(it) == null })
+        make("e", 5)
+        assertEquals(5, icons.index("e")!!.cells.size)
+        assertNull(icons.index("large").takeIf { gone("e") })
+    }
+
+    @Test
     fun contentTakenDownIsKnownByItsIconsAndItsUploaderWaitsForAnAdmin() {
         val alice = signIn("alice")
         val bob = signIn("bob")
