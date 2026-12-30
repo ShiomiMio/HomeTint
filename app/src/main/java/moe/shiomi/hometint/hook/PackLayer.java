@@ -89,6 +89,13 @@ final class PackLayer {
         return d != null && asIs.contains(d);
     }
 
+    /** [again], pack clock [clock] made anew, drawn as that one: as the pack made it, with an outline of its own or not. */
+    static Drawable asMade(Drawable clock, Drawable again) {
+        if (drawnAsIs(clock)) drawAsIs(again);
+        if (ownOutline(clock)) outlined.add(again);
+        return again;
+    }
+
     // ------------------------------------------------------------------------------------------------- which pack
 
     /** Whether this launcher applies an icon pack itself (the framework of ColorOS and OriginOS), in part. */

@@ -317,7 +317,7 @@ final class LibraryLive {
             }
             if (face == null) {
                 if (mono == null) return null;
-                Drawable shown = Launcher3Hooks.decorate(ctx, ai, Launcher3Hooks.withPack(ctx, ai, d));
+                Drawable shown = Launcher3Hooks.decorated(ctx, ai, d);
                 asIs = PackLayer.drawnAsIs(shown);
                 face = faceOf(shown, mono);
                 whole = asIs && Launcher3Hooks.flat(shown) != null || PackLayer.ownOutline(shown);
@@ -696,13 +696,13 @@ final class LibraryLive {
     }
 
     /**
-     * Launcher3's live clock [d] with another monochrome layer: its own layers at glyph size [scale] ([own]), or still
-     * [glyph]; null when [d] is no live clock.
+     * Launcher3's live clock [d] with another monochrome layer: those of the app's own clock [of] (or [d] itself) at glyph
+     * size [scale] ([own]), or still [glyph]; null when [d] is no live clock.
      */
-    static Drawable withGlyph(Drawable d, String pkg, boolean own, float scale, Drawable glyph) {
+    static Drawable withGlyph(Drawable d, Drawable of, String pkg, boolean own, float scale, Drawable glyph) {
         Face face = ownFace(d);
         if (face == null) return null;
-        Drawable layers = own ? ownMonet(d, face, scale) : null;
+        Drawable layers = own ? ownMonet(of, face, scale) : null;
         return make(pkg, face, layers != null ? layers : glyph, false);
     }
 

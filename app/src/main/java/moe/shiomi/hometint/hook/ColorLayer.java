@@ -80,6 +80,15 @@ final class ColorLayer {
         }
     }
 
+    /** A copy of cache entry [info] with the colour icon a library gives activity [cn]; null when none does. */
+    static Object copy(Context ctx, ComponentName cn, Object info) throws Exception {
+        LiveConfig.ColorIcon c = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
+        int size = c != null && Ref.get(info, "icon") instanceof Bitmap icon ? icon.getWidth() : 0;
+        Bitmap color = size <= 1 ? null : c.bitmap(size);
+        Bitmap out = color == null ? null : render(ctx, color, size, c.shaped, MonoLayer.plate(size), null);
+        return out == null ? null : copyWith(info, out);
+    }
+
     /**
      * Colour icon [color] at [size], [shaped]: cut to [plate], the one the Monet icons use, so both have the system's shape
      * at the same size. One kept as made is as large as that plate (the icon it replaces may be an icon pack's picture of

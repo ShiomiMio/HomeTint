@@ -4,11 +4,18 @@ package moe.shiomi.hometint.hook;
 
 import android.content.Context;
 import android.content.pm.ActivityInfo;
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.os.Process;
 import android.view.accessibility.AccessibilityManager;
 import java.lang.reflect.Field;
+import java.util.List;
 
 /**
  * ColorOS: a library's colour icons in recents. The launcher asks its icon provider for these icons by activity and keeps
@@ -21,13 +28,39 @@ final class RecentsIcons {
     private static Class<?> cProvider;
     private static volatile boolean failed;
 
-    static void install(Hooks.Plan plan, Class<?> provider) {
+    static void install(Hooks.Plan plan, Class<?> provider, ClassLoader cl) {
         boolean hooked = Hooks.optional(plan, Ref.declared(provider, "getIcon", ActivityInfo.class), chain -> {
             ActivityInfo info = (ActivityInfo) chain.getArg(0);
             Drawable d = info == null ? null : icon(info.packageName, info.name);
             return d != null ? d : chain.proceed();
         }, "IconProvider.getIcon(ActivityInfo)");
         if (hooked) cProvider = provider;
+        // Two apps in split screen, in recents or put on the home screen: each half is the app's icon from the system.
+        Hooks.optional(plan, Ref.declared(Ref.find("com.android.common.util.IconUtils", cl), "getSplitIconBitmap",
+                Context.class, PackageManager.class, String.class, int.class), chain -> {
+            Bitmap half = half((Context) chain.getArg(0), (String) chain.getArg(2), (Integer) chain.getArg(3));
+            return half != null ? half : chain.proceed();
+        }, "IconUtils.getSplitIconBitmap");
+    }
+
+    /** The colour icon a library gives app [pkg], [size] pixels wide, for its half of a pair's icon; null when none does. */
+    private static Bitmap half(Context ctx, String pkg, int size) {
+        if (ctx == null || size <= 0 || !LiveConfig.anyColorPicture(pkg)) return null;
+        try {
+            // (An archived app has one too.)
+            LauncherApps apps = ctx.getSystemService(LauncherApps.class);
+            List<LauncherActivityInfo> all = apps == null ? List.of() : apps.getActivityList(pkg, Process.myUserHandle());
+            Drawable d = all.isEmpty() || Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                    && all.get(0).getActivityInfo().isArchived ? null : icon(pkg, all.get(0).getName());
+            if (d == null) return null;
+            Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            d.setBounds(0, 0, size, size);
+            d.draw(new Canvas(out));
+            return out;
+        } catch (RuntimeException e) {
+            ModuleMain.log("a pair keeps the system's icon of " + pkg + ": " + e);
+            return null;
+        }
     }
 
     /** The colour icon a library gives activity [name] of [pkg], drawn as in the app drawer; null when none does or it can't be drawn. */

@@ -550,6 +550,59 @@
       "candidates": [{"class": "com.android.launcher3.model.data.AppInfo", "name": "componentName"}]
     },
     {
+      "id": "DrawerIconPalette.colorDatas", "launchers": ["coloros"], "kind": "field", "type": "java.util.Hashtable", "source": "AppListIcons.sortByColour",
+      "note": "the app list's colour filter; without it the filter goes by the former icons",
+      "candidates": [{"class": "com.android.launcher3.allapps.colorfilter.DrawerIconPalette", "name": "colorDatas"}]
+    },
+    {
+      "id": "DrawerIconPalette.parseAllColorDatas", "launchers": ["coloros"], "kind": "call", "source": "AppListIcons.sortByColour",
+      "candidates": [{"class": "com.android.launcher3.allapps.colorfilter.DrawerIconPalette", "name": "parseAllColorDatas", "params": []}]
+    },
+    {
+      "id": "IconUtils.getSplitIconBitmap", "launchers": ["coloros"], "kind": "hook", "source": "RecentsIcons.install",
+      "note": "each half of two apps' icon in split screen",
+      "candidates": [{"class": "com.android.common.util.IconUtils", "name": "getSplitIconBitmap", "params": ["android.content.Context", "android.content.pm.PackageManager", "java.lang.String", "int"]}]
+    },
+    {
+      "id": "IconCache.getTitleAndIconForApp", "launchers": ["coloros"], "kind": "hook", "source": "WidgetHeadings.install",
+      "note": "the icon over an app's widgets",
+      "candidates": [{"class": "com.android.launcher3.icons.IconCache", "name": "getTitleAndIconForApp", "params": ["com.android.launcher3.model.data.PackageItemInfo"]}]
+    },
+    {
+      "id": "PackageItemInfo.packageName", "launchers": ["coloros"], "kind": "field", "type": "java.lang.String", "source": "WidgetHeadings.install",
+      "candidates": [{"class": "com.android.launcher3.model.data.PackageItemInfo", "name": "packageName"}]
+    },
+    {
+      "id": "PackageItemInfo.widgetCategory", "launchers": ["coloros"], "kind": "field", "type": "int", "source": "WidgetHeadings.install",
+      "candidates": [{"class": "com.android.launcher3.model.data.PackageItemInfo", "name": "widgetCategory"}]
+    },
+    {
+      "id": "OplusBubbleTextView.applyLimitedState", "launchers": ["coloros"], "kind": "hook", "source": "TimeLimit.install",
+      "note": "an app whose time for the day is used up; without it that app loses its Monet icon",
+      "candidates": [{"class": "com.android.launcher3.OplusBubbleTextView", "name": "applyLimitedState", "params": ["com.android.launcher3.model.data.ItemInfoWithIcon"]}]
+    },
+    {
+      "id": "PreviewItemManager.setDrawable", "launchers": ["coloros"], "kind": "hook", "source": "TimeLimit.install",
+      "candidates": [{"class": "com.android.launcher3.folder.PreviewItemManager", "name": "setDrawable", "params": ["com.android.launcher3.folder.PreviewItemDrawingParams", "com.android.launcher3.model.data.WorkspaceItemInfo", "boolean"]}]
+    },
+    {
+      "id": "BaseIconCache.removeIconsForPkg", "launchers": ["coloros", "pixel"], "kind": "call", "source": "StoredIcons.forget",
+      "note": "the app icon in the corner of a pinned shortcut; without it that one stays the former icon until the launcher restarts",
+      "candidates": [
+        {"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "removeIconsForPkg", "params": ["java.lang.String", "android.os.UserHandle"]},
+        {"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "removeIconsForPkg", "params": ["android.os.UserHandle", "java.lang.String"]}
+      ]
+    },
+    {
+      "id": "BaseIconCache.mWorkerHandler", "launchers": ["coloros"], "kind": "field", "type": "android.os.Handler", "source": "LiveConfig.refreshLauncher",
+      "candidates": [{"class": "com.android.launcher3.icons.cache.BaseIconCache", "name": "mWorkerHandler"}]
+    },
+    {
+      "id": "IconOptions.isFullBleed", "launchers": ["pixel"], "kind": "field", "type": "boolean", "write": true, "source": "Launcher3Hooks.hookNoWrap",
+      "note": "set for an archived app; without it a pack's or a library's icon of one is cut to the icon shape, on black",
+      "candidates": [{"class": "com.android.launcher3.icons.BaseIconFactory$IconOptions", "name": "isFullBleed"}]
+    },
+    {
       "id": "IconUtils.getMorphIconDrawable", "launchers": ["coloros"], "kind": "hook", "source": "LargerIcons.install",
       "note": "the picture of an enlarged icon; found by name",
       "candidates": [{"class": "com.android.common.util.IconUtils", "name": "getMorphIconDrawable", "params": ["android.content.Context", "kp4", "android.content.ComponentName"]}]
