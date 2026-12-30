@@ -163,10 +163,10 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     val hasDark = remember(data) { data?.preview?.colors?.values?.any { v -> v.count { it == ':' } >= 2 } == true }
     val themed = !color || hasDark
     val showDark = if (themed) dark else appDark
-    // The apps without a Monet icon (the launcher keeps their own): every app resolved once more, so only while asked for.
+    // The apps without a Monet icon (the launcher keeps their own): some are resolved once more for it, so only while asked for.
     val noMono by produceState<Set<String>?>(null, data, !color && filter == AppFilter.MISSING) {
         val d = data
-        value = if (d == null || color || filter != AppFilter.MISSING) null else withContext(Dispatchers.IO) { MissingMono.of(ctx, d.preview) }
+        value = if (d == null || color || filter != AppFilter.MISSING) null else withContext(Dispatchers.IO) { MissingMono.of(ctx, d.preview, d.items.map { it.entry to it.source }) }
     }
     // Several apps at once: the button in the bar or a long press starts choosing (the bar then says how many and what can be done to them).
     var choosing by rememberSaveable { mutableStateOf(false) }
