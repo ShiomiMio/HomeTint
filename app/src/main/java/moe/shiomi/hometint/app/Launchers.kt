@@ -52,6 +52,8 @@ object Launchers {
      * The name of the launcher to work with, as LSPosed's scope list shows it: its label in the system's language (which
      * HomeTint may not be set to), or its package where it has none.
      */
+    // (Lint's AppBundleLocaleChanges: the locale is the launcher's resources', read here; HomeTint's own never changes.)
+    @android.annotation.SuppressLint("AppBundleLocaleChanges")
     fun label(ctx: Context): String {
         val pkg = current(ctx)
         return runCatching {

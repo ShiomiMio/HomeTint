@@ -22,7 +22,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -563,9 +562,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                         if (!on) null else if (failed) stringResource(R.string.auto_backup_failed)
                         else AutoBackup.folderName?.let { stringResource(R.string.auto_backup_to, it) },
                         on, shapes, error = failed,
-                        action = if (failed) ({
-                            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { pickFolder.launch(null) }) { Text(stringResource(R.string.auto_backup_choose)) }
-                        }) else null,
+                        action = if (failed) R.string.auto_backup_choose else null, onAction = { pickFolder.launch(null) },
                     ) {
                         if (on) {
                             AutoBackup.disable(ctx)

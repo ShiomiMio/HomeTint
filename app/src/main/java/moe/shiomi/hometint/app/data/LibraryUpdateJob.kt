@@ -71,7 +71,7 @@ class LibraryUpdateJob : JobService() {
         }
 
         /** Checks again, and downloads what was found, on the next network that isn't metered. */
-        private fun whenUnmetered(ctx: Context) {
+        internal fun whenUnmetered(ctx: Context) {
             val js = ctx.getSystemService(JobScheduler::class.java) ?: return
             if (js.getPendingJob(UNMETERED) != null) return
             // (A refused one: the next daily check asks again.)

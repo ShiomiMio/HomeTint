@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -228,12 +229,12 @@ fun Modifier.switchRow(on: Boolean): Modifier = semantics(mergeDescendants = tru
 /**
  * A setting that is on or off: the whole row switches it. [summary]: what it does, in the error colour when it says what
  * keeps it from working ([error]); [overline]: a word above the title ("Experimental"); [action]: a button under the
- * summary that mends it.
+ * summary that mends it ([onAction]).
  */
 @Composable
 fun SettingItem(
     icon: Int?, title: String, summary: String?, on: Boolean, shapes: ListItemShapes, error: Boolean = false, overline: String? = null,
-    enabled: Boolean = true, action: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit,
+    enabled: Boolean = true, action: Int? = null, onAction: () -> Unit = {}, onChange: (Boolean) -> Unit,
 ) {
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
@@ -250,7 +251,7 @@ fun SettingItem(
                 if (action == null) text() else Column {
                     text()
                     Spacer(Modifier.height(Spacing.Space100))
-                    action()
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(stringResource(action)) }
                 }
             }
         },
