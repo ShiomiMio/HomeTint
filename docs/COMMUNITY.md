@@ -172,8 +172,11 @@ On the Icon libraries page, tap + → Community libraries.
   library zips in the catalogue are cached only in the downloader's own browser
   (`private, max-age=31536000, immutable`; shared caches do not keep them, or they would still be distributed after a
   take-down and would get around the daily download limits); previews, payment codes and profile pictures are cached
-  for at most a day (`public, max-age=86400`, so they leave caches within a day of a take-down or removal); files that
-  only some people may open are not cached (`private, no-store`), and neither are other zips.
+  for at most a day (`public, max-age=86400`, so they leave caches within a day of a take-down or removal; asked for
+  again after that with their `ETag`, they are answered with 304 and not sent again); files that only some people may
+  open are not cached (`private, no-store`), and neither are other zips. The web pages' style sheet and script are
+  cached for a year under the address the pages give them, which names their content (`?v=`), and for an hour under
+  any other.
 - The server does not record visitors' IP addresses (rate limits are kept in memory only; `traffic.json` holds only
   the site-wide total of bytes downloaded that day).
 - Files are first written to disk (fsync) and then moved into `files/`, and so is the state file; temporary files left
@@ -423,14 +426,8 @@ so it cannot clash with a real user.
 
 ### 6.4 HTTPS
 
-The server itself listens only on HTTP (127.0.0.1:8787 by default); a reverse proxy provides HTTPS. With Caddy, for
-example:
-
-```
-icons.example.org {
-    reverse_proxy 127.0.0.1:8787
-}
-```
+The server itself listens only on HTTP (127.0.0.1:8787 by default); a reverse proxy provides HTTPS. For an example
+with Caddy, see [SELF_HOSTING.md](SELF_HOSTING.md#reverse-proxy-caddy-example).
 
 ### 6.5 Administration
 

@@ -2949,6 +2949,60 @@ class ServerTest {
     }
 
     @Test
+    fun whatTheClientHasAlreadyIsNotSentAgain() {
+        val etag = "\"abc\""
+        for (asked in listOf("\"abc\"", "W/\"abc\"", "\"x\", \"abc\"", "\"x\",W/\"abc\"")) assertTrue(asked, Server.matches(asked, etag))
+        for (asked in listOf(null, "", "abc", "\"abcd\"", "W/\"x\"", "\"abc-gzip\"")) assertFalse("$asked", Server.matches(asked, etag))
+
+        val alice = signIn("alice")
+        val lib = json(send("POST", "api/v1/libraries", library("Seen"), alice, "application/zip")).obj("library")!!
+        server.awaitBackground()
+        fun again(path: String, tag: String?, who: String? = null): HttpResponse<ByteArray> =
+            http.send(HttpRequest.newBuilder(URI(if (path.startsWith("http")) path else base + path)).apply {
+                if (tag != null) header("If-None-Match", tag)
+                if (who != null) header("Authorization", "Bearer $who")
+            }.build(), HttpResponse.BodyHandlers.ofByteArray())
+        fun HttpResponse<ByteArray>.header(name: String) = headers().allValues(name).joinToString(" + ")
+        val icon = "files/${lib.str("sha256")}/icon/0"
+        val preview = (lib["previews"] as List<*>).first() as String
+        for (path in listOf(icon, preview, "api/v1/catalog", "api/v1/apps")) {
+            val first = again(path, null)
+            assertEquals(path, 200, first.statusCode())
+            val tag = first.header("ETag")
+            assertTrue(path, tag.length > 2)
+            for (asked in listOf(tag, "W/$tag")) {
+                val second = again(path, asked)
+                assertEquals(path, 304, second.statusCode())
+                assertEquals(path, 0, second.body().size)
+                assertEquals(path, tag, second.header("ETag"))
+                assertEquals(path, first.header("Cache-Control"), second.header("Cache-Control"))
+            }
+            assertEquals(path, 200, again(path, "\"other\"").statusCode())
+        }
+        // An icon the zip doesn't have isn't there, whatever tag it is asked with.
+        val none = again("files/${lib.str("sha256")}/icon/7", "\"${lib.str("sha256")}-7\"")
+        assertEquals(404, none.statusCode())
+        assertEquals("no-store", none.header("Cache-Control"))
+        // Taken out of the catalog: gone for others though they have it, sent whole and untagged to its uploader.
+        val tags = listOf(icon, preview).associateWith { again(it, null).header("ETag") }
+        assertEquals(200, send("PUT", "api/v1/libraries/${lib.str("id")}/visibility", body("private" to true), alice).statusCode())
+        for ((path, tag) in tags) {
+            assertEquals(path, 404, again(path, tag).statusCode())
+            val own = again(path, tag, alice)
+            assertEquals(path, 200, own.statusCode())
+            assertEquals(path, "private, no-store", own.header("Cache-Control"))
+            assertEquals(path, "", own.header("ETag"))
+        }
+        // The stylesheet and the script: for good where the address names them, as the pages do; else for an hour.
+        val page = String(again("", null).body())
+        for (file in listOf("web.css", "web.js")) {
+            val named = Regex(Regex.escape(file) + "\\?v=[0-9a-f]{12}").find(page)!!.value
+            assertEquals("public, max-age=31536000, immutable", again(named, null).header("Cache-Control"))
+            for (other in listOf(file, "$file?v=000000000000")) assertEquals(other, "public, max-age=3600", again(other, null).header("Cache-Control"))
+        }
+    }
+
+    @Test
     fun aRequestMayTakeAsLongAsTheLargestUploadAtThirtyTwoKilobytesASecond() {
         assertEquals(920L, Server.requestSeconds(25L shl 20))
         assertEquals(300L, Server.requestSeconds(1L shl 20))
