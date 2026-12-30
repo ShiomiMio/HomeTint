@@ -1265,6 +1265,11 @@
       "what": "LauncherApps.mCallbacks and CallbackMessageHandler.postOnPackageChanged(String, UserHandle) (PackLaunchers.redraw: a changed icon drawn again)"
     },
     {
+      "id": "ApplicationPackageManager.loadUnbadgedItemIcon", "launchers": ["vivo"], "framework": true, "kind": "hook", "source": "LargerIcons.installVivo",
+      "names": ["android.app.ApplicationPackageManager", "getActivityInfo", "loadUnbadgedItemIcon"],
+      "what": "android.app.ApplicationPackageManager.getActivityInfo(ComponentName, int) and loadUnbadgedItemIcon(PackageItemInfo, ApplicationInfo) (LargerIcons: the icon on an enlarged icon)"
+    },
+    {
       "id": "ThirdPartyIconPackHelper.isIconHit", "launchers": ["vivo"], "framework": true, "kind": "hook", "source": "PackLaunchers.hookHit",
       "names": ["com.vivo.content.iconsplit.ThirdPartyIconPackHelper", "isIconHit"],
       "what": "com.vivo.content.iconsplit.ThirdPartyIconPackHelper.isIconHit(String, String) (PackLaunchers.hookHit: icons added to the pack not on its back plate)"

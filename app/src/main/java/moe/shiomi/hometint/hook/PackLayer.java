@@ -180,7 +180,7 @@ final class PackLayer {
             return nonEmpty(Settings.System.getString(ctx.getContentResolver(), "icon_pack_name"));
         }
         if (Keys.VIVO_LAUNCHER.equals(ModuleMain.launcher)) {
-            return nonEmpty(Settings.Secure.getString(ctx.getContentResolver(), "third_icon_pack_package"));
+            return Keys.vivoPack(Settings.Secure.getString(ctx.getContentResolver(), "third_icon_pack_package"));
         }
         android.content.SharedPreferences p = LiveConfig.prefs();
         return p == null ? null : nonEmpty(p.getString(Keys.ICON_PACK, ""));

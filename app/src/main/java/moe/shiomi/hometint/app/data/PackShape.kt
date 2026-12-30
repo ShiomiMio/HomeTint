@@ -167,7 +167,8 @@ enum class PackShape(val id: String, val pathData: String?) {
 
         /** The icon pack chosen in vivo's settings; null when none is. */
         fun launcherPack(ctx: Context): String? =
-            runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, VIVO_PACK_SETTING) }.getOrNull()?.takeIf { it.isNotBlank() }
+            runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, VIVO_PACK_SETTING) }.getOrNull()
+                .let { moe.shiomi.hometint.core.Keys.vivoPack(it) }
 
         /**
          * The shape previews show icons in: on OriginOS, that of the HomeTint pack chosen in the launcher, when it has

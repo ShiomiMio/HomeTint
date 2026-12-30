@@ -6,6 +6,7 @@ import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.res.Resources;
@@ -112,6 +113,7 @@ final class PackLaunchers {
             hookHit(x, cl);
             hookDrawn(x, cl);
             hookOwnLive(x, cl);
+            LargerIcons.installVivo(x, cl);
         }
         x.hook(lookup).intercept(chain -> {
             Object r = chain.proceed();
@@ -223,6 +225,111 @@ final class PackLaunchers {
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModuleMain.log("the updated icon pack is read again after the launcher restarts: " + e);
         }
+    }
+
+    /**
+     * vivo: what the enlarged icon of activity [info] is made of in place of the app's own icon, which the launcher takes
+     * while no pack is chosen (LargerIcons.installVivo); null: that one.
+     */
+    static Drawable enlarged(ActivityInfo info, Drawable own) {
+        Context ctx = context();
+        LauncherApps apps = ctx == null ? null : ctx.getSystemService(LauncherApps.class);
+        if (apps == null) return null;
+        for (LauncherActivityInfo lai : apps.getActivityList(info.packageName, Process.myUserHandle())) {
+            if (!lai.getComponentName().getClassName().equals(info.name)) continue;
+            Drawable d = icon(lai, own, false);
+            if (d instanceof BitmapDrawable picture && picture.getBitmap() != null && IconRender.isPlate(picture.getBitmap())) {
+                d = FilledIcon.of(ctx, picture.getBitmap(), true, null);
+            }
+            // (Dark icons all get the same dark plate: only a Monet icon is made for one.)
+            boolean light = !LiveConfig.isNight(ctx.getResources().getConfiguration());
+            if (d instanceof AdaptiveIconDrawable whole) {
+                boolean monet = MonetPictures.on() && MonetPictures.wanted(lai.getComponentName());
+                return (light || monet) && whole.getBackground() instanceof ColorDrawable back
+                        ? onPlate(ctx, whole.getForeground(), LAYER, plateOf(ctx, whole.getForeground(), back.getColor())) : whole;
+            }
+            return d == null ? null : outlined(ctx, d);
+        }
+        return null;
+    }
+
+    /** The side of an adaptive icon's layers, of the part an icon shows. */
+    private static final float LAYER = 1.5f;
+
+    /** The colour behind [front] on a layer of [back]: that, or, where it is clear (a clock's picture has its plate), the one along [front]'s edge. */
+    private static int plateOf(Context ctx, Drawable front, int back) {
+        if (Color.alpha(back) == 255) return back;
+        int side = size(ctx);
+        Bitmap b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        int out = Math.round(side * (LAYER - 1) / 2);
+        front.setBounds(-out, -out, side + out, side + out);
+        front.draw(new Canvas(b));
+        return IconRender.edgeColor(b, new Rect(0, 0, side, side));
+    }
+
+    /** [d], an icon with an outline of its own, all of it in the circle the launcher cuts: on white, or on grey when it is nearly white itself. */
+    private static Drawable outlined(Context ctx, Drawable d) {
+        int side = size(ctx);
+        Bitmap b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, side, side);
+        d.draw(new Canvas(b));
+        float far = IconRender.farRadius(b);
+        if (far <= 0) return d;
+        return onPlate(ctx, new BitmapDrawable(ctx.getResources(), b), side / 2f / far, IconRender.isPale(b) ? Color.GRAY : Color.WHITE);
+    }
+
+    /**
+     * [picture], [scale] times as large as the circle the launcher cuts an enlarged icon to, for a plate of [color]. The
+     * launcher takes the plate's colour from lines across the square: of the hue there is most of, the colour there is most
+     * of, a little lighter and paler (plateSource). So the corners, which are cut off, have the one that gives [color], and
+     * nothing else has one colour throughout: what is painted is a trace darker from pixel to pixel, and what is
+     * clear is a trace of [color], for its hue to count.
+     */
+    private static Drawable onPlate(Context ctx, Drawable picture, float scale, int color) {
+        int side = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
+        Bitmap b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        int at = Math.round(side * (1 - scale) / 2);
+        picture.setBounds(at, at, side - at, side - at);
+        picture.draw(new Canvas(b));
+        int[] px = new int[side * side];
+        b.getPixels(px, 0, side, 0, 0, side, side);
+        int corner = plateSource(color);
+        float r = side / 2f;
+        for (int y = 0, i = 0; y < side; y++) for (int x = 0; x < side; x++, i++) {
+            float dx = x + 0.5f - r, dy = y + 0.5f - r;
+            int alpha = px[i] >>> 24;
+            float far = (float) Math.hypot(dx, dy);
+            // (Not up to the circle's edge, where some of it would be left.)
+            if (far > r + 3) px[i] = corner;
+            else if (alpha == 0 || far > r) px[i] = 24 + ((x * 5 ^ y * 3) & 31) << 24 | color & 0xFFFFFF;
+            else if (alpha == 255) px[i] = darker(px[i], (x * 5 ^ y * 3) & 7);
+        }
+        b.setPixels(px, 0, side, 0, 0, side, side);
+        return new BitmapDrawable(ctx.getResources(), b);
+    }
+
+    /** Opaque [color] with [by] taken off each channel: a grey stays one. */
+    private static int darker(int color, int by) {
+        return Color.rgb(Math.max(0, Color.red(color) - by), Math.max(0, Color.green(color) - by), Math.max(0, Color.blue(color) - by));
+    }
+
+    /** The colour vivo's launcher makes a plate of about [color] of: its own rule, by hue, the other way round. */
+    private static int plateSource(int color) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(color, hsv);
+        plateSource(hsv);
+        return Color.HSVToColor(hsv);
+    }
+
+    static void plateSource(float[] hsv) {
+        boolean green = hsv[0] >= 45 && hsv[0] <= 195;
+        if (hsv[1] <= 0.06f) {
+            hsv[2] = Math.min(hsv[2] - (green ? 0.08f : 0.02f), 0.95f);
+        } else {
+            hsv[1] = Math.min(1, hsv[1] + (green ? 0.10f : 0.16f));
+            hsv[2] -= green ? 0.08f : 0.02f;
+        }
+        hsv[2] = Math.max(hsv[2], 0.15f);
     }
 
     /** What an app or activity name gets added that no theme of vivo's has a picture for. */
@@ -640,21 +747,28 @@ final class PackLaunchers {
         Map<String, String> now = new HashMap<>();
         if (p != null && samsung()) now.put("", LiveConfig.forPackage(""));
         String monet = MonetPictures.on() ? MonetPictures.state(ctx) : null;
+        String kind = samsung() ? "" : LARGER_TOO;
         for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) {
             ComponentName cn = lai.getComponentName();
             String pkg = cn.getPackageName();
             if (monet != null) {
-                now.put(pkg, LiveConfig.forPackage(pkg) + monet);
+                now.put(pkg, LiveConfig.forPackage(pkg) + monet + kind);
                 continue;
             }
             if (!now.containsKey(pkg) && (LiveConfig.colorSet(pkg, cn.getClassName())
                     || p != null && (samsung() ? p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null || p.hasNight(ctx, pkg)
                     : PackLayer.gives(ctx, p, pkg)))) {
-                now.put(pkg, LiveConfig.forPackage(pkg));
+                now.put(pkg, LiveConfig.forPackage(pkg) + kind);
             }
         }
         return now;
     }
+
+    /**
+     * vivo: in an app's state since enlarged icons are made here, too (LargerIcons.installVivo): the launcher keeps the
+     * colour of their plates until the app's icon is drawn again.
+     */
+    private static final String LARGER_TOO = "-L";
 
     /**
      * The states the launcher's icons were last drawn with. Both launchers keep their pictures over a restart, so these

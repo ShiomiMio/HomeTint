@@ -268,6 +268,23 @@ public final class IconRender {
         return far == 0 ? 0 : far + step;
     }
 
+    /** Whether [b]'s painted part (alpha > 128) is nearly white, on the whole: nothing to be seen of it on white. */
+    public static boolean isPale(@NonNull Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int step = Math.max(1, Math.min(w, h) / 64);
+        int[] row = new int[w];
+        long pale = 0, all = 0;
+        for (int y = 0; y < h; y += step) {
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x += step) {
+                if ((row[x] >>> 24) <= 128) continue;
+                all++;
+                if (Math.min(row[x] >> 16 & 0xFF, Math.min(row[x] >> 8 & 0xFF, row[x] & 0xFF)) > 0xE0) pale++;
+            }
+        }
+        return all > 0 && pale * 10 > all * 9;
+    }
+
     /** The square around the opaque part (alpha > 200) of [b], centred on it; all of [b] when nothing is opaque. */
     @NonNull
     public static android.graphics.Rect opaqueSquare(@NonNull Bitmap b) {

@@ -19,6 +19,15 @@ public final class Keys {
     public static final String AOSP_LAUNCHER = "com.android.launcher3";
     /** vivo OriginOS launcher: applies the icon pack chosen in its settings (Secure third_icon_pack_package) in part. */
     public static final String VIVO_LAUNCHER = "com.bbk.launcher2";
+
+    /**
+     * The icon pack vivo's setting third_icon_pack_package ([value]) names; null when none is chosen: "empty" is written
+     * once a pack was dropped again or another icon style chosen.
+     */
+    public static String vivoPack(String value) {
+        return value == null || value.isBlank() || "empty".equals(value.trim()) ? null : value.trim();
+    }
+
     /** Samsung One UI Home: reads no icon packs. */
     public static final String SAMSUNG_LAUNCHER = "com.sec.android.app.launcher";
     /**
