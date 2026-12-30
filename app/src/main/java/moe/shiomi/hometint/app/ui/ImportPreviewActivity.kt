@@ -90,10 +90,12 @@ class ImportPreviewActivity : ComposeActivity() {
             finish()
             return
         }
-        ImportPreviewScreen(ActivityNav(this), uri, intent.getStringExtra(EXTRA_NAME).orEmpty(), intent.getStringExtra(EXTRA_COMMUNITY),
-            intent.getStringExtra(EXTRA_OWNER), intent.getStringExtra(EXTRA_OWNER_NAME), intent.getStringExtra(EXTRA_OWNER_AVATAR), token) {
-            installing = true
-            finish()
+        NamesIcons {
+            ImportPreviewScreen(ActivityNav(this), uri, intent.getStringExtra(EXTRA_NAME).orEmpty(), intent.getStringExtra(EXTRA_COMMUNITY),
+                intent.getStringExtra(EXTRA_OWNER), intent.getStringExtra(EXTRA_OWNER_NAME), intent.getStringExtra(EXTRA_OWNER_AVATAR), token) {
+                installing = true
+                finish()
+            }
         }
     }
 

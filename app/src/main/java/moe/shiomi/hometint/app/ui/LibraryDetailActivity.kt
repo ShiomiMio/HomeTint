@@ -71,7 +71,7 @@ class LibraryDetailActivity : ComposeActivity() {
     @Composable
     override fun Content() {
         val id = intent.getStringExtra(EXTRA_ID)
-        if (id == null) LaunchedEffect(Unit) { finish() } else LibraryDetailScreen(id, ActivityNav(this))
+        if (id == null) LaunchedEffect(Unit) { finish() } else NamesIcons { LibraryDetailScreen(id, ActivityNav(this)) }
     }
 
     companion object {
@@ -217,6 +217,7 @@ private fun LazyListScope.editableIcons(
 @Composable
 private fun EditableIcon(icon: LibIcon, shown: DiffIcon, modifier: Modifier, onTell: ((LibIcon, String) -> Unit)?, onReplace: (ReplaceHow) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val label = iconLabel(shown)
     Box(modifier) {
         Column(
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { menu = true }.padding(vertical = Spacing.Space100),
@@ -224,7 +225,7 @@ private fun EditableIcon(icon: LibIcon, shown: DiffIcon, modifier: Modifier, onT
         ) {
             DiffImage(shown, Spacing.Space700, null)
             Text(
-                iconLabel(shown),
+                label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -234,7 +235,6 @@ private fun EditableIcon(icon: LibIcon, shown: DiffIcon, modifier: Modifier, onT
             )
         }
         // (An icon for an app: what is wrong with it can be told its author.)
-        val label = iconLabel(shown)
         ReplaceMenu(icon, menu, { menu = false }, onTell?.takeIf { !icon.target.isNullOrEmpty() }?.let { { it(icon, label) } }, onReplace)
     }
 }
