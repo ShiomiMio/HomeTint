@@ -4829,7 +4829,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
         /** GitHub's origin (or the stand-in's), where a sign-in's form goes on to. */
         private val githubOrigin: String get() = runCatching { java.net.URI(config.githubBase).let { "${it.scheme}://${it.authority}" } }.getOrDefault("")
 
-        /** A page of [Web]: its own stylesheet only, pictures from this server, no script. */
+        /** A page of [Web]: its own stylesheet and script only, pictures from this server. */
         fun webHtml(status: Int, page: String, language: String, formTo: String = "", noStore: Boolean = false) {
             ex.responseHeaders.add("Content-Security-Policy",
                 "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'${if (formTo.isEmpty()) "" else " $formTo"}; base-uri 'none'; frame-ancestors 'none'")

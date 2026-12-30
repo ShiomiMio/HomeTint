@@ -719,12 +719,14 @@ class ServerTest {
             mapOf("kind" to "code", "label" to "WeChat Pay", "value" to code),
         )), alice)
 
-        // The catalog: public libraries only, names escaped, in the browser's language; no script anywhere.
+        // The catalog: public libraries only, names escaped, in the browser's language; no script but the site's own.
         val page = send("GET", "", language = "zh-CN,zh;q=0.9")
         assertEquals(200, page.statusCode())
         val html = String(page.body())
         assertTrue(html.contains("Sea &lt;Salt&gt;"))
-        assertFalse(html.contains("Sea <Salt>") || html.contains("Hidden one") || html.contains("<script"))
+        assertFalse(html.contains("Sea <Salt>") || html.contains("Hidden one"))
+        assertEquals(1, html.split("<script").size - 1)
+        assertTrue(Regex("<script src=\"[^\"]*/web\\.js\\?v=[0-9a-f]{12}\" defer></script>").containsMatchIn(html))
         assertTrue(html.contains("lang=\"zh-CN\"") && html.contains("社区图标库"))
         val csp = page.headers().firstValue("Content-Security-Policy").orElse("")
         assertTrue(csp.contains("default-src 'none'") && !csp.contains("unsafe"))

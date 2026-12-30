@@ -297,7 +297,7 @@ internal class Web(
 ${if (notice != null) """<p class="banner" role="note">${esc(notice).replace("\n", "<br>")}</p>""" else ""}
 <div class="toolbar"><div class="segmented" role="group" aria-label="${lang.t("srv_icons")}">$kinds</div>$order</div>
 $list
-</main>"""
+</main>${script()}"""
     }
 
     /** The authors' search, for the app bar. */
@@ -323,14 +323,14 @@ $list
         return """<main class="page wide">
 <div class="page-head"><h1 class="display">${lang.t("community_authors")}</h1>$order</div>
 $mine$list${if (mine.isEmpty()) "" else "</section>"}
-</main>"""
+</main>${script()}"""
     }
 
     /** What one keeps (the libraries saved with "keep"), newest first as kept. */
     fun saved(lang: Lang, kept: List<Item>): String = """<main class="page wide">
 <div class="page-head"><h1 class="display">${lang.t("community_kept")}</h1></div>
 ${if (kept.isEmpty()) empty(lang, lang.t("community_empty"), null, WebIcons.BOOKMARK, base to lang.t("community")) else cards(lang, kept, showOwner = true)}
-</main>"""
+</main>${script()}"""
 
     /**
      * Authors as a table (as Anthropic's lists): their initial, name and user name (when they chose a name), then their

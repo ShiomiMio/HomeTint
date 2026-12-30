@@ -286,8 +286,8 @@ server without this field has no wishes), `feedback` (the same for feedback).
 
 ### 4.1 Web pages
 
-The same server also serves web pages to browsers. They load only this server's style sheet, images and (on the My
-uploads page only) script, and are shown in the browser's language (or the one chosen on the language page):
+The same server also serves web pages to browsers. They load only this server's style sheet, images and script, and
+are shown in the browser's language (or the one chosen on the language page):
 
 - `/`: the catalogue; `?q=` searches (with the same rules as the app), `?sort=new|likes|downloads|rating|name` sorts,
   `?kind=mono|color` shows only Monet icons or only colour icons, `?n=` sets the number shown (48 more each time, Show
