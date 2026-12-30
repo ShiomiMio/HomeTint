@@ -49,8 +49,10 @@ class Server(private val config: ServerConfig, private val store: Store, private
     /** Totals by day for the admins' overview (see [Stats]: counts only, nothing about who). */
     private val stats = Stats(File(config.dataDir, "stats.json"))
     private val startedAt = System.currentTimeMillis()
-    /** Requests under way per client, and zips being sent per client and in all: see [start]. */
+    /** Requests under way per client, its pictures counted apart ([Call.picture]), and zips being sent; pictures and zips also in all: see [start]. */
     private val clients = AtOnce(CLIENT_AT_ONCE)
+    private val pictures = AtOnce(PICTURES_PER_CLIENT)
+    private val pictureGate = java.util.concurrent.Semaphore(PICTURES_AT_ONCE)
     private val downloaders = AtOnce(DOWNLOADS_PER_CLIENT)
     private val downloadGate = java.util.concurrent.Semaphore(DOWNLOADS_AT_ONCE)
     /** Uploads arriving side by side, in all (each may take minutes from a slow phone). */
@@ -156,9 +158,10 @@ class Server(private val config: ServerConfig, private val store: Store, private
         server.executor = pool
         server.createContext("/") { ex ->
             val c = Call(ex)
-            // (A few requests at once per client: one client's slow requests can't take every thread.)
+            // (A few requests at once per client: one client's slow requests can't take every thread. More of a page's
+            // pictures, which are small and asked for together; those of all clients leave threads for the rest.)
             val client = runCatching { c.client }.getOrDefault("")
-            val entered = clients.enter(client)
+            val entered = enter(c, client)
             try {
                 ex.responseHeaders.add("X-Content-Type-Options", "nosniff")
                 if (entered) route(c) else busy(c)
@@ -173,7 +176,7 @@ class Server(private val config: ServerConfig, private val store: Store, private
                 // (A body left unread is read and dropped here, still counted as one of the client's requests: see
                 // drainAmount above.)
                 bestEffort { ex.close() }
-                if (entered) clients.leave(client)
+                if (entered) leave(c, client)
             }
         }
         server.start()
@@ -207,6 +210,20 @@ class Server(private val config: ServerConfig, private val store: Store, private
         bestEffort { traffic.save() }
         bestEffort { stats.save(force = true) }
         bestEffort { store.flush() }
+    }
+
+    /** Counts request [c] among those of [client] under way; false (nothing counted) when there are too many. */
+    private fun enter(c: Call, client: String): Boolean {
+        if (!c.picture) return clients.enter(client)
+        if (!pictures.enter(client)) return false
+        return pictureGate.tryAcquire().also { if (!it) pictures.leave(client) }
+    }
+
+    /** The request [enter] counted is over. */
+    private fun leave(c: Call, client: String) {
+        if (!c.picture) return clients.leave(client)
+        pictureGate.release()
+        pictures.leave(client)
     }
 
     /** Too much at once: come back in a moment (503 "busy"). */
@@ -4719,6 +4736,11 @@ class Server(private val config: ServerConfig, private val store: Store, private
         val method: String = ex.requestMethod.uppercase()
         val path: String = ex.requestURI.rawPath
         val query: Map<String, String> by lazy { parseForm(ex.requestURI.rawQuery.orEmpty()) }
+        /**
+         * One of a page's pictures (a library's icon or preview, a person's picture). Not one asked for with a body: that
+         * may never arrive, and holds a thread meanwhile.
+         */
+        val picture: Boolean = (method == "GET" || method == "HEAD") && path.startsWith("/files/") && !path.endsWith(".zip") && !hasBody()
 
         /**
          * Who is asking, for the rate limits (kept in memory only). Behind the reverse proxy on this machine (Caddy)
@@ -4962,6 +4984,9 @@ class Server(private val config: ServerConfig, private val store: Store, private
         private const val MAX_CONNECTIONS = 400
         /** Requests one client has under way at once (beyond: 503 "busy"). */
         private const val CLIENT_AT_ONCE = 8
+        /** Pictures being sent at once, to one client and in all (beyond: 503 "busy"; web.js asks again): fewer than [THREADS]. */
+        internal const val PICTURES_PER_CLIENT = 40
+        private const val PICTURES_AT_ONCE = 48
         /** Zips being sent at once, to one client and in all (beyond: 503 "busy"). */
         private const val DOWNLOADS_PER_CLIENT = 3
         /** Lines in each of the overview's lists (sites, app versions, libraries, authors). */

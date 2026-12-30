@@ -123,15 +123,16 @@ On the Icon libraries page, tap + → Community libraries.
   part of an interrupted download that was never sent do not. The site-wide total is kept in `dataDir/traffic.json` and
   is not reset by a restart; per-address and per-person counts are kept in memory only.
 - Load: 64 requests are handled at once, with at most 256 queued and at most 400 connections; connections beyond that
-  are closed at once. Each client can have at most 8 requests and 3 library downloads at once (24 site-wide); beyond
-  that, 503 `busy` is returned at once (with `Retry-After: 10`). Request headers are limited to 32 KB; a request not
-  received in full within the time limit (the largest file at 32 KB/s plus 2 minutes, at least 5 minutes; about 15
-  minutes for 25 MB) and a response read too slowly (time limit computed from the largest file at 16 KB/s) are cut
-  off; for a refused request, its body is not read any further and the connection is closed at once. Web forms check
-  the sign-in before reading the body, which is limited to 2–24 KB depending on the kind of form (appeals 24 KB,
-  profile 16 KB, administrator actions 12 KB, reports 8 KB, all others 2 KB). These JDK parameters can be overridden
-  with `-D` (`sun.net.httpserver.maxReqTime`, `maxRspTime`, `maxReqHeaderSize`, `drainAmount`,
-  `jdk.httpserver.maxConnections`).
+  are closed at once. Each client can have at most 8 requests and 3 library downloads at once (24 site-wide); images
+  requested without a body (icons, previews, profile pictures, payment codes) are counted separately, at most 40 at
+  once (48 site-wide). Beyond that, 503 `busy` is returned at once (with `Retry-After: 10`); the web pages request a
+  refused image again, twice at most. Request headers are limited to 32 KB; a request not received in full within the
+  time limit (the largest file at 32 KB/s plus 2 minutes, at least 5 minutes; about 15 minutes for 25 MB) and a
+  response read too slowly (time limit computed from the largest file at 16 KB/s) are cut off; for a refused request,
+  its body is not read any further and the connection is closed at once. Web forms check the sign-in before reading
+  the body, which is limited to 2–24 KB depending on the kind of form (appeals 24 KB, profile 16 KB, administrator
+  actions 12 KB, reports 8 KB, all others 2 KB). These JDK parameters can be overridden with `-D`
+  (`sun.net.httpserver.maxReqTime`, `maxRspTime`, `maxReqHeaderSize`, `drainAmount`, `jdk.httpserver.maxConnections`).
 - An upload can be set to "Only you": it is not listed in the catalogue, others cannot like, bookmark or report it, and
   it is deleted with its file once it has been "Only you" for `privateDays` (default 30) days in all: making it public
   stops the count and making it "Only you" again carries on from where it stopped (409 `private_used_up` once nothing

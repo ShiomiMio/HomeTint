@@ -2146,11 +2146,11 @@ class ServerTest {
         val client = "X-Forwarded-For: 192.0.2.50\r\n"
         fun info(from: String?) = http.send(HttpRequest.newBuilder(URI(base + "api/v1/info")).apply { if (from != null) header("X-Forwarded-For", from) }.build(),
             HttpResponse.BodyHandlers.ofByteArray())
-        val held = (1..8).map { hold("/api/v1/login", 1000, client) }
+        // (A few more than the 8: a question asked below may take one's place for a moment, and that one is then refused.)
+        val held = (1..12).map { hold("/api/v1/login", 1000, client) }
         try {
-            // (Failed once on a GitHub runner, never here: what was answered instead is printed if it happens again.)
             var last = 0
-            if (!eventually { last = info("192.0.2.50").statusCode(); last == 503 }) fail("with 8 requests held, still $last")
+            if (!eventually { last = info("192.0.2.50").statusCode(); last == 503 }) fail("with 12 requests held, still $last")
             val busy = info("192.0.2.50")
             assertEquals(503, busy.statusCode())
             assertEquals("busy", json(busy).str("error"))
@@ -2161,6 +2161,41 @@ class ServerTest {
             held.forEach { it.close() }
         }
         assertTrue(eventually { info("192.0.2.50").statusCode() == 200 })
+    }
+
+    @Test
+    fun aPagesPicturesHaveTheirOwnRoom() {
+        val alice = signIn("alice")
+        val lib = json(send("POST", "api/v1/libraries", library("Pictures", extra = (0 until Server.PICTURES_PER_CLIENT).associate { "com.p$it.x/icon.png" to png(16) }), alice, "application/zip")).obj("library")!!
+        server.awaitBackground()
+        val port = URI(base).port
+        fun get(path: String, from: String) = HttpRequest.newBuilder(URI(base + path)).header("X-Forwarded-For", from).build()
+        fun status(path: String, from: String) = http.send(get(path, from), HttpResponse.BodyHandlers.ofByteArray()).statusCode()
+        val picture = "files/${lib.str("sha256")}/icon/0"
+        /** A request that says a body comes, which never does. */
+        fun hold(line: String, from: String) = java.net.Socket("127.0.0.1", port).apply {
+            getOutputStream().write("$line HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: $from\r\nContent-Length: 1000\r\n\r\nx".toByteArray())
+            getOutputStream().flush()
+        }
+        // As many other requests as one client may have under way: its pictures still come, as many at once as it may have.
+        // Pictures asked for with a body are among the others: it may never come, and holds a thread meanwhile.
+        // (Twelve held, not eight: as above.)
+        for ((line, from) in listOf("POST /api/v1/login" to "192.0.2.60", "GET /$picture" to "192.0.2.61")) {
+            val held = (1..12).map { hold(line, from) }
+            try {
+                var last = 0
+                if (!eventually { last = status("api/v1/info", from); last == 503 }) fail("$line: with 12 requests held, still $last")
+                val asked = (0 until Server.PICTURES_PER_CLIENT).map { n ->
+                    http.sendAsync(get("files/${lib.str("sha256")}/icon/$n", from), HttpResponse.BodyHandlers.ofByteArray()).thenApply { it.statusCode() }
+                }
+                assertEquals(line, List(Server.PICTURES_PER_CLIENT) { 200 }, asked.map { it.join() })
+                // (A zip is no picture.)
+                assertEquals(line, 503, status("files/${lib.str("sha256")}.zip", from))
+            } finally {
+                held.forEach { it.close() }
+            }
+            assertTrue(line, eventually { status("api/v1/info", from) == 200 })
+        }
     }
 
     @Test
