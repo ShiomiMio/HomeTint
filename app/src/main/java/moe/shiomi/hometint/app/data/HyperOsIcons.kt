@@ -188,9 +188,11 @@ object HyperOsIcons {
         val app = ctx.applicationContext
         // (As after turning the switch on: how it went shows once they are written, which takes seconds.)
         problem = null
-        // (In turn with the runs: one under way may be about to give way.)
-        exec.execute { prefs(app).edit { remove("yielded") } }
-        request(app, Store.config)
+        // (In turn with the runs, and asked for only then: one that waits would take this request and give way again.)
+        exec.execute {
+            prefs(app).edit { remove("yielded") }
+            request(app, Store.config)
+        }
     }
 
     /** Settings or libraries that can't be read name no icons: the theme keeps the ones it has until they can be again. */
