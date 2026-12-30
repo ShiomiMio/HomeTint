@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Theming
@@ -39,6 +41,7 @@ import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.PackLook
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Rules
 
 /** The apps and what draws them (read off the main thread); [pack]: as this icon pack has them. */
@@ -86,15 +89,26 @@ private fun familiar(ctx: Context, apps: List<AppEntry>): List<AppEntry> {
     return first + (apps - first.toSet())
 }
 
-/** The apps a strip shows. */
+/** The apps a strip shows; [colored]: only those with a colour icon of HomeTint's. */
 @Composable
-internal fun rememberFamiliar(data: PreviewData?): List<AppEntry> {
+internal fun rememberFamiliar(data: PreviewData?, colored: Boolean = false): List<AppEntry> {
     val ctx = LocalContext.current
-    val apps = data?.apps
+    val apps = if (colored) remember(data) { data?.run { apps.filter { (colors[it.activityTarget] ?: colors[it.pkg] ?: "-") != "-" } } } else data?.apps
     val picked = produceState(emptyList<AppEntry>(), apps) {
         if (apps != null) value = withContext(Dispatchers.IO) { runCatching { familiar(ctx, apps) }.getOrDefault(apps) }.take(MOST)
     }
     return picked.value
+}
+
+/** How far the size of the colour icons goes up: as long as it changes one app's (Previews.largest); [shaped]: they all fill a shape. */
+@Composable
+internal fun rememberLargest(data: PreviewData?, shaped: Boolean): Float {
+    val apps = data?.apps
+    val colors = data?.colors
+    val most by produceState(Keys.MAX_SCALE, colors, apps) {
+        if (colors != null && apps != null) value = withContext(Dispatchers.IO) { Previews.largest(apps, colors) { ensureActive() } }
+    }
+    return if (shaped) 1f else most
 }
 
 /** More icons than any strip has room for aren't drawn. */
@@ -113,7 +127,7 @@ internal fun IconStrip(data: PreviewData?, apps: List<AppEntry>, dark: Boolean, 
             if (data == null || apps.isEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.padding(top = size))
             else apps.take(n).forEach { e ->
                 if (color) PreviewImage("color:${e.activityTarget}:${data.revision}:$dark${data.of}", size) {
-                    if (data.look != null) Previews.packIcon(ctx, e, data.colors, data.look, px, dark) else Previews.colorIcon(ctx, e, data.colors, px, dark)
+                    if (data.look != null) Previews.packIcon(ctx, e, data.colors, data.look, px, dark) else Previews.colorIcon(ctx, e, data.colors, px, dark, launcher = data.pack == null)
                 }
                 else PreviewImage("app:${e.activityTarget}:${data.revision}:$dark${data.of}", size, { Previews.drawerIcon(ctx, e, px) }) {
                     Previews.forApp(ctx, e, data.rules, px, dark).bitmap

@@ -91,7 +91,6 @@
     <string name="preview_home">Ana ekran</string>
     <string name="preview_drawer">Uygulama çekmecesi</string>
     <string name="section_order">Sıra</string>
-    <string name="section_global_scale">Boyut</string>
     <string name="section_gen_mode">Oluşturma</string>
     <string name="reset_chain">Sıfırla</string>
     <string name="theme">Tema</string>
@@ -376,7 +375,7 @@
     <string name="system_icons_summary">Ayarlar, paylaşım sayfası ve diğer sistem ekranları için geçerlidir. Simgeler sistem simge şekline kırpılır.</string>
     <string name="same_kind">Aynı türdeki sistem uygulamalarına aynı simge</string>
     <string name="same_kind_summary">Bir simge kitaplığında bu telefonun Kişiler, Kamera, Saat veya başka bir sistem uygulaması için simge yoksa, diğer telefonlardaki aynı türden uygulama için olan simgesi kullanılır.</string>
-    <string name="fill_shape">Simge şeklini doldur</string>
+    <string name="shape_library">Kitaplığa göre</string>
     <string name="fill_shape_summary">Kendi arka planı olan renkli simgeler şekli doldurur, diğerleri beyaz bir zemine yerleştirilir</string>
     <string name="launcher_pack">Başlatıcı simge paketi</string>
     <string name="launcher_pack_none">Yok</string>

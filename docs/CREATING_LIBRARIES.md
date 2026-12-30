@@ -45,9 +45,9 @@ copy. When an app has more than one entry point (such as Phone and Contacts), it
 
 - Square PNG, 192–512 px recommended.
 - Transparency and any shape are allowed. When applying the library, users choose between keeping the original shape
-  and cropping to the system icon shape; `shape` (Step 5) sets the suggested choice. On Pixel Launcher and AOSP
-  Launcher3, Icon look › Fill the icon shape in the LSPosed edition makes kept pictures that have a background of their
-  own (an opaque square, rounded square or circle) fill the launcher's icon shape, and shows others larger.
+  and cropping to the system icon shape; `shape` (Step 5) sets the suggested choice. In the LSPosed edition users can
+  also give all colour icons one shape and size (Icon look › Color icons): pictures with a background of their own (an
+  opaque square, rounded square or circle) then fill the shape, and others go on a white plate.
 
 Both kinds may also be WebP. Width and height must not exceed 4096 px, and one image must not exceed 2 MB uncompressed.
 

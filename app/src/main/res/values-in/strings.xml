@@ -91,7 +91,6 @@
     <string name="preview_home">Layar utama</string>
     <string name="preview_drawer">Laci aplikasi</string>
     <string name="section_order">Urutan</string>
-    <string name="section_global_scale">Ukuran</string>
     <string name="section_gen_mode">Pembuatan</string>
     <string name="reset_chain">Setel ulang</string>
     <string name="theme">Tema</string>
@@ -376,7 +375,7 @@
     <string name="system_icons_summary">Berlaku untuk Setelan, menu berbagi, dan layar sistem lainnya. Ikon dipangkas ke bentuk ikon sistem.</string>
     <string name="same_kind">Ikon sama untuk aplikasi sistem sejenis</string>
     <string name="same_kind_summary">Jika pustaka ikon tidak punya ikon untuk Kontak, Kamera, Jam, atau aplikasi sistem lain di perangkat ini, ikonnya untuk aplikasi sejenis di perangkat lain akan digunakan.</string>
-    <string name="fill_shape">Penuhi bentuk ikon</string>
+    <string name="shape_library">Ikuti pustaka</string>
     <string name="fill_shape_summary">Ikon berwarna dengan latar sendiri memenuhi bentuk, yang lain ditaruh di atas latar putih</string>
     <string name="launcher_pack">Paket ikon peluncur</string>
     <string name="launcher_pack_none">Tidak ada</string>

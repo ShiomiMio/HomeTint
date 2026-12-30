@@ -95,6 +95,8 @@ unlike English's, or plural forms Android doesn't use for it.
 - `pack_key_unreadable`: the user's own signing key is stored here, but the file can't be read or decrypted.
 - `pack_key_in_use`: said before the user's own signing key is removed or another one is imported over it.
 - `pack_package_taken`: under the package name field: an app installed on this device has that name.
+- `shape_library`: a choice of icon shape for all colour icons, beside "Follow system" and shapes such as Circle: each icon in
+  the shape set for its icon library.
 - `pack_shape_keep_summary`: under "Keep original shape" for an icon pack: OriginOS rounds the icons of such a pack itself.
 - `content_both`: a library holds both Monet icons and colour icons.
 - `library_actions`: a floating button's label: add an icon library (new, convert, import, community).

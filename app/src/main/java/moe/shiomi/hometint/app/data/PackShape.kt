@@ -6,13 +6,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import androidx.core.graphics.PathParser
 import androidx.core.graphics.createBitmap
+import moe.shiomi.hometint.core.ColorLook
 import java.io.ByteArrayOutputStream
 
 /**
@@ -58,17 +57,13 @@ enum class PackShape(val id: String, val pathData: String?) {
     OPEN("open", null);
 
     /** The shape across [size] × [size] px; null for [SYSTEM] and [OPEN]. */
-    fun path(size: Int): Path? {
-        return scaled(pathData ?: return null, size)
-    }
+    fun path(size: Int): Path? = pathData?.let { ColorLook.path(it, size) }
 
     /** The shape in white on transparent, [size] px square (null without a [path]): a preview's plate, the pack's back plate. */
-    fun plate(size: Int): Bitmap? {
-        return draw(pathData ?: return null, size)
-    }
+    fun plate(size: Int): Bitmap? = pathData?.let { ColorLook.plate(it, size) }
 
-    /** As [plate], for a pack whose icons are cut to the shape themselves (PackLook): [SYSTEM] is a rounded square then too. */
-    fun cutPlate(size: Int): Bitmap? = if (this == SYSTEM) draw(SQUIRCLE, size) else plate(size)
+    /** The path of the shape icons are cut to themselves (ColorLook): [SYSTEM] is a rounded square then; null for [OPEN]. */
+    val cutPath: String? get() = if (this == SYSTEM) SQUIRCLE else pathData
 
     /** The pack's `<iconmask>`: opaque black outside the shape, clear inside it, as vivo's own mask is drawn. */
     fun mask(size: Int): Bitmap? {
@@ -83,12 +78,6 @@ enum class PackShape(val id: String, val pathData: String?) {
     companion object {
         /** Android's own squircle (its icon shape of that name), close to the one vivo gives a pack without a shape. */
         private const val SQUIRCLE = "M50,0 C10,0 0,10 0,50 0,90 10,100 50,100 90,100 100,90 100,50 100,10 90,0 50,0 Z"
-
-        internal fun scaled(path: String, size: Int): Path =
-            PathParser.createPathFromPathData(path).apply { transform(Matrix().apply { setScale(size / 100f, size / 100f) }) }
-
-        internal fun draw(path: String, size: Int): Bitmap = createBitmap(size, size)
-            .also { Canvas(it).drawPath(scaled(path, size), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
 
         fun of(s: String?) = entries.firstOrNull { it.id == s } ?: SYSTEM
 

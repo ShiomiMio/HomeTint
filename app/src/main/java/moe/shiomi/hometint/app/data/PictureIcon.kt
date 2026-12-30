@@ -19,7 +19,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import moe.shiomi.hometint.core.GenMode
-import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.MonoGenerator
 
 /**
@@ -317,8 +316,7 @@ object PictureIcon {
                 Kind.COLOR -> {
                     val png = Libraries.normalizeColor(crop) ?: return null
                     val image = BitmapFactory.decodeByteArray(png, 0, png.size) ?: return null
-                    val plate = Previews.plate(ctx, size)
-                    IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
+                    Previews.colorPicture(ctx, image, size, shaped)
                 }
                 else -> {
                     val glyph = (mask(crop, kind, mode, fit, place) ?: return null).toDrawable(ctx.resources)

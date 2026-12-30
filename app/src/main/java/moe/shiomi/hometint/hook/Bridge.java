@@ -245,10 +245,7 @@ final class Bridge {
         if (ctx != null && m != null && m.isInstalled()) {
             try {
                 int size = arg == null ? 192 : Math.max(48, Math.min(512, Integer.parseInt(arg)));
-                // (Pixel Launcher and AOSP Launcher3 have an icon shape setting of their own.)
-                Bitmap plate = Launcher3Hooks.active() ? Launcher3Hooks.shape(ctx, size) : null;
-                if (plate == null) plate = PackLaunchers.plate(size);
-                if (plate == null) plate = MonoLayer.plate(size);
+                Bitmap plate = ColorLayer.iconShape(ctx, size);
                 if (plate != null) b.putByteArray(Keys.B_PLATE, whitePng(plate));
                 if (glyphScaleSize != size) {
                     glyphScale = IconRender.measureGlyphScale(ctx, size);

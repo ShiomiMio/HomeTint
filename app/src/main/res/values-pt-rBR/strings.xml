@@ -91,7 +91,6 @@
     <string name="preview_home">Tela inicial</string>
     <string name="preview_drawer">Gaveta de apps</string>
     <string name="section_order">Ordem</string>
-    <string name="section_global_scale">Tamanho</string>
     <string name="section_gen_mode">Geração</string>
     <string name="reset_chain">Redefinir</string>
     <string name="theme">Tema</string>
@@ -376,7 +375,7 @@
     <string name="system_icons_summary">Vale para Configurações, o menu de compartilhamento e outras telas do sistema. Os ícones são recortados no formato de ícone do sistema.</string>
     <string name="same_kind">Mesmos ícones para apps do sistema do mesmo tipo</string>
     <string name="same_kind_summary">Se uma biblioteca de ícones não tiver ícone para Contatos, Câmera, Relógio ou outro app do sistema deste celular, ela usa o ícone do app do mesmo tipo de outros celulares.</string>
-    <string name="fill_shape">Preencher o formato do ícone</string>
+    <string name="shape_library">Seguir a biblioteca</string>
     <string name="fill_shape_summary">Ícones coloridos com fundo próprio preenchem o formato; os outros ficam sobre um fundo branco</string>
     <string name="launcher_pack">Pacote de ícones do launcher</string>
     <string name="launcher_pack_none">Nenhum</string>

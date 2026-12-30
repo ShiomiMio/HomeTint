@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.ColorShape
 import moe.shiomi.hometint.app.data.LibraryRef
+import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.using
@@ -111,7 +112,8 @@ internal fun ApplyLibraryDialog(lib: LibraryRef, tick: Int, held: String, onDone
         title = { Text(stringResource(R.string.apply_library, lib.title(locale))) },
         text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                if (lib.color > 0) {
+                // (Not where every colour icon has one shape: the choice would change nothing.)
+                if (lib.color > 0 && !Previews.oneShape()) {
                     ChoiceLabel(stringResource(R.string.color_shape))
                     RadioRow(stringResource(R.string.shape_keep), shape == ColorShape.KEEP) { shape = ColorShape.KEEP }
                     RadioRow(stringResource(R.string.shape_system), shape == ColorShape.SYSTEM) { shape = ColorShape.SYSTEM }

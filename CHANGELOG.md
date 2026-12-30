@@ -86,8 +86,11 @@
 
 - ColorOS / OxygenOS: enlarged icons and Recents use the library's icons; Monet icons show the progress of an app being
   installed or updated, darken when pressed, and are used in dock folders. No more old icons after switching between
-  light and dark mode or choosing another library. Fill the icon shape works there too.
-- One UI and OriginOS: Monet icons, Fill the icon shape and Change icon in the touch-and-hold menu. Clocks are right at
+  light and dark mode or choosing another library.
+- Color icons in Icon look: one shape (the system's, rounded rectangle, circle, square, cookie or arch) and one size for
+  all colour icons, apart from the Monet icons' size. Clocks and calendars follow. This takes the place of Fill the icon
+  shape, which is now Follow system, and also works on ColorOS / OxygenOS, One UI, OriginOS and HyperOS.
+- One UI and OriginOS: Monet icons and Change icon in the touch-and-hold menu. Clocks are right at
   once after a change.
 - Pixel / AOSP: icons of older apps are no longer too large, Original icon also holds against Android 17's own themed
   icons, a new day changes only the calendars, and clocks follow the time zone. Home sees the module on Android 16 and
