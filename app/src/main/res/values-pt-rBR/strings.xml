@@ -6,7 +6,7 @@
     <string name="settings">Configurações</string>
     <string name="about">Sobre</string>
     <string name="status_inactive">O módulo HomeTint não está carregado</string>
-    <string name="status_inactive_body">Ative o módulo no LSPosed, no Vector ou em outro framework Xposed e selecione “Iniciador do sistema” no escopo.</string>
+    <string name="status_inactive_body">Ative o módulo no LSPosed, no Vector ou em outro framework Xposed e selecione “%1$s” no escopo.</string>
     <string name="status_guard">Pausado automaticamente</string>
     <string name="status_guard_body">O launcher travou várias vezes, então o HomeTint entrou em pausa.</string>
     <string name="rearm">Reativar</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Este launcher não é compatível</string>
     <string name="status_broken">O HomeTint não conseguiu iniciar no launcher</string>
     <string name="status_broken_body">É um problema do HomeTint, não do seu launcher. Envie os registros ao desenvolvedor. (%1$s)</string>
-    <string name="status_no_scope">“Iniciador do sistema” não está no escopo</string>
+    <string name="status_no_scope">“%1$s” não está no escopo</string>
     <string name="turn_on">Ativar</string>
     <string name="status_themed_off">Os ícones com tema estão desativados</string>
     <string name="status_themed_off_body">Os ícones Monet aparecem quando você escolhe “Minimalista” em Plano de fundo e estilo › Ícones.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">O HomeTint só funciona no launcher do sistema.</string>
     <string name="status_scope_action">Solicitar</string>
     <string name="scope_requested">Solicitação enviada. Aprove no LSPosed.</string>
-    <string name="scope_failed">Não foi possível solicitar o escopo (%1$s). Selecione “Iniciador do sistema” manualmente no LSPosed.</string>
+    <string name="scope_failed">Não foi possível solicitar o escopo (%1$s). Selecione “%2$s” manualmente no LSPosed.</string>
     <string name="status_failed">Não foi possível carregar</string>
     <string name="status_failed_body">Reinicie o launcher e tente novamente.</string>
     <string name="status_active">Ativo</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Redesenho do sistema</string>
     <string name="stage_generated">Gerado</string>
     <string name="source_art">Original (ART+)</string>
+    <string name="source_original">Original</string>
     <string name="source_file">Imagem personalizada</string>
     <string name="source_borrow_app">Ícone de outro app</string>
     <string name="source_borrow_redraw">Redesenho do sistema de outro app</string>

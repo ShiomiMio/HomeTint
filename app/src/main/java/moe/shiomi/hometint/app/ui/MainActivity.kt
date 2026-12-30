@@ -156,8 +156,10 @@ private enum class StatusAction(val label: Int) {
     SYSTEM_SCOPE(R.string.status_scope_action), RESTART_PHONE(R.string.restart_phone),
     SYSTEM_ON(R.string.turn_on), SYSTEM_APPLY(R.string.apply), MOVE(R.string.move_to_noroot), GET(R.string.get_noroot), NOT_AGAIN(R.string.dont_show_again),
 }
-/** [more]: a second, lesser action beside [action] (a text button). */
-private class Status(val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null) {
+/** [more]: a second, lesser action beside [action] (a text button). [launcher]: its name, where [title] has it. */
+private class Status(
+    val tone: Tone, val title: Int, val body: String?, val action: StatusAction?, val more: StatusAction? = null, val launcher: String? = null,
+) {
     /** The module is in the launcher: whatever else it says, not that LSPosed or the launcher's tick in it is missing. */
     val loaded get() = tone != Tone.CHECKING && tone != Tone.HIDDEN && action != StatusAction.SCOPE && more != StatusAction.NOT_AGAIN
 }
@@ -228,9 +230,10 @@ internal fun HomeScreen(nav: Nav) {
                 val done = { failure: String? ->
                     Xposed.changed()
                     scope.launch { snackbar.currentSnackbarData?.dismiss() }
+                    val launcher = Launchers.label(ctx)
                     if (failure != null) Failures.show(Failures.Failure(Failures.START, "scope", {
                         if (a == StatusAction.SYSTEM_SCOPE) it.getString(R.string.system_icons_no_scope)
-                        else it.getString(R.string.scope_failed, failure.ifBlank { "—" })
+                        else it.getString(R.string.scope_failed, failure.ifBlank { "—" }, launcher)
                     }, failure, R.string.retry) { act(a) })
                 }
                 if (a == StatusAction.SCOPE) Xposed.requestScope(done = done) else HyperOsIcons.requestScope(done)
@@ -651,7 +654,7 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
                 }
             }
         }),
-    ) { Text(stringResource(s.title)) }
+    ) { Text(if (s.launcher == null) stringResource(s.title) else stringResource(s.title, s.launcher)) }
 }
 
 /**
@@ -673,7 +676,8 @@ private fun status(ctx: Context): Status? {
         else Status(
             Tone.WARN, R.string.status_inactive,
             // (HyperOS: its launcher isn't in the scope, the module works in the system framework there.)
-            ctx.getString(if (hyperOnly(ctx)) R.string.system_icons_no_scope else R.string.status_inactive_body) + "\n" + ctx.getString(R.string.status_inactive_noroot),
+            (if (hyperOnly(ctx)) ctx.getString(R.string.system_icons_no_scope) else ctx.getString(R.string.status_inactive_body, Launchers.label(ctx))) +
+                "\n" + ctx.getString(R.string.status_inactive_noroot),
             when {
                 Edition.otherInstalled(ctx) -> StatusAction.MOVE
                 BuildConfig.REPO_URL.isNotEmpty() -> StatusAction.GET
@@ -716,7 +720,7 @@ private fun liveStatus(ctx: Context, s: Xposed.Status): Status {
     if (live != null) UiPrefs.setShowsColor(ctx, live.themed == false)
     val target = s.target
     return when {
-        !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE)
+        !s.scoped -> Status(Tone.WARN, R.string.status_no_scope, ctx.getString(R.string.status_no_scope_body), StatusAction.SCOPE, launcher = Launchers.label(ctx))
         // (Before what the module there says: after an update that is the previous version's word, which the new one may
         // have mended, and LSPosed passes nothing on to it, so "Turn back on" wouldn't reach it either.)
         target?.state == HookedTarget.State.STALE || (live != null && live.version < BuildConfig.VERSION_CODE) ->

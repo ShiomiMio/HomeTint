@@ -6,7 +6,7 @@
     <string name="settings">Einstellungen</string>
     <string name="about">Über</string>
     <string name="status_inactive">Das HomeTint-Modul ist nicht geladen</string>
-    <string name="status_inactive_body">Aktiviere das Modul in LSPosed, Vector oder einem anderen Xposed-Framework und wähle im Geltungsbereich „System-Launcher“ aus.</string>
+    <string name="status_inactive_body">Aktiviere das Modul in LSPosed, Vector oder einem anderen Xposed-Framework und wähle im Geltungsbereich „%1$s“ aus.</string>
     <string name="status_guard">Automatisch pausiert</string>
     <string name="status_guard_body">Der Launcher ist mehrmals abgestürzt, daher hat HomeTint sich selbst pausiert.</string>
     <string name="rearm">Wieder aktivieren</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Dieser Launcher wird nicht unterstützt</string>
     <string name="status_broken">HomeTint konnte im Launcher nicht starten</string>
     <string name="status_broken_body">Ein Fehler in HomeTint, nicht in deinem Launcher. Sende die Protokolle an den Entwickler. (%1$s)</string>
-    <string name="status_no_scope">„System-Launcher“ ist nicht im Geltungsbereich</string>
+    <string name="status_no_scope">„%1$s“ ist nicht im Geltungsbereich</string>
     <string name="turn_on">Aktivieren</string>
     <string name="status_themed_off">Symboldesigns sind deaktiviert</string>
     <string name="status_themed_off_body">Monet-Symbole erscheinen, sobald du unter Hintergrund &amp; Stil › Symbole „Minimal“ auswählst.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint läuft nur im System-Launcher.</string>
     <string name="status_scope_action">Anfordern</string>
     <string name="scope_requested">Anfrage gesendet. Genehmige sie in LSPosed.</string>
-    <string name="scope_failed">Geltungsbereich konnte nicht angefordert werden (%1$s). Wähle „System-Launcher“ in LSPosed manuell aus.</string>
+    <string name="scope_failed">Geltungsbereich konnte nicht angefordert werden (%1$s). Wähle „%2$s“ in LSPosed manuell aus.</string>
     <string name="status_failed">Laden fehlgeschlagen</string>
     <string name="status_failed_body">Starte den Launcher neu und versuche es erneut.</string>
     <string name="status_active">Aktiv</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">System-Neuzeichnung</string>
     <string name="stage_generated">Generiert</string>
     <string name="source_art">Original (ART+)</string>
+    <string name="source_original">Original</string>
     <string name="source_file">Eigenes Bild</string>
     <string name="source_borrow_app">Symbol einer anderen App</string>
     <string name="source_borrow_redraw">System-Neuzeichnung einer anderen App</string>

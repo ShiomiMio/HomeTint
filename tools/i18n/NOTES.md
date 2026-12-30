@@ -42,9 +42,11 @@ unlike English's, or plural forms Android doesn't use for it.
 - `xposed_description`: the module's description in the LSPosed manager list (one sentence, no final period in en).
 - `chain`: page where the user orders icon sources (app's own icon, icon library, generated).
 - `stage_native` "App's own": the app's own icon. `stage_system` "System redraw": ColorOS redraws the icon itself.
-- `source_art` "Original (ART+)": ColorOS's "ART+" icon style; keep "ART+".
-- `status_inactive_body`, `status_no_scope`, `scope_failed`: "System Launcher" is the ColorOS launcher's name in the
-  LSPosed scope list; use the glossary's "System Launcher".
+- `source_art` "Original (ART+)": ColorOS's "ART+" icon style; keep "ART+". `source_original`: the same on every other
+  phone, without "(ART+)".
+- `status_inactive_body`, `status_no_scope` (`%1$s`), `scope_failed` (`%2$s`): the name of the phone's launcher as the
+  LSPosed scope list shows it ("System Launcher", "Pixel Launcher", "One UI Home"), in quotes and without a case ending
+  or a particle on it. (`%1$s` in `scope_failed` is what LSPosed answered.)
 - `status_scope_action`: button that asks LSPosed to add the launcher to the scope ("Request").
 - `status_themed_off_body`: quotes Pixel's Wallpaper & style › Icons › Minimal; use Pixel's own words in your language.
 - `hide_icon_synthetic`: quotes the LSPosed manager's own switch ("Stop apps hiding their launcher icons"); translate

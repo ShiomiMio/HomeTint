@@ -6,7 +6,7 @@
     <string name="settings">الإعدادات</string>
     <string name="about">حول</string>
     <string name="status_inactive">وحدة HomeTint غير محمّلة</string>
-    <string name="status_inactive_body">فعّل الوحدة في LSPosed أو Vector أو أي إطار Xposed آخر واختر «مشغّل النظام» في نطاقها.</string>
+    <string name="status_inactive_body">فعّل الوحدة في LSPosed أو Vector أو أي إطار Xposed آخر واختر «%1$s» في نطاقها.</string>
     <string name="status_guard">تم الإيقاف المؤقت تلقائيًا</string>
     <string name="status_guard_body">تعطّل مشغّل التطبيقات عدة مرات، لذا أوقف HomeTint نفسه مؤقتًا.</string>
     <string name="rearm">إعادة التفعيل</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">مشغّل التطبيقات هذا غير مدعوم</string>
     <string name="status_broken">تعذّر تشغيل HomeTint في المشغّل</string>
     <string name="status_broken_body">هذه مشكلة في HomeTint وليست في المشغّل. أرسل السجلات إلى المطوّر. (%1$s)</string>
-    <string name="status_no_scope">«مشغّل النظام» ليس ضمن النطاق</string>
+    <string name="status_no_scope">«%1$s» ليس ضمن النطاق</string>
     <string name="turn_on">تفعيل</string>
     <string name="status_themed_off">الرموز المستوحاة من موضوع معيّن غير مفعّلة</string>
     <string name="status_themed_off_body">تظهر أيقونات Monet بعد اختيار «مبسَّط» في «الخلفية والأسلوب» › «الرموز».</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">يعمل HomeTint في مشغّل النظام فقط.</string>
     <string name="status_scope_action">طلب</string>
     <string name="scope_requested">تم إرسال الطلب. يُرجى الموافقة عليه في LSPosed.</string>
-    <string name="scope_failed">تعذّر طلب النطاق (%1$s). اختر «مشغّل النظام» يدويًا في LSPosed.</string>
+    <string name="scope_failed">تعذّر طلب النطاق (%1$s). اختر «%2$s» يدويًا في LSPosed.</string>
     <string name="status_failed">تعذّر التحميل</string>
     <string name="status_failed_body">أعد تشغيل المشغّل وحاول مرة أخرى.</string>
     <string name="status_active">نشط</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">إعادة رسم النظام</string>
     <string name="stage_generated">مُنشأ تلقائيًا</string>
     <string name="source_art">الأيقونة الأصلية (ART+)</string>
+    <string name="source_original">الأيقونة الأصلية</string>
     <string name="source_file">صورة مخصّصة</string>
     <string name="source_borrow_app">أيقونة تطبيق آخر</string>
     <string name="source_borrow_redraw">إعادة رسم النظام لتطبيق آخر</string>

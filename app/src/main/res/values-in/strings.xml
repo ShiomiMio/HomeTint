@@ -6,7 +6,7 @@
     <string name="settings">Setelan</string>
     <string name="about">Tentang</string>
     <string name="status_inactive">Modul HomeTint belum dimuat</string>
-    <string name="status_inactive_body">Aktifkan modul di LSPosed, Vector, atau framework Xposed lain, lalu pilih “Peluncur Sistem” di cakupannya.</string>
+    <string name="status_inactive_body">Aktifkan modul di LSPosed, Vector, atau framework Xposed lain, lalu pilih “%1$s” di cakupannya.</string>
     <string name="status_guard">Dijeda otomatis</string>
     <string name="status_guard_body">Peluncur beberapa kali mengalami error, sehingga HomeTint menjeda dirinya sendiri.</string>
     <string name="rearm">Aktifkan lagi</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Peluncur ini tidak didukung</string>
     <string name="status_broken">HomeTint tidak dapat dimulai di peluncur</string>
     <string name="status_broken_body">Ini masalah HomeTint, bukan peluncur Anda. Kirim log ke pengembang. (%1$s)</string>
-    <string name="status_no_scope">“Peluncur Sistem” tidak ada di cakupan</string>
+    <string name="status_no_scope">“%1$s” tidak ada di cakupan</string>
     <string name="turn_on">Aktifkan</string>
     <string name="status_themed_off">Ikon bertema nonaktif</string>
     <string name="status_themed_off_body">Ikon Monet akan muncul setelah Anda memilih “Minimal” di “Wallpaper &amp; gaya” › “Ikon”.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint hanya berjalan di peluncur sistem.</string>
     <string name="status_scope_action">Minta</string>
     <string name="scope_requested">Permintaan dikirim. Setujui di LSPosed.</string>
-    <string name="scope_failed">Tidak dapat meminta cakupan (%1$s). Pilih “Peluncur Sistem” secara manual di LSPosed.</string>
+    <string name="scope_failed">Tidak dapat meminta cakupan (%1$s). Pilih “%2$s” secara manual di LSPosed.</string>
     <string name="status_failed">Tidak dapat memuat</string>
     <string name="status_failed_body">Mulai ulang peluncur, lalu coba lagi.</string>
     <string name="status_active">Aktif</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Gambar ulang sistem</string>
     <string name="stage_generated">Dibuat otomatis</string>
     <string name="source_art">Asli (ART+)</string>
+    <string name="source_original">Asli</string>
     <string name="source_file">Gambar kustom</string>
     <string name="source_borrow_app">Ikon aplikasi lain</string>
     <string name="source_borrow_redraw">Gambar ulang sistem aplikasi lain</string>

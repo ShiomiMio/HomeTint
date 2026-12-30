@@ -6,7 +6,7 @@
     <string name="settings">Paramètres</string>
     <string name="about">À propos</string>
     <string name="status_inactive">Le module HomeTint n’est pas chargé</string>
-    <string name="status_inactive_body">Activez le module dans LSPosed, Vector ou un autre framework Xposed et sélectionnez « Lanceur système » dans sa portée.</string>
+    <string name="status_inactive_body">Activez le module dans LSPosed, Vector ou un autre framework Xposed et sélectionnez « %1$s » dans sa portée.</string>
     <string name="status_guard">Mis en pause automatiquement</string>
     <string name="status_guard_body">Le lanceur a planté plusieurs fois, HomeTint s’est donc mis en pause.</string>
     <string name="rearm">Réactiver</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Ce lanceur n’est pas pris en charge</string>
     <string name="status_broken">HomeTint n’a pas pu démarrer dans le lanceur</string>
     <string name="status_broken_body">Un problème de HomeTint, pas de votre lanceur. Envoyez les journaux au développeur. (%1$s)</string>
-    <string name="status_no_scope">« Lanceur système » n’est pas dans la portée</string>
+    <string name="status_no_scope">« %1$s » n’est pas dans la portée</string>
     <string name="turn_on">Activer</string>
     <string name="status_themed_off">Les icônes à thème sont désactivées</string>
     <string name="status_themed_off_body">Les icônes Monet s’affichent dès que vous choisissez « Minimal » dans Fond d’écran et style › Icônes.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint ne fonctionne que dans le lanceur système.</string>
     <string name="status_scope_action">Demander</string>
     <string name="scope_requested">Demande envoyée. Approuvez-la dans LSPosed.</string>
-    <string name="scope_failed">Impossible de demander la portée (%1$s). Sélectionnez « Lanceur système » manuellement dans LSPosed.</string>
+    <string name="scope_failed">Impossible de demander la portée (%1$s). Sélectionnez « %2$s » manuellement dans LSPosed.</string>
     <string name="status_failed">Échec du chargement</string>
     <string name="status_failed_body">Redémarrez le lanceur et réessayez.</string>
     <string name="status_active">Actif</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Redessinée par le système</string>
     <string name="stage_generated">Générée</string>
     <string name="source_art">D’origine (ART+)</string>
+    <string name="source_original">D’origine</string>
     <string name="source_file">Image personnalisée</string>
     <string name="source_borrow_app">Icône d’une autre application</string>
     <string name="source_borrow_redraw">Version redessinée par le système d’une autre application</string>

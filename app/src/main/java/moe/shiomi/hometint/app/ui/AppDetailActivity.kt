@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
+import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
@@ -380,11 +381,12 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
     // Drag and drop: a picture dropped on the page becomes this app's icon, like "From an image" (its colour icon while
     // that is what the page shows).
     DropTarget(accept = PictureImport::accepts, onDrop = { uri -> import(uri, if (color) IMPORT_COLOR else IMPORT_IMAGE) }) {
+    val oplus = remember { Launchers.isOplus(ctx) }
     // One source of the icon, with what it gives.
     val monoRow = @Composable { o: Option, shapes: ListItemShapes ->
         val isSel = o == selected
         val summary = when {
-            o == Option.AUTO -> info?.let { if (it.autoPack) stringResource(R.string.launcher_pack) else Labels.source(ctx, it.auto) }
+            o == Option.AUTO -> info?.let { if (it.autoPack) stringResource(R.string.launcher_pack) else Labels.source(ctx, it.auto, oplus) }
             !isSel -> null
             o == Option.BORROW_APP || o == Option.BORROW_REDRAW -> remember(rule?.arg) { appLabel(ctx, rule?.arg) }
             o == Option.LIBRARY || o == Option.PACK || o == Option.IMAGE || o == Option.MONO -> rule?.origin?.name
@@ -412,7 +414,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
             },
             trailingContent = { RadioButton(selected = isSel, onClick = null) },
             supportingContent = summary?.let { { Text(it) } },
-        ) { Text(stringResource(o.label)) }
+        ) { Text(stringResource(if (o == Option.NONE) Labels.original(oplus) else o.label)) }
     }
     val colorRow = @Composable { o: ColorOption, shapes: ListItemShapes ->
         val isSel = o == colorSelected
