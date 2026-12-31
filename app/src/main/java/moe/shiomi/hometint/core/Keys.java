@@ -151,6 +151,8 @@ public final class Keys {
     public static final String B_THEMED = "themed";
     /** Whether the launcher's touch-and-hold menu can take HomeTint's entry (LAUNCHER_MENU). */
     public static final String B_MENU = "menu";
+    /** Whether Monet icons can be on the home screen alone (SCOPE): not in a One UI Home without the parts for it. */
+    public static final String B_HOME_ALONE = "home_alone";
     /** The launcher's ART+ plate (white PNG) and glyph scale, so previews match (the app can't render ART+). */
     public static final String B_PLATE = "plate";
     public static final String B_GLYPH_SCALE = "glyph_scale";

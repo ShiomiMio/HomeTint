@@ -25,7 +25,7 @@ import moe.shiomi.hometint.core.Rules;
 /**
  * Monet icons on One UI Home and vivo's launcher (Keys.MONET), which show icons as pictures: the glyph in its colours on
  * a plain background, as an adaptive icon, which both cut to their shape. Each has one picture of an app for all its
- * screens, so they show in the app list as well.
+ * screens: that they show on the home screen alone (Keys.SCOPE) is made by OneUiHome and VivoIcons.
  */
 final class MonetPictures {
     private MonetPictures() {}
@@ -65,11 +65,11 @@ final class MonetPictures {
         return rule == null || rule.kind != Rules.Kind.NONE;
     }
 
-    /** Whether apps of vivo's with a live icon have a Monet icon to show in its place, by component; and their main activities. */
+    /** Whether apps with a live icon of the launcher's own have a Monet icon to show in its place, by component; and their main activities. */
     private static volatile Map<String, Boolean> found = Map.of();
     private static volatile Map<String, String> mains = Map.of();
 
-    /** Looks at packages [pkgs] for [has]: off the main thread, where vivo's launcher asks. */
+    /** Looks at packages [pkgs] for [has]: off the main thread, where the launcher asks. */
     static void look(Context ctx, Collection<String> pkgs) {
         LauncherApps apps = ctx.getSystemService(LauncherApps.class);
         if (apps == null) return;
@@ -97,7 +97,7 @@ final class MonetPictures {
         return mains.get(pkg);
     }
 
-    /** Whether [cn], an app of vivo's with a live icon, has a Monet icon to show in its place. (Not looked at yet: as most have.) */
+    /** Whether [cn], an app with a live icon of the launcher's own, has a Monet icon to show in its place. (Not looked at yet: as most have.) */
     static boolean has(ComponentName cn) {
         Boolean k = found.get(cn.flattenToString());
         return k != null ? k : wanted(cn);

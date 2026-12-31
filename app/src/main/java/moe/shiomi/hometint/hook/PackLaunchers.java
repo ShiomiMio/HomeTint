@@ -111,7 +111,10 @@ final class PackLaunchers {
             if (lookup == null) throw new IllegalStateException("framework has no LauncherActivityInfo.getIcon");
         }
         final boolean full = samsung();
-        if (full) OneUiIcons.install(x, cl);
+        if (full) {
+            OneUiIcons.install(x, cl);
+            OneUiHome.install(x, cl);
+        }
         if (!full) {
             hookHit(x, cl);
             hookDrawn(x, cl);
@@ -130,7 +133,7 @@ final class PackLaunchers {
             try {
                 Drawable d = icon(lai, (Drawable) r, full);
                 String component = lai.getComponentName().flattenToString();
-                PackClocks.note(lai, d != null && isClock(PackLayer.active(context()), lai));
+                PackClocks.note(lai, OneUiHome.forHome(lai), d != null && isClock(PackLayer.active(context()), lai, OneUiHome.monet(lai)));
                 if (d == null) {
                     supplied.remove(component);
                     return r;
@@ -521,7 +524,8 @@ final class PackLaunchers {
         boolean archived = archived(lai);
         ComponentName cn = lai.getComponentName();
         // Monet icons first, as on other launchers: a colour icon shows where an app has none.
-        Drawable monet = MonetPictures.on() ? MonetPictures.picture(ctx, lai, archived) : null;
+        // (One UI: not where they are for the home screen alone, and this is another place.)
+        Drawable monet = MonetPictures.on() && OneUiHome.monet(lai) ? MonetPictures.picture(ctx, lai, archived) : null;
         if (monet != null) return finished(ctx, monet, lai, full, badge);
         // A colour icon set in HomeTint shows in the pack's place; the system's own icon ("-") leaves the app's alone.
         Drawable colour = colour(ctx, lai, full, badge);
@@ -590,13 +594,13 @@ final class PackLaunchers {
         }
     }
 
-    /** Whether [lai] shows a clock from here, drawn again each minute: a library's Monet or colour clock, else the pack's. */
-    private static boolean isClock(PackSource p, LauncherActivityInfo lai) {
+    /** Whether [lai] shows a clock from here, drawn again each minute: a library's Monet clock (where [monet] icons go) or colour clock, else the pack's. */
+    private static boolean isClock(PackSource p, LauncherActivityInfo lai, boolean monet) {
         if (PackLayer.clocks != PackLayer.Clocks.PICTURE) return false;
         ComponentName cn = lai.getComponentName();
         String pkg = cn.getPackageName();
         Context ctx = context();
-        if (ctx != null && MonetPictures.on() && MonetPictures.wanted(cn)) {
+        if (ctx != null && monet && MonetPictures.on() && MonetPictures.wanted(cn)) {
             if (MonetPictures.clock(ctx, lai)) return true;
             // (Its Monet icon, where it has one, is in front of a colour clock and the pack's.)
             if ((LibraryLive.hasColorClock(cn) || p != null && p.clockFor(ctx, cn) != null) && MonetPictures.picture(ctx, lai, archived(lai)) != null) return false;
@@ -638,14 +642,18 @@ final class PackLaunchers {
             PackSource p = PackLayer.active(ctx);
             if (apps == null) return;
             for (UserHandle user : apps.getProfiles()) noteClocks(p, apps.getActivityList(null, user));
-            if (!samsung()) MonetPictures.look(ctx, OWN_LIVE);
+            MonetPictures.look(ctx, samsung() ? OneUiHome.LIVE : OWN_LIVE);
         } catch (Throwable t) {
             ModuleMain.log("pack clocks not looked up at start: " + t);
         }
     }
 
     private static void noteClocks(PackSource p, List<LauncherActivityInfo> activities) {
-        for (LauncherActivityInfo lai : activities) PackClocks.note(lai, isClock(p, lai));
+        boolean split = OneUiHome.split();
+        for (LauncherActivityInfo lai : activities) {
+            PackClocks.note(lai, false, isClock(p, lai, !split));
+            if (samsung()) PackClocks.note(lai, true, split && isClock(p, lai, true));
+        }
     }
 
     /**
@@ -699,7 +707,7 @@ final class PackLaunchers {
             try {
                 Context ctx = context();
                 if (ctx == null) return;
-                if (!samsung()) MonetPictures.look(ctx, OWN_LIVE);
+                MonetPictures.look(ctx, samsung() ? OneUiHome.LIVE : OWN_LIVE);
                 // (One UI keeps its icons where they can't be reached before the first unlock: LiveConfig.watchDate asks again then.)
                 UserManager users = samsung() ? ctx.getSystemService(UserManager.class) : null;
                 LauncherApps apps = ctx.getSystemService(LauncherApps.class);
@@ -737,7 +745,7 @@ final class PackLaunchers {
                 Set<String> changed = new HashSet<>(before.keySet());
                 changed.addAll(now.keySet());
                 changed.removeIf(pkg -> Objects.equals(now.get(pkg), before.get(pkg)));
-                if (clearing == null && !changed.contains("") && changed.size() <= FEW) {
+                if (clearing == null && !changed.contains("") && !changed.contains(HOME_ALONE) && changed.size() <= FEW) {
                     for (Map.Entry<UserHandle, List<LauncherActivityInfo>> e : all.entrySet()) {
                         List<LauncherActivityInfo> of = new ArrayList<>(e.getValue());
                         of.removeIf(lai -> !changed.contains(lai.getComponentName().getPackageName()));
@@ -849,14 +857,18 @@ final class PackLaunchers {
 
     /** What a suspending method of the launcher takes last: tells [then] once it is through, and whether it worked. */
     static Object continuation(ClassLoader cl, Consumer<Boolean> then) throws ReflectiveOperationException {
+        return resumed(cl, r -> then.accept(r == null || !r.getClass().getName().endsWith("Result$Failure")));
+    }
+
+    /** The same, telling [then] what the method gives: a Kotlin Result, the value itself or a Failure around what was thrown. */
+    static Object resumed(ClassLoader cl, Consumer<Object> then) throws ReflectiveOperationException {
         Object context = Class.forName("kotlin.coroutines.EmptyCoroutineContext", true, cl).getField("INSTANCE").get(null);
         return Proxy.newProxyInstance(cl, new Class<?>[]{Class.forName("kotlin.coroutines.Continuation", false, cl)}, (proxy, m, args) -> {
             switch (m.getName()) {
                 case "getContext":
                     return context;
                 case "resumeWith":
-                    // (A Kotlin Result: what it gives, or a Failure around what was thrown.)
-                    then.accept(args[0] == null || !args[0].getClass().getName().endsWith("Result$Failure"));
+                    then.accept(args[0]);
                     return null;
                 case "equals":
                     return proxy == args[0];
@@ -876,6 +888,7 @@ final class PackLaunchers {
     private static Map<String, String> states(Context ctx, PackSource p, Map<UserHandle, List<LauncherActivityInfo>> all) {
         Map<String, String> now = new HashMap<>();
         if (p != null && samsung()) now.put("", LiveConfig.forPackage(""));
+        if (OneUiHome.split()) now.put(HOME_ALONE, "1");
         String monet = MonetPictures.on() ? MonetPictures.state(ctx) : null;
         String kind = samsung() ? "" : LARGER_TOO;
         for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) {
@@ -893,6 +906,9 @@ final class PackLaunchers {
         }
         return now;
     }
+
+    /** One UI: among the states while Monet icons are for the home screen alone, where every item then asks for its icon anew. */
+    private static final String HOME_ALONE = "home";
 
     /**
      * vivo: in an app's state since enlarged icons are made here, too (LargerIcons.installVivo): the launcher keeps the

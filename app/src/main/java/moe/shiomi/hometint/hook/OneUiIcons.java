@@ -13,6 +13,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Process;
 import android.os.UserHandle;
+import android.view.View;
 import io.github.libxposed.api.XposedInterface;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
@@ -151,6 +152,7 @@ final class OneUiIcons {
 
     /** What makes the pictures of the app pairs on screen. */
     private static final List<WeakReference<Object>> pairs = new ArrayList<>();
+    private static Class<?> pairItem;
     private static Method pairOf;
     private static Method pairChildren;
     private static Method pairAgain;
@@ -160,12 +162,14 @@ final class OneUiIcons {
         Class<?> supplier = Ref.find("com.honeyspace.ui.common.iconview.PairAppsIconSupplier", cl);
         Constructor<?> made = null;
         int recents = -1;
+        int screen = -1;
         if (supplier != null && pair != null) for (Constructor<?> c : supplier.getDeclaredConstructors()) {
             List<Class<?>> types = List.of(c.getParameterTypes());
             // (The other ones: with defaults, which call this one, and for a picture of two given icons.)
             if (!c.isSynthetic() && types.contains(pair)) {
                 made = c;
                 recents = types.indexOf(boolean.class);
+                screen = types.indexOf(View.class);
             }
         }
         Class<?> child = Ref.find("com.honeyspace.sdk.source.entity.PairAppsItem$PairAppChildren", cl);
@@ -176,23 +180,45 @@ final class OneUiIcons {
         java.lang.reflect.Field item = Ref.field(supplier, "pairAppsItem");
         if (item == null) return false;
         int at = recents;
+        int on = screen;
+        int of = List.of(made.getParameterTypes()).indexOf(pair);
+        pairItem = pair;
         x.hook(made).intercept(chain -> {
-            Object r = chain.proceed();
             // (Not one for recents, whose picture is of now.)
-            if (!Boolean.TRUE.equals(chain.getArg(at))) PackClocks.keep(pairs, chain.getThisObject());
+            if (Boolean.TRUE.equals(chain.getArg(at))) return chain.proceed();
+            OneUiHome.pair(chain.getArg(of));
+            Object r = chain.proceed();
+            PackClocks.keep(pairs, chain.getThisObject());
+            if (on >= 0 && chain.getArg(on) instanceof View v) OneUiHome.pair(chain.getArg(of), v, chain.getThisObject());
             return r;
         });
         return true;
+    }
+
+    static boolean isPair(Object item) {
+        return pairItem != null && pairItem.isInstance(item);
+    }
+
+    /** The component keys of app pair [item]. */
+    static List<Object> keys(Object item) throws ReflectiveOperationException {
+        List<Object> keys = new ArrayList<>();
+        if (pairChildren.invoke(item) instanceof List<?> children) for (Object child : List.copyOf(children)) keys.add(pairOf.invoke(child));
+        return keys;
+    }
+
+    /** The app pair of [supplier] makes its picture again. */
+    static void again(Object supplier) throws ReflectiveOperationException {
+        pairAgain.invoke(supplier);
     }
 
     /** The app pairs with a clock in them ([clock]: whether a component key of One UI's is one) make their picture again. */
     static void drawPairs(Clock clock) throws ReflectiveOperationException {
         for (Object supplier : PackClocks.kept(pairs)) {
             Object item = Ref.get(supplier, "pairAppsItem");
-            if (item == null || !(pairChildren.invoke(item) instanceof List<?> children)) continue;
-            for (Object child : List.copyOf(children)) {
-                if (!clock.is(pairOf.invoke(child))) continue;
-                pairAgain.invoke(supplier);
+            if (item == null) continue;
+            for (Object key : keys(item)) {
+                if (!clock.is(key)) continue;
+                again(supplier);
                 break;
             }
         }

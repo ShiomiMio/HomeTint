@@ -229,6 +229,7 @@ final class Bridge {
         b.putBoolean(Keys.B_GUARD_DISABLED, m != null && m.isGuardDisabled());
         b.putBoolean(Keys.B_MENU, LauncherMenu.available());
         b.putBoolean(Keys.B_OWN_ICONS, PackLaunchers.ownIconsBack());
+        b.putBoolean(Keys.B_HOME_ALONE, !Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher) || OneUiHome.ready());
         if (m != null && m.installError() != null) b.putString(Keys.B_ERROR, m.installError());
         Context ctx = StatusReport.application();
         if (ctx != null) {

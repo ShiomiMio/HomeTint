@@ -1612,6 +1612,119 @@
       "candidates": [{"class": "com.honeyspace.sdk.source.entity.PairAppsItem$PairAppChildren", "name": "getComponentKey", "params": []}]
     },
     {
+      "id": "ComponentKey.<init>", "launchers": ["oneui"], "kind": "constructor", "source": "OneUiHome.find",
+      "note": "without one of these parts Monet icons show in the app list, too, whatever the setting",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.ComponentKey", "params": ["android.content.ComponentName", "android.os.UserHandle"]}]
+    },
+    {
+      "id": "AppItem.setComponent", "launchers": ["oneui"], "kind": "hook", "lookup": "inherited", "source": "OneUiHome.renamed",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.AppItem", "name": "setComponent", "params": ["com.honeyspace.sdk.source.entity.ComponentKey"]}]
+    },
+    {
+      "id": "ModelItemSupplier.getItem", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.reloaded",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.ModelItemSupplier", "name": "getItem", "params": []}]
+    },
+    {
+      "id": "PopupAnchorInfo.isWorkspaceItem", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.reloaded",
+      "candidates": [{"class": "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "name": "isWorkspaceItem", "params": []}]
+    },
+    {
+      "id": "PopupAnchorInfo.isHotseatItem", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.reloaded",
+      "candidates": [{"class": "com.honeyspace.common.interfaces.quickoption.PopupAnchorInfo", "name": "isHotseatItem", "params": []}]
+    },
+    {
+      "id": "IconItemDataCreator.<init>", "launchers": ["oneui"], "kind": "constructor", "source": "OneUiHome.begin",
+      "note": "hooked, for the class of the icon source; that class and its icon cache are looked for by the types of their methods: IconSource.getAppIconAndLabel, and one with (ComponentKey, LauncherActivityInfo, boolean, long, continuation)",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.IconItemDataCreator", "params": ["com.honeyspace.sdk.HoneySystemSource", "com.honeyspace.sdk.source.BadgeDataSource", "android.content.Context", "kotlinx.coroutines.CoroutineScope", "kotlinx.coroutines.CoroutineDispatcher", "kotlinx.coroutines.CoroutineDispatcher"]}]
+    },
+    {
+      "id": "AppItemCreator.create", "launchers": ["oneui"], "kind": "hook", "lookup": "declared", "source": "OneUiHome.created",
+      "note": "without it a home-screen icon shows in colour until its view is on screen",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.AppItemCreator", "name": "create", "params": ["int", "com.honeyspace.sdk.database.entity.ItemData", "com.honeyspace.sdk.source.entity.ComponentKey", "boolean", "boolean", "int", "boolean", "kotlin.coroutines.Continuation"]}]
+    },
+    {
+      "id": "AppItemCreator.getHoneyDataSource", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.created",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.AppItemCreator", "name": "getHoneyDataSource", "params": []}]
+    },
+    {
+      "id": "HoneyDataSource.getHoneyData", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
+      "candidates": [{"class": "com.honeyspace.sdk.database.HoneyDataSource", "name": "getHoneyData", "params": ["int"]}]
+    },
+    {
+      "id": "HoneyDataSource.getHoneyGroupData", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
+      "candidates": [{"class": "com.honeyspace.sdk.database.HoneyDataSource", "name": "getHoneyGroupData", "params": ["int"]}]
+    },
+    {
+      "id": "ItemData.getContainerType", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
+      "candidates": [{"class": "com.honeyspace.sdk.database.entity.ItemData", "name": "getContainerType", "params": []}]
+    },
+    {
+      "id": "ItemData.getContainerId", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
+      "candidates": [{"class": "com.honeyspace.sdk.database.entity.ItemData", "name": "getContainerId", "params": []}]
+    },
+    {
+      "id": "ItemGroupData.getType", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
+      "candidates": [{"class": "com.honeyspace.sdk.database.entity.ItemGroupData", "name": "getType", "params": []}]
+    },
+    {
+      "id": "ItemGroupData.getContainerId", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
+      "candidates": [{"class": "com.honeyspace.sdk.database.entity.ItemGroupData", "name": "getContainerId", "params": []}]
+    },
+    {
+      "id": "FolderViewModel", "launchers": ["oneui"], "kind": "class", "source": "OneUiHome.inFolders",
+      "note": "where what makes a folder's items is looked for, by the types of its method (BaseItem, int, booleans); without it an app put into a folder on the home screen shows in colour until all icons are loaded again",
+      "candidates": [{"class": "com.honeyspace.ui.honeypots.folder.viewmodel.FolderViewModel"}]
+    },
+    {
+      "id": "BaseItem", "launchers": ["oneui"], "kind": "class", "source": "OneUiHome.inFolders",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.BaseItem"}]
+    },
+    {
+      "id": "PackageEventOperator.handleIconCacheUpdated", "launchers": ["oneui"], "kind": "hook", "lookup": "firstParam", "source": "OneUiHome.reloaded",
+      "note": "without it icons on the home screen change with the launcher's next start when the setting is changed",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.PackageEventOperator", "name": "handleIconCacheUpdated", "params": ["java.util.List"]}]
+    },
+    {
+      "id": "PackageEventOperator.replaceComponent", "launchers": ["oneui"], "kind": "call", "lookup": "declared", "source": "OneUiHome.renamed",
+      "note": "run interpreted, for the hook on AppItem.setComponent",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.PackageEventOperator", "name": "replaceComponent", "params": ["java.util.List", "java.util.List", "com.honeyspace.sdk.source.entity.AppItem", "kotlin.jvm.functions.Function1"]}]
+    },
+    {
+      "id": "PackageEventOperator.updateComponentKeyIfNeeded", "launchers": ["oneui"], "kind": "call", "lookup": "declared", "source": "OneUiHome.renamed",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.PackageEventOperator", "name": "updateComponentKeyIfNeeded", "params": ["com.honeyspace.sdk.source.entity.AppItem", "android.content.pm.LauncherActivityInfo"]}]
+    },
+    {
+      "id": "LiveIconSupplier.isAttachable", "launchers": ["oneui"], "kind": "field", "source": "OneUiHome.ownLive",
+      "note": "without it Samsung's clock and calendar show in colour in small pictures of folders on the home screen",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "isAttachable"}]
+    },
+    {
+      "id": "Function1.invoke", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "OneUiHome.ownLive",
+      "candidates": [{"class": "kotlin.jvm.functions.Function1", "name": "invoke", "params": ["java.lang.Object"]}]
+    },
+    {
+      "id": "LiveIconSupplier.updateIcon(View)", "launchers": ["oneui"], "kind": "hook", "lookup": "inherited", "source": "OneUiHome.ownLive",
+      "note": "without it Samsung's clock or calendar, dragged from the app list to the home screen, may stay in colour there until its next picture",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "updateIcon", "params": ["android.view.View"]}]
+    },
+    {
+      "id": "LiveIconSupplier.clear", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.settle",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "clear", "params": []}]
+    },
+    {
+      "id": "LiveData.setValue", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.put",
+      "candidates": [{"class": "androidx.lifecycle.MutableLiveData", "name": "setValue", "params": ["java.lang.Object"]}]
+    },
+    {
+      "id": "UtilsKt.getTargetIconDrawable", "launchers": ["oneui"], "kind": "hook", "lookup": "firstParam", "source": "OneUiHome.opening",
+      "note": "without it an app opened from the home screen grows out of its colour icon",
+      "candidates": [{"class": "com.honeyspace.transition.anim.floating.utils.UtilsKt", "name": "getTargetIconDrawable", "params": ["com.honeyspace.sdk.transition.AnimatableIconView"]}]
+    },
+    {
+      "id": "PairAppsItem.getId", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.pair",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.PairAppsItem", "name": "getId", "params": []}]
+    },
+    {
       "id": "own live icons: the custom icon flag", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookOwnLive",
       "note": "renamed in each version, then looked for in the launcher's code (CodeSearch, by its log tag Launcher.CustomIconResourceHandler); without it vivo draws its own live clock, calendar and weather icons over colour icons",
       "candidates": [{"class": "s3.c", "name": "A", "params": ["java.lang.String", "java.lang.String"]}]
