@@ -458,7 +458,7 @@ final class LiveConfig {
     };
 
     /** The files of these that were read before: they are there. */
-    private static final java.util.Set<String> colorRead = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static final java.util.Set<String> colorRead = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** How long the pictures in [files] and [colorFiles] are kept after the last one was read. */
     private static final long KEPT_MS = 20_000;
