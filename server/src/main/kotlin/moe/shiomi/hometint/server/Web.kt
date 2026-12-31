@@ -147,8 +147,10 @@ internal class Web(
     /** How a page shows when its link is shared: a line about it and its picture (an absolute address). */
     class Preview(val description: String, val image: String)
 
-    private fun title(l: Library, locale: Locale) = Safe.pickLanguage(l.translations.keys, locale)?.let { l.translations[it]?.name } ?: l.name
-    private fun about(l: Library, locale: Locale) = Safe.pickLanguage(l.translations.keys, locale)?.let { l.translations[it]?.description } ?: l.description
+    private fun title(l: Library, locale: Locale) = pick(l, locale)?.name ?: l.name
+    private fun about(l: Library, locale: Locale) = pick(l, locale)?.description ?: l.description
+    private fun pick(l: Library, locale: Locale) =
+        Safe.pickLanguage(l.translations.keys, locale, "${l.name} ${l.description}")?.let { l.translations[it] }
 
     /** Who uploaded it, as they are shown: the name they chose, else "@" and their GitHub user name. */
     private fun who(i: Item) = i.ownerName.ifEmpty { "@" + i.lib.owner }

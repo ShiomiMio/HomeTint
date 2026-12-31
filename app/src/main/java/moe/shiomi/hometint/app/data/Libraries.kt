@@ -608,7 +608,8 @@ object Libraries {
         var leftOut = 0
             internal set
 
-        private fun local(locale: java.util.Locale) = Safe.pickLanguage(meta.translations.keys, locale)?.let { meta.translations[it] }
+        private fun local(locale: java.util.Locale) =
+            Safe.pickLanguage(meta.translations.keys, locale, "${meta.name} ${meta.description}")?.let { meta.translations[it] }
     }
 
     /** Copies [uri] into the cache and reads its info and icons; nothing is installed. [fallbackName]: plain zips. */

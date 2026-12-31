@@ -344,6 +344,7 @@ A JSON object encoded in UTF-8, at most 1 MB.
   the main fields. At most 40 languages.
 - HomeTint chooses by the app's current language: the exact same language and region → the same language and script
   (Simplified: zh-CN, zh-SG, zh-Hans; Traditional: zh-TW, zh-HK, zh-MO, zh-Hant) → the same language → the main fields.
+  When the main fields are in Chinese, they are chosen over a translation in the other Chinese script.
 - Once the user renames a library, the name the user gave is shown and the translated names are no longer used.
 
 ### 4.3 `aliases`

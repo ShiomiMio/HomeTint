@@ -154,7 +154,7 @@ object Community {
 
         fun about(locale: Locale): String = local(locale)?.description ?: description
 
-        private fun local(locale: Locale) = Safe.pickLanguage(translations.keys, locale)?.let { translations[it] }
+        private fun local(locale: Locale) = Safe.pickLanguage(translations.keys, locale, "$name $description")?.let { translations[it] }
     }
 
     /** A library's GitHub repository: "owner/name", the release last taken, when last asked, why the last try failed ("" : it didn't). */

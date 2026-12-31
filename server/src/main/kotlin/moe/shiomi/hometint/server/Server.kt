@@ -1161,9 +1161,20 @@ class Server(private val config: ServerConfig, private val store: Store,
 
     // ---- catalog and files -----------------------------------------------------------------------------------------
 
+    /**
+     * [l]'s translations as sent. HomeTint up to 1.1.0 shows a phone in simplified Chinese the traditional translation
+     * (and the other way round) when a library's own name is the Chinese it needs, so that text is sent as a translation too.
+     */
+    private fun spoken(l: Library): Map<String, LocalText> {
+        val zh = l.translations.keys.filter { it.substringBefore('-') == "zh" }
+        val traditional = zh.map(Safe::traditional).distinct().singleOrNull() ?: return l.translations
+        if ("zh" in zh || !Safe.chinese("${l.name} ${l.description}")) return l.translations
+        return mapOf((if (traditional) "zh-CN" else "zh-TW") to LocalText(l.name, l.description.ifEmpty { null })) + l.translations
+    }
+
     private fun entry(l: Library, withState: Boolean = false): Map<String, Any?> = linkedMapOf<String, Any?>(
         "id" to l.id, "name" to l.name, "author" to l.author, "description" to l.description,
-        "translations" to l.translations.mapValues { (_, t) -> linkedMapOf<String, Any?>().apply { t.name?.let { put("name", it) }; t.description?.let { put("description", it) } } },
+        "translations" to spoken(l).mapValues { (_, t) -> linkedMapOf<String, Any?>().apply { t.name?.let { put("name", it) }; t.description?.let { put("description", it) } } },
         "license" to l.license, "homepage" to l.homepage, "version" to l.version, "mono" to l.mono, "color" to l.color,
         "size" to l.size, "sha256" to l.sha256, "url" to config.publicUrl + "files/${l.sha256}.zip",
         "previews" to l.previews.map { config.publicUrl + "files/$it" }, "previewKinds" to l.previews.indices.map(l::kind),
@@ -4107,7 +4118,7 @@ class Server(private val config: ServerConfig, private val store: Store,
 
     /** Library [l]'s name in the languages it has one in, as in the catalog. */
     private fun namesOf(l: Library?): Map<String, Map<String, String>> =
-        l?.translations.orEmpty().mapNotNull { (tag, t) -> t.name?.let { tag to mapOf("name" to it) } }.toMap()
+        l?.let(::spoken).orEmpty().mapNotNull { (tag, t) -> t.name?.let { tag to mapOf("name" to it) } }.toMap()
 
     /** [w] as its wisher sees it: "waiting" while a new version may have granted it and its author hasn't said so. */
     private fun wishJson(w: Wish, seen: Long): Map<String, Any?> {

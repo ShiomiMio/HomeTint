@@ -1269,6 +1269,25 @@ class ServerTest {
     }
 
     @Test
+    fun aChineseNameIsSentAsATranslationToo() {
+        val alice = signIn("alice")
+        fun sent(name: String, about: String, translations: Map<String, String>): Map<*, *> {
+            val bytes = zip(mapOf(
+                "hometint-library.json" to Json.write(mapOf("format" to 2, "name" to name, "description" to about, "license" to "CC0 1.0",
+                    "translations" to translations.mapValues { (_, n) -> mapOf("name" to n) })).toByteArray(),
+                "com.a/monochrome.png" to png(64)))
+            assertEquals(201, send("POST", "api/v1/libraries", bytes, alice, "application/zip").statusCode())
+            return json(send("GET", "api/v1/catalog")).list("libraries").map { it as Map<*, *> }.single { it["name"] == name }["translations"] as Map<*, *>
+        }
+        assertEquals(mapOf("name" to "海盐图标", "description" to "蓝色图标"), sent("海盐图标", "蓝色图标", mapOf("zh-TW" to "海鹽圖示", "en" to "Sea Salt"))["zh-CN"])
+        assertEquals(mapOf("name" to "珊瑚圖示"), sent("珊瑚圖示", "", mapOf("zh-CN" to "珊瑚图标"))["zh-TW"])
+        // Nothing to add: both are there, neither is, or the main name is in another language.
+        assertEquals(setOf("zh-CN", "zh-TW"), sent("Shell", "", mapOf("zh-CN" to "贝壳", "zh-TW" to "貝殼")).keys)
+        assertEquals(setOf("en"), sent("海星图标", "", mapOf("en" to "Starfish")).keys)
+        assertEquals(setOf("zh-TW"), sent("Kelp", "", mapOf("zh-TW" to "海帶")).keys)
+    }
+
+    @Test
     fun theStateSurvivesABrokenFileAndTranslationsStayWithinTheCatalogsReach() {
         val alice = signIn("alice")
         val tags = "en fr de es it pt ru ja ko zh ar tr vi id th pl nl sv da fi nb cs hu el he hi bn uk ro bg hr sr sk sl lt lv et fa ms ta".split(' ')

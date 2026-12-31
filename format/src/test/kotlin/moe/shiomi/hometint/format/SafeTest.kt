@@ -82,6 +82,42 @@ class SafeTest {
     }
 
     @Test
+    fun chineseInItsOwnCharacters() {
+        val simplified = Locale.forLanguageTag("zh-Hans-CN")
+        val taiwan = Locale.forLanguageTag("zh-Hant-TW")
+        val tags = listOf("zh-TW", "en", "ja")
+        // The library's own name is the simplified one: it has no translation of its own.
+        assertNull(Safe.pickLanguage(tags, simplified, "macOS 27 图标"))
+        assertNull(Safe.pickLanguage(tags, Locale.CHINESE, "macOS 27 图标"))
+        assertEquals("zh-TW", Safe.pickLanguage(tags, taiwan, "macOS 27 图标"))
+        assertNull(Safe.pickLanguage(listOf("zh-CN"), taiwan, "macOS 27 圖示"))
+        // A main text in another language: Chinese in the other characters is still nearer.
+        assertEquals("zh-TW", Safe.pickLanguage(tags, simplified, "macOS 27 icons"))
+        assertEquals("zh-TW", Safe.pickLanguage(tags, simplified, "図形アイコン"))
+        assertEquals("zh-TW", Safe.pickLanguage(tags, simplified, "Sea Salt Blue icons drawn for every launcher (海鹽)"))
+        assertEquals("zh-TW", Safe.pickLanguage(tags, simplified))
+        // Another region of the same characters goes before the other characters, wherever it stands.
+        assertEquals("zh-Hant-TW", Safe.pickLanguage(listOf("zh-Hans-CN", "zh-Hant-TW"), Locale.forLanguageTag("zh-HK")))
+        assertEquals("ja", Safe.pickLanguage(tags, Locale.JAPAN, "macOS 27 图标"))
+    }
+
+    @Test
+    fun readsAsChinese() {
+        assertTrue(Safe.chinese("macOS 27 图标"))
+        assertTrue(Safe.chinese("海盐の图标"))
+        assertFalse(Safe.chinese("アイコン図"))
+        assertFalse(Safe.chinese("아이콘 圖"))
+        assertFalse(Safe.chinese("Sea Salt"))
+        assertTrue(Safe.chinese("Material Symbols 圆角"))
+        assertFalse(Safe.chinese("Sea Salt Blue icons drawn for every launcher (海鹽)"))
+        assertFalse(Safe.chinese(""))
+        assertTrue(Safe.traditional("zh-HK"))
+        assertTrue(Safe.traditional("zh-Hant"))
+        assertFalse(Safe.traditional("zh-Hans-HK"))
+        assertFalse(Safe.traditional("zh"))
+    }
+
+    @Test
     fun zipPaths() {
         assertEquals("com.a/icon.png", Safe.zipPath("com.a/icon.png"))
         assertNull(Safe.zipPath("../evil.png"))
