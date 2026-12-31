@@ -221,6 +221,12 @@ final class Bridge {
         return out;
     }
 
+    /** Whether Monet icons can be on this launcher's home screen alone. */
+    private static boolean homeAlone() {
+        if (Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher)) return OneUiHome.ready();
+        return !Keys.VIVO_LAUNCHER.equals(ModuleMain.launcher) || VivoIcons.ready();
+    }
+
     private static Bundle status(String arg) {
         Bundle b = new Bundle();
         ModuleMain m = ModuleMain.self;
@@ -229,7 +235,7 @@ final class Bridge {
         b.putBoolean(Keys.B_GUARD_DISABLED, m != null && m.isGuardDisabled());
         b.putBoolean(Keys.B_MENU, LauncherMenu.available());
         b.putBoolean(Keys.B_OWN_ICONS, PackLaunchers.ownIconsBack());
-        b.putBoolean(Keys.B_HOME_ALONE, !Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher) || OneUiHome.ready());
+        b.putBoolean(Keys.B_HOME_ALONE, homeAlone());
         if (m != null && m.installError() != null) b.putString(Keys.B_ERROR, m.installError());
         Context ctx = StatusReport.application();
         if (ctx != null) {
