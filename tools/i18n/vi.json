@@ -187,7 +187,7 @@
   "community_delete_account": "Xóa tài khoản cộng đồng",
   "community_deleting": "Tài khoản sẽ bị xóa vào %1$s",
   "community_consent_title": "Trước khi đăng nhập",
-  "community_consent_body": "Khi bạn đăng nhập, máy chủ này xử lý tên người dùng và mã số người dùng GitHub của bạn, ảnh hồ sơ (ảnh trên GitHub hoặc ảnh bạn tải lên) các thư viện bạn tải lên, thích, đánh dấu và báo cáo, các tác giả bạn theo dõi, cùng các nhận xét, điều ước và phản hồi của bạn, để cung cấp các tính năng cộng đồng. Tên người dùng, tên hiển thị, ảnh hồ sơ, các thư viện công khai và nhận xét của bạn được hiển thị công khai; nhận xét ẩn danh không hiển thị tên bạn. Dữ liệu có thể được lưu trữ bên ngoài quốc gia hoặc khu vực của bạn. Bạn có thể xuất dữ liệu hoặc xóa tài khoản bất cứ lúc nào và thực hiện các quyền khác qua liên hệ bên dưới.",
+  "community_consent_body": "Khi bạn đăng nhập, máy chủ này xử lý tên người dùng và mã số người dùng GitHub của bạn, ảnh hồ sơ (ảnh trên GitHub hoặc ảnh bạn tải lên), các thư viện bạn tải lên, thích, đánh dấu và báo cáo, các tác giả bạn theo dõi, cùng các nhận xét, điều ước và phản hồi của bạn, để cung cấp các tính năng cộng đồng. Tên người dùng, tên hiển thị, ảnh hồ sơ, các thư viện công khai và nhận xét của bạn được hiển thị công khai; nhận xét ẩn danh không hiển thị tên bạn. Dữ liệu có thể được lưu trữ bên ngoài quốc gia hoặc khu vực của bạn. Bạn có thể xuất dữ liệu hoặc xóa tài khoản bất cứ lúc nào và thực hiện các quyền khác qua liên hệ bên dưới.",
   "community_consent_agree": "Đồng ý và đăng nhập",
   "select_all": "Chọn tất cả",
   "section_other": "Ứng dụng khác",
