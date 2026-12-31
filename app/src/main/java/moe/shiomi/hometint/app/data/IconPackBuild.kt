@@ -39,6 +39,7 @@ import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.WholeIcon
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.bestEffort
 
 /**
@@ -155,8 +156,8 @@ internal object IconPackBuild {
             // Hong Kong, "ja-JP" for Japanese; Chinese only in its own script.)
             translations = r.translations.ifEmpty {
                 LANGUAGES.mapNotNull { language ->
-                    val tag = moe.shiomi.hometint.format.Safe.pickLanguage(lib.translations.keys, java.util.Locale.forLanguageTag(language))
-                        ?.takeIf { !language.startsWith("zh") || traditional(it) == traditional(language) } ?: return@mapNotNull null
+                    val tag = Safe.pickLanguage(lib.translations.keys, java.util.Locale.forLanguageTag(language))
+                        ?.takeIf { !language.startsWith("zh") || Safe.traditional(it) == Safe.traditional(language) } ?: return@mapNotNull null
                     val t = lib.translations.getValue(tag)
                     language to IconPackExport.Text(t.name.orEmpty(), t.description.orEmpty())
                 }.toMap()
@@ -1540,12 +1541,6 @@ internal object IconPackBuild {
         }
         f.upon?.let { append("    <iconupon img1=\"").append(it).append("\" />\n") }
         append("    <scale factor=\"").append(f.factor).append("\" />\n")
-    }
-
-    /** Whether Chinese tag [tag] is in traditional characters (its script, else its region). */
-    private fun traditional(tag: String): Boolean {
-        val l = java.util.Locale.forLanguageTag(tag)
-        return if (l.script.isNotEmpty()) l.script.equals("Hant", ignoreCase = true) else l.country.uppercase() in setOf("TW", "HK", "MO")
     }
 
     /**

@@ -129,7 +129,7 @@ object Wishes {
 
     /** A library's [name] in the user's language, where its author gave one. */
     internal fun titleOf(name: String, translations: Map<String, LocalText>, locale: Locale): String =
-        Safe.pickLanguage(translations.keys, locale)?.let { translations[it]?.name } ?: name
+        Safe.pickLanguage(translations.keys, locale, name)?.let { translations[it]?.name } ?: name
 
     internal fun pool(source: String, o: Map<String, Any?>?): Pool? {
         if (o == null) return null

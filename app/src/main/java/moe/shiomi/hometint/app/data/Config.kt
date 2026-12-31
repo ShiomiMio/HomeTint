@@ -131,7 +131,7 @@ data class LibraryRef(
     /** The description to show in [locale]. */
     fun about(locale: Locale): String = local(locale)?.description ?: description
 
-    private fun local(locale: Locale) = Safe.pickLanguage(translations.keys, locale)?.let { translations[it] }
+    private fun local(locale: Locale) = Safe.pickLanguage(translations.keys, locale, "$name $description")?.let { translations[it] }
 
     companion object {
         const val NAME_MAX = moe.shiomi.hometint.format.Limits.NAME_MAX

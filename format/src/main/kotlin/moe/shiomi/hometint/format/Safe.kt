@@ -185,9 +185,11 @@ object Safe {
     /**
      * Which of [tags] (language tags of translations) suits [locale] best: the same language, region and script, then
      * the same language and region or script, then (for Chinese) the other traditional or simplified regions, then the
-     * same language alone; null when none speaks the language.
+     * same language alone; null when none speaks the language. [main]: the text shown when none is picked. When that is
+     * Chinese itself, Chinese in the other characters is not picked over it: the author wrote the main text in the
+     * characters they gave no translation for.
      */
-    fun pickLanguage(tags: Collection<String>, locale: Locale): String? {
+    fun pickLanguage(tags: Collection<String>, locale: Locale, main: String = ""): String? {
         if (tags.isEmpty()) return null
         val lang = locale.language.lowercase()
         val region = locale.country.uppercase()
@@ -205,7 +207,34 @@ object Safe {
             add(lang)
         }
         for (w in wanted) tags.firstOrNull { it.equals(w, ignoreCase = true) }?.let { return it }
-        return tags.firstOrNull { it.substringBefore('-').equals(lang, ignoreCase = true) }
+        val spoken = tags.filter { it.substringBefore('-').equals(lang, ignoreCase = true) }
+        if (lang != "zh") return spoken.firstOrNull()
+        return spoken.firstOrNull { traditional(it) == (script == "Hant") } ?: spoken.firstOrNull().takeUnless { chinese(main) }
+    }
+
+    /** Whether Chinese tag [tag] is in traditional characters (its script, else its region). */
+    fun traditional(tag: String): Boolean {
+        val l = Locale.forLanguageTag(tag)
+        return l.script.equals("Hant", ignoreCase = true) || (l.script.isEmpty() && l.country in setOf("TW", "HK", "MO"))
+    }
+
+    /**
+     * Whether [text] reads as Chinese: Chinese characters, hardly any Japanese or Korean letters ("の" in a name), and no
+     * more Latin ones than product names bring ("Material Symbols 圆角"), unlike an English text with a Chinese word in it.
+     */
+    fun chinese(text: String): Boolean {
+        var han = 0
+        var other = 0
+        var latin = 0
+        text.codePoints().forEach {
+            when (Character.UnicodeScript.of(it)) {
+                Character.UnicodeScript.HAN -> han++
+                Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL -> other++
+                Character.UnicodeScript.LATIN -> latin++
+                else -> {}
+            }
+        }
+        return han > 0 && other * 4 <= han && latin <= han * 12
     }
 
     /**
