@@ -33,8 +33,8 @@ else.
 - **Any icon pack in the system launcher** (LSPosed edition): Icon look › Launcher icon pack applies an installed
   icon pack in Pixel Launcher and AOSP Launcher3 with all of its format: calendars showing today's date, clocks whose
   hands turn, icons for the default browser, phone and other apps the pack names by role, and its back plate, mask
-  and scale for apps it has no icon for. One UI Home shows the pack chosen there too. On ColorOS / OxygenOS and vivo's
-  launcher, which apply the pack themselves, HomeTint adds the calendars, clocks and role icons they leave out.
+  and scale for apps it has no icon for. One UI Home shows the pack chosen there too. On ColorOS / OxygenOS and OriginOS,
+  which apply the pack themselves, HomeTint adds the calendars, clocks and role icons they leave out.
 - **Stay up to date**: a new version of a library updates the installed one in place, and icon packs rebuild when your
   icons or apps change.
 - **Every app covered**: apps without a themed icon get one from a library, from the system's redrawn icons or
@@ -90,6 +90,8 @@ On [icons.shiomi.moe](https://icons.shiomi.moe/) and in the app:
   attached becomes a new version ([how it works](docs/COMMUNITY.md#655-publishing-from-a-github-repository)).
 - **Rate**: recommend a library or not and write a review. The overall rating uses Steam's terms (Very Positive,
   Mixed…), and the author can reply to each review.
+- **Wish and tell**: wish for the icon of an app a library doesn't have yet, or tell its author about a problem with an
+  icon. HomeTint says when a wish came true or a problem was fixed; the author doesn't see who wrote.
 
 <p align="center">
   <img src="docs/readme/en/community.png" width="24%" alt="Community icon libraries">
@@ -105,10 +107,16 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 
 - **Per app**: pick the source (app's own, system redraw, four ways of generating, icon library, an icon-pack icon, an
   image, another app's layer, original) and the size (30–150 %).
+- **Icon presets**: save the libraries in use, the icons you changed and the icon look together, and switch between them.
+- **Colour icons alike**: one shape (the system's, rounded rectangle, circle, square, cookie or arch) and one size for all
+  colour icons, in the launcher and in the icon packs you make.
 - **ColorOS and OxygenOS** (LSPosed edition): Monet icons on the home screen, in home-screen folders and in the dock
   only; the drawer, search and recents keep the ART+ icons, or show a library's colour icons. App open and close
   animations use the themed icon too. Optionally, colour icons in Settings, the share sheet and other system screens.
   Colour clocks and calendars from icon libraries that keep them move with the time, and so do Monet calendars.
+- **One UI Home and OriginOS' launcher** (LSPosed edition): a library's colour icons, or Monet icons on the home screen
+  only or everywhere (Icon look), with clocks and calendars that move with the time, and optionally Change icon in the menu shown when
+  you touch and hold an app. Tested with the makers' launchers on emulators, not yet on a Samsung or vivo phone.
 - **HyperOS** (LSPosed edition, root; experimental): "Use colour icons in system screens" writes HomeTint's icons into the applied
   theme, for the home screen, Settings and every other app; the rest of the theme stays, and turning it off puts the
   previous icons back. The module's System Framework scope keeps HyperOS from putting the default icons back. Icons
@@ -128,9 +136,6 @@ The community can be switched off in Settings. See the [privacy policy](docs/PRI
 
 [GitHub Releases](https://github.com/ShiomiMio/HomeTint/releases). The two editions can be installed side by side.
 
-This page describes 1.1.0, now in testing: its test versions are marked "Pre-release" there. The latest stable version is
-1.0.7.
-
 | | No-root edition | LSPosed edition |
 |---|---|---|
 | File | `HomeTint-v*-noroot.apk` | `HomeTint-v*.apk` |
@@ -145,7 +150,7 @@ The LSPosed edition is also in the LSPosed module repository (`moe.shiomi.hometi
 1. Install LSPosed or Vector (API 102 or newer).
 2. Install `HomeTint-v*.apk`.
 3. LSPosed → Modules → enable HomeTint with your launcher in scope (ColorOS' System Launcher, Pixel Launcher,
-   Launcher3, One UI Home or vivo's launcher); on HyperOS select System Framework instead.
+   Launcher3, One UI Home or OriginOS' launcher); on HyperOS select System Framework instead.
 4. Tap "Restart launcher" on HomeTint's start page, or reboot (on HyperOS, reboot). On ColorOS / OxygenOS, keep the
    system icon style on ART+.
 

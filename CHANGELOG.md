@@ -1,20 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Community
-
-- Feedback: tell a library's author about a problem, with an app's icon or with the library, also straight from an
-  icon in the library. The author reads it without seeing who wrote it; you see whether it was fixed.
-- Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps, from an app's page,
-  or for several apps at once. HomeTint says when the library has it already, and when your wish came true. Only you
-  see your wishes; authors see which apps are wished for and how often, never by whom. After an update they are asked
-  which wishes came true, and can mark or delete wishes, or take none. An author can say why a wish or feedback is
-  declined.
-- The Community tab shows a dot when there are new reviews, wishes or feedback.
-- Web pages of libraries with many icons open faster, with no icons missing.
-- Following and invitations go on after a change of GitHub user name.
-
 ## 1.1.0 (2026-12-31)
 
 Everything new in the test versions 1.1.0-beta.1 to 1.1.0-beta.4 (below), and:
@@ -130,7 +115,16 @@ Everything new in the test versions 1.1.0-beta.1 to 1.1.0-beta.4 (below), and:
 
 ### Community
 
-- The Community tab shows a dot when there are new reviews.
+- Feedback: tell a library's author about a problem, with an app's icon or with the library, also straight from an
+  icon in the library. The author reads it without seeing who wrote it; you see whether it was fixed.
+- Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps, from an app's page,
+  or for several apps at once. HomeTint says when the library has it already, and when your wish came true. Only you
+  see your wishes; authors see which apps are wished for and how often, never by whom. After an update they are asked
+  which wishes came true, and can mark or delete wishes, or take none. An author can say why a wish or feedback is
+  declined.
+- The Community tab shows a dot when there are new reviews, wishes or feedback.
+- Web pages of libraries with many icons open faster, with no icons missing.
+- Following and invitations go on after a change of GitHub user name.
 - A library only you can see stays that way in every update.
 - Updates come only from a library's own source.
 - A community library is installed and updated from its own page.
