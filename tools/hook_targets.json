@@ -1668,6 +1668,10 @@
       "candidates": [{"class": "com.honeyspace.sdk.database.entity.ItemData", "name": "getContainerId", "params": []}]
     },
     {
+      "id": "ItemData.getIntent", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
+      "candidates": [{"class": "com.honeyspace.sdk.database.entity.ItemData", "name": "getIntent", "params": []}]
+    },
+    {
       "id": "ItemGroupData.getType", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.Rows",
       "candidates": [{"class": "com.honeyspace.sdk.database.entity.ItemGroupData", "name": "getType", "params": []}]
     },
@@ -1699,6 +1703,29 @@
       "candidates": [{"class": "com.honeyspace.ui.common.model.PackageEventOperator", "name": "updateComponentKeyIfNeeded", "params": ["com.honeyspace.sdk.source.entity.AppItem", "android.content.pm.LauncherActivityInfo"]}]
     },
     {
+      "id": "ChangeDialerOperator.changeAppItemComponent", "launchers": ["oneui"], "kind": "call", "lookup": "declared", "source": "OneUiHome.renamed",
+      "note": "run interpreted, for the hook on AppItem.setComponent",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.ChangeDialerOperator", "name": "changeAppItemComponent", "params": ["com.honeyspace.sdk.database.entity.ItemData", "com.honeyspace.sdk.source.entity.AppItem", "kotlin.coroutines.Continuation"]}]
+    },
+    {
+      "id": "ChangeMessageOperator.changeMessageToSM", "launchers": ["oneui"], "kind": "call", "lookup": "declared", "source": "OneUiHome.renamed",
+      "note": "run interpreted, for the hook on AppItem.setComponent",
+      "candidates": [{"class": "com.honeyspace.ui.common.model.ChangeMessageOperator", "name": "changeMessageToSM", "params": ["java.util.List", "kotlin.coroutines.Continuation"]}]
+    },
+    {
+      "id": "AppShortcutBadgeCreator.INSTANCE", "launchers": ["oneui"], "kind": "field", "source": "OneUiHome.findBadges",
+      "note": "without these an app of a work profile dragged to the home screen has no badge of the launcher's until all icons are loaded again",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.AppShortcutBadgeCreator", "name": "INSTANCE"}]
+    },
+    {
+      "id": "AppShortcutBadgeCreator.create", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.findBadges",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.AppShortcutBadgeCreator", "name": "create", "params": ["android.content.Context", "com.honeyspace.sdk.source.entity.ComponentKey"]}]
+    },
+    {
+      "id": "AppShortcutBadge.get", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.badged",
+      "candidates": [{"class": "com.honeyspace.ui.common.iconview.AppShortcutBadge", "name": "get", "params": ["android.graphics.drawable.Drawable", "int"]}]
+    },
+    {
       "id": "LiveIconSupplier.isAttachable", "launchers": ["oneui"], "kind": "field", "source": "OneUiHome.ownLive",
       "note": "without it Samsung's clock and calendar show in colour in small pictures of folders on the home screen",
       "candidates": [{"class": "com.honeyspace.ui.common.iconview.LiveIconSupplier", "name": "isAttachable"}]
@@ -1728,6 +1755,14 @@
     {
       "id": "PairAppsItem.getId", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.pair",
       "candidates": [{"class": "com.honeyspace.sdk.source.entity.PairAppsItem", "name": "getId", "params": []}]
+    },
+    {
+      "id": "PairAppsItem.getData", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiHome.pair",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.PairAppsItem", "name": "getData", "params": []}]
+    },
+    {
+      "id": "PairAppChildren.setComponentKey", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiIcons.pairs",
+      "candidates": [{"class": "com.honeyspace.sdk.source.entity.PairAppsItem$PairAppChildren", "name": "setComponentKey", "params": ["com.honeyspace.sdk.source.entity.ComponentKey"]}]
     },
     {
       "id": "own live icons: the custom icon flag", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "PackLaunchers.hookOwnLive",

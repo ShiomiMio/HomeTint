@@ -154,6 +154,7 @@ final class OneUiIcons {
     private static final List<WeakReference<Object>> pairs = new ArrayList<>();
     private static Class<?> pairItem;
     private static Method pairOf;
+    private static Method setPairOf;
     private static Method pairChildren;
     private static Method pairAgain;
 
@@ -179,6 +180,7 @@ final class OneUiIcons {
         if (made == null || recents < 0 || pairChildren == null || pairOf == null || pairAgain == null) return false;
         java.lang.reflect.Field item = Ref.field(supplier, "pairAppsItem");
         if (item == null) return false;
+        setPairOf = Ref.method(child, "setComponentKey", pairOf.getReturnType());
         int at = recents;
         int on = screen;
         int of = List.of(made.getParameterTypes()).indexOf(pair);
@@ -199,11 +201,20 @@ final class OneUiIcons {
         return pairItem != null && pairItem.isInstance(item);
     }
 
-    /** The component keys of app pair [item]. */
-    static List<Object> keys(Object item) throws ReflectiveOperationException {
-        List<Object> keys = new ArrayList<>();
-        if (pairChildren.invoke(item) instanceof List<?> children) for (Object child : List.copyOf(children)) keys.add(pairOf.invoke(child));
-        return keys;
+    /** The apps of app pair [item], each with a component key. */
+    static List<?> apps(Object item) throws ReflectiveOperationException {
+        return pairChildren.invoke(item) instanceof List<?> children ? List.copyOf(children) : List.of();
+    }
+
+    static Object keyOf(Object app) throws ReflectiveOperationException {
+        return pairOf.invoke(app);
+    }
+
+    /** [app] of an app pair gets [key]; whether it can. */
+    static boolean setKey(Object app, Object key) throws ReflectiveOperationException {
+        if (setPairOf == null) return false;
+        setPairOf.invoke(app, key);
+        return true;
     }
 
     /** The app pair of [supplier] makes its picture again. */
@@ -216,8 +227,8 @@ final class OneUiIcons {
         for (Object supplier : PackClocks.kept(pairs)) {
             Object item = Ref.get(supplier, "pairAppsItem");
             if (item == null) continue;
-            for (Object key : keys(item)) {
-                if (!clock.is(key)) continue;
+            for (Object app : apps(item)) {
+                if (!clock.is(keyOf(app))) continue;
                 again(supplier);
                 break;
             }

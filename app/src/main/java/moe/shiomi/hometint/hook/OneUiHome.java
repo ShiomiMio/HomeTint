@@ -78,6 +78,10 @@ final class OneUiHome {
     private static Method ask;
     private static Class<?> answer;
     private static Method answerIcon;
+    /** What makes the launcher's own badge for a key, and puts it on a picture; null without them. */
+    private static Object badges;
+    private static Method badgeFor;
+    private static Method withBadge;
     /** What a page, the dock or a folder keeps for an item: the item, and where it is. */
     private static Class<?> holder;
     private static Method held;
@@ -154,6 +158,7 @@ final class OneUiHome {
             return;
         }
         each("new items", () -> created(x, cl));
+        each("the launcher's badges", () -> findBadges(cl));
         each("apps put in a folder", () -> inFolders(x, cl));
         each("icons loaded again", () -> reloaded(x, cl));
         each("an app's new activity", () -> renamed(x, cl));
@@ -279,10 +284,12 @@ final class OneUiHome {
     /** [item], an app or an app pair, is on the home screen: from now on it asks for its icon there. Whether that is new; the icon it has stays. */
     static boolean toHome(Object item) throws ReflectiveOperationException {
         if (OneUiIcons.isPair(item)) {
-            // (Its keys are its own: each pair reads them from its text.)
             boolean fresh = false;
-            for (Object key : OneUiIcons.keys(item)) if (!marks.has(key)) {
-                marks.add(key);
+            for (Object app : OneUiIcons.apps(item)) {
+                Object key = OneUiIcons.keyOf(app);
+                if (marks.has(key)) continue;
+                // (Its key may be the launcher's for all places: that of an activity put in the place of one that is gone.)
+                if (!OneUiIcons.setKey(app, keyLike(key, true))) marks.add(key);
                 fresh = true;
             }
             return fresh;
@@ -326,11 +333,29 @@ final class OneUiHome {
             // (One pixel: a picture still to come.)
             if (ctx == null || itemKey.invoke(item) != key || !answer.isInstance(icon) || !(answerIcon.invoke(icon) instanceof Bitmap b) || b.getWidth() <= 1) return;
             Object shown = itemIcon.invoke(item);
-            put(shown, new BitmapDrawable(ctx.getResources(), b));
+            put(shown, badged(ctx, key, new BitmapDrawable(ctx.getResources(), b)));
             PackClocks.shownAnew(item, shown);
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModuleMain.log("icon on the home screen left as it is: " + e);
         }
+    }
+
+    /** [picture] of the store for [key] with the launcher's own badge on it, which an item's icon has: of a work profile, an instant app, a stub to remove. */
+    private static Drawable badged(Context ctx, Object key, BitmapDrawable picture) {
+        try {
+            Object badge = badges == null ? null : badgeFor.invoke(badges, ctx, key);
+            if (badge != null && withBadge.invoke(badge, picture, picture.getBitmap().getWidth()) instanceof Drawable d) return d;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("icon on the home screen without its badge: " + e);
+        }
+        return picture;
+    }
+
+    private static void findBadges(ClassLoader cl) throws ReflectiveOperationException {
+        Class<?> makes = need(Ref.find("com.honeyspace.ui.common.iconview.AppShortcutBadgeCreator", cl), "AppShortcutBadgeCreator");
+        badgeFor = need(Ref.method(makes, "create", Context.class, itemKey.getReturnType()), "create");
+        withBadge = need(Ref.method(badgeFor.getReturnType(), "get", Drawable.class, int.class), "AppShortcutBadge.get");
+        badges = need(Ref.field(makes, "INSTANCE"), "INSTANCE").get(null);
     }
 
     /** [value] into the launcher's LiveData [data]. */
@@ -343,7 +368,10 @@ final class OneUiHome {
     static final Set<String> HOME_GROUPS = Set.of("homescreen", "workspace", "hotseat");
     private static final int DEPTH = 5;
 
-    /** New items: the launcher makes them by their row in its database, or by the number of one. */
+    /**
+     * New items: the launcher makes the ones it has in its database by their row there. One without is elsewhere until its
+     * view is on the home screen: it is new, or in the Apps edge panel, whose database counts from 1 as well.
+     */
     private static void created(XposedInterface x, ClassLoader cl) throws ReflectiveOperationException {
         Class<?> creator = need(Ref.find(MODELS + "AppItemCreator", cl), "AppItemCreator");
         Class<?> row = need(Ref.find("com.honeyspace.sdk.database.entity.ItemData", cl), "ItemData");
@@ -361,8 +389,8 @@ final class OneUiHome {
             try {
                 if (by.all == null) by.all = database.invoke(chain.getThisObject());
                 rows = by;
-                Boolean atHome = by.atHome(chain.getArg(1), (Integer) chain.getArg(0));
-                if (atHome != null && atHome != marks.has(key)) own = keyLike(key, atHome);
+                boolean atHome = by.atHome(chain.getArg(1));
+                if (atHome != marks.has(key)) own = keyLike(key, atHome);
             } catch (ReflectiveOperationException | RuntimeException e) {
                 ModuleMain.log("place of a new icon not known: " + e);
             }
@@ -383,6 +411,7 @@ final class OneUiHome {
         private final Method group;
         private final Method kind;
         private final Method in;
+        private final Method text;
         private final Method type;
         private final Method groupIn;
 
@@ -392,28 +421,33 @@ final class OneUiHome {
             group = need(Ref.method(database, "getHoneyGroupData", int.class), "getHoneyGroupData");
             kind = need(Ref.method(row, "getContainerType"), "getContainerType");
             in = need(Ref.method(row, "getContainerId"), "getContainerId");
+            text = need(Ref.method(row, "getIntent"), "getIntent");
             type = need(Ref.method(groups, "getType"), "getType");
             groupIn = need(Ref.method(groups, "getContainerId"), "getContainerId");
         }
 
-        /** Whether [row], or the one of number [id] where it is null, is on the home screen; null when it isn't in the database yet. */
-        Boolean atHome(Object row, int id) throws ReflectiveOperationException {
-            Object r = row != null ? row : item.invoke(all, id);
+        /** The row of number [id], if it is of the app pair with [data], which its apps are in; one in the edge panel may have the same number. */
+        Object pair(int id, Object data) throws ReflectiveOperationException {
+            Object r = item.invoke(all, id);
+            return r != null && data != null && data.equals(text.invoke(r)) ? r : null;
+        }
+
+        /** Whether [row] is on the home screen; not when there is none. */
+        boolean atHome(Object row) throws ReflectiveOperationException {
+            Object r = row;
             for (int i = 0; r != null && i < DEPTH; i++) {
                 int within = (Integer) in.invoke(r);
                 if (!"FOLDER".equals(String.valueOf(kind.invoke(r)))) return groupAtHome(within);
                 r = item.invoke(all, within);
             }
-            return null;
+            return false;
         }
 
-        private Boolean groupAtHome(int id) throws ReflectiveOperationException {
-            int next = id;
-            for (int i = 0; i < DEPTH; i++) {
-                Object g = group.invoke(all, next);
-                if (g == null) return i == 0 ? null : Boolean.FALSE;
+        private boolean groupAtHome(int id) throws ReflectiveOperationException {
+            Object g = group.invoke(all, id);
+            for (int i = 0; g != null && i < DEPTH; i++) {
                 if (HOME_GROUPS.contains(String.valueOf(type.invoke(g)))) return true;
-                next = (Integer) groupIn.invoke(g);
+                g = group.invoke(all, groupIn.invoke(g));
             }
             return false;
         }
@@ -464,7 +498,7 @@ final class OneUiHome {
         Rows by = rows;
         if (!split() || by == null) return;
         try {
-            if (Ref.call(pair, "getId") instanceof Integer id && Boolean.TRUE.equals(by.atHome(null, id))) toHome(pair);
+            if (Ref.call(pair, "getId") instanceof Integer id && by.atHome(by.pair(id, Ref.call(pair, "getData")))) toHome(pair);
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModuleMain.log("place of an app pair not known: " + e);
         }
@@ -522,9 +556,16 @@ final class OneUiHome {
             return chain.proceed(new Object[]{own});
         });
         // (Compiled code may hold a copy of the short setter, which no hook reaches.)
-        for (Method m : Ref.methods(Ref.find(MODELS + "PackageEventOperator", cl))) {
-            if ("replaceComponent".equals(m.getName()) || "updateComponentKeyIfNeeded".equals(m.getName())) x.deoptimize(m);
-        }
+        interpreted(x, cl, "PackageEventOperator", "replaceComponent", "updateComponentKeyIfNeeded");
+        // (Another app chosen for calls or messages takes the place of the one before.)
+        interpreted(x, cl, "ChangeDialerOperator", "changeAppItemComponent");
+        interpreted(x, cl, "ChangeMessageOperator", "changeMessageToSM");
+    }
+
+    private static void interpreted(XposedInterface x, ClassLoader cl, String of, String... names) {
+        Class<?> c = Ref.find(MODELS + of, cl);
+        if (c == null) return;
+        for (Method m : Ref.methods(c)) if (List.of(names).contains(m.getName())) x.deoptimize(m);
     }
 
     // ------------------------------------------------------------------------------------------------------- Views
