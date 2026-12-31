@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Community
+
+- Feedback: tell a library's author about a problem, with an app's icon or with the library, also straight from an
+  icon in the library. The author reads it without seeing who wrote it; you see whether it was fixed.
+- Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps, from an app's page,
+  or for several apps at once. HomeTint says when the library has it already, and when your wish came true. Only you
+  see your wishes; authors see which apps are wished for and how often, never by whom. After an update they are asked
+  which wishes came true, and can mark or delete wishes, or take none. An author can say why a wish or feedback is
+  declined.
+- The Community tab shows a dot when there are new reviews, wishes or feedback.
+- Web pages of libraries with many icons open faster, with no icons missing.
+- Following and invitations go on after a change of GitHub user name.
+
+## 1.1.0 (2026-12-31)
+
+Everything new in the test versions 1.1.0-beta.1 to 1.1.0-beta.4 (below), and:
+
 ### The app
 
 - Icon presets: save the libraries in use, the icons you changed and the icon look together, and switch between them,
@@ -93,34 +110,35 @@
 - Color icons in Icon look: one shape (the system's, rounded rectangle, circle, square, cookie or arch) and one size for
   all colour icons, apart from the Monet icons' size. Clocks and calendars follow. This takes the place of Fill the icon
   shape, which is now Follow system, and also works on ColorOS / OxygenOS, One UI, OriginOS and HyperOS.
-- One UI and OriginOS: Monet icons and Change icon in the touch-and-hold menu. Clocks are right at
-  once after a change.
+- One UI and OriginOS: Monet icons, on the home screen only (its pages, folders and dock; the app list and search stay
+  in colour) or everywhere. "Home screen only" is the default: for Monet icons in the app list too, choose "Everywhere"
+  in Icon look.
+- One UI and OriginOS: Change icon in the touch-and-hold menu. Clocks are right at once after a change.
+- One UI: clocks and calendars from libraries and icon packs show correctly on the home screen and in the app list, and
+  the widget list and the pages that pick apps have your icons too.
+- OriginOS: enlarged icons use your icons too, smaller colour icons have the icon shape set in the launcher, and Monet
+  icons show again after an icon pack was dropped.
+- Icons with several colours at their edge, such as Chrome's, fill a shape in those colours.
 - Pixel / AOSP: icons of older apps are no longer too large, Original icon also holds against Android 17's own themed
   icons, a new day changes only the calendars, and clocks follow the time zone. Home sees the module on Android 16 and
   later.
 - HyperOS: the theme's own icons come back when the switch goes off, also after a power cut, and icons are written only
   when they changed. The clock of HyperOS 4 themes runs after importing. Themes on this device shows each theme once.
+- HyperOS: a newly installed app gets its icon within seconds, and installing many apps no longer keeps icons from
+  following dark mode. Apps only in a work profile get icons too. Security and Theme Store no longer keep the old icon
+  under a store theme. Calendars without dark pictures show today's date in dark mode.
 
 ### Community
 
-- Feedback: tell a library's author about a problem, with an app's icon or with the library, also straight from an
-  icon in the library. The author reads it without seeing who wrote it; you see whether it was fixed.
-- Wishing well: wish for the icon of an app you miss in a library, typed or picked from your apps, from an app's page,
-  or for several apps at once. HomeTint says when the library has it already, and when your wish came true. Only you
-  see your wishes; authors see which apps are wished for and how often, never by whom. After an update they are asked
-  which wishes came true, and can mark or delete wishes, or take none. An author can say why a wish or feedback is
-  declined.
-- The Community tab shows a dot when there are new reviews, wishes or feedback.
+- The Community tab shows a dot when there are new reviews.
 - A library only you can see stays that way in every update.
 - Updates come only from a library's own source.
 - A community library is installed and updated from its own page.
 - Uploads and downloads go on when you leave HomeTint.
 - Automatic library updates are downloaded only on networks that aren't metered.
-- Web pages of libraries with many icons open faster, with no icons missing.
 - A review, an answer or a report that couldn't be sent opens again with what you typed. Downloads go on when the phone is
   turned, and signing in can go on after leaving the browser.
 - What the server answers is shown, instead of "couldn't connect".
-- Following and invitations go on after a change of GitHub user name.
 
 ## 1.1.0-beta.4 (2026-12-23)
 
