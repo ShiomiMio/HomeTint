@@ -429,7 +429,7 @@ final class PackClocks {
             m.invoke(null, updater, new AbstractList<LauncherActivityInfo>() {
                 @Override
                 public LauncherActivityInfo get(int index) {
-                    throw new IndexOutOfBoundsException(index);
+                    throw new IndexOutOfBoundsException("Index: " + index);
                 }
 
                 @Override

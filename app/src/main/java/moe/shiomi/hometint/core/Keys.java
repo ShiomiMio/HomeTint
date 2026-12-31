@@ -24,7 +24,7 @@ public final class Keys {
      * The icon pack vivo's setting third_icon_pack_package ([value]) names; null when none is chosen: "empty" is written
      * once a pack was dropped again or another icon style chosen.
      */
-    public static String vivoPack(String value) {
+    public static @Nullable String vivoPack(@Nullable String value) {
         return value == null || value.isBlank() || "empty".equals(value.trim()) ? null : value.trim();
     }
 
