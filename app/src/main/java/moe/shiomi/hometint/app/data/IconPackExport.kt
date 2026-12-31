@@ -190,25 +190,27 @@ object IconPackExport {
 
     private fun read(ctx: Context, key: String): List<Record> = runCatching {
         val a = load(ctx)?.optJSONArray(key) ?: return emptyList()
-        (0 until minOf(a.length(), 50)).mapNotNull { i ->
-            val o = a.optJSONObject(i) ?: return@mapNotNull null
-            val pkg = o.optString("pkg").takeIf(PackNames::valid) ?: return@mapNotNull null
-            Record(pkg, Safe.text(o.optString("name"), LibraryRef.NAME_MAX).ifEmpty { pkg }, o.optLong("vc").coerceAtLeast(1),
-                Style.of(o.optString("style")), o.optBoolean("hidden", true), o.optInt("icons").coerceAtLeast(0),
-                o.optString("stamp"), o.optLong("at"), o.optBoolean("auto", true),
-                Safe.text(o.optString("author"), LibraryRef.AUTHOR_MAX), Safe.text(o.optString("desc"), LibraryRef.DESCRIPTION_MAX, multiline = true),
-                Safe.https(o.optString("home")), o.optBoolean("page", true), o.optBoolean("preview", true), o.optBoolean("about", true),
-                o.optBoolean("guide", true), translations(o.optJSONObject("tr")),
-                PackSupport.email(o.optString("req").ifEmpty { null }), support(ctx, o.optJSONArray("sup")),
-                PackNames.version(o.optString("vn").ifEmpty { null }), o.optString("sg").takeIf(PackKeys::isFingerprint),
-                o.optInt("miss").coerceAtLeast(0), o.optString("lib").takeIf(Config::isLibraryId), o.optLong("svc").coerceAtLeast(0),
-                contacts(o.optJSONArray("con")),
-                // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
-                if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape,
-                o.optBoolean("cut"), moe.shiomi.hometint.core.Rules.clampScale(o.optDouble("size", 1.0).toFloat()),
-                o.optBoolean("new"), o.optBoolean("refused"))
-        }
+        (0 until minOf(a.length(), 50)).mapNotNull { i -> a.optJSONObject(i)?.let { record(ctx, it) } }
     }.getOrElse { emptyList() }
+
+    /** The record [o] is ([json]), everything in it checked again; null when it names no pack. */
+    internal fun record(ctx: Context, o: JSONObject): Record? {
+        val pkg = o.optString("pkg").takeIf(PackNames::valid) ?: return null
+        return Record(pkg, Safe.text(o.optString("name"), LibraryRef.NAME_MAX).ifEmpty { pkg }, o.optLong("vc").coerceAtLeast(1),
+            Style.of(o.optString("style")), o.optBoolean("hidden", true), o.optInt("icons").coerceAtLeast(0),
+            o.optString("stamp"), o.optLong("at"), o.optBoolean("auto", true),
+            Safe.text(o.optString("author"), LibraryRef.AUTHOR_MAX), Safe.text(o.optString("desc"), LibraryRef.DESCRIPTION_MAX, multiline = true),
+            Safe.https(o.optString("home")), o.optBoolean("page", true), o.optBoolean("preview", true), o.optBoolean("about", true),
+            o.optBoolean("guide", true), translations(o.optJSONObject("tr")),
+            PackSupport.email(o.optString("req").ifEmpty { null }), support(ctx, o.optJSONArray("sup")),
+            PackNames.version(o.optString("vn").ifEmpty { null }), o.optString("sg").takeIf(PackKeys::isFingerprint),
+            o.optInt("miss").coerceAtLeast(0), o.optString("lib").takeIf(Config::isLibraryId), o.optLong("svc").coerceAtLeast(0),
+            contacts(o.optJSONArray("con")),
+            // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
+            if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape,
+            o.optBoolean("cut"), moe.shiomi.hometint.core.Rules.clampScale(o.optDouble("size", 1.0).toFloat()),
+            o.optBoolean("new"), o.optBoolean("refused"))
+    }
 
     /** Stored support entries, each checked again (a payment code only while its image is here). */
     private fun support(ctx: Context, a: JSONArray?): List<PackSupport.Entry> {
@@ -242,43 +244,44 @@ object IconPackExport {
         return out
     }
 
+    /** [r] as it is saved ([record] reads it back). */
+    internal fun json(r: Record): JSONObject = JSONObject().put("pkg", r.pkg).put("name", r.name).put("vc", r.versionCode).put("style", r.style.id)
+        .put("hidden", r.hidden).put("icons", r.icons).put("stamp", r.stamp).put("at", r.at).put("auto", r.auto)
+        .put("author", r.author).put("desc", r.description).put("page", r.page).put("preview", r.preview)
+        .put("about", r.about).put("guide", r.guide).put("miss", r.missing).apply {
+            r.homepage?.let { h -> put("home", h) }
+            if (r.translations.isNotEmpty()) put("tr", JSONObject().apply {
+                r.translations.forEach { (tag, t) -> put(tag, JSONObject().put("name", t.name).put("desc", t.description)) }
+            })
+            r.request?.let { e -> put("req", e) }
+            r.versionName?.let { v -> put("vn", v) }
+            r.signer?.let { f -> put("sg", f) }
+            r.library?.let { l -> put("lib", l) }
+            if (r.savedVersion > 0) put("svc", r.savedVersion)
+            put("shape", r.shape.id)
+            if (r.cut) put("cut", true)
+            if (r.size != 1f) put("size", r.size.toDouble())
+            if (r.neverInstalled) put("new", true)
+            if (r.refused) put("refused", true)
+            if (r.support.isNotEmpty()) put("sup", JSONArray().apply {
+                r.support.forEach { s -> put(JSONObject().put("k", s.kind.id).put("l", s.label).put("v", s.value)) }
+            })
+            if (r.contacts.isNotEmpty()) put("con", JSONArray().apply {
+                r.contacts.forEach { c -> put(JSONObject().put("k", c.kind.id).put("l", c.label).put("v", c.value)) }
+            })
+        }
+
     /** Saves the records; throws when that fails, or when the file there can't be read (its records would be lost). */
     @Synchronized
     private fun save(ctx: Context, packs: List<Record>, pending: List<Record>) {
         // (The lists were read as empty then: written, they would take every record with them.)
         if (load(ctx) == null) throw IOException("icon pack records can't be read")
-        fun json(list: List<Record>) = JSONArray().apply {
-            list.forEach {
-                put(JSONObject().put("pkg", it.pkg).put("name", it.name).put("vc", it.versionCode).put("style", it.style.id)
-                    .put("hidden", it.hidden).put("icons", it.icons).put("stamp", it.stamp).put("at", it.at).put("auto", it.auto)
-                    .put("author", it.author).put("desc", it.description).put("page", it.page).put("preview", it.preview)
-                    .put("about", it.about).put("guide", it.guide).put("miss", it.missing).apply {
-                        it.homepage?.let { h -> put("home", h) }
-                        if (it.translations.isNotEmpty()) put("tr", JSONObject().apply {
-                            it.translations.forEach { (tag, t) -> put(tag, JSONObject().put("name", t.name).put("desc", t.description)) }
-                        })
-                        it.request?.let { e -> put("req", e) }
-                        it.versionName?.let { v -> put("vn", v) }
-                        it.signer?.let { f -> put("sg", f) }
-                        it.library?.let { l -> put("lib", l) }
-                        if (it.savedVersion > 0) put("svc", it.savedVersion)
-                        put("shape", it.shape.id)
-                        if (it.cut) put("cut", true)
-                        if (it.size != 1f) put("size", it.size.toDouble())
-                        if (it.neverInstalled) put("new", true)
-                        if (it.refused) put("refused", true)
-                        if (it.support.isNotEmpty()) put("sup", JSONArray().apply {
-                            it.support.forEach { s -> put(JSONObject().put("k", s.kind.id).put("l", s.label).put("v", s.value)) }
-                        })
-                        if (it.contacts.isNotEmpty()) put("con", JSONArray().apply {
-                            it.contacts.forEach { c -> put(JSONObject().put("k", c.kind.id).put("l", c.label).put("v", c.value)) }
-                        })
-                    })
-            }
-        }
+        fun json(list: List<Record>) = JSONArray().apply { list.forEach { put(json(it)) } }
         Durable.writeKeepingPrevious(file(ctx), JSONObject().put("packs", json(packs)).put("pending", json(pending)).toString().toByteArray())
-        // (Payment codes no pack shows any more.)
-        PackSupport.prune(ctx, (packs + pending).flatMap { it.support }.filter { it.kind == PackSupport.Kind.CODE }.mapTo(HashSet()) { it.value })
+        Drafts.prune(ctx, packs + pending)
+        // (Payment codes no pack shows any more, nor one still to be made or a draft has.)
+        PackSupport.prune(ctx, (packs + pending + Task.drafts.toMap().values).flatMap { it.support }.filter { it.kind == PackSupport.Kind.CODE }
+            .mapTo(HashSet()) { it.value } + Drafts.codes(ctx))
         PackState.prune(ctx, packs + pending)
         // (The job ends itself while no pack updates by itself: PackRefreshJob.)
         autos = (packs + pending).any { it.auto }

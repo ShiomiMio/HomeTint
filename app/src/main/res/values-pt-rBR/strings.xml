@@ -157,6 +157,7 @@
     <string name="reset_done">Configurações redefinidas para o padrão</string>
     <string name="app_reset_done">%s redefinido</string>
     <string name="undo">Desfazer</string>
+    <string name="draft_restored">Rascunho restaurado</string>
     <string name="export_failed">Não foi possível gravar o arquivo. Escolha outro local.</string>
     <string name="unsafe_zip">Este arquivo ZIP contém caminhos inseguros e não foi aberto</string>
     <string name="import_failed">Não foi possível importar</string>

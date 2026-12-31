@@ -157,6 +157,7 @@
   "reset_done": "Configurações redefinidas para o padrão",
   "app_reset_done": "%s redefinido",
   "undo": "Desfazer",
+  "draft_restored": "Rascunho restaurado",
   "export_failed": "Não foi possível gravar o arquivo. Escolha outro local.",
   "unsafe_zip": "Este arquivo ZIP contém caminhos inseguros e não foi aberto",
   "import_failed": "Não foi possível importar",

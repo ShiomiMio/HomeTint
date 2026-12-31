@@ -157,6 +157,7 @@
     <string name="reset_done">Đã đặt lại cài đặt về mặc định</string>
     <string name="app_reset_done">Đã đặt lại %s</string>
     <string name="undo">Hoàn tác</string>
+    <string name="draft_restored">Đã khôi phục bản nháp</string>
     <string name="export_failed">Không ghi được tệp. Hãy chọn vị trí khác.</string>
     <string name="unsafe_zip">Tệp zip này chứa đường dẫn tệp không an toàn nên không được mở</string>
     <string name="import_failed">Không nhập được</string>

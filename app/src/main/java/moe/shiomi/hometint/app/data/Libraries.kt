@@ -179,14 +179,17 @@ object Libraries {
             }
         }
 
-        /** A library of [apps]' icons: as HomeTint shows them now, or from icon pack [pack]; [replace]: updates that library. */
+        /**
+         * A library of [apps]' icons: as HomeTint shows them now, or from icon pack [pack]; [replace]: updates that library.
+         * [made]: run on the main thread once it is there.
+         */
         fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, pack: PackOptions? = null, replace: String? = null,
-                   from: String? = null, offered: Set<String> = emptySet()) {
+                   from: String? = null, offered: Set<String> = emptySet(), made: () -> Unit = {}) {
             val app = ctx.applicationContext
             val what = if (replace != null) Kind.UPDATE else if (pack == null) Kind.CREATE else Kind.CONVERT
             // (A new version made on the create page: its name and shape are what the user left there.)
-            if (pack == null) run(app, info.name, what, replace, from) { p -> create(app, info, content, apps, p, self = replace, offered = offered).copy(edited = true) }
-            else run(app, info.name, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p, self = replace).copy(edited = true) }
+            if (pack == null) run(app, info.name, what, replace, from, { made() }) { p -> create(app, info, content, apps, p, self = replace, offered = offered).copy(edited = true) }
+            else run(app, info.name, what, replace, from, { made() }) { p -> createFromPack(app, info, content, pack, apps, p, self = replace).copy(edited = true) }
         }
 
         /**

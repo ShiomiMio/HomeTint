@@ -157,6 +157,7 @@
     <string name="reset_done">Ayarlar varsayılanlara sıfırlandı</string>
     <string name="app_reset_done">“%s” sıfırlandı</string>
     <string name="undo">Geri al</string>
+    <string name="draft_restored">Taslak geri yüklendi</string>
     <string name="export_failed">Dosya yazılamadı. Başka bir konum seçin.</string>
     <string name="unsafe_zip">Bu ZIP açılmadı: güvenli olmayan dosya yolları içeriyor</string>
     <string name="import_failed">İçe aktarılamadı</string>

@@ -157,6 +157,7 @@
   "reset_done": "Đã đặt lại cài đặt về mặc định",
   "app_reset_done": "Đã đặt lại %s",
   "undo": "Hoàn tác",
+  "draft_restored": "Đã khôi phục bản nháp",
   "export_failed": "Không ghi được tệp. Hãy chọn vị trí khác.",
   "unsafe_zip": "Tệp zip này chứa đường dẫn tệp không an toàn nên không được mở",
   "import_failed": "Không nhập được",
