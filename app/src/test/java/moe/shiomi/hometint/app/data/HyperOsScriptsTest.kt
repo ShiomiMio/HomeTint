@@ -94,7 +94,9 @@ class HyperOsScriptsTest {
 
     private fun install(content: String): List<String> {
         val made = File(dir, "made").apply { writeText(content) }
-        return run(HyperOsIcons.INSTALL.replace("@NEW@", "$path/${made.name}").replace("@EXPECT@", icons.takeIf { it.exists() }?.let(::sum) ?: "-"))
+        File(dir, "apps").writeText("com.a\ncom.$content\n")
+        return run(HyperOsIcons.INSTALL.replace("@NEW@", "$path/${made.name}").replace("@APPS@", "$path/apps")
+            .replace("@EXPECT@", icons.takeIf { it.exists() }?.let(::sum) ?: "-"))
     }
 
     /** What stands for a file [merge][HyperOsIcons.merge] made: its last entry's name at the end. */
@@ -131,6 +133,19 @@ class HyperOsScriptsTest {
         assertFalse(state.exists())
         assertEquals(3, refreshes())
         assertEquals(listOf("nothing"), run(HyperOsIcons.RESTORE))
+    }
+
+    /** The module reads there which apps HomeTint knows (SystemNewApps): with the same icons as before too. */
+    @Test
+    fun theAppsLookedAtAreWrittenDown() {
+        val apps = File(state, "apps")
+        install("one")
+        assertEquals("com.a\ncom.one\n", apps.readText())
+        apps.writeText("com.a\n")
+        assertTrue("same" in install("one"))
+        assertEquals("com.a\ncom.one\n", apps.readText())
+        run(HyperOsIcons.RESTORE)
+        assertFalse(apps.exists())
     }
 
     @Test
@@ -262,7 +277,8 @@ class HyperOsScriptsTest {
         val made = File(dir, "made").apply { writeText(ours("a")) }
         val moves = "mv() { echo \"mv \${2##*/} \${3##*/}\" >> \"\$D/calls\"; command mv \"\$@\"; }\n"
         val script = HyperOsIcons.script(HyperOsIcons.INSTALL, "$path/base.apk", "com.miui.home")
-        sh(moves + script.replace("@NEW@", "$path/${made.name}").replace("@EXPECT@", sum(icons)))
+        File(dir, "apps").writeText("com.a\n")
+        sh(moves + script.replace("@NEW@", "$path/${made.name}").replace("@APPS@", "$path/apps").replace("@EXPECT@", sum(icons)))
         fun at(call: String) = calls.indexOf(call).also { assertTrue("$call: $calls", it >= 0) }
         val s = ".runtime/hometint"
         assertTrue(at("flush $s/icons.orig") < at("mv icons.new icons"))

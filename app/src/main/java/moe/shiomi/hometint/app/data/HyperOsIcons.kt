@@ -348,8 +348,9 @@ object HyperOsIcons {
             }
             val made = File(dir, "icons")
             merge(base.takeIf { it.length() > 0 }, if (inputs.dark) icons.inDark() else icons, made, dynamicNames(dyn), layered(ctx))
+            val apps = File(dir, "apps").apply { writeText(icons.packages.sorted().joinToString("") { "$it\n" }) }
             val r = Root.run(
-                script(INSTALL, ctx).replace("@NEW@", made.path).replace("@EXPECT@", state.current ?: "-"),
+                script(INSTALL, ctx).replace("@NEW@", made.path).replace("@APPS@", apps.path).replace("@EXPECT@", state.current ?: "-"),
                 timeoutMs = 120_000,
             )
             val out = r.output
@@ -474,9 +475,9 @@ object HyperOsIcons {
     // ---- the pictures -------------------------------------------------------------------------------------------------
 
     /**
-     * Pictures by file name (no ".png"), the names to take out of the theme that was there, the apps they are for, the
-     * pictures for dark mode where they differ ("nightmode/"), and HomeTint's own live icons (clocks and calendars) by
-     * name, for each mode.
+     * Pictures by file name (no ".png"), the names to take out of the theme that was there, the apps looked at for them
+     * (those without a picture too), the pictures for dark mode where they differ ("nightmode/"), and HomeTint's own live
+     * icons (clocks and calendars) by name, for each mode.
      */
     internal class Icons(
         val files: Map<String, ByteArray>,
@@ -526,7 +527,7 @@ object HyperOsIcons {
         }
         val listed = apps.mapTo(HashSet()) { it.pkg }
         return Icons(
-            files, replaced + aliasesReplaced(files.keys, listed), light.keys.mapTo(LinkedHashSet()) { it.first },
+            files, replaced + aliasesReplaced(files.keys, listed), listed,
             darks, liveByName, darkLiveByName,
         ).withAliases(listed)
     }
@@ -623,7 +624,7 @@ object HyperOsIcons {
             if (from == From.THEME) return null
             val r = if (from == From.COLOR) null else Previews.forApp(ctx, e, rules, SIZE, dark, launcher = false)
             val monet = r?.bitmap != null
-            val picture = r?.bitmap ?: if (hasColor(colors, e)) Previews.colorIcon(ctx, e, colors, SIZE, dark) else null
+            val picture = r?.bitmap ?: if (hasColor(colors, e)) Previews.colorIcon(ctx, e, colors, SIZE, dark, c = c) else null
             picture ?: return null
             // (A colour live icon without pictures for dark mode is the same in both: only light mode's is kept, dark mode reads it too.)
             // (Monet live icons at the app's glyph size, as its Monet icon: the global size times the app's own.)
@@ -1323,6 +1324,9 @@ object HyperOsIcons {
     internal val INSTALL = $$"""
         [ "$cur" = '@EXPECT@' ] || { echo changed; exit 0; }
         folders
+        # (The apps looked at for these icons: the module tells of others alone, SystemNewApps.)
+        cat '@APPS@' > "$S/apps"
+        attrs "$S/apps" 644
         # (HyperOS reads no part of a theme without this folder, ThemeCompatibility: its theme app makes it with the first
         # theme applied, so a phone that never had one has none. It stays after HomeTint, as after a theme.)
         V="$T/compatibility-v12"

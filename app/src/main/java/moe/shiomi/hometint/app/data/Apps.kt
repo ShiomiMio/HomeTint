@@ -191,24 +191,27 @@ object Previews {
      * The colour icon the launcher shows for [entry] (drawer, search, recents; the home screen where it has no Monet
      * icon): the one [colors] gives it (Store.colorMap: "file:shape[:dark]", "-" for the system's own), in dark mode
      * with [dark] (its picture for dark mode, when it has one), drawn as the launcher draws it (colorPicture; [launcher]
-     * false: as an icon pack without a look of its own has it); else its own icon.
+     * false: as an icon pack without a look of its own has it); else its own icon. [c]: the settings [colors] are of.
      */
     @WorkerThread
-    fun colorIcon(ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = shownDark(ctx), launcher: Boolean = true): Bitmap? {
+    fun colorIcon(
+        ctx: Context, entry: AppEntry, colors: Map<String, String>, size: Int, dark: Boolean = shownDark(ctx), launcher: Boolean = true,
+        c: Config = Store.config,
+    ): Bitmap? {
         val given = colors[entry.activityTarget] ?: colors[entry.pkg]
         val spec = given?.takeIf { it != "-" }?.split(':') ?: return ownIcon(ctx, entry, size, system = given != null)
         // (A picture for dark mode that can't be read: the icon, as the launcher draws it then.)
         val image = (spec.getOrNull(2)?.takeIf { dark }?.let(Store::color) ?: Store.color(spec[0])) ?: return ownIcon(ctx, entry, size, system = false)
-        return colorPicture(ctx, image, size, spec.getOrNull(1) == "system", launcher)
+        return colorPicture(ctx, image, size, spec.getOrNull(1) == "system", launcher, c)
     }
 
     /**
      * A library's colour picture [image] as an icon (IconRender.renderColor): cut to the system shape ([shaped]), or kept as
-     * made in the square an icon covers. As the [launcher] draws it: in the shape and at the size set for all of them.
+     * made in the square an icon covers. As the [launcher] draws it: in the shape and at the size set for all of them ([c]).
      */
     @WorkerThread
-    fun colorPicture(ctx: Context, image: Bitmap, size: Int, shaped: Boolean, launcher: Boolean = true): Bitmap? {
-        if (launcher) dressed(ctx, image, size, shaped)?.let { return it.picture }
+    fun colorPicture(ctx: Context, image: Bitmap, size: Int, shaped: Boolean, launcher: Boolean = true, c: Config = Store.config): Bitmap? {
+        if (launcher) dressed(ctx, image, size, shaped, c)?.let { return it.picture }
         val plate = plate(ctx, size)
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
