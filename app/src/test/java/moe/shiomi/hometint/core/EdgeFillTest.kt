@@ -37,9 +37,36 @@ class EdgeFillTest {
     }
 
     @Test
-    fun severalColoursGiveOne() {
-        val out = EdgeFill.behind(disc { x, _ -> if (x < n / 2) 0xFFFF0000.toInt() else 0xFF00FF00.toInt() }, n, n, average)
+    fun severalColoursGoOnOutwards() {
+        val red = 0xFFFF0000.toInt()
+        val green = 0xFF00FF00.toInt()
+        val blue = 0xFF0000FF.toInt()
+        // Three parts, as Chrome's icon: the upper half, and the lower one's left and right.
+        val out = EdgeFill.behind(disc { x, y -> if (y < n / 2) red else if (x < n / 2) green else blue }, n, n, average)
+        for ((x, y) in listOf(3 to 3, 10 to 10, n - 4 to 3)) assertEquals(red, out[y * n + x])
+        for ((x, y) in listOf(3 to n - 4, 10 to n - 11)) assertEquals(green, out[y * n + x])
+        for ((x, y) in listOf(n - 4 to n - 4, n - 11 to n - 11)) assertEquals(blue, out[y * n + x])
+    }
+
+    @Test
+    fun aLineThatEndsAtTheEdgeEndsThere() {
+        // (From the middle down to the left, a few points wide.)
+        val out = EdgeFill.behind(disc { x, y -> if (x < n / 2 && abs(x + y - n) < 3) grey(255) else grey(20) }, n, n, average)
+        for (i in out.indices) if (hypot(i % n + 0.5 - n / 2, i / n + 0.5 - n / 2) > n / 2) assertEquals(grey(20), out[i])
+    }
+
+    @Test
+    fun aMotleyEdgeGivesOne() {
+        val out = EdgeFill.behind(disc { x, y -> if ((x / 3 + y / 3) % 2 == 0) grey(255) else grey(0) }, n, n, average)
         assertTrue(out.all { it == average })
+    }
+
+    @Test
+    fun picturesOfAFewPoints() {
+        for (side in 1..12) {
+            val px = IntArray(side * side) { if (it % 2 == 0) grey(255) else 0 }
+            assertEquals(side * side, EdgeFill.behind(px, side, side, average).count { it ushr 24 == 0xFF })
+        }
     }
 
     @Test
