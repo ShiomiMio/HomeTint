@@ -276,9 +276,9 @@ internal fun effectRows(): List<String> {
             else -> false
         }
     }
-    // (A One UI Home without the parts for it has them everywhere.)
+    // (One UI Home or vivo's launcher without the parts for it has them everywhere.)
     val homeAlone by produceState(LauncherBridge.homeAlone, resumed, monetRow) {
-        if (monetRow && Launchers.current(ctx) == Keys.SAMSUNG_LAUNCHER) value = withContext(Dispatchers.IO) { LauncherBridge.query(ctx)?.let { LauncherBridge.homeAlone } }
+        if (monetRow) value = withContext(Dispatchers.IO) { LauncherBridge.query(ctx)?.let { LauncherBridge.homeAlone } }
     }
     // Where Monet icons show: HomeTint's home screen only, or wherever the system's themed-icon switch says.
     // (ColorOS launcher only: others follow the system switch. System icons: ColorOS' icon files, HyperOS' theme.)

@@ -382,6 +382,11 @@ final class VivoIcons {
         drawer = true;
     }
 
+    /** Whether the app list can be in colour while the home screen has Monet icons. */
+    static boolean ready() {
+        return drawer;
+    }
+
     /** Whether the app list is to be in colour while the home screen has Monet icons. */
     static boolean colourList() {
         return MonetPictures.on() && !LiveConfig.followSystem();
