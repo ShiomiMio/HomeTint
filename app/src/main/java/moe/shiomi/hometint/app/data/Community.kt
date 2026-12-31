@@ -59,7 +59,7 @@ object Community {
     private const val MAX_CATALOG_BYTES = 4 shl 20
     private const val MAX_PREVIEW_BYTES = 512 shl 10
     private const val PREVIEW_RETRY_MS = 1500L
-    private const val MAX_ZIP_BYTES = 64L shl 20
+    private const val MAX_ZIP_BYTES = LibraryZip.MAX_PICTURE_BYTES
     /** An answer of the server's (an account with many libraries, or its export, is a few hundred KB). */
     private const val MAX_RESPONSE_BYTES = 4 shl 20
     private const val MAX_ENTRIES = 5000
