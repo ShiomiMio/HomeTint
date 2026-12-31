@@ -384,7 +384,7 @@ are used up (HTTP 429).
 - `support` holds the uploader's ways to support (checked by the same rules as on icon pack pages); for `qr`, the
   `value` is the text in the QR code, which the app draws as a QR code.
 - `id` contains only lower-case letters, digits and hyphens; `sha256` is 64 hexadecimal digits; `size` is at most
-  64 MB; `url` and `previews` must be https addresses or addresses of the source itself. Entries that do not meet these
+  256 MB; `url` and `previews` must be https addresses or addresses of the source itself. Entries that do not meet these
   rules are skipped.
 
 ## 6. Deploying the server

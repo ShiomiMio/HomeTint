@@ -91,7 +91,7 @@ class Server(private val config: ServerConfig, private val store: Store,
     // (The stylesheet's and the script's addresses name their content: see [asset].)
     private val cssVersion = sha256(webCss).take(12)
     private val jsVersion = sha256(webJs).take(12)
-    private val web = Web(messages, URI(config.publicUrl).path.ifEmpty { "/" }, cssVersion, jsVersion, config.publicUrl, icons::index)
+    private val web = Web(messages, URI(config.publicUrl).path.ifEmpty { "/" }, cssVersion, jsVersion, config.publicUrl, icons::index, config.maxZipBytes)
     private lateinit var server: HttpServer
 
     /**

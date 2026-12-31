@@ -47,6 +47,16 @@ class CommunitySourceTest {
     }
 
     @Test
+    fun aLibraryAsLargeAsAnImportTakesIsListed() {
+        fun listed(size: Long) = Community.parse(other, JSONObject().put("format", 1).put("libraries", org.json.JSONArray().put(
+            JSONObject().put("id", "abcdefgh").put("name", "Large").put("sha256", "a".repeat(64)).put("size", size).put("url", other + "files/a.zip"),
+        )).toString().toByteArray()).entries.size
+        assertEquals(1, listed(170L shl 20))
+        assertEquals(1, listed(Libraries.MAX_TOTAL_BYTES))
+        assertEquals(0, listed(Libraries.MAX_TOTAL_BYTES + 1))
+    }
+
+    @Test
     fun aRemovedReplyIsADecisionToo() {
         val d = mapOf("id" to "abcdefgh", "kind" to "reply", "rule" to "spam", "canAppeal" to true)
         assertEquals("reply", Community.decision(d)?.kind)

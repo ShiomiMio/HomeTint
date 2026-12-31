@@ -302,6 +302,13 @@
 
   function send(file, replace) {
     if (!file) return;
+    // (Too large: said at once, without sending it.)
+    const max = Number(section.dataset.max);
+    if (max > 0 && file.size > max) {
+      bar.hidden = true;
+      status.textContent = section.dataset.large;
+      return;
+    }
     // (The form token in a header, not the address: addresses end up in logs. A new version keeps who sees the
     // library, so only a new upload says "private".)
     const query = new URLSearchParams();
@@ -331,7 +338,8 @@
         return;
       }
       bar.hidden = true;
-      let message = section.dataset.error;
+      // (A proxy in front refuses a body over its own limit without saying anything.)
+      let message = xhr.status === 413 ? section.dataset.large : section.dataset.error;
       try { message = JSON.parse(xhr.responseText).message || message; } catch (e) { /* the default */ }
       status.textContent = message;
     };

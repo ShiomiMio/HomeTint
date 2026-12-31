@@ -1571,7 +1571,10 @@ class ServerTest {
         val deleting = String(send("GET", "me", cookie = alice).body())
         assertTrue(deleting.contains("web/restore-account") && !deleting.contains("id=\"upload\""))
         assertEquals(303, post("web/restore-account", mapOf("token" to token), alice).statusCode())
-        assertTrue(String(send("GET", "me", cookie = alice).body()).contains("id=\"upload\""))
+        val mine = String(send("GET", "me", cookie = alice).body())
+        assertTrue(mine.contains("id=\"upload\""))
+        // (The page knows the largest library the server takes, and what to say of a larger one.)
+        assertTrue(Regex("id=\"upload\"[^>]* data-max=\"[1-9][0-9]+\" data-large=\"[^\"]+\"").containsMatchIn(mine))
         // Not found: said, with the way to the catalog; the site's icon.
         val missing = send("GET", "library/nope")
         assertEquals(404, missing.statusCode())
