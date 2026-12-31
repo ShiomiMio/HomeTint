@@ -342,6 +342,9 @@ class Server(private val config: ServerConfig, private val store: Store,
         store.pruneSessions(now)
         // (Counts older than their window count for nothing: the maps keep only the recent.)
         limiter.prune(now)
+        // (What was taken back goes from memory too once it can no longer be undone.)
+        takenBack.values.removeIf { now - it.second > WISH_UNDO_MS }
+        feedbackTaken.values.removeIf { now - it.second > WISH_UNDO_MS }
         // (Each list dropped in the same step that finds it empty, as takeUpload adds to one: no upload is counted in a
         // list already dropped.)
         for (key in uploads.keys) uploads.computeIfPresent(key) { _, list ->
@@ -816,7 +819,7 @@ class Server(private val config: ServerConfig, private val store: Store,
     private fun webAdmin(c: Call) {
         val lang = webLang(c)
         val s = webAdminOnly(c, "/admin") ?: return
-        val q = queue()
+        val q = queue(s)
         webAdminPage(c, lang, null, web.admin(lang, webViewer(s), q, REASONS, ACCOUNT_RULES, NAME_REASONS, q.reviews.map { webReview(adminReviewJson(it, s)) }),
             back = "/account")
     }
@@ -2092,11 +2095,14 @@ class Server(private val config: ServerConfig, private val store: Store,
         val feedback: List<FeedbackCase> = emptyList(),
     )
 
-    /** Feedback [feedback] reported: who wrote it ([login]), on which library ([libraryName]). */
-    internal class FeedbackCase(val feedback: Feedback, val login: String, val libraryName: String, val reports: List<Report>)
+    /**
+     * Feedback [feedback] reported: who wrote it ([userId], [login]; 0 and empty for an admin whose own library it is about:
+     * authors aren't told who writes to them), on which library ([libraryName]).
+     */
+    internal class FeedbackCase(val feedback: Feedback, val userId: Long, val login: String, val libraryName: String, val reports: List<Report>)
 
-    /** Wish [wish] reported: who wished it ([login]), for which library ([libraryName]). */
-    internal class WishCase(val wish: Wish, val login: String, val libraryName: String, val reports: List<Report>)
+    /** Wish [wish] reported: who wished it ([userId], [login]; not told as in [FeedbackCase]), for which library ([libraryName]). */
+    internal class WishCase(val wish: Wish, val userId: Long, val login: String, val libraryName: String, val reports: List<Report>)
 
     internal class NameCase(val userId: Long, val login: String, val text: String, val reports: List<Report>) {
         /** The text report [r] is about, when they have written another since. */
@@ -2110,7 +2116,8 @@ class Server(private val config: ServerConfig, private val store: Store,
     internal class AvatarCase(val userId: Long, val login: String, val sha: String, val url: String, val current: Boolean, val hidden: Boolean,
                               val locked: Boolean, val reports: List<Report>)
 
-    private fun queue(): Queue {
+    /** What waits for the admins, as [s] may see it (null: to count only). */
+    private fun queue(s: Session?): Queue {
         val reports = store.reports().groupBy { it.library }
         val risks = HashMap<Long, Risk>()
         fun case(l: Library) = Case(l, reports[l.id].orEmpty(), risks.getOrPut(l.ownerId) { risk(l.ownerId, l.owner) })
@@ -2145,18 +2152,22 @@ class Server(private val config: ServerConfig, private val store: Store,
         val people = if (reports.keys.any { it.startsWith("wish:") || it.startsWith("feedback:") }) store.people() else emptyMap()
         val wishes = reports.filterKeys { it.startsWith("wish:") }.mapNotNull { (key, rs) ->
             val w = store.wish(key.removePrefix("wish:")) ?: return@mapNotNull null
-            WishCase(w, people[w.userId].orEmpty(), store.get(w.library)?.name.orEmpty(), rs)
+            val l = store.get(w.library)
+            val uid = if (s != null && l != null && owns(s, l)) 0L else w.userId
+            WishCase(w, uid, people[uid].orEmpty(), l?.name.orEmpty(), rs)
         }
         val feedback = reports.filterKeys { it.startsWith("feedback:") }.mapNotNull { (key, rs) ->
             val f = store.feedback(key.removePrefix("feedback:")) ?: return@mapNotNull null
-            FeedbackCase(f, people[f.userId].orEmpty(), store.get(f.library)?.name.orEmpty(), rs)
+            val l = store.get(f.library)
+            val uid = if (s != null && l != null && owns(s, l)) 0L else f.userId
+            FeedbackCase(f, uid, people[uid].orEmpty(), l?.name.orEmpty(), rs)
         }
         return Queue(review, appeals, reported, done, accounts, names, avatars, reviews, wishes, feedback)
     }
 
     private fun adminQueue(c: Call) {
         val s = admin(user(c))
-        val q = queue()
+        val q = queue(s)
         c.json(200, mapOf(
             "review" to q.review.map(::caseJson), "reported" to q.reported.map(::caseJson),
             "done" to q.done.map { d -> decisionJson(d, full = true) + mapOf("user" to d.userId, "login" to d.login) },
@@ -2171,11 +2182,11 @@ class Server(private val config: ServerConfig, private val store: Store,
             "reviews" to q.reviews.map { adminReviewJson(it, s) },
             "wishes" to q.wishes.map { w ->
                 mapOf("id" to w.wish.id, "name" to w.wish.name, "package" to w.wish.app, "at" to w.wish.at, "library" to w.wish.library, "libraryName" to w.libraryName,
-                    "user" to w.wish.userId, "login" to w.login, "reports" to w.reports.map { mapOf("reason" to it.reason, "note" to it.note, "at" to it.at) })
+                    "user" to w.userId, "login" to w.login, "reports" to w.reports.map { mapOf("reason" to it.reason, "note" to it.note, "at" to it.at) })
             },
             "feedback" to q.feedback.map { f ->
                 mapOf("id" to f.feedback.id, "text" to f.feedback.text, "name" to f.feedback.name, "package" to f.feedback.app, "at" to f.feedback.at,
-                    "library" to f.feedback.library, "libraryName" to f.libraryName, "user" to f.feedback.userId, "login" to f.login,
+                    "library" to f.feedback.library, "libraryName" to f.libraryName, "user" to f.userId, "login" to f.login,
                     "reports" to f.reports.map { mapOf("reason" to it.reason, "note" to it.note, "at" to it.at) })
             },
         ))
@@ -2318,7 +2329,7 @@ class Server(private val config: ServerConfig, private val store: Store,
             "likes" to likes.toLong(), "keeps" to keeps.toLong(), "follows" to follows.toLong(),
             "downloads" to all.sumOf { store.downloadCount(it.id) },
         )
-        val q = queue()
+        val q = queue(null)
         val waiting = linkedMapOf("review" to q.review.size, "reported" to q.reported.size, "appeals" to q.appeals.size,
             "accounts" to q.accounts.size, "names" to q.names.size, "avatars" to q.avatars.size, "reviews" to q.reviews.size, "wishes" to q.wishes.size, "feedback" to q.feedback.size, "decided" to q.done.size)
         val rt = Runtime.getRuntime()
@@ -3246,7 +3257,7 @@ class Server(private val config: ServerConfig, private val store: Store,
             "favorites" to store.favoritesOf(s.userId),
             // (A wish or feedback they reported as an author: not which, so that nothing here can be matched with anyone's own export.)
             "reports" to store.reportsBy(s.userId, s.login).map { mapOf("library" to (if (it.library.startsWith("wish:") || it.library.startsWith("feedback:")) it.library.substringBefore(':') else it.library), "reason" to it.reason, "note" to it.note, "at" to it.at) },
-            "sessions" to store.sessionsOf(s.userId).map { mapOf("expires" to it.expires, "current" to (it.hash == s.hash)) },
+            "sessions" to store.sessionsOf(s.userId).map { mapOf("created" to it.created, "expires" to it.expires, "current" to (it.hash == s.hash)) },
             "decisions" to store.decisionsOf(s.userId).map { decisionJson(it, full = true) },
             "reviews" to store.reviewsBy(s.userId).map {
                 linkedMapOf("library" to it.library, "recommend" to it.up, "text" to it.text, "anonymous" to it.anonymous, "at" to it.at,
@@ -3896,7 +3907,7 @@ class Server(private val config: ServerConfig, private val store: Store,
     /** Reviews waiting for an admin: hidden for reports, or reported. */
     private fun adminReviews(c: Call) {
         val s = admin(user(c))
-        c.json(200, mapOf("reviews" to queue().reviews.map { adminReviewJson(it, s) }))
+        c.json(200, mapOf("reviews" to queue(s).reviews.map { adminReviewJson(it, s) }))
     }
 
     /** `{"action": "remove"|"show"|"remove-reply"|"show-reply", "rule", "note"}` on review [id]. */
@@ -4352,8 +4363,8 @@ class Server(private val config: ServerConfig, private val store: Store,
 
     private fun wishLookedAt(s: Session, id: String) {
         val w = store.wish(id) ?: throw Rejected("not_found", 404)
-        mayModerate(s, w.userId)
         store.get(w.library)?.let { if (owns(s, it)) throw Rejected("own_library", 403) }
+        mayModerate(s, w.userId)
         if (!store.wishReviewed(id)) throw Rejected("not_found", 404)
         audited(s, "wish:done", id)
     }
@@ -4549,8 +4560,8 @@ class Server(private val config: ServerConfig, private val store: Store,
 
     private fun feedbackLookedAt(s: Session, id: String) {
         val f = store.feedback(id) ?: throw Rejected("not_found", 404)
-        mayModerate(s, f.userId)
         store.get(f.library)?.let { if (owns(s, it)) throw Rejected("own_library", 403) }
+        mayModerate(s, f.userId)
         if (!store.feedbackReviewed(id)) throw Rejected("not_found", 404)
         audited(s, "feedback:done", id)
     }
@@ -4982,7 +4993,7 @@ class Server(private val config: ServerConfig, private val store: Store,
          * The privacy policy's and the Usage Policy's version (their "last updated" date): raised with every change
          * that people must agree to again (docs/PRIVACY*.md, docs/RULES*.md).
          */
-        private const val POLICIES_VERSION = "2026-12-04.3"
+        private const val POLICIES_VERSION = "2026-12-31"
         /** What a library is reported for, and taken down for. */
         internal val REASONS = setOf("copyright", "inappropriate", "broken", "other")
         /** Rules an account is banned for: those a library breaks, or breaking them again and again. */

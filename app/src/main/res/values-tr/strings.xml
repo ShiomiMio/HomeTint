@@ -187,7 +187,7 @@
     <string name="community_delete_account">Topluluk hesabını sil</string>
     <string name="community_deleting">Hesap %1$s tarihinde silinecek</string>
     <string name="community_consent_title">Oturum açmadan önce</string>
-    <string name="community_consent_body">Oturum açtığınızda bu sunucu, topluluk özelliklerini sunmak için GitHub kullanıcı adınızı ve kullanıcı numaranızı, profil resminizi (GitHub’daki veya yüklediğiniz bir resim), ayrıca yüklediğiniz, beğendiğiniz, kaydettiğiniz ve bildirdiğiniz kitaplıkları işler. Kullanıcı adınız, görünen adınız, profil resminiz ve herkese açık kitaplıklarınız herkese gösterilir. Veriler ülkenizin veya bölgenizin dışında saklanabilir. Verilerinizi istediğiniz zaman dışa aktarabilir veya hesabınızı silebilir, diğer haklarınızı aşağıdaki iletişim adresinden kullanabilirsiniz.</string>
+    <string name="community_consent_body">Oturum açtığınızda bu sunucu, topluluk özelliklerini sunmak için GitHub kullanıcı adınızı ve kullanıcı numaranızı, profil resminizi (GitHub’daki veya yüklediğiniz bir resim), yüklediğiniz, beğendiğiniz, kaydettiğiniz ve bildirdiğiniz kitaplıkları, takip ettiğiniz yazarları ve yorumlarınızı, dileklerinizi ve geri bildirimlerinizi işler. Kullanıcı adınız, görünen adınız, profil resminiz, herkese açık kitaplıklarınız ve yorumlarınız herkese gösterilir; anonim yorumlarda adınız görünmez. Veriler ülkenizin veya bölgenizin dışında saklanabilir. Verilerinizi istediğiniz zaman dışa aktarabilir veya hesabınızı silebilir, diğer haklarınızı aşağıdaki iletişim adresinden kullanabilirsiniz.</string>
     <string name="community_consent_agree">Kabul et ve oturum aç</string>
     <string name="select_all">Tümünü seç</string>
     <string name="section_other">Diğer uygulamalar</string>

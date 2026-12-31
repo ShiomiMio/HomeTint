@@ -420,6 +420,26 @@ class WishesTest {
     }
 
     @Test
+    fun whatWasTakenBackLeavesMemoryOnceItCannotBeUndone() {
+        val w = wish(library(), alice, "Foo").str("id")
+        ok("DELETE", "me/wishes/$w", alice, status = 204)
+        server.purgeDue(System.currentTimeMillis() + 11 * 60_000)
+        refused("not_found", 404, "PUT", "me/wishes/$w", alice)
+    }
+
+    @Test
+    fun anAdminIsNotToldWhoWishedToTheirOwnLibrary() {
+        val admin = signIn("admin", ADMIN)
+        val id = publish("1.0", "com.some.app" to 1, session = admin).obj("library")!!.str("id")
+        val w = wish(id, alice, "rude words").str("id")
+        val row = ok("GET", "libraries/$id/wishes", admin).list("wishes").single().asObject()!!.str("app")
+        ok("POST", "libraries/$id/wishes/report", admin, mapOf("app" to row, "reason" to "spam"))
+        val q = ok("GET", "admin/queue", admin).list("wishes").single().asObject()!!
+        assertEquals(listOf("rude words", "", 0), listOf(q.str("name"), q.str("login"), q.int("user")))
+        refused("own_library", 403, "POST", "admin/wishes/$w", admin, mapOf("action" to "done"))
+    }
+
+    @Test
     fun wishesGoWithTheirLibraryTheirWisherAndTime() {
         val id = library()
         wish(id, alice, "Foo", "com.foo.app")

@@ -187,7 +187,7 @@
   "community_delete_account": "Excluir conta da comunidade",
   "community_deleting": "A conta será excluída em %1$s",
   "community_consent_title": "Antes de entrar",
-  "community_consent_body": "Ao entrar, este servidor trata seu nome de usuário e número de usuário do GitHub, sua foto do perfil (a do GitHub ou uma imagem que você enviar) e as bibliotecas que você envia, curte, salva e denuncia, para oferecer os recursos da comunidade. Seu nome de usuário, nome de exibição, foto do perfil e bibliotecas públicas ficam visíveis publicamente. Os dados podem ser armazenados fora do seu país ou região. Você pode exportar seus dados ou excluir sua conta a qualquer momento e exercer seus outros direitos pelo contato abaixo.",
+  "community_consent_body": "Ao entrar, este servidor trata seu nome de usuário e número de usuário do GitHub, sua foto do perfil (a do GitHub ou uma imagem que você enviar), as bibliotecas que você envia, curte, salva e denuncia, os autores que você segue, e suas resenhas, pedidos e feedback, para oferecer os recursos da comunidade. Seu nome de usuário, nome de exibição, foto do perfil, bibliotecas públicas e resenhas ficam visíveis publicamente; resenhas anônimas não mostram seu nome. Os dados podem ser armazenados fora do seu país ou região. Você pode exportar seus dados ou excluir sua conta a qualquer momento e exercer seus outros direitos pelo contato abaixo.",
   "community_consent_agree": "Concordar e entrar",
   "select_all": "Selecionar tudo",
   "section_other": "Outros apps",

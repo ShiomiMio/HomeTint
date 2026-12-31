@@ -187,7 +187,7 @@
     <string name="community_delete_account">删除社区账号</string>
     <string name="community_deleting">账号将于 %1$s 删除</string>
     <string name="community_consent_title">登录前请阅读</string>
-    <string name="community_consent_body">登录后，此服务器会处理你的 GitHub 用户名和用户编号、头像（GitHub 头像或你上传的图片），以及你上传、点赞、收藏和举报的图标库，用于提供社区功能。用户名、昵称、头像和公开的图标库会公开展示。数据可能存放在你所在的国家或地区之外。你可以随时导出数据或删除账号，也可以通过下方的联系方式行使其他权利。</string>
+    <string name="community_consent_body">登录后，此服务器会处理你的 GitHub 用户名和用户编号、头像（GitHub 头像或你上传的图片），你上传、点赞、收藏和举报的图标库，你关注的作者，以及你的评价、愿望和问题反馈，用于提供社区功能。用户名、昵称、头像、公开的图标库和评价会公开展示；匿名评价不显示你的名称。数据可能存放在你所在的国家或地区之外。你可以随时导出数据或删除账号，也可以通过下方的联系方式行使其他权利。</string>
     <string name="community_consent_agree">同意并登录</string>
     <string name="select_all">全选</string>
     <string name="section_other">其他应用</string>

@@ -85,7 +85,7 @@ class FeedbackTest {
         assertEquals(status, r.statusCode())
     }
 
-    private fun publish(version: String, replace: String? = null, colour: Int = 0x112233): String {
+    private fun publish(version: String, replace: String? = null, colour: Int = 0x112233, session: String = author): String {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
             z.putNextEntry(ZipEntry("hometint-library.json"))
@@ -95,7 +95,7 @@ class FeedbackTest {
             for (x in 0 until 48) for (y in 0 until 48) image.setRGB(x, y, 0xff000000.toInt() or colour)
             ImageIO.write(image, "png", z)
         }
-        return ok("POST", "libraries" + if (replace == null) "" else "?replace=$replace", author, out.toByteArray(), 201).obj("library")!!.str("id")
+        return ok("POST", "libraries" + if (replace == null) "" else "?replace=$replace", session, out.toByteArray(), 201).obj("library")!!.str("id")
     }
 
     private fun write(id: String, session: String, text: String, app: String? = null, name: String? = null) =
@@ -286,6 +286,26 @@ class FeedbackTest {
         publish("1.1", id)
         assertFalse(store.get(id)!!.let { !it.feedbackOff })
         assertEquals(Server.FEEDBACK_OPEN + 1, inbox(id).int("open"))
+    }
+
+    @Test
+    fun anAdminIsNotToldWhoWroteAboutTheirOwnLibrary() {
+        val admin = signIn("admin", 9)
+        val id = publish("1.0", session = admin)
+        write(id, alice, "rude words")
+        val f = rows(ok("GET", "libraries/$id/feedback", admin))[0].str("id")
+        ok("POST", "libraries/$id/feedback/report", admin, mapOf("id" to f, "reason" to "spam"))
+        val q = ok("GET", "admin/queue", admin).list("feedback").single().asObject()!!
+        assertEquals(listOf("rude words", "", 0), listOf(q.str("text"), q.str("login"), q.int("user")))
+        refused("own_library", 403, "POST", "admin/feedback/$f", admin, mapOf("action" to "done"))
+    }
+
+    @Test
+    fun whatWasTakenBackLeavesMemoryOnceItCannotBeUndone() {
+        val f = write(publish("1.0"), alice, "blurry").str("id")
+        ok("DELETE", "me/feedback/$f", alice, status = 204)
+        server.purgeDue(System.currentTimeMillis() + 11 * 60_000)
+        refused("not_found", 404, "PUT", "me/feedback/$f", alice)
     }
 
     @Test
