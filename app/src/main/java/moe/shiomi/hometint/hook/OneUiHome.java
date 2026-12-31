@@ -179,7 +179,7 @@ final class OneUiHome {
     }
 
     /** [found], or an exception that names [what] is missing. */
-    private static <T> T need(T found, String what) throws NoSuchMethodException {
+    static <T> T need(T found, String what) throws NoSuchMethodException {
         if (found == null) throw new NoSuchMethodException(what);
         return found;
     }
@@ -277,7 +277,7 @@ final class OneUiHome {
     }
 
     /** [item], an app or an app pair, is on the home screen: from now on it asks for its icon there. Whether that is new; the icon it has stays. */
-    private static boolean toHome(Object item) throws ReflectiveOperationException {
+    static boolean toHome(Object item) throws ReflectiveOperationException {
         if (OneUiIcons.isPair(item)) {
             // (Its keys are its own: each pair reads them from its text.)
             boolean fresh = false;
@@ -340,7 +340,7 @@ final class OneUiHome {
     }
 
     /** The groups of the launcher's database that are the home screen; a page is in one of them, or in the app list's. */
-    private static final Set<String> HOME_GROUPS = Set.of("homescreen", "workspace", "hotseat");
+    static final Set<String> HOME_GROUPS = Set.of("homescreen", "workspace", "hotseat");
     private static final int DEPTH = 5;
 
     /** New items: the launcher makes them by their row in its database, or by the number of one. */
@@ -378,7 +378,7 @@ final class OneUiHome {
 
     /** The launcher's database, which it has in memory: rows of items, in groups or folders, and groups in groups. */
     private static final class Rows {
-        private volatile Object all;
+        volatile Object all;
         private final Method item;
         private final Method group;
         private final Method kind;
@@ -564,7 +564,7 @@ final class OneUiHome {
     };
 
     /** Icon view [v] is on screen: its item is where that is. */
-    private static void placed(View v) {
+    static void placed(View v) {
         if (!split() || !onHomeScreen(v)) return;
         try {
             Object item = shownBy(v);
@@ -582,7 +582,7 @@ final class OneUiHome {
     private static final String SCREENS = "com.honeyspace.ui.honeypots.";
 
     /** Whether [v] is on a page of the home screen or in the dock: the nearest of One UI's screens around it is. (A folder's items know where the folder is.) */
-    private static boolean onHomeScreen(View v) {
+    static boolean onHomeScreen(View v) {
         for (ViewParent p = v.getParent(); p != null; p = p.getParent()) {
             String name = p.getClass().getName();
             if (name.startsWith(SCREENS)) return name.startsWith("workspace.", SCREENS.length()) || name.startsWith("hotseat.", SCREENS.length());
