@@ -157,6 +157,7 @@
   "reset_done": "Ayarlar varsayılanlara sıfırlandı",
   "app_reset_done": "“%s” sıfırlandı",
   "undo": "Geri al",
+  "draft_restored": "Taslak geri yüklendi",
   "export_failed": "Dosya yazılamadı. Başka bir konum seçin.",
   "unsafe_zip": "Bu ZIP açılmadı: güvenli olmayan dosya yolları içeriyor",
   "import_failed": "İçe aktarılamadı",

@@ -157,6 +157,7 @@
     <string name="reset_done">デフォルトに戻しました</string>
     <string name="app_reset_done">「%s」をリセットしました</string>
     <string name="undo">元に戻す</string>
+    <string name="draft_restored">下書きを復元しました</string>
     <string name="export_failed">ファイルを書き込めませんでした。別の場所を選択してください</string>
     <string name="unsafe_zip">この ZIP ファイルには安全でないファイルパスが含まれているため、開きませんでした</string>
     <string name="import_failed">インポートできませんでした</string>
