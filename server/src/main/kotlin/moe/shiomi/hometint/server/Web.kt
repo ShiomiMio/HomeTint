@@ -41,6 +41,8 @@ internal class Web(
     private val publicUrl: String = "",
     /** A library zip's icons, by its SHA-256 ([LibraryIcons]); null where it can't be read. */
     private val iconIndex: (String) -> LibraryIcons.Index? = { null },
+    /** The largest library zip taken, in bytes: the page says so before it sends a larger one. */
+    private val maxUpload: Long = 0,
 ) {
     /** A page's language: its text (escaped), plurals, numbers, dates and the order names sort in. */
     inner class Lang(val tag: String) {
@@ -1791,7 +1793,7 @@ ${if (pager.isEmpty()) "" else "<div class=\"pager\">$pager</div>"}
         val rows = mine.joinToString("") { mineRow(lang, v, it, it.lib.id in down, repos[it.lib.id], dialogs) }
         val upload = if (v.banned || profile.deleteAt > 0) "" else {
             dialogs.append(repoDialog(lang, v, "repo-publish", "repo-publish/new", lang.t("repo_publish"), private = true))
-            """<section class="block upload" id="upload" data-token="${esc(v.token)}" data-error="${lang.t("err_server")}" data-checking="${lang.t("upload_checking")}" data-sending="${lang.t("uploading")}">
+            """<section class="block upload" id="upload" data-token="${esc(v.token)}" data-max="$maxUpload" data-large="${lang.t("err_too_large")}" data-error="${lang.t("err_server")}" data-checking="${lang.t("upload_checking")}" data-sending="${lang.t("uploading")}">
 ${sectionTitle(lang.t("upload"))}
 <ul class="seg">
 <li><label class="li">${WebIcons.svg(WebIcons.UPLOAD)}<span class="body"><span class="headline">${lang.t("srv_upload_library")}</span></span><input class="vh" type="file" accept=".zip,application/zip"></label></li>

@@ -1593,7 +1593,9 @@ object Community {
         } ?: ByteArray(0)
         val o = if (bytes.isEmpty()) emptyMap() else Json.obj(bytes) ?: throw IOException("not JSON")
         if (code >= 400) {
-            val err = o.str("error").takeIf { it.length <= 40 && it.all { ch -> ch.isLetterOrDigit() || ch == '_' } } ?: "server_error"
+            val err = o.str("error").takeIf { it.length in 1..40 && it.all { ch -> ch.isLetterOrDigit() || ch == '_' } }
+                // (A proxy in front of the server refuses a body over its own limit without a word.)
+                ?: if (code == 413) "too_large" else "server_error"
             throw ApiException(err, code)
         }
         return o
