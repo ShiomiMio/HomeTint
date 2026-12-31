@@ -16,7 +16,8 @@ final class TimeLimit {
     static void install(Hooks.Plan plan, Class<?> view, Class<?> item, Class<?> preview, Class<?> workspaceItem, ClassLoader cl) {
         Hooks.optional(plan, Ref.declared(view, "applyLimitedState", item), chain -> {
             Object r = chain.proceed();
-            shown((View) chain.getThisObject(), chain.getArg(0));
+            Object of = chain.getThisObject();
+            shown(of, chain.getArg(0), Hooks.isHomeIcon(of, chain.getArg(0)), ((View) of).getContext());
             return r;
         }, "OplusBubbleTextView.applyLimitedState");
         Hooks.optional(plan, Ref.declared(preview, "setDrawable",
@@ -30,9 +31,9 @@ final class TimeLimit {
         }, "PreviewItemManager.setDrawable");
     }
 
-    /** Icon view [view] has just been given [item]'s icon. */
-    static void shown(View view, Object item) {
-        if (Ref.get(view, "mIcon") instanceof Drawable d) monet(d, item, Hooks.isHomeIcon(view, item), view.getContext());
+    /** Icon view [view], on the home screen ([home]) or elsewhere, has just been given [item]'s icon. */
+    static void shown(Object view, Object item, boolean home, Context ctx) {
+        if (Ref.get(view, "mIcon") instanceof Drawable d) monet(d, item, home, ctx);
     }
 
     /** [d], shown for [item], when it isn't the Monet icon the item is to have here but one with its colour picture: gets the Monet icon's. */

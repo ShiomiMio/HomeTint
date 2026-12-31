@@ -284,7 +284,8 @@ final class Hooks {
         if (cOplusBtv != null) {
             optional(plan, Ref.declared(cOplusBtv, "applyIconAndLabel", cItem), chain -> {
                 Object r = iconView.intercept(chain);
-                TimeLimit.shown((View) chain.getThisObject(), chain.getArg(0));
+                Object view = chain.getThisObject();
+                TimeLimit.shown(view, chain.getArg(0), isHomeIcon(view, chain.getArg(0)), ((View) view).getContext());
                 return r;
             }, "OplusBubbleTextView.applyIconAndLabel");
         }
