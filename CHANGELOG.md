@@ -128,6 +128,7 @@ Everything new in the test versions 1.1.0-beta.1 to 1.1.0-beta.4 (below), and:
 - A library only you can see stays that way in every update.
 - Updates come only from a library's own source.
 - A community library is installed and updated from its own page.
+- Community libraries can be up to 256 MB (before: 64 MB).
 - Uploads and downloads go on when you leave HomeTint.
 - Automatic library updates are downloaded only on networks that aren't metered.
 - A review, an answer or a report that couldn't be sent opens again with what you typed. Downloads go on when the phone is
