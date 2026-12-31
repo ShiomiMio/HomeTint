@@ -285,9 +285,9 @@ data class Config(
     /** The icon pack HomeTint draws on a launcher that reads none (Pixel, AOSP Launcher3): its package, "" none. */
     val launcherPack: String = "",
     /**
-     * Pixel / AOSP Launcher3: a colour icon kept in its original shape fills the launcher's icon shape when it is drawn
-     * on a plate of its own (square, rounded, round), other pictures larger by their outline (IconRender.isPlate).
-     * Off: the whole picture fits inside the circle every shape holds.
+     * Where HomeTint draws the launcher's icons (in it, or into HyperOS' theme): a colour icon kept in its original shape
+     * fills the launcher's icon shape when it is drawn on a plate of its own (square, rounded, round), other pictures
+     * larger by their outline (IconRender.isPlate). Off: the whole picture fits inside the circle every shape holds.
      */
     val fillShape: Boolean = false,
     /** One UI Home, vivo's launcher: Monet icons there too, while no icon pack is chosen (hook/MonetPictures). */

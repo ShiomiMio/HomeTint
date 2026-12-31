@@ -206,8 +206,8 @@ object Previews {
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
 
-    /** Whether the module draws colour icons on this phone's launcher the way the Fill setting changes. */
-    private val fillHere by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.fillsShape() }
+    /** Whether the Fill setting changes how colour icons are drawn on this phone: by the module in the launcher, or into HyperOS' theme. */
+    private val fillHere by lazy { Edition.MODULE && (moe.shiomi.hometint.app.Launchers.fillsShape() || HyperOsIcons.supported) }
 
     /** Whether the module works in Pixel's or AOSP's Launcher3 here, which reads no icon packs. */
     private val launcher3 by lazy { Edition.MODULE && moe.shiomi.hometint.app.Launchers.current() in Keys.NO_ICON_PACKS }

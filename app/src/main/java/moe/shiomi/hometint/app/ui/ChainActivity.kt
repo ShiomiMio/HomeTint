@@ -231,6 +231,8 @@ internal fun effectRows(): List<String> {
     val themePack = Edition.MODULE && hyperOs && !packRow && c.systemIcons
     // Colour icons kept as made: as drawn inside the shape's circle, or filling the shape (Launcher3Hooks.filled).
     val fillRow = Edition.MODULE && remember { Launchers.fillsShape() }
+    // (HyperOS' own launcher shows the theme's pictures: they are drawn that way, HyperOsIcons, while those icons are on.)
+    val themeFill = Edition.MODULE && hyperOs && !fillRow && c.systemIcons
     // One UI Home, vivo's launcher: Monet icons too, where these show no themed icons of HomeTint's by themselves.
     // (vivo's framework draws the icons of a pack chosen in the phone's settings itself: none there meanwhile.)
     val monetRow = Edition.MODULE && remember(resumed) {
@@ -251,6 +253,7 @@ internal fun effectRows(): List<String> {
         if (fillRow) add("fill")
         if ((oplus || hyperOs) && Edition.MODULE) add("system")
         if (themePack) add("pack")
+        if (themeFill) add("fill")
     }
 }
 

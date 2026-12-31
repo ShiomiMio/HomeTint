@@ -129,8 +129,8 @@ class HyperOsIconsJob : JobService() {
          * How often PackRefreshJob is to run. The longer an app isn't opened, the fewer jobs Android lets it start,
          * whether they find something to do or not (JobScheduler's quota, HyperOS 4: 8 in as many hours after a day,
          * 3 in a day after two): frequent ones would leave none for the jobs that follow dark mode and the colours. And
-         * each starts HomeTint's process, mostly to find nothing: seldom, but on HyperOS, where the module isn't in the
-         * launcher to tell of new apps, and without the module, not as seldom as elsewhere.
+         * each starts HomeTint's process, mostly to find nothing: seldom, but on HyperOS, where the module tells of new
+         * apps only (hook/SystemNewApps), not of updated ones, and without the module, not as seldom as elsewhere.
          */
         fun refreshPeriod(ctx: Context): Long = refreshPeriod(
             HyperOsIcons.supported && Store.config.systemIcons,

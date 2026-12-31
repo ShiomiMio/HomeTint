@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.res.Resources
@@ -402,10 +403,12 @@ object HyperOsIcons {
     @WorkerThread
     private fun inputs(ctx: Context, c: Config): Inputs {
         val pm = ctx.packageManager
-        val entries = ctx.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle())
-            .map { it.componentName.packageName to it.componentName.className }
-        val apps = appsText(entries) { pkg ->
-            runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull()?.let { "${it.longVersionCode} ${it.lastUpdateTime}" }.orEmpty()
+        val entries = ctx.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle()).map(::entry)
+        val others = elsewhere(ctx, entries)
+        // (Of an app this user hasn't got, the system tells neither: its file's path is another one with each update.)
+        val paths = others.associate { it.componentName.packageName to it.applicationInfo.sourceDir }
+        val apps = appsText(entries + others.map(::entry)) { pkg ->
+            runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull()?.let { "${it.longVersionCode} ${it.lastUpdateTime}" } ?: paths[pkg].orEmpty()
         }
         val text = listOf(
             HyperOsPack.of(ctx, c)?.state(), BuildConfig.VERSION_CODE, c.toJson(), Store.libraryMap(c, null), Store.colorMap(c, null), apps,
@@ -421,6 +424,25 @@ object HyperOsIcons {
      */
     internal fun appsText(entries: Collection<Pair<String, String>>, version: (String) -> String): String =
         entries.groupBy({ it.first }, { it.second }).toSortedMap().entries.joinToString("\n") { (pkg, classes) -> "$pkg ${version(pkg)} ${classes.sorted()}" }
+
+    private fun entry(a: LauncherActivityInfo) = a.componentName.packageName to a.componentName.className
+
+    /**
+     * The launcher entries of this user's other profiles (a work profile's) that aren't among its [own]: the launcher asks
+     * the theme for an app's icon without saying whose app it is (as Libraries.launcherActivities has them for the others).
+     */
+    private fun elsewhere(ctx: Context, own: List<Pair<String, String>>): List<LauncherActivityInfo> {
+        val la = ctx.getSystemService(LauncherApps::class.java)
+        val there = runCatching { la.profiles - Process.myUserHandle() }.getOrDefault(emptyList())
+            .flatMap { user -> runCatching { la.getActivityList(null, user) }.getOrDefault(emptyList()) }
+        return missing(own, there, ::entry)
+    }
+
+    /** Those of [there] whose [entry] isn't among [own], each once; Android's stand-in for an app without one is none. */
+    internal fun <T> missing(own: List<Pair<String, String>>, there: List<T>, entry: (T) -> Pair<String, String>): List<T> {
+        val seen = HashSet(own)
+        return there.filter { entry(it).second != "android.app.AppDetailsActivity" && seen.add(entry(it)) }
+    }
 
     /** The names of apps with a live icon in the theme's dynamicicons [file] (empty when there is none), and their forms. */
     private fun dynamicNames(file: File): Map<String, Set<HyperOsLive.Form>> {
@@ -457,7 +479,9 @@ object HyperOsIcons {
 
     @WorkerThread
     private fun render(ctx: Context, c: Config): Icons {
-        val apps = Apps.load(ctx, refresh = true)
+        val here = Apps.load(ctx, refresh = true)
+        val apps = here + elsewhere(ctx, here.map { it.pkg to it.component.className })
+            .map { AppEntry(it.componentName, it.label.toString(), it.activityInfo, it) }
         val rules = Store.previewRules(c)
         val colors = Store.colorMap(c, null)
         val pm = ctx.packageManager
@@ -484,10 +508,11 @@ object HyperOsIcons {
             if (!d.picture.contentEquals(files[name])) darks[name] = d.picture
             d.live?.let { darkLiveByName[name] = it }
         }
+        val listed = apps.mapTo(HashSet()) { it.pkg }
         return Icons(
-            files, replaced + aliasesReplaced(files.keys, pm), light.keys.mapTo(LinkedHashSet()) { it.first },
+            files, replaced + aliasesReplaced(files.keys, listed), light.keys.mapTo(LinkedHashSet()) { it.first },
             darks, liveByName, darkLiveByName,
-        ).withAliases(pm)
+        ).withAliases(listed)
     }
 
     /** A clock's hand: its picture (the whole icon's size), whether it is the minute hand, and the angle it shows there. */
@@ -571,6 +596,7 @@ object HyperOsIcons {
         private val extras = HashMap<String, PackExtras?>()
         private val pack = HyperOsPack.of(ctx, c)
         private val size = HyperOsLive.SIZE
+        private val fillShape = c.fillShape
 
         private fun extrasOf(lib: String) = extras.getOrPut(lib) { Store.packExtras(lib) }
 
@@ -627,14 +653,17 @@ object HyperOsIcons {
             val shaped = (colors[e.activityTarget] ?: colors[e.pkg])?.split(':')?.getOrNull(1) == "system"
             x.calendars[t]?.let { light ->
                 val days = if (dark) x.darkDays(light) ?: return null else light
-                return calendar(days.map { Store.color(it) ?: return null }.map { colorPicture(it, shaped) ?: return null })
+                val fill = fill(shaped) { plate -> HyperOsFill.of(plate, light.asSequence().mapNotNull(Store::color)) }
+                return calendar(days.map { Store.color(it) ?: return null }.map { colorPicture(it, shaped, fill) ?: return null })
             }
-            x.clocks[t]?.let { k -> return colorClock(if (dark) k.copy(layers = x.darkLayers(k.layers) ?: return null) else k, shaped) }
+            x.clocks[t]?.let { k -> return colorClock(k, if (dark) x.darkLayers(k.layers) ?: return null else k.layers, shaped) }
             x.dateBackgrounds[t]?.let { bg ->
                 if (dark && bg !in x.darks && x.calendarText?.dark == null) return null
                 val text = if (dark) x.calendarText?.inDark else x.calendarText
-                return textCalendar(colorPicture(Store.color(if (dark) x.darks[bg] ?: bg else bg) ?: return null, shaped) ?: return null,
-                    text?.date ?: HyperOsLive.DATE_COLOR, text?.weekday ?: HyperOsLive.WEEKDAY_COLOR)
+                val image = Store.color(if (dark) x.darks[bg] ?: bg else bg) ?: return null
+                val fill = fill(shaped) { plate -> HyperOsFill.of(plate, sequenceOf(Store.color(bg) ?: image)) }
+                return textCalendar(colorPicture(image, shaped, fill) ?: return null,
+                    text?.date ?: HyperOsLive.DATE_COLOR, text?.weekday ?: HyperOsLive.WEEKDAY_COLOR, fill?.textScale(image) ?: 1f)
             }
             return null
         }
@@ -650,7 +679,12 @@ object HyperOsIcons {
 
         private fun sized(d: android.graphics.drawable.Drawable, s: Float) = Previews.sized(d, s)
 
-        private fun colorPicture(image: Bitmap, shaped: Boolean): Bitmap? {
+        /** How a live icon's colour pictures fill the shape, found by [of]; null without the setting, and for one that is cut to it anyway ([shaped]). */
+        private fun fill(shaped: Boolean, of: (Bitmap) -> HyperOsFill): HyperOsFill? =
+            if (shaped || !fillShape) null else Previews.plate(ctx, size)?.takeIf { it.width == size }?.let(of)
+
+        private fun colorPicture(image: Bitmap, shaped: Boolean, fill: HyperOsFill?): Bitmap? {
+            fill?.let { return it.draw(image) }
             val plate = Previews.plate(ctx, size)
             return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
         }
@@ -704,32 +738,41 @@ object HyperOsIcons {
             return below to above
         }
 
-        /** A colour clock: the face drawn as the app's colour icon is, the hands placed the same way over it. */
-        private fun colorClock(k: PackExtras.Clock, shaped: Boolean): HyperOsLive.Live.Clock? {
-            val layers = k.layers.map { it.role to (Store.color(it.file) ?: return null) }
+        private fun read(layers: List<PackExtras.ClockLayer>): List<Pair<LibraryZip.ClockRole, Bitmap>>? =
+            layers.map { it.role to (Store.color(it.file) ?: return null) }
+
+        /** Colour clock [k] with [drawn] as its layers (its own, or those for dark mode): the face drawn as the app's colour icon is, the hands placed the same way over it. */
+        private fun colorClock(k: PackExtras.Clock, drawn: List<PackExtras.ClockLayer>, shaped: Boolean): HyperOsLive.Live.Clock? {
+            val layers = read(drawn) ?: return null
             if (layers.none { shown(it.first, k) != null }) return null
             val (w, h) = layers.first().second.let { it.width to it.height }
             val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
             val (statics, above) = split(layers, w, h, paint)
-            val face = colorPicture(statics, shaped) ?: return null
+            val fill = fill(shaped) { p ->
+                val light = (if (drawn === k.layers) null else read(k.layers)) ?: layers
+                val of = if (light === layers) statics else light.first().second.let { split(light, it.width, it.height, paint).first }
+                HyperOsFill.of(p, of, light.filter { it.first != LibraryZip.ClockRole.SECOND }.map { it.second })
+            }
+            val face = colorPicture(statics, shaped, fill) ?: return null
             // (Where the face's picture went in the icon, as IconRender.renderColor puts it: the hands go the same way.)
             val plate = Previews.plate(ctx, size)
             val full = Rect(0, 0, w, h)
             val (src, dst) = when {
-                shaped && plate != null && plate.width == size -> IconRender.opaqueSquare(statics) to IconRender.alphaBounds(plate, 128)
-                shaped -> full to Rect(0, 0, size, size)
-                else -> full to (plate?.let { IconRender.opaqueSquare(it) } ?: Rect(0, 0, size, size))
+                fill != null -> fill.place(statics)
+                shaped && plate != null && plate.width == size -> IconRender.opaqueSquare(statics) to RectF(IconRender.alphaBounds(plate, 128))
+                shaped -> full to RectF(0f, 0f, size.toFloat(), size.toFloat())
+                else -> full to RectF(plate?.let { IconRender.opaqueSquare(it) } ?: Rect(0, 0, size, size))
             }
             if (src.width() <= 0 || src.height() <= 0) return null
-            val sx = dst.width().toFloat() / src.width()
-            val sy = dst.height().toFloat() / src.height()
+            val sx = dst.width() / src.width()
+            val sy = dst.height() / src.height()
             val hands = layers.mapNotNull { (role, b) ->
                 val angle = shown(role, k) ?: return@mapNotNull null
                 val out = createBitmap(size, size)
                 Canvas(out).drawBitmap(b, src, dst, paint)
                 HandPicture(out, role == LibraryZip.ClockRole.MINUTE, angle)
             }
-            val top = above?.let { a -> createBitmap(size, size).also { Canvas(it).drawBitmap(a, src, dst, paint) } }
+            val top = above?.let { a -> createBitmap(size, size).also { Canvas(it).drawBitmap(a, src, dst, paint) } }?.let { fill?.inShape(it) ?: it }
             return clock(face, hands, dst.left + (w / 2f - src.left) * sx, dst.top + (h / 2f - src.top) * sy, top).live
         }
     }
@@ -794,16 +837,21 @@ object HyperOsIcons {
     /** An entry's file name, as IconCustomizer.getFileName makes it. */
     internal fun classFile(pkg: String, cls: String) = if (cls.startsWith(pkg)) cls else "$pkg#$cls"
 
-    /** Alias names of [names] that are no app's own package: those the theme's own pictures are taken out of too. */
-    private fun aliasesReplaced(names: Set<String>, pm: PackageManager): Set<String> =
-        names.mapNotNullTo(LinkedHashSet()) { n -> ALIASES[n]?.takeIf { !installed(pm, it) } }
+    /**
+     * Alias names of [names] that no app [listed] in the launcher has for its own package: those the theme's own pictures
+     * are taken out of too. (An app of that name can be installed and not listed: Security and Theme Store each have a
+     * second app whose entry Chinese builds turn off, and the launcher would take the theme's picture for it.)
+     */
+    internal fun aliasesReplaced(names: Set<String>, listed: Set<String>): Set<String> =
+        names.mapNotNullTo(LinkedHashSet()) { n -> ALIASES[n]?.takeIf { it !in listed } }
 
-    private fun Icons.withAliases(pm: PackageManager): Icons {
+    /** The same icons under those names as well. */
+    internal fun Icons.withAliases(listed: Set<String>): Icons {
         val more = LinkedHashMap(files)
         val moreDarks = LinkedHashMap(darks)
         val moreLives = LinkedHashMap(lives)
         val moreDarkLives = LinkedHashMap(darkLives)
-        for ((n, b) in files) ALIASES[n]?.takeIf { it !in files && !installed(pm, it) }?.let { a ->
+        for ((n, b) in files) ALIASES[n]?.takeIf { it !in files && it !in listed }?.let { a ->
             more[a] = b
             darks[n]?.let { moreDarks[a] = it }
             lives[n]?.let { moreLives[a] = it }
@@ -811,8 +859,6 @@ object HyperOsIcons {
         }
         return Icons(more, replaced, packages, moreDarks, moreLives, moreDarkLives)
     }
-
-    private fun installed(pm: PackageManager, pkg: String) = runCatching { pm.getApplicationInfo(pkg, 0); true }.getOrDefault(false)
 
     // ---- the theme file ---------------------------------------------------------------------------------------------
 

@@ -274,6 +274,41 @@ class HyperOsIconsTest {
         }
     }
 
+    /** The launcher asks for Security's and Theme Store's icons under the names of their second apps first, which have no entry on Chinese builds. */
+    @Test
+    fun anIconGoesUnderTheNameTheLauncherAsksForFirst() {
+        val live = HyperOsLive.Live.Still(a)
+        val icons = HyperOsIcons.Icons(
+            mapOf("com.miui.securitymanager" to a, "com.miui.themestore" to b, "com.x" to b), setOf("com.miui.securitymanager", "com.miui.themestore", "com.x"),
+            setOf("com.miui.securitymanager", "com.miui.themestore", "com.x"), darks = mapOf("com.miui.securitymanager" to b),
+            lives = mapOf("com.miui.securitymanager" to live),
+        )
+        val none = setOf("com.miui.securitymanager", "com.miui.themestore", "com.x")
+        assertEquals(setOf("com.miui.securitycenter", "com.android.thememanager"), HyperOsIcons.aliasesReplaced(icons.files.keys, none))
+        val out = HyperOsIcons.run { icons.withAliases(none) }
+        assertArrayEquals(a, out.files["com.miui.securitycenter"])
+        assertArrayEquals(b, out.darks["com.miui.securitycenter"])
+        assertTrue(out.lives["com.miui.securitycenter"] === live)
+        assertArrayEquals(b, out.files["com.android.thememanager"])
+        // (Where the second app is in the launcher as well, its icon is its own, also while it is left to the theme.)
+        val both = none + "com.miui.securitycenter"
+        assertEquals(setOf("com.android.thememanager"), HyperOsIcons.aliasesReplaced(icons.files.keys, both))
+        assertFalse("com.miui.securitycenter" in HyperOsIcons.run { icons.withAliases(both) }.files)
+        assertFalse("com.miui.securitycenter" in HyperOsIcons.run { icons.withAliases(both) }.darks)
+    }
+
+    @Test
+    fun appsOfOtherProfilesAloneGetIconsToo() {
+        val own = listOf("com.x" to "com.x.A", "com.y" to "com.y.Main")
+        val there = listOf(
+            // (In both; another entry of an app that is here; an app of the work profile alone, listed for a clone as well; one without an entry.)
+            "com.x" to "com.x.A", "com.x" to "com.x.B", "com.work" to "com.work.Main", "com.work" to "com.work.Main",
+            "com.none" to "android.app.AppDetailsActivity",
+        )
+        assertEquals(listOf("com.x" to "com.x.B", "com.work" to "com.work.Main"), HyperOsIcons.missing(own, there) { it })
+        assertEquals(emptyList<Pair<String, String>>(), HyperOsIcons.missing(own, own) { it })
+    }
+
     @Test
     fun darkModesIconsTakeThePlaceOfTheOthers() {
         val day = HyperOsLive.Live.Still(byteArrayOf(1))
@@ -468,6 +503,14 @@ class HyperOsIconsTest {
     fun markMatchesThemeGuard() {
         val guard = File("src/main/java/moe/shiomi/hometint/hook/ThemeGuard.java").readText()
         assertTrue(guard.contains("MARK = \"${HyperOsIcons.MARK}\""))
+    }
+
+    /** New apps are told of only while HomeTint's icons are in place: by the record it keeps then. */
+    @Test
+    fun theRecordIsWhereTheModuleLooks() {
+        val guard = File("src/main/java/moe/shiomi/hometint/hook/ThemeGuard.java").readText()
+        val record = Regex("RECORD = \"(.*)/icons\\.sha256\"").find(guard)!!.groupValues[1]
+        assertTrue(HyperOsIcons.INSTALL.contains("record\n") && HyperOsIcons.READ_STATE.contains("S=$record\n"))
     }
 
     private fun createTempDir(): File = kotlin.io.path.createTempDirectory("hyperos").toFile()

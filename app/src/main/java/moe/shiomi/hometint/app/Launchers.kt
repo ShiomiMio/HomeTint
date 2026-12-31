@@ -230,7 +230,7 @@ object Launchers {
      */
     fun autoBlocked(message: String): Boolean = message.contains("unknown source package")
 
-    /** Whether the module draws colour icons on the launcher here as Config.fillShape says. (Not on HyperOS' own: they go into its theme.) */
+    /** Whether the module draws colour icons on the launcher here as Config.fillShape says. (Not on HyperOS' own: they go into its theme, HyperOsIcons.) */
     fun fillsShape(): Boolean = current() in Keys.NO_ICON_PACKS + Keys.PACK_LAUNCHERS || isOplus()
 
     /** Whether home app [pkg] can show an icon pack (see packScreen). */

@@ -234,6 +234,15 @@ public final class IconRender {
      */
     @NonNull
     public static Bitmap fitOnPlate(@NonNull Bitmap src, @NonNull Bitmap shape) {
+        return fitOnPlate(src, shape, farRadius(src));
+    }
+
+    /**
+     * As above, scaled as a picture whose farthest painted point is [far] pixels from the centre: pictures that belong
+     * together (a calendar's days, a clock's face and hands) keep one size.
+     */
+    @NonNull
+    public static Bitmap fitOnPlate(@NonNull Bitmap src, @NonNull Bitmap shape, float far) {
         int size = shape.getWidth();
         android.graphics.Rect area = alphaBounds(shape, 128);
         Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -242,15 +251,25 @@ public final class IconRender {
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setColorFilter(new BlendModeColorFilter(0xFFFFFFFF, BlendMode.SRC_IN));
         drawAt(c, shape, 0, 0, p);
-        float far = farRadius(src);
-        float side = far > 0 ? src.getWidth() * area.width() / 2f * 0.72f / far : area.width();
-        float cx = area.exactCenterX(), cy = area.exactCenterY();
-        float h = side * src.getHeight() / src.getWidth();
         android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
-        c.drawBitmap(src, null, new android.graphics.RectF(cx - side / 2, cy - h / 2, cx + side / 2, cy + h / 2), q);
+        c.drawBitmap(src, null, placeOnPlate(src.getWidth(), src.getHeight(), area, far), q);
         return out;
+    }
+
+    /** Where fitOnPlate puts a picture of [w] × [h] on a plate that covers [area]. */
+    @NonNull
+    public static android.graphics.RectF placeOnPlate(int w, int h, @NonNull android.graphics.Rect area, float far) {
+        float side = sideOnPlate(w, area.width(), far);
+        float cx = area.exactCenterX(), cy = area.exactCenterY();
+        float high = side * h / w;
+        return new android.graphics.RectF(cx - side / 2, cy - high / 2, cx + side / 2, cy + high / 2);
+    }
+
+    /** How wide a picture [w] wide gets on a plate [across] wide: [far] at 72 % of the plate's radius. */
+    static float sideOnPlate(int w, int across, float far) {
+        return far > 0 ? w * across / 2f * 0.72f / far : across;
     }
 
     /** The farthest point of [b]'s painted part (alpha > 128) from the bitmap's centre, in pixels; 0 when it is clear. */
