@@ -188,6 +188,20 @@ class DraftsTest {
     }
 
     @Test
+    fun aNewPacksDraftIsThereUntilItsRecordHasWhatWasTyped() {
+        val typed = start.copy(description = "Typed")
+        fun make() = Drafts.making(ctx, new, "", Drafts.changed(start, typed))
+        leave(new, start, typed)
+        val givenUp = make()
+        // (Another new pack begun meanwhile starts empty.)
+        assertNull(Drafts.pack(ctx, new, start, ""))
+        givenUp(false)
+        assertEquals(typed, Drafts.pack(ctx, new, start, ""))
+        make()(true)
+        assertTrue(prefs.all.isEmpty())
+    }
+
+    @Test
     fun aDraftsPaymentCodeIsKept() {
         val ids = listOf("q" + "a".repeat(40), "q" + "b".repeat(40), "q" + "c".repeat(40))
         val files = ids.map(::code)
@@ -263,19 +277,29 @@ class DraftsTest {
     fun aLibrarysDraftGoesOnceItIsMade() {
         val library = Drafts.libraryKey(null)
         fun type(name: String) = Drafts.changed(info, info.toMutableList().also { it[0] = name })
-        Drafts.keep(ctx, library, "", type("Mine"))
-        val made = Drafts.making(ctx, library, type("Mine"))
-        // (Still there: making it may fail.)
+        // It couldn't be made: there again.
+        Drafts.making(ctx, library, "", type("Mine"))(false)
         assertEquals("Mine", Drafts.library(ctx, library, info, "")?.first())
-        made()
+        Drafts.making(ctx, library, "", type("Mine"))(true)
         assertTrue(prefs.all.isEmpty())
         // Another one typed while it was made stays, and so does one the form that made it had nothing to do with.
-        Drafts.keep(ctx, library, "", type("Mine"))
-        val first = Drafts.making(ctx, library, type("Mine"))
+        val first = Drafts.making(ctx, library, "", type("Mine"))
         Drafts.keep(ctx, library, "", type("The next"))
-        first()
-        Drafts.making(ctx, library, null)()
+        first(true)
+        Drafts.making(ctx, library, "", null)(true)
         assertEquals("The next", Drafts.library(ctx, library, info, "")?.first())
+    }
+
+    @Test
+    fun aDraftGoesAlsoWhenTheFormNowStartsWithPartOfIt() {
+        val library = Drafts.libraryKey(null)
+        val typed = info.toMutableList().also { it[0] = "Mine"; it[1] = "Someone" }
+        leave(library, info, typed)
+        // (An icon pack made by the same author since: the form starts with that name now.)
+        val next = info.toMutableList().also { it[1] = "Someone" }
+        assertEquals(typed, Drafts.library(ctx, library, next, ""))
+        Drafts.making(ctx, library, "", Drafts.changed(next, typed))(true)
+        assertTrue(prefs.all.isEmpty())
     }
 
     @Test

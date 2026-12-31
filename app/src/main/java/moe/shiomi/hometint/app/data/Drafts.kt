@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app.data
 import android.content.Context
 import androidx.core.content.edit
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.format.Safe
 import org.json.JSONObject
@@ -100,22 +101,6 @@ internal object Drafts {
             .takeIf { changed(start, it) != null } ?: null.also { drop(ctx, key) }
     }
 
-    /** The draft a library is being made from (Libraries.Task): it isn't brought back meanwhile. */
-    @Volatile
-    private var beingMade: String? = null
-
-    /**
-     * A library is being made from what form [key] holds, [typed] being kept as its draft. That goes once the library is
-     * there: what this returns is run then. Should making it fail, or HomeTint end before, the draft is still there.
-     */
-    fun making(ctx: Context, key: String, typed: String?): () -> Unit {
-        val app = ctx.applicationContext
-        val draft = prefs(app).getString(key, null).takeIf { typed != null && parse(it)?.optString("typed") == typed } ?: return {}
-        beingMade = draft
-        // (One typed for another library meanwhile stays.)
-        return { if (prefs(app).getString(key, null) == draft) drop(app, key) }
-    }
-
     // ---- keeping them ------------------------------------------------------------------------------------------------
 
     /** Keeps what [changed] gave as the draft of form [key], whose record was in [state]; null: it has none any more. */
@@ -132,6 +117,28 @@ internal object Drafts {
 
     fun drop(ctx: Context, key: String) = prefs(ctx).edit { remove(key) }
 
+    /** The draft of each form that something is being made of now: it isn't brought back meanwhile. */
+    private val beingMade = ConcurrentHashMap<String, String>()
+
+    /**
+     * A new pack or a library is being made of what form [key] holds ([keep]'s [state] and [typed]). What this returns is
+     * told how that ended: once it is made, the draft goes. Should making it fail or be given up, or HomeTint end before,
+     * the draft is still there.
+     */
+    fun making(ctx: Context, key: String, state: String, typed: String?): (Boolean) -> Unit {
+        if (typed == null) return {}
+        val app = ctx.applicationContext
+        // (As it is now: the one the form was filled in from may hold more, what a new one starts with by now.)
+        keep(app, key, state, typed)
+        val draft = prefs(app).getString(key, null) ?: return {}
+        beingMade[key] = draft
+        return { made ->
+            beingMade.remove(key, draft)
+            // (What was typed for another one meanwhile stays.)
+            if (made && prefs(app).getString(key, null) == draft) drop(app, key)
+        }
+    }
+
     /** Drops the draft of form [key]; what [putBack] takes for an Undo (null: there was none). */
     fun take(ctx: Context, key: String): String? = prefs(ctx).getString(key, null)?.also { drop(ctx, key) }
 
@@ -142,7 +149,7 @@ internal object Drafts {
     /** What was typed in form [key]; null when nothing is kept, or for another [state] of its record (dropped then). */
     private fun read(ctx: Context, key: String, state: String): JSONObject? {
         val draft = prefs(ctx).getString(key, null) ?: return null
-        if (draft == beingMade && Libraries.Task.running) return null
+        if (draft == beingMade[key]) return null
         return parse(draft)?.takeIf { it.optString("of") == state }?.let { parse(it.optString("typed")) } ?: null.also { drop(ctx, key) }
     }
 

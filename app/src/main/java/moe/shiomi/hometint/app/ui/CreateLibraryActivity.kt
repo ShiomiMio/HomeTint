@@ -276,7 +276,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     }
     fun typed() = Drafts.changed(filled + firstShape.id,
         listOf(name, author, description, version).map { it.text.toString() } + license + homepage.text.toString() + shape.id)
-    val keep = rememberDraftKeeper(draftKey, state, ::typed)
+    val beingMade = rememberDraftKeeper(draftKey, state, ::typed)
     HeldMessages(held, snackbar) { m ->
         if (m.tag != TAG_DRAFT) return@HeldMessages
         fillIn(filled, all = true)
@@ -476,14 +476,13 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                         translations = if (source == IconSource.PACK && meta != null) LibraryMaker.packTexts(meta, nameText, about, locale) else emptyMap(),
                     )
                     // (What was typed stays kept until the library is there: making it may fail.)
-                    keep()
-                    val there = draftKey?.let { Drafts.making(ctx, it, typed()) } ?: {}
+                    val ended = beingMade()
                     if (source == IconSource.PACK && pd != null) {
                         val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = direct && content.mono)
-                        Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id, made = there)
+                        Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id, ended = ended)
                     } else {
                         Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id,
-                            offered = offered, made = there)
+                            offered = offered, ended = ended)
                     }
                     done()
                 },

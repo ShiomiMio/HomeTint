@@ -47,10 +47,11 @@ internal fun <T : Any> rememberDraft(held: String, read: () -> T?): T? {
  * Keeps what form [key] holds ([typed]: what Drafts.changed gives) as its draft whenever the page is left: closed,
  * covered by another page, HomeTint in the background. [state]: what its record said when it was opened. Only when that
  * changed since the form was opened or last kept: a page still being closed after the form was opened again, or the same
- * form in another window, doesn't write over what was typed there. ([key] null: none is kept.) Returns what keeps it at once.
+ * form in another window, doesn't write over what was typed there. ([key] null: none is kept.) What it returns is called
+ * when something is made of the form, for what is to be told how that ended (Drafts.making).
  */
 @Composable
-internal fun rememberDraftKeeper(key: String?, state: String, typed: () -> String?): () -> Unit {
+internal fun rememberDraftKeeper(key: String?, state: String, typed: () -> String?): () -> (Boolean) -> Unit {
     val ctx = LocalContext.current
     var kept by rememberSaveable { mutableStateOf(typed()) }
     val current by rememberUpdatedState(typed)
@@ -66,5 +67,8 @@ internal fun rememberDraftKeeper(key: String?, state: String, typed: () -> Strin
     // (As soon as it is left, not only once it has stopped: the form may be open again by then.)
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { keep() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { keep() }
-    return keep
+    return {
+        keep()
+        if (key == null) ({}) else Drafts.making(ctx, key, state, kept)
+    }
 }

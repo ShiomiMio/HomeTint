@@ -125,8 +125,9 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         val of = r ?: Record(IconPackExport.newPackage(), defaultName, 0, Style.MONET, false, 0, "", 0, author = authorPrefs(ctx).getString("author", "").orEmpty())
         of.copy(cut = of.cut || of.style == Style.COLOR && of.shape != PackShape.SYSTEM && of.shape != PackShape.OPEN)
     }
-    // What was typed here before and the page left: there again, unless the record has changed since.
-    val draftKey = Drafts.packKey(r?.pkg)
+    // What was typed here before and the page left: there again, unless the record has changed since. (Kept for the pack the
+    // form was opened for, also when that is deleted meanwhile and the page made anew.)
+    val draftKey = rememberSaveable { Drafts.packKey(r?.pkg) }
     val state = rememberSaveable { Drafts.stateOf(r) }
     val held = heldFormKey("pack_edit")
     val draft = rememberDraft(held) { Drafts.pack(ctx, draftKey, start, state) }
@@ -227,10 +228,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         cut = cut,
         size = iconSize,
     ).fitted()
-    // (A new pack about to be made: from here on its record has what was typed. Another version's draft goes once that is
-    // installed and the record says the same, so it is still there when that fails.)
-    var made by remember { mutableStateOf(false) }
-    rememberDraftKeeper(draftKey, state) { if (made) null else Drafts.changed(start.fitted(), typed(start)) }
+    val beingMade = rememberDraftKeeper(draftKey, state) { Drafts.changed(start.fitted(), typed(start)) }
     // A support entry or contact removed, or a draft brought back: its Undo held outside the page (a rotation keeps it); an
     // entry is put back where it was in the list as it is then.
     HeldMessages(held, snackbar) { m ->
@@ -336,8 +334,10 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                         authorPrefs(ctx).edit { putString("author", now.author) }
                         // (On OriginOS the previews show the chosen pack's shape.)
                         if (r != null && r.shape != packShape) moe.shiomi.hometint.app.data.Previews.clear()
-                        IconPackExport.Task.export(ctx, now.copy(versionCode = (r?.versionCode ?: 0) + 1, signer = signer))
-                        made = r == null
+                        // (A new pack's draft goes once its record has what was typed: making it may fail or be given up.
+                        // Another version's goes once that is installed and the record says the same: Drafts.prune.)
+                        IconPackExport.Task.export(ctx, now.copy(versionCode = (r?.versionCode ?: 0) + 1, signer = signer),
+                            ended = if (r == null) beingMade() else ({}))
                         done()
                     }
                 },

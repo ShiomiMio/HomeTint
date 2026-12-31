@@ -471,8 +471,11 @@ object IconPackExport {
 
         private val main = Handler(Looper.getMainLooper())
 
-        /** Makes pack [r] (a new one, or the next version of one) and installs it. [auto]: by itself, see [byItself]. */
-        fun export(ctx: Context, r: Record, auto: Boolean = false) {
+        /**
+         * Makes pack [r] (a new one, or the next version of one) and installs it. [auto]: by itself, see [byItself].
+         * [ended]: told on the main thread, once it is made or not, whether a record holds what was typed for it.
+         */
+        fun export(ctx: Context, r: Record, auto: Boolean = false, ended: (Boolean) -> Unit = {}) {
             val app = ctx.applicationContext
             // (Another pack is being made: this one waits for it, as [save] does, rather than being dropped.)
             if (running != null) {
@@ -481,7 +484,7 @@ object IconPackExport {
                 if (waiting.add(r.pkg)) {
                     if (running != r.pkg) states[r.pkg] = State.Building
                     drafts[r.pkg] = r
-                    main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it, auto) } }, 500)
+                    main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it, auto, ended) } }, 500)
                 }
                 return
             }
@@ -516,6 +519,7 @@ object IconPackExport {
                         running = null
                         states.remove(r.pkg)
                         drafts.remove(r.pkg)
+                        ended(false)
                     }
                     return@keptRunning
                 } catch (e: Throwable) {
@@ -528,6 +532,7 @@ object IconPackExport {
                         running = null
                         states[r.pkg] = State.Failed(message, false, version = r.versionCode)
                         drafts.remove(r.pkg)
+                        ended(known)
                         if (!itself) failed = Failure(r.pkg, message, row = known)
                     }
                     return@keptRunning
@@ -536,6 +541,7 @@ object IconPackExport {
                     running = null
                     states[r.pkg] = State.Installing
                     drafts.remove(r.pkg)
+                    ended(true)
                 }
                 try {
                     Installer.install(app, apk, r.pkg, r.versionCode)
