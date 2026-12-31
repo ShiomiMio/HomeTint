@@ -1299,6 +1299,11 @@
       "candidates": [{"class": "com.bbk.launcher2.icon.ItemIcon", "name": "getPackageName", "params": []}]
     },
     {
+      "id": "the launcher's own cut of an icon", "launchers": ["vivo"], "kind": "hook", "lookup": "declared", "source": "VivoShape.find",
+      "note": "a static method found by its parameters in a class of com.bbk.launcher2.util with a one-letter name; without it icons made smaller have the framework's nearly square shape",
+      "candidates": [{"class": "com.bbk.launcher2.util.l", "name": "c", "params": ["android.graphics.Bitmap", "int", "int", "int", "int", "boolean", "java.lang.String", "boolean"]}]
+    },
+    {
       "id": "OplusUXIconLoaderImpl", "launchers": ["coloros"], "framework": true, "kind": "call", "source": "IconRender.buildFramework, PackLayer.packBox",
       "names": ["android.app.OplusUXIconLoaderImpl", "getLoader", "getIconConfig", "getIconSize", "getForegroundSize", "getShapePath", "buildAdaptiveIconDrawable", "mSupportMaterialThemeNoPadding", "com.oplus.util.UxScreenUtil", "getMaxIconSize"],
       "what": "android.app.OplusUXIconLoaderImpl's icon builder and settings and com.oplus.util.UxScreenUtil.getMaxIconSize(Resources) (the icons' outline and size)"

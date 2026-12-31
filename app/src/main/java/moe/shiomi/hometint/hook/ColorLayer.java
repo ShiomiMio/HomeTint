@@ -121,6 +121,15 @@ final class ColorLayer {
         return plate == null ? null : ColorLook.trimmed(plate);
     }
 
+    /** Tells the launcher's icon shape as it is now from another one: vivo's has a setting for it. For what is kept cut to it. */
+    static int shapeMark() {
+        Bitmap b = trimmedShape(64);
+        if (b == null) return 0;
+        int[] px = new int[b.getWidth() * b.getHeight()];
+        b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        return java.util.Arrays.hashCode(px);
+    }
+
     /**
      * [info] with [icon] as its picture: itself, or a rebuilt copy where the field can't be written (null: neither). A
      * live entry (ColorOS' clock: ClockBitmapInfo draws its own face and hands, not the picture) always becomes a plain

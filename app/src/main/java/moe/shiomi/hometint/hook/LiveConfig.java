@@ -457,7 +457,7 @@ final class LiveConfig {
         }
     };
 
-    /** The files of these that were read since the last change of the settings: they are there. */
+    /** The files of these that were read before: they are there. */
     private static final java.util.Set<String> colorRead = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** How long the pictures in [files] and [colorFiles] are kept after the last one was read. */
@@ -880,7 +880,6 @@ final class LiveConfig {
         // (Content-addressed: only the remembered misses go.)
         for (java.util.Map.Entry<String, Object> e : files.snapshot().entrySet()) if (e.getValue() == MISSING) files.remove(e.getKey());
         for (java.util.Map.Entry<String, Object> e : colorFiles.snapshot().entrySet()) if (e.getValue() == MISSING) colorFiles.remove(e.getKey());
-        colorRead.clear();
         Resolver.clearCache();
         if (iconPack.equals(packBefore)) PackSource.settingsChanged();
         else PackSource.clearCache();

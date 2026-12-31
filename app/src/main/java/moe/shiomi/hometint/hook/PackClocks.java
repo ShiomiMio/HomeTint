@@ -336,9 +336,9 @@ final class PackClocks {
      */
     static void again() {
         Handler h = handler;
-        forgetAsked();
+        // (Not here: one may just be drawn.)
+        if (h != null) h.post(PackClocks::forgetAsked);
         if (h != null) for (long after : REDRAWS_MS) h.postDelayed(() -> {
-            forgetAsked();
             drawnMinute = -1;
             draw();
         }, after);

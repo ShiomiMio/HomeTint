@@ -521,8 +521,9 @@ final class LibraryLive {
      * is made of: one made while the mode changes is never taken for the other mode's.)
      */
     private static Drawable colorClock(Context ctx, Clock k, String[] files, int px, boolean whole, boolean cut) {
+        ColorLook look = LiveConfig.look;
         String key = String.join(";", files) + "|" + String.join(";", k.roles) + "|" + k.hour + ":" + k.minute + "|" + px + whole + cut
-                + ColorLook.text(LiveConfig.look);
+                + ColorLook.text(look) + (look != null && look.shape == null && (cut || look.fill) ? "|" + ColorLayer.shapeMark() : "");
         return PackLayer.pictureClock(key, () -> {
             Face face = colorFace(ctx, k, files, px, cut);
             return face == null ? null : new PackLayer.Ready(layers(face, null, !whole), hands(face), whole);

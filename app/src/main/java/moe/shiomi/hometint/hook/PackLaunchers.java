@@ -30,6 +30,7 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
 import io.github.libxposed.api.XposedInterface;
+import moe.shiomi.hometint.core.ColorLook;
 import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Keys;
 import java.io.File;
@@ -120,6 +121,7 @@ final class PackLaunchers {
             hookDrawn(x, cl);
             hookOwnLive(x, cl);
             VivoIcons.install(x, cl);
+            VivoShape.install(x, cl);
             LargerIcons.installVivo(x, cl);
         }
         x.hook(lookup).intercept(chain -> {
@@ -483,7 +485,7 @@ final class PackLaunchers {
     }
 
     /**
-     * vivo: the shape its framework cuts icons to, in white, [size] pixels a side, for the app's previews; null where that
+     * vivo: the shape its framework and then its launcher cut icons to, in white, [size] pixels a side; null where that
      * isn't what decides it (a pack has its own) or it can't be drawn.
      */
     static Bitmap plate(int size) {
@@ -500,7 +502,9 @@ final class PackLaunchers {
             Rect at = IconRender.alphaBounds(b, 128);
             if (at == null || at.isEmpty()) return null;
             Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            new Canvas(out).drawBitmap(b, at, new Rect(0, 0, size, size), new Paint(Paint.FILTER_BITMAP_FLAG));
+            Canvas c = new Canvas(out);
+            c.drawBitmap(b, at, new Rect(0, 0, size, size), new Paint(Paint.FILTER_BITMAP_FLAG));
+            VivoShape.cut(c, size);
             return out.extractAlpha();
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModuleMain.log("vivo's icon shape isn't known to the app: " + e);
@@ -895,17 +899,21 @@ final class PackLaunchers {
         if (OneUiHome.split()) now.put(HOME_ALONE, "1");
         String monet = MonetPictures.on() ? MonetPictures.state(ctx) : null;
         String kind = samsung() ? "" : LARGER_TOO;
+        // (vivo: smaller icons are drawn in the outline set in its launcher, known once an icon is on screen.)
+        ColorLook look = samsung() ? null : LiveConfig.look;
+        String outline = look == null || look.shape != null ? "" : "-S" + ColorLayer.shapeMark();
         for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) {
             ComponentName cn = lai.getComponentName();
             String pkg = cn.getPackageName();
+            boolean colour = LiveConfig.colorSet(pkg, cn.getClassName());
             if (monet != null) {
-                now.put(pkg, LiveConfig.forPackage(pkg) + monet + kind);
+                now.put(pkg, LiveConfig.forPackage(pkg) + monet + kind + (colour ? outline : ""));
                 continue;
             }
-            if (!now.containsKey(pkg) && (LiveConfig.colorSet(pkg, cn.getClassName())
+            if (!now.containsKey(pkg) && (colour
                     || p != null && (samsung() ? p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null || p.hasNight(ctx, pkg)
                     : PackLayer.gives(ctx, p, pkg)))) {
-                now.put(pkg, LiveConfig.forPackage(pkg) + kind);
+                now.put(pkg, LiveConfig.forPackage(pkg) + kind + (colour ? outline : ""));
             }
         }
         return now;
