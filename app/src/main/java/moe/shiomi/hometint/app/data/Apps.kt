@@ -99,10 +99,7 @@ object Apps {
 
 /** Home-screen previews rendered exactly like the hook does (framework shape, same resolver). */
 object Previews {
-    /**
-     * A picture, and when the launcher was asked for it (null: drawn here, which holds for good; 0: from something else
-     * than its key says, so drawn again when it is next asked for): see [load].
-     */
+    /** A picture, and when the launcher was asked for it (null: drawn here, which holds for good): see [load]. */
     private class Kept(val bitmap: Bitmap, val taken: Long?)
 
     private val cache = object : LruCache<String, Kept>(24 * 1024 * 1024) {
@@ -426,8 +423,8 @@ object Previews {
 
     /**
      * Cached render for [key], computing it with [task] on the calling (background) thread if needed. The launcher's own
-     * picture is asked for again when it may have changed there ([outdated]); [cached] shows the one before meanwhile. So
-     * is one drawn when what [key] stands for no longer held ([current]): an Undo brings the key back.
+     * picture is asked for again when it may have changed there ([outdated]); [cached] shows the one before meanwhile. One
+     * drawn here when what [key] stands for no longer held ([current]) isn't kept: an Undo brings the key back.
      */
     @WorkerThread
     fun load(key: String, current: () -> Boolean = { true }, task: () -> Bitmap?): Bitmap? {
@@ -441,7 +438,7 @@ object Previews {
         // "slow bitmap uploads" while scrolling).
         b.prepareToDraw()
         val asked = now.takeIf { launcherAsked.get() == true }
-        cache.put(key, Kept(b, if (runCatching(current).getOrDefault(false)) asked else 0L))
+        if (asked != null || runCatching(current).getOrDefault(false)) cache.put(key, Kept(b, asked))
         return b
     }
 

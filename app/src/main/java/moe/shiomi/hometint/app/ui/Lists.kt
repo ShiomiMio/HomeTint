@@ -309,12 +309,15 @@ fun PreviewImage(
         suspend fun picture() = withContext(Dispatchers.IO) {
             (Previews.load(shown, current, task) ?: fallback?.let { Previews.load(own, current, it) })?.asImageBitmap()
         }
+        fun settlesIn() = maxOf(Previews.settlesIn(shown), Previews.settlesIn(own))
         value = picture()
         // The launcher's own picture right after a change is the one from before: once more when it has drawn it again.
-        val wait = maxOf(Previews.settlesIn(shown), Previews.settlesIn(own))
-        if (wait > 0) {
+        var wait = settlesIn()
+        while (wait > 0) {
             delay(wait)
             value = picture()
+            // (Another app changed meanwhile: that is later now. 1: that time is over, and nothing newer came.)
+            wait = settlesIn().takeIf { it > 1 } ?: 0
         }
     }
     val img = image
