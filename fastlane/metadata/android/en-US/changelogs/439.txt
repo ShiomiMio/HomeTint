@@ -1,6 +1,6 @@
 - New look: Home shows your icons and what to do next; search in Settings, icon presets, undo
 - One UI & OriginOS: Monet icons, moving clocks and Change icon (LSPosed). Monet shows on the home screen only; for the app list too, choose "Everywhere" in Icon look
-- HyperOS: icons system-wide; new apps get theirs in seconds (LSPosed + root)
+- HyperOS: icons system-wide; new apps get theirs in seconds (LSPosed + root, experimental)
 - One shape and size for all colour icons and packs, icons for dark mode
 - Import other phones' themes
 - Faster, smaller, easier on the battery ✨
