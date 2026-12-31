@@ -83,6 +83,20 @@ class PackStateTest {
         assertTrue(PackState.iconsChanged(null, state))
     }
 
+    /** vivo's launcher goes on with the version it read while no icon here changes: an app that one lacks is still new. */
+    @Test
+    fun aVersionTheHomeAppHasNotReadAddsNoIconsForAppsNotHere() {
+        val mark = PackState.mark(hash, own = false)
+        val other = PackState.mark(hash.reversed(), own = false)
+        val now = holding.copy(icons = state.icons - "com.a/A", others = mapOf("com.a/A" to mark, "com.d/D" to mark, "com.e/E" to mark))
+        assertFalse(PackState.iconsChanged(holding, now))
+        // (com.a was here for the version before, com.d wasn't; com.e got its icon since.)
+        assertEquals(now.copy(others = now.others - "com.e/E"), now.knownFrom(holding))
+        assertEquals(mapOf("com.a/A" to mark), now.copy(others = now.others + ("com.d/D" to other)).knownFrom(holding).others)
+        assertTrue(lacks(now.knownFrom(holding), listOf("com.e/E")) { true })
+        assertTrue(PackState.iconsChanged(now.knownFrom(holding), now.copy(icons = now.icons + ("com.e/E" to mark))))
+    }
+
     @Test
     fun keptForEachVersionARecordNames() {
         val old = record("p.a", 1)

@@ -290,8 +290,20 @@ object IconPackExport {
     /** Pack [r] is being installed: kept aside, so a cancelled or failed install leaves its record as it was. */
     @Synchronized
     internal fun savePending(ctx: Context, r: Record) {
-        r.state?.let { PackState.write(ctx, r, it) }
+        r.state?.let { PackState.write(ctx, r, known(ctx, r, it)) }
         save(ctx, records(ctx), pending(ctx).filter { it.pkg != r.pkg } + r)
+    }
+
+    /**
+     * [state] of [r], about to be installed, as far as the home app will know it. vivo's framework goes on with the version
+     * of the pack it has read, and nothing says to choose the pack again when no icon of an app here changed: an app that
+     * version has no icon for, or another one, stays new to the pack, so it is made again and that is said.
+     */
+    private fun known(ctx: Context, r: Record, state: PackState): PackState {
+        val stays = moe.shiomi.hometint.app.Launchers.run { home(ctx) == VIVO && keepsOldPack(ctx, r.pkg, applied = false) }
+        if (!stays || state.others.isEmpty()) return state
+        val before = records(ctx).firstOrNull { it.pkg == r.pkg }?.let { PackState.read(ctx, it) }
+        return if (before == null || PackState.iconsChanged(before, state)) state else state.knownFrom(before)
     }
 
     /**

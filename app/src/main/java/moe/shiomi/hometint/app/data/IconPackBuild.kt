@@ -1343,9 +1343,13 @@ internal object IconPackBuild {
         @Suppress("LogConditional")
         Log.i(TAG, "icon pack: ${map.size} icons (${map.size - mappedHere} for apps not here) from ${apps.size} apps built in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         if (outsideLeftOut > 0) Log.w(TAG, "icon pack: $outsideLeftOut icons for apps not here left out (too many resources)")
-        // (Packages with more than an icon: a live one, or a setting of their own, which counts once they are here.)
-        val more = (calendars.map { it.first.packageName } + map.filter { it.second in clockBases }.map { it.first.packageName } +
-            (c.rules.keys + c.colorRules.keys).map { it.substringBefore('/') }).toSet()
+        // (Packages with more to them than an icon: a live one; once they are here, a setting of their own, or a library
+        // the pack doesn't credit yet.)
+        val credited = credits.mapTo(HashSet()) { it.id }
+        val more = calendars.mapTo(HashSet()) { it.first.packageName }
+        map.filter { it.second in clockBases }.mapTo(more) { it.first.packageName }
+        (c.rules.keys + c.colorRules.keys + (colorOwners.entries + monoOwners.entries).filter { it.value !in credited }.map { it.key })
+            .mapTo(more) { it.substringBefore('/') }
         val others = outsideMarks(outsideValues, assetItems.map { (cn) -> "${cn.packageName}/${cn.className}" }, more)
         return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis(),
             state = PackState(held, IconPackExport.lookOf(c, r), since, others = others))
@@ -1702,7 +1706,7 @@ internal object IconPackBuild {
     /**
      * PackState.others: the marks of the icons for apps not here ([values]: entry point -> colorValue) that are in the
      * assets copy of the icon map (its entry points: [listed]), which ColorOS and vivo read. Without the packages that
-     * would come out otherwise with the app here, for which the pack is made again: those with [more] than an icon, and
+     * would come out otherwise with the app here, for which the pack is made again: those with [more] to them, and
      * those with several icons, as which one is the package's own depends on the entry points here (mainFirst).
      */
     internal fun outsideMarks(values: Map<String, String>, listed: List<String>, more: Set<String>): Map<String, String> {

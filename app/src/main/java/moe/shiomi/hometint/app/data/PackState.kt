@@ -38,6 +38,12 @@ data class PackState(
     fun lacks(here: Collection<String>, covered: (String) -> Boolean, now: (String) -> String?): Boolean =
         here.any { t -> t !in icons && covered(t) && others[t].let { it == null || it != now(t) } }
 
+    /** The icon the pack has for app entry [t], here or not; null without one. */
+    private fun iconOf(t: String): String? = icons[t] ?: others[t]
+
+    /** This state where the home app goes on with version [before] of the pack: of [others], those that one had too. */
+    fun knownFrom(before: PackState): PackState = copy(others = others.filter { (t, icon) -> before.iconOf(t) == icon })
+
     /** How many of the app entries [here] the pack has no icon for: new ones only while they aren't [covered]. */
     fun missing(here: Collection<String>, covered: (String) -> Boolean): Int = here.count { t -> icons[t]?.isEmpty() ?: !covered(t) }
 
@@ -53,7 +59,7 @@ data class PackState(
          * without a state: not known, so it counts).
          */
         fun iconsChanged(before: PackState?, now: PackState?): Boolean = before == null || now == null || before.look != now.look ||
-            now.icons.any { (t, icon) -> (before.icons[t] ?: before.others[t]).orEmpty() != icon }
+            now.icons.any { (t, icon) -> before.iconOf(t).orEmpty() != icon }
 
         private fun dir(ctx: Context) = File(ctx.filesDir, "icon_pack_state")
 
