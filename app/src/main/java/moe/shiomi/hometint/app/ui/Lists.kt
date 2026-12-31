@@ -295,16 +295,19 @@ fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, largest: Floa
 /**
  * A preview bitmap rendered off the main thread and cached by [key], else (nothing to draw) the [fallback]'s. Decorative
  * by default: the row it sits in names it. Kept apart for light and dark: a Monet icon is drawn in the mode the app shows
- * itself in (Previews.shownDark), and a page still open behind the settings has to follow a change there.
+ * itself in (Previews.shownDark), and a page still open behind the settings has to follow a change there. [current]:
+ * whether what [key] stands for still holds, once drawn (Previews.load).
  */
 @Composable
-fun PreviewImage(key: String, size: Dp, fallback: (() -> Bitmap?)? = null, description: String? = null, task: () -> Bitmap?) {
+fun PreviewImage(
+    key: String, size: Dp, fallback: (() -> Bitmap?)? = null, description: String? = null, current: () -> Boolean = { true }, task: () -> Bitmap?,
+) {
     val shown = if (isDark()) "$key:shown-dark" else key
     // (The fallback's picture has a key of its own: there at once too when the row scrolls back into view.)
     val own = "$shown:own"
     val image by produceState<ImageBitmap?>((Previews.cached(shown) ?: Previews.cached(own))?.asImageBitmap(), shown) {
         suspend fun picture() = withContext(Dispatchers.IO) {
-            (Previews.load(shown, task) ?: fallback?.let { Previews.load(own, it) })?.asImageBitmap()
+            (Previews.load(shown, current, task) ?: fallback?.let { Previews.load(own, current, it) })?.asImageBitmap()
         }
         value = picture()
         // The launcher's own picture right after a change is the one from before: once more when it has drawn it again.

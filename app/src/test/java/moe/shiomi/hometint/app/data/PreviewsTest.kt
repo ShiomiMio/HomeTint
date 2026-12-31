@@ -37,5 +37,7 @@ class PreviewsTest {
         assertFalse(Previews.outdated(taken = 1000, now = 2000, opened = 500, settled = 3500))
         assertTrue(Previews.outdated(taken = 1000, now = 3500, opened = 500, settled = 3500))
         assertFalse(Previews.outdated(taken = 3500, now = 9000, opened = 500, settled = 3500))
+        // One drawn from something else than its key says: always.
+        assertTrue(Previews.outdated(taken = 0, now = 1000, opened = 500, settled = 0))
     }
 }

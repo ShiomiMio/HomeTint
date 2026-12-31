@@ -637,12 +637,34 @@ public final class Resolver {
         }
     }
 
-    @Nullable
-    public static File systemRedrawFile(@NonNull String pkg, @Nullable String act) {
-        String[] names = act == null ? new String[]{"monochrome.png"}
+    /** The names of the redraws for activity [act] of package [pkg], the first one before the others. */
+    private static String[] redrawNames(String pkg, String act) {
+        return act == null ? new String[]{"monochrome.png"}
                 : "com.android.contacts".equals(pkg) && act.contains("Dialtacts")
                 ? new String[]{act + "_monochrome.png", "dialer_monochrome.png", "monochrome.png"}
                 : new String[]{act + "_monochrome.png", "monochrome.png"};
+    }
+
+    /**
+     * The redraws there are for activity [act] of package [pkg], with their sizes and times (none: ""): another text once
+     * {@link #systemRedraw} may give another glyph. The files aren't read.
+     */
+    @NonNull
+    public static String redrawStamp(@NonNull String pkg, @Nullable String act) {
+        StringBuilder out = new StringBuilder();
+        for (String name : redrawNames(pkg, act)) {
+            for (String dir : REDRAW_DIRS) {
+                File f = new File(dir + pkg, name);
+                long size = f.length();
+                if (size > 0) out.append(f.getPath()).append(':').append(size).append(':').append(f.lastModified()).append(';');
+            }
+        }
+        return out.toString();
+    }
+
+    @Nullable
+    public static File systemRedrawFile(@NonNull String pkg, @Nullable String act) {
+        String[] names = redrawNames(pkg, act);
         // A glyph first, wherever it is: a grey picture of the whole icon (converted, with some loss) only when there
         // is no glyph.
         File picture = null;
