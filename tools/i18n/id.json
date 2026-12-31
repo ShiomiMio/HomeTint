@@ -187,7 +187,7 @@
   "community_delete_account": "Hapus akun komunitas",
   "community_deleting": "Akun akan dihapus pada %1$s",
   "community_consent_title": "Sebelum Anda masuk",
-  "community_consent_body": "Saat Anda masuk, server ini memproses nama pengguna dan nomor pengguna GitHub Anda, foto profil Anda (dari GitHub atau gambar yang Anda unggah), serta pustaka yang Anda unggah, sukai, tandai, dan laporkan, untuk menyediakan fitur komunitas. Nama pengguna, nama tampilan, foto profil, dan pustaka publik Anda ditampilkan secara publik. Data dapat disimpan di luar negara atau wilayah Anda. Anda dapat mengekspor data atau menghapus akun kapan saja, dan menggunakan hak lainnya melalui kontak di bawah.",
+  "community_consent_body": "Saat Anda masuk, server ini memproses nama pengguna dan nomor pengguna GitHub Anda, foto profil Anda (dari GitHub atau gambar yang Anda unggah), pustaka yang Anda unggah, sukai, tandai, dan laporkan, pembuat yang Anda ikuti, serta ulasan, harapan, dan masukan Anda, untuk menyediakan fitur komunitas. Nama pengguna, nama tampilan, foto profil, pustaka publik, dan ulasan Anda ditampilkan secara publik; ulasan anonim tidak menampilkan nama Anda. Data dapat disimpan di luar negara atau wilayah Anda. Anda dapat mengekspor data atau menghapus akun kapan saja, dan menggunakan hak lainnya melalui kontak di bawah.",
   "community_consent_agree": "Setuju dan masuk",
   "select_all": "Pilih semua",
   "section_other": "Aplikasi lain",

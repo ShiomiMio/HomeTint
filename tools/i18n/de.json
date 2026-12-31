@@ -187,7 +187,7 @@
   "community_delete_account": "Community-Konto löschen",
   "community_deleting": "Konto wird am %1$s gelöscht",
   "community_consent_title": "Vor der Anmeldung",
-  "community_consent_body": "Nach der Anmeldung verarbeitet dieser Server deinen GitHub-Benutzernamen und deine Benutzernummer, dein Profilbild (das von GitHub oder ein von dir hochgeladenes Bild) sowie die Bibliotheken, die du hochlädst, likest, dir merkst und meldest, um die Community-Funktionen bereitzustellen. Benutzername, Anzeigename, Profilbild und öffentliche Bibliotheken sind öffentlich sichtbar. Die Daten können außerhalb deines Landes oder deiner Region gespeichert werden. Du kannst deine Daten jederzeit exportieren oder dein Konto löschen und deine weiteren Rechte über den Kontakt unten ausüben.",
+  "community_consent_body": "Nach der Anmeldung verarbeitet dieser Server deinen GitHub-Benutzernamen und deine Benutzernummer, dein Profilbild (das von GitHub oder ein von dir hochgeladenes Bild), die Bibliotheken, die du hochlädst, likest, dir merkst und meldest, die Autoren, denen du folgst, sowie deine Rezensionen, Wünsche und dein Feedback, um die Community-Funktionen bereitzustellen. Benutzername, Anzeigename, Profilbild, öffentliche Bibliotheken und Rezensionen sind öffentlich sichtbar; anonyme Rezensionen zeigen deinen Namen nicht. Die Daten können außerhalb deines Landes oder deiner Region gespeichert werden. Du kannst deine Daten jederzeit exportieren oder dein Konto löschen und deine weiteren Rechte über den Kontakt unten ausüben.",
   "community_consent_agree": "Zustimmen und anmelden",
   "select_all": "Alle auswählen",
   "section_other": "Andere Apps",

@@ -187,7 +187,7 @@
   "community_delete_account": "Delete community account",
   "community_deleting": "Account will be deleted on %1$s",
   "community_consent_title": "Before you sign in",
-  "community_consent_body": "When you sign in, this server processes your GitHub user name and user number, your profile picture (GitHub’s or one you upload) and the libraries you upload, like, keep and report, to provide the community features. Your user name, display name, profile picture and public libraries are shown publicly. Data may be stored outside your country or region. You can export your data or delete your account at any time, and exercise your other rights through the contact below.",
+  "community_consent_body": "When you sign in, this server processes your GitHub user name and user number, your profile picture (GitHub’s or one you upload), the libraries you upload, like, keep and report, the authors you follow, and your reviews, wishes and feedback, to provide the community features. Your user name, display name, profile picture, public libraries and reviews are shown publicly; anonymous reviews don’t show your name. Data may be stored outside your country or region. You can export your data or delete your account at any time, and exercise your other rights through the contact below.",
   "community_consent_agree": "Agree and sign in",
   "select_all": "Select all",
   "section_other": "Other apps",

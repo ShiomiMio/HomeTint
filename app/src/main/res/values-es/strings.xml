@@ -187,7 +187,7 @@
     <string name="community_delete_account">Eliminar cuenta de la comunidad</string>
     <string name="community_deleting">La cuenta se eliminará el %1$s</string>
     <string name="community_consent_title">Antes de iniciar sesión</string>
-    <string name="community_consent_body">Al iniciar sesión, este servidor trata tu nombre de usuario y número de usuario de GitHub, tu imagen de perfil (la de GitHub o una que subas) y las bibliotecas que subes, marcas con me gusta, guardas y denuncias, para ofrecer las funciones de la comunidad. Tu nombre de usuario, tu nombre visible, tu imagen de perfil y tus bibliotecas públicas se muestran públicamente. Los datos pueden guardarse fuera de tu país o región. Puedes exportar tus datos o eliminar tu cuenta en cualquier momento, y ejercer tus demás derechos mediante el contacto de abajo.</string>
+    <string name="community_consent_body">Al iniciar sesión, este servidor trata tu nombre de usuario y número de usuario de GitHub, tu imagen de perfil (la de GitHub o una que subas), las bibliotecas que subes, marcas con me gusta, guardas y denuncias, los autores que sigues, y tus reseñas, deseos y comentarios, para ofrecer las funciones de la comunidad. Tu nombre de usuario, tu nombre visible, tu imagen de perfil, tus bibliotecas públicas y tus reseñas se muestran públicamente; las reseñas anónimas no muestran tu nombre. Los datos pueden guardarse fuera de tu país o región. Puedes exportar tus datos o eliminar tu cuenta en cualquier momento, y ejercer tus demás derechos mediante el contacto de abajo.</string>
     <string name="community_consent_agree">Aceptar e iniciar sesión</string>
     <string name="select_all">Seleccionar todo</string>
     <string name="section_other">Otras aplicaciones</string>

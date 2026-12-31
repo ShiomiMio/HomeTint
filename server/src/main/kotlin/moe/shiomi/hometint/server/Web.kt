@@ -1188,7 +1188,7 @@ ${adminNav(lang, "")}
             sb.append(sectionTitle(lang.t("srv_admin_wishes")))
             for (w in q.wishes) {
                 sb.append("""<section class="notice plain"><h3 class="notice-title" dir="auto">${lines(w.wish.name)}</h3>""")
-                sb.append("""<p class="meta">${person(w.wish.userId, w.login)}<br><a href="${esc(base)}admin/library/${esc(w.wish.library)}">${bdi(w.libraryName)}</a><br>${lang.date(w.wish.at)}</p>""")
+                sb.append("""<p class="meta">${if (w.userId > 0) person(w.userId, w.login) + "<br>" else ""}<a href="${esc(base)}admin/library/${esc(w.wish.library)}">${bdi(w.libraryName)}</a><br>${lang.date(w.wish.at)}</p>""")
                 sb.append("<ul class=\"reports\">" + w.reports.joinToString("") { r ->
                     "<li>${lang.t("reason_" + r.reason)}${if (r.note.isNotEmpty()) "<br><span dir=\"auto\">" + lines(r.note) + "</span>" else ""}</li>" } + "</ul>")
                 sb.append(post("admin-wish-done/${w.wish.id}", "", """<button class="button tonal" type="submit">${lang.t("srv_admin_wish_done")}</button>"""))
@@ -1201,7 +1201,7 @@ ${adminNav(lang, "")}
             for (f in q.feedback) {
                 val app = if (f.feedback.app.isEmpty()) "" else bdi(f.feedback.name) + "<br>"
                 sb.append("""<section class="notice plain"><p dir="auto">${lines(f.feedback.text)}</p>""")
-                sb.append("""<p class="meta">$app${person(f.feedback.userId, f.login)}<br><a href="${esc(base)}admin/library/${esc(f.feedback.library)}">${bdi(f.libraryName)}</a><br>${lang.date(f.feedback.at)}</p>""")
+                sb.append("""<p class="meta">$app${if (f.userId > 0) person(f.userId, f.login) + "<br>" else ""}<a href="${esc(base)}admin/library/${esc(f.feedback.library)}">${bdi(f.libraryName)}</a><br>${lang.date(f.feedback.at)}</p>""")
                 sb.append("<ul class=\"reports\">" + f.reports.joinToString("") { r ->
                     "<li>${lang.t("reason_" + r.reason)}${if (r.note.isNotEmpty()) "<br><span dir=\"auto\">" + lines(r.note) + "</span>" else ""}</li>" } + "</ul>")
                 sb.append(post("admin-feedback-done/${f.feedback.id}", "", """<button class="button tonal" type="submit">${lang.t("srv_admin_wish_done")}</button>"""))
