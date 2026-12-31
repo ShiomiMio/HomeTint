@@ -460,6 +460,8 @@
   "community_mismatch": "O download não correspondia ao catálogo e foi descartado",
   "downloading": "Baixando",
   "installed": "Instalada",
+  "metered_title": "Baixar “%s”?",
+  "metered_body": "A rede atual é limitada. O tamanho desta biblioteca é %s.",
   "download": "Baixar",
   "retry": "Tentar novamente",
   "not_set": "Não definido",

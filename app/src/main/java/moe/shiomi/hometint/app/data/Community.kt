@@ -858,6 +858,16 @@ object Community {
 
     private fun sameOrigin(a: URL, b: URL) = a.protocol == b.protocol && a.host.equals(b.host, true) && a.port == b.port
 
+    /** A library larger than this is asked about before it is downloaded over a metered network ([asksFirst]). */
+    internal const val LARGE_BYTES = 64L shl 20
+
+    /**
+     * Whether downloading [e] is asked about first: it is large, its zip isn't here yet and the network is [metered]
+     * (mobile data, a hotspot).
+     */
+    fun asksFirst(ctx: Context, e: Entry, metered: () -> Boolean = { LibraryUpdates.isMetered(ctx, offline = false) }): Boolean =
+        e.size > LARGE_BYTES && File(dir(ctx), "${e.sha256}.zip").length() != e.size && metered()
+
     /**
      * [e]'s zip in the cache: downloaded unless a checked copy is already there. Its size and SHA-256 must be the
      * catalog's, or it is thrown away ([MismatchException]). [progress] gets 0..1.

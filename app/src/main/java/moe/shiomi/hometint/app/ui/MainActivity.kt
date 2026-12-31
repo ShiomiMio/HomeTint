@@ -532,7 +532,7 @@ private fun FirstUseItem(shapes: ListItemShapes, onAdd: () -> Unit, onBrowse: ((
 private fun retry(app: Context, k: Failures.Kept) {
     Thread({
         when (k.job) {
-            Failures.Job.LIBRARY -> bestEffort { LibraryUpdates.check(app, fetch = true) }
+            Failures.Job.LIBRARY -> bestEffort { LibraryUpdates.check(app, fetch = true, asked = k.id) }
             Failures.Job.PACK, Failures.Job.PACKS -> bestEffort { IconPackExport.updateStale(app) }
             Failures.Job.BACKUP, Failures.Job.CUT_OFF -> {}
         }

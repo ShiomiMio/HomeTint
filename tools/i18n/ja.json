@@ -460,6 +460,8 @@
   "community_mismatch": "ダウンロードしたファイルがカタログの記録と一致しないため、破棄しました",
   "downloading": "ダウンロード中",
   "installed": "インストール済み",
+  "metered_title": "「%s」をダウンロードしますか？",
+  "metered_body": "現在のネットワークは従量制です。このライブラリのサイズは %s です。",
   "download": "ダウンロード",
   "retry": "再試行",
   "not_set": "未設定",

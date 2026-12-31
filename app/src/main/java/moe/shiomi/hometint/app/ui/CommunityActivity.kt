@@ -107,6 +107,9 @@ private const val TAB_ME = 2
 /** A GitHub user name as the community uses them (also in the address of their GitHub page). */
 internal val LOGIN_NAME = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
 
+/** What a large library asked about first ([MeteredAsks]) was wanted for: an icon pack of its own. */
+private const val AS_PACK = "pack"
+
 /**
  * Downloads of the community pages, by page ([heldKey]): what was [asked] for last, and once it is [done] how it went,
  * until the page has gone on with it (made anew meanwhile, turning the phone for example, it still does).
@@ -354,9 +357,16 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         }
     }
 
-    /** Downloads [e]; then this page ([Downloads]) opens its preview, or installs it as an icon pack ([asPack]). */
-    fun fetch(s: String, e: Community.Entry, asPack: Boolean) {
+    /**
+     * Downloads [e]; then this page ([Downloads]) opens its preview, or installs it as an icon pack ([asPack]). A large one
+     * over a metered network is asked about first, unless the user is [sure].
+     */
+    fun fetch(s: String, e: Community.Entry, asPack: Boolean, sure: Boolean = false) {
         if (downloading != null) return
+        if (!sure && Community.asksFirst(ctx, e)) {
+            MeteredAsks.open[downloads] = MeteredAsks.Ask(s, e, if (asPack) AS_PACK else "")
+            return
+        }
         val app = ctx.applicationContext
         val title = e.title(locale)
         Downloads.asked[downloads] = e.id
@@ -371,6 +381,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             if (Downloads.asked[downloads] == e.id) Downloads.done[downloads] = d else Downloads.drop(d)
         }
     }
+    MeteredQuestion(downloads) { fetch(it.source, it.entry, asPack = it.what == AS_PACK, sure = true) }
     val done = Downloads.done[downloads]
     LaunchedEffect(done) {
         if (done == null) return@LaunchedEffect

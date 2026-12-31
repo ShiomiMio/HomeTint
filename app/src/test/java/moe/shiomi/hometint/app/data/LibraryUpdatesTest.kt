@@ -81,6 +81,46 @@ class LibraryUpdatesTest {
     }
 
     @Test
+    fun aLargeOneIsAskedAboutFirstOverAMeteredNetwork() {
+        fun entry(size: Long, sha256: String = "0".repeat(64)) =
+            Community.Entry("big", "Big", "", "", emptyMap(), "", null, "1.1", 1, 0, size, sha256, "http://127.0.0.1:1/files/a.zip", emptyList(), null, false)
+        val large = entry(Community.LARGE_BYTES + 1)
+        assertTrue(Community.asksFirst(ctx, large) { true })
+        assertFalse(Community.asksFirst(ctx, large) { false })
+        assertFalse(Community.asksFirst(ctx, entry(Community.LARGE_BYTES)) { true })
+
+        // Its zip is here already: nothing is downloaded.
+        val zip = File(ctx.cacheDir, "community/files/${large.sha256}.zip").apply { parentFile?.mkdirs() }
+        java.io.RandomAccessFile(zip, "rw").use { it.setLength(large.size) }
+        assertFalse(Community.asksFirst(ctx, large) { true })
+        zip.delete()
+    }
+
+    @Test
+    fun aLargeUpdateWaitsUnlessItWasAskedFor() {
+        val source = "http://127.0.0.1:1/"
+        assertEquals(source, Community.addSource(ctx, source))
+        val key = MessageDigest.getInstance("SHA-256").digest(source.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
+        File(ctx.cacheDir, "community/$key").apply { mkdirs() }.resolve("catalog.json").writeText(Json.write(mapOf("format" to 1, "name" to "Test", "libraries" to
+            listOf(mapOf("id" to "theirs", "name" to "theirs", "sha256" to "0".repeat(64), "size" to Community.LARGE_BYTES + 1, "url" to source + "files/a.zip", "version" to "1.1")))))
+        Store.init(ctx)
+        Store.replaceAll(Config(libraries = listOf(lib.copy(autoUpdate = true, communitySource = source))))
+        fun failed() = Failures.kept(ctx).filter { it.job == Failures.Job.LIBRARY }.map { it.id }
+
+        // The community page was opened over a metered network: left for another one, and still offered.
+        assertEquals(1, LibraryUpdates.check(ctx, fetch = false) { true }.waiting)
+        assertEquals(emptyList<String>(), failed())
+        assertEquals(setOf("La"), LibraryUpdates.offered(ctx, Store.config.libraries).keys)
+
+        // The user tried just this again, or the network isn't metered: downloaded (which fails here).
+        for (asked in listOf(true, false)) {
+            Failures.solved(ctx, Failures.Job.LIBRARY, "La")
+            assertEquals(0, LibraryUpdates.check(ctx, fetch = false, asked = "La".takeIf { asked }) { asked }.waiting)
+            assertEquals(listOf("La"), failed())
+        }
+    }
+
+    @Test
     fun aRecordKeepsWhatItsUndoNeeds() {
         val rule = AppRule(Rules.Kind.FILE, mask('o'), origin = Origin(Origin.KIND_LIBRARY, library = "La", name = "A"))
         val undo = Libraries.UpdateUndo(

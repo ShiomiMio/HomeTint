@@ -95,9 +95,9 @@ On the Icon libraries page, tap + → Community libraries.
 - When community libraries are installed, once a day in the background (when a network is connected and the battery
   is not low) the app fetches the catalogues of the servers those libraries come from, to check for updates; for
   libraries with "Update automatically" on, new versions are downloaded and installed in the background, on a network
-  that is not metered. Otherwise, it goes online only when a community page is opened or when you choose to upload. It
-  collects no usage data. Requests for the catalogue carry only the `HomeTint/<version>` identifier and no personal
-  information.
+  that is not metered. Over a metered network, a library larger than 64 MB is downloaded only after you confirm.
+  Otherwise, it goes online only when a community page is opened or when you choose to upload. It collects no usage data.
+  Requests for the catalogue carry only the `HomeTint/<version>` identifier and no personal information.
 
 ### The server
 

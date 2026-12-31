@@ -131,6 +131,7 @@ Everything new in the test versions 1.1.0-beta.1 to 1.1.0-beta.4 (below), and:
 - Community libraries can be up to 256 MB (before: 64 MB).
 - Uploads and downloads go on when you leave HomeTint.
 - Automatic library updates are downloaded only on networks that aren't metered.
+- On a metered network, HomeTint asks before it downloads a community library over 64 MB.
 - A review, an answer or a report that couldn't be sent opens again with what you typed. Downloads go on when the phone is
   turned, and signing in can go on after leaving the browser.
 - What the server answers is shown, instead of "couldn't connect".

@@ -460,6 +460,8 @@
   "community_mismatch": "The download didn’t match the catalog and was discarded",
   "downloading": "Downloading",
   "installed": "Installed",
+  "metered_title": "Download “%s”?",
+  "metered_body": "The current network is metered. This library is %s.",
   "download": "Download",
   "retry": "Try again",
   "not_set": "Not set",

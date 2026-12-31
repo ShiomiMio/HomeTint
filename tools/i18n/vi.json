@@ -460,6 +460,8 @@
   "community_mismatch": "Tệp tải xuống không khớp với danh mục nên đã bị loại bỏ",
   "downloading": "Đang tải xuống",
   "installed": "Đã cài đặt",
+  "metered_title": "Tải “%s” xuống?",
+  "metered_body": "Mạng hiện tại có đo lượng dữ liệu. Thư viện này có kích thước %s.",
   "download": "Tải xuống",
   "retry": "Thử lại",
   "not_set": "Chưa đặt",

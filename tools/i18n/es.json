@@ -460,6 +460,8 @@
   "community_mismatch": "La descarga no coincidía con el catálogo y se ha descartado",
   "downloading": "Descargando",
   "installed": "Instalada",
+  "metered_title": "¿Descargar “%s”?",
+  "metered_body": "La red actual es de uso medido. Esta biblioteca ocupa %s.",
   "download": "Descargar",
   "retry": "Reintentar",
   "not_set": "Sin definir",

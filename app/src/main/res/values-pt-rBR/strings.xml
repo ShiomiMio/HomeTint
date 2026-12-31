@@ -441,6 +441,9 @@
     <string name="community_mismatch">O download não correspondia ao catálogo e foi descartado</string>
     <string name="downloading">Baixando</string>
     <string name="installed">Instalada</string>
+    <string name="metered_title">Baixar “%s”?</string>
+    <string name="metered_body">A rede atual é limitada. O tamanho desta biblioteca é %s.</string>
+    <string name="download">Baixar</string>
     <string name="retry">Tentar novamente</string>
     <string name="not_set">Não definido</string>
     <string name="save">Salvar</string>

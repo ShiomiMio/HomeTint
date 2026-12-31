@@ -135,6 +135,13 @@ object CommunityFeature {
     @WorkerThread
     fun download(ctx: Context, source: String, e: Community.Entry): java.io.File? = if (!enabled) null else Community.download(ctx, source, e) { }
 
+    /** Whether downloading [e] over a [metered] network is asked about first ([Community.asksFirst]). */
+    fun asksFirst(ctx: Context, e: Community.Entry, metered: () -> Boolean): Boolean = enabled && Community.asksFirst(ctx, e, metered)
+
+    /** The newer version of library [libraryId], if it is to be asked about before [downloadUpdate] ([Community.asksFirst]): its source and entry. */
+    fun updateToAsk(ctx: Context, libraryId: String): Pair<String, Community.Entry>? = if (!enabled) null else
+        runCatching { Community.cachedUpdates(ctx, Store.config.libraries)[libraryId]?.takeIf { (_, e) -> Community.asksFirst(ctx, e) } }.getOrNull()
+
     /**
      * The newer version of library [libraryId] downloaded (size and SHA-256 checked) and ready for the import preview,
      * which shows it before anything is installed: the intent that opens it, or null if it couldn't be downloaded.

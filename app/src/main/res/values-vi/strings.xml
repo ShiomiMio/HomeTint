@@ -441,6 +441,9 @@
     <string name="community_mismatch">Tệp tải xuống không khớp với danh mục nên đã bị loại bỏ</string>
     <string name="downloading">Đang tải xuống</string>
     <string name="installed">Đã cài đặt</string>
+    <string name="metered_title">Tải “%s” xuống?</string>
+    <string name="metered_body">Mạng hiện tại có đo lượng dữ liệu. Thư viện này có kích thước %s.</string>
+    <string name="download">Tải xuống</string>
     <string name="retry">Thử lại</string>
     <string name="not_set">Chưa đặt</string>
     <string name="save">Lưu</string>

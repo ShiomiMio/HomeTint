@@ -441,6 +441,9 @@
     <string name="community_mismatch">لم يتطابق التنزيل مع الفهرس، لذا تم التخلص منه</string>
     <string name="downloading">جارٍ التنزيل</string>
     <string name="installed">مثبّتة</string>
+    <string name="metered_title">هل تريد تنزيل «%s»؟</string>
+    <string name="metered_body">تفرض الشبكة الحالية تكلفة استخدام. حجم هذه المكتبة %s.</string>
+    <string name="download">تنزيل</string>
     <string name="retry">إعادة المحاولة</string>
     <string name="not_set">غير محدّد</string>
     <string name="save">حفظ</string>

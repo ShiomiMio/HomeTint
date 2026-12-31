@@ -460,6 +460,8 @@
   "community_mismatch": "다운로드한 파일이 카탈로그와 일치하지 않아 삭제했습니다",
   "downloading": "다운로드 중",
   "installed": "설치됨",
+  "metered_title": "‘%s’ 라이브러리를 다운로드할까요?",
+  "metered_body": "현재 네트워크는 종량제입니다. 이 라이브러리의 크기는 %s입니다.",
   "download": "다운로드",
   "retry": "다시 시도",
   "not_set": "설정 안 됨",

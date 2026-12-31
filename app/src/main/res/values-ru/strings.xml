@@ -441,6 +441,9 @@
     <string name="community_mismatch">Скачанный файл не совпал с каталогом и был удалён</string>
     <string name="downloading">Скачивание</string>
     <string name="installed">Установлено</string>
+    <string name="metered_title">Скачать «%s»?</string>
+    <string name="metered_body">Текущая сеть — с тарификацией трафика. Размер этой библиотеки: %s.</string>
+    <string name="download">Скачать</string>
     <string name="retry">Повторить</string>
     <string name="not_set">Не указано</string>
     <string name="save">Сохранить</string>

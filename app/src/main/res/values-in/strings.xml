@@ -441,6 +441,9 @@
     <string name="community_mismatch">File yang diunduh tidak cocok dengan katalog dan telah dibuang</string>
     <string name="downloading">Mengunduh</string>
     <string name="installed">Terinstal</string>
+    <string name="metered_title">Unduh “%s”?</string>
+    <string name="metered_body">Jaringan saat ini berbayar. Ukuran pustaka ini %s.</string>
+    <string name="download">Unduh</string>
     <string name="retry">Coba lagi</string>
     <string name="not_set">Belum disetel</string>
     <string name="save">Simpan</string>

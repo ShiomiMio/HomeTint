@@ -441,6 +441,9 @@
     <string name="community_mismatch">Le fichier téléchargé ne correspondait pas au catalogue et a été supprimé</string>
     <string name="downloading">Téléchargement</string>
     <string name="installed">Installée</string>
+    <string name="metered_title">Télécharger « %s » ?</string>
+    <string name="metered_body">Le réseau actuel est facturé à l’usage. La taille de cette bibliothèque est de %s.</string>
+    <string name="download">Télécharger</string>
     <string name="retry">Réessayer</string>
     <string name="not_set">Non défini</string>
     <string name="save">Enregistrer</string>

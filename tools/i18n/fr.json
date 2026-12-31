@@ -460,6 +460,8 @@
   "community_mismatch": "Le fichier téléchargé ne correspondait pas au catalogue et a été supprimé",
   "downloading": "Téléchargement",
   "installed": "Installée",
+  "metered_title": "Télécharger « %s » ?",
+  "metered_body": "Le réseau actuel est facturé à l’usage. La taille de cette bibliothèque est de %s.",
   "download": "Télécharger",
   "retry": "Réessayer",
   "not_set": "Non défini",

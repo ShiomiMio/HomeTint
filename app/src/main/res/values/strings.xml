@@ -445,6 +445,9 @@
     <string name="community_mismatch">The download didn’t match the catalog and was discarded</string>
     <string name="downloading">Downloading</string>
     <string name="installed">Installed</string>
+    <string name="metered_title">Download “%s”?</string>
+    <string name="metered_body">The current network is metered. This library is %s.</string>
+    <string name="download">Download</string>
     <string name="retry">Try again</string>
     <string name="not_set">Not set</string>
     <string name="save">Save</string>

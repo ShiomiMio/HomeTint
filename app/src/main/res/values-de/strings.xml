@@ -441,6 +441,9 @@
     <string name="community_mismatch">Der Download stimmte nicht mit dem Katalog überein und wurde verworfen</string>
     <string name="downloading">Wird heruntergeladen</string>
     <string name="installed">Installiert</string>
+    <string name="metered_title">„%s“ herunterladen?</string>
+    <string name="metered_body">Das aktuelle Netzwerk ist kostenpflichtig. Diese Bibliothek ist %s groß.</string>
+    <string name="download">Herunterladen</string>
     <string name="retry">Wiederholen</string>
     <string name="not_set">Nicht festgelegt</string>
     <string name="save">Speichern</string>
