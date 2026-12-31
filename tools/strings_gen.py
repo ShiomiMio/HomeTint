@@ -90,7 +90,7 @@ SERVER = {"srv_admin_wishes", "srv_admin_feedback", "srv_admin_wish_done", "err_
 SERVER_PLURALS = {"wishes_to_confirm", "feedback_to_confirm", "wishes_new", "feedback_new", "wishes_count", "feedback_count", "community_rating", "me_reviews_new", "me_replies_new", "srv_last_days", "community_delete_account_body", "community_likes", "mono_count", "color_count", "upload_private_summary", "library_count", "community_downloads", "community_followers"}
 # Keys only the server's pages use: kept out of the app's strings.xml (Android Lint reports unused resources).
 SERVER_ONLY = {k for k in SERVER if k.startswith("srv_")} | {
-    "download", "mod_rule", "reason_repeated", "community_report_name", "community_unfollow", "repo_name"}
+    "mod_rule", "reason_repeated", "community_report_name", "community_unfollow", "repo_name"}
 SERVER_JSON = os.path.join(SRC, "..", "..", "server", "src", "main", "resources", "messages.json")
 
 NON_TRANSLATABLE = [

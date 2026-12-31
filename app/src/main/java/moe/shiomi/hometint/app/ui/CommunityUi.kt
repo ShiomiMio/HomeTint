@@ -159,6 +159,45 @@ private val expecting = HashSet<String>()
  */
 class LibraryDownload(val running: String?, val fraction: Float, val start: (source: String, id: String, entry: Community.Entry?) -> Unit)
 
+/**
+ * Large libraries asked about before they are downloaded over a metered network ([Community.asksFirst]), by the page that
+ * asks: held outside it, so turning the phone keeps the question. Shown by [MeteredQuestion].
+ */
+internal object MeteredAsks {
+    /** [entry] of [source]; [what]: what the page does with it, in its own words. */
+    class Ask(val source: String, val entry: Community.Entry, val what: String = "")
+
+    val open = androidx.compose.runtime.mutableStateMapOf<String, Ask>()
+}
+
+/** The question page [held] asks about a large library, if any ([MeteredAsks]); [download]: the user goes on. */
+@Composable
+internal fun MeteredQuestion(held: String, download: (MeteredAsks.Ask) -> Unit) {
+    val activity = LocalActivity.current
+    DisposableEffect(held) {
+        onDispose { if (activity?.isChangingConfigurations != true) MeteredAsks.open.remove(held) }
+    }
+    val ask = MeteredAsks.open[held] ?: return
+    AlertDialog(
+        onDismissRequest = { MeteredAsks.open.remove(held) },
+        title = { Text(stringResource(R.string.metered_title, ask.entry.title(LocalConfiguration.current.locales[0]))) },
+        text = {
+            // (The number and its unit stay on one line.)
+            val size = android.text.format.Formatter.formatShortFileSize(LocalContext.current, ask.entry.size).replace(' ', '\u00a0')
+            Text(stringResource(R.string.metered_body, size))
+        },
+        confirmButton = {
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                MeteredAsks.open.remove(held)
+                download(ask)
+            }) { Text(stringResource(R.string.download)) }
+        },
+        dismissButton = {
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = { MeteredAsks.open.remove(held) }) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
 /** The [LibraryDownload] of a page: its messages are held under [held] (HeldMessages, which the page shows); [failed]: what else the page does then. */
 @Composable
 fun rememberLibraryDownload(held: String, failed: (Throwable) -> Unit = {}): LibraryDownload {
@@ -180,23 +219,33 @@ fun rememberLibraryDownload(held: String, failed: (Throwable) -> Unit = {}): Lib
         }
     }
     val running = UiTasks.running.entries.firstOrNull { it.key.startsWith(LIBRARY_DOWNLOAD) }
-    return LibraryDownload(running?.key?.removePrefix(LIBRARY_DOWNLOAD), running?.value?.fraction ?: -1f) { source, id, entry ->
-        if (!CommunityFeature.enabled || UiTasks.running.keys.any { it.startsWith(LIBRARY_DOWNLOAD) }) return@LibraryDownload
+    fun start(source: String, id: String, entry: Community.Entry?, sure: Boolean = false) {
+        if (!CommunityFeature.enabled || UiTasks.running.keys.any { it.startsWith(LIBRARY_DOWNLOAD) }) return
+        if (entry != null && !sure && Community.asksFirst(app, entry)) {
+            MeteredAsks.open[held] = MeteredAsks.Ask(source, entry)
+            return
+        }
         expecting += held
         UiTasks.start(LIBRARY_DOWNLOAD + id, { report ->
             // (Goes on when HomeTint is left. Whole percents: the bar doesn't need more.)
             WorkJob.during(app) {
                 val e = entry ?: Community.library(app, source, id)
+                // (Only now known to be large: asked about first.)
+                if (entry == null && Community.asksFirst(app, e)) return@during e to null
                 val f = Community.download(app, source, e) { p -> report(UiTasks.Progress(fraction = (p * 100).toInt() / 100f)) }
-                ImportPreviewActivity.intent(app, Community.uriOf(app, f), e.title(locale), e.id, e.owner, e.ownerName, e.ownerAvatar)
+                e to ImportPreviewActivity.intent(app, Community.uriOf(app, f), e.title(locale), e.id, e.owner, e.ownerName, e.ownerAvatar)
             }
         }) { r ->
-            if (expecting.remove(held)) r.onSuccess { UiTasks.opens[held] = it }.onFailure {
+            if (expecting.remove(held)) r.onSuccess { (e, preview) ->
+                if (preview != null) UiTasks.opens[held] = preview else MeteredAsks.open[held] = MeteredAsks.Ask(source, e)
+            }.onFailure {
                 say(it)
                 failed(it)
             }
         }
     }
+    MeteredQuestion(held) { start(it.source, it.entry.id, it.entry, sure = true) }
+    return LibraryDownload(running?.key?.removePrefix(LIBRARY_DOWNLOAD), running?.value?.fraction ?: -1f) { source, id, entry -> start(source, id, entry) }
 }
 
 /**

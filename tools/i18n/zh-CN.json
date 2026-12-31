@@ -460,6 +460,8 @@
   "community_mismatch": "下载的文件与目录记录不符，已丢弃",
   "downloading": "正在下载",
   "installed": "已安装",
+  "metered_title": "下载“%s”？",
+  "metered_body": "当前网络按流量计费，此图标库的大小为 %s。",
   "download": "下载",
   "retry": "重试",
   "not_set": "未填写",

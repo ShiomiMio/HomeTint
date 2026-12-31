@@ -460,6 +460,8 @@
   "community_mismatch": "İndirilen dosya katalogla eşleşmediği için silindi",
   "downloading": "İndiriliyor",
   "installed": "Yüklü",
+  "metered_title": "“%s” indirilsin mi?",
+  "metered_body": "Geçerli ağ sayaçlı. Bu kitaplığın boyutu %s.",
   "download": "İndir",
   "retry": "Tekrar dene",
   "not_set": "Belirtilmedi",

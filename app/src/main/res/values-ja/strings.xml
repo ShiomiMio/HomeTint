@@ -441,6 +441,9 @@
     <string name="community_mismatch">ダウンロードしたファイルがカタログの記録と一致しないため、破棄しました</string>
     <string name="downloading">ダウンロード中</string>
     <string name="installed">インストール済み</string>
+    <string name="metered_title">「%s」をダウンロードしますか？</string>
+    <string name="metered_body">現在のネットワークは従量制です。このライブラリのサイズは %s です。</string>
+    <string name="download">ダウンロード</string>
     <string name="retry">再試行</string>
     <string name="not_set">未設定</string>
     <string name="save">保存</string>

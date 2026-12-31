@@ -140,25 +140,26 @@ fun rememberLibraryNotices(owner: String?, held: String): LibraryNotices {
 
     // A community update: downloaded (size and SHA-256 checked) and shown in the import preview first, with what it
     // changes, as every download is; from an icon pack: made again at once (Undo in the job's message).
-    fun update(o: LibraryOffer) {
-        if (!o.community) {
-            Libraries.Task.updateFromPack(ctx, o.lib, from = owner)
-            return
-        }
+    // A large one over a metered network is asked about first, unless the user is [sure].
+    fun download(lib: LibraryRef, sure: Boolean = false) {
         if (UiTasks.running.keys.any { it.startsWith(JOB_UPDATE) }) return
         // (Outside the page: another tab, a phone turned meanwhile or HomeTint left doesn't lose the download.)
-        UiTasks.start(JOB_UPDATE + o.lib.id, {
-            val intent = WorkJob.during(app) { CommunityFeature.downloadUpdate(app, o.lib.id) }
-            intent to (intent != null || CommunityFeature.signedIn(app))
+        UiTasks.start(JOB_UPDATE + lib.id, {
+            val ask = if (sure) null else CommunityFeature.updateToAsk(app, lib.id)
+            val intent = if (ask != null) null else WorkJob.during(app) { CommunityFeature.downloadUpdate(app, lib.id) }
+            Triple(ask, intent, intent != null || CommunityFeature.signedIn(app))
         }) { r ->
-            val (intent, signedIn) = r.getOrDefault(null to true)
-            if (intent != null) UiTasks.opens[JOB_UPDATE] = intent
+            val (ask, intent, signedIn) = r.getOrDefault(Triple(null, null, true))
+            if (ask != null) MeteredAsks.open[held] = MeteredAsks.Ask(ask.first, ask.second, lib.id)
+            else if (intent != null) UiTasks.opens[JOB_UPDATE] = intent
             // (Signed out, the server may ask for an account beyond a day's downloads.)
             else if (!signedIn) UiTasks.say(held, UiTasks.Message({ it.getString(R.string.community_sign_in_to_download) },
                 action = R.string.community_sign_in_short, act = { UiTasks.opens[JOB_UPDATE] = CommunityFeature.signInIntent(app) }, dismissible = true))
-            else UiTasks.say(held, notUpdated(o.lib))
+            else UiTasks.say(held, notUpdated(lib))
         }
     }
+    MeteredQuestion(held) { a -> Store.config.libraries.firstOrNull { it.id == a.what }?.let { download(it, sure = true) } }
+    fun update(o: LibraryOffer) = if (o.community) download(o.lib) else Libraries.Task.updateFromPack(ctx, o.lib, from = owner)
     OpenHeld(JOB_UPDATE) { }
 
     // Ignoring a version: not offered (nor installed by itself) until a later one; Undo takes it back.

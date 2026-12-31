@@ -232,20 +232,24 @@ object LibraryUpdates {
      * Fetches the catalogs ([fetch]: the ones libraries here come from, each only re-sent when it changed) and installs
      * the newer versions of libraries set to update by themselves, each checked as every download is and recorded for
      * the start page. [background]: nobody asked for it, so nothing is downloaded over a [metered] network (a library can
-     * be many megabytes); what waits for another one is offered meanwhile like any update ([offered]). (Does nothing with the
+     * be many megabytes); what waits for another one is offered meanwhile like any update ([offered]). A large one
+     * ([CommunityFeature.asksFirst]) waits too, unless it is the library the user [asked] for. (Does nothing with the
      * community switched off.)
      */
     @WorkerThread
-    internal fun check(ctx: Context, fetch: Boolean, background: Boolean = false, metered: () -> Boolean = { isMetered(ctx) }): Checked =
-        synchronized(checking) { checkNow(ctx, fetch, background, metered) }
+    internal fun check(ctx: Context, fetch: Boolean, background: Boolean = false, asked: String? = null, metered: () -> Boolean = { isMetered(ctx) }): Checked =
+        synchronized(checking) { checkNow(ctx, fetch, background, asked, metered) }
 
-    /** (Without a network to tell of, as if it were: the system says so too.) */
-    private fun isMetered(ctx: Context): Boolean = ctx.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered != false
+    /** Whether the network is metered (mobile data, a hotspot). Without a network to tell of: [offline] (the system says yes too). */
+    internal fun isMetered(ctx: Context, offline: Boolean = true): Boolean {
+        val c = ctx.getSystemService(ConnectivityManager::class.java) ?: return offline
+        return if (c.activeNetwork == null) offline else c.isActiveNetworkMetered
+    }
 
     /** One check at a time (the daily job and the community page may overlap): the second finds the update installed. */
     private val checking = Any()
 
-    private fun checkNow(ctx: Context, fetch: Boolean, background: Boolean, metered: () -> Boolean): Checked {
+    private fun checkNow(ctx: Context, fetch: Boolean, background: Boolean, asked: String?, metered: () -> Boolean): Checked {
         val libs = Store.config.libraries
         // (Nothing to update any more, the community switched off or the libraries gone: no failure to tell of either.)
         if (!CommunityFeature.enabled || libs.none { it.community != null }) {
@@ -260,7 +264,7 @@ object LibraryUpdates {
             val lib = Store.config.libraries.firstOrNull { it.id == id } ?: continue
             val (source, entry) = found
             if (decide(lib, entry.version) != Offer.INSTALL) continue
-            if (background && metered()) {
+            if (if (background) metered() else lib.id != asked && CommunityFeature.asksFirst(ctx, entry, metered)) {
                 waiting += lib.id
                 continue
             }
@@ -272,6 +276,8 @@ object LibraryUpdates {
         }
         // (Said on the start page until it works, or there is nothing to install any more: not tried again yet, it stays.)
         solved(ctx, failed + waiting)
+        // (The daily job sees to its own.)
+        if (!background && waiting.isNotEmpty()) LibraryUpdateJob.whenUnmetered(ctx)
         return Checked(n, waiting.size)
     }
 

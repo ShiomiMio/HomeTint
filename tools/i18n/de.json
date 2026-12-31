@@ -460,6 +460,8 @@
   "community_mismatch": "Der Download stimmte nicht mit dem Katalog überein und wurde verworfen",
   "downloading": "Wird heruntergeladen",
   "installed": "Installiert",
+  "metered_title": "„%s“ herunterladen?",
+  "metered_body": "Das aktuelle Netzwerk ist kostenpflichtig. Diese Bibliothek ist %s groß.",
   "download": "Herunterladen",
   "retry": "Wiederholen",
   "not_set": "Nicht festgelegt",

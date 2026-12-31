@@ -460,6 +460,8 @@
   "community_mismatch": "File yang diunduh tidak cocok dengan katalog dan telah dibuang",
   "downloading": "Mengunduh",
   "installed": "Terinstal",
+  "metered_title": "Unduh “%s”?",
+  "metered_body": "Jaringan saat ini berbayar. Ukuran pustaka ini %s.",
   "download": "Unduh",
   "retry": "Coba lagi",
   "not_set": "Belum disetel",

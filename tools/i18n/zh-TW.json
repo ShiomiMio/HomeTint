@@ -460,6 +460,8 @@
   "community_mismatch": "下載的檔案與目錄記錄不符，已捨棄",
   "downloading": "下載中",
   "installed": "已安裝",
+  "metered_title": "要下載「%s」嗎？",
+  "metered_body": "目前的網路計量付費，此圖示庫的大小為 %s。",
   "download": "下載",
   "retry": "再試一次",
   "not_set": "未填寫",

@@ -441,6 +441,9 @@
     <string name="community_mismatch">下载的文件与目录记录不符，已丢弃</string>
     <string name="downloading">正在下载</string>
     <string name="installed">已安装</string>
+    <string name="metered_title">下载“%s”？</string>
+    <string name="metered_body">当前网络按流量计费，此图标库的大小为 %s。</string>
+    <string name="download">下载</string>
     <string name="retry">重试</string>
     <string name="not_set">未填写</string>
     <string name="save">保存</string>
