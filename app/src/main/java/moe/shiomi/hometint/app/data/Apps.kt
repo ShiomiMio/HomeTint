@@ -27,6 +27,8 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import java.text.Collator
+import java.time.LocalDate
+import java.util.Locale
 import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.LauncherShape
@@ -90,6 +92,9 @@ object Apps {
         val key = targetOf(entry)
         return key to (c.rules[entry.activityTarget] ?: c.rules[entry.pkg])
     }
+
+    /** Where app [pkg] is installed (its APK's path: another one after every update); null when it isn't. */
+    fun place(ctx: Context, pkg: String): String? = runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).sourceDir }.getOrNull()
 }
 
 /** Home-screen previews rendered exactly like the hook does (framework shape, same resolver). */
@@ -130,6 +135,19 @@ object Previews {
     } else {
         ctx.getColor(android.R.color.system_accent1_100) to ctx.getColor(android.R.color.system_neutral2_700)
     }
+
+    /**
+     * What every preview depends on beside the settings: the day and the language (calendars), the screen's density, the
+     * phone's mode, the launcher's plate, its pack's shape (OriginOS), the icon packs drawn from, as installed, and the
+     * colours. The same text while all of it is.
+     */
+    @WorkerThread
+    fun surroundings(ctx: Context): String = listOf(
+        LocalDate.now(), Locale.getDefault(), ctx.resources.displayMetrics.densityDpi, dark(ctx),
+        LauncherShape.plate(ctx)?.generationId, PackShape.preview(ctx)?.id,
+        LauncherPackGlyph.chosen(ctx), Store.config.launcherPack.takeIf { it.isNotEmpty() }?.let { it to Apps.place(ctx, it) },
+        colors(ctx, false), colors(ctx, true),
+    ).toString()
 
     /** The colours of a theme's own pictures (its wallpaper and covers), from one corner to the other. */
     fun gradient(ctx: Context): Pair<Int, Int> = moe.shiomi.hometint.app.Theming.wallpaperPalette(ctx)?.let { it.accent1_100 to it.accent3_200 }
@@ -405,10 +423,11 @@ object Previews {
 
     /**
      * Cached render for [key], computing it with [task] on the calling (background) thread if needed. The launcher's own
-     * picture is asked for again when it may have changed there ([outdated]); [cached] shows the one before meanwhile.
+     * picture is asked for again when it may have changed there ([outdated]); [cached] shows the one before meanwhile. One
+     * drawn here when what [key] stands for no longer held ([current]) isn't kept: an Undo brings the key back.
      */
     @WorkerThread
-    fun load(key: String, task: () -> Bitmap?): Bitmap? {
+    fun load(key: String, current: () -> Boolean = { true }, task: () -> Bitmap?): Bitmap? {
         val now = SystemClock.uptimeMillis()
         val settled = settled(now)
         val kept = cache.get(key)
@@ -418,7 +437,8 @@ object Previews {
         // Its GPU upload starts now, on the render thread, instead of in the frame that first draws it (lists showed
         // "slow bitmap uploads" while scrolling).
         b.prepareToDraw()
-        cache.put(key, Kept(b, now.takeIf { launcherAsked.get() == true }))
+        val asked = now.takeIf { launcherAsked.get() == true }
+        if (asked != null || runCatching(current).getOrDefault(false)) cache.put(key, Kept(b, asked))
         return b
     }
 

@@ -82,7 +82,6 @@ import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.core.Resolver
-import moe.shiomi.hometint.core.Rules
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
 import moe.shiomi.hometint.format.bestEffort
@@ -123,7 +122,7 @@ private enum class IconSource { CURRENT, PACK }
 
 private class Candidate(val entry: AppEntry, val source: Resolver.Source)
 
-private class Candidates(val custom: List<Candidate>, val other: List<Candidate>, val rules: Rules, val revision: Long)
+private class Candidates(val custom: List<Candidate>, val other: List<Candidate>, val preview: PreviewData)
 
 /**
  * The apps on this phone an icon pack has an icon for, the pack's icons by package (read once), and how many icons
@@ -144,16 +143,14 @@ private class PackCandidates(
 /** Every app; the ones set one by one apart. (Colour icons exist for every app, Monet icons for most.) */
 @WorkerThread
 private fun loadCandidates(ctx: Context): Candidates {
-    val rules = Store.previewRules()
-    val revision = Store.revision
-    val c = Store.config
+    val preview = previewData(ctx)
     val custom = ArrayList<Candidate>()
     val other = ArrayList<Candidate>()
-    Apps.load(ctx).forEach { e ->
-        val source = Sources.of(ctx, e, rules)
-        if (Apps.ruleFor(c, e).second != null) custom += Candidate(e, source) else other += Candidate(e, source)
+    preview.apps.forEach { e ->
+        val source = Sources.of(ctx, e, preview.rules)
+        if (Apps.ruleFor(preview.config, e).second != null) custom += Candidate(e, source) else other += Candidate(e, source)
     }
-    return Candidates(custom, other, rules, revision)
+    return Candidates(custom, other, preview)
 }
 
 @WorkerThread
@@ -725,9 +722,11 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                             // icon pack's), or its own colour icon when the library takes only those.
                             if (content.mono) {
                                 val dark = androidx.compose.foundation.isSystemInDarkTheme()
-                                PreviewImage("lib:$target:${cur.revision}:$dark", Spacing.Space700, { Previews.drawerIcon(ctx, cand.entry, size) }) {
-                                    Previews.forApp(ctx, cand.entry, cur.rules, size, dark, launcher = false).bitmap
-                                }
+                                val d = cur.preview
+                                PreviewImage(
+                                    d.key("glyph", cand.entry, dark), Spacing.Space700, { Previews.drawerIcon(ctx, cand.entry, size) },
+                                    current = { d.current(ctx) },
+                                ) { Previews.forApp(ctx, cand.entry, d.rules, size, dark, launcher = false).bitmap }
                             } else {
                                 PreviewImage("app-color:$target:$size", Spacing.Space700) { LibraryMaker.colorPreview(ctx, cand.entry, size) }
                             }

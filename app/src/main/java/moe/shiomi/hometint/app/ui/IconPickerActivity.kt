@@ -65,6 +65,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
@@ -77,7 +78,7 @@ import moe.shiomi.hometint.core.Resolver
  * mask by the caller) or the system redraw set (by package). MODE_BROWSE only shows a library.
  */
 class IconPickerActivity : ComposeActivity() {
-    /** A grid cell; search matches [terms] (the label plus, e.g., the file name behind it). */
+    /** A grid cell; [key] names what its picture is made from; search matches [terms] (the label plus, e.g., the file name behind it). */
     private class Cell(
         val key: String,
         val label: String,
@@ -91,7 +92,9 @@ class IconPickerActivity : ComposeActivity() {
 
     /** Library [lib]'s [icon], to be replaced by a picture. */
     private class Replace(val lib: String, val icon: LibIcon)
-    private class Groups(val options: List<Pair<String, String>>, val cells: List<Cell>)
+
+    /** [around]: what else the cells' pictures depend on (Previews.surroundings). */
+    private class Groups(val options: List<Pair<String, String>>, val cells: List<Cell>, val around: String = "")
 
     private val mode get() = intent.getStringExtra(EXTRA_MODE) ?: MODE_LIBRARY
     private val target get() = intent.getStringExtra(EXTRA_TARGET)?.let(ComponentName::unflattenFromString)
@@ -163,7 +166,7 @@ class IconPickerActivity : ComposeActivity() {
                     else LazyVerticalGrid(
                         columns = GridCells.Adaptive(CELL),
                         contentPadding = PaddingValues(horizontal = windowMargin(), vertical = Spacing.Space100),
-                    ) { cells(cells, suggestedHeaders = false, onReplace) }
+                    ) { cells(cells, data?.around.orEmpty(), suggestedHeaders = false, onReplace) }
                 }
             },
         ) { padding ->
@@ -189,14 +192,14 @@ class IconPickerActivity : ComposeActivity() {
                         }
                     }
                 }
-                cells(d.cells, suggestedHeaders = true, onReplace)
+                cells(d.cells, d.around, suggestedHeaders = true, onReplace)
             }
         }
         StatusBarProtection()
         }
     }
 
-    private fun LazyGridScope.cells(all: List<Cell>, suggestedHeaders: Boolean, onReplace: (Replace, ReplaceHow) -> Unit) {
+    private fun LazyGridScope.cells(all: List<Cell>, around: String, suggestedHeaders: Boolean, onReplace: (Replace, ReplaceHow) -> Unit) {
         val suggested = all.filter { it.suggested }
         val rest = all.filter { !it.suggested }
         fun section(header: Int?, list: List<Cell>) {
@@ -204,7 +207,7 @@ class IconPickerActivity : ComposeActivity() {
             if (header != null) item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") { GroupHeader(stringResource(header)) }
             // Libraries and icon packs often use one image for several apps, so the image key alone repeats (the
             // grid throws on a repeated key): the section and position make it unique.
-            items(list.size, key = { "$header:$it:${list[it].key}" }, contentType = { "icon" }) { i -> IconCell(list[i], onReplace) }
+            items(list.size, key = { "$header:$it:${list[it].key}" }, contentType = { "icon" }) { i -> IconCell(list[i], around, onReplace) }
         }
         if (suggestedHeaders && suggested.isNotEmpty()) {
             section(R.string.suggested, suggested)
@@ -215,7 +218,8 @@ class IconPickerActivity : ComposeActivity() {
     }
 
     @Composable
-    private fun IconCell(c: Cell, onReplace: (Replace, ReplaceHow) -> Unit) {
+    private fun IconCell(c: Cell, around: String, onReplace: (Replace, ReplaceHow) -> Unit) {
+        val ctx = LocalContext.current
         // Browsing a library, a tap opens what can be done to the icon (m3 menus: actions on the item).
         var menu by remember { mutableStateOf(false) }
         Box {
@@ -233,7 +237,7 @@ class IconPickerActivity : ComposeActivity() {
                 .padding(vertical = Spacing.Space100),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PreviewImage(c.key + ":" + Store.revision, Spacing.Space700, task = c.load)
+            PreviewImage(c.key + ":" + around, Spacing.Space700, current = { Previews.surroundings(ctx) == around }, task = c.load)
             Text(
                 c.label,
                 style = MaterialTheme.typography.labelSmall,
@@ -261,6 +265,7 @@ class IconPickerActivity : ComposeActivity() {
 
     private fun load(ctx: Context, selected: String?): Groups {
         val size = ctx.resources.getDimensionPixelSize(R.dimen.grid_icon)
+        val around = Previews.surroundings(ctx)
         return when (mode) {
             MODE_PACK -> {
                 val packs = IconPacks.list(ctx)
@@ -284,9 +289,11 @@ class IconPickerActivity : ComposeActivity() {
                 }
                 fun picture(drawable: String) = IconPacks.drawable(ctx, pkg, drawable)?.let { IconPacks.drawn(it, size) }
                 val items = runCatching { IconPacks.items(ctx, pkg) }.getOrElse { emptyList() }
+                // (The pack as it is installed: an update may draw an icon anew under its old name.)
+                val pack = "pack:$pkg:${Apps.place(ctx, pkg)}"
                 val cells = items.mapTo(ArrayList()) { item ->
                     val label = appLabel(item) ?: item.drawable
-                    Cell("pack:$pkg:${item.drawable}", label, cn != null && IconPacks.matches(item, cn.packageName, cn.className),
+                    Cell("$pack:${item.drawable}", label, cn != null && IconPacks.matches(item, cn.packageName, cn.className),
                         Intent().putExtra(EXTRA_PACK, pkg).putExtra(EXTRA_DRAWABLE, item.drawable), terms = label + " " + item.drawable) {
                         picture(item.drawable)
                     }
@@ -296,10 +303,10 @@ class IconPickerActivity : ComposeActivity() {
                 for (p in IconPacks.pickable(ctx, pkg)) {
                     if (!listed.add(p.drawable)) continue
                     val label = p.name ?: p.drawable
-                    cells += Cell("pack:$pkg:${p.drawable}", label, false, Intent().putExtra(EXTRA_PACK, pkg).putExtra(EXTRA_DRAWABLE, p.drawable),
+                    cells += Cell("$pack:${p.drawable}", label, false, Intent().putExtra(EXTRA_PACK, pkg).putExtra(EXTRA_DRAWABLE, p.drawable),
                         terms = label + " " + p.drawable + " " + p.category) { picture(p.drawable) }
                 }
-                Groups(packs.map { it.pkg to it.label }, cells)
+                Groups(packs.map { it.pkg to it.label }, cells, around)
             }
             MODE_REDRAW -> {
                 val pkgs = LinkedHashSet<String>()
@@ -311,13 +318,13 @@ class IconPickerActivity : ComposeActivity() {
                 val here = AppNames.here(ctx)
                 val cells = pkgs.sorted().map { pkg ->
                     val label = pkg.takeIf(here::contains)?.let { AppNames.read(ctx, it) } ?: pkg
-                    Cell("redraw:$pkg", label, pkg == target?.packageName, Intent().putExtra(EXTRA_PKG, pkg)) {
+                    Cell("redraw:$pkg:${Resolver.redrawStamp(pkg, null)}", label, pkg == target?.packageName, Intent().putExtra(EXTRA_PKG, pkg)) {
                         Resolver.systemRedrawFile(pkg, null)?.let(Resolver::redrawBitmap)?.let {
                             Previews.themed(ctx, it.toDrawable(ctx.resources), size)
                         }
                     }
                 }
-                Groups(emptyList(), cells)
+                Groups(emptyList(), cells, around)
             }
             else -> {
                 val only = intent.getStringExtra(EXTRA_LIBRARY)
@@ -355,7 +362,7 @@ class IconPickerActivity : ComposeActivity() {
                         else Store.mask(icon.file)?.let { Previews.themed(ctx, it.toDrawable(ctx.resources), size) }
                     }
                 }
-                Groups(libs.map { it.id to it.title(locale) }, cells)
+                Groups(libs.map { it.id to it.title(locale) }, cells, around)
             }
         }
     }

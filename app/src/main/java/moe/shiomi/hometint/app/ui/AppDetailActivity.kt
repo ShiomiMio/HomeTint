@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -402,6 +403,8 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
             shapes = shapes,
             colors = segmentedColors(),
             // What it gives, before it is chosen; the one chosen as it is.
+            // (Kept for these settings alone, as the colour options': what one would give goes by more than how the app is now,
+            // such as other libraries' icons.)
             leadingContent = {
                 OptionPicture(o.icon, when {
                     isSel -> "detail:${entry.activityTarget}:${Store.revision}:$pageDark"
@@ -587,9 +590,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
 @Composable
 private fun AppLook(entry: AppEntry, color: Boolean) {
     val ctx = LocalContext.current
-    val tick = Store.tick.intValue
-    val px = LocalResources.current.getDimensionPixelSize(R.dimen.list_icon)
-    val revision = remember(tick) { Store.revision }
+    val data = rememberPreviewData().value
     Row(Modifier.padding(top = Spacing.Space200).fillMaxWidth().clip(MaterialTheme.shapes.large)) {
         listOf(false, true).forEach { dark ->
             val scheme = remember(dark, UiPrefs.colorMode, UiPrefs.style) { Theming.scheme(ctx, dark, UiPrefs.colorMode, UiPrefs.style) }
@@ -598,12 +599,7 @@ private fun AppLook(entry: AppEntry, color: Boolean) {
                     Modifier.weight(1f).background(MaterialTheme.colorScheme.surfaceBright).padding(Spacing.Space200).semantics(mergeDescendants = true) {},
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // (The same pictures as the lists': the "app:" and "color:" keys.)
-                    if (color) PreviewImage("color:${entry.activityTarget}:$revision:$dark", Spacing.Space800) {
-                        Previews.colorIcon(ctx, entry, Store.colorMap(Store.config, null), px, dark)
-                    } else PreviewImage("app:${entry.activityTarget}:$revision:$dark", Spacing.Space800, { Previews.drawerIcon(ctx, entry, px) }) {
-                        Previews.forApp(ctx, entry, Store.previewRules(), px, dark).bitmap
-                    }
+                    if (data != null) AppPicture(data, entry, color, dark, Spacing.Space800) else Spacer(Modifier.size(Spacing.Space800))
                     Text(
                         stringResource(if (dark) R.string.theme_dark else R.string.theme_light),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

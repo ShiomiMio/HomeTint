@@ -135,10 +135,7 @@ private enum class AppFilter(val label: Int, val mono: Boolean = true, val color
 }
 
 /** [own]: an app is being picked for something else than its Monet icon: each shows as itself. [oplus]: on ColorOS (Labels.original). */
-private class AppsData(val items: List<AppItem>, val preview: PreviewData, val own: Boolean = false, val oplus: Boolean = false) {
-    val rules get() = preview.rules
-    val revision get() = preview.revision
-}
+private class AppsData(val items: List<AppItem>, val preview: PreviewData, val own: Boolean = false, val oplus: Boolean = false)
 
 /**
  * Every app's icon, as a list (what each comes from) or as a grid (how they look together): Monet or colour, light or
@@ -530,23 +527,14 @@ private fun LazyListScope.appGroup(
         val own = if (pick || !set) null else stringResource(R.string.filter_custom)
         val leading: @Composable () -> Unit = {
             val size = resources.getDimensionPixelSize(R.dimen.list_icon)
-            // (Keys as every page draws them: the app's own layer and its Monet icon apart, each in light or dark
-            // colours; the grid and the create page share the "app:" ones.)
+            // (The app's own layer has a key apart from its Monet icon's, in light or dark colours.)
             if (pick && d.own) {
                 PreviewImage("drawer:${item.entry.activityTarget}", Spacing.Space700) { Previews.drawerIcon(ctx, item.entry, size) }
             } else if (pick) {
                 PreviewImage("native:${item.entry.activityTarget}:$dark", Spacing.Space700, { Previews.drawerIcon(ctx, item.entry, size) }) {
                     Previews.themed(ctx, Resolver.nativeMono(ctx.packageManager, item.entry.info), size, dark)
                 }
-            } else if (color) {
-                PreviewImage("color:${item.entry.activityTarget}:${d.revision}:$dark", Spacing.Space700) {
-                    Previews.colorIcon(ctx, item.entry, d.preview.colors, size, dark)
-                }
-            } else {
-                PreviewImage("app:${item.entry.activityTarget}:${d.revision}:$dark", Spacing.Space700, { Previews.drawerIcon(ctx, item.entry, size) }) {
-                    Previews.forApp(ctx, item.entry, d.rules, size, dark).bitmap
-                }
-            }
+            } else AppPicture(d.preview, item.entry, color, dark, Spacing.Space700)
         }
         if (selection?.active == true) {
             val on = target in selection.chosen
@@ -595,19 +583,17 @@ private fun matches(i: AppItem, f: AppFilter, color: Boolean, noMono: Set<String
 
 private fun loadApps(ctx: Context, pick: Boolean, any: Boolean): AppsData {
     val t0 = android.os.SystemClock.elapsedRealtime()
-    val rules = Store.previewRules()
-    val revision = Store.revision
-    val c = Store.config
-    val apps = Apps.load(ctx)
-    val colors = if (pick) emptyMap() else Store.colorMap(c, null)
-    val items = apps.mapNotNull { e ->
+    val preview = previewData(ctx)
+    val rules = preview.rules
+    val c = preview.config
+    val items = preview.apps.mapNotNull { e ->
         if (pick) {
             if (!any && !Sources.hasNative(ctx, e)) null else AppItem(e, Resolver.Source.NATIVE, false, 1f)
         } else {
             val rule = Apps.ruleFor(c, e).second
             val source = Sources.of(ctx, e, rules)
             val own = c.colorRules[e.activityTarget] ?: c.colorRules[e.pkg]
-            val from = (colors[e.activityTarget] ?: colors[e.pkg])?.takeIf { it != "-" }?.let {
+            val from = (preview.colors[e.activityTarget] ?: preview.colors[e.pkg])?.takeIf { it != "-" }?.let {
                 own?.let { r ->
                     ctx.getString(when (r.from) {
                         "library" -> R.string.stage_library
@@ -622,5 +608,5 @@ private fun loadApps(ctx: Context, pick: Boolean, any: Boolean): AppsData {
     // (Timing for the log export, which carries the app's logcat on purpose.)
     @Suppress("LogConditional")
     android.util.Log.i("HomeTint", "apps list: ${items.size} apps in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-    return AppsData(items, PreviewData(apps, rules, colors, revision), own = any, oplus = Launchers.isOplus(ctx))
+    return AppsData(items, preview, own = any, oplus = Launchers.isOplus(ctx))
 }

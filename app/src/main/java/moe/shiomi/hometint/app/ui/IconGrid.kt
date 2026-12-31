@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,7 +46,6 @@ import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
-import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
@@ -103,8 +101,6 @@ internal fun LazyListScope.iconGrid(
 private fun IconCell(
     e: AppEntry, d: PreviewData, color: Boolean, dark: Boolean, chosen: Boolean?, modifier: Modifier, onHold: () -> Unit, onTap: () -> Unit,
 ) {
-    val ctx = LocalContext.current
-    val size = LocalResources.current.getDimensionPixelSize(R.dimen.list_icon)
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier
@@ -121,14 +117,7 @@ private fun IconCell(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
-            if (color) {
-                PreviewImage("color:${e.activityTarget}:${d.revision}:$dark", Spacing.Space700) { Previews.colorIcon(ctx, e, d.colors, size, dark) }
-            } else {
-                // Its Monet icon, else (no glyph: the launcher keeps it) its own icon.
-                PreviewImage("app:${e.activityTarget}:${d.revision}:$dark", Spacing.Space700, { Previews.drawerIcon(ctx, e, size) }) {
-                    Previews.forApp(ctx, e, d.rules, size, dark).bitmap
-                }
-            }
+            AppPicture(d, e, color, dark, Spacing.Space700)
             if (chosen == true) Icon(
                 painterResource(R.drawable.ic_check), contentDescription = null, tint = scheme.onPrimary,
                 modifier = Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(scheme.primary).padding(Spacing.Space25).size(Spacing.Space200),

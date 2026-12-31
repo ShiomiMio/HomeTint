@@ -78,7 +78,7 @@ object Store {
     var config = Config()
         private set
 
-    /** Bumped on every change; previews key their caches on it. */
+    /** Bumped on every change: what was read before one is of other settings (PreviewData). */
     @Volatile
     var revision = 0L
         private set
