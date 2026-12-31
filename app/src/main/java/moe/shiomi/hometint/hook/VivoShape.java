@@ -51,6 +51,8 @@ final class VivoShape {
     /** Whether the outline kept was looked at. */
     private static volatile boolean looked;
     private static final AtomicBoolean asked = new AtomicBoolean();
+    /** Set while the cut is HomeTint's own call: that says nothing of the outline the launcher uses. */
+    private static final ThreadLocal<Boolean> own = new ThreadLocal<>();
     /** On the main thread alone. */
     private static int onTheWay;
 
@@ -61,6 +63,7 @@ final class VivoShape {
             return;
         }
         x.hook(cut).intercept(chain -> {
+            if (own.get() != null) return chain.proceed();
             Object[] a = chain.getArgs().toArray();
             a[0] = a[6] = null;
             a[7] = false;
@@ -109,23 +112,28 @@ final class VivoShape {
 
     /** What the last start knew, as long as the same outline is chosen: the first icons are drawn before any is cut. */
     private static Object[] known() {
-        Object[] a = last;
-        if (a != null || looked) return a;
+        // (Read again: it may have come in between.)
+        return last != null || looked ? last : stored();
+    }
+
+    private static synchronized Object[] stored() {
+        if (last != null || looked) return last;
         String is = chosen();
         if (is.isEmpty()) return null;
-        looked = true;
         File f = new File(CrashGuard.dir(), FILE);
         if (f.isFile()) try {
             List<String> l = Files.readAllLines(f.toPath());
             if (l.size() == 6 && l.get(0).equals(is)) {
-                chosen = is;
-                last = a = new Object[]{null, Integer.valueOf(l.get(1)), Integer.valueOf(l.get(2)), Integer.valueOf(l.get(3)), Integer.valueOf(l.get(4)),
+                Object[] a = {null, Integer.valueOf(l.get(1)), Integer.valueOf(l.get(2)), Integer.valueOf(l.get(3)), Integer.valueOf(l.get(4)),
                         Boolean.valueOf(l.get(5)), null, false};
+                chosen = is;
+                last = a;
             }
         } catch (IOException | RuntimeException e) {
             ModuleMain.log("vivo's own icon outline is asked for again: " + e);
         }
-        return a;
+        looked = true;
+        return last;
     }
 
     private static void keep(Object[] a, String is) {
@@ -162,14 +170,23 @@ final class VivoShape {
         Object[] a = known();
         if (a == null) {
             missed = true;
-            return;
+            // (Known by now: whoever found it may have asked before for what was missed.)
+            a = last;
+            if (a == null) return;
         }
         try {
             Bitmap white = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             white.eraseColor(Color.WHITE);
             a = a.clone();
             a[0] = white;
-            if (!(cut.invoke(null, a) instanceof Bitmap b)) return;
+            own.set(true);
+            Object done;
+            try {
+                done = cut.invoke(null, a);
+            } finally {
+                own.remove();
+            }
+            if (!(done instanceof Bitmap b)) return;
             Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
             p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             c.drawBitmap(b, null, new Rect(0, 0, size, size), p);

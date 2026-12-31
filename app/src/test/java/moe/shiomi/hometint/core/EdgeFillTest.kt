@@ -62,6 +62,17 @@ class EdgeFillTest {
     }
 
     @Test
+    fun aLogoWithoutAPlateKeepsItsOutline() {
+        // A diamond of four colours, as wide as the picture.
+        val px = IntArray(n * n) {
+            val x = it % n - n / 2
+            val y = it / n - n / 2
+            if (abs(x) + abs(y) > n / 2 - 1) 0 else if (x < 0) (if (y < 0) grey(0) else 0xFFFF0000.toInt()) else if (y < 0) 0xFF00FF00.toInt() else 0xFF0000FF.toInt()
+        }
+        assertTrue(EdgeFill.behind(px, n, n, average).all { it == average })
+    }
+
+    @Test
     fun picturesOfAFewPoints() {
         for (side in 1..12) {
             val px = IntArray(side * side) { if (it % 2 == 0) grey(255) else 0 }

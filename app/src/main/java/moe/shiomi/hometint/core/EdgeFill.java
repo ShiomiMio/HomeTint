@@ -6,7 +6,7 @@ package moe.shiomi.hometint.core;
  * What goes behind the clear parts of a picture that is cut to a shape squarer than its own: each clear point takes the
  * colours of the picture's edge beside and above or below it, so a plate with a colour gradient goes on into the corners
  * without a seam. Where the edge has several colours (a colour wheel) those would be stripes: each goes on outwards from
- * the middle instead. A motley edge (a photo's) gives one colour, its average.
+ * the middle instead. A motley edge (a photo's), or one of a picture that is no plate, gives one colour, its average.
  */
 final class EdgeFill {
     private EdgeFill() {}
@@ -23,6 +23,8 @@ final class EdgeFill {
     private static final int MOTLEY = 10;
     /** The part of the edge on either side of a point that says which colour is there: what is narrower is left out. */
     private static final int NARROW = 48;
+    /** How far a plate reaches from its middle on every side at least, as a share of its own. (A circle: a half.) */
+    private static final double PLATE = 0.45;
 
     /** The opaque colours to draw behind picture [px] ([w] × [h], ARGB, not premultiplied); [average] is its edge's. */
     static int[] behind(int[] px, int w, int h, int average) {
@@ -59,7 +61,7 @@ final class EdgeFill {
         return out;
     }
 
-    /** [out]: what is clear outside of the picture takes the colour of its edge towards the middle; nothing where that is motley. */
+    /** [out]: what is clear outside of the picture takes the colour of its edge towards the middle; nothing where that is motley, or for no plate. */
     private static void outwards(int[] px, int w, int h, int[] left, int[] right, int[] top, int[] bottom, int[] out) {
         int x0 = w, x1 = -1, y0 = -1, y1 = -1;
         for (int y = 0; y < h; y++) {
@@ -78,7 +80,8 @@ final class EdgeFill {
             // (From outside inwards to the first point that is the picture's own.)
             double r = Math.min(dx == 0 ? w : (dx > 0 ? w - 1 - cx : cx) / Math.abs(dx), dy == 0 ? h : (dy > 0 ? h - 1 - cy : cy) / Math.abs(dy));
             while (r >= 0 && (at(px, w, h, cx + r * dx, cy + r * dy) >>> 24) < OPAQUE) r--;
-            if (r < 0) return;
+            // (No plate: a triangle or a pinwheel would run into what is behind it, its own colours.)
+            if (r < PLATE * Math.min(x1 - x0, y1 - y0)) return;
             int inside = at(px, w, h, cx + (r - INSIDE) * dx, cy + (r - INSIDE) * dy);
             ring[k] = (inside >>> 24) < OPAQUE ? at(px, w, h, cx + r * dx, cy + r * dy) : inside;
         }
