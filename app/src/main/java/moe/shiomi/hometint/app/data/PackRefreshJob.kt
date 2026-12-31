@@ -52,8 +52,12 @@ class PackRefreshJob : JobService() {
                         cancel(NEW_APPS)
                     }
                 } else if (params.jobId == NEW_APPS) {
-                    // (Such a job runs once.)
-                    getSystemService(JobScheduler::class.java)?.let { awaitNewApps(applicationContext, it) }
+                    // (Such a job runs once. It did what the periodic one does, whose period starts anew: with HyperOS'
+                    // icons each run of a day counts, see refreshPeriod.)
+                    getSystemService(JobScheduler::class.java)?.let {
+                        awaitNewApps(applicationContext, it)
+                        startPeriod(applicationContext, it, HyperOsIconsJob.refreshPeriod(applicationContext))
+                    }
                 }
                 jobFinished(params, false)
             }
@@ -90,7 +94,11 @@ class PackRefreshJob : JobService() {
             if (Edition.MODULE && js.getPendingJob(NEW_APPS) == null) awaitNewApps(ctx, js)
             // (HyperOS: fewer, or they leave none for the jobs that follow dark mode.)
             val period = HyperOsIconsJob.refreshPeriod(ctx)
-            if (js.getPendingJob(ID)?.intervalMillis == period) return
+            if (js.getPendingJob(ID)?.intervalMillis != period) startPeriod(ctx, js, period)
+        }
+
+        /** The periodic job, its first [period] from now on. */
+        internal fun startPeriod(ctx: Context, js: JobScheduler, period: Long) {
             js.schedule(
                 JobInfo.Builder(ID, ComponentName(ctx, PackRefreshJob::class.java))
                     // (Anywhere in its second half: with other apps' jobs, while the phone is awake for them.)
