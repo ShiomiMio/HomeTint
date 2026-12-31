@@ -25,6 +25,11 @@ class PackStateTest {
         mapOf("com.a/A" to PackState.mark(hash, own = false), "com.b/B" to PackState.mark(hash, own = true), "com.c/C" to ""), "look", 1000,
     )
 
+    /** [state] of a colour pack that also has com.d's icon. */
+    private val holding = state.copy(others = mapOf("com.d/D" to PackState.mark(hash, own = false)))
+
+    private fun lacks(s: PackState, here: List<String>, covered: (String) -> Boolean) = s.lacks(here, covered) { PackState.mark(hash, own = false) }
+
     private fun record(pkg: String, versionCode: Long) =
         IconPackExport.Record(pkg, pkg, versionCode, IconPackExport.Style.MONET, hidden = false, icons = 1, stamp = "s", at = 0)
 
@@ -41,12 +46,24 @@ class PackStateTest {
     fun onlyANewAppItWouldHaveAnIconForMakesItOutOfDate() {
         val here = listOf("com.a/A", "com.c/C")
         // (com.b is gone; com.c never had an icon.)
-        assertFalse(state.lacks(here) { true })
-        assertTrue(state.lacks(here + "com.d/D") { it == "com.d/D" })
-        assertFalse(state.lacks(here + "com.d/D") { false })
+        assertFalse(lacks(state, here) { true })
+        assertTrue(lacks(state, here + "com.d/D") { it == "com.d/D" })
+        assertFalse(lacks(state, here + "com.d/D") { false })
         assertEquals(1, state.missing(here) { true })
         assertEquals(1, state.missing(here + "com.d/D") { true })
         assertEquals(2, state.missing(here + "com.d/D") { false })
+    }
+
+    @Test
+    fun anAppThePackHasTheIconOfAlreadyLeavesItAsItIs() {
+        val here = listOf("com.a/A", "com.d/D")
+        assertFalse(lacks(holding, here) { true })
+        assertEquals(0, holding.missing(here) { true })
+        // Another icon now, or none it is known to have for this entry point of the app.
+        assertTrue(holding.lacks(here, { true }) { PackState.mark(hash.reversed(), own = false) })
+        assertTrue(lacks(holding, here + "com.d/Other") { true })
+        // A state from before HomeTint kept them. (On One UI with Theme Park every state counts as one: IconPackExport.stateOf.)
+        assertTrue(lacks(state, here) { true })
     }
 
     @Test
@@ -57,6 +74,11 @@ class PackStateTest {
         assertTrue(PackState.iconsChanged(state, state.copy(icons = state.icons + ("com.d/D" to PackState.mark(hash, own = false)))))
         assertTrue(PackState.iconsChanged(state, state.copy(icons = state.icons + ("com.b/B" to PackState.mark(hash.reversed(), own = true)))))
         assertTrue(PackState.iconsChanged(state, state.copy(look = "other")))
+        // One the version before had already for the app, not here then: the same, or another one.
+        assertFalse(PackState.iconsChanged(holding, state.copy(icons = state.icons + holding.others)))
+        assertTrue(PackState.iconsChanged(holding, state.copy(icons = state.icons + ("com.d/D" to PackState.mark(hash.reversed(), own = false)))))
+        // (What a version has for apps not here is on no home screen.)
+        assertFalse(PackState.iconsChanged(state, holding))
         // (Made before HomeTint kept them: not known.)
         assertTrue(PackState.iconsChanged(null, state))
     }
@@ -69,7 +91,11 @@ class PackStateTest {
         PackState.write(ctx, old, state)
         PackState.write(ctx, new, state.copy(stale = true))
         assertEquals(state, PackState.read(ctx, old))
+        // (As HomeTint wrote it before it kept icons for apps not here.)
+        assertFalse(File(ctx.filesDir, "icon_pack_state/p.a-1.json").readText().contains("others"))
         assertEquals(state.copy(stale = true), PackState.read(ctx, new))
+        PackState.write(ctx, old, holding)
+        assertEquals(holding, PackState.read(ctx, old))
         PackState.prune(ctx, listOf(new))
         assertNull(PackState.read(ctx, old))
         assertEquals(state.copy(stale = true), PackState.read(ctx, new))

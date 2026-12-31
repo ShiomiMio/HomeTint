@@ -52,7 +52,8 @@ import org.json.JSONObject
  * Expressive dialog whose switch hides the pack's launcher entry) with its own manifest, the template's resource table
  * renamed to the pack's package plus the icons and icon map, signed with a key kept in this phone's Android Keystore, and
  * installed with the system installer (the first time the user confirms; later versions update it). A pack is a
- * snapshot: after its icons change, or an app it has an icon for is installed, it is made again ([match]).
+ * snapshot: after its icons change, or an app is installed that it would have an icon for and hasn't, it is made again
+ * ([match]).
  */
 object IconPackExport {
     /** Every exported pack's package starts with this ("…iconpack.p" + random hex). */
@@ -347,7 +348,7 @@ object IconPackExport {
         // (Installed again after it was removed: its icons were gone meanwhile.)
         val now = runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.getOrNull()
         if (now != null && now.firstInstallTime == now.lastUpdateTime) return true
-        fun state(list: List<Record>) = list.firstOrNull { it.pkg == pkg }?.let { PackState.read(ctx, it) }
+        fun state(list: List<Record>) = list.firstOrNull { it.pkg == pkg }?.let { stateOf(ctx, it) }
         return PackState.iconsChanged(state(records(ctx)), state(pending(ctx)))
     }
 
@@ -901,9 +902,18 @@ object IconPackExport {
     class Match(val changed: Boolean, val missing: Int)
 
     /**
+     * What pack [r] holds ([PackState]), as far as the home app shows it: One UI's icons are a theme Theme Park made of a
+     * pack, which may have none for an app installed since, whatever the pack has for it.
+     */
+    private fun stateOf(ctx: Context, r: Record): PackState? = PackState.read(ctx, r)?.let {
+        if (it.others.isNotEmpty() && moe.shiomi.hometint.app.Launchers.themesPacks(ctx)) it.copy(others = emptyMap()) else it
+    }
+
+    /**
      * Whether pack [r] would come out otherwise made now: other settings ([stamp]), an app here since that it would have an
-     * icon for, or (a pack of HomeTint's own Monet icons) an app updated since with another icon of its own. Apps gone
-     * don't count, nor new ones without an icon: the pack's icons stay the same.
+     * icon for and hasn't, or (a pack of HomeTint's own Monet icons) an app updated since with another icon of its own.
+     * Apps gone don't count, nor new ones without an icon, nor those a colour pack has the icon of already
+     * (PackState.others): the pack's icons stay the same.
      */
     @WorkerThread
     fun match(ctx: Context, r: Record): Match {
@@ -915,11 +925,12 @@ object IconPackExport {
             return Match(oldStamp(c, r, all.filter { it.pkg !in packs }) != r.stamp, r.missing)
         }
         // (Lost: the next version has one.)
-        val state = PackState.read(ctx, r) ?: return Match(true, r.missing)
+        val state = stateOf(ctx, r) ?: return Match(true, r.missing)
         val apps = all.filter { !it.pkg.startsWith(PACKAGE_PREFIX) && it.pkg !in packs }
         val here = apps.map { it.activityTarget }
-        val covered = covers(c, r.style)
-        val changed = state.stale || stamp(r) != r.stamp || state.lacks(here, covered) ||
+        val colors = Store.colorMap(c, null)
+        val covered = covers(c, r.style, colors)
+        val changed = state.stale || stamp(r) != r.stamp || state.lacks(here, covered) { markOf(colors, it) } ||
             (r.style == Style.MONET && r.library == null && otherIcon(ctx, c, r, state, all, apps))
         return Match(changed, state.missing(here, covered))
     }
@@ -949,11 +960,10 @@ object IconPackExport {
 
     /**
      * Which app entries ("package/class") a pack of [style] made from [c] has an icon for: with colour icons, the ones the
-     * settings and libraries give one; with Monet icons every app, unless only libraries (and rules) are a source of them.
+     * settings and libraries give one ([colors]); with Monet icons every app, unless only libraries (and rules) are a source
+     * of them.
      */
-    internal fun covers(c: Config, style: Style): (String) -> Boolean {
-        fun <V> of(map: Map<String, V>, t: String): V? = map[t] ?: map[t.substringBefore('/')]
-        val colors = Store.colorMap(c, null)
+    internal fun covers(c: Config, style: Style, colors: Map<String, String> = Store.colorMap(c, null)): (String) -> Boolean {
         val colour = { t: String -> of(colors, t).let { it != null && it != "-" } }
         if (style == Style.COLOR) return colour
         val sources = c.chain.filter { it.enabled }.map { it.stage }
@@ -964,6 +974,12 @@ object IconPackExport {
             of(masks, t) != null || colour(t) || (rule != null && rule != moe.shiomi.hometint.core.Rules.Kind.AUTO && rule != moe.shiomi.hometint.core.Rules.Kind.NONE)
         }
     }
+
+    /** [map]'s value for app entry [t], or for its package. */
+    private fun <V> of(map: Map<String, V>, t: String): V? = map[t] ?: map[t.substringBefore('/')]
+
+    /** What PackState keeps of the colour icon [colors] (Store.colorMap) gives app entry [t]; null when it gives none. */
+    internal fun markOf(colors: Map<String, String>, t: String): String? = of(colors, t)?.let { IconPackBuild.colorMark(it) }
 
     /** What stamps start with since a pack's apps are kept apart from them (PackState): older ones are 40 hex digits. */
     private const val STAMP = "2:"

@@ -204,6 +204,9 @@ object Launchers {
         return (chosen == null || chosen == pack) && readsPacks(ctx, home)
     }
 
+    /** Whether One UI is the home app and shows icon packs as themes, which Theme Park makes of a pack's icons ([keepsOldPack]). */
+    fun themesPacks(ctx: Context): Boolean = home(ctx) == SAMSUNG && readsPacks(ctx, SAMSUNG)
+
     /**
      * Whether the module in home app [home] draws an updated pack's icons again by itself, which the home app alone
      * wouldn't ([keepsOldPack]).
