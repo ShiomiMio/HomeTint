@@ -635,7 +635,7 @@ final class PackLaunchers {
         return !full || Process.myUserHandle().equals(user) ? d : ctx.getPackageManager().getUserBadgedIcon(d, user);
     }
 
-    private static Context context() {
+    static Context context() {
         return StatusReport.application();
     }
 
