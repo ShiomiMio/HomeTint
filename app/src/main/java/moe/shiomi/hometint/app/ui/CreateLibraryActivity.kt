@@ -72,6 +72,7 @@ import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.ColorShape
 import moe.shiomi.hometint.app.data.Convert
+import moe.shiomi.hometint.app.data.Drafts
 import moe.shiomi.hometint.app.data.IconPacks
 import moe.shiomi.hometint.app.data.LibSource
 import moe.shiomi.hometint.app.data.Libraries
@@ -82,7 +83,6 @@ import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.core.Resolver
-import moe.shiomi.hometint.core.Rules
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
 import moe.shiomi.hometint.format.bestEffort
@@ -123,7 +123,7 @@ private enum class IconSource { CURRENT, PACK }
 
 private class Candidate(val entry: AppEntry, val source: Resolver.Source)
 
-private class Candidates(val custom: List<Candidate>, val other: List<Candidate>, val rules: Rules, val revision: Long)
+private class Candidates(val custom: List<Candidate>, val other: List<Candidate>, val preview: PreviewData)
 
 /**
  * The apps on this phone an icon pack has an icon for, the pack's icons by package (read once), and how many icons
@@ -144,16 +144,14 @@ private class PackCandidates(
 /** Every app; the ones set one by one apart. (Colour icons exist for every app, Monet icons for most.) */
 @WorkerThread
 private fun loadCandidates(ctx: Context): Candidates {
-    val rules = Store.previewRules()
-    val revision = Store.revision
-    val c = Store.config
+    val preview = previewData(ctx)
     val custom = ArrayList<Candidate>()
     val other = ArrayList<Candidate>()
-    Apps.load(ctx).forEach { e ->
-        val source = Sources.of(ctx, e, rules)
-        if (Apps.ruleFor(c, e).second != null) custom += Candidate(e, source) else other += Candidate(e, source)
+    preview.apps.forEach { e ->
+        val source = Sources.of(ctx, e, preview.rules)
+        if (Apps.ruleFor(preview.config, e).second != null) custom += Candidate(e, source) else other += Candidate(e, source)
     }
-    return Candidates(custom, other, rules, revision)
+    return Candidates(custom, other, preview)
 }
 
 @WorkerThread
@@ -242,27 +240,45 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
     var contentPack by rememberSaveable { mutableStateOf(madeContent?.takeIf { made?.kind == LibSource.PACK } ?: LibraryMaker.Content.COLOR) }
     // Every icon of the pack (what it has beyond icons for apps too), or only this phone's apps.
     var whole by rememberSaveable { mutableStateOf(made?.whole == true || (updateId == null && migrate != null)) }
-    val defaultName = stringResource(R.string.default_library_name)
-    val name = rememberTextFieldState(updating?.name ?: defaultName)
-    val author = rememberTextFieldState(updating?.author ?: authorPrefs(ctx).getString("author", "").orEmpty())
-    val description = rememberTextFieldState(updating?.description.orEmpty())
-    val version = rememberTextFieldState(updating?.let { Versions.next(it.version) } ?: "1.0")
-    // (A new library starts with the licence chosen last time, as the author.)
-    var license by rememberSaveable { mutableStateOf(updating?.license ?: authorPrefs(ctx).getString("license", "").orEmpty()) }
+    // The info of a new library (name, author, description, version, licence, homepage): the author and licence given last time.
+    val ownInfo = listOf(stringResource(R.string.default_library_name), authorPrefs(ctx).getString("author", "").orEmpty(), "", "1.0",
+        authorPrefs(ctx).getString("license", "").orEmpty(), "")
+    // What the page itself filled in last: what differs from it now was typed or chosen here, and stays when another source
+    // fills in its own.
+    var filled by rememberSaveable {
+        mutableStateOf(updating?.let { listOf(it.name, it.author, it.description, Versions.next(it.version), it.license, it.homepage.orEmpty()) } ?: ownInfo)
+    }
+    val firstShape = rememberSaveable { updating?.shape ?: ColorShape.KEEP }
+    // What was typed here before and the page left: there again, unless the library has changed since. Its info only: what it
+    // is made of is read from this phone each time. (None on a page opened for a pack: that shows what the pack says.)
+    val draftKey = Drafts.libraryKey(updating?.id).takeIf { !fromPack && migrate == null && packFile == null && (updateId == null || updating != null) }
+    val state = rememberSaveable { Drafts.stateOf(updating) }
+    val held = heldFormKey("library_edit")
+    val first = rememberDraft(held) { draftKey?.let { Drafts.library(ctx, it, filled + firstShape.id, state) } } ?: (filled + firstShape.id)
+    val name = rememberTextFieldState(first[0])
+    val author = rememberTextFieldState(first[1])
+    val description = rememberTextFieldState(first[2])
+    val version = rememberTextFieldState(first[3])
+    var license by rememberSaveable { mutableStateOf(first[4]) }
     var choosingLicense by rememberSaveable { mutableStateOf(false) }
-    val homepage = rememberTextFieldState(updating?.homepage.orEmpty())
-    // What the page itself filled in last (name, author, description, version, licence, homepage): what differs from it now
-    // was typed or chosen here, and stays when another source fills in its own.
-    val ownInfo = listOf(defaultName, authorPrefs(ctx).getString("author", "").orEmpty(), "", "1.0", authorPrefs(ctx).getString("license", "").orEmpty(), "")
-    var filled by rememberSaveable { mutableStateOf(ownInfo) }
-    fun fillIn(info: List<String>) {
+    val homepage = rememberTextFieldState(first[5])
+    var shape by rememberSaveable { mutableStateOf(ColorShape.of(first[6])) }
+    // ([all]: over what was typed here too.)
+    fun fillIn(info: List<String>, all: Boolean = false) {
         listOf(name, author, description, version, null, homepage).forEachIndexed { i, field ->
-            if (field == null) { if (license == filled[i]) license = info[i] }
-            else if (field.text.toString() == filled[i]) field.setTextAndPlaceCursorAtEnd(info[i])
+            if (field == null) { if (all || license == filled[i]) license = info[i] }
+            else if (all || field.text.toString() == filled[i]) field.setTextAndPlaceCursorAtEnd(info[i])
         }
         filled = info
     }
-    var shape by rememberSaveable { mutableStateOf(updating?.shape ?: ColorShape.KEEP) }
+    fun typed() = Drafts.changed(filled + firstShape.id,
+        listOf(name, author, description, version).map { it.text.toString() } + license + homepage.text.toString() + shape.id)
+    val beingMade = rememberDraftKeeper(draftKey, state, ::typed)
+    HeldMessages(held, snackbar) { m ->
+        if (m.tag != TAG_DRAFT) return@HeldMessages
+        fillIn(filled, all = true)
+        shape = firstShape
+    }
     var advanced by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     val packLabel = IconPacks.opened(pack)?.name ?: packs?.firstOrNull { it.pkg == pack }?.label
@@ -363,7 +379,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
         val m = meta ?: return@LaunchedEffect
         if (updating != null && made?.kind == LibSource.PACK && m.version.isNotEmpty() && !versionFromPack) {
             versionFromPack = true
-            version.setTextAndPlaceCursorAtEnd(m.version)
+            fillIn(filled.mapIndexed { i, s -> if (i == 3) m.version else s })
         }
     }
     fun packInfo(m: IconPacks.Meta) = listOf(
@@ -456,12 +472,14 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                         // (A pack's own name and description in other languages, while they are the pack's.)
                         translations = if (source == IconSource.PACK && meta != null) LibraryMaker.packTexts(meta, nameText, about, locale) else emptyMap(),
                     )
+                    // (What was typed stays kept until the library is there: making it may fail.)
+                    val ended = beingMade()
                     if (source == IconSource.PACK && pd != null) {
                         val options = LibraryMaker.PackOptions(pd.pack, whole = allIcons, direct = direct && content.mono)
-                        Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id)
+                        Libraries.Task.create(ctx, info, content, packApps.filter { it.activityTarget in chosen }, options, replace = updating?.id, ended = ended)
                     } else {
                         Libraries.Task.create(ctx, info, content, currentApps.filter { it.entry.activityTarget in chosen }.map { it.entry }, replace = updating?.id,
-                            offered = offered)
+                            offered = offered, ended = ended)
                     }
                     done()
                 },
@@ -725,9 +743,11 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                             // icon pack's), or its own colour icon when the library takes only those.
                             if (content.mono) {
                                 val dark = androidx.compose.foundation.isSystemInDarkTheme()
-                                PreviewImage("lib:$target:${cur.revision}:$dark", Spacing.Space700, { Previews.drawerIcon(ctx, cand.entry, size) }) {
-                                    Previews.forApp(ctx, cand.entry, cur.rules, size, dark, launcher = false).bitmap
-                                }
+                                val d = cur.preview
+                                PreviewImage(
+                                    d.key("glyph", cand.entry, dark), Spacing.Space700, { Previews.drawerIcon(ctx, cand.entry, size) },
+                                    current = { d.current(ctx) },
+                                ) { Previews.forApp(ctx, cand.entry, d.rules, size, dark, launcher = false).bitmap }
                             } else {
                                 PreviewImage("app-color:$target:$size", Spacing.Space700) { LibraryMaker.colorPreview(ctx, cand.entry, size) }
                             }

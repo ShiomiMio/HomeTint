@@ -157,6 +157,7 @@
   "reset_done": "Auf Standard zurückgesetzt",
   "app_reset_done": "„%s“ zurückgesetzt",
   "undo": "Rückgängig",
+  "draft_restored": "Entwurf wiederhergestellt",
   "export_failed": "Datei konnte nicht geschrieben werden. Wähle einen anderen Speicherort.",
   "unsafe_zip": "Diese ZIP-Datei enthält unsichere Dateipfade und wurde nicht geöffnet",
   "import_failed": "Import fehlgeschlagen",

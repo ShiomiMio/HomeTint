@@ -157,6 +157,7 @@
   "reset_done": "Valeurs par défaut rétablies",
   "app_reset_done": "Icône de « %s » réinitialisée",
   "undo": "Annuler",
+  "draft_restored": "Brouillon restauré",
   "export_failed": "Impossible d’écrire le fichier. Choisissez un autre emplacement.",
   "unsafe_zip": "Ce fichier ZIP contient des chemins de fichier non sécurisés et n’a pas été ouvert",
   "import_failed": "Échec de l’importation",

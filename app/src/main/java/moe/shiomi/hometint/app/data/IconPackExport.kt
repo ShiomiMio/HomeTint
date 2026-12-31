@@ -52,7 +52,8 @@ import org.json.JSONObject
  * Expressive dialog whose switch hides the pack's launcher entry) with its own manifest, the template's resource table
  * renamed to the pack's package plus the icons and icon map, signed with a key kept in this phone's Android Keystore, and
  * installed with the system installer (the first time the user confirms; later versions update it). A pack is a
- * snapshot: after its icons change, or an app it has an icon for is installed, it is made again ([match]).
+ * snapshot: after its icons change, or an app is installed that it would have an icon for and hasn't, it is made again
+ * ([match]).
  */
 object IconPackExport {
     /** Every exported pack's package starts with this ("…iconpack.p" + random hex). */
@@ -190,25 +191,27 @@ object IconPackExport {
 
     private fun read(ctx: Context, key: String): List<Record> = runCatching {
         val a = load(ctx)?.optJSONArray(key) ?: return emptyList()
-        (0 until minOf(a.length(), 50)).mapNotNull { i ->
-            val o = a.optJSONObject(i) ?: return@mapNotNull null
-            val pkg = o.optString("pkg").takeIf(PackNames::valid) ?: return@mapNotNull null
-            Record(pkg, Safe.text(o.optString("name"), LibraryRef.NAME_MAX).ifEmpty { pkg }, o.optLong("vc").coerceAtLeast(1),
-                Style.of(o.optString("style")), o.optBoolean("hidden", true), o.optInt("icons").coerceAtLeast(0),
-                o.optString("stamp"), o.optLong("at"), o.optBoolean("auto", true),
-                Safe.text(o.optString("author"), LibraryRef.AUTHOR_MAX), Safe.text(o.optString("desc"), LibraryRef.DESCRIPTION_MAX, multiline = true),
-                Safe.https(o.optString("home")), o.optBoolean("page", true), o.optBoolean("preview", true), o.optBoolean("about", true),
-                o.optBoolean("guide", true), translations(o.optJSONObject("tr")),
-                PackSupport.email(o.optString("req").ifEmpty { null }), support(ctx, o.optJSONArray("sup")),
-                PackNames.version(o.optString("vn").ifEmpty { null }), o.optString("sg").takeIf(PackKeys::isFingerprint),
-                o.optInt("miss").coerceAtLeast(0), o.optString("lib").takeIf(Config::isLibraryId), o.optLong("svc").coerceAtLeast(0),
-                contacts(o.optJSONArray("con")),
-                // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
-                if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape,
-                o.optBoolean("cut"), moe.shiomi.hometint.core.Rules.clampScale(o.optDouble("size", 1.0).toFloat()),
-                o.optBoolean("new"), o.optBoolean("refused"))
-        }
+        (0 until minOf(a.length(), 50)).mapNotNull { i -> a.optJSONObject(i)?.let { record(ctx, it) } }
     }.getOrElse { emptyList() }
+
+    /** The record [o] is ([json]), everything in it checked again; null when it names no pack. */
+    internal fun record(ctx: Context, o: JSONObject): Record? {
+        val pkg = o.optString("pkg").takeIf(PackNames::valid) ?: return null
+        return Record(pkg, Safe.text(o.optString("name"), LibraryRef.NAME_MAX).ifEmpty { pkg }, o.optLong("vc").coerceAtLeast(1),
+            Style.of(o.optString("style")), o.optBoolean("hidden", true), o.optInt("icons").coerceAtLeast(0),
+            o.optString("stamp"), o.optLong("at"), o.optBoolean("auto", true),
+            Safe.text(o.optString("author"), LibraryRef.AUTHOR_MAX), Safe.text(o.optString("desc"), LibraryRef.DESCRIPTION_MAX, multiline = true),
+            Safe.https(o.optString("home")), o.optBoolean("page", true), o.optBoolean("preview", true), o.optBoolean("about", true),
+            o.optBoolean("guide", true), translations(o.optJSONObject("tr")),
+            PackSupport.email(o.optString("req").ifEmpty { null }), support(ctx, o.optJSONArray("sup")),
+            PackNames.version(o.optString("vn").ifEmpty { null }), o.optString("sg").takeIf(PackKeys::isFingerprint),
+            o.optInt("miss").coerceAtLeast(0), o.optString("lib").takeIf(Config::isLibraryId), o.optLong("svc").coerceAtLeast(0),
+            contacts(o.optJSONArray("con")),
+            // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
+            if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape,
+            o.optBoolean("cut"), moe.shiomi.hometint.core.Rules.clampScale(o.optDouble("size", 1.0).toFloat()),
+            o.optBoolean("new"), o.optBoolean("refused"))
+    }
 
     /** Stored support entries, each checked again (a payment code only while its image is here). */
     private fun support(ctx: Context, a: JSONArray?): List<PackSupport.Entry> {
@@ -242,43 +245,44 @@ object IconPackExport {
         return out
     }
 
+    /** [r] as it is saved ([record] reads it back). */
+    internal fun json(r: Record): JSONObject = JSONObject().put("pkg", r.pkg).put("name", r.name).put("vc", r.versionCode).put("style", r.style.id)
+        .put("hidden", r.hidden).put("icons", r.icons).put("stamp", r.stamp).put("at", r.at).put("auto", r.auto)
+        .put("author", r.author).put("desc", r.description).put("page", r.page).put("preview", r.preview)
+        .put("about", r.about).put("guide", r.guide).put("miss", r.missing).apply {
+            r.homepage?.let { h -> put("home", h) }
+            if (r.translations.isNotEmpty()) put("tr", JSONObject().apply {
+                r.translations.forEach { (tag, t) -> put(tag, JSONObject().put("name", t.name).put("desc", t.description)) }
+            })
+            r.request?.let { e -> put("req", e) }
+            r.versionName?.let { v -> put("vn", v) }
+            r.signer?.let { f -> put("sg", f) }
+            r.library?.let { l -> put("lib", l) }
+            if (r.savedVersion > 0) put("svc", r.savedVersion)
+            put("shape", r.shape.id)
+            if (r.cut) put("cut", true)
+            if (r.size != 1f) put("size", r.size.toDouble())
+            if (r.neverInstalled) put("new", true)
+            if (r.refused) put("refused", true)
+            if (r.support.isNotEmpty()) put("sup", JSONArray().apply {
+                r.support.forEach { s -> put(JSONObject().put("k", s.kind.id).put("l", s.label).put("v", s.value)) }
+            })
+            if (r.contacts.isNotEmpty()) put("con", JSONArray().apply {
+                r.contacts.forEach { c -> put(JSONObject().put("k", c.kind.id).put("l", c.label).put("v", c.value)) }
+            })
+        }
+
     /** Saves the records; throws when that fails, or when the file there can't be read (its records would be lost). */
     @Synchronized
     private fun save(ctx: Context, packs: List<Record>, pending: List<Record>) {
         // (The lists were read as empty then: written, they would take every record with them.)
         if (load(ctx) == null) throw IOException("icon pack records can't be read")
-        fun json(list: List<Record>) = JSONArray().apply {
-            list.forEach {
-                put(JSONObject().put("pkg", it.pkg).put("name", it.name).put("vc", it.versionCode).put("style", it.style.id)
-                    .put("hidden", it.hidden).put("icons", it.icons).put("stamp", it.stamp).put("at", it.at).put("auto", it.auto)
-                    .put("author", it.author).put("desc", it.description).put("page", it.page).put("preview", it.preview)
-                    .put("about", it.about).put("guide", it.guide).put("miss", it.missing).apply {
-                        it.homepage?.let { h -> put("home", h) }
-                        if (it.translations.isNotEmpty()) put("tr", JSONObject().apply {
-                            it.translations.forEach { (tag, t) -> put(tag, JSONObject().put("name", t.name).put("desc", t.description)) }
-                        })
-                        it.request?.let { e -> put("req", e) }
-                        it.versionName?.let { v -> put("vn", v) }
-                        it.signer?.let { f -> put("sg", f) }
-                        it.library?.let { l -> put("lib", l) }
-                        if (it.savedVersion > 0) put("svc", it.savedVersion)
-                        put("shape", it.shape.id)
-                        if (it.cut) put("cut", true)
-                        if (it.size != 1f) put("size", it.size.toDouble())
-                        if (it.neverInstalled) put("new", true)
-                        if (it.refused) put("refused", true)
-                        if (it.support.isNotEmpty()) put("sup", JSONArray().apply {
-                            it.support.forEach { s -> put(JSONObject().put("k", s.kind.id).put("l", s.label).put("v", s.value)) }
-                        })
-                        if (it.contacts.isNotEmpty()) put("con", JSONArray().apply {
-                            it.contacts.forEach { c -> put(JSONObject().put("k", c.kind.id).put("l", c.label).put("v", c.value)) }
-                        })
-                    })
-            }
-        }
+        fun json(list: List<Record>) = JSONArray().apply { list.forEach { put(json(it)) } }
         Durable.writeKeepingPrevious(file(ctx), JSONObject().put("packs", json(packs)).put("pending", json(pending)).toString().toByteArray())
-        // (Payment codes no pack shows any more.)
-        PackSupport.prune(ctx, (packs + pending).flatMap { it.support }.filter { it.kind == PackSupport.Kind.CODE }.mapTo(HashSet()) { it.value })
+        Drafts.prune(ctx, packs + pending)
+        // (Payment codes no pack shows any more, nor one still to be made or a draft has.)
+        PackSupport.prune(ctx, (packs + pending + Task.drafts.toMap().values).flatMap { it.support }.filter { it.kind == PackSupport.Kind.CODE }
+            .mapTo(HashSet()) { it.value } + Drafts.codes(ctx))
         PackState.prune(ctx, packs + pending)
         // (The job ends itself while no pack updates by itself: PackRefreshJob.)
         autos = (packs + pending).any { it.auto }
@@ -289,8 +293,20 @@ object IconPackExport {
     /** Pack [r] is being installed: kept aside, so a cancelled or failed install leaves its record as it was. */
     @Synchronized
     internal fun savePending(ctx: Context, r: Record) {
-        r.state?.let { PackState.write(ctx, r, it) }
+        r.state?.let { PackState.write(ctx, r, known(ctx, r, it)) }
         save(ctx, records(ctx), pending(ctx).filter { it.pkg != r.pkg } + r)
+    }
+
+    /**
+     * [state] of [r], about to be installed, as far as the home app will know it. vivo's framework goes on with the version
+     * of the pack it has read, and nothing says to choose the pack again when no icon of an app here changed: an app that
+     * version has no icon for, or another one, stays new to the pack, so it is made again and that is said.
+     */
+    private fun known(ctx: Context, r: Record, state: PackState): PackState {
+        val stays = moe.shiomi.hometint.app.Launchers.run { home(ctx) == VIVO && keepsOldPack(ctx, r.pkg, applied = false) }
+        if (!stays || state.others.isEmpty()) return state
+        val before = records(ctx).firstOrNull { it.pkg == r.pkg }?.let { PackState.read(ctx, it) }
+        return if (before == null || PackState.iconsChanged(before, state)) state else state.knownFrom(before)
     }
 
     /**
@@ -347,7 +363,7 @@ object IconPackExport {
         // (Installed again after it was removed: its icons were gone meanwhile.)
         val now = runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.getOrNull()
         if (now != null && now.firstInstallTime == now.lastUpdateTime) return true
-        fun state(list: List<Record>) = list.firstOrNull { it.pkg == pkg }?.let { PackState.read(ctx, it) }
+        fun state(list: List<Record>) = list.firstOrNull { it.pkg == pkg }?.let { stateOf(ctx, it) }
         return PackState.iconsChanged(state(records(ctx)), state(pending(ctx)))
     }
 
@@ -468,8 +484,11 @@ object IconPackExport {
 
         private val main = Handler(Looper.getMainLooper())
 
-        /** Makes pack [r] (a new one, or the next version of one) and installs it. [auto]: by itself, see [byItself]. */
-        fun export(ctx: Context, r: Record, auto: Boolean = false) {
+        /**
+         * Makes pack [r] (a new one, or the next version of one) and installs it. [auto]: by itself, see [byItself].
+         * [ended]: told on the main thread, once it is made or not, whether a record holds what was typed for it.
+         */
+        fun export(ctx: Context, r: Record, auto: Boolean = false, ended: (Boolean) -> Unit = {}) {
             val app = ctx.applicationContext
             // (Another pack is being made: this one waits for it, as [save] does, rather than being dropped.)
             if (running != null) {
@@ -478,7 +497,7 @@ object IconPackExport {
                 if (waiting.add(r.pkg)) {
                     if (running != r.pkg) states[r.pkg] = State.Building
                     drafts[r.pkg] = r
-                    main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it, auto) } }, 500)
+                    main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it, auto, ended) } }, 500)
                 }
                 return
             }
@@ -513,6 +532,7 @@ object IconPackExport {
                         running = null
                         states.remove(r.pkg)
                         drafts.remove(r.pkg)
+                        ended(false)
                     }
                     return@keptRunning
                 } catch (e: Throwable) {
@@ -525,6 +545,7 @@ object IconPackExport {
                         running = null
                         states[r.pkg] = State.Failed(message, false, version = r.versionCode)
                         drafts.remove(r.pkg)
+                        ended(known)
                         if (!itself) failed = Failure(r.pkg, message, row = known)
                     }
                     return@keptRunning
@@ -533,6 +554,7 @@ object IconPackExport {
                     running = null
                     states[r.pkg] = State.Installing
                     drafts.remove(r.pkg)
+                    ended(true)
                 }
                 try {
                     Installer.install(app, apk, r.pkg, r.versionCode)
@@ -901,9 +923,18 @@ object IconPackExport {
     class Match(val changed: Boolean, val missing: Int)
 
     /**
+     * What pack [r] holds ([PackState]), as far as the home app shows it: One UI's icons are a theme Theme Park made of a
+     * pack, which may have none for an app installed since, whatever the pack has for it.
+     */
+    private fun stateOf(ctx: Context, r: Record): PackState? = PackState.read(ctx, r)?.let {
+        if (it.others.isNotEmpty() && moe.shiomi.hometint.app.Launchers.themesPacks(ctx)) it.copy(others = emptyMap()) else it
+    }
+
+    /**
      * Whether pack [r] would come out otherwise made now: other settings ([stamp]), an app here since that it would have an
-     * icon for, or (a pack of HomeTint's own Monet icons) an app updated since with another icon of its own. Apps gone
-     * don't count, nor new ones without an icon: the pack's icons stay the same.
+     * icon for and hasn't, or (a pack of HomeTint's own Monet icons) an app updated since with another icon of its own.
+     * Apps gone don't count, nor new ones without an icon, nor those a colour pack has the icon of already
+     * (PackState.others): the pack's icons stay the same.
      */
     @WorkerThread
     fun match(ctx: Context, r: Record): Match {
@@ -915,11 +946,12 @@ object IconPackExport {
             return Match(oldStamp(c, r, all.filter { it.pkg !in packs }) != r.stamp, r.missing)
         }
         // (Lost: the next version has one.)
-        val state = PackState.read(ctx, r) ?: return Match(true, r.missing)
+        val state = stateOf(ctx, r) ?: return Match(true, r.missing)
         val apps = all.filter { !it.pkg.startsWith(PACKAGE_PREFIX) && it.pkg !in packs }
         val here = apps.map { it.activityTarget }
-        val covered = covers(c, r.style)
-        val changed = state.stale || stamp(r) != r.stamp || state.lacks(here, covered) ||
+        val colors = Store.colorMap(c, null)
+        val covered = covers(c, r.style, colors)
+        val changed = state.stale || stamp(r) != r.stamp || state.lacks(here, covered) { markOf(colors, it) } ||
             (r.style == Style.MONET && r.library == null && otherIcon(ctx, c, r, state, all, apps))
         return Match(changed, state.missing(here, covered))
     }
@@ -949,11 +981,10 @@ object IconPackExport {
 
     /**
      * Which app entries ("package/class") a pack of [style] made from [c] has an icon for: with colour icons, the ones the
-     * settings and libraries give one; with Monet icons every app, unless only libraries (and rules) are a source of them.
+     * settings and libraries give one ([colors]); with Monet icons every app, unless only libraries (and rules) are a source
+     * of them.
      */
-    internal fun covers(c: Config, style: Style): (String) -> Boolean {
-        fun <V> of(map: Map<String, V>, t: String): V? = map[t] ?: map[t.substringBefore('/')]
-        val colors = Store.colorMap(c, null)
+    internal fun covers(c: Config, style: Style, colors: Map<String, String> = Store.colorMap(c, null)): (String) -> Boolean {
         val colour = { t: String -> of(colors, t).let { it != null && it != "-" } }
         if (style == Style.COLOR) return colour
         val sources = c.chain.filter { it.enabled }.map { it.stage }
@@ -964,6 +995,12 @@ object IconPackExport {
             of(masks, t) != null || colour(t) || (rule != null && rule != moe.shiomi.hometint.core.Rules.Kind.AUTO && rule != moe.shiomi.hometint.core.Rules.Kind.NONE)
         }
     }
+
+    /** [map]'s value for app entry [t], or for its package. */
+    private fun <V> of(map: Map<String, V>, t: String): V? = map[t] ?: map[t.substringBefore('/')]
+
+    /** What PackState keeps of the colour icon [colors] (Store.colorMap) gives app entry [t]; null when it gives none. */
+    internal fun markOf(colors: Map<String, String>, t: String): String? = of(colors, t)?.let { IconPackBuild.colorMark(it) }
 
     /** What stamps start with since a pack's apps are kept apart from them (PackState): older ones are 40 hex digits. */
     private const val STAMP = "2:"

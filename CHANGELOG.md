@@ -45,6 +45,8 @@
 - Holding an app found by a search on App icons keeps to the apps found; Select all selects only those.
 - Home says when the automatic backup fails, and another folder can be chosen right there.
 - What was left of an icon pack or a theme that wasn't finished is removed the next time HomeTint opens.
+- What you typed for a new icon pack, a pack's update or an icon library is kept when you leave the page, and can be undone.
+- Changing one icon draws only that icon again; the other previews stay as they are.
 - Hints name your phone's own launcher; ART+ is mentioned only on ColorOS.
 - Uses less power: the turning shapes on empty pages and About are drawn less often and rest after a minute, and icon
   previews are released from memory in the background.
@@ -64,6 +66,7 @@
 
 - Icon packs: colour icons cut to the system icon shape fill the launcher's shape, and a pack is made again only when an
   icon changed.
+- A colour icon pack isn't made again for a new app whose icon it already holds.
 - Making a library from an icon pack is faster, and so are the icon pages of large libraries, their search and the "No
   Monet icon" filter.
 - An icon pack can have all its icons larger or smaller, and a colour icon pack can have them cut to one shape (rounded

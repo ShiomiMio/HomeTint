@@ -157,6 +157,7 @@
     <string name="reset_done">Setelan disetel ulang ke default</string>
     <string name="app_reset_done">“%s” disetel ulang</string>
     <string name="undo">Urungkan</string>
+    <string name="draft_restored">Draf dipulihkan</string>
     <string name="export_failed">Tidak dapat menulis file. Pilih lokasi lain.</string>
     <string name="unsafe_zip">File zip ini berisi jalur file yang tidak aman, jadi tidak dibuka</string>
     <string name="import_failed">Tidak dapat mengimpor</string>

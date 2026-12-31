@@ -657,7 +657,7 @@ internal object IconPackBuild {
             if (drawable != null) map += Triple(e.component, drawable, e.label)
             // (A colour icon in a Monet pack stands in for a glyph, which an update of the app may bring.)
             if (!e.pkg.startsWith(IconPackExport.PACKAGE_PREFIX) && e.pkg !in packs) held[e.activityTarget] =
-                if (drawable == null) "" else mark ?: PackState.mark(sha(colorOf(e).orEmpty().toByteArray()), own = r.style == Style.MONET)
+                if (drawable == null) "" else mark ?: colorMark(colorOf(e).orEmpty(), own = r.style == Style.MONET)
             val themedIcon = glyphOf?.let { g ->
                 val t = ThemedIcon(e.pkg, e.component.className, glyph(g), e.label)
                 themedIcons += t
@@ -714,6 +714,8 @@ internal object IconPackBuild {
         var outsideLeftOut = 0
         // (The entry points given a package's own icon, not one of its entry points': see the order below.)
         val packageWide = HashSet<ComponentName>()
+        // (What a colour pack holds for apps not here, by entry point: PackState.others.)
+        val outsideValues = HashMap<String, String>()
         for ((n, o) in outside.withIndex()) {
             if (n % 50 == 0) step(apps.size + n)
             if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) {
@@ -730,12 +732,16 @@ internal object IconPackBuild {
             val scale = scaleOf(o.target)
             val mask = if (o.color || scale == 1f) bytes else scaledMask(ctx, bytes, scale) ?: continue
             val name = drawableName(if (o.color) "c_" else "a_", o.target, usedNames)
+            // (As it is drawn: past CUT_DRAWABLES it isn't cut to the icon shape, as it would be for an app here.)
+            val value = if (r.style != Style.COLOR || pkg in installed) null
+            else colorValue(o.file, o.cut && table.count("drawable") <= CUT_DRAWABLES, beside.dark(o.file))
             drawableIds["ht_$name"] = if (o.color) shapedIcon(name, o.file, bytes, o.cut) else themed(name, mask)
             fileNames.putIfAbsent(o.file, "ht_$name")
             val themedBefore = themedIcons.size
             for (cn in components) {
                 mapped += cn
                 if ('/' !in o.target) packageWide += cn
+                if (value != null) outsideValues["$pkg/${cn.className}"] = value
                 map += Triple(cn, "ht_$name", o.name)
                 if (!o.color) {
                     themedIcons += ThemedIcon(pkg, cn.className, glyph(name), o.name)
@@ -1218,7 +1224,7 @@ internal object IconPackBuild {
         // whole file again for each app without an item of its own. So it holds every item of a package here, then
         // items of packages not here while there's room (ASSET_ITEMS in all, keywords counted), in the map's order.
         // (The other copies hold every icon, for launchers that read them. An app installed later whose items were left
-        // out of this copy gets its icon there once the pack is made again.)
+        // out of this copy gets its icon there once the pack is made again: PackState.others has only what is in it.)
         val assetItems = assetItems(map, specials.size) { it.first.packageName in installed }
         val shape = r.shape
         // (Nine-patch sources for the Android project export, by the path of the compiled picture.)
@@ -1337,8 +1343,16 @@ internal object IconPackBuild {
         @Suppress("LogConditional")
         Log.i(TAG, "icon pack: ${map.size} icons (${map.size - mappedHere} for apps not here) from ${apps.size} apps built in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         if (outsideLeftOut > 0) Log.w(TAG, "icon pack: $outsideLeftOut icons for apps not here left out (too many resources)")
+        // (Packages with more to them than an icon: a live one; once they are here, a setting of their own, or a library
+        // the pack doesn't credit yet.)
+        val credited = credits.mapTo(HashSet()) { it.id }
+        val more = calendars.mapTo(HashSet()) { it.first.packageName }
+        map.filter { it.second in clockBases }.mapTo(more) { it.first.packageName }
+        (c.rules.keys + c.colorRules.keys + (colorOwners.entries + monoOwners.entries).filter { it.value !in credited }.map { it.key })
+            .mapTo(more) { it.substringBefore('/') }
+        val others = outsideMarks(outsideValues, assetItems.map { (cn) -> "${cn.packageName}/${cn.className}" }, more)
         return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis(),
-            state = PackState(held, IconPackExport.lookOf(c, r), since))
+            state = PackState(held, IconPackExport.lookOf(c, r), since, others = others))
     }
 
     private val DEX = Regex("classes\\d*\\.dex")
@@ -1681,6 +1695,31 @@ internal object IconPackBuild {
 
     /** What PackState keeps of glyph [mask]: the app's own when it is from its icon or the system's redraw of it. */
     internal fun glyphMark(mask: ByteArray, source: Resolver.Source): String = PackState.mark(sha(mask), own = source in OWN)
+
+    /** What PackState keeps of a colour icon ([value]: as Store.colorMap says it); [own]: see PackState.mark. */
+    internal fun colorMark(value: String, own: Boolean = false): String = PackState.mark(sha(value.toByteArray()), own)
+
+    /** Colour file [file] as Store.colorMap says it: [cut] to the icon shape or not, with its picture for dark mode ([dark]). */
+    internal fun colorValue(file: String, cut: Boolean, dark: String?): String =
+        listOfNotNull(file, (if (cut) ColorShape.SYSTEM else ColorShape.KEEP).id, dark).joinToString(":")
+
+    /**
+     * PackState.others: the marks of the icons for apps not here ([values]: entry point -> colorValue) that are in the
+     * assets copy of the icon map (its entry points: [listed]), which ColorOS and vivo read. Without the packages that
+     * would come out otherwise with the app here, for which the pack is made again: those with [more] to them, and
+     * those with several icons, as which one is the package's own depends on the entry points here (mainFirst).
+     */
+    internal fun outsideMarks(values: Map<String, String>, listed: List<String>, more: Set<String>): Map<String, String> {
+        val icons = HashMap<String, MutableSet<String>>()
+        for ((t, value) in values) icons.getOrPut(t.substringBefore('/')) { HashSet() } += value
+        val out = LinkedHashMap<String, String>()
+        for (t in listed) {
+            val value = values[t] ?: continue
+            val pkg = t.substringBefore('/')
+            if (pkg !in more && icons.getValue(pkg).size == 1) out[t] = colorMark(value)
+        }
+        return out
+    }
 
     private val OWN = setOf(Resolver.Source.NATIVE, Resolver.Source.SYSTEM, Resolver.Source.GENERATED)
 

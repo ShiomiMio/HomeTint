@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.data.Drafts
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.Style
@@ -69,6 +71,7 @@ import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.said
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.Safe
+import org.json.JSONObject
 
 /**
  * A new icon pack, or another version of one: its name; who made it and what it is (shown on the pack's page); which
@@ -115,62 +118,123 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     // A new pack gets a name none of the others has ("… 2", "… 3"), so launchers' lists tell them apart.
     val base = stringResource(R.string.default_pack_name)
     val defaultName = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.first { it !in names }
-    val name = rememberTextFieldState(r?.name ?: defaultName)
-    val author = rememberTextFieldState(r?.author ?: authorPrefs(ctx).getString("author", "").orEmpty())
-    val description = rememberTextFieldState(r?.description.orEmpty())
-    val homepage = rememberTextFieldState(r?.homepage.orEmpty())
+    // What the form starts with: the pack's record as it was when the form was opened, or what a new pack has. (A pack that
+    // had a shape for OriginOS only has it everywhere once it is made again here: its shape is what the row says. A new
+    // pack keeps its launcher entry: the pack's page is an app of its own; its switch hides it.)
+    val start = rememberSaveable(saver = remember { recordSaver(ctx) }) {
+        val of = r ?: Record(IconPackExport.newPackage(), defaultName, 0, Style.MONET, false, 0, "", 0, author = authorPrefs(ctx).getString("author", "").orEmpty())
+        of.copy(cut = of.cut || of.style == Style.COLOR && of.shape != PackShape.SYSTEM && of.shape != PackShape.OPEN)
+    }
+    // What was typed here before and the page left: there again, unless the record has changed since. (Kept for the pack the
+    // form was opened for, also when that is deleted meanwhile and the page made anew.)
+    val draftKey = rememberSaveable { Drafts.packKey(r?.pkg) }
+    val state = rememberSaveable { Drafts.stateOf(r) }
+    val held = heldFormKey("pack_edit")
+    val draft = rememberDraft(held) { Drafts.pack(ctx, draftKey, start, state) }
+    val first = draft ?: start
+    val name = rememberTextFieldState(first.name)
+    val author = rememberTextFieldState(first.author)
+    val description = rememberTextFieldState(first.description)
+    val homepage = rememberTextFieldState(first.homepage.orEmpty())
     // Its package (chosen once, when it is made: another one is another app) and the version name it shows.
-    val packageName = rememberTextFieldState(r?.pkg ?: remember { IconPackExport.newPackage() })
-    val versionName = rememberTextFieldState(r?.versionName.orEmpty())
+    val packageName = rememberTextFieldState(first.pkg)
+    val versionName = rememberTextFieldState(first.versionName.orEmpty())
     val ownPackages = others.mapTo(HashSet()) { it.pkg }
     // A new pack is signed with the author's key when there is one, else this phone's (PackKeys).
     val newSigner by produceState<String?>(null) { value = withContext(Dispatchers.IO) { runCatching { PackKeys.forNewPack(ctx) }.getOrNull() } }
-    var style by rememberSaveable { mutableStateOf(r?.style ?: Style.MONET) }
-    var auto by rememberSaveable { mutableStateOf(r?.auto ?: true) }
+    var style by rememberSaveable { mutableStateOf(first.style) }
+    var auto by rememberSaveable { mutableStateOf(first.auto) }
     // (Offered as Settings says; hidden, the pack keeps the one it has.)
-    var shape by rememberSaveable { mutableStateOf(r?.shape ?: PackShape.SYSTEM) }
+    var shape by rememberSaveable { mutableStateOf(first.shape) }
     val shapeOffered = remember { PackShape.offered(ctx) }
-    // (One this style can't have counts as none, and is back when the style is.)
-    val packShape = shape.takeIf { it in PackShape.choices(style == Style.COLOR) } ?: PackShape.SYSTEM
-    // Colour icons cut to that shape themselves, for every launcher. (A pack that had a shape for OriginOS only has it
-    // everywhere once it is made again here: its shape is what the row says.)
-    var cut by rememberSaveable { mutableStateOf(r != null && (r.cut || r.style == Style.COLOR && r.shape != PackShape.SYSTEM && r.shape != PackShape.OPEN)) }
-    val packCut = cut && style == Style.COLOR && packShape != PackShape.OPEN
-    var iconSize by rememberSaveable { mutableFloatStateOf(r?.size ?: 1f) }
-    val largest = if (style == Style.COLOR) moe.shiomi.hometint.core.ColorLook.largest(packCut) else moe.shiomi.hometint.core.Keys.MAX_SCALE
-    val packSize = iconSize.coerceAtMost(largest)
-    // (A new pack keeps its launcher entry: the pack's page is an app of its own; its switch hides it.)
-    var hidden by rememberSaveable { mutableStateOf(r?.hidden ?: false) }
-    var page by rememberSaveable { mutableStateOf(r?.page ?: true) }
-    var preview by rememberSaveable { mutableStateOf(r?.preview ?: true) }
-    var about by rememberSaveable { mutableStateOf(r?.about ?: true) }
-    var guide by rememberSaveable { mutableStateOf(r?.guide ?: true) }
+    // Colour icons cut to that shape themselves, for every launcher.
+    var cut by rememberSaveable { mutableStateOf(first.cut) }
+    var iconSize by rememberSaveable { mutableFloatStateOf(first.size) }
+    // (What this style can't have counts as none, and is back when the style is.)
+    val look = start.copy(style = style, shape = shape, cut = cut, size = iconSize).fitted()
+    val packShape = look.shape
+    val packCut = look.cut
+    val packSize = look.size
+    val largest = largestSize(style, packCut)
+    var hidden by rememberSaveable { mutableStateOf(first.hidden) }
+    var page by rememberSaveable { mutableStateOf(first.page) }
+    var preview by rememberSaveable { mutableStateOf(first.preview) }
+    var about by rememberSaveable { mutableStateOf(first.about) }
+    var guide by rememberSaveable { mutableStateOf(first.guide) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     // Name and description in other languages; the language being added or edited in a dialog.
-    var translations by rememberSaveable(stateSaver = TranslationsSaver) { mutableStateOf(r?.translations ?: emptyMap()) }
+    var translations by rememberSaveable(stateSaver = TranslationsSaver) { mutableStateOf(first.translations) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     // Ways to support the author and where icon requests go (both optional, shown on the pack's page).
-    var support by rememberSaveable(stateSaver = SupportSaver) { mutableStateOf(r?.support ?: emptyList()) }
-    val request = rememberTextFieldState(r?.request.orEmpty())
+    var support by rememberSaveable(stateSaver = SupportSaver) { mutableStateOf(first.support) }
+    val request = rememberTextFieldState(first.request.orEmpty())
     var choosingKind by rememberSaveable { mutableStateOf(false) }
     // The support entry in its dialog: its kind, and its place (-1: a new one).
     var supportKind by rememberSaveable { mutableStateOf<PackSupport.Kind?>(null) }
     var supportAt by rememberSaveable { mutableIntStateOf(-1) }
     // How to reach the author (optional, shown on the pack's page); the contact in its dialog: its kind, its place (-1: new).
-    var contacts by rememberSaveable(stateSaver = ContactSaver) { mutableStateOf(r?.contacts ?: emptyList()) }
+    var contacts by rememberSaveable(stateSaver = ContactSaver) { mutableStateOf(first.contacts) }
     var choosingContact by rememberSaveable { mutableStateOf(false) }
     var contactKind by rememberSaveable { mutableStateOf<Contacts.Kind?>(null) }
     var contactAt by rememberSaveable { mutableIntStateOf(-1) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
-    // A support entry or contact removed: its Undo held outside the page (a rotation keeps it), put back where it was in
-    // the list as it is then.
-    val held = heldKey("pack_edit")
+    // The form as [c] has it.
+    fun fill(c: Record) {
+        name.setTextAndPlaceCursorAtEnd(c.name)
+        author.setTextAndPlaceCursorAtEnd(c.author)
+        description.setTextAndPlaceCursorAtEnd(c.description)
+        homepage.setTextAndPlaceCursorAtEnd(c.homepage.orEmpty())
+        packageName.setTextAndPlaceCursorAtEnd(c.pkg)
+        versionName.setTextAndPlaceCursorAtEnd(c.versionName.orEmpty())
+        request.setTextAndPlaceCursorAtEnd(c.request.orEmpty())
+        style = c.style
+        auto = c.auto
+        shape = c.shape
+        cut = c.cut
+        iconSize = c.size
+        hidden = c.hidden
+        page = c.page
+        preview = c.preview
+        about = c.about
+        guide = c.guide
+        translations = c.translations
+        support = c.support
+        contacts = c.contacts
+    }
+    // Pack [of] as the form has it now (as it is kept: without invisible characters, never cut within one). Its package and
+    // its launcher entry are chosen here for a new one only.
+    fun typed(of: Record): Record = of.copy(
+        pkg = if (r == null) packageName.text.toString().trim() else of.pkg,
+        name = Safe.text(name.text.toString(), LibraryRef.NAME_MAX),
+        style = style,
+        hidden = if (r == null) hidden else of.hidden,
+        auto = auto,
+        author = Safe.text(author.text.toString(), LibraryRef.AUTHOR_MAX),
+        description = Safe.text(description.text.toString(), LibraryRef.DESCRIPTION_MAX, multiline = true),
+        homepage = Safe.https(homepage.text.toString()),
+        page = page,
+        preview = preview,
+        about = about,
+        guide = guide,
+        translations = translations,
+        request = PackSupport.email(request.text.toString()),
+        support = support,
+        versionName = PackNames.version(versionName.text.toString()),
+        contacts = contacts,
+        shape = shape,
+        cut = cut,
+        size = iconSize,
+    ).fitted()
+    val beingMade = rememberDraftKeeper(draftKey, state) { Drafts.changed(start.fitted(), typed(start)) }
+    // A support entry or contact removed, or a draft brought back: its Undo held outside the page (a rotation keeps it); an
+    // entry is put back where it was in the list as it is then.
     HeldMessages(held, snackbar) { m ->
         @Suppress("UNCHECKED_CAST")
         when (m.tag) {
+            TAG_DRAFT -> fill(start)
             TAG_SUPPORT -> {
                 val (at, e) = (m.data as? Pair<Int, PackSupport.Entry>) ?: return@HeldMessages
                 if (e !in support && support.size < PackSupport.MAX_ENTRIES) support = support.toMutableList().apply { add(at.coerceAtMost(size), e) }
@@ -183,7 +247,6 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     }
     val uiLocale = LocalConfiguration.current.locales[0]
     fun languageName(tag: String) = Locale.forLanguageTag(tag).getDisplayName(uiLocale)
-    // (As it is kept: without invisible characters, never cut within one.)
     val nameText = Safe.text(name.text.toString(), LibraryRef.NAME_MAX)
     val homepageText = homepage.text.toString().trim()
     val homepageOk = homepageText.isEmpty() || Safe.https(homepageText) != null
@@ -199,8 +262,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     var making by remember { mutableStateOf(false) }
     val versionText = versionName.text.toString().trim()
     val versionOk = versionText.isEmpty() || PackNames.version(versionText) != null
-    // What only matters to others who get the pack, folded away while it is new.
-    var forOthers by rememberSaveable { mutableStateOf(r != null) }
+    // What only matters to others who get the pack, folded away while it is new (but not what a draft brought back).
+    var forOthers by rememberSaveable { mutableStateOf(r != null || draft != null) }
     val listState = rememberLazyListState()
     // What still has to be put right before it can be made (the button says it and goes there), if anything.
     fun missing(): Pair<Int, String>? = when {
@@ -252,6 +315,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                         return@click
                     }
                     making = true
+                    val now = typed(r ?: start)
                     scope.launch {
                         // (Installed meanwhile under that name: said, nothing made.)
                         if (!packageFree(pkgText)) {
@@ -267,34 +331,13 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                             snackbar.showSnackbar(resources.getString(R.string.pack_failed, e.said()), withDismissAction = true, duration = SnackbarDuration.Long)
                             return@launch
                         }
-                        val a = Safe.text(author.text.toString(), LibraryRef.AUTHOR_MAX)
-                        authorPrefs(ctx).edit { putString("author", a) }
-                        val made = (r ?: Record(pkgText, nameText, 0, style, hidden, 0, "", 0)).copy(
-                            name = nameText,
-                            versionCode = (r?.versionCode ?: 0) + 1,
-                            style = style,
-                            hidden = if (r == null) hidden else r.hidden,
-                            auto = auto,
-                            shape = packShape,
-                            cut = packCut,
-                            size = packSize,
-                            author = a,
-                            description = Safe.text(description.text.toString(), LibraryRef.DESCRIPTION_MAX, multiline = true),
-                            homepage = Safe.https(homepageText),
-                            page = page,
-                            preview = preview,
-                            about = about,
-                            guide = guide,
-                            translations = translations,
-                            request = PackSupport.email(requestText),
-                            versionName = PackNames.version(versionText),
-                            signer = signer,
-                            support = support,
-                            contacts = contacts,
-                        )
+                        authorPrefs(ctx).edit { putString("author", now.author) }
                         // (On OriginOS the previews show the chosen pack's shape.)
                         if (r != null && r.shape != packShape) moe.shiomi.hometint.app.data.Previews.clear()
-                        IconPackExport.Task.export(ctx, made)
+                        // (A new pack's draft goes once its record has what was typed: making it may fail or be given up.
+                        // Another version's goes once that is installed and the record says the same: Drafts.prune.)
+                        IconPackExport.Task.export(ctx, now.copy(versionCode = (r?.versionCode ?: 0) + 1, signer = signer),
+                            ended = if (r == null) beingMade() else ({}))
                         done()
                     }
                 },
@@ -505,6 +548,23 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         }
     }
 }
+
+/** The largest icons a pack of [style] has: whole ([cut]: each to a shape), they fill their place already. */
+private fun largestSize(style: Style, cut: Boolean): Float =
+    if (style == Style.COLOR) moe.shiomi.hometint.core.ColorLook.largest(cut) else moe.shiomi.hometint.core.Keys.MAX_SCALE
+
+/** This pack with the shape, cut and size its style can have. */
+private fun Record.fitted(): Record {
+    val shape = shape.takeIf { it in PackShape.choices(style == Style.COLOR) } ?: PackShape.SYSTEM
+    val cut = cut && style == Style.COLOR && shape != PackShape.OPEN
+    return copy(shape = shape, cut = cut, size = size.coerceAtMost(largestSize(style, cut)))
+}
+
+/** Kept across rotation as it is saved. */
+private fun recordSaver(ctx: Context) = Saver<Record, String>(
+    save = { IconPackExport.json(it).toString() },
+    restore = { IconPackExport.record(ctx, JSONObject(it)) },
+)
 
 /** Kept across rotation: tag, name, description, tag, … */
 private val TranslationsSaver = Saver<Map<String, IconPackExport.Text>, ArrayList<String>>(

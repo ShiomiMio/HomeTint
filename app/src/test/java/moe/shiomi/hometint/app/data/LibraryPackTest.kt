@@ -116,6 +116,66 @@ class LibraryPackTest {
         assertEquals(false, IconPackExport.covers(none, IconPackExport.Style.COLOR)("com.a/com.a.Main"))
     }
 
+    /**
+     * A colour pack's state as made of [c] with only com.a here ([values]: what it holds for apps not here; [listed]: the
+     * assets copy's entry points of them; [more]: packages with more than an icon).
+     */
+    private fun made(values: Map<String, String>, listed: List<String> = values.keys.toList(), more: Set<String> = emptySet()) =
+        PackState(mapOf("com.a/com.a.Main" to "x"), "look", 0, others = IconPackBuild.outsideMarks(values, listed, more))
+
+    /** Whether a colour pack of [state] is made again with app entries [here], as IconPackExport.match looks at it. */
+    private fun madeAgain(c: Config, state: PackState, vararg here: String): Boolean {
+        val colors = Store.colorMap(c, null)
+        return state.lacks(here.toList() + "com.a/com.a.Main", IconPackExport.covers(c, IconPackExport.Style.COLOR, colors)) { IconPackExport.markOf(colors, it) }
+    }
+
+    /** An app is installed whose icon a colour pack has already: the pack is made again only where it would come out otherwise. */
+    @Test
+    fun notMadeAgainForAnAppItHasTheIconOf() {
+        Store.writeLibrary("La", listOf(
+            LibIcon("A", color('a'), "com.a", color = true), LibIcon("N", color('n'), "com.new", color = true),
+            LibIcon("T", color('t'), "com.two", color = true), LibIcon("T", color('u'), "com.two/com.two.Second", color = true),
+        ))
+        val c = IconPackExport.libraryConfig(mine)
+        val new = "com.new/com.new.Main"
+        val holds = mapOf(new to IconPackBuild.colorValue(color('n'), false, null))
+        assertEquals(false, madeAgain(c, made(holds), new))
+        assertEquals(false, madeAgain(c, made(holds)))
+        // An entry point the library doesn't know, so the pack has nothing under it.
+        assertTrue(madeAgain(c, made(holds), "com.new/com.new.Other"))
+        assertTrue(madeAgain(c, made(emptyMap()), new))
+        // Not in the copy of the icon map that ColorOS and vivo read.
+        assertTrue(madeAgain(c, made(holds, listed = emptyList()), new))
+        // A clock or a calendar, or a setting of its own.
+        assertTrue(madeAgain(c, made(holds, more = setOf("com.new")), new))
+        // Another file, or the same one cut to the icon shape or with a picture for dark mode.
+        for (v in listOf(IconPackBuild.colorValue(color('o'), false, null), IconPackBuild.colorValue(color('n'), true, null), IconPackBuild.colorValue(color('n'), false, color('d'))))
+            assertTrue(v, madeAgain(c, made(mapOf(new to v)), new))
+        // An app with two icons: which one is the app's own depends on its entry points here.
+        val two = mapOf("com.two/com.two.Second" to IconPackBuild.colorValue(color('u'), false, null), "com.two/com.two.Main" to IconPackBuild.colorValue(color('t'), false, null))
+        assertTrue(madeAgain(c, made(two), "com.two/com.two.Main"))
+        assertEquals(false, madeAgain(c, made(two - "com.two/com.two.Second"), "com.two/com.two.Main"))
+        // An icon set for it by hand since, and an app of the same kind as one of the library's.
+        assertTrue(madeAgain(c.copy(colorRules = mapOf("com.new" to ColorRule(color('z')))), made(holds), new))
+        Store.writeLibrary("La", listOf(LibIcon("C", color('c'), "com.android.calculator2", color = true)))
+        val standIn = "com.google.android.calculator/com.android.calculator2.Calculator"
+        assertTrue(IconPackExport.covers(c.copy(sameKind = true), IconPackExport.Style.COLOR)(standIn))
+        assertTrue(madeAgain(c.copy(sameKind = true), made(emptyMap()), standIn))
+    }
+
+    /** What a pack notes of an icon as it draws it reads as Store.colorMap says it. */
+    @Test
+    fun iconsAreNotedAsTheMapSaysThem() {
+        Store.writePackExtras("La", PackExtras(darks = mapOf(color('b') to color('d'))))
+        Store.writeLibrary("La", listOf(LibIcon("A", color('a'), "com.a", color = true), LibIcon("B", color('b'), "com.b", color = true)))
+        for (shape in ColorShape.entries) {
+            val colors = Store.colorMap(IconPackExport.libraryConfig(mine.copy(shape = shape)), null)
+            val cut = shape == ColorShape.SYSTEM
+            assertEquals(colors["com.a"], IconPackBuild.colorValue(color('a'), cut, null))
+            assertEquals(colors["com.b"], IconPackBuild.colorValue(color('b'), cut, color('d')))
+        }
+    }
+
     /** A library that isn't applied says nothing about the icons of those that are, but for an icon picked by hand from it. */
     @Test
     fun layersAndDarkPicturesOfWhatIsInUse() {

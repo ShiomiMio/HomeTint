@@ -157,6 +157,7 @@
   "reset_done": "已恢复默认设置",
   "app_reset_done": "已恢复“%s”的默认图标",
   "undo": "撤销",
+  "draft_restored": "已恢复草稿",
   "export_failed": "无法写入文件，请选择其他位置",
   "unsafe_zip": "此压缩包包含不安全的文件路径，已拒绝打开",
   "import_failed": "导入失败",
