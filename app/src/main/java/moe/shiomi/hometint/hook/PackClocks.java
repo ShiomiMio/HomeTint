@@ -336,7 +336,9 @@ final class PackClocks {
      */
     static void again() {
         Handler h = handler;
+        forgetAsked();
         if (h != null) for (long after : REDRAWS_MS) h.postDelayed(() -> {
+            forgetAsked();
             drawnMinute = -1;
             draw();
         }, after);
@@ -549,6 +551,13 @@ final class PackClocks {
     /** The clocks asked for in minute [askedMinute], by app and size (followAsked). */
     private static final Map<String, Bitmap> asked = new HashMap<>();
     private static int askedMinute = -1;
+
+    /** They are drawn anew when asked for again, within the same minute, too. */
+    private static void forgetAsked() {
+        synchronized (asked) {
+            askedMinute = -1;
+        }
+    }
 
     /**
      * One UI keeps the icon of each app it has loaded, a clock as it was then, and recents and app pairs show that one:

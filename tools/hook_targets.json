@@ -1766,6 +1766,11 @@
       "candidates": [{"class": "com.bbk.launcher2.icon.AllAppIcon", "name": "getItemContainer", "params": []}]
     },
     {
+      "id": "the items in a folder", "launchers": ["vivo"], "kind": "call", "lookup": "public", "source": "VivoIcons.folders",
+      "note": "obfuscated: the item type's only method without parameters that gives a CopyOnWriteArrayList; without it the folders in the app list show Monet icons, too",
+      "candidates": [{"class": "com.bbk.launcher2.launcherCommon.mode.f", "name": "G9", "params": []}]
+    },
+    {
       "id": "a view shows its icon anew", "launchers": ["vivo"], "kind": "call", "lookup": "declared", "source": "VivoIcons.findList",
       "note": "obfuscated: found by its parameters in the type getItemIcon gives; without it a work app's changed icon shows once the app list is opened again",
       "candidates": [{"class": "l8.e", "name": "f6", "params": ["com.bbk.launcher2.launcherCommon.mode.e", "com.bbk.launcher2.launcherCommon.mode.a", "java.lang.String"]}]

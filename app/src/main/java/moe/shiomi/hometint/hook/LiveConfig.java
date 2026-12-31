@@ -365,6 +365,11 @@ final class LiveConfig {
             Bitmap b = dark != null && night ? colorFile(dark, size) : null;
             return b != null ? b : colorFile(file, size);
         }
+
+        /** Whether there is one, without reading it again: for launchers that ask while they draw. */
+        boolean readable(int size) {
+            return colorRead.contains(file) || dark != null && night && colorRead.contains(dark) || picture(size) != null;
+        }
     }
 
     private static volatile java.util.Map<String, ColorIcon> colors = java.util.Collections.emptyMap();
@@ -452,6 +457,9 @@ final class LiveConfig {
         }
     };
 
+    /** The files of these that were read since the last change of the settings: they are there. */
+    private static final java.util.Set<String> colorRead = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** How long the pictures in [files] and [colorFiles] are kept after the last one was read. */
     private static final long KEPT_MS = 20_000;
     private static volatile long readAt;
@@ -506,6 +514,7 @@ final class LiveConfig {
             // (Drawn pixel for pixel: it stays in memory when the display size changes.)
             b.setDensity(Bitmap.DENSITY_NONE);
             colorFiles.put(key, b);
+            colorRead.add(id);
             forAWhile();
             return b;
         } catch (Throwable t) {
@@ -871,6 +880,7 @@ final class LiveConfig {
         // (Content-addressed: only the remembered misses go.)
         for (java.util.Map.Entry<String, Object> e : files.snapshot().entrySet()) if (e.getValue() == MISSING) files.remove(e.getKey());
         for (java.util.Map.Entry<String, Object> e : colorFiles.snapshot().entrySet()) if (e.getValue() == MISSING) colorFiles.remove(e.getKey());
+        colorRead.clear();
         Resolver.clearCache();
         if (iconPack.equals(packBefore)) PackSource.settingsChanged();
         else PackSource.clearCache();

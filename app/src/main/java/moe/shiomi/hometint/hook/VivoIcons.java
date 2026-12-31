@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * vivo's launcher, beside the icon it asks the framework for (PackLaunchers): it keeps one picture of an app for all its
@@ -137,7 +138,7 @@ final class VivoIcons {
             }
             if (!list) return r;
             Object shown = view.invoke(item);
-            return listView.isInstance(shown) && viewItem.invoke(shown) == item || inFolder(shown) ? inList(item, r) : r;
+            return listView.isInstance(shown) && viewItem.invoke(shown) == item || inFolder(item, shown) ? inList(item, r) : r;
         });
     }
 
@@ -244,7 +245,8 @@ final class VivoIcons {
         if (!colourList()) letGo();
         Handler main = new Handler(Looper.getMainLooper());
         for (long after : OTHERS_AFTER_MS) main.postDelayed(() -> {
-            for (Object item : PackClocks.kept(others)) showOther(item);
+            List<Object> shown = PackClocks.kept(others);
+            if (!shown.isEmpty()) PackLaunchers.later(() -> shown.forEach(VivoIcons::showOther));
         }, after);
         if (hiddenApps == null) return;
         main.postDelayed(() -> {
@@ -273,21 +275,26 @@ final class VivoIcons {
     /**
      * An app of a work profile, shown in the app list, gets its icon as when the list is opened; false for any other item.
      * (The launcher shows a changed icon only in lists of one profile, and a live one without its badge and too large.)
+     * Not on the main thread: its picture is drawn here.
      */
     static boolean showOther(Object item) {
         try {
             if (show == null || item == null || Process.myUserHandle().equals(userOf(item))) return false;
             Object shown = view.invoke(item);
             if (!listView.isInstance(shown) || viewItem.invoke(shown) != item) return false;
+            Context ctx = StatusReport.application();
+            ComponentName cn = drawer && colourList() ? app(item) : null;
+            if (ctx != null && cn != null) picture(ctx, item, cn);
             new Handler(Looper.getMainLooper()).post(() -> {
                 try {
                     if (viewItem.invoke(shown) == item) show.invoke(shown, item, parts.invoke(item), "HomeTint");
-                } catch (ReflectiveOperationException e) {
+                } catch (ReflectiveOperationException | RuntimeException e) {
                     ModuleMain.log("icon of a work app shows when the app list is opened again: " + e);
                 }
             });
             return true;
-        } catch (ReflectiveOperationException e) {
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("icon of a work app looked at when the app list is opened again: " + e);
             return false;
         }
     }
@@ -363,7 +370,7 @@ final class VivoIcons {
         drawCloned = Ref.method(cache, "getCloneAppIconFromPackageManager", Context.class, ofItem.getParameterTypes()[0], PackageManager.class,
                 String.class, String.class, Drawable.class, UserHandle.class);
         placeholder = Ref.method(cache, "getAllAppsOccupiedDrawable");
-        for (Method m : view.getReturnType().getMethods()) {
+        if (viewItem != null) for (Method m : view.getReturnType().getMethods()) {
             Class<?>[] p = m.getParameterTypes();
             if (m.getReturnType() == void.class && p.length == 3 && p[0] == ofItem.getParameterTypes()[0] && p[1] == parts.getReturnType() && p[2] == String.class) show = m;
         }
@@ -383,7 +390,7 @@ final class VivoIcons {
     /** What the app list shows for [item] in place of the cache's picture [r]. */
     private static Object inList(Object item, Object r) {
         Context ctx = StatusReport.application();
-        if (ctx == null || !colourList() || !(r instanceof BitmapDrawable shared) || shared.getBitmap() == null) return r;
+        if (!drawer || ctx == null || !colourList() || !(r instanceof BitmapDrawable shared) || shared.getBitmap() == null) return r;
         try {
             // (The gap an app leaves while it is dragged.)
             ComponentName cn = app(item);
@@ -454,13 +461,17 @@ final class VivoIcons {
     private static final List<WeakReference<Object>> folders = new ArrayList<>();
     private static Method folderOf;
     private static Method id;
+    /** The items in a folder, itself an item. */
+    private static Method contents;
 
     private static void folders(XposedInterface x, ClassLoader cl) throws ReflectiveOperationException {
-        id = ofItem.getParameterTypes()[0].getMethod("getId");
+        Class<?> any = ofItem.getParameterTypes()[0];
+        id = any.getMethod("getId");
+        for (Method m : any.getMethods()) if (m.getParameterCount() == 0 && m.getReturnType() == CopyOnWriteArrayList.class) contents = m;
         folderOf = Ref.method(listView, "getItemContainer");
         Class<?> small = Ref.find("com.bbk.launcher2.folder.DrawerFolderIcon", cl);
         Class<?> large = Ref.find("com.bbk.launcher2.folder.OriginDrawerFolderIcon", cl);
-        if (folderOf == null || small == null && large == null) throw new NoSuchMethodException("folders");
+        if (folderOf == null || contents == null || small == null && large == null) throw new NoSuchMethodException("folders");
         // (Made, with their folder, before the icons in them are.)
         for (Class<?> c : new Class<?>[]{small, large}) if (c != null) x.hook(c.getConstructor(Context.class, AttributeSet.class)).intercept(chain -> {
             Object r = chain.proceed();
@@ -469,11 +480,11 @@ final class VivoIcons {
         });
         // The icons a closed folder shows as they are.
         Class<?> icon = Ref.find("com.bbk.launcher2.folder.OriginFolderClickIcon", cl);
-        Class<?> any = Ref.find("com.bbk.launcher2.icon.morph.SquareIcon", cl);
+        Class<?> square = Ref.find("com.bbk.launcher2.icon.morph.SquareIcon", cl);
         Method folder = Ref.method(icon, "getOriginFolderIcon");
         Method of = Ref.method(icon, "getInfo");
         Method show = null;
-        for (Method m : Ref.methods(any)) {
+        for (Method m : Ref.methods(square)) {
             if (Modifier.isAbstract(m.getModifiers()) && Arrays.equals(m.getParameterTypes(), new Class<?>[]{Bitmap.class, int.class, int.class, int.class, boolean.class}))
                 show = Ref.declared(icon, m.getName(), m.getParameterTypes());
         }
@@ -494,13 +505,14 @@ final class VivoIcons {
         });
     }
 
-    /** Whether [shown], an icon's view, is in a folder of the app list. */
-    private static boolean inFolder(Object shown) throws ReflectiveOperationException {
+    /** Whether [item], which has view [shown], is in a folder of the app list. (A folder on the home screen may have the same number.) */
+    private static boolean inFolder(Object item, Object shown) throws ReflectiveOperationException {
         List<Object> all = shown == null ? List.of() : PackClocks.kept(folders);
         if (all.isEmpty() || !(folderOf.getDeclaringClass().isInstance(shown)) || !(folderOf.invoke(shown) instanceof Long in) || in < 0) return false;
         for (Object folder : all) {
             Object of = Ref.call(folder, "getInfo");
-            if (of != null && in.equals(id.invoke(of))) return true;
+            if (of == null || !in.equals(id.invoke(of)) || !(contents.invoke(of) instanceof List<?> apps)) continue;
+            for (Object app : apps) if (app == item) return true;
         }
         return false;
     }

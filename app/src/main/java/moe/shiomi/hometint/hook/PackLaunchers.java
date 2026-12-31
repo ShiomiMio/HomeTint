@@ -318,7 +318,8 @@ final class PackLaunchers {
             // (One it has and that can be read: else vivo's own is better than a still one.)
             if (ctx != null && VivoIcons.drawing.get() == null && MonetPictures.on() && MonetPictures.has(new ComponentName(pkg, cls))) return 1;
             LiveConfig.ColorIcon color = LiveConfig.colorFor(pkg, cls);
-            return ctx != null && color != null && color.bitmap(size(ctx)) != null ? 1 : r;
+            // (It asks each time it draws the clock's icon, on the main thread: nothing is drawn for the answer.)
+            return ctx != null && color != null && color.readable(size(ctx)) ? 1 : r;
         });
         return true;
     }
@@ -546,9 +547,11 @@ final class PackLaunchers {
     private static Drawable colour(Context ctx, LauncherActivityInfo lai, boolean full, boolean badge) {
         ComponentName cn = lai.getComponentName();
         LiveConfig.ColorIcon color = ctx == null ? null : LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
-        Bitmap picture = color == null ? null : color.bitmap(size(ctx));
-        if (picture == null) return null;
+        if (color == null) return null;
+        // (Its clock first: that is kept, and drawn each minute without the still picture.)
         Drawable clock = LibraryLive.colorClock(ctx, cn);
+        Bitmap picture = clock != null ? null : color.bitmap(size(ctx));
+        if (clock == null && picture == null) return null;
         return finished(ctx, clock != null ? clock : shown(ctx, picture, color.shaped, full), lai, full, badge);
     }
 
