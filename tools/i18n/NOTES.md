@@ -42,13 +42,19 @@ unlike English's, or plural forms Android doesn't use for it.
 - `xposed_description`: the module's description in the LSPosed manager list (one sentence, no final period in en).
 - `chain`: page where the user orders icon sources (app's own icon, icon library, generated).
 - `stage_native` "App's own": the app's own icon. `stage_system` "System redraw": ColorOS redraws the icon itself.
-- `source_art` "Original (ART+)": ColorOS's "ART+" icon style; keep "ART+".
-- `status_inactive_body`, `status_no_scope`, `scope_failed`: "System Launcher" is the ColorOS launcher's name in the
-  LSPosed scope list; use the glossary's "System Launcher".
+- `source_art` "Original (ART+)": ColorOS's "ART+" icon style; keep "ART+". `source_original`: the same on every other
+  phone, without "(ART+)".
+- `status_inactive_body`, `status_no_scope` (`%1$s`), `scope_failed` (`%2$s`): the name of the phone's launcher as the
+  LSPosed scope list shows it ("System Launcher", "Pixel Launcher", "One UI Home"), in quotes and without a case ending
+  or a particle on it. (`%1$s` in `scope_failed` is what LSPosed answered.)
 - `status_scope_action`: button that asks LSPosed to add the launcher to the scope ("Request").
 - `status_themed_off_body`: quotes Pixel's Wallpaper & style › Icons › Minimal; use Pixel's own words in your language.
 - `hide_icon_synthetic`: quotes the LSPosed manager's own switch ("Stop apps hiding their launcher icons"); translate
   it as a switch name, in quotes.
+- `system_icons_other_theme`: the start page's card (HyperOS) when the user applied another theme: HomeTint's icons gave
+  way to it. Its button, `apply`, puts them back. (`system_icons_replaced` says the same beside the switch.)
+- `auto_backup_failed`, `auto_backup_choose`: the automatic backup's row while it fails (also a card on the start page),
+  and the button under it that opens the system's folder picker, to back up to that folder from then on.
 - `opt_mono`: a choice: make the icon from a monochrome image the user picks.
 - `mode_silhouette`, `mode_luma`, `mode_luma_inverse`: how an image becomes a one-colour glyph: its whole silhouette,
   its light parts, its dark parts.
@@ -85,7 +91,13 @@ unlike English's, or plural forms Android doesn't use for it.
   the system shows themed icons (`scope_system`), on Samsung's and vivo's launchers everywhere (`scope_all`).
 - `pack_page*`: options for the page inside an exported icon pack (show it, a preview of icons, author, how to use).
 - `pack_range`, `range_installed`, `range_all`: which icons an exported icon pack holds: for apps on this device, or all.
-- `pack_unmanaged`: an icon pack that HomeTint on this device didn't make.
+- `pack_unmanaged`: an installed icon pack signed with a key this device doesn't have, so HomeTint can't update it.
+- `pack_key_unreadable`: the user's own signing key is stored here, but the file can't be read or decrypted.
+- `pack_key_in_use`: said before the user's own signing key is removed or another one is imported over it.
+- `pack_package_taken`: under the package name field: an app installed on this device has that name.
+- `shape_library`: a choice of icon shape for all colour icons, beside "Follow system" and shapes such as Circle: each icon in
+  the shape set for its icon library.
+- `pack_shape_keep_summary`: under "Keep original shape" for an icon pack: OriginOS rounds the icons of such a pack itself.
 - `content_both`: a library holds both Monet icons and colour icons.
 - `library_actions`: a floating button's label: add an icon library (new, convert, import, community).
 - `browse`: open a library to see its icons.

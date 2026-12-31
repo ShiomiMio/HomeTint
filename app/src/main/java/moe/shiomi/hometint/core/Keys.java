@@ -88,6 +88,11 @@ public final class Keys {
     /** Colour icons kept as made fill the launcher's icon shape when they are drawn on a plate of their own (Pixel). */
     public static final String FILL_SHAPE = "fill_shape";
     /**
+     * The shape and size of every colour icon (ColorLook.text): "size|path data", the path empty for icons in their
+     * libraries' shapes; "" for none of both.
+     */
+    public static final String COLOR_LOOK = "color_look";
+    /**
      * One UI Home and vivo's launcher keep the pictures of icons themselves: with this, HomeTint gives them none, so that
      * their own come back (before HomeTint is switched off or removed). B_OWN_ICONS tells when they have.
      */

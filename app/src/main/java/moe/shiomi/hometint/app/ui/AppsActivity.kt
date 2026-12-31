@@ -47,6 +47,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -74,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.CommunityFeature
+import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.AppRule
@@ -132,8 +134,8 @@ private enum class AppFilter(val label: Int, val mono: Boolean = true, val color
     SYSTEM(R.string.stage_system), GENERATED(R.string.stage_generated),
 }
 
-/** [own]: an app is being picked for something else than its Monet icon: each shows as itself. */
-private class AppsData(val items: List<AppItem>, val preview: PreviewData, val own: Boolean = false) {
+/** [own]: an app is being picked for something else than its Monet icon: each shows as itself. [oplus]: on ColorOS (Labels.original). */
+private class AppsData(val items: List<AppItem>, val preview: PreviewData, val own: Boolean = false, val oplus: Boolean = false) {
     val rules get() = preview.rules
     val revision get() = preview.revision
 }
@@ -162,14 +164,21 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     val hasDark = remember(data) { data?.preview?.colors?.values?.any { v -> v.count { it == ':' } >= 2 } == true }
     val themed = !color || hasDark
     val showDark = if (themed) dark else appDark
-    // The apps without a Monet icon (the launcher keeps their own): every app resolved once more, so only while asked for.
+    // The apps without a Monet icon (the launcher keeps their own): some are resolved once more for it, so only while asked for.
     val noMono by produceState<Set<String>?>(null, data, !color && filter == AppFilter.MISSING) {
         val d = data
-        value = if (d == null || color || filter != AppFilter.MISSING) null else withContext(Dispatchers.IO) { MissingMono.of(ctx, d.preview) }
+        value = if (d == null || color || filter != AppFilter.MISSING) null else withContext(Dispatchers.IO) { MissingMono.of(ctx, d.preview, d.items.map { it.entry to it.source }) }
     }
     // Several apps at once: the button in the bar or a long press starts choosing (the bar then says how many and what can be done to them).
     var choosing by rememberSaveable { mutableStateOf(false) }
     var chosen by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // The search it was started from: only the apps found are listed then, whatever the filter, until choosing ends.
+    var within by rememberSaveable { mutableStateOf("") }
+    fun endChoosing() {
+        choosing = false
+        chosen = emptyList()
+        within = ""
+    }
     // (No wish where no library takes any: the community's server may be without them.)
     val wishes by produceState(false, UiPrefs.community) { value = withContext(Dispatchers.IO) { CommunityFeature.takesWishes(ctx) } }
     var editing by rememberSaveable { mutableStateOf<BatchEdit?>(null) }
@@ -178,10 +187,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     val snackbar = remember { SnackbarHostState() }
     val held = heldKey(if (pick) "apps_pick" else "apps")
     HeldMessages(held, snackbar)
-    BackHandler(choosing) {
-        choosing = false
-        chosen = emptyList()
-    }
+    BackHandler(choosing) { endChoosing() }
     val selection = if (pick) null else Selection(
         active = choosing,
         chosen = chosen.toSet(),
@@ -192,9 +198,10 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
         toggle = { target ->
             chosen = if (target in chosen) chosen - target else chosen + target
             // The last one unticked ends choosing, as it began with the first (no bar for none, with nothing to do).
-            if (chosen.isEmpty()) choosing = false
+            if (chosen.isEmpty()) endChoosing()
         },
     )
+    fun listed(i: AppItem) = if (within.isEmpty()) matches(i, filter, color, noMono) else found(i.entry.label, i.entry.pkg, within)
     val text = rememberTextFieldState()
     val searchState = rememberContainedSearchBarState()
     SearchShortcutEffect(searchState)
@@ -219,8 +226,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     // The same for the chosen ones, which ends choosing.
     fun apply(change: BatchChange) {
         val targets = chosen.toList()
-        choosing = false
-        chosen = emptyList()
+        endChoosing()
         change(targets, change)
     }
     val inputField = @Composable {
@@ -244,7 +250,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
         topBar = {
             if (choosing) {
                 // (m3 app bars: a contextual bar while items are selected: how many, closing, and what to do.)
-                val all = data?.items.orEmpty().filter { matches(it, filter, color, noMono) }.map { it.entry.activityTarget }
+                val all = data?.items.orEmpty().filter(::listed).map { it.entry.activityTarget }
                 TopAppBar(
                     // (Said when choosing starts and with each one chosen.)
                     title = {
@@ -252,10 +258,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     },
                     navigationIcon = {
-                        BackButton({
-                            choosing = false
-                            chosen = emptyList()
-                        }, R.drawable.ic_close, stringResource(R.string.close))
+                        BackButton(::endChoosing, R.drawable.ic_close, stringResource(R.string.close))
                     },
                     actions = {
                         // (Each only while it would do something: Select all until the apps shown are the ones chosen.)
@@ -271,8 +274,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                                         Triple(e.label, e.icon) { if (e == BatchEdit.RESET) apply { _, _ -> null to null } else editing = e }
                                     } + listOfNotNull(Triple(R.string.wish_make, R.drawable.ic_wand_stars) {
                                         val packages = chosen.map { it.substringBefore('/') }.distinct()
-                                        choosing = false
-                                        chosen = emptyList()
+                                        endChoosing()
                                         WishActivity.open(ctx, apps = packages)
                                     }.takeIf { wishes })) { menu = false }
                                 }
@@ -306,12 +308,17 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
             ExpandedSearch(state = searchState, inputField = inputField, colors = expandedColors) {
                 val q = text.text.toString().trim()
                 val d = data
-                val results = if (q.isEmpty() || d == null) emptyList() else d.items.filter {
-                    it.entry.label.contains(q, true) || it.entry.pkg.contains(q, true)
+                val results = if (q.isEmpty() || d == null) emptyList() else d.items.filter { found(it.entry.label, it.entry.pkg, q) }
+                // (Held here: the page goes on with what was found.)
+                val holding = selection?.let { s ->
+                    Selection(s.active, s.chosen, start = { target ->
+                        within = q
+                        s.start(target)
+                    }, s.toggle)
                 }
                 if (q.isNotEmpty() && d != null && results.isEmpty()) NoResults(stringResource(R.string.no_matching_apps))
                 else LazyColumn(contentPadding = PaddingValues(horizontal = windowMargin(), vertical = Spacing.Space100)) {
-                    appGroup(results, d, pick, color, showDark, open, selection)
+                    appGroup(results, d, pick, color, showDark, open, holding)
                 }
             }
         },
@@ -319,7 +326,10 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
         // List and grid swap with a fade through (Material motion: the old view fades out, then the new one fades in from
         // 92 % scale): what AnimatedContent does by itself.
         androidx.compose.animation.AnimatedContent(targetState = grid, label = "appsView") { showGrid ->
-        val listState = rememberLazyListState()
+        // (What a search found starts at its top; the whole list is where it was afterwards.)
+        val wholeState = rememberLazyListState()
+        val foundState = key(within) { rememberLazyListState() }
+        val listState = if (within.isEmpty()) wholeState else foundState
         val columns = gridColumns()
         LazyColumn(state = listState, contentPadding = listPadding(padding), modifier = Modifier.scrollbar(listState)) {
             if (!pick) {
@@ -332,7 +342,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                 }
             }
             val d = data
-            if (d == null || (!color && filter == AppFilter.MISSING && noMono == null)) {
+            if (d == null || (within.isEmpty() && !color && filter == AppFilter.MISSING && noMono == null)) {
                 item(contentType = "loading", key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(top = Spacing.Space700), contentAlignment = Alignment.Center) {
                         LoadingIndicator(Modifier.semantics { contentDescription = loading })
@@ -340,8 +350,8 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                 }
                 return@LazyColumn
             }
-            val shown = d.items.filter { matches(it, filter, color, noMono) }
-            if (!pick) {
+            val shown = d.items.filter(::listed)
+            if (!pick && within.isEmpty()) {
                 // Filters that would show nothing are left out. (Whether an app has no Monet icon takes longer: always there.)
                 val filters = AppFilter.entries.filter { f ->
                     (if (color) f.color else f.mono) && (f == AppFilter.ALL || f == filter || f == AppFilter.MISSING || d.items.any { matches(it, f, color, noMono) })
@@ -381,7 +391,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     when (editing) {
         BatchEdit.SOURCE -> ChoiceDialog(
             title = stringResource(R.string.batch_source),
-            options = BATCH.map { it.first to stringResource(it.second) },
+            options = BATCH.map { (kind, label) -> kind to stringResource(if (kind == Rules.Kind.NONE) Labels.original(data?.oplus == true) else label) },
             selected = null,
             confirm = stringResource(R.string.apply),
             onDismiss = { editing = null },
@@ -511,7 +521,7 @@ private fun LazyListScope.appGroup(
         val resources = LocalResources.current
         val selected = if (pick) null else openBeside(Dest.AppDetail(item.entry.component.flattenToString()))
         // Where its icon comes from (its size after it, when not the usual one); one with settings of its own says so at the end.
-        val from = (if (item.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, item.source)).let { s ->
+        val from = (if (item.pack) stringResource(R.string.launcher_pack) else Labels.source(ctx, item.source, d.oplus)).let { s ->
             if (item.scale != 1f && item.source != Resolver.Source.ORIGINAL) stringResource(R.string.value_detail, s, Labels.percent(item.scale)) else s
         }
         val parts = if (color) item.color ?: stringResource(R.string.color_icon_system) else from
@@ -570,6 +580,9 @@ private fun LazyListScope.appGroup(
 /** Sources only a setting for the app itself gives. */
 private val CHOSEN = setOf(Resolver.Source.RULE_FILE, Resolver.Source.RULE_PKG, Resolver.Source.RULE_REDRAW)
 
+/** Whether a search for [query] finds app [pkg], called [label]. */
+internal fun found(label: String, pkg: String, query: String) = label.contains(query, true) || pkg.contains(query, true)
+
 private fun matches(i: AppItem, f: AppFilter, color: Boolean, noMono: Set<String>?) = when (f) {
     AppFilter.ALL -> true
     AppFilter.CUSTOM -> if (color) i.customColor else i.custom
@@ -609,5 +622,5 @@ private fun loadApps(ctx: Context, pick: Boolean, any: Boolean): AppsData {
     // (Timing for the log export, which carries the app's logcat on purpose.)
     @Suppress("LogConditional")
     android.util.Log.i("HomeTint", "apps list: ${items.size} apps in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-    return AppsData(items, PreviewData(apps, rules, colors, revision), own = any)
+    return AppsData(items, PreviewData(apps, rules, colors, revision), own = any, oplus = Launchers.isOplus(ctx))
 }

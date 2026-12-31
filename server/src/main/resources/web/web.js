@@ -30,6 +30,22 @@
   }));
   document.querySelectorAll('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
+  // ---- pictures turned away -----------------------------------------------------------------------------------------
+  // A page of many icons can ask for more of them at once than the server answers one visitor (503), and a browser
+  // doesn't ask again for a picture that failed: asked for again after a second, then after four, each a little apart
+  // from the others; then left (one taken down never comes).
+  const asked = new WeakMap();
+  function askAgain(img) {
+    const src = img.getAttribute('src') || '';
+    const n = asked.get(img) || 0;
+    if (n >= 2 || !src.includes('/files/')) return;
+    asked.set(img, n + 1);
+    setTimeout(() => img.setAttribute('src', src), (n ? 4000 : 1000) + Math.random() * 500);
+  }
+  document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement) askAgain(e.target); }, true);
+  // (Those that failed before this script ran.)
+  document.querySelectorAll('img').forEach((img) => { if (img.complete && !img.naturalWidth) askAgain(img); });
+
   // ---- a review or an answer as typed: its counter (characters of the most), and past its lines a message the form
   // won't be sent without (as the app's dialog says it).
   document.querySelectorAll('textarea[data-count]').forEach((t) => {

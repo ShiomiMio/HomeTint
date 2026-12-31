@@ -552,14 +552,17 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                 "export" -> NavItem(R.drawable.ic_backup, stringResource(R.string.export_backup), null, shapes) {
                     exportDoc.launch("hometint-backup-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) + ".zip")
                 }
-                // On: the folder it backs up to (or that the last backup failed); turning it on asks for the folder.
+                // On: the folder it backs up to (or that the last backup failed, with the way to another folder); turning
+                // it on asks for the folder.
                 "auto" -> {
                     val on = autoFolder != null
+                    val failed = on && AutoBackup.failed
                     SettingItem(
                         R.drawable.ic_schedule, stringResource(R.string.auto_backup),
-                        if (!on) null else if (AutoBackup.failed) stringResource(R.string.auto_backup_failed)
+                        if (!on) null else if (failed) stringResource(R.string.auto_backup_failed)
                         else AutoBackup.folderName?.let { stringResource(R.string.auto_backup_to, it) },
-                        on, shapes, error = on && AutoBackup.failed,
+                        on, shapes, error = failed,
+                        action = if (failed) R.string.auto_backup_choose else null, onAction = { pickFolder.launch(null) },
                     ) {
                         if (on) {
                             AutoBackup.disable(ctx)

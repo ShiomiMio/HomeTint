@@ -1350,10 +1350,11 @@ object Libraries {
         return result
     }
 
-    /** Matched apps among the installed ones (for the list summary after app installs/removals). */
-    fun matchedCount(ctx: Context, id: String): Int {
+    /** Libraries [ids]' matched apps among the installed ones (for the list summary after app installs/removals). */
+    @WorkerThread
+    fun matchedCounts(ctx: Context, ids: List<String>): Map<String, Int> {
         val installed = launcherActivities(ctx).keys
-        return matched(Store.libraryIcons(id).mapNotNull { it.target }, installed)
+        return ids.associateWith { id -> matched(Store.libraryIcons(id).mapNotNull { it.target }, installed) }
     }
 
     /** [icons] with those for apps on this phone ([target]: the app an icon is for) before the rest, each in their order. */

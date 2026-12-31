@@ -5,6 +5,7 @@ package moe.shiomi.hometint.app.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorSpace
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -234,44 +235,36 @@ object LibraryMaker {
         val clockTags = contents.clocks.associateBy { it.drawable }
         val mode = Store.config.genMode
         val icons = ArrayList<LibIcon>()
-        // (For PackExtras: the packages covered, with the entry points of the apps here, calendars' day icons, clocks and
-        // adaptive icons' layers.)
+        // (For PackExtras: the packages covered, with the entry points of the apps here, calendars' day icons and clocks;
+        // adaptive icons' layers and pictures for dark mode are in [pictures].)
         val covered = LinkedHashMap<String, MutableSet<String>>()
         val calendars = LinkedHashMap<String, List<String>>()
         val monoCalendars = LinkedHashMap<String, List<String>>()
         val clocks = LinkedHashMap<String, PackExtras.Clock>()
-        val layers = LinkedHashMap<String, PackExtras.Layers>()
-        val darks = LinkedHashMap<String, String>()
         val calendarIndex = if (content.color && contents.calendars.isNotEmpty()) IconPacks.Index(contents.calendars) else null
         // (Each drawable read once, however many apps or lists name it.)
         fun <V> HashMap<String, V?>.once(key: String, make: () -> V?): V? = if (containsKey(key)) get(key) else make().also { put(key, it) }
-        val colorFiles = HashMap<String, String?>()
-        /** Drawable [name]'s picture as a colour file (a clock's as it stands at the time it shows). */
-        fun colorFile(name: String): String? = colorFiles.once(name) {
-            val pic = clockTags[name]?.let { clockPicture(ctx, pack, it, hometint) } ?: IconPacks.picture(ctx, pack, name)
-            pic?.let(::saveColorPicture)
-        }
-        /** Drawable [name]'s adaptive layers beside its colour file [file] (PackExtras.layers). */
-        fun keepLayers(name: String, file: String) {
-            if (file in layers || layers.size >= PackExtras.MAX_LAYERED || name in clockTags) return
-            // (A HomeTint pack names the whole picture of an icon with see-through layers, and has the layers beside it.)
-            val drawn = if (hometint && name.startsWith("ht_" + IconPackBuild.WHOLE)) "ht_" + name.removePrefix("ht_" + IconPackBuild.WHOLE) else name
-            val d = IconPacks.denseDrawable(ctx, pack, drawn) as? AdaptiveIconDrawable ?: return
-            fun layer(l: Drawable?) = l?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
-            PackExtras.Layers(layer(d.foreground), layer(d.background)).takeIf { it.files.isNotEmpty() }?.let { layers[file] = it }
-        }
-        /**
-         * Drawable [name]'s picture for dark mode beside its colour file [file], when the pack has one (PackExtras.darks):
-         * colour files are named by their content, so one the same as [file] is none.
-         */
-        fun keepDark(name: String, file: String) {
-            if (file in darks || darks.size >= PackExtras.MAX_LAYERED || name in clockTags) return
-            IconPacks.nightPicture(ctx, pack, name)?.let(::saveColorPicture)?.takeIf { it != file }?.let { darks[file] = it }
-        }
+        val drawables = IconPacks.Drawables(ctx, pack)
+        val pictures = PackPictures(object : PackPictures.Source<Bitmap> {
+            // (A clock as it stands at the time it shows.)
+            override fun picture(name: String) = clockTags[name]?.let { clockPicture(ctx, pack, it, hometint) } ?: drawables.picture(name)
+            override fun layers(name: String): Pair<Bitmap?, Bitmap?>? {
+                // (A HomeTint pack names the whole picture of an icon with see-through layers, and has the layers beside it.)
+                val drawn = if (hometint && name.startsWith("ht_" + IconPackBuild.WHOLE)) "ht_" + name.removePrefix("ht_" + IconPackBuild.WHOLE) else name
+                val d = drawables.denseDrawable(drawn) as? AdaptiveIconDrawable ?: return null
+                fun layer(l: Drawable?) = l?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }
+                return layer(d.foreground) to layer(d.background)
+            }
+            override fun night(name: String) = drawables.nightPicture(name)
+            // (sameAs doesn't tell a picture without transparency from one that only happens to have none: two files.)
+            override fun same(a: Bitmap, b: Bitmap) = a.hasAlpha() == b.hasAlpha() && a.sameAs(b)
+            override fun bytes(p: Bitmap) = p.allocationByteCount
+            override fun save(p: Bitmap) = saveColorPicture(p)
+        }, clockTags.keys)
         val generated = HashMap<String, String?>()
         /** A Monet icon generated from drawable [name] (a monochrome pack's: its glyph). */
         fun generatedMask(name: String): String? = generated.once(name) {
-            val d = IconPacks.drawable(ctx, pack, name)
+            val d = drawables.drawable(name)
             // (An adaptive icon's monochrome layer is its glyph, placed as launchers theme it; a monochrome pack's
             // drawables are its glyphs, placed as HomeTint's.)
             monochromeOf(d)?.takeIf { !direct }?.let { m -> runCatching { Glyphs.render(m, monoSide(m)) }.getOrNull()?.let(Store::saveMask) }
@@ -289,18 +282,7 @@ object LibraryMaker {
          * Whether drawable [name] is only a Monet icon drawn in colour (a glyph tinted on a theme colour, the same glyph
          * its monochrome layer): with Monet icons too, its colour picture (today's theme colours) isn't kept.
          */
-        fun onlyMonet(name: String): Boolean = content.mono && tintedGlyphs.once(name) { tintedGlyph(IconPacks.drawable(ctx, pack, name), theme) } == true
-        /**
-         * The colour files of the pack's day icons [prefix]1 to [prefix]31, null unless it has all of them; with their
-         * pictures for dark mode (PackExtras.darks) when the pack has those of every day.
-         */
-        fun days(prefix: String): List<String>? {
-            val days = (1..PackExtras.DAYS).map { d -> colorFile(prefix + d) ?: return null }
-            if (days.any { it in darks } || IconPacks.nightPicture(ctx, pack, prefix + 1) == null) return days
-            val dark = (1..PackExtras.DAYS).map { d -> IconPacks.nightPicture(ctx, pack, prefix + d)?.let(::saveColorPicture) ?: return days }
-            days.zip(dark).forEach { (day, night) -> if (day != night) darks[day] = night }
-            return days
-        }
+        fun onlyMonet(name: String): Boolean = content.mono && tintedGlyphs.once(name) { tintedGlyph(drawables.drawable(name), theme) } == true
         val monoCalendarIndex = if (content.mono && contents.calendars.isNotEmpty()) IconPacks.Index(contents.calendars) else null
         /** [target]'s Monet icons for each day, when the pack's day icons [prefix]1 to [prefix]31 are all Monet icons drawn in colour (a Monet pack's). */
         fun monoDays(target: String, prefix: String) {
@@ -318,10 +300,10 @@ object LibraryMaker {
             val themedMono = if (mono.isEmpty() && content.mono) t?.clock?.let { themedClockLayers(ctx, pack, it) }.orEmpty() else mono
             val time = tag ?: t?.clock ?: return
             // (The same clock as the pack has it in dark mode: its layers' pictures, where they are the same layers.)
-            if (tag != null && colour.isNotEmpty() && IconPacks.nightChanges(ctx, pack, tag.drawable)) {
+            if (tag != null && colour.isNotEmpty() && drawables.nightChanges(tag.drawable)) {
                 val dark = clockLayers(ctx, pack, tag, Content.COLOR, hometint, night = true)?.first.orEmpty()
                 if (dark.map { it.role } == colour.map { it.role })
-                    colour.zip(dark).forEach { (day, night) -> if (day.file != night.file) darks.putIfAbsent(day.file, night.file) }
+                    colour.zip(dark).forEach { (day, night) -> if (day.file != night.file) pictures.darks.putIfAbsent(day.file, night.file) }
             }
             PackExtras.Clock(colour, themedMono, time.hour, time.minute, time.second)
                 .takeIf { (it.layers + it.monoLayers).any { l -> l.role.turnsHand } }?.let { clocks[target] = it }
@@ -336,10 +318,9 @@ object LibraryMaker {
         fun make(target: String, label: String, item: IconPacks.Item?, useThemed: Boolean, activity: String = target) {
             val pkg = target.substringBefore('/')
             val t = themedBy[activity] ?: themedBy[target] ?: themedBy[pkg]?.takeIf { useThemed }
-            if (content.color && item != null && !onlyMonet(item.drawable)) colorFile(item.drawable)?.let { f ->
+            if (content.color && item != null && !onlyMonet(item.drawable)) pictures.file(item.drawable)?.let { f ->
                 icons += LibIcon(label, f, target, color = true)
-                keepLayers(item.drawable, f)
-                keepDark(item.drawable, f)
+                pictures.keepBeside(item.drawable, f)
             }
             if (content.mono) {
                 val mask = t?.let { themedMask(it.drawable) } ?: item?.let { generatedMask(it.drawable) }
@@ -354,14 +335,27 @@ object LibraryMaker {
             }
             if ((item != null && item.drawable in clockTags) || t?.clock != null) keepClock(target, item, t)
         }
+        // How far it is, of [all]: each colour picture made ahead, then each app something is left to do for.
+        var done = 0
+        var all = 0
+        fun step() {
+            if (++done % 10 == 0) progress(Libraries.Progress(done, all))
+        }
+        /** Makes the colour pictures of drawables [names], on several threads, before the icons below ask for them one by one. */
+        fun ahead(names: List<String>) = pictures.ahead(names.asSequence().filterNot { onlyMonet(it).also { skipped -> if (skipped) step() } }, done = ::step)
         if (o.whole) {
             val todo = wholeTargets(items, themed)
-            var n = 0
+            if (content.color) {
+                // (No more than the library has room for.)
+                val names = todo.values.take(Config.MAX_LIBRARY_ICONS / (if (content.mono) 2 else 1)).mapNotNull { it.second?.drawable }.distinct()
+                all = names.size + (if (content.mono) todo.size else 0)
+                ahead(names)
+            } else all = todo.size
             for ((target, v) in todo) {
                 make(target, v.first, v.second, useThemed = '/' !in target)
                 val pkg = target.substringBefore('/')
                 if (pkg !in covered) covered[pkg] = LinkedHashSet()
-                if (++n % 25 == 0) progress(Libraries.Progress(n, todo.size))
+                if (content.mono) step()
                 if (icons.size >= Config.MAX_LIBRARY_ICONS - 2) break
             }
             // Calendars: under the target their colour icon has (their entry point, else their package); a Monet pack's
@@ -371,7 +365,7 @@ object LibraryMaker {
                 for (cal in contents.calendars) {
                     val t = cal.components.firstNotNullOfOrNull { packTarget(it) } ?: continue
                     val key = t.takeIf { it in colored } ?: t.substringBefore('/').takeIf { it in colored } ?: continue
-                    if (key !in calendars) days(cal.drawable)?.let { calendars[key] = it }
+                    if (key !in calendars) pictures.days(cal.drawable)?.let { calendars[key] = it }
                 }
             }
             if (content.mono && contents.calendars.isNotEmpty()) {
@@ -383,8 +377,11 @@ object LibraryMaker {
                 }
             }
         } else {
-            for ((n, e) in apps.withIndex()) {
-                val item = index.item(e.pkg, e.component.className)
+            val found = apps.map { index.item(it.pkg, it.component.className) }
+            val names = if (content.color) found.mapNotNull { it?.drawable }.distinct() else emptyList()
+            all = names.size + (if (content.mono) apps.size else found.count { it == null })
+            ahead(names)
+            for ((e, item) in apps.zip(found)) {
                 val target = Apps.targetOf(e)
                 val before = icons.size
                 if (item != null || themedBy.containsKey(e.activityTarget) || e.pkg in themed) make(target, e.label, item, useThemed = true, activity = e.activityTarget)
@@ -393,10 +390,10 @@ object LibraryMaker {
                 }
                 if (icons.size > before) {
                     covered.getOrPut(e.pkg) { LinkedHashSet() } += e.component.className
-                    calendarIndex?.item(e.pkg, e.component.className)?.let { cal -> if (target !in calendars) days(cal.drawable)?.let { calendars[target] = it } }
+                    calendarIndex?.item(e.pkg, e.component.className)?.let { cal -> if (target !in calendars) pictures.days(cal.drawable)?.let { calendars[target] = it } }
                     if (content.mono && icons.any { !it.color && it.target == target }) monoCalendarIndex?.item(e.pkg, e.component.className)?.let { monoDays(target, it.drawable) }
                 }
-                if (n % 10 == 0) progress(Libraries.Progress(n, apps.size))
+                if (content.mono || item == null) step()
             }
         }
         // Every icon: what the pack has beyond icons for apps.
@@ -416,10 +413,12 @@ object LibraryMaker {
             // Its icons to pick by hand (drawable.xml), in its order and categories: those for no app as icons of their own.
             val byTitle = LinkedHashMap<String, MutableList<String>>()
             var listed = 0
-            for (p in IconPacks.pickable(ctx, pack)) {
+            val pickable = IconPacks.pickable(ctx, pack)
+            if (content.color) pictures.ahead(pickable.asSequence().map { it.drawable }.filterNot(::onlyMonet))
+            for (p in pickable) {
                 if (listed >= PackExtras.MAX_CATEGORY_FILES || (byTitle.size >= PackExtras.MAX_CATEGORIES && p.category !in byTitle)) break
                 val label = p.name ?: Safe.text(p.drawable, 120)
-                val colour = if (content.color && !onlyMonet(p.drawable)) colorFile(p.drawable)?.takeIf { f -> loose(label, f).also { if (it) { keepLayers(p.drawable, f); keepDark(p.drawable, f) } } } else null
+                val colour = if (content.color && !onlyMonet(p.drawable)) pictures.file(p.drawable)?.takeIf { f -> loose(label, f).also { if (it) pictures.keepBeside(p.drawable, f) } } else null
                 val mask = if (content.mono) (monoOf[p.drawable] ?: generatedMask(p.drawable))?.takeIf { loose(label, it) } else null
                 val file = colour ?: mask ?: continue
                 val list = byTitle.getOrPut(p.category) { ArrayList() }
@@ -436,21 +435,29 @@ object LibraryMaker {
                 // (HomeTint names a keyword's icon "ht_sp_<keyword>".)
                 val label = Safe.text(item.drawable.removePrefix("ht_sp_"), 120)
                 listOfNotNull(
-                    if (content.color && !onlyMonet(item.drawable)) colorFile(item.drawable) else null,
+                    if (content.color && !onlyMonet(item.drawable)) pictures.file(item.drawable) else null,
                     if (content.mono) (monoOf[item.drawable] ?: generatedMask(item.drawable)) else null,
                 ).filter { loose(label, it) }.takeIf { it.isNotEmpty() }?.let { special[key] = it }
             }
         }
         val extras = (packExtras(ctx, pack, fallback, IconPacks.entryPoints(items), covered) ?: PackExtras()).copy(
-            calendars = calendars, monoCalendars = monoCalendars, categories = categories, layers = layers, clocks = clocks, special = special,
-            darks = darks,
+            calendars = calendars, monoCalendars = monoCalendars, categories = categories, layers = pictures.layers, clocks = clocks, special = special,
+            darks = pictures.darks,
         )
         val cover = IconPacks.appIcon(ctx, pack)?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
         return Made(withEdited(icons, selfIcons), extras = extras.takeIf { !it.isEmpty }) { id, _ -> madeEntry(id, info, icons, source, installed, cover) }
     }
 
-    /** A picture as a library's colour file (squared and at most its size, Libraries.normalizeColor). */
-    private fun saveColorPicture(b: Bitmap): String? = Libraries.normalizeColor(Store.png(b))?.let(Store::saveColor)
+    /**
+     * A picture as a library's colour file (squared and at most its size, Libraries.normalizeColor). In sRGB with 8 bits a
+     * channel, reading it back from a PNG gives the same pixels, so it is encoded once. In other colours, or with more
+     * bits, that rounds them (or their profile): it goes through a PNG first, as it always did, and a library made again
+     * from its pack keeps its files.
+     */
+    internal fun saveColorPicture(b: Bitmap): String? {
+        val plain = b.config == Bitmap.Config.ARGB_8888 && b.colorSpace == ColorSpace.get(ColorSpace.Named.SRGB)
+        return (if (plain) Libraries.normalizeColor(b) else Libraries.normalizeColor(Store.png(b)))?.let(Store::saveColor)
+    }
 
     /** The side to render Monet glyph [d] at: a picture's own (up to the largest Monet icon), else the usual canvas. */
     private fun monoSide(d: Drawable): Int = IconPacks.drawSide(d, MonoGenerator.CANVAS, moe.shiomi.hometint.core.Keys.MASK_MAX)
@@ -655,7 +662,7 @@ object LibraryMaker {
     }
 
     /** Clock [tag]'s whole icon as it stands at the time it shows, at the size colour icons are drawn. */
-    private fun clockPicture(ctx: Context, pack: String, tag: IconPacks.ClockTag, hometint: Boolean): Bitmap? {
+    internal fun clockPicture(ctx: Context, pack: String, tag: IconPacks.ClockTag, hometint: Boolean): Bitmap? {
         val d = clockDrawable(ctx, pack, tag, hometint) ?: return null
         clockList(d, tag) ?: return null
         return draw(d, IconPacks.drawSide(d, IconPacks.PICTURE_MAX, IconPacks.PICTURE_MAX))
@@ -807,7 +814,7 @@ object LibraryMaker {
             (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) d.monochrome else null) ?: d.foreground ?: d
         } else d
 
-    private fun draw(d: Drawable, size: Int): Bitmap? = runCatching {
+    internal fun draw(d: Drawable, size: Int): Bitmap? = runCatching {
         WholeIcon.of(d, size)?.let { return@runCatching it }
         val b = createBitmap(size, size)
         AdaptiveDraw.draw(d, Canvas(b), size, null)

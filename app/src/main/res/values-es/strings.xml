@@ -6,7 +6,7 @@
     <string name="settings">Ajustes</string>
     <string name="about">Acerca de</string>
     <string name="status_inactive">El módulo HomeTint no está cargado</string>
-    <string name="status_inactive_body">Activa el módulo en LSPosed, Vector u otro framework de Xposed y selecciona “Iniciador del sistema” en el ámbito.</string>
+    <string name="status_inactive_body">Activa el módulo en LSPosed, Vector u otro framework de Xposed y selecciona “%1$s” en el ámbito.</string>
     <string name="status_guard">Pausado automáticamente</string>
     <string name="status_guard_body">El launcher ha fallado varias veces, así que HomeTint se ha puesto en pausa.</string>
     <string name="rearm">Volver a activar</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Este launcher no es compatible</string>
     <string name="status_broken">HomeTint no se pudo iniciar en el launcher</string>
     <string name="status_broken_body">Es un problema de HomeTint, no de tu launcher. Envía los registros al desarrollador. (%1$s)</string>
-    <string name="status_no_scope">“Iniciador del sistema” no está en el ámbito</string>
+    <string name="status_no_scope">“%1$s” no está en el ámbito</string>
     <string name="turn_on">Activar</string>
     <string name="status_themed_off">Los iconos temáticos están desactivados</string>
     <string name="status_themed_off_body">Los iconos Monet aparecen cuando eliges “Minimalista” en Fondo de pantalla y estilo › Iconos.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint solo funciona en el launcher del sistema.</string>
     <string name="status_scope_action">Solicitar</string>
     <string name="scope_requested">Solicitud enviada. Apruébala en LSPosed.</string>
-    <string name="scope_failed">No se pudo solicitar el ámbito (%1$s). Selecciona “Iniciador del sistema” manualmente en LSPosed.</string>
+    <string name="scope_failed">No se pudo solicitar el ámbito (%1$s). Selecciona “%2$s” manualmente en LSPosed.</string>
     <string name="status_failed">No se pudo cargar</string>
     <string name="status_failed_body">Reinicia el launcher y vuelve a intentarlo.</string>
     <string name="status_active">Activo</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">Redibujo del sistema</string>
     <string name="stage_generated">Generado</string>
     <string name="source_art">Original (ART+)</string>
+    <string name="source_original">Original</string>
     <string name="source_file">Imagen personalizada</string>
     <string name="source_borrow_app">Icono de otra aplicación</string>
     <string name="source_borrow_redraw">Redibujo del sistema de otra aplicación</string>
@@ -90,7 +91,6 @@
     <string name="preview_home">Pantalla de inicio</string>
     <string name="preview_drawer">Panel de aplicaciones</string>
     <string name="section_order">Orden</string>
-    <string name="section_global_scale">Tamaño</string>
     <string name="section_gen_mode">Generación</string>
     <string name="reset_chain">Restablecer</string>
     <string name="theme">Tema</string>
@@ -145,7 +145,8 @@
     <string name="export_backup">Hacer copia de los ajustes</string>
     <string name="auto_backup">Copia de seguridad automática</string>
     <string name="auto_backup_to">En %1$s tras cada cambio</string>
-    <string name="auto_backup_failed">La última copia de seguridad ha fallado. Desactiva y vuelve a activar esta opción para elegir la carpeta de nuevo.</string>
+    <string name="auto_backup_failed">La última copia de seguridad ha fallado</string>
+    <string name="auto_backup_choose">Elegir carpeta</string>
     <string name="import_backup">Restaurar ajustes</string>
     <string name="reset_all">Restablecer valores predeterminados</string>
     <string name="backed_up">Copia de seguridad creada</string>
@@ -306,7 +307,7 @@
     <string name="pack_uninstall_anyway">Desinstalar de todos modos</string>
     <string name="pack_version">Versión %1$d</string>
     <string name="pack_not_installed">No instalado</string>
-    <string name="pack_unmanaged">No creado en este dispositivo</string>
+    <string name="pack_unmanaged">La clave de firma no está en este dispositivo; no se puede actualizar</string>
     <string name="pack_changed">Los iconos han cambiado desde entonces</string>
     <string name="packs_launcher_unsupported">El launcher actual no usa paquetes de iconos. Aplica el paquete en un launcher compatible, como Lawnchair o Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home no usa paquetes de iconos por sí mismo. Instala Theme Park de Good Lock y crea allí un tema de iconos con el paquete.</string>
@@ -375,7 +376,7 @@
     <string name="system_icons_summary">Se aplica a Ajustes, al menú para compartir y a otras pantallas del sistema. Los iconos se recortan a la forma de icono del sistema.</string>
     <string name="same_kind">Mismos iconos para apps del sistema del mismo tipo</string>
     <string name="same_kind_summary">Si una biblioteca de iconos no tiene icono para Contactos, Cámara, Reloj u otra app del sistema de este teléfono, usa su icono para la app del mismo tipo de otros teléfonos.</string>
-    <string name="fill_shape">Rellenar la forma del icono</string>
+    <string name="shape_library">Según la biblioteca</string>
     <string name="fill_shape_summary">Los iconos a color con fondo propio rellenan la forma; los demás van sobre un fondo blanco</string>
     <string name="launcher_pack">Paquete de iconos del launcher</string>
     <string name="launcher_pack_none">Ninguno</string>
@@ -388,6 +389,7 @@
     <string name="pack_shape_open">Abierto</string>
     <string name="pack_shape_open_summary">Tiene efecto en OriginOS y ColorOS</string>
     <string name="pack_shape_summary">Solo tiene efecto en OriginOS</string>
+    <string name="pack_shape_keep_summary">En OriginOS se muestra como rectángulo redondeado</string>
     <string name="system_icons_no_root">Se necesita acceso root. Concédelo a HomeTint en tu gestor de root.</string>
     <string name="system_icons_art_off">Primero activa ART+ en los ajustes de iconos del sistema.</string>
     <string name="system_icons_theme">No disponible mientras haya un tema o un paquete de iconos de terceros aplicado.</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">Se aplica como iconos del tema a la pantalla de inicio, Ajustes y otras pantallas.</string>
     <string name="system_icons_no_scope">Selecciona “System Framework” en el ámbito de LSPosed y reinicia el teléfono.</string>
     <string name="system_icons_replaced">Se aplicaron los iconos de otro tema. Desactiva y vuelve a activar esta opción para usar los de HomeTint.</string>
+    <string name="system_icons_other_theme">Se aplicaron los iconos de otro tema.</string>
     <string name="experimental">Experimental</string>
     <string name="color_icon_system">Icono del sistema</string>
     <string name="color_from">De %1$s</string>
@@ -544,6 +547,7 @@
     <string name="email_invalid">No es una dirección de correo válida</string>
     <string name="pack_package">Nombre del paquete</string>
     <string name="pack_package_invalid">En minúsculas, como com.tunombre.icons, sin usar por otra app ni reservado</string>
+    <string name="pack_package_taken">Una app instalada ya usa este nombre de paquete</string>
     <string name="pack_version_name">Nombre de la versión</string>
     <string name="pack_version_invalid">Solo letras, números y . _ + -, 30 como máximo</string>
     <string name="pack_share_apk">Compartir instalador</string>
@@ -554,7 +558,7 @@
     <string name="pack_apk_saved">Instalador guardado</string>
     <string name="pack_save_anyway">Guardar igualmente</string>
     <string name="pack_key">Clave de firma</string>
-    <string name="pack_key_device">Clave de este teléfono: los paquetes solo se actualizan desde aquí</string>
+    <string name="pack_key_device">Clave de este dispositivo: si desinstalas HomeTint o cambias de dispositivo, los paquetes no se podrán actualizar</string>
     <string name="pack_key_author">Mi clave · %1$s</string>
     <string name="pack_key_author_hint">Los paquetes nuevos se firman con ella. Expórtala antes de cambiar de teléfono para seguir actualizando los que compartiste.</string>
     <string name="pack_key_generate">Generar clave</string>
@@ -571,6 +575,7 @@
     <string name="pack_key_exported">Clave exportada</string>
     <string name="pack_key_removed">Clave quitada</string>
     <string name="pack_key_missing">La clave de firma de este paquete no está en este teléfono. Impórtala para actualizarlo.</string>
+    <string name="pack_key_unreadable">No se puede leer tu clave. Impórtala de nuevo o quítala.</string>
     <string name="view_grid">Vista de cuadrícula</string>
     <string name="view_list">Vista de lista</string>
     <string name="pack_verify">Verificar</string>
@@ -1081,6 +1086,11 @@
         <item quantity="one">%d aplicación sin icono</item>
         <item quantity="many">%d de aplicaciones sin icono</item>
         <item quantity="other">%d aplicaciones sin icono</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">%d paquete de iconos está firmado con la clave actual. No se podrá actualizar si quitas o cambias la clave.</item>
+        <item quantity="many">%d de paquetes de iconos están firmados con la clave actual. No se podrán actualizar si quitas o cambias la clave.</item>
+        <item quantity="other">%d paquetes de iconos están firmados con la clave actual. No se podrán actualizar si quitas o cambias la clave.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Tus ajustes se han movido aquí. Sigue actualizando el %d paquete de iconos que creó; si la desinstalas, ya no se podrá actualizar.</item>

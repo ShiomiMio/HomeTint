@@ -82,6 +82,34 @@ class IconPackRecordsTest {
     }
 
     @Test
+    fun aPacksOwnShapeAndSizeAreKept() {
+        file.writeText(records(a, b))
+        assertEquals(listOf(false to 1f, false to 1f), IconPackExport.records(ctx).map { it.cut to it.size })
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[0].copy(versionCode = 2, shape = PackShape.CIRCLE, cut = true, size = 0.8f))
+        assertTrue(IconPackExport.commitPending(ctx, a))
+        assertEquals(listOf(Triple(PackShape.CIRCLE, true, 0.8f), Triple(PackShape.SYSTEM, false, 1f)),
+            IconPackExport.records(ctx).map { Triple(it.shape, it.cut, it.size) })
+        // (A pack without them is written as before.)
+        assertFalse(JSONObject(file.readText()).getJSONArray("packs").getJSONObject(1).has("cut"))
+    }
+
+    @Test
+    fun aNewPackIsKeptBeforeItIsMade() {
+        file.writeText(records(b))
+        val new = IconPackExport.records(ctx)[0].copy(pkg = a, name = "Typed")
+        assertTrue(IconPackExport.keepNew(ctx, new))
+        assertEquals(listOf(b to false, a to true), IconPackExport.records(ctx).map { it.pkg to it.neverInstalled })
+        // (One with a record already isn't new: not forgotten when its making is cancelled.)
+        assertFalse(IconPackExport.keepNew(ctx, new.copy(name = "Again")))
+        assertEquals("Typed", IconPackExport.records(ctx)[1].name)
+        // Nothing of it is here: it hasn't arrived.
+        IconPackExport.savePending(ctx, new)
+        assertFalse(IconPackExport.arrived(ctx, a))
+        assertTrue(IconPackExport.commitPending(ctx, a))
+        assertEquals(listOf(b to false, a to false), IconPackExport.records(ctx).map { it.pkg to it.neverInstalled })
+    }
+
+    @Test
     fun aPackNeverInstalledKeepsWhatWasTypedForIt() {
         file.writeText(JSONObject().put("packs", JSONArray().put(record(b)))
             .put("pending", JSONArray().put(record(a).put("author", "Mio").put("vc", 1))).toString())

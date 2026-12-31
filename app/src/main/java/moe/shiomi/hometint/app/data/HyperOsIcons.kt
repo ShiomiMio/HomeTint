@@ -182,6 +182,19 @@ object HyperOsIcons {
         }
     }
 
+    /** HomeTint's icons once more, over the theme they gave way to ([Problem.THEME]): only when the user asks for it. */
+    fun replaceTheme(ctx: Context) {
+        if (!Edition.MODULE || !supported || keepAsIs(Store.config)) return
+        val app = ctx.applicationContext
+        // (As after turning the switch on: how it went shows once they are written, which takes seconds.)
+        problem = null
+        // (In turn with the runs, and asked for only then: one that waits would take this request and give way again.)
+        exec.execute {
+            prefs(app).edit { remove("yielded") }
+            request(app, Store.config)
+        }
+    }
+
     /** Settings or libraries that can't be read name no icons: the theme keeps the ones it has until they can be again. */
     private fun keepAsIs(c: Config) = Store.configUnreadable || c.systemIcons && Store.cannotRead()
 
@@ -650,10 +663,7 @@ object HyperOsIcons {
 
         private fun sized(d: android.graphics.drawable.Drawable, s: Float) = Previews.sized(d, s)
 
-        private fun colorPicture(image: Bitmap, shaped: Boolean): Bitmap? {
-            val plate = Previews.plate(ctx, size)
-            return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
-        }
+        private fun colorPicture(image: Bitmap, shaped: Boolean): Bitmap? = Previews.colorPicture(ctx, image, size, shaped)
 
         /** The angle a hand of [role] shows on a clock whose pictures show [k]'s time, or null for no hand drawn. */
         private fun shown(role: LibraryZip.ClockRole, k: PackExtras.Clock): Float? = when (role) {
@@ -711,26 +721,35 @@ object HyperOsIcons {
             val (w, h) = layers.first().second.let { it.width to it.height }
             val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
             val (statics, above) = split(layers, w, h, paint)
-            val face = colorPicture(statics, shaped) ?: return null
-            // (Where the face's picture went in the icon, as IconRender.renderColor puts it: the hands go the same way.)
+            val dressed = Previews.dressed(ctx, statics, size, shaped)
+            val face = dressed?.first ?: colorPicture(statics, shaped) ?: return null
+            // (Where the face's picture went in the icon: the hands go the same way.)
+            val at = dressed?.second ?: placeOf(statics, shaped) ?: return null
+            val hands = layers.mapNotNull { (role, b) ->
+                val angle = shown(role, k) ?: return@mapNotNull null
+                val out = createBitmap(size, size)
+                Canvas(out).drawBitmap(b, null, at, paint)
+                HandPicture(out, role == LibraryZip.ClockRole.MINUTE, angle)
+            }
+            val top = above?.let { a -> createBitmap(size, size).also { Canvas(it).drawBitmap(a, null, at, paint) } }
+            return clock(face, hands, at.centerX(), at.centerY(), top).live
+        }
+
+        /** Where picture [b] goes in the icon as IconRender.renderColor puts it. */
+        private fun placeOf(b: Bitmap, shaped: Boolean): RectF? {
             val plate = Previews.plate(ctx, size)
-            val full = Rect(0, 0, w, h)
+            val full = Rect(0, 0, b.width, b.height)
             val (src, dst) = when {
-                shaped && plate != null && plate.width == size -> IconRender.opaqueSquare(statics) to IconRender.alphaBounds(plate, 128)
+                shaped && plate != null && plate.width == size -> IconRender.opaqueSquare(b) to IconRender.alphaBounds(plate, 128)
                 shaped -> full to Rect(0, 0, size, size)
                 else -> full to (plate?.let { IconRender.opaqueSquare(it) } ?: Rect(0, 0, size, size))
             }
             if (src.width() <= 0 || src.height() <= 0) return null
             val sx = dst.width().toFloat() / src.width()
             val sy = dst.height().toFloat() / src.height()
-            val hands = layers.mapNotNull { (role, b) ->
-                val angle = shown(role, k) ?: return@mapNotNull null
-                val out = createBitmap(size, size)
-                Canvas(out).drawBitmap(b, src, dst, paint)
-                HandPicture(out, role == LibraryZip.ClockRole.MINUTE, angle)
-            }
-            val top = above?.let { a -> createBitmap(size, size).also { Canvas(it).drawBitmap(a, src, dst, paint) } }
-            return clock(face, hands, dst.left + (w / 2f - src.left) * sx, dst.top + (h / 2f - src.top) * sy, top).live
+            val left = dst.left - src.left * sx
+            val top = dst.top - src.top * sy
+            return RectF(left, top, left + b.width * sx, top + b.height * sy)
         }
     }
 

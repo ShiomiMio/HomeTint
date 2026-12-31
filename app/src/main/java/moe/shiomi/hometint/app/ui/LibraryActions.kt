@@ -58,6 +58,7 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryPacks
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.LibraryUpdates
+import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.app.data.using
@@ -177,7 +178,7 @@ internal fun rememberLibraryActions(nav: Nav, page: String, held: String, delete
      */
     fun apply(lib: LibraryRef) {
         val (mono, color) = conflictsOf(lib)
-        if (lib.color > 0 || mono.isNotEmpty() || color.isNotEmpty()) {
+        if (lib.color > 0 && !Previews.oneShape() || mono.isNotEmpty() || color.isNotEmpty()) {
             dialog = LibDialog.Apply(lib.id)
         } else {
             Store.update { it.using(lib.id) }

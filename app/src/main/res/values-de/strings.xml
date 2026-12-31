@@ -6,7 +6,7 @@
     <string name="settings">Einstellungen</string>
     <string name="about">Über</string>
     <string name="status_inactive">Das HomeTint-Modul ist nicht geladen</string>
-    <string name="status_inactive_body">Aktiviere das Modul in LSPosed, Vector oder einem anderen Xposed-Framework und wähle im Geltungsbereich „System-Launcher“ aus.</string>
+    <string name="status_inactive_body">Aktiviere das Modul in LSPosed, Vector oder einem anderen Xposed-Framework und wähle im Geltungsbereich „%1$s“ aus.</string>
     <string name="status_guard">Automatisch pausiert</string>
     <string name="status_guard_body">Der Launcher ist mehrmals abgestürzt, daher hat HomeTint sich selbst pausiert.</string>
     <string name="rearm">Wieder aktivieren</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">Dieser Launcher wird nicht unterstützt</string>
     <string name="status_broken">HomeTint konnte im Launcher nicht starten</string>
     <string name="status_broken_body">Ein Fehler in HomeTint, nicht in deinem Launcher. Sende die Protokolle an den Entwickler. (%1$s)</string>
-    <string name="status_no_scope">„System-Launcher“ ist nicht im Geltungsbereich</string>
+    <string name="status_no_scope">„%1$s“ ist nicht im Geltungsbereich</string>
     <string name="turn_on">Aktivieren</string>
     <string name="status_themed_off">Symboldesigns sind deaktiviert</string>
     <string name="status_themed_off_body">Monet-Symbole erscheinen, sobald du unter Hintergrund &amp; Stil › Symbole „Minimal“ auswählst.</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint läuft nur im System-Launcher.</string>
     <string name="status_scope_action">Anfordern</string>
     <string name="scope_requested">Anfrage gesendet. Genehmige sie in LSPosed.</string>
-    <string name="scope_failed">Geltungsbereich konnte nicht angefordert werden (%1$s). Wähle „System-Launcher“ in LSPosed manuell aus.</string>
+    <string name="scope_failed">Geltungsbereich konnte nicht angefordert werden (%1$s). Wähle „%2$s“ in LSPosed manuell aus.</string>
     <string name="status_failed">Laden fehlgeschlagen</string>
     <string name="status_failed_body">Starte den Launcher neu und versuche es erneut.</string>
     <string name="status_active">Aktiv</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">System-Neuzeichnung</string>
     <string name="stage_generated">Generiert</string>
     <string name="source_art">Original (ART+)</string>
+    <string name="source_original">Original</string>
     <string name="source_file">Eigenes Bild</string>
     <string name="source_borrow_app">Symbol einer anderen App</string>
     <string name="source_borrow_redraw">System-Neuzeichnung einer anderen App</string>
@@ -90,7 +91,6 @@
     <string name="preview_home">Startbildschirm</string>
     <string name="preview_drawer">App-Drawer</string>
     <string name="section_order">Reihenfolge</string>
-    <string name="section_global_scale">Größe</string>
     <string name="section_gen_mode">Generierung</string>
     <string name="reset_chain">Zurücksetzen</string>
     <string name="theme">Design</string>
@@ -145,7 +145,8 @@
     <string name="export_backup">Einstellungen sichern</string>
     <string name="auto_backup">Automatisch sichern</string>
     <string name="auto_backup_to">Nach jeder Änderung in %1$s</string>
-    <string name="auto_backup_failed">Die letzte Sicherung ist fehlgeschlagen. Schalte die Option aus und wieder ein, um den Ordner neu zu wählen.</string>
+    <string name="auto_backup_failed">Die letzte Sicherung ist fehlgeschlagen</string>
+    <string name="auto_backup_choose">Ordner auswählen</string>
     <string name="import_backup">Einstellungen wiederherstellen</string>
     <string name="reset_all">Auf Standard zurücksetzen</string>
     <string name="backed_up">Einstellungen gesichert</string>
@@ -306,7 +307,7 @@
     <string name="pack_uninstall_anyway">Trotzdem deinstallieren</string>
     <string name="pack_version">Version %1$d</string>
     <string name="pack_not_installed">Nicht installiert</string>
-    <string name="pack_unmanaged">Nicht auf diesem Gerät erstellt</string>
+    <string name="pack_unmanaged">Signaturschlüssel nicht auf diesem Gerät, Aktualisieren nicht möglich</string>
     <string name="pack_changed">Symbole haben sich seitdem geändert</string>
     <string name="packs_launcher_unsupported">Der aktuelle Launcher nutzt keine Symbolpakete. Wende das Paket in einem Launcher an, der sie unterstützt, etwa Lawnchair oder Nova.</string>
     <string name="packs_launcher_unsupported_samsung">One UI Home nutzt Symbolpakete nicht selbst. Installiere Theme Park aus Good Lock und erstelle dort aus dem Paket ein Design.</string>
@@ -375,7 +376,7 @@
     <string name="system_icons_summary">Gilt für Einstellungen, das Teilen-Menü und andere Systemansichten. Symbole werden auf die Form der Systemsymbole zugeschnitten.</string>
     <string name="same_kind">Gleiche Symbole für gleichartige System-Apps</string>
     <string name="same_kind_summary">Hat eine Symbolbibliothek kein Symbol für Kontakte, Kamera, Uhr oder eine andere System-App dieses Geräts, wird ihr Symbol für die gleichartige App anderer Geräte verwendet.</string>
-    <string name="fill_shape">Symbolform ausfüllen</string>
+    <string name="shape_library">Wie in der Bibliothek</string>
     <string name="fill_shape_summary">Farbsymbole mit eigenem Hintergrund füllen die Form aus, andere liegen auf weißem Grund</string>
     <string name="launcher_pack">Symbolpaket für den Launcher</string>
     <string name="launcher_pack_none">Keins</string>
@@ -388,6 +389,7 @@
     <string name="pack_shape_open">Offen</string>
     <string name="pack_shape_open_summary">Wirkt unter OriginOS und ColorOS</string>
     <string name="pack_shape_summary">Wirkt nur unter OriginOS</string>
+    <string name="pack_shape_keep_summary">Wird unter OriginOS als abgerundetes Rechteck angezeigt</string>
     <string name="system_icons_no_root">Root-Zugriff erforderlich. Gewähre ihn HomeTint in deinem Root-Manager.</string>
     <string name="system_icons_art_off">Aktiviere zuerst ART+ in den Symboleinstellungen des Systems.</string>
     <string name="system_icons_theme">Nicht verfügbar, solange ein Design oder Symbolpaket eines Drittanbieters angewendet ist.</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">Gilt für den Startbildschirm, die Einstellungen und andere Ansichten, als Symbole des Designs.</string>
     <string name="system_icons_no_scope">Wähle im LSPosed-Geltungsbereich „System Framework“ aus und starte das Telefon neu.</string>
     <string name="system_icons_replaced">Die Symbole eines anderen Designs wurden angewendet. Schalte dies aus und wieder ein, um die von HomeTint zu verwenden.</string>
+    <string name="system_icons_other_theme">Die Symbole eines anderen Designs wurden angewendet.</string>
     <string name="experimental">Experimentell</string>
     <string name="color_icon_system">Systemsymbol</string>
     <string name="color_from">Aus %1$s</string>
@@ -544,6 +547,7 @@
     <string name="email_invalid">Keine gültige E-Mail-Adresse</string>
     <string name="pack_package">Paketname</string>
     <string name="pack_package_invalid">Kleinbuchstaben wie com.deinname.icons, nicht von einer anderen App belegt oder reserviert</string>
+    <string name="pack_package_taken">Eine installierte App verwendet diesen Paketnamen bereits</string>
     <string name="pack_version_name">Versionsname</string>
     <string name="pack_version_invalid">Nur Buchstaben, Ziffern und . _ + -, höchstens 30</string>
     <string name="pack_share_apk">Installationsdatei teilen</string>
@@ -554,7 +558,7 @@
     <string name="pack_apk_saved">Installationsdatei gespeichert</string>
     <string name="pack_save_anyway">Trotzdem speichern</string>
     <string name="pack_key">Signaturschlüssel</string>
-    <string name="pack_key_device">Schlüssel dieses Geräts: Symbolpakete lassen sich nur von hier aktualisieren</string>
+    <string name="pack_key_device">Schlüssel dieses Geräts: Nach der Deinstallation von HomeTint oder einem Gerätewechsel lassen sich die Pakete nicht mehr aktualisieren</string>
     <string name="pack_key_author">Mein Schlüssel · %1$s</string>
     <string name="pack_key_author_hint">Neue Pakete werden damit signiert. Exportiere ihn vor einem Gerätewechsel, um geteilte Pakete weiter zu aktualisieren.</string>
     <string name="pack_key_generate">Schlüssel erzeugen</string>
@@ -571,6 +575,7 @@
     <string name="pack_key_exported">Schlüssel exportiert</string>
     <string name="pack_key_removed">Schlüssel entfernt</string>
     <string name="pack_key_missing">Der Signaturschlüssel dieses Pakets ist nicht auf diesem Gerät. Importiere ihn, um das Paket zu aktualisieren.</string>
+    <string name="pack_key_unreadable">Dein Schlüssel kann nicht gelesen werden. Importiere ihn erneut oder entferne ihn.</string>
     <string name="view_grid">Rasteransicht</string>
     <string name="view_list">Listenansicht</string>
     <string name="pack_verify">Prüfen</string>
@@ -1061,6 +1066,10 @@
     <plurals name="pack_missing_apps">
         <item quantity="one">%d App ohne Symbol</item>
         <item quantity="other">%d Apps ohne Symbol</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="one">%d Symbolpaket ist mit dem aktuellen Schlüssel signiert. Wird der Schlüssel entfernt oder ersetzt, lässt es sich nicht mehr aktualisieren.</item>
+        <item quantity="other">%d Symbolpakete sind mit dem aktuellen Schlüssel signiert. Wird der Schlüssel entfernt oder ersetzt, lassen sie sich nicht mehr aktualisieren.</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="one">Deine Einstellungen sind jetzt hier. Die andere Version aktualisiert weiterhin %d von ihr erstelltes Symbolpaket; nach ihrer Deinstallation lässt es sich nicht mehr aktualisieren.</item>

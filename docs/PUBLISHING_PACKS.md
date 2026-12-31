@@ -20,7 +20,8 @@ Icon packs made with HomeTint may be shared, published and sold.
 - Generate or import your own key in HomeTint (Make › Signing key); new packs are signed with it. **Export it
   (a password-locked .p12) before changing phones and keep a backup elsewhere**: without it, a published pack can't
   be updated again.
-- Without a key of your own, packs are signed with this device's key and can only be updated from it.
+- Without a key of your own, packs are signed with this device's key and can only be updated from it. That key can't be
+  exported and is lost when HomeTint is uninstalled.
 
 ## Package and version
 

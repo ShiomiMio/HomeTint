@@ -58,8 +58,10 @@ class LibraryChangesActivity : ComposeActivity() {
             LaunchedEffect(Unit) { finish() }
             return
         }
-        if (source != null) SourceChangesScreen(ActivityNav(this), lib, source, intent.getStringExtra(EXTRA_OWNER)) { finish() }
-        else RecordChangesScreen(ActivityNav(this), lib, intent.getLongExtra(EXTRA_AT, 0)) { finish() }
+        NamesIcons {
+            if (source != null) SourceChangesScreen(ActivityNav(this), lib, source, intent.getStringExtra(EXTRA_OWNER)) { finish() }
+            else RecordChangesScreen(ActivityNav(this), lib, intent.getLongExtra(EXTRA_AT, 0)) { finish() }
+        }
     }
 
     companion object {

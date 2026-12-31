@@ -6,7 +6,7 @@
     <string name="settings">设置</string>
     <string name="about">关于</string>
     <string name="status_inactive">HomeTint 模块未加载</string>
-    <string name="status_inactive_body">请在 LSPosed、Vector 等 Xposed 框架中启用本模块，并在作用域中勾选“系统桌面”。</string>
+    <string name="status_inactive_body">请在 LSPosed、Vector 等 Xposed 框架中启用本模块，并在作用域中勾选“%1$s”。</string>
     <string name="status_guard">已自动暂停</string>
     <string name="status_guard_body">由于桌面多次崩溃，HomeTint 已自动暂停运行。</string>
     <string name="rearm">重新启用</string>
@@ -15,7 +15,7 @@
     <string name="status_unsupported">不支持此桌面</string>
     <string name="status_broken">HomeTint 无法在桌面中启动</string>
     <string name="status_broken_body">这是 HomeTint 自身的问题，不是桌面的问题。请把日志发给开发者。（%1$s）</string>
-    <string name="status_no_scope">作用域中未勾选“系统桌面”</string>
+    <string name="status_no_scope">作用域中未勾选“%1$s”</string>
     <string name="turn_on">开启</string>
     <string name="status_themed_off">桌面未开启主题图标</string>
     <string name="status_themed_off_body">在“壁纸与风格”›“图标”中选择“极简”后，才会显示莫奈图标。</string>
@@ -26,7 +26,7 @@
     <string name="status_no_scope_body">HomeTint 仅在系统桌面中运行。</string>
     <string name="status_scope_action">申请</string>
     <string name="scope_requested">已发送申请，请在 LSPosed 中批准</string>
-    <string name="scope_failed">无法申请作用域（%1$s），请在 LSPosed 中手动勾选“系统桌面”</string>
+    <string name="scope_failed">无法申请作用域（%1$s），请在 LSPosed 中手动勾选“%2$s”</string>
     <string name="status_failed">加载失败</string>
     <string name="status_failed_body">请重启桌面后重试。</string>
     <string name="status_active">已激活</string>
@@ -39,6 +39,7 @@
     <string name="stage_system">系统重绘</string>
     <string name="stage_generated">自动生成</string>
     <string name="source_art">原图标（ART+）</string>
+    <string name="source_original">原图标</string>
     <string name="source_file">自定义图片</string>
     <string name="source_borrow_app">其他应用的图标</string>
     <string name="source_borrow_redraw">其他应用的系统重绘</string>
@@ -90,7 +91,6 @@
     <string name="preview_home">主屏幕</string>
     <string name="preview_drawer">应用抽屉</string>
     <string name="section_order">顺序</string>
-    <string name="section_global_scale">大小</string>
     <string name="section_gen_mode">生成方式</string>
     <string name="reset_chain">恢复默认</string>
     <string name="theme">主题</string>
@@ -145,7 +145,8 @@
     <string name="export_backup">备份设置</string>
     <string name="auto_backup">自动备份</string>
     <string name="auto_backup_to">每次更改后备份到 %1$s</string>
-    <string name="auto_backup_failed">上次备份失败。关闭后重新打开以再次选择文件夹。</string>
+    <string name="auto_backup_failed">上次备份失败</string>
+    <string name="auto_backup_choose">选择文件夹</string>
     <string name="import_backup">恢复设置</string>
     <string name="reset_all">恢复默认设置</string>
     <string name="backed_up">已备份设置</string>
@@ -306,7 +307,7 @@
     <string name="pack_uninstall_anyway">仍然卸载</string>
     <string name="pack_version">版本 %1$d</string>
     <string name="pack_not_installed">未安装</string>
-    <string name="pack_unmanaged">不是在本机生成的</string>
+    <string name="pack_unmanaged">签名密钥不在本机，无法更新</string>
     <string name="pack_changed">图标已有变化</string>
     <string name="packs_launcher_unsupported">当前桌面不支持图标包。请在支持图标包的桌面（例如 Lawnchair、Nova）中选用。</string>
     <string name="packs_launcher_unsupported_samsung">One UI 桌面本身不支持图标包。请安装 Good Lock 的 Theme Park，在其中用这个图标包制作图标主题。</string>
@@ -375,7 +376,7 @@
     <string name="system_icons_summary">适用于设置、分享菜单等系统界面。图标将裁剪为系统图标形状。</string>
     <string name="same_kind">同类系统应用使用相同图标</string>
     <string name="same_kind_summary">图标库没有本机联系人、相机、时钟等系统应用的图标时，使用它为其他手机上同类应用提供的图标。</string>
-    <string name="fill_shape">填满图标形状</string>
+    <string name="shape_library">跟随图标库</string>
     <string name="fill_shape_summary">自带底色的彩色图标填满形状，其他的放在白色底板上</string>
     <string name="launcher_pack">桌面图标包</string>
     <string name="launcher_pack_none">不使用</string>
@@ -388,6 +389,7 @@
     <string name="pack_shape_open">开放</string>
     <string name="pack_shape_open_summary">对 OriginOS 和 ColorOS 有效</string>
     <string name="pack_shape_summary">仅对 OriginOS 有效</string>
+    <string name="pack_shape_keep_summary">在 OriginOS 上显示为圆角矩形</string>
     <string name="system_icons_no_root">需要 root 权限。请在 root 管理器中授权 HomeTint。</string>
     <string name="system_icons_art_off">请先在系统的图标设置中开启 ART+。</string>
     <string name="system_icons_theme">使用第三方主题或图标包时，此功能不生效。</string>
@@ -396,6 +398,7 @@
     <string name="system_icons_summary_hyperos">以主题图标的形式应用于桌面、设置等界面。</string>
     <string name="system_icons_no_scope">请在 LSPosed 作用域中勾选“系统框架”，然后重启手机。</string>
     <string name="system_icons_replaced">已应用其他主题的图标。关闭后再开启即可改用 HomeTint 的图标。</string>
+    <string name="system_icons_other_theme">已应用其他主题的图标。</string>
     <string name="experimental">实验性</string>
     <string name="color_icon_system">系统图标</string>
     <string name="color_from">来自“%1$s”</string>
@@ -544,6 +547,7 @@
     <string name="email_invalid">邮箱地址无效</string>
     <string name="pack_package">包名</string>
     <string name="pack_package_invalid">需为 com.yourname.icons 这样的小写格式，且未被其他应用使用或保留</string>
+    <string name="pack_package_taken">已安装的应用使用了此包名</string>
     <string name="pack_version_name">版本名</string>
     <string name="pack_version_invalid">只能使用字母、数字和 . _ + -，最多 30 个字符</string>
     <string name="pack_share_apk">分享安装包</string>
@@ -554,7 +558,7 @@
     <string name="pack_apk_saved">已保存安装包</string>
     <string name="pack_save_anyway">仍然保存</string>
     <string name="pack_key">签名密钥</string>
-    <string name="pack_key_device">使用本机密钥签名，图标包只能在本机更新</string>
+    <string name="pack_key_device">使用本机密钥签名，卸载 HomeTint 或更换手机后，图标包将无法更新</string>
     <string name="pack_key_author">个人密钥 · %1$s</string>
     <string name="pack_key_author_hint">新建的图标包将使用此密钥签名。更换手机前请先导出密钥，否则无法继续更新已分享的图标包。</string>
     <string name="pack_key_generate">生成密钥</string>
@@ -571,6 +575,7 @@
     <string name="pack_key_exported">已导出密钥</string>
     <string name="pack_key_removed">已移除密钥</string>
     <string name="pack_key_missing">本机没有此图标包的签名密钥，请先导入密钥再更新。</string>
+    <string name="pack_key_unreadable">无法读取个人密钥，请重新导入或移除密钥。</string>
     <string name="view_grid">网格视图</string>
     <string name="view_list">列表视图</string>
     <string name="pack_verify">校验</string>
@@ -1041,6 +1046,9 @@
     </plurals>
     <plurals name="pack_missing_apps">
         <item quantity="other">%d 个应用没有图标</item>
+    </plurals>
+    <plurals name="pack_key_in_use">
+        <item quantity="other">%d 个图标包使用当前密钥签名。移除或更换密钥后，这些图标包将无法更新。</item>
     </plurals>
     <plurals name="moved_other_packs">
         <item quantity="other">设置已迁移到这里。它制作的 %d 个图标包仍由它更新，卸载后这些图标包将无法再更新。</item>

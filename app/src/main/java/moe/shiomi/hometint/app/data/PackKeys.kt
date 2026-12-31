@@ -70,9 +70,20 @@ object PackKeys {
 
     fun isFingerprint(s: String?) = s != null && FINGERPRINT.matches(s)
 
-    /** The author's key, if there is one. */
+    /** The author's key, if there is one that can be read. */
     @WorkerThread
-    fun author(ctx: Context): Author? = cached ?: runCatching { load(ctx) }.getOrNull()?.also { cached = it }
+    fun author(ctx: Context): Author? = runCatching { read(ctx) }.getOrNull()
+
+    /** The author's key, or null when there is none; throws when it is there but can't be read (it may be the next time). */
+    private fun read(ctx: Context): Author? = cached ?: try {
+        load(ctx)?.also { cached = it }
+    } catch (e: Exception) {
+        throw IllegalStateException(ctx.getString(moe.shiomi.hometint.R.string.pack_key_unreadable), e)
+    }
+
+    /** Whether an author's key is stored here, readable or not. */
+    @WorkerThread
+    fun kept(ctx: Context): Boolean = file(ctx).isFile
 
     /** Makes a new key (EC P-256, certificate valid 30 years, as stores ask for at least 25) under [name]; replaces any. */
     @WorkerThread
@@ -143,7 +154,7 @@ object PackKeys {
     /** Puts back what [remove] or a replacement took ([blob] as stored; null: there was no key). */
     @WorkerThread
     fun restore(ctx: Context, blob: ByteArray?) {
-        if (blob == null) file(ctx).delete() else write(file(ctx), blob)
+        if (blob == null) file(ctx).delete() else Durable.write(file(ctx), blob)
         cached = null
         tick.intValue++
     }
@@ -161,13 +172,16 @@ object PackKeys {
         val device = IconPackExport.Keys.get()
         val wanted = r.signer ?: return device
         if (wanted == fingerprint(device.second)) return device
-        val a = author(ctx) ?: return null
+        val a = read(ctx) ?: return null
         return if (a.fingerprint == wanted) a.key to a.cert else null
     }
 
-    /** The signer a new pack gets: the author's key when there is one, else this phone's. */
+    /**
+     * The signer a new pack gets: the author's key when there is one, else this phone's. Throws when the author's can't be
+     * read: a pack never changes signer, so it must not quietly get the phone's.
+     */
     @WorkerThread
-    fun forNewPack(ctx: Context): String = author(ctx)?.fingerprint ?: fingerprint(IconPackExport.Keys.get().second)
+    fun forNewPack(ctx: Context): String = read(ctx)?.fingerprint ?: fingerprint(IconPackExport.Keys.get().second)
 
     // ---- storage: algorithm, PKCS #8 key and certificate, encrypted with AES-GCM under a key of the Android Keystore ----
 
@@ -181,7 +195,9 @@ object PackKeys {
         }.toByteArray()
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, wrapKey())
-        write(file(ctx), c.iv + c.doFinal(plain))
+        // (One that can't be read now is kept beside it: it may be readable again.)
+        if (kept(ctx) && author(ctx) == null) Durable.setAside(file(ctx))
+        Durable.write(file(ctx), c.iv + c.doFinal(plain))
         plain.fill(0)
         cached = a
         tick.intValue++
@@ -214,15 +230,6 @@ object PackKeys {
                     .setKeySize(256).build(),
             )
         }.generateKey()
-    }
-
-    private fun write(f: File, bytes: ByteArray) {
-        val tmp = File(f.path + ".tmp")
-        tmp.writeBytes(bytes)
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            tmp.renameTo(f)
-        }
     }
 
     private fun upTo(input: InputStream, max: Int): ByteArray {

@@ -34,6 +34,7 @@ import moe.shiomi.hometint.app.Edition
 import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.Xposed
+import moe.shiomi.hometint.core.ColorLook
 import moe.shiomi.hometint.core.IconRender
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Resolver
@@ -397,7 +398,9 @@ object Store {
     @Volatile private var oldPngMinGone = false
     @Volatile private var pngMinSwept = false
 
-    private fun smallest(name: String, read: () -> ByteArray): ByteArray {
+    /** What [read] gives as [smallest] makes a file of it, cached under [name], which has to name what it holds. */
+    @WorkerThread
+    internal fun smallest(name: String, read: () -> ByteArray): ByteArray {
         if (!oldPngMinGone) {
             oldPngMinGone = true
             bestEffort { File(app.cacheDir, "png-min").deleteRecursively() }
@@ -485,6 +488,9 @@ object Store {
 
     fun mask(id: String?): Bitmap? =
         if (Keys.isFileId(id)) BitmapFactory.decodeFile(File(iconsDir, "$id.png").path) else null
+
+    /** Whether [mask] has a file for [id] (not whether it can be read). */
+    fun hasMask(id: String?) = Keys.isFileId(id) && File(iconsDir, "$id.png").isFile
 
     fun source(id: String?): Bitmap? =
         if (id != null && id.matches(Regex("s[0-9a-f]{40}"))) BitmapFactory.decodeFile(File(sourcesDir, "$id.png").path) else null
@@ -1084,8 +1090,9 @@ object Store {
             val rulesText = c.rulesText()
             val libraryText = library.entries.joinToString("\n") { "${it.key}=${it.value}" }
             val chain = c.chainText()
+            val colorLook = ColorLook.text(c.colorLook())
             val digest = listOf(rulesText, libraryText, chain, c.scale, c.genMode.id, c.debug, c.scope.id, colorsText, files.sorted(), c.launcherPack,
-                live.text, c.fillShape, c.launcherMenu, c.monetPictures, ownIcons).toString()
+                live.text, c.fillShape, colorLook, c.launcherMenu, c.monetPictures, ownIcons).toString()
             val prefs = s.getRemotePreferences(Keys.GROUP)
             val st = state()
             val stamp = System.currentTimeMillis()
@@ -1100,6 +1107,7 @@ object Store {
                 Keys.ICON_PACK to c.launcherPack,
                 Keys.LIVE to live.text,
                 Keys.FILL_SHAPE to c.fillShape,
+                Keys.COLOR_LOOK to colorLook,
                 Keys.LAUNCHER_MENU to c.launcherMenu,
                 Keys.MONET to c.monetPictures,
                 Keys.OWN_ICONS to ownIcons,

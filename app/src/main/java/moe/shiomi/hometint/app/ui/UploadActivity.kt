@@ -62,6 +62,7 @@ import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.Versions
 
@@ -189,8 +190,10 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
         val asPrivate = privateChoice ?: online?.private ?: if (replace == null) false else null
         val maxSize = me?.maxSize ?: 0
         UiTasks.start(job, { report ->
-            // (Whole percents: the bar doesn't need more, and the page isn't drawn again for less.)
-            Community.upload(app, s, current, replace, asPrivate, maxSize) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
+            // (Goes on when HomeTint is left. Whole percents: the bar doesn't need more, and the page isn't drawn again for less.)
+            WorkJob.during(app) {
+                Community.upload(app, s, current, replace, asPrivate, maxSize) { st, p -> report(UiTasks.Progress(st.ordinal, (p * 100).toInt() / 100f)) }
+            }
         }) { r ->
             // (It has icons that were wished for, or others for an app with feedback: the author says what they settle.)
             r.getOrNull()?.let {

@@ -67,6 +67,9 @@ object Failures {
         /** The packs' update as a whole. */
         PACKS("packs", R.string.background_failed),
 
+        /** The automatic backup ([AutoBackup]). */
+        BACKUP("backup", R.string.auto_backup_failed),
+
         /** A library being imported, made or updated when HomeTint was killed ([begun]). */
         CUT_OFF("cut", R.string.library_cut_off),
     }

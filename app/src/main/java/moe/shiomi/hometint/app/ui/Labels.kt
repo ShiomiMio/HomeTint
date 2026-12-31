@@ -22,7 +22,11 @@ object Labels {
         },
     )
 
-    fun source(ctx: Context, s: Resolver.Source) = ctx.getString(
+    /** The app's icon left as it is: ColorOS' own name for that icon style ([oplus]), elsewhere none of that. */
+    fun original(oplus: Boolean): Int = if (oplus) R.string.source_art else R.string.source_original
+
+    /** ([oplus]: Launchers.isOplus, asked for once a page.) */
+    fun source(ctx: Context, s: Resolver.Source, oplus: Boolean) = ctx.getString(
         when (s) {
             Resolver.Source.RULE_FILE -> R.string.source_file
             Resolver.Source.RULE_PKG -> R.string.source_borrow_app
@@ -31,7 +35,7 @@ object Labels {
             Resolver.Source.NATIVE -> R.string.stage_native
             Resolver.Source.SYSTEM -> R.string.stage_system
             Resolver.Source.GENERATED -> R.string.stage_generated
-            Resolver.Source.ORIGINAL -> R.string.source_art
+            Resolver.Source.ORIGINAL -> original(oplus)
         },
     )
 

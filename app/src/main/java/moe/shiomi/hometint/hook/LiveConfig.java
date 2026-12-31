@@ -17,6 +17,7 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import java.lang.reflect.Method;
 import java.util.concurrent.ConcurrentHashMap;
+import moe.shiomi.hometint.core.ColorLook;
 import moe.shiomi.hometint.core.Keys;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
@@ -311,28 +312,33 @@ final class LiveConfig {
         // (Package-private, not private: no synthetic accessors. Draw with bitmap(), which picks by mode.)
         final String file;
         final String dark;
+        /** Its library has it cut to the system's icon shape. */
+        final boolean cut;
+        /** The launcher has to cut it: not one with a look (Keys.COLOR_LOOK), which bitmap() gives its outline. */
         final boolean shaped;
         final String foreground;
         final String background;
 
-        ColorIcon(String file, String dark, boolean shaped, String foreground, String background) {
+        ColorIcon(String file, String dark, boolean cut, String foreground, String background) {
             this.file = file;
             this.dark = dark;
-            this.shaped = shaped;
+            this.cut = cut;
+            this.shaped = cut && look == null;
             this.foreground = foreground;
             this.background = background;
         }
 
-        ColorIcon(String file, String dark, boolean shaped) {
-            this(file, dark, shaped, null, null);
+        ColorIcon(String file, String dark, boolean cut) {
+            this(file, dark, cut, null, null);
         }
 
         /**
          * The foreground and background (108 dp layers) to draw instead of the picture, for an icon [size] px a side; null
-         * when it has none, they can't be read, or it shows its picture for dark mode, which has no layers.
+         * when it has none, they can't be read, or it shows its picture for dark mode, which has no layers; with a look it is
+         * one picture.
          */
         Bitmap[] layers(int size) {
-            if (foreground == null || background == null || dark != null && night && colorFile(dark, size) != null) return null;
+            if (look != null || foreground == null || background == null || dark != null && night && colorFile(dark, size) != null) return null;
             int side = size * 3 / 2;
             Bitmap front = colorFile(foreground, side), back = colorFile(background, side);
             return front == null || back == null ? null : new Bitmap[]{front, back};
@@ -340,9 +346,22 @@ final class LiveConfig {
 
         /**
          * The picture to draw now, [size] px a side at most: the one for dark mode while the launcher is in dark mode,
-         * when there is one and it can be read, else the icon's (null when that can't be read).
+         * when there is one and it can be read, else the icon's (null when that can't be read). In the shape and at the size
+         * set for every colour icon (Keys.COLOR_LOOK).
          */
         Bitmap bitmap(int size) {
+            Bitmap b = picture(size);
+            ColorLook l = look;
+            if (b == null || l == null) return b;
+            int side = Math.max(size, Math.max(b.getWidth(), b.getHeight()));
+            Bitmap out = l.draw(b, side, cut, () -> ColorLayer.trimmedShape(side));
+            // (As the file's own: drawn pixel for pixel.)
+            if (out != b) out.setDensity(Bitmap.DENSITY_NONE);
+            return out;
+        }
+
+        /** That picture as its library has it. */
+        Bitmap picture(int size) {
             Bitmap b = dark != null && night ? colorFile(dark, size) : null;
             return b != null ? b : colorFile(file, size);
         }
@@ -367,7 +386,7 @@ final class LiveConfig {
         // (A library calendar: today's picture, in dark mode today's dark one, or the same without: the icon's own
         // picture for it shows one fixed date.)
         String day = LibraryLive.colorDay(pkg, act);
-        return day == null ? c : new ColorIcon(day, LibraryLive.darkDay(pkg, act), c.shaped);
+        return day == null ? c : new ColorIcon(day, LibraryLive.darkDay(pkg, act), c.cut);
     }
 
     /**
@@ -386,7 +405,7 @@ final class LiveConfig {
     static boolean overPack(String pkg, String act, int size) {
         if (!colorSet(pkg, act)) return false;
         ColorIcon c = colorFor(pkg, act);
-        return c == null || c.bitmap(size) != null;
+        return c == null || c.picture(size) != null;
     }
 
     /** The packages of [colors] with a picture for one of their targets, and those the system's own icon ("-") is set for one of. */
@@ -769,9 +788,13 @@ final class LiveConfig {
     /** Colour icons kept as made fill the icon shape when on a plate of their own (Keys.FILL_SHAPE). */
     private static volatile boolean fillShape;
 
+    /** Whether the launcher has to do so. (With a look, a colour icon comes in its outline: ColorIcon.bitmap.) */
     static boolean fillShape() {
-        return fillShape;
+        return fillShape && look == null;
     }
+
+    /** The shape and size of every colour icon (Keys.COLOR_LOOK); null: as their libraries say. */
+    static volatile ColorLook look;
 
     /** Monet icons on One UI Home and vivo's launcher (Keys.MONET). */
     private static volatile boolean monet;
@@ -816,6 +839,9 @@ final class LiveConfig {
             followSystem = p != null && "system".equals(p.getString(Keys.SCOPE, "home"));
             iconPack = p == null ? "" : p.getString(Keys.ICON_PACK, "");
             fillShape = p != null && p.getBoolean(Keys.FILL_SHAPE, false);
+            String lookText = p == null ? "" : p.getString(Keys.COLOR_LOOK, "");
+            // (Before the icons are read: they are cut here or by the launcher.)
+            look = ColorLook.parse(lookText, fillShape);
             launcherMenu = p != null && p.getBoolean(Keys.LAUNCHER_MENU, false);
             monet = p != null && p.getBoolean(Keys.MONET, false);
             String colorText = p == null ? null : p.getString(Keys.COLORS, "");
@@ -828,12 +854,13 @@ final class LiveConfig {
                     moe.shiomi.hometint.BuildConfig.VERSION_CODE, p.getString(Keys.RULES, ""), p.getString(Keys.LIBRARY, ""),
                     colorText, p.getString(Keys.CHAIN, Keys.DEFAULT_CHAIN), p.getFloat(Keys.SCALE, 1f),
                     p.getString(Keys.GEN_MODE, ""),
-                    // (The fill setting changes every colour icon: part of the global state, with the scope.)
-                    p.getString(Keys.SCOPE, "home") + (fillShape ? "|fill" : ""), p.getBoolean(Keys.DEBUG, false),
+                    // (These change every colour icon: part of the global state, with the scope.)
+                    p.getString(Keys.SCOPE, "home") + (fillShape ? "|fill" : "") + (look == null ? "" : "|" + lookText), p.getBoolean(Keys.DEBUG, false),
                     p.getLong(Keys.REBUILD, 0));
         } catch (Throwable t) {
             followSystem = false;
             fillShape = false;
+            look = null;
             launcherMenu = false;
             monet = false;
             setColors(java.util.Collections.emptyMap());

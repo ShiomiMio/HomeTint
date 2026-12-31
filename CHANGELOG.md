@@ -40,6 +40,12 @@
 - Uses less power: HomeTint starts in the background far less often, and the module no longer runs each minute while the
   launcher is off screen.
 - New apps get their icon at once also where the system doesn't let the launcher start HomeTint.
+- The download is about a third smaller.
+- When you make an icon library, the Create button is always there and leads to what is still missing.
+- Holding an app found by a search on App icons keeps to the apps found; Select all selects only those.
+- Home says when the automatic backup fails, and another folder can be chosen right there.
+- What was left of an icon pack or a theme that wasn't finished is removed the next time HomeTint opens.
+- Hints name your phone's own launcher; ART+ is mentioned only on ColorOS.
 - Uses less power: the turning shapes on empty pages and About are drawn less often and rest after a minute, and icon
   previews are released from memory in the background.
 
@@ -58,6 +64,16 @@
 
 - Icon packs: colour icons cut to the system icon shape fill the launcher's shape, and a pack is made again only when an
   icon changed.
+- Making a library from an icon pack is faster, and so are the icon pages of large libraries, their search and the "No
+  Monet icon" filter.
+- An icon pack can have all its icons larger or smaller, and a colour icon pack can have them cut to one shape (rounded
+  rectangle, circle, square, cookie or arch) that holds in every launcher. Moving clocks keep the launcher's shape and
+  size.
+- HomeTint no longer loses track of an icon pack that was installed; packs it had lost track of come back and can be
+  edited and updated again. A pack whose signing key isn't on the device says so, and removing or replacing a key that
+  packs are signed with asks first.
+- An icon pack's menu opens the launcher to apply it. A package name another app has is said as such. The last stage of
+  making a pack shows progress and can be cancelled.
 - Updating a library made in HomeTint keeps its cover, the icons you replaced and those of apps no longer on the phone.
   Changing the icon source keeps what you typed.
 - Pictures: wide ones keep their proportions, large ones are analysed at full quality, and more SVG files are drawn
@@ -70,8 +86,11 @@
 
 - ColorOS / OxygenOS: enlarged icons and Recents use the library's icons; Monet icons show the progress of an app being
   installed or updated, darken when pressed, and are used in dock folders. No more old icons after switching between
-  light and dark mode or choosing another library. Fill the icon shape works there too.
-- One UI and OriginOS: Monet icons, Fill the icon shape and Change icon in the touch-and-hold menu. Clocks are right at
+  light and dark mode or choosing another library.
+- Color icons in Icon look: one shape (the system's, rounded rectangle, circle, square, cookie or arch) and one size for
+  all colour icons, apart from the Monet icons' size. Clocks and calendars follow. This takes the place of Fill the icon
+  shape, which is now Follow system, and also works on ColorOS / OxygenOS, One UI, OriginOS and HyperOS.
+- One UI and OriginOS: Monet icons and Change icon in the touch-and-hold menu. Clocks are right at
   once after a change.
 - Pixel / AOSP: icons of older apps are no longer too large, Original icon also holds against Android 17's own themed
   icons, a new day changes only the calendars, and clocks follow the time zone. Home sees the module on Android 16 and
@@ -91,6 +110,10 @@
 - The Community tab shows a dot when there are new reviews, wishes or feedback.
 - A library only you can see stays that way in every update.
 - Updates come only from a library's own source.
+- A community library is installed and updated from its own page.
+- Uploads and downloads go on when you leave HomeTint.
+- Automatic library updates are downloaded only on networks that aren't metered.
+- Web pages of libraries with many icons open faster, with no icons missing.
 - A review, an answer or a report that couldn't be sent opens again with what you typed. Downloads go on when the phone is
   turned, and signing in can go on after leaving the browser.
 - What the server answers is shown, instead of "couldn't connect".

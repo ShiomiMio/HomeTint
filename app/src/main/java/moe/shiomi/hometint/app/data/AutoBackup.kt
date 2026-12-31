@@ -56,6 +56,8 @@ object AutoBackup {
     /** Preferences: the checksums of the last two backups written; they stay when automatic backup is turned off. */
     private const val OWN = "own"
     private const val OWN_BEFORE = "own_before"
+    /** Preferences: the start page was told that the backup fails ([ended]). */
+    private const val TOLD = "told"
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -91,17 +93,21 @@ object AutoBackup {
         bestEffort { c.contentResolver.takePersistableUriPermission(tree, flags) }
         folder(c)?.takeIf { it != tree }?.let { old -> bestEffort { c.contentResolver.releasePersistableUriPermission(old, flags) } }
         val name = runCatching { displayName(c, DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))) }.getOrNull()
-        prefs(c).edit { putString("tree", tree.toString()); putString("name", name); putBoolean("failed", false); putBoolean(LOOK, true); putBoolean("due", true) }
+        synchronized(this) {
+            prefs(c).edit { putString("tree", tree.toString()); putString("name", name); putBoolean("failed", false); putBoolean(LOOK, true); putBoolean("due", true); remove(TOLD) }
+            changes++
+        }
+        Failures.solved(c, Failures.Job.BACKUP, "")
         folderName = name
         failed = false
-        synchronized(this) { changes++ }
         later(c, 0)
     }
 
     fun disable(ctx: Context) {
         val c = ctx.applicationContext
         folder(c)?.let { bestEffort { c.contentResolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
-        prefs(c).edit { listOf("tree", "name", "failed", LOOK, BASE_NAME).forEach { remove(it) } }
+        synchronized(this) { prefs(c).edit { listOf("tree", "name", "failed", LOOK, BASE_NAME, TOLD).forEach { remove(it) } } }
+        Failures.solved(c, Failures.Job.BACKUP, "")
         folderName = null
         failed = false
     }
@@ -169,7 +175,7 @@ object AutoBackup {
             return
         }
         val p = prefs(ctx)
-        val ok = runCatching {
+        val r = runCatching {
             val folder = DocumentFolder(ctx, tree)
             // (A folder backed up to before, also by a version that didn't look: what is there is this installation's.)
             val base = if (!p.getBoolean(LOOK, false)) p.getString(BASE_NAME, null) ?: BASE else {
@@ -187,15 +193,32 @@ object AutoBackup {
             }
             // (Another folder may have been chosen meanwhile: that one still has to be looked at.)
             if (folder(ctx) == tree) p.edit { remove(LOOK); putString(BASE_NAME, base) }
-        }.onFailure { Log.w(TAG, "auto backup failed", it) }.isSuccess
+        }.onFailure { Log.w(TAG, "auto backup failed", it) }
+        val ok = r.isSuccess
         if (ok) Log.i(TAG, "auto backup written")
         took = SystemClock.elapsedRealtime() - start
         if (ok) synchronized(this) {
             written = change
             if (changes == change) p.edit { remove("due") }
         }
-        p.edit { putBoolean("failed", !ok) }
-        main.post { failed = !ok }
+        ended(ctx, tree.toString(), r.exceptionOrNull())
+    }
+
+    /**
+     * How a backup to [tree] ended ([e]: why it failed): kept, and told on the start page until one goes through. Told once:
+     * every start of HomeTint tries again, which must not bring back a card that was closed. (Another folder chosen
+     * meanwhile, or the backup turned off: nothing to tell of the old one.)
+     */
+    internal fun ended(ctx: Context, tree: String, e: Throwable?) {
+        val p = prefs(ctx)
+        synchronized(this) {
+            if (p.getString("tree", null) != tree) return
+            val told = p.getBoolean(TOLD, false)
+            p.edit { putBoolean("failed", e != null); if (e == null) remove(TOLD) else putBoolean(TOLD, true) }
+            if (e == null) Failures.solved(ctx, Failures.Job.BACKUP, "")
+            else if (!told) Failures.background(ctx, Failures.Job.BACKUP, "", p.getString("name", null).orEmpty(), e.said())
+        }
+        main.post { failed = p.getBoolean("failed", false) }
     }
 
     /** The documents of the backup folder, as [replace] uses them ([D]: how a document is named to the folder). */

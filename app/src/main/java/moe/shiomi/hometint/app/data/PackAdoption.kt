@@ -14,6 +14,7 @@ import java.util.Locale
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.format.Contacts
 import moe.shiomi.hometint.format.Safe
+import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONObject
 
 /**
@@ -30,6 +31,18 @@ internal object PackAdoption {
     fun adopt(ctx: Context, pkg: String) {
         val r = record(ctx, pkg)
         IconPackExport.adopt(ctx, r)
+    }
+
+    /**
+     * Keeps a record of every pack here that has none and that this HomeTint can sign: one whose record was lost, or made
+     * on another phone with the author's key. The other edition's stay its own. One that can't be read is left as it is.
+     */
+    @WorkerThread
+    fun adoptAll(ctx: Context) {
+        for (pkg in IconPackExport.unmanaged(ctx)) {
+            val installed = IconPackExport.installed(ctx, pkg) ?: continue
+            if (installed.ours && installed.installer != moe.shiomi.hometint.app.Edition.OTHER) bestEffort { adopt(ctx, pkg) }
+        }
     }
 
     @Suppress("DEPRECATION") // (The flags as numbers: PackageInfoFlags is API 33.)
@@ -57,10 +70,12 @@ internal object PackAdoption {
             signer = MessageDigest.getInstance("SHA-256").digest(signer).joinToString("") { "%02x".format(it) },
             shape = base.string("hometint_vivo_shape").let { path -> PackShape.entries.firstOrNull { it.pathData == path } }
                 ?: if (base.bool("hometint_vivo_open", false)) PackShape.OPEN else PackShape.SYSTEM,
+            cut = base.string("hometint_cut").isNotEmpty(),
+            size = base.int("hometint_size").let { if (it == 0) 1f else moe.shiomi.hometint.core.Rules.clampScale(it / 100f) },
         )
         // A pack of one library says which (PackAsset): made of that one again, and its texts follow it.
-        library(own)?.let { id ->
-            val lib = Store.config.libraries.firstOrNull { it.libId == id } ?: error(ctx.getString(R.string.pack_library_removed))
+        library(own, base)?.let { id ->
+            val lib = Store.config.libraries.firstOrNull { it.libId == id } ?: Store.config.libraries.firstOrNull { it.id == id } ?: error(ctx.getString(R.string.pack_library_removed))
             return made.copy(library = lib.id, versionName = null)
         }
         return made.copy(
@@ -99,10 +114,18 @@ internal object PackAdoption {
         })
     }
 
-    /** The id of the library the pack is made of alone; null: HomeTint's icons as they were. */
-    private fun library(own: Context): String? = runCatching {
-        own.assets.open(IconPacks.HOMETINT_ASSET).use { String(it.readBytes(), Charsets.UTF_8) }
-    }.getOrNull()?.let { JSONObject(it).optJSONObject("library")?.optString("id") }
+    /** A string of every pack: the id of the library it is made of alone, empty for HomeTint's icons as they were. */
+    const val LIBRARY = "hometint_library"
+
+    /** What [LIBRARY] says; null: HomeTint's icons. (A pack from before it: what its library's own file says, PackAsset.) */
+    private fun library(own: Context, base: Texts): String? {
+        if (base.id(LIBRARY, "string") != 0) return base.string(LIBRARY).ifEmpty { null }
+        val asset = runCatching { own.assets.open(IconPacks.HOMETINT_ASSET).use { String(it.readBytes(), Charsets.UTF_8) } }.getOrNull()
+        // (Without that file, as set here, one that credits a single library may be made of it: not taken for one of
+        // HomeTint's icons, which its next version would then get.)
+        if (asset == null) check(moe.shiomi.hometint.app.UiPrefs.fullConversion || base.int("hometint_source_count") != 1) { "what the pack is made of isn't known" }
+        return asset?.let { JSONObject(it).optJSONObject("library")?.optString("id") }
+    }
 
     /** A pack's own resources by name, in one language. */
     private class Texts(val res: Resources, val pkg: String) {

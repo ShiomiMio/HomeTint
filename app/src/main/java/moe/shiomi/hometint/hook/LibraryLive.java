@@ -7,7 +7,11 @@ import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -23,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import moe.shiomi.hometint.core.ColorLook;
 import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Keys;
 import moe.shiomi.hometint.core.Resolver;
@@ -310,7 +315,7 @@ final class LibraryLive {
             // (In its own outline, as the library's other icons kept as made.)
             boolean whole = false;
             if (color != null) {
-                face = colorFace(ctx, color, px);
+                face = colorFace(ctx, color, px, cut(pkg, act));
                 asIs = face != null;
                 whole = asIs && keptAsMade(pkg, act) && !LiveConfig.fillShape();
                 if (whole) faceToBack(face);
@@ -376,10 +381,11 @@ final class LibraryLive {
 
     /** ColorOS: the entry of colour clock [color], as large as the app icons around it and of their shape; null when it can't be made. */
     private static Object colorEntry(Context ctx, String pkg, Clock color, LauncherActivityInfo lai, Object info) {
-        Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density));
+        String act = lai.getComponentName().getClassName();
+        Face face = colorFace(ctx, color, Math.round(108 * ctx.getResources().getDisplayMetrics().density), cut(pkg, act));
         if (face == null) return null;
         faceToBack(face);
-        boolean whole = keptAsMade(pkg, lai.getComponentName().getClassName()) && !LiveConfig.fillShape();
+        boolean whole = keptAsMade(pkg, act) && !LiveConfig.fillShape();
         Drawable live = make(pkg, face, null, !whole);
         if (live != null && whole) PackLayer.keepOutline(live);
         Object entry = live == null ? null : PackLayer.launcherBitmap(ctx, live);
@@ -448,10 +454,16 @@ final class LibraryLive {
         if (f.second >= 0) f.second -= first;
     }
 
-    /** Whether the colour icon of activity [act] of [pkg] is drawn as its author made it, not cut to the system's shape. */
+    /** Whether the colour icon of activity [act] of [pkg] is drawn in its own outline, not cut to the system's shape by the launcher. */
     private static boolean keptAsMade(String pkg, String act) {
         LiveConfig.ColorIcon icon = LiveConfig.colorFor(pkg, act);
         return icon != null && !icon.shaped;
+    }
+
+    /** Whether its library has the colour icon of activity [act] of [pkg] cut to the system's shape. */
+    private static boolean cut(String pkg, String act) {
+        LiveConfig.ColorIcon icon = LiveConfig.colorFor(pkg, act);
+        return icon != null && icon.cut;
     }
 
     static boolean hasColorClock(ComponentName cn) {
@@ -495,8 +507,9 @@ final class LibraryLive {
             // (As its other icons there: whole where kept as made, else cut to the shape.)
             boolean whole = keptAsMade(pkg, cn.getClassName()) && !LiveConfig.fillShape();
             int px = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
-            Drawable dark = color.dark != null && LiveConfig.night ? colorClock(ctx, color, color.dark, px, whole) : null;
-            return dark != null ? dark : colorClock(ctx, color, color.files, px, whole);
+            boolean cut = cut(pkg, cn.getClassName());
+            Drawable dark = color.dark != null && LiveConfig.night ? colorClock(ctx, color, color.dark, px, whole, cut) : null;
+            return dark != null ? dark : colorClock(ctx, color, color.files, px, whole, cut);
         } catch (Throwable t) {
             ModuleMain.log("library clock for " + pkg + " left out: " + t);
             return null;
@@ -507,10 +520,11 @@ final class LibraryLive {
      * Clock [k] of pictures [files], its own or those for dark mode; null when one can't be read. (Kept by the pictures it
      * is made of: one made while the mode changes is never taken for the other mode's.)
      */
-    private static Drawable colorClock(Context ctx, Clock k, String[] files, int px, boolean whole) {
-        String key = String.join(";", files) + "|" + String.join(";", k.roles) + "|" + k.hour + ":" + k.minute + "|" + px + whole;
+    private static Drawable colorClock(Context ctx, Clock k, String[] files, int px, boolean whole, boolean cut) {
+        String key = String.join(";", files) + "|" + String.join(";", k.roles) + "|" + k.hour + ":" + k.minute + "|" + px + whole + cut
+                + ColorLook.text(LiveConfig.look);
         return PackLayer.pictureClock(key, () -> {
-            Face face = colorFace(ctx, k, files, px);
+            Face face = colorFace(ctx, k, files, px, cut);
             return face == null ? null : new PackLayer.Ready(layers(face, null, !whole), hands(face), whole);
         });
     }
@@ -537,24 +551,33 @@ final class LibraryLive {
 
     /**
      * A library colour clock's face: its layers' pictures filling the icon's visible part, in dark mode those for it
-     * where the clock has them and they can be read; null when one can't be read.
+     * where the clock has them and they can be read; null when one can't be read. [cut]: its library has it cut to the
+     * system's icon shape (for a look, Keys.COLOR_LOOK; else the launcher does that).
      */
-    private static Face colorFace(Context ctx, Clock k, int px) {
-        Face dark = k.dark != null && LiveConfig.night ? colorFace(ctx, k, k.dark, px) : null;
-        return dark != null ? dark : colorFace(ctx, k, k.files, px);
+    private static Face colorFace(Context ctx, Clock k, int px, boolean cut) {
+        Face dark = k.dark != null && LiveConfig.night ? colorFace(ctx, k, k.dark, px, cut) : null;
+        return dark != null ? dark : colorFace(ctx, k, k.files, px, cut);
     }
 
-    private static Face colorFace(Context ctx, Clock k, String[] files, int px) {
+    private static Face colorFace(Context ctx, Clock k, String[] files, int px, boolean cut) {
+        List<String> roles = new ArrayList<>();
+        List<Bitmap> pictures = new ArrayList<>();
+        for (int i = 0; i < files.length; i++) {
+            // (Launcher3 turns no second hand.)
+            if (SECOND.equals(k.roles[i])) continue;
+            Bitmap b = LiveConfig.colorFile(files[i], px);
+            if (b == null) return null;
+            roles.add(k.roles[i]);
+            pictures.add(b);
+        }
+        ColorLook look = LiveConfig.look;
+        if (look != null) dress(look, roles, pictures, cut);
         Face f = new Face();
         f.defaultHour = k.hour;
         f.defaultMinute = k.minute;
-        for (int i = 0; i < files.length; i++) {
-            String role = k.roles[i];
-            // (Launcher3 turns no second hand.)
-            if (SECOND.equals(role)) continue;
-            Bitmap b = LiveConfig.colorFile(files[i], px);
-            if (b == null) return null;
-            Drawable picture = new BitmapDrawable(ctx.getResources(), b);
+        for (int i = 0; i < pictures.size(); i++) {
+            String role = roles.get(i);
+            Drawable picture = new BitmapDrawable(ctx.getResources(), pictures.get(i));
             if (BACKGROUND.equals(role) && f.back == null) {
                 f.back = new InsetDrawable(picture, Launcher3Hooks.BLEED);
                 continue;
@@ -565,6 +588,45 @@ final class LibraryLive {
             f.layers.add(new InsetDrawable(turned(picture, role, k, f), OUTSIDE));
         }
         return f.layers.isEmpty() ? null : f;
+    }
+
+    /**
+     * A clock's layers in [look]: those under its hands as one picture in the shape and at the size of every other colour
+     * icon, the hands and what is above them where that puts them.
+     */
+    private static void dress(ColorLook look, List<String> roles, List<Bitmap> pictures, boolean cut) {
+        int most = 1;
+        for (Bitmap b : pictures) most = Math.max(most, Math.max(b.getWidth(), b.getHeight()));
+        int side = most, under = 0;
+        while (under < roles.size() && !HOUR.equals(roles.get(under)) && !MINUTE.equals(roles.get(under))) under++;
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        Bitmap face = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(face);
+        for (Bitmap b : pictures.subList(0, under)) c.drawBitmap(b, null, new RectF(0, 0, side, side), p);
+        ColorLook.Drawn drawn = look.placed(face, side, cut, () -> ColorLayer.trimmedShape(side));
+        RectF at = drawn.place(side, side);
+        if (Math.abs(at.centerX() - side / 2f) > 0.5f || Math.abs(at.centerY() - side / 2f) > 0.5f) {
+            // (The hands turn about the icon's middle: a face off the picture's middle, over a shadow, fills the shape
+            // only as far as it reaches on every side of it.)
+            Rect r = IconRender.opaqueSquare(face);
+            int half = Math.min(Math.min(side / 2 - r.left, r.right - side / 2), Math.min(side / 2 - r.top, r.bottom - side / 2));
+            if (half > r.width() * 0.4f) {
+                Bitmap middle = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+                Rect part = new Rect(side / 2 - half, side / 2 - half, side / 2 + half, side / 2 + half);
+                new Canvas(middle).drawBitmap(face, part, part, null);
+                drawn = look.placed(middle, side, cut, () -> ColorLayer.trimmedShape(side));
+            }
+        }
+        for (int i = under; i < pictures.size(); i++) {
+            Bitmap moved = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+            new Canvas(moved).drawBitmap(pictures.get(i), null, drawn.place(side, side), p);
+            pictures.set(i, moved);
+        }
+        roles.subList(0, under).clear();
+        pictures.subList(0, under).clear();
+        // (A layer, not the background: that is drawn a little past the edge, for the launcher to cut.)
+        roles.add(0, "");
+        pictures.add(0, drawn.picture);
     }
 
     /**

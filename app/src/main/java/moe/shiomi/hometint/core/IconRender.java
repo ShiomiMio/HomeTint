@@ -242,15 +242,21 @@ public final class IconRender {
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setColorFilter(new BlendModeColorFilter(0xFFFFFFFF, BlendMode.SRC_IN));
         drawAt(c, shape, 0, 0, p);
+        android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
+                | android.graphics.Paint.ANTI_ALIAS_FLAG);
+        q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+        c.drawBitmap(src, null, placeOnPlate(src, area), q);
+        return out;
+    }
+
+    /** Where fitOnPlate puts [src] on a plate whose shape covers [area]. */
+    @NonNull
+    static android.graphics.RectF placeOnPlate(@NonNull Bitmap src, @NonNull android.graphics.Rect area) {
         float far = farRadius(src);
         float side = far > 0 ? src.getWidth() * area.width() / 2f * 0.72f / far : area.width();
         float cx = area.exactCenterX(), cy = area.exactCenterY();
         float h = side * src.getHeight() / src.getWidth();
-        android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
-                | android.graphics.Paint.ANTI_ALIAS_FLAG);
-        q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
-        c.drawBitmap(src, null, new android.graphics.RectF(cx - side / 2, cy - h / 2, cx + side / 2, cy + h / 2), q);
-        return out;
+        return new android.graphics.RectF(cx - side / 2, cy - h / 2, cx + side / 2, cy + h / 2);
     }
 
     /** The farthest point of [b]'s painted part (alpha > 128) from the bitmap's centre, in pixels; 0 when it is clear. */

@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import moe.shiomi.hometint.core.ColorLook
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Rules
@@ -290,6 +291,13 @@ data class Config(
      * Off: the whole picture fits inside the circle every shape holds.
      */
     val fillShape: Boolean = false,
+    /**
+     * The shape every colour icon gets where HomeTint draws them in the launcher (LSPosed edition; never [PackShape.OPEN]);
+     * null: each as its library says, or with [fillShape] the launcher's own. Packs have a shape of their own (PackLook).
+     */
+    val colorShape: PackShape? = null,
+    /** How large those are drawn, apart from the Monet icons' [scale]. */
+    val colorScale: Float = 1f,
     /** One UI Home, vivo's launcher: Monet icons there too, while no icon pack is chosen (hook/MonetPictures). */
     val monetPictures: Boolean = false,
     /** "Change icon" in the menu of an app touched and held on the home screen (hook/LauncherMenu; experimental). */
@@ -299,6 +307,15 @@ data class Config(
 ) {
     /** This configuration and the saved ones: what the files of any of them are kept for. */
     fun looks(): List<Config> = listOf(this) + schemes.map { it.look }
+
+    /** [colorScale] as it is used: icons with a shape of their own fill their place already. */
+    val colorSize: Float get() = colorScale.coerceAtMost(ColorLook.largest(colorShape != null || fillShape))
+
+    /** What the launcher does to every colour icon alike; null: nothing. */
+    fun colorLook(): ColorLook? = ColorLook.of(colorShape?.cutPath, colorSize, fillShape && colorShape == null)
+
+    /** Whether any app gets a colour icon from HomeTint. */
+    fun hasColor(): Boolean = libraries.any { it.enabled && it.color > 0 } || colorRules.values.any { it.file != null }
 
     fun chainText() = chain.filter { it.enabled }.joinToString(",") { it.stage.id }
 
@@ -317,6 +334,8 @@ data class Config(
         if (packShape != PackShape.SYSTEM) put("pack_shape", packShape.id)
         if (launcherPack.isNotEmpty()) put("launcher_pack", launcherPack)
         if (fillShape) put("fill_shape", true)
+        colorShape?.let { put("color_shape", it.id) }
+        if (colorScale != 1f) put("color_scale", colorScale.toDouble())
         if (monetPictures) put("monet_pictures", true)
         if (launcherMenu) put("launcher_menu", true)
         if (schemes.isNotEmpty()) put("schemes", JSONArray().apply { schemes.forEach { put(it.toJson()) } })
@@ -422,6 +441,8 @@ data class Config(
                 packShape = PackShape.of(o.optString("pack_shape")),
                 launcherPack = o.optString("launcher_pack").takeIf { Safe.isPackage(it) }.orEmpty(),
                 fillShape = o.optBoolean("fill_shape", false),
+                colorShape = PackShape.entries.firstOrNull { it.cutPath != null && it.id == o.optString("color_shape") },
+                colorScale = Rules.clampScale(o.optDouble("color_scale", 1.0).toFloat()),
                 monetPictures = o.optBoolean("monet_pictures", false),
                 launcherMenu = o.optBoolean("launcher_menu", false),
                 schemes = o.optJSONArray("schemes")?.let { a -> (0 until minOf(a.length(), Scheme.MAX)).mapNotNull { Scheme.from(a.optJSONObject(it)) }.distinctBy { it.id } }
