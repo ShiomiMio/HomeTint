@@ -116,8 +116,9 @@ public final class Keys {
      */
     public static final String ASK_PUBLISH = "ask_publish";
     /**
-     * Of that provider: told as changed where the system refuses to start HomeTint for the launcher (ColorOS may). A job
-     * waits for it (PackRefreshJob), and the system starts that itself.
+     * Of that provider: told as changed where the system refuses to start HomeTint for the launcher (ColorOS may), and by
+     * the module in the system where it isn't in the launcher (HyperOS). A job waits for it (PackRefreshJob), and the
+     * system starts that itself.
      */
     public static final String NEW_APPS_URI = "content://" + STATUS_AUTHORITY + "/new_apps";
 

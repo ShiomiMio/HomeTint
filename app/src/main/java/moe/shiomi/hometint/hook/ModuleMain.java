@@ -27,12 +27,12 @@ public final class ModuleMain extends XposedModule {
 
     /**
      * system_server (scope "system", asked for only on HyperOS): keeps the icons HomeTint writes as a theme from being
-     * reverted (ThemeGuard); nothing on other systems.
+     * reverted (ThemeGuard) and tells it of new apps (SystemNewApps); nothing on other systems.
      */
     @Override
     public void onSystemServerStarting(@NonNull SystemServerStartingParam param) {
         try {
-            ThemeGuard.install(this, param.getClassLoader());
+            if (ThemeGuard.install(this, param.getClassLoader())) SystemNewApps.watch();
         } catch (Throwable t) {
             log(Log.ERROR, "system server: " + t, t);
         }

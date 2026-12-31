@@ -208,23 +208,30 @@ object Previews {
      */
     @WorkerThread
     fun colorPicture(ctx: Context, image: Bitmap, size: Int, shaped: Boolean, launcher: Boolean = true): Bitmap? {
-        if (launcher) dressed(ctx, image, size, shaped)?.let { return it.first }
+        if (launcher) dressed(ctx, image, size, shaped)?.let { return it.picture }
         val plate = plate(ctx, size)
         return IconRender.renderColor(ctx, image, size, shaped, plate?.let { IconRender.opaqueSquare(it) }, plate)
     }
 
     /**
-     * [image] in the shape and at the size set for every colour icon ([c]), and where in the icon the picture went (the hands
-     * of a clock go there too); null when neither is set, or neither holds on the launcher here.
+     * A colour icon in the shape and at the size set for all of them: its [picture], where in it the library's picture went
+     * ([place]: the hands of a clock go there too), whether it has a shape ([inShape]) and the size of a [text] on it.
+     */
+    internal class Dressed(val picture: Bitmap, val place: RectF, val inShape: Boolean, val text: Float)
+
+    /**
+     * [image] as [Dressed]; null when neither a shape nor a size is set ([c]), or neither holds on the launcher here. [fit]:
+     * for one of several pictures of an icon.
      */
     @WorkerThread
-    internal fun dressed(ctx: Context, image: Bitmap, size: Int, shaped: Boolean, c: Config = Store.config): Pair<Bitmap, RectF>? {
+    internal fun dressed(ctx: Context, image: Bitmap, size: Int, shaped: Boolean, c: Config = Store.config, fit: ColorLook.Fit? = null): Dressed? {
         val look = (if (looksHere(c)) c.colorLook() else null) ?: return null
         val plate = plate(ctx, size)
         val place = plate?.let { IconRender.opaqueSquare(it) } ?: Rect(0, 0, size, size)
-        val drawn = look.placed(image, place.width(), shaped) { plate?.let(ColorLook::trimmed) }
+        val drawn = look.placed(image, place.width(), shaped, fit) { plate?.let(ColorLook::trimmed) }
         val out = createBitmap(size, size).also { IconRender.drawAt(Canvas(it), drawn.picture, place.left, place.top, null) }
-        return out to drawn.place(image.width, image.height).apply { offset(place.left.toFloat(), place.top.toFloat()) }
+        val at = drawn.place(image.width, image.height).apply { offset(place.left.toFloat(), place.top.toFloat()) }
+        return Dressed(out, at, drawn.inShape, drawn.text)
     }
 
     /**
