@@ -157,6 +157,7 @@
     <string name="reset_done">Auf Standard zurückgesetzt</string>
     <string name="app_reset_done">„%s“ zurückgesetzt</string>
     <string name="undo">Rückgängig</string>
+    <string name="draft_restored">Entwurf wiederhergestellt</string>
     <string name="export_failed">Datei konnte nicht geschrieben werden. Wähle einen anderen Speicherort.</string>
     <string name="unsafe_zip">Diese ZIP-Datei enthält unsichere Dateipfade und wurde nicht geöffnet</string>
     <string name="import_failed">Import fehlgeschlagen</string>

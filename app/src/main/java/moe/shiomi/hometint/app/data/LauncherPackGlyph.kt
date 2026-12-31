@@ -40,20 +40,24 @@ object LauncherPackGlyph {
     private const val PACK_SETTING = "icon_pack_name"
     private const val STYLE_ICON_PACK = 5
 
+    /** The package of the icon pack these are taken from, and when it was last installed; null where there is none. */
     @WorkerThread
-    private fun pack(ctx: Context): Pack? = runCatching {
+    internal fun chosen(ctx: Context): Pair<String, Long>? = runCatching {
         if (!Edition.MODULE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        val home = Launchers.home(ctx)
-        val samsung = home == Keys.SAMSUNG_LAUNCHER
-        val pkg = when (home) {
+        val pkg = when (Launchers.home(ctx)) {
             Keys.LAUNCHER -> if (iconStyle() == STYLE_ICON_PACK) android.provider.Settings.System.getString(ctx.contentResolver, PACK_SETTING) else null
             Keys.SAMSUNG_LAUNCHER -> Store.config.takeIf { it.monetPictures }?.launcherPack
             else -> null
         }?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val pm = ctx.packageManager
-        val stamp = pm.getPackageInfo(pkg, 0).lastUpdateTime
+        pkg to ctx.packageManager.getPackageInfo(pkg, 0).lastUpdateTime
+    }.getOrNull()
+
+    @WorkerThread
+    private fun pack(ctx: Context): Pack? = runCatching {
+        val (pkg, stamp) = chosen(ctx) ?: return null
         cached?.takeIf { it.pkg == pkg && it.stamp == stamp }?.let { return it }
-        val res = pm.getResourcesForApplication(pkg)
+        val samsung = Launchers.home(ctx) == Keys.SAMSUNG_LAUNCHER
+        val res = ctx.packageManager.getResourcesForApplication(pkg)
         val contents = IconPacks.contents(res, pkg)
         val calendars = HashMap<String, String>()
         for (c in contents.calendars) for (cn in c.components) {

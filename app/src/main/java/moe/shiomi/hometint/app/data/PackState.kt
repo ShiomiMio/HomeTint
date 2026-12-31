@@ -9,8 +9,9 @@ import org.json.JSONObject
 
 /**
  * What a pack made here held for the apps on this phone, to tell whether one installed or updated since would get
- * another icon without making the pack again (IconPackExport.match), and whether an update of the pack changed an icon.
- * Kept in a file of its own beside the records, one for each version a record names (there is a line per app).
+ * another icon without making the pack again (IconPackExport.match), and whether an update of the pack changed an icon;
+ * of a colour pack also what it held for apps not here ([others]). Kept in a file of its own beside the records, one for
+ * each version a record names (there is a line per app).
  */
 data class PackState(
     /** Each launcher entry here ("package/class", without the packs' own) and its icon ([mark]); "" without one. */
@@ -21,12 +22,27 @@ data class PackState(
     val since: Long,
     /** An app was found to have another icon than the pack: it stays so until the pack is made again. */
     val stale: Boolean = false,
+    /**
+     * Launcher entries of apps not here and the icons a colour pack has for them ([mark]), of the apps whose install
+     * leaves the pack as it is (IconPackBuild.outsideMarks).
+     */
+    val others: Map<String, String> = emptyMap(),
 ) {
     /** Whether app entry [t]'s icon is its own (or it has none): one an update of the app may change. */
     fun mayChange(t: String): Boolean = icons[t]?.let { it.isEmpty() || it.startsWith(OWN) } ?: false
 
-    /** Whether one of the app entries [here] is new since and [covered], so that the pack would have an icon for it now. */
-    fun lacks(here: Collection<String>, covered: (String) -> Boolean): Boolean = here.any { it !in icons && covered(it) }
+    /**
+     * Whether one of the app entries [here] is new since and [covered], so that the pack would have an icon for it now
+     * ([now]: its [mark]), and the pack hasn't that one already ([others]).
+     */
+    fun lacks(here: Collection<String>, covered: (String) -> Boolean, now: (String) -> String?): Boolean =
+        here.any { t -> t !in icons && covered(t) && others[t].let { it == null || it != now(t) } }
+
+    /** The icon the pack has for app entry [t], here or not; null without one. */
+    private fun iconOf(t: String): String? = icons[t] ?: others[t]
+
+    /** This state where the home app goes on with version [before] of the pack: of [others], those that one had too. */
+    fun knownFrom(before: PackState): PackState = copy(others = others.filter { (t, icon) -> before.iconOf(t) == icon })
 
     /** How many of the app entries [here] the pack has no icon for: new ones only while they aren't [covered]. */
     fun missing(here: Collection<String>, covered: (String) -> Boolean): Int = here.count { t -> icons[t]?.isEmpty() ?: !covered(t) }
@@ -43,7 +59,7 @@ data class PackState(
          * without a state: not known, so it counts).
          */
         fun iconsChanged(before: PackState?, now: PackState?): Boolean = before == null || now == null || before.look != now.look ||
-            now.icons.any { (t, icon) -> before.icons[t].orEmpty() != icon }
+            now.icons.any { (t, icon) -> before.iconOf(t).orEmpty() != icon }
 
         private fun dir(ctx: Context) = File(ctx.filesDir, "icon_pack_state")
 
@@ -65,11 +81,15 @@ data class PackState(
         }
 
         private fun parse(o: JSONObject): PackState {
-            val icons = o.getJSONObject("icons")
-            return PackState(icons.keys().asSequence().associateWith(icons::getString), o.getString("look"), o.getLong("since"), o.optBoolean("stale"))
+            fun marks(m: JSONObject) = m.keys().asSequence().associateWith(m::getString)
+            return PackState(marks(o.getJSONObject("icons")), o.getString("look"), o.getLong("since"), o.optBoolean("stale"),
+                o.optJSONObject("others")?.let(::marks).orEmpty())
         }
 
-        private fun PackState.json() = JSONObject().put("look", look).put("since", since).put("stale", stale)
-            .put("icons", JSONObject().apply { icons.forEach { (t, icon) -> put(t, icon) } })
+        private fun PackState.json(): JSONObject {
+            fun marks(m: Map<String, String>) = JSONObject().apply { m.forEach { (t, icon) -> put(t, icon) } }
+            return JSONObject().put("look", look).put("since", since).put("stale", stale).put("icons", marks(icons))
+                .apply { if (others.isNotEmpty()) put("others", marks(others)) }
+        }
     }
 }

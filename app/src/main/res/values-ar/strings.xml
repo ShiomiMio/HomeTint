@@ -157,6 +157,7 @@
     <string name="reset_done">تمت إعادة الضبط على الإعدادات التلقائية</string>
     <string name="app_reset_done">تمت إعادة ضبط «%s»</string>
     <string name="undo">تراجع</string>
+    <string name="draft_restored">تمت استعادة المسودة</string>
     <string name="export_failed">تعذّرت كتابة الملف. اختر موقعًا آخر.</string>
     <string name="unsafe_zip">يحتوي ملف ZIP هذا على مسارات ملفات غير آمنة، لذا لم يتم فتحه</string>
     <string name="import_failed">تعذّر الاستيراد</string>

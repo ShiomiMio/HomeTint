@@ -157,6 +157,7 @@
     <string name="reset_done">已還原預設設定</string>
     <string name="app_reset_done">已還原「%s」的預設圖示</string>
     <string name="undo">復原</string>
+    <string name="draft_restored">已還原草稿</string>
     <string name="export_failed">無法寫入檔案，請選擇其他位置</string>
     <string name="unsafe_zip">此壓縮檔包含不安全的檔案路徑，已拒絕開啟</string>
     <string name="import_failed">匯入失敗</string>

@@ -157,6 +157,7 @@
   "reset_done": "Setelan disetel ulang ke default",
   "app_reset_done": "“%s” disetel ulang",
   "undo": "Urungkan",
+  "draft_restored": "Draf dipulihkan",
   "export_failed": "Tidak dapat menulis file. Pilih lokasi lain.",
   "unsafe_zip": "File zip ini berisi jalur file yang tidak aman, jadi tidak dibuka",
   "import_failed": "Tidak dapat mengimpor",

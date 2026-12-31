@@ -179,14 +179,17 @@ object Libraries {
             }
         }
 
-        /** A library of [apps]' icons: as HomeTint shows them now, or from icon pack [pack]; [replace]: updates that library. */
+        /**
+         * A library of [apps]' icons: as HomeTint shows them now, or from icon pack [pack]; [replace]: updates that library.
+         * [ended]: told on the main thread whether it was made.
+         */
         fun create(ctx: Context, info: NewLibrary, content: Content, apps: List<AppEntry>, pack: PackOptions? = null, replace: String? = null,
-                   from: String? = null, offered: Set<String> = emptySet()) {
+                   from: String? = null, offered: Set<String> = emptySet(), ended: (Boolean) -> Unit = {}) {
             val app = ctx.applicationContext
             val what = if (replace != null) Kind.UPDATE else if (pack == null) Kind.CREATE else Kind.CONVERT
             // (A new version made on the create page: its name and shape are what the user left there.)
-            if (pack == null) run(app, info.name, what, replace, from) { p -> create(app, info, content, apps, p, self = replace, offered = offered).copy(edited = true) }
-            else run(app, info.name, what, replace, from) { p -> createFromPack(app, info, content, pack, apps, p, self = replace).copy(edited = true) }
+            if (pack == null) run(app, info.name, what, replace, from, ended = ended) { p -> create(app, info, content, apps, p, self = replace, offered = offered).copy(edited = true) }
+            else run(app, info.name, what, replace, from, ended = ended) { p -> createFromPack(app, info, content, pack, apps, p, self = replace).copy(edited = true) }
         }
 
         /**
@@ -215,9 +218,10 @@ object Libraries {
 
         /**
          * [name]: the library's, said when HomeTint is killed before it is done (Failures.recover). [then]: run on the
-         * main thread after the job succeeded, with the library it made or updated.
+         * main thread after the job succeeded, with the library it made or updated. [ended]: see [create].
          */
-        private fun run(app: Context, name: String, what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null, job: ((Progress) -> Unit) -> Made) {
+        private fun run(app: Context, name: String, what: Kind, replace: String?, from: String? = null, then: ((LibraryRef) -> Unit)? = null,
+                        ended: (Boolean) -> Unit = {}, job: ((Progress) -> Unit) -> Made) {
             if (running) return
             running = true
             kind = what
@@ -267,6 +271,7 @@ object Libraries {
                     finished = Finished(r, what, from, replace)
                     // (Kept here rather than by the libraries page, which may be opened only after another job.)
                     if (from != OWNER_START) r.exceptionOrNull()?.let { e -> failed(if (from == null) Failures.LIBRARIES else Failures.MAKE, name, e) }
+                    ended(r.isSuccess)
                     r.getOrNull()?.let { ref -> then?.invoke(ref) }
                 }
             }, "HomeTintLibrary").start()

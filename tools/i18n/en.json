@@ -157,6 +157,7 @@
   "reset_done": "Settings reset to defaults",
   "app_reset_done": "%s reset",
   "undo": "Undo",
+  "draft_restored": "Draft restored",
   "export_failed": "Couldn’t write the file. Choose another location.",
   "unsafe_zip": "This zip contains unsafe file paths and was not opened",
   "import_failed": "Couldn’t import",

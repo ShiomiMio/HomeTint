@@ -157,6 +157,7 @@
     <string name="reset_done">已恢复默认设置</string>
     <string name="app_reset_done">已恢复“%s”的默认图标</string>
     <string name="undo">撤销</string>
+    <string name="draft_restored">已恢复草稿</string>
     <string name="export_failed">无法写入文件，请选择其他位置</string>
     <string name="unsafe_zip">此压缩包包含不安全的文件路径，已拒绝打开</string>
     <string name="import_failed">导入失败</string>

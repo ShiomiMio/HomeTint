@@ -157,6 +157,7 @@
     <string name="reset_done">Valores predeterminados restablecidos</string>
     <string name="app_reset_done">Se ha restablecido %s</string>
     <string name="undo">Deshacer</string>
+    <string name="draft_restored">Borrador restaurado</string>
     <string name="export_failed">No se pudo escribir el archivo. Elige otra ubicación.</string>
     <string name="unsafe_zip">Este archivo ZIP contiene rutas no seguras y no se ha abierto</string>
     <string name="import_failed">No se pudo importar</string>

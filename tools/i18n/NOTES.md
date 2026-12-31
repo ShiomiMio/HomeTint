@@ -71,6 +71,8 @@ unlike English's, or plural forms Android doesn't use for it.
   and top edges, each a percentage of the picture's longer side.
 - `update_kept`: the page that makes a new version of a library: how many of its icons are for apps that page can't list
   (not on this phone, say) and stay as they are.
+- `draft_restored`: snackbar when the form for an icon pack or a library is opened: what was typed there before, and never
+  made into one, is filled in again. Its button, `undo`, empties the form of it.
 - `color_mode`, `color_mode_summary`: which Material colour spec version (2021, 2025, 2026) the app uses for its own
   colours.
 - `scheme_style`, `style_*`: Android's palette style names (Wallpaper & style); use Android's translations if you know

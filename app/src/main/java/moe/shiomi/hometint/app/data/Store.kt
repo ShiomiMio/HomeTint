@@ -78,7 +78,7 @@ object Store {
     var config = Config()
         private set
 
-    /** Bumped on every change; previews key their caches on it. */
+    /** Bumped on every change: what was read before one is of other settings (PreviewData). */
     @Volatile
     var revision = 0L
         private set
@@ -647,17 +647,18 @@ object Store {
     /** The suffix of a library's [PackExtras] file beside its icon list. */
     private const val EXTRAS = ".pack"
 
-    /** A library taken out of the configuration and where it was, for [restoreLibrary]. */
-    class Removed internal constructor(internal val lib: LibraryRef, internal val index: Int)
+    /** A library taken out of the configuration, where it was and what was typed for a new version of it ([Drafts]), for [restoreLibrary]. */
+    class Removed internal constructor(internal val lib: LibraryRef, internal val index: Int, internal val draft: String?)
 
     /** Removes a library; its file stays until garbage collection, so the removal can be undone. */
     fun deleteLibrary(id: String): Removed? {
         keepFilesForUndo()
+        val draft = Drafts.take(app, Drafts.libraryKey(id))
         var removed: Removed? = null
         update { c ->
             val i = c.libraries.indexOfFirst { it.id == id }
             if (i < 0) c else {
-                removed = Removed(c.libraries[i], i)
+                removed = Removed(c.libraries[i], i, draft)
                 c.copy(libraries = c.libraries.filterIndexed { j, _ -> j != i })
             }
         }
@@ -670,6 +671,7 @@ object Store {
             if (c.libraries.any { it.id == r.lib.id }) c
             else c.copy(libraries = c.libraries.toMutableList().apply { add(r.index.coerceAtMost(size), r.lib) })
         }
+        Drafts.putBack(app, Drafts.libraryKey(r.lib.id), r.draft)
     }
 
     /**

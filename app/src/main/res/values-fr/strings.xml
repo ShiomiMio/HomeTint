@@ -157,6 +157,7 @@
     <string name="reset_done">Valeurs par défaut rétablies</string>
     <string name="app_reset_done">Icône de « %s » réinitialisée</string>
     <string name="undo">Annuler</string>
+    <string name="draft_restored">Brouillon restauré</string>
     <string name="export_failed">Impossible d’écrire le fichier. Choisissez un autre emplacement.</string>
     <string name="unsafe_zip">Ce fichier ZIP contient des chemins de fichier non sécurisés et n’a pas été ouvert</string>
     <string name="import_failed">Échec de l’importation</string>

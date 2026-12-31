@@ -157,6 +157,7 @@
   "reset_done": "Valores predeterminados restablecidos",
   "app_reset_done": "Se ha restablecido %s",
   "undo": "Deshacer",
+  "draft_restored": "Borrador restaurado",
   "export_failed": "No se pudo escribir el archivo. Elige otra ubicación.",
   "unsafe_zip": "Este archivo ZIP contiene rutas no seguras y no se ha abierto",
   "import_failed": "No se pudo importar",

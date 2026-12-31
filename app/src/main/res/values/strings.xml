@@ -161,6 +161,7 @@
     <string name="reset_done">Settings reset to defaults</string>
     <string name="app_reset_done">%s reset</string>
     <string name="undo">Undo</string>
+    <string name="draft_restored">Draft restored</string>
     <string name="export_failed">Couldn’t write the file. Choose another location.</string>
     <string name="unsafe_zip">This zip contains unsafe file paths and was not opened</string>
     <string name="import_failed">Couldn’t import</string>
