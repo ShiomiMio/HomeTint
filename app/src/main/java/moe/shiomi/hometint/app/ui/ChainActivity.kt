@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Edition
+import moe.shiomi.hometint.app.LauncherBridge
 import moe.shiomi.hometint.app.Launchers
 import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.Failures
@@ -186,7 +187,9 @@ internal fun ChainScreen(nav: Nav) {
             when (iconRows[i]) {
                 "scope" -> ChoiceRow(
                     stringResource(R.string.themed_scope), shapes,
-                    listOf(ThemedScope.HOME to stringResource(R.string.scope_home), ThemedScope.SYSTEM to stringResource(R.string.scope_system)),
+                    // (The launchers with Monet icons as pictures have no themed icons of the system's to follow.)
+                    listOf(ThemedScope.HOME to stringResource(R.string.scope_home),
+                        ThemedScope.SYSTEM to stringResource(if ("monet" in iconRows) R.string.scope_all else R.string.scope_system)),
                     c.scope,
                 ) { v -> Store.update { it.copy(scope = v) } }
                 "monet" -> SettingItem(R.drawable.ic_palette, stringResource(R.string.section_mono), null, c.monetPictures, shapes) { on ->
@@ -273,12 +276,17 @@ internal fun effectRows(): List<String> {
             else -> false
         }
     }
+    // (One UI Home or vivo's launcher without the parts for it has them everywhere.)
+    val homeAlone by produceState(LauncherBridge.homeAlone, resumed, monetRow) {
+        if (monetRow) value = withContext(Dispatchers.IO) { LauncherBridge.query(ctx)?.let { LauncherBridge.homeAlone } }
+    }
     // Where Monet icons show: HomeTint's home screen only, or wherever the system's themed-icon switch says.
     // (ColorOS launcher only: others follow the system switch. System icons: ColorOS' icon files, HyperOS' theme.)
     // (Where Monet icons show is the module's choice; system icon files need root: neither in the no-root edition.)
     return buildList {
         if (oplus && moduleActive) add("scope")
         if (monetRow) add("monet")
+        if (monetRow && c.monetPictures && homeAlone != false) add("scope")
         if (packRow) add("pack")
         if ((oplus || hyperOs) && Edition.MODULE) add("system")
         if (themePack) add("pack")

@@ -391,6 +391,7 @@
   "themed_scope": "Monet アイコンの表示場所",
   "scope_home": "ホーム画面のみ",
   "scope_system": "システムに従う",
+  "scope_all": "すべての場所",
   "system_icons": "システム画面でもカラーアイコンを使用",
   "system_icons_summary": "設定や共有メニューなどのシステム画面に適用されます。アイコンはシステムのアイコン形状に切り抜かれます。",
   "same_kind": "同じ種類のシステムアプリに同じアイコンを使用",

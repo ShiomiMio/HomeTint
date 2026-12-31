@@ -372,6 +372,7 @@
     <string name="themed_scope">Monet simgelerinin gösterileceği yer</string>
     <string name="scope_home">Yalnızca ana ekran</string>
     <string name="scope_system">Sistemle aynı</string>
+    <string name="scope_all">Her yerde</string>
     <string name="system_icons">Sistem ekranlarında renkli simgeler kullan</string>
     <string name="system_icons_summary">Ayarlar, paylaşım sayfası ve diğer sistem ekranları için geçerlidir. Simgeler sistem simge şekline kırpılır.</string>
     <string name="same_kind">Aynı türdeki sistem uygulamalarına aynı simge</string>

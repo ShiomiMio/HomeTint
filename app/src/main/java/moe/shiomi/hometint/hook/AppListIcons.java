@@ -2,7 +2,9 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.hook;
 
+import java.util.Hashtable;
 import java.util.HashMap;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -36,8 +38,29 @@ final class AppListIcons {
     /** By app list (the launcher's store for one), then app and user: what it was given last. UI thread only. */
     private static final Map<Object, Map<List<Object>, Shown>> lists = new WeakHashMap<>();
     private static boolean failed;
+    private static ClassLoader launcher;
+    private static final long SORT_DELAY_MS = 1500;
+    private static final Runnable colours = () -> ThemedComposite.later(AppListIcons::sortByColour);
+
+    /**
+     * The app list can show the apps of one colour. The launcher sorts them by their pictures once for each of its icon
+     * styles and then only new and updated apps: it forgets what it sorted, and does so again. (Never before it has itself:
+     * the filter is off with some themes.)
+     */
+    private static void sortByColour() {
+        try {
+            Class<?> palette = Ref.find("com.android.launcher3.allapps.colorfilter.DrawerIconPalette", launcher);
+            Field sorted = Ref.field(palette, "colorDatas");
+            if (sorted == null || !(sorted.get(null) instanceof Hashtable<?, ?> t) || t.isEmpty()) return;
+            t.clear();
+            Ref.callStatic(palette, "parseAllColorDatas");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModuleMain.log("the app list's colour filter goes by the former icons: " + e);
+        }
+    }
 
     static void install(Hooks.Plan plan, ClassLoader cl) {
+        launcher = cl;
         Class<?> store = Ref.find("com.android.launcher3.allapps.OplusAllAppsStore", cl);
         Class<?> apps = Ref.find("[Lcom.android.launcher3.model.data.AppInfo;", cl);
         if (Ref.method(store, "notifyPackageIconChanged", HashMap.class) == null) {
@@ -73,7 +96,11 @@ final class AppListIcons {
                 if (last != null && last.replacedBy(shown)) old.put(app, last.info);
             }
             lists.put(store, now);
-            if (!old.isEmpty()) Ref.method(store.getClass(), "notifyPackageIconChanged", HashMap.class).invoke(store, old);
+            if (old.isEmpty()) return;
+            // (Several times while the icons are made: once, when no more come.)
+            ThemedComposite.main.removeCallbacks(colours);
+            ThemedComposite.main.postDelayed(colours, SORT_DELAY_MS);
+            Ref.method(store.getClass(), "notifyPackageIconChanged", HashMap.class).invoke(store, old);
         } catch (ReflectiveOperationException | RuntimeException e) {
             failed = true;
             lists.clear();

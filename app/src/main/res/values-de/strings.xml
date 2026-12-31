@@ -372,6 +372,7 @@
     <string name="themed_scope">Wo Monet-Symbole erscheinen</string>
     <string name="scope_home">Nur Startbildschirm</string>
     <string name="scope_system">Wie im System</string>
+    <string name="scope_all">Überall</string>
     <string name="system_icons">Farbsymbole im System verwenden</string>
     <string name="system_icons_summary">Gilt für Einstellungen, das Teilen-Menü und andere Systemansichten. Symbole werden auf die Form der Systemsymbole zugeschnitten.</string>
     <string name="same_kind">Gleiche Symbole für gleichartige System-Apps</string>

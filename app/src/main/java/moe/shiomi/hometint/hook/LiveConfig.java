@@ -53,10 +53,12 @@ final class LiveConfig {
 
     /** The settings the icon being built on this thread began with. */
     private static final ThreadLocal<moe.shiomi.hometint.core.IconStamps> begunWith = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> begunAtNight = new ThreadLocal<>();
 
     static void beginIcon() {
         fileFailed.get()[0] = false;
         begunWith.set(stamps);
+        begunAtNight.set(night);
     }
 
     /** Whether the icon isn't the one its app is to have: a file missing, or new settings read while it was made. */
@@ -70,11 +72,27 @@ final class LiveConfig {
      */
     static final java.util.Set<String> incomplete = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** In the icon state of the apps in [incomplete]. */
+    /** In the icon state of the apps in [incomplete]; with a number that goes up with each new setting, so they are made anew then too. */
     static final String UNREAD = "-u";
+    private static volatile int reloads;
+
+    /**
+     * Launcher3: the app whose icon was last made on this thread, and what it was made with. The launcher asks for the
+     * app's state next, and stores the icon with that: settings read in between are not the ones it was made with.
+     */
+    private static final ThreadLocal<Object[]> last = new ThreadLocal<>();
+
+    /** Whether app [pkg]'s icon, just made on this thread, was made with other settings, or for the other mode, than there are now. */
+    static boolean outdated(String pkg) {
+        Object[] made = last.get();
+        if (made == null || !made[0].equals(pkg)) return false;
+        last.remove();
+        return made[1] != stamps || (Boolean) made[2] != night;
+    }
 
     /** The icon being built on this thread (beginIcon) is done: app [pkg]'s. */
     static void endIcon(String pkg) {
+        last.set(new Object[]{pkg, begunWith.get(), begunAtNight.get()});
         if (!iconFileFailed()) incomplete.remove(pkg);
         else if (incomplete.add(pkg)) PackLaunchers.notDrawn();
     }
@@ -154,7 +172,8 @@ final class LiveConfig {
     /**
      * Requested from the settings app: end the process; the system restarts the launcher (an exit by signal, which
      * the crash guard doesn't count as a crash). The icon cache stays: its entries carry the config stamp, so stale
-     * ones rebuild by themselves, while deleting it would make the launcher rebuild every ART+ icon at once.
+     * ones rebuild by themselves, while deleting it would make the launcher rebuild every ART+ icon at once. (vivo's
+     * entries have no stamp: PackLaunchers writes down what its database may not have yet.)
      */
     private static void restartLauncher() {
         ModuleMain.log("restart requested by the settings app");
@@ -177,6 +196,7 @@ final class LiveConfig {
                 return null;
             }
             files.put(id, v);
+            forAWhile();
         }
         return v == MISSING ? null : (Bitmap) v;
     };
@@ -345,6 +365,11 @@ final class LiveConfig {
             Bitmap b = dark != null && night ? colorFile(dark, size) : null;
             return b != null ? b : colorFile(file, size);
         }
+
+        /** Whether there is one, without reading it again: for launchers that ask while they draw. */
+        boolean readable(int size) {
+            return colorRead.contains(file) || dark != null && night && colorRead.contains(dark) || picture(size) != null;
+        }
     }
 
     private static volatile java.util.Map<String, ColorIcon> colors = java.util.Collections.emptyMap();
@@ -432,6 +457,33 @@ final class LiveConfig {
         }
     };
 
+    /** The files of these that were read before: they are there. */
+    static final java.util.Set<String> colorRead = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** How long the pictures in [files] and [colorFiles] are kept after the last one was read. */
+    private static final long KEPT_MS = 20_000;
+    private static volatile long readAt;
+    private static final java.util.concurrent.atomic.AtomicBoolean waiting = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** A picture was read: many icons are made one after the other, and a while after the last nobody asks for them again. */
+    private static void forAWhile() {
+        readAt = android.os.SystemClock.uptimeMillis();
+        if (waiting.compareAndSet(false, true)) main.postDelayed(LiveConfig::letGo, KEPT_MS);
+    }
+
+    private static void letGo() {
+        long left = readAt + KEPT_MS - android.os.SystemClock.uptimeMillis();
+        if (left > 0) {
+            main.postDelayed(LiveConfig::letGo, left);
+            return;
+        }
+        waiting.set(false);
+        ThemedComposite.tidy();
+        // (What is missing stays known.)
+        for (java.util.Map.Entry<String, Object> e : files.snapshot().entrySet()) if (e.getValue() != MISSING) files.remove(e.getKey());
+        for (java.util.Map.Entry<String, Object> e : colorFiles.snapshot().entrySet()) if (e.getValue() != MISSING) colorFiles.remove(e.getKey());
+    }
+
     /**
      * Colour icon [id] decoded for icons [size] px wide: sampled down by powers of two while it stays at least that
      * big (a 512 px file for a 192 px icon decodes at 256 px, a quarter of the memory in the cache), at most 512 px.
@@ -462,6 +514,8 @@ final class LiveConfig {
             // (Drawn pixel for pixel: it stays in memory when the display size changes.)
             b.setDensity(Bitmap.DENSITY_NONE);
             colorFiles.put(key, b);
+            colorRead.add(id);
+            forAWhile();
             return b;
         } catch (Throwable t) {
             // (As in FILES: the icon is made again on the next start.)
@@ -509,7 +563,7 @@ final class LiveConfig {
         ensureWatched();
         String part = stamps.appPart(pkg) + sourcesPart(pkg) + Resolver.dayPart(pkg) + PackLayer.statePart(pkg)
                 + LibraryLive.statePart(pkg);
-        if (pkg != null && incomplete.contains(pkg)) part += UNREAD;
+        if (pkg != null && incomplete.contains(pkg)) part += UNREAD + reloads;
         return darkPackages.contains(pkg) ? part + (night ? "N" : "L") : part;
     }
 
@@ -686,6 +740,7 @@ final class LiveConfig {
                     if (level < TRIM_MEMORY_UI_HIDDEN) return;
                     files.trimToSize(1 << 20);
                     colorFiles.trimToSize(2 << 20);
+                    VivoIcons.letGo();
                 }
 
                 // (Required by the interface on every Android version this runs on; nothing to do.)
@@ -772,6 +827,7 @@ final class LiveConfig {
     }
 
     private static void reload() {
+        reloads++;
         SharedPreferences from = prefs;
         String packBefore = iconPack;
         try {
@@ -853,12 +909,28 @@ final class LiveConfig {
             Object cache = Ref.call(app, "getIconCache");
             Method state = Ref.method(cache.getClass(), "updateSystemState");
             if (state != null) state.invoke(cache);
+            if (Ref.get(cache, "mWorkerHandler") instanceof Handler worker && Ref.get(cache, "mContext") instanceof Context ctx) {
+                worker.post(() -> {
+                    StoredIcons.forget(ctx, cache);
+                    main.post(() -> loadAgain(cApp, app, cache));
+                });
+            } else {
+                loadAgain(cApp, app, cache);
+            }
+        } catch (Throwable t) {
+            ModuleMain.log("icon refresh failed, changes apply after the launcher restarts: " + t);
+        }
+    }
+
+    /** ColorOS: the launcher ([app], its LauncherAppState [cApp]) loads its home screen and apps again. */
+    private static void loadAgain(Class<?> cApp, Object app, Object cache) {
+        try {
             Method compat = Ref.method(cApp, "refreshAndReloadLauncherCompat", int.class);
             if (compat != null) {
                 compat.invoke(app, 1);
                 return;
             }
-            Class<?> icons = Ref.find("com.android.launcher3.icons.LauncherIcons", cl);
+            Class<?> icons = Ref.find("com.android.launcher3.icons.LauncherIcons", cApp.getClassLoader());
             Method clearPool = Ref.method(icons, "clearPool");
             if (clearPool != null) clearPool.invoke(null);
             Object idp = Ref.call(app, "getInvariantDeviceProfile");

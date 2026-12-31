@@ -120,7 +120,7 @@ final class Hooks {
         cItemInfo = cItem;
         Class<?> cCache = require(Ref.find("com.android.launcher3.icons.cache.BaseIconCache", cl), "BaseIconCache");
         // Launcher 17.5 folded ThemedIconDrawable into OplusThemedIconDrawable (same fields).
-        Class<?> cThemed = Ref.find("com.android.launcher3.icons.ThemedIconDrawable", cl);
+        cThemed = Ref.find("com.android.launcher3.icons.ThemedIconDrawable", cl);
         if (cThemed == null) cThemed = Ref.find("com.android.launcher3.icons.OplusThemedIconDrawable", cl);
         final Class<?> themed = cThemed;
         // newIcon(Context, int) became newIcon(int, Context) in launcher 17.5.
@@ -128,6 +128,8 @@ final class Hooks {
         if (newIcon == null) newIcon = Ref.declared(cBitmapInfo, "newIcon", int.class, Context.class);
         require(newIcon, "BitmapInfo.newIcon");
         final int flagsArg = newIcon.getParameterTypes()[0] == int.class ? 0 : 1;
+        makeIcon = newIcon;
+        flagsFirst = flagsArg == 0;
         final Method iconOf = newIcon;
         // newContentValues gained a parameter in launcher 17.5; any overload taking the BitmapInfo first will do.
         Method contentValues = require(Ref.firstParam(cCache, "newContentValues", cBitmapInfo),
@@ -261,6 +263,7 @@ final class Hooks {
             if (!(s instanceof String)) return s;
             String state = (String) s;
             String name = pkg instanceof String ? (String) pkg : null;
+            if (name != null) StoredIcons.told(name, LiveConfig.forPackage(name));
             if (!state.contains(STATE_TAG)) return state + STATE_TAG + LiveConfig.forPackage(name);
             String app = perApp ? LiveConfig.appPart(name) : "";
             return app.isEmpty() || state.endsWith(app) ? state : state + app;
@@ -279,7 +282,12 @@ final class Hooks {
         optional(plan, Ref.declared(cBtv, "getIconDrawable", cItem), iconView, "BubbleTextView.getIconDrawable");
         Class<?> cOplusBtv = Ref.find("com.android.launcher3.OplusBubbleTextView", cl);
         if (cOplusBtv != null) {
-            optional(plan, Ref.declared(cOplusBtv, "applyIconAndLabel", cItem), iconView, "OplusBubbleTextView.applyIconAndLabel");
+            optional(plan, Ref.declared(cOplusBtv, "applyIconAndLabel", cItem), chain -> {
+                Object r = iconView.intercept(chain);
+                Object view = chain.getThisObject();
+                TimeLimit.shown(view, chain.getArg(0), isHomeIcon(view, chain.getArg(0)), ((View) view).getContext());
+                return r;
+            }, "OplusBubbleTextView.applyIconAndLabel");
         }
         // An icon made larger or back to its usual size: the view makes the one for its new size itself.
         for (Method m : Ref.methods(cBtv)) {
@@ -356,7 +364,9 @@ final class Hooks {
         }, "themed updateFilter");
 
         InstallProgress.install(plan, cl, themed, clockIcon, cItem, cWorkspaceItem, preview);
-        RecentsIcons.install(plan, cProvider);
+        TimeLimit.install(plan, cOplusBtv, cItem, cPreview, cWorkspaceItem, cl);
+        RecentsIcons.install(plan, cProvider, cl);
+        WidgetHeadings.install(plan, cl);
         AppListIcons.install(plan, cl);
         LargerIcons.install(plan, cl);
 
@@ -431,6 +441,29 @@ final class Hooks {
         int container = Ref.getInt(item, "container", NO_CONTAINER);
         return container >= NO_CONTAINER || container == CONTAINER_DESKTOP || container == CONTAINER_HOTSEAT
                 || container == CONTAINER_HOTSEAT_PREDICTION;
+    }
+
+    /** The launcher's Monet icon; null when not found. */
+    private static Class<?> cThemed;
+    /** BitmapInfo.newIcon, and whether its flags come before the context. */
+    private static Method makeIcon;
+    private static boolean flagsFirst;
+
+    static boolean isThemed(Object drawable) {
+        return cThemed != null && cThemed.isInstance(drawable);
+    }
+
+    /** The picture of cache entry [info]'s Monet icon; null when it has none. */
+    static Object monetPicture(Object info, Context ctx) throws ReflectiveOperationException {
+        Boolean outer = homeContext.get();
+        homeContext.set(true);
+        try {
+            Object d = flagsFirst ? makeIcon.invoke(info, FLAG_THEMED, ctx) : makeIcon.invoke(info, ctx, FLAG_THEMED);
+            return isThemed(d) && applyComposite(d, true) ? Ref.get(d, "mBitmap") : null;
+        } finally {
+            if (outer == null) homeContext.remove();
+            else homeContext.set(outer);
+        }
     }
 
     /** Whether [item] isn't enlarged: the launcher makes larger icons itself, in colours (LargerIcons). */

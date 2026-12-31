@@ -372,6 +372,7 @@
     <string name="themed_scope">Tempat ikon Monet ditampilkan</string>
     <string name="scope_home">Layar utama saja</string>
     <string name="scope_system">Ikuti sistem</string>
+    <string name="scope_all">Di semua tempat</string>
     <string name="system_icons">Gunakan ikon berwarna di layar sistem</string>
     <string name="system_icons_summary">Berlaku untuk Setelan, menu berbagi, dan layar sistem lainnya. Ikon dipangkas ke bentuk ikon sistem.</string>
     <string name="same_kind">Ikon sama untuk aplikasi sistem sejenis</string>

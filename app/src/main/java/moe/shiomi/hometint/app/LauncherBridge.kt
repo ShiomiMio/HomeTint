@@ -110,6 +110,11 @@ object LauncherBridge {
     var menu: Boolean? = null
         private set
 
+    /** Whether Monet icons can be on the launcher's home screen alone (Keys.SCOPE), likewise. */
+    @Volatile
+    var homeAlone: Boolean? = null
+        private set
+
     /**
      * The module's state, with the launcher's plate for the previews ([LauncherShape]). (The plate always at the size lists
      * draw icons at: one of another size counts as changed, and every preview was drawn again.)
@@ -120,6 +125,7 @@ object LauncherBridge {
         val b = call(ctx, Keys.BRIDGE_STATUS, plateSize.toString()) ?: return null
         if (!b.containsKey(Keys.B_VERSION)) return null
         menu = b.getBoolean(Keys.B_MENU)
+        homeAlone = if (b.containsKey(Keys.B_HOME_ALONE)) b.getBoolean(Keys.B_HOME_ALONE) else null
         b.getByteArray(Keys.B_PLATE)?.let { LauncherShape.store(ctx, it, b.getFloat(Keys.B_GLYPH_SCALE, 1f)) }
         return State(
             version = b.getLong(Keys.B_VERSION),

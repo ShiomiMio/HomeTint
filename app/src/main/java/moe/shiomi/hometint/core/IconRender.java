@@ -234,6 +234,15 @@ public final class IconRender {
      */
     @NonNull
     public static Bitmap fitOnPlate(@NonNull Bitmap src, @NonNull Bitmap shape) {
+        return fitOnPlate(src, shape, farRadius(src));
+    }
+
+    /**
+     * As above, scaled as a picture whose farthest painted point is [far] pixels from the centre: pictures that belong
+     * together (a calendar's days, a clock's face and hands) keep one size.
+     */
+    @NonNull
+    public static Bitmap fitOnPlate(@NonNull Bitmap src, @NonNull Bitmap shape, float far) {
         int size = shape.getWidth();
         android.graphics.Rect area = alphaBounds(shape, 128);
         Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -245,18 +254,22 @@ public final class IconRender {
         android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG
                 | android.graphics.Paint.ANTI_ALIAS_FLAG);
         q.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
-        c.drawBitmap(src, null, placeOnPlate(src, area), q);
+        c.drawBitmap(src, null, placeOnPlate(src.getWidth(), src.getHeight(), area, far), q);
         return out;
     }
 
-    /** Where fitOnPlate puts [src] on a plate whose shape covers [area]. */
+    /** Where fitOnPlate puts a picture of [w] × [h] on a plate that covers [area]. */
     @NonNull
-    static android.graphics.RectF placeOnPlate(@NonNull Bitmap src, @NonNull android.graphics.Rect area) {
-        float far = farRadius(src);
-        float side = far > 0 ? src.getWidth() * area.width() / 2f * 0.72f / far : area.width();
+    static android.graphics.RectF placeOnPlate(int w, int h, @NonNull android.graphics.Rect area, float far) {
+        float side = sideOnPlate(w, area.width(), far);
         float cx = area.exactCenterX(), cy = area.exactCenterY();
-        float h = side * src.getHeight() / src.getWidth();
-        return new android.graphics.RectF(cx - side / 2, cy - h / 2, cx + side / 2, cy + h / 2);
+        float high = side * h / w;
+        return new android.graphics.RectF(cx - side / 2, cy - high / 2, cx + side / 2, cy + high / 2);
+    }
+
+    /** How wide a picture [w] wide gets on a plate [across] wide: [far] at 72 % of the plate's radius. */
+    static float sideOnPlate(int w, int across, float far) {
+        return far > 0 ? w * across / 2f * 0.72f / far : across;
     }
 
     /** The farthest point of [b]'s painted part (alpha > 128) from the bitmap's centre, in pixels; 0 when it is clear. */
@@ -272,6 +285,23 @@ public final class IconRender {
             }
         }
         return far == 0 ? 0 : far + step;
+    }
+
+    /** Whether [b]'s painted part (alpha > 128) is nearly white, on the whole: nothing to be seen of it on white. */
+    public static boolean isPale(@NonNull Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int step = Math.max(1, Math.min(w, h) / 64);
+        int[] row = new int[w];
+        long pale = 0, all = 0;
+        for (int y = 0; y < h; y += step) {
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x += step) {
+                if ((row[x] >>> 24) <= 128) continue;
+                all++;
+                if (Math.min(row[x] >> 16 & 0xFF, Math.min(row[x] >> 8 & 0xFF, row[x] & 0xFF)) > 0xE0) pale++;
+            }
+        }
+        return all > 0 && pale * 10 > all * 9;
     }
 
     /** The square around the opaque part (alpha > 200) of [b], centred on it; all of [b] when nothing is opaque. */

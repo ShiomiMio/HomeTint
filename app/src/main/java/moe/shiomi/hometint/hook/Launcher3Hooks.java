@@ -137,7 +137,7 @@ final class Launcher3Hooks {
                 // (A library's live clock first: its icon is the library's, over an icon pack's. As a heading or a badge
                 // the library's picture of it.)
                 Drawable lib = app != null ? null : LibraryLive.icon(use, info, (Drawable) r);
-                Drawable d = lib != null ? lib : decorate(use, info, withPack(use, info, (Drawable) r));
+                Drawable d = lib != null ? lib : decorated(use, info, (Drawable) r);
                 Rules.Rule rule = LiveConfig.rules().find(info.packageName, info.name);
                 if (rule != null && rule.kind == Rules.Kind.NONE) glyphs.put(d, NO_GLYPH);
                 made.add(d);
@@ -233,8 +233,11 @@ final class Launcher3Hooks {
             Object was = Ref.get(options, wrap);
             // Android 16 and later draw icons full bleed (on black, cut to the shape where shown): not a pack picture.
             Object bleed = Ref.get(options, "drawFullBleed");
+            // (So is an archived app's own icon, a picture that fills the shape.)
+            Object fills = Ref.get(options, "isFullBleed");
             Ref.set(options, wrap, false);
             Ref.set(options, "drawFullBleed", Boolean.FALSE);
+            Ref.set(options, "isFullBleed", Boolean.FALSE);
             try {
                 // (The picture alone: with the shadow of its own outline, not of the icon shape's.)
                 Object info = whole == null ? chain.proceed() : chain.proceed(new Object[]{whole.picture, options});
@@ -245,6 +248,7 @@ final class Launcher3Hooks {
             } finally {
                 if (was != null) Ref.set(options, wrap, was);
                 Ref.set(options, "drawFullBleed", bleed);
+                Ref.set(options, "isFullBleed", fills);
             }
         });
         hookOwnWrap(x, factory);
@@ -591,8 +595,10 @@ final class Launcher3Hooks {
         }
     }
 
-    /** What each app's state was last given, and the config and the day of the month that was with (newDay). */
-    private static final Map<String, String> stamps = new java.util.concurrent.ConcurrentHashMap<>();
+    /** What each app's state was last given (StoredIcons), and the config and the day of the month that was with (newDay). */
+    private static final Map<String, String> stamps = StoredIcons.told();
+    /** In the state of an icon made with the settings before: no state asked for later has it, so the icon is made again. */
+    private static final String OUTDATED = "-old";
     private static volatile IconStamps stampedWith;
     private static volatile int stampedOn;
 
@@ -601,7 +607,7 @@ final class Launcher3Hooks {
             stampedOn = Resolver.day();
             stampedWith = LiveConfig.stamps();
         }
-        String s = LiveConfig.forPackage(pkg);
+        String s = LiveConfig.forPackage(pkg) + (LiveConfig.outdated(pkg) ? OUTDATED : "");
         // (Past midnight Recents may ask before the home screen is told of the new day: newDay has to see yesterday's.)
         if (pkg != null && (Resolver.day() == stampedOn || !stamps.containsKey(pkg))) stamps.put(pkg, s);
         return s;
@@ -681,6 +687,38 @@ final class Launcher3Hooks {
         return packed != null ? packed : d;
     }
 
+    /** The launcher's icon [d] for [ai] with all that is set for it: the icon pack's picture or a library's, and the Monet icon. */
+    static Drawable decorated(Context ctx, ActivityInfo ai, Drawable d) {
+        Drawable packed = withPack(ctx, ai, d);
+        // (A pack's icon with a monochrome layer has its own Monet icon.)
+        return packed == d || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || packed instanceof AdaptiveIconDrawable a && a.getMonochrome() != null
+                ? decorate(ctx, ai, packed) : withMonet(ctx, ai, packed, d);
+    }
+
+    /**
+     * Icon-pack icon [d] with the app's Monet icon as its monochrome layer, as for any app: taken from the app's own icon
+     * [own], since the pack's has none. [d] itself without one, or where the original icon was picked by hand.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static Drawable withMonet(Context ctx, ActivityInfo ai, Drawable d, Drawable own) {
+        Resolver.Result r = Resolver.resolve(ctx, new ComponentName(ai.packageName, ai.name), ai, LiveConfig.rules(),
+                LibraryLive.copy(ctx, own), LiveConfig.FILES);
+        if (r.rule != null && r.rule.kind == Rules.Kind.NONE) return d;
+        Drawable mono = r.glyph != null ? r.glyph : own instanceof AdaptiveIconDrawable a ? a.getMonochrome() : null;
+        if (mono == null) return d;
+        if (d.getClass() == AdaptiveIconDrawable.class) {
+            glyphs.put(d, mono);
+            return d;
+        }
+        if (d instanceof AdaptiveIconDrawable) {
+            Drawable clock = LibraryLive.withGlyph(d, own, ai.packageName, r.source == Resolver.Source.NATIVE, r.scale, mono);
+            return clock == null ? d : PackLayer.asMade(d, clock);
+        }
+        Drawable whole = new WholePicture(d, mono);
+        PackLayer.drawAsIs(whole);
+        return whole;
+    }
+
     /** Colour icons are read for 64 dp, above any launcher icon's size: they are drawn at the launcher's icon size later. */
     static int colorSize(Context ctx) {
         return Math.round(64 * ctx.getResources().getDisplayMetrics().density);
@@ -729,7 +767,7 @@ final class Launcher3Hooks {
             return FilledIcon.of(ctx, colorBitmap, color.shaped, mono);
         }
         // (A live clock hands out monochrome layers of its own: made again with this glyph, turning where it is its own.)
-        Drawable clock = LibraryLive.withGlyph(d, ai.packageName, r.source == Resolver.Source.NATIVE, r.scale, mono);
+        Drawable clock = LibraryLive.withGlyph(d, d, ai.packageName, r.source == Resolver.Source.NATIVE, r.scale, mono);
         if (clock != null) return clock;
         // (A legacy icon too: the launcher puts it on its plate itself and asks that for the glyph, hookFactory. Where it
         // can't, it goes on one here; not an archived app's, a picture the launcher fills the shape with.)
@@ -785,6 +823,7 @@ final class Launcher3Hooks {
             if (model == null) model = Ref.get(app, "mModel");
             if (model == null) model = Ref.call(app, "getModel");
             final Object m = model;
+            final Object iconCache = cache;
             // (Android 16 and later name them cache and workerHandler, earlier mCache and mWorkerHandler.)
             Object named = Ref.get(cache, "cache");
             final Object memory = named != null ? named : Ref.get(cache, "mCache");
@@ -799,6 +838,7 @@ final class Launcher3Hooks {
             Runnable reload = () -> {
                 try {
                     if (newDay(ctx, cl, changes)) return;
+                    StoredIcons.forget(ctx, iconCache);
                     if (memory instanceof Map) ((Map<?, ?>) memory).clear();
                     Method force = Ref.method(m.getClass(), "forceReload", String.class);
                     if (force != null) force.invoke(m, "hometint");

@@ -372,6 +372,7 @@
     <string name="themed_scope">Где показывать значки Monet</string>
     <string name="scope_home">Только на главном экране</string>
     <string name="scope_system">Как в системе</string>
+    <string name="scope_all">Везде</string>
     <string name="system_icons">Цветные значки в системных экранах</string>
     <string name="system_icons_summary">Действует в приложении «Настройки», меню «Поделиться» и других системных экранах. Значки обрезаются по форме системных значков.</string>
     <string name="same_kind">Одинаковые значки для системных приложений одного типа</string>

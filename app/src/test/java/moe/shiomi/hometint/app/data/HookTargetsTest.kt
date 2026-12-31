@@ -38,6 +38,8 @@ class HookTargetsTest {
             "getOplusExtraConfiguration", // ColorOS' Configuration
             "onVisibilityAggregated", // View
             "mActivities", // ActivityThread
+            "registerReceiverForAllUsers", // Context, in system_server
+            "getAppStandbyBucket", // UsageStatsManager, of another app (in system_server)
         )
     }
 }

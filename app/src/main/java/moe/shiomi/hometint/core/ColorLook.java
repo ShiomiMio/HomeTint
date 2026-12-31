@@ -13,6 +13,7 @@ import android.graphics.RectF;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.PathParser;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -98,18 +99,50 @@ public final class ColorLook {
         return out;
     }
 
+    /**
+     * How the pictures of one icon that shows several (a calendar's days, a clock's layers) take a shape: found once from
+     * all of them, so that they keep one size. Picture by picture, the "1" came out larger than the "28".
+     */
+    public static final class Fit {
+        /** On a plate of their own, all of them: cut to the shape. */
+        final boolean onPlate;
+        /** Their farthest painted point from the middle, as a share of their width. */
+        final float far;
+
+        private Fit(boolean onPlate, float far) {
+            this.onPlate = onPlate;
+            this.far = far;
+        }
+
+        /** [backgrounds]: what the others lie on (all the days; a clock's face); [all]: everything that shows. */
+        @NonNull
+        public static Fit of(@NonNull List<Bitmap> backgrounds, @NonNull List<Bitmap> all) {
+            boolean onPlate = true;
+            for (Bitmap b : backgrounds) onPlate = onPlate && IconRender.isPlate(b);
+            float far = 0f;
+            if (!onPlate) for (Bitmap b : all) far = Math.max(far, IconRender.farRadius(b) / b.getWidth());
+            return new Fit(onPlate, far);
+        }
+    }
+
     /** An icon as it is drawn, and where its picture went: a point (x, y) of that is at (left + x · scale, top + y · scale). */
     public static final class Drawn {
         @NonNull public final Bitmap picture;
         public final float scale;
         public final float left;
         public final float top;
+        /** Whether it has a shape: nothing drawn over it may stick out. */
+        public final boolean inShape;
+        /** The size of what is written on it, 1 on an icon as large as it comes. */
+        public final float text;
 
-        Drawn(@NonNull Bitmap picture, float scale, float left, float top) {
+        Drawn(@NonNull Bitmap picture, float scale, float left, float top, boolean inShape, float text) {
             this.picture = picture;
             this.scale = scale;
             this.left = left;
             this.top = top;
+            this.inShape = inShape;
+            this.text = text;
         }
 
         /** Where a picture [w] × [h] px in size that lies over the icon's goes with it (a clock's hand). */
@@ -125,37 +158,47 @@ public final class ColorLook {
      */
     @NonNull
     public Bitmap draw(@NonNull Bitmap src, int side, boolean cut, @NonNull Supplier<Bitmap> plate) {
-        return drawn(src, side, cut, plate, false).picture;
+        return drawn(src, side, cut, plate, null, false).picture;
     }
 
     /** As draw, with the place its picture went to. */
     @NonNull
     public Drawn placed(@NonNull Bitmap src, int side, boolean cut, @NonNull Supplier<Bitmap> plate) {
-        return drawn(src, side, cut, plate, true);
+        return drawn(src, side, cut, plate, null, true);
     }
 
-    private Drawn drawn(Bitmap src, int side, boolean cut, Supplier<Bitmap> plate, boolean where) {
+    /** As above, for one of several pictures of an icon, which go together as [fit] says (null: each by itself). */
+    @NonNull
+    public Drawn placed(@NonNull Bitmap src, int side, boolean cut, @Nullable Fit fit, @NonNull Supplier<Bitmap> plate) {
+        return drawn(src, side, cut, plate, fit, true);
+    }
+
+    private Drawn drawn(Bitmap src, int side, boolean cut, Supplier<Bitmap> plate, @Nullable Fit fit, boolean where) {
         // (An icon with a plate of its own gets the shape in its place, any other goes on a white one: cut, it would lose
         // what sticks out. One its library has cut takes the launcher's shape as it does without a look.)
         Bitmap on = shape != null ? plate(shape, side) : cut || fill ? plate.get() : null;
-        boolean fills = on != null && (shape == null && cut || IconRender.isPlate(src));
-        Bitmap shaped = on == null ? src : fills ? IconRender.cutToShape(src, on) : IconRender.fitOnPlate(src, on);
+        boolean fills = on != null && (shape == null && cut || (fit != null ? fit.onPlate : IconRender.isPlate(src)));
+        float far = on == null || fills ? 0f : fit != null ? fit.far * src.getWidth() : IconRender.farRadius(src);
+        Bitmap shaped = on == null ? src : fills ? IconRender.cutToShape(src, on) : IconRender.fitOnPlate(src, on, far);
         float k = 1f, x = 0f, y = 0f;
         if (where && on != null) {
-            RectF at = fills ? cutPlace(src, on) : IconRender.placeOnPlate(src, IconRender.alphaBounds(on, 128));
+            RectF at = fills ? cutPlace(src, on)
+                    : IconRender.placeOnPlate(src.getWidth(), src.getHeight(), IconRender.alphaBounds(on, 128), far);
             k = at.width() / src.getWidth();
             x = at.left;
             y = at.top;
         }
         float scale = drawnSize(shaped);
-        if (scale == 1f && shaped.getWidth() == side && shaped.getHeight() == side) return new Drawn(shaped, k, x, y);
+        // (On a picture that fills its shape a text is as large as on one without a shape; on a plate it goes with the picture.)
+        float text = where && on != null && !fills ? k * src.getWidth() / on.getWidth() * scale : scale;
+        if (scale == 1f && shaped.getWidth() == side && shaped.getHeight() == side) return new Drawn(shaped, k, x, y, on != null, text);
         // (The longer side fills the square, as launchers fit a picture.)
-        float fit = side / (float) Math.max(shaped.getWidth(), shaped.getHeight()) * scale;
-        float w = shaped.getWidth() * fit / 2, h = shaped.getHeight() * fit / 2, middle = side / 2f;
+        float whole = side / (float) Math.max(shaped.getWidth(), shaped.getHeight()) * scale;
+        float w = shaped.getWidth() * whole / 2, h = shaped.getHeight() * whole / 2, middle = side / 2f;
         Bitmap out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
         new Canvas(out).drawBitmap(shaped, null, new RectF(middle - w, middle - h, middle + w, middle + h),
                 new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
-        return new Drawn(out, k * fit, middle - w + x * fit, middle - h + y * fit);
+        return new Drawn(out, k * whole, middle - w + x * whole, middle - h + y * whole, on != null, text);
     }
 
     /** Where all of [src] goes when its opaque part fills [shape] (IconRender.cutToShape). */

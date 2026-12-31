@@ -89,8 +89,8 @@ unlike English's, or plural forms Android doesn't use for it.
 - `migrate_header`, `migrate_hint`, `migrate_from_launcher`, `migrate_launcher`: moving icons over from other apps:
   Lawnicons-style icon packs, or launchers (Lawnchair, Kvaesitso, Neo) where the user set icons per app.
 - `migrate_skipped`: appended right after `migrated_count`, e.g. "Moved over 5 icons; 2 couldn't be moved".
-- `themed_scope`, `scope_home`, `scope_system`: where Monet icons appear: on the home screen only, or wherever the system
-  shows themed icons.
+- `themed_scope`, `scope_home`, `scope_system`, `scope_all`: where Monet icons appear: on the home screen only, or wherever
+  the system shows themed icons (`scope_system`), on Samsung's and vivo's launchers everywhere (`scope_all`).
 - `pack_page*`: options for the page inside an exported icon pack (show it, a preview of icons, author, how to use).
 - `pack_range`, `range_installed`, `range_all`: which icons an exported icon pack holds: for apps on this device, or all.
 - `pack_unmanaged`: an installed icon pack signed with a key this device doesn't have, so HomeTint can't update it.

@@ -19,6 +19,15 @@ public final class Keys {
     public static final String AOSP_LAUNCHER = "com.android.launcher3";
     /** vivo OriginOS launcher: applies the icon pack chosen in its settings (Secure third_icon_pack_package) in part. */
     public static final String VIVO_LAUNCHER = "com.bbk.launcher2";
+
+    /**
+     * The icon pack vivo's setting third_icon_pack_package ([value]) names; null when none is chosen: "empty" is written
+     * once a pack was dropped again or another icon style chosen.
+     */
+    public static @Nullable String vivoPack(@Nullable String value) {
+        return value == null || value.isBlank() || "empty".equals(value.trim()) ? null : value.trim();
+    }
+
     /** Samsung One UI Home: reads no icon packs. */
     public static final String SAMSUNG_LAUNCHER = "com.sec.android.app.launcher";
     /**
@@ -107,8 +116,9 @@ public final class Keys {
      */
     public static final String ASK_PUBLISH = "ask_publish";
     /**
-     * Of that provider: told as changed where the system refuses to start HomeTint for the launcher (ColorOS may). A job
-     * waits for it (PackRefreshJob), and the system starts that itself.
+     * Of that provider: told as changed where the system refuses to start HomeTint for the launcher (ColorOS may), and by
+     * the module in the system where it isn't in the launcher (HyperOS). A job waits for it (PackRefreshJob), and the
+     * system starts that itself.
      */
     public static final String NEW_APPS_URI = "content://" + STATUS_AUTHORITY + "/new_apps";
 
@@ -147,6 +157,8 @@ public final class Keys {
     public static final String B_THEMED = "themed";
     /** Whether the launcher's touch-and-hold menu can take HomeTint's entry (LAUNCHER_MENU). */
     public static final String B_MENU = "menu";
+    /** Whether Monet icons can be on the home screen alone (SCOPE): not in a One UI Home, or vivo's launcher, without the parts for it. */
+    public static final String B_HOME_ALONE = "home_alone";
     /** The launcher's ART+ plate (white PNG) and glyph scale, so previews match (the app can't render ART+). */
     public static final String B_PLATE = "plate";
     public static final String B_GLYPH_SCALE = "glyph_scale";

@@ -24,8 +24,10 @@ import io.github.libxposed.api.XposedInterface;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -52,10 +54,10 @@ final class PackClocks {
     private PackClocks() {}
 
     /** Samsung's clock app, drawn each minute by One UI Home itself. */
-    private static final String SAMSUNG_CLOCK = "com.sec.android.app.clockpackage";
+    static final String SAMSUNG_CLOCK = "com.sec.android.app.clockpackage";
     private static final String VIVO_UPDATER = "com.bbk.launcher2.changed.dynamicicon.DynamicIconUpdateManager";
 
-    /** Clock apps shown with a clock from here, by component and user. */
+    /** Clock apps shown with a clock from here, by component and user; on One UI's home screen alone with [HOME] at the end. */
     private static final Map<String, LauncherActivityInfo> clocks = new ConcurrentHashMap<>();
     /** One UI: the items shown on its screens (their identity: an item's equals follows its content). */
     private static final List<WeakReference<Object>> items = new ArrayList<>();
@@ -84,10 +86,12 @@ final class PackClocks {
     private static Method itemSupplier;
     private static Method supplierForget;
     private static Method supplierGet;
-    /** vivo: its icon cache, that cache's update for an activity, and its updater's step showing updated icons. */
+    /** vivo: its icon cache, that cache's update for an activity, and its updater's steps showing updated icons. */
     private static Method cacheInstance;
     private static Method cacheUpdate;
     private static Method updaterInstance;
+    private static final List<Method> updaterSteps = new ArrayList<>();
+    /** The one of them used; null until the first minute. */
     private static Method updaterShow;
     static Handler handler;
     static int drawnMinute = -1;
@@ -221,67 +225,26 @@ final class PackClocks {
             if (!Modifier.isStatic(m.getModifiers())) continue;
             if (p.length == 0 && m.getReturnType() == updater) {
                 updaterInstance = m;
-            } else if (p.length == 2 && p[0] == updater && p[1] == List.class && m.getReturnType() == void.class
-                    && (updaterShow == null || m.getName().compareTo(updaterShow.getName()) < 0)) {
-                // (Two of these, for its clock and its weather app: both show whatever apps they are given.)
-                updaterShow = m;
+            } else if (p.length == 2 && p[0] == updater && p[1] == List.class && m.getReturnType() == void.class) {
+                m.setAccessible(true);
+                updaterSteps.add(m);
             }
         }
-        if (cacheInstance == null || cacheUpdate == null || updaterInstance == null || updaterShow == null) {
+        if (cacheInstance == null || cacheUpdate == null || updaterInstance == null || updaterSteps.isEmpty()) {
             ModuleMain.log("pack clocks show as drawn: no icon updater");
             return false;
         }
         updaterInstance.setAccessible(true);
-        updaterShow.setAccessible(true);
         followFolderViews(x, updater);
-        try {
-            followDock(x, cache);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            ModuleMain.log("clocks in the dock show as stored: " + e);
-        }
         return true;
     }
 
-    /** vivo's kinds of items that show an app's own icon: an app, a cloned one, a work profile's. */
-    private static final Set<Integer> APP_ITEMS = Set.of(30, 31, 46);
-
-    /**
-     * vivo's dock has pictures of its own, those stored when the home screen loads: for a clock from here its [cache]
-     * gives it the one all other places show.
-     */
-    private static void followDock(XposedInterface x, Class<?> cache) throws ReflectiveOperationException {
-        Method ofItem = null;
-        Method ofApp = null;
-        for (Method m : Ref.methods(cache)) {
-            Class<?>[] p = m.getParameterTypes();
-            if ("getDrawable".equals(m.getName()) && p.length == 1 && p[0].isInterface()) ofItem = m;
-            else if ("getIconDrawable".equals(m.getName()) && p.length == 2 && p[0] == Intent.class) ofApp = m;
-        }
-        if (ofItem == null || ofApp == null) throw new NoSuchMethodException("getDrawable");
-        Class<?> item = ofItem.getParameterTypes()[0];
-        Method kind = item.getMethod("getItemType");
-        Method component = item.getMethod("getComponentName");
-        Method intent = item.getMethod("getIntent");
-        Method user = null;
-        for (Method m : item.getMethods()) if (m.getParameterCount() == 0 && m.getReturnType() == ofApp.getParameterTypes()[1]) user = m;
-        if (user == null) throw new NoSuchMethodException("an item's user");
-        Method userOf = user;
-        Method shared = ofApp;
-        shared.setAccessible(true);
-        x.hook(ofItem).intercept(chain -> {
-            Object r = chain.proceed();
-            Object i = chain.getArg(0);
-            if (clocks.isEmpty() || i == null || !(kind.invoke(i) instanceof Integer type) || !APP_ITEMS.contains(type)
-                    || !(component.invoke(i) instanceof ComponentName cn) || !anyClock(cn)) return r;
-            Object target = intent.invoke(i);
-            Object by = userOf.invoke(i);
-            Object clock = target == null || by == null ? null : shared.invoke(chain.getThisObject(), target, by);
-            return clock != null ? clock : r;
-        });
+    static boolean anyClock() {
+        return !clocks.isEmpty();
     }
 
     /** Whether activity [cn] of any user shows a clock from here. */
-    private static boolean anyClock(ComponentName cn) {
+    static boolean anyClock(ComponentName cn) {
         String app = cn.flattenToString() + "#";
         for (String key : clocks.keySet()) if (key.startsWith(app)) return true;
         return false;
@@ -301,7 +264,7 @@ final class PackClocks {
         }
         AtomicBoolean posted = new AtomicBoolean();
         x.hook(show).intercept(chain -> {
-            Object r = chain.proceed();
+            Object r = VivoIcons.showOther(chain.getArg(0)) ? null : chain.proceed();
             if (!clocks.isEmpty() && posted.compareAndSet(false, true)) new Handler(Looper.getMainLooper()).post(() -> {
                 posted.set(false);
                 VivoFolders.refresh();
@@ -310,14 +273,26 @@ final class PackClocks {
         });
     }
 
-    /** [lai]'s icon now is a clock from here ([clock]) or not. */
-    static void note(LauncherActivityInfo lai, boolean clock) {
-        String key = key(lai.getComponentName(), lai.getUser());
+    private static final String HOME = "#home";
+
+    /** [lai]'s icon now is a clock from here ([clock]) or not; [home]: the one of its own that it has on One UI's home screen (OneUiHome). */
+    static void note(LauncherActivityInfo lai, boolean home, boolean clock) {
+        String key = key(lai.getComponentName(), lai.getUser()) + (home ? HOME : "");
         if (!clock) {
             clocks.remove(key);
             return;
         }
         if (clocks.put(key, lai) == null) start();
+    }
+
+    /** vivo: the clocks in colour in the app list alone (VivoIcons), whose icon everywhere else is another one. */
+    private static final Map<String, LauncherActivityInfo> listed = new ConcurrentHashMap<>();
+
+    /** [lai]'s icon in the app list is a library's clock ([clock]) or not. */
+    static void noteListed(LauncherActivityInfo lai, boolean clock) {
+        String key = key(lai.getComponentName(), lai.getUser());
+        if (!clock || updaterSteps.isEmpty()) listed.remove(key);
+        else if (listed.put(key, lai) == null) start();
     }
 
     private static String key(ComponentName cn, UserHandle user) {
@@ -361,13 +336,18 @@ final class PackClocks {
      */
     static void again() {
         Handler h = handler;
+        // (Not here: one may just be drawn.)
+        if (h != null) h.post(PackClocks::forgetAsked);
         if (h != null) for (long after : REDRAWS_MS) h.postDelayed(() -> {
             drawnMinute = -1;
             draw();
         }, after);
-        if (ownPictures == null) return;
+        if (itemIcon == null) return;
         Handler main = new Handler(Looper.getMainLooper());
-        for (long after : REDRAWS_MS) main.postDelayed(() -> PackLaunchers.later(() -> drawOwn(main)), after);
+        for (long after : REDRAWS_MS) main.postDelayed(() -> {
+            OneUiHome.again();
+            if (ownPictures != null) PackLaunchers.later(() -> drawOwn(main));
+        }, after);
     }
 
     /**
@@ -403,14 +383,14 @@ final class PackClocks {
         return Screens.shown() || itemIcon != null && ctx != null && ctx.getResources().getConfiguration().smallestScreenWidthDp >= TASKBAR_DP;
     }
 
-    private static int minute() {
+    static int minute() {
         return (int) (System.currentTimeMillis() / 60_000);
     }
 
     /** On the clock thread: the clocks drawn again, once a minute, while the launcher is on screen. */
     static void draw() {
         int minute = minute();
-        if (!onScreen() || clocks.isEmpty() || minute == drawnMinute) return;
+        if (!onScreen() || clocks.isEmpty() && listed.isEmpty() || minute == drawnMinute) return;
         drawnMinute = minute;
         try {
             if (itemIcon != null) drawSamsung();
@@ -433,7 +413,41 @@ final class PackClocks {
             else all.add(e.getValue());
         }
         for (LauncherActivityInfo lai : all) cacheUpdate.invoke(cache, lai);
-        if (!all.isEmpty()) updaterShow.invoke(null, updater, all);
+        // (Shown anew only: their picture in the cache has no clock.)
+        if (!VivoIcons.colourList()) listed.clear();
+        for (Map.Entry<String, LauncherActivityInfo> e : listed.entrySet()) if (!clocks.containsKey(e.getKey())) all.add(e.getValue());
+        // (It shows the app of every user.)
+        Set<ComponentName> shown = new HashSet<>();
+        all.removeIf(lai -> !shown.add(lai.getComponentName()));
+        if (all.isEmpty()) return;
+        if (updaterShow == null) updaterShow = step(updater);
+        updaterShow.invoke(null, updater, all);
+    }
+
+    /**
+     * Of the [updater]'s two steps, the one for its weather app, if there: it goes through the launcher's items at once,
+     * and passes over folders. The one for its clock app does so later, and stops at a folder in the app list: from then
+     * on no clock is shown anew.
+     */
+    private static Method step(Object updater) throws ReflectiveOperationException {
+        Thread here = Thread.currentThread();
+        for (Method m : updaterSteps) {
+            boolean[] atOnce = {false};
+            m.invoke(null, updater, new AbstractList<LauncherActivityInfo>() {
+                @Override
+                public LauncherActivityInfo get(int index) {
+                    throw new IndexOutOfBoundsException("Index: " + index);
+                }
+
+                @Override
+                public int size() {
+                    if (Thread.currentThread() == here) atOnce[0] = true;
+                    return 0;
+                }
+            });
+            if (atOnce[0]) return m;
+        }
+        return updaterSteps.get(0);
     }
 
     // ----------------------------------------------------------------------------------------------------- One UI
@@ -466,6 +480,7 @@ final class PackClocks {
     private static void drawSamsung() throws ReflectiveOperationException {
         Map<String, Drawable> icons = new HashMap<>();
         for (Object item : kept(items)) give(item, icons, false);
+        OneUiIcons.drawPairs(key -> clockKey(key) != null && !drawnByOneUi(key));
         if (folders == null) return;
         for (Object folder : kept(folders)) drawFolder(folder, icons);
     }
@@ -485,16 +500,39 @@ final class PackClocks {
         for (Object item : all) {
             if (itemComponent.getDeclaringClass().isInstance(item) && isClock(item)) clock |= give(item, icons, true);
         }
-        if (!clock) return;
-        // (On the main thread, after the icons given above, which arrive there as well.)
+        if (clock) changed(folder);
+    }
+
+    /** [folder] makes its small picture again: on the main thread, after icons just given to its apps, which arrive there as well. */
+    private static void changed(Object folder) {
         new Handler(Looper.getMainLooper()).post(() -> {
             try {
                 Object flow = itemChanged.invoke(folderEvent.invoke(folder));
                 if (flow != null) emit.invoke(flow, unit, PackLaunchers.continuation(folder.getClass().getClassLoader(), r -> {}));
             } catch (Throwable t) {
-                ModuleMain.log("clock in a closed folder not drawn again: " + t);
+                ModuleMain.log("small picture of a folder not drawn again: " + t);
             }
         });
+    }
+
+    /** On the main thread: [item] was given another icon in [shown], its LiveData: so is its folder, and a clock gets the time. */
+    static void shownAnew(Object item, Object shown) throws ReflectiveOperationException {
+        Handler h = handler;
+        if (h != null && isClock(item)) h.post(() -> giveLoaded(h, item, LOAD_LOOKS));
+        if (folders == null) return;
+        for (Object folder : kept(folders)) {
+            if (!(folderChildren.invoke(folder) instanceof Map<?, ?> children)) continue;
+            for (Object child : children.keySet()) {
+                if (!itemComponent.getDeclaringClass().isInstance(child) || itemIcon.invoke(child) != shown) continue;
+                changed(folder);
+                break;
+            }
+        }
+    }
+
+    /** Whether One UI draws the icon of [key] itself, its own clock's; not one on the home screen with a Monet icon. */
+    private static boolean drawnByOneUi(Object key) throws ReflectiveOperationException {
+        return SAMSUNG_CLOCK.equals(((ComponentName) keyComponent.invoke(key)).getPackageName()) && !OneUiHome.apart(key);
     }
 
     /** Whether [item]'s icon is a clock from here. */
@@ -506,13 +544,20 @@ final class PackClocks {
     private static String clockKey(Object key) throws ReflectiveOperationException {
         Object cn = key == null ? null : keyComponent.invoke(key);
         Object user = key == null ? null : keyUser.invoke(key);
-        String app = cn instanceof ComponentName c && user instanceof UserHandle u ? key(c, u) : null;
+        String app = cn instanceof ComponentName c && user instanceof UserHandle u ? key(c, u) + (OneUiHome.isHome(key) ? HOME : "") : null;
         return app != null && clocks.containsKey(app) ? app : null;
     }
 
     /** The clocks asked for in minute [askedMinute], by app and size (followAsked). */
     private static final Map<String, Bitmap> asked = new HashMap<>();
     private static int askedMinute = -1;
+
+    /** They are drawn anew when asked for again, within the same minute, too. */
+    private static void forgetAsked() {
+        synchronized (asked) {
+            askedMinute = -1;
+        }
+    }
 
     /**
      * One UI keeps the icon of each app it has loaded, a clock as it was then, and recents and app pairs show that one:
@@ -553,7 +598,7 @@ final class PackClocks {
             }
             Bitmap b = asked.get(app + size);
             Context ctx = StatusReport.application();
-            if (b != null || ctx == null || !(liveIcon.invoke(liveIcons, ctx, key) instanceof Drawable d)) return b;
+            if (b != null || ctx == null || !(OneUiHome.drawn(key, () -> liveIcon.invoke(liveIcons, ctx, key)) instanceof Drawable d)) return b;
             b = picture(d, size);
             asked.put(app + size, b);
             return b;
@@ -574,11 +619,9 @@ final class PackClocks {
      * of that size would stay.
      */
     private static boolean give(Object item, Map<String, Drawable> icons, boolean inFolder) throws ReflectiveOperationException {
-        if (!isClock(item)) return true;
         Object key = itemComponent.invoke(item);
-        ComponentName cn = (ComponentName) keyComponent.invoke(key);
-        if (!inFolder && SAMSUNG_CLOCK.equals(cn.getPackageName())) return true;
-        String app = key(cn, (UserHandle) keyUser.invoke(key));
+        String app = clockKey(key);
+        if (app == null || !inFolder && drawnByOneUi(key)) return true;
         Context ctx = StatusReport.application();
         if (ctx == null) return true;
         Object live = itemIcon.invoke(item);
@@ -587,7 +630,7 @@ final class PackClocks {
         if (size <= 1) return false;
         Drawable d = icons.get(app);
         if (d == null) {
-            Object made = liveIcon.invoke(liveIcons, ctx, key);
+            Object made = OneUiHome.drawn(key, () -> liveIcon.invoke(liveIcons, ctx, key));
             if (!(made instanceof Drawable)) return true;
             d = (Drawable) made;
             icons.put(app, d);

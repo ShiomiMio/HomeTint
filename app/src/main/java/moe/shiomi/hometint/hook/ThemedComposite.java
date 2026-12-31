@@ -27,7 +27,10 @@ final class ThemedComposite {
         final Bitmap plate;
         /** (Weak: the mask is this entry's key in the cache, which a strong reference would keep forever.) */
         final java.lang.ref.WeakReference<Bitmap> mono;
-        final java.util.concurrent.FutureTask<Bitmap> task;
+        /** Until the drawables have what it makes; then null, and [made] is that. */
+        java.util.concurrent.FutureTask<Bitmap> task;
+        /** (Weak: the drawables showing it keep it, a view thrown away or an icon since replaced doesn't.) */
+        java.lang.ref.WeakReference<Bitmap> made;
         /** Drawables still showing the plain bitmap; filled in on the UI thread once the task is done. */
         final java.util.ArrayList<java.lang.ref.WeakReference<Object>> waiting = new java.util.ArrayList<>();
 
@@ -52,6 +55,11 @@ final class ThemedComposite {
                     if (!isCancelled()) main.post(() -> fillWaiting(Entry.this));
                 }
             };
+        }
+
+        /** Whether this is, or will be, the composite of plate [p] in these colours. */
+        boolean serves(int bg, int fg, Bitmap p) {
+            return this.bg == bg && this.fg == fg && plate == p && (task != null || made.get() != null);
         }
     }
 
@@ -82,28 +90,30 @@ final class ThemedComposite {
         plate = usePlate(themedDrawable, plate, mono);
         int bg = Ref.getInt(themedDrawable, "mColorBg", 0);
         int fg = Ref.getInt(themedDrawable, "mColorFg", 0);
-        Entry e;
+        java.util.concurrent.FutureTask<Bitmap> task;
+        Bitmap built;
         boolean start = false;
         synchronized (cache) {
-            e = cache.get(mono);
-            if (e == null || e.bg != bg || e.fg != fg || e.plate != plate) {
+            Entry e = cache.get(mono);
+            if (e == null || !e.serves(bg, fg, plate)) {
                 Entry old = e;
                 e = new Entry(bg, fg, plate, mono);
                 cache.put(mono, e);
                 start = true;
                 // The colours changed (wallpaper, dark mode): the old composite would be built for nothing.
-                if (old != null) old.task.cancel(false);
+                if (old != null && old.task != null) old.task.cancel(false);
             }
-            if (!now && !e.task.isDone()) e.waiting.add(new java.lang.ref.WeakReference<>(themedDrawable));
+            task = e.task;
+            built = task == null ? e.made.get() : null;
+            if (!now && task != null && !task.isDone()) e.waiting.add(new java.lang.ref.WeakReference<>(themedDrawable));
         }
-        if (start && !now) worker.execute(e.task);
-        if (now) {
+        if (task != null) {
+            if (start && !now) worker.execute(task);
             // (Runs it here unless the worker has it already; then waits for the worker.)
-            e.task.run();
-            Ref.set(themedDrawable, "mBitmap", e.task.get());
-        } else if (e.task.isDone()) {
-            Ref.set(themedDrawable, "mBitmap", e.task.get());
+            if (now) task.run();
+            if (now || task.isDone()) built = task.get();
         }
+        if (built != null) Ref.set(themedDrawable, "mBitmap", built);
         if (!announced) {
             announced = true;
             ModuleMain.log("themed bitmaps active for animations");
@@ -112,22 +122,41 @@ final class ThemedComposite {
         }
     }
 
+    /** Does [r] on the worker, after what it has to do. */
+    static void later(Runnable r) {
+        worker.execute(r);
+    }
+
+    /** Lets go of what is kept for masks that are gone: the maps do so only when they are asked for something. */
+    static void tidy() {
+        synchronized (cache) {
+            cache.size();
+        }
+        synchronized (softMasks) {
+            softMasks.size();
+        }
+    }
+
     /** UI thread: the drawables that asked before the composite was ready get it, unless they show another icon now. */
     static void fillWaiting(Entry e) {
         java.util.ArrayList<java.lang.ref.WeakReference<Object>> list;
+        Bitmap b;
         synchronized (cache) {
             list = new java.util.ArrayList<>(e.waiting);
             e.waiting.clear();
+            // (Posted when it is through.)
+            if (e.task == null) return;
+            try {
+                b = e.task.get();
+            } catch (Throwable t) {
+                ModuleMain.log("themed bitmap failed: " + t);
+                return;
+            }
+            e.made = new java.lang.ref.WeakReference<>(b);
+            e.task = null;
         }
         Bitmap mono = e.mono.get();
-        if (list.isEmpty() || mono == null) return;
-        Bitmap b;
-        try {
-            b = e.task.get();
-        } catch (Throwable t) {
-            ModuleMain.log("themed bitmap failed: " + t);
-            return;
-        }
+        if (mono == null) return;
         for (java.lang.ref.WeakReference<Object> r : list) {
             Object d = r.get();
             if (d == null || Ref.get(d, "mMonoIcon") != mono || Ref.get(d, "mBgBitmap") != e.plate) continue;

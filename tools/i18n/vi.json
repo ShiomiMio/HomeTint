@@ -391,6 +391,7 @@
   "themed_scope": "Nơi hiển thị biểu tượng Monet",
   "scope_home": "Chỉ màn hình chính",
   "scope_system": "Theo hệ thống",
+  "scope_all": "Mọi nơi",
   "system_icons": "Dùng biểu tượng màu trong màn hình hệ thống",
   "system_icons_summary": "Áp dụng cho Cài đặt, bảng chia sẻ và các màn hình hệ thống khác. Biểu tượng được cắt theo hình dạng biểu tượng hệ thống.",
   "same_kind": "Dùng cùng biểu tượng cho ứng dụng hệ thống cùng loại",

@@ -150,6 +150,12 @@ final class OneUiMenu {
         if (p == null || least < 1 || least >= size) return;
         p.width = ViewGroup.LayoutParams.MATCH_PARENT;
         label.setLayoutParams(p);
+        // (With five of them, that is not enough in English: the space beside it, too. The options' edges are clear.)
+        if (label.getParent() instanceof View column && column.getLayoutParams() instanceof ViewGroup.MarginLayoutParams beside) {
+            beside.setMarginStart(0);
+            beside.setMarginEnd(0);
+            column.setLayoutParams(beside);
+        }
         label.setGravity(Gravity.CENTER);
         label.setAutoSizeTextTypeUniformWithConfiguration(least, size, 1, TypedValue.COMPLEX_UNIT_PX);
     }

@@ -372,6 +372,7 @@
     <string name="themed_scope">مكان ظهور أيقونات Monet</string>
     <string name="scope_home">الشاشة الرئيسية فقط</string>
     <string name="scope_system">حسب النظام</string>
+    <string name="scope_all">في كل مكان</string>
     <string name="system_icons">استخدام الأيقونات الملونة في شاشات النظام</string>
     <string name="system_icons_summary">ينطبق على «الإعدادات» وقائمة المشاركة وشاشات النظام الأخرى. يتم قص الأيقونات حسب شكل أيقونات النظام.</string>
     <string name="same_kind">الأيقونة نفسها لتطبيقات النظام من النوع نفسه</string>

@@ -391,6 +391,7 @@
   "themed_scope": "Où afficher les icônes Monet",
   "scope_home": "Écran d’accueil uniquement",
   "scope_system": "Selon le système",
+  "scope_all": "Partout",
   "system_icons": "Icônes en couleur dans le système",
   "system_icons_summary": "S’applique aux Paramètres, au menu de partage et aux autres écrans système. Les icônes sont recadrées selon la forme des icônes système.",
   "same_kind": "Mêmes icônes pour les applis système du même type",

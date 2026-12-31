@@ -372,6 +372,7 @@
     <string name="themed_scope">Monet 아이콘 표시 위치</string>
     <string name="scope_home">홈 화면만</string>
     <string name="scope_system">시스템 설정 따르기</string>
+    <string name="scope_all">모든 위치</string>
     <string name="system_icons">시스템 화면에 컬러 아이콘 사용</string>
     <string name="system_icons_summary">설정, 공유 시트 등 시스템 화면에 적용됩니다. 아이콘은 시스템 아이콘 모양으로 잘립니다.</string>
     <string name="same_kind">같은 종류의 시스템 앱에 같은 아이콘 사용</string>
