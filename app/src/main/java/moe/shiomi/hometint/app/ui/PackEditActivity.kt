@@ -26,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -51,7 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -315,9 +313,9 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         fabSpace = true,
         listState = listState,
         fab = {
-            SmallExtendedFloatingActionButton(
-                text = { Text(action) },
-                icon = { Icon(painterResource(if (r == null) R.drawable.ic_add else R.drawable.ic_refresh), contentDescription = action) },
+            PageButton(
+                label = action,
+                icon = if (r == null) R.drawable.ic_add else R.drawable.ic_refresh,
                 onClick = click@{
                     if (making) return@click
                     val wrong = missing()
@@ -431,7 +429,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                     shape = it ?: PackShape.SYSTEM
                     cut = it != null && it != PackShape.OPEN
                 }
-                "size" -> ScaleItem(packSize.coerceAtMost(sizeEnd), stringResource(R.string.scale), shapes, sizeEnd, overline = true) { iconSize = it }
+                "size" -> ScaleItem(packSize.coerceAtMost(sizeEnd), stringResource(R.string.scale), shapes, sizeEnd, overline = true, icon = false) { iconSize = it }
                 "range" -> ChoiceRow(
                     stringResource(R.string.pack_range), shapes,
                     listOf(
@@ -603,9 +601,8 @@ private fun HueItem(hue: Int, label: String, shapes: ListItemShapes, onChange: (
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
-        leadingContent = {
-            ListIcon(R.drawable.ic_palette, tint = Color(shown))
-        },
+        // (The colour chosen. At the end, as the items around have nothing before their titles.)
+        trailingContent = { ListIcon(R.drawable.ic_palette, tint = Color(shown)) },
         supportingContent = {
             Slider(
                 state = state,

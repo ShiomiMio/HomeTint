@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -46,12 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -233,9 +229,9 @@ internal fun LibraryScreen(nav: Nav, incoming: Incoming? = null) {
                 // One job at a time: the button returns when the running import or creation ends.
                 if (!importing) {
                     val label = stringResource(R.string.library_actions)
-                    SmallExtendedFloatingActionButton(
-                        text = { Text(label) },
-                        icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = label) },
+                    PageButton(
+                        label = label,
+                        icon = R.drawable.ic_add,
                         onClick = { nav.open(Dest.AddLibrary) },
                     )
                 }

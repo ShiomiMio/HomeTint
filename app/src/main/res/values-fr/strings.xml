@@ -326,7 +326,7 @@
     <string name="pack_colors_own">Personnalisée</string>
     <string name="pack_hue">Teinte</string>
     <string name="pack_range">Icônes incluses</string>
-    <string name="range_usable">Sans les applis système d’autres marques</string>
+    <string name="range_usable">Sans applis d’autres marques</string>
     <string name="range_installed">Applications de cet appareil</string>
     <string name="range_all">Toutes les icônes</string>
     <string name="pack_license_notice">Ces icônes sont créées par %1$s, sous licence %2$s.</string>
@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">Enregistrer quand même</string>
     <string name="pack_key">Clé de signature</string>
     <string name="pack_key_device">Clé de cet appareil : après la désinstallation de HomeTint ou un changement d’appareil, les packs ne peuvent plus être mis à jour</string>
-    <string name="pack_key_author">Ma clé · %1$s</string>
+    <string name="pack_key_author">Ma clé (%1$s)</string>
     <string name="pack_key_author_hint">Les nouveaux packs sont signés avec. Exportez-la avant de changer d’appareil pour continuer à mettre à jour vos packs partagés.</string>
     <string name="pack_key_generate">Générer une clé</string>
     <string name="pack_key_import">Importer une clé</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">Tiers</string>
     <string name="community_third_party_title">Ajouter une source tierce ?</string>
     <string name="community_third_party_body">HomeTint ne gère pas cette source. Son exploitant décide de ce qu’elle conserve sur vous et de ce qu’elle affiche ; la politique de confidentialité et la politique d’utilisation de HomeTint ne s’y appliquent pas.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">Autoriser et associer</string>
     <string name="repo_authorize_body">Le serveur de la communauté lira les versions publiques du dépôt choisi et publiera ici chaque nouvelle version du dépôt comme nouvelle version de la bibliothèque. Il ne demande rien d’autre à GitHub, et vous pouvez le dissocier à tout moment depuis le menu de la bibliothèque.</string>
     <string name="repo_none">Votre compte GitHub n’a aucun dépôt public</string>

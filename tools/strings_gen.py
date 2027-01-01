@@ -49,7 +49,7 @@ TEMPLATE = {
     "pack_on_device": "hometint_on_device", "pack_not_on_device": "hometint_not_on_device",
     "community_contacts": "hometint_contacts", "community_contact_email": "hometint_contact_email",
     "community_contact_link": "hometint_contact_link", "contact_kind_wechat": "hometint_contact_wechat",
-    "contact_kind_coolapk": "hometint_contact_coolapk",
+    "contact_kind_coolapk": "hometint_contact_coolapk", "value_detail": "hometint_value_detail",
 }
 TEMPLATE_PLURALS = {"pack_summary": "hometint_summary", "pack_not_included": "hometint_not_included",
                     "pack_app_count": "hometint_apps", "pack_device_covered": "hometint_device_covered",

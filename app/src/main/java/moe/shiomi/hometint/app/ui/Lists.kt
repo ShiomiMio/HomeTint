@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -151,13 +152,16 @@ fun GroupHeader(text: String) {
     )
 }
 
-/** A list item that opens another page; [selected] marks the page shown in the other pane (two-pane layout). */
+/**
+ * A list item that opens another page; [selected] marks the page shown in the other pane (two-pane layout). [slot]: how
+ * wide the pictures of the items around it are (SlotIcon).
+ */
 @Composable
 fun NavItem(
     icon: Int?, title: String, summary: String?, shapes: ListItemShapes, selected: Boolean? = null, enabled: Boolean = true, trailing: String? = null,
-    onClick: () -> Unit,
+    slot: Dp? = null, onClick: () -> Unit,
 ) {
-    val leading: (@Composable () -> Unit)? = icon?.let { { ListIcon(it) } }
+    val leading: (@Composable () -> Unit)? = icon?.let { { if (slot != null) SlotIcon(it, slot) else ListIcon(it) } }
     val supporting: (@Composable () -> Unit)? = summary?.takeIf { it.isNotEmpty() }?.let { { Text(it) } }
     if (selected != null) {
         SegmentedListItem(
@@ -205,6 +209,15 @@ fun SwipeAction(icon: Int, label: String, onClick: () -> Unit) {
 @Composable
 fun ListIcon(id: Int, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) =
     Icon(painterResource(id), contentDescription = null, tint = tint, modifier = modifier.size(LIST_ICON))
+
+/** A [ListIcon] in a group whose other items have pictures [width] wide: in the middle of as much room, so their titles line up. */
+@Composable
+fun SlotIcon(id: Int, width: Dp = Spacing.Space700, tint: Color = LocalContentColor.current) =
+    Box(Modifier.width(width), contentAlignment = Alignment.Center) { ListIcon(id, tint = tint) }
+
+/** In a picture's place, where there is none: as large as the pictures of the items around it. */
+@Composable
+fun PictureIcon(id: Int, size: Dp = Spacing.Space700) = Box(Modifier.size(size), contentAlignment = Alignment.Center) { ListIcon(id) }
 
 /** The loading indicator in a [ListIcon]'s place: its smallest official size (24 dp), on the icon's 20 dp so the text stays put. */
 @Composable
@@ -263,9 +276,12 @@ fun SettingItem(
  * Glyph size: the value as the item's headline with the slider under it (the value-above-slider layout of the
  * official slider sample, in a list item), a reset button once it differs from 100 %. [onChange] gets the new
  * scale when a drag or tap ends; [largest]: how far it goes. [overline]: [label] is shown too, where no header says it.
+ * [icon]: off in a group whose other items have none, so their titles line up.
  */
 @Composable
-fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, largest: Float = Keys.MAX_SCALE, overline: Boolean = false, onChange: (Float) -> Unit) {
+fun ScaleItem(
+    scale: Float, label: String, shapes: ListItemShapes, largest: Float = Keys.MAX_SCALE, overline: Boolean = false, icon: Boolean = true, onChange: (Float) -> Unit,
+) {
     // Whole percents only: the slider's own steps would draw a tick for each.
     val state = remember(scale, largest) { SliderState(scale * 100f, 0, Keys.MIN_SCALE * 100f..largest * 100f) }
     SegmentedListItem(
@@ -273,7 +289,7 @@ fun ScaleItem(scale: Float, label: String, shapes: ListItemShapes, largest: Floa
         shapes = shapes,
         colors = segmentedColors(),
         overlineContent = if (overline) ({ Text(label, modifier = Modifier.clearAndSetSemantics {}) }) else null,
-        leadingContent = { ListIcon(R.drawable.ic_zoom_in) },
+        leadingContent = if (icon) ({ ListIcon(R.drawable.ic_zoom_in) }) else null,
         trailingContent = if (scale != 1f) ({ TooltipIconButton(R.drawable.ic_reset_settings, stringResource(R.string.reset)) { onChange(1f) } }) else null,
         supportingContent = {
             Slider(

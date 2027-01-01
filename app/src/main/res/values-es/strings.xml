@@ -326,7 +326,7 @@
     <string name="pack_colors_own">Personalizado</string>
     <string name="pack_hue">Tono</string>
     <string name="pack_range">Iconos incluidos</string>
-    <string name="range_usable">Sin apps del sistema de otras marcas</string>
+    <string name="range_usable">Sin apps de otras marcas</string>
     <string name="range_installed">Aplicaciones de este dispositivo</string>
     <string name="range_all">Todos los iconos</string>
     <string name="pack_license_notice">Estos iconos son de %1$s, bajo la licencia %2$s.</string>
@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">Guardar igualmente</string>
     <string name="pack_key">Clave de firma</string>
     <string name="pack_key_device">Clave de este dispositivo: si desinstalas HomeTint o cambias de dispositivo, los paquetes no se podrán actualizar</string>
-    <string name="pack_key_author">Mi clave · %1$s</string>
+    <string name="pack_key_author">Mi clave (%1$s)</string>
     <string name="pack_key_author_hint">Los paquetes nuevos se firman con ella. Expórtala antes de cambiar de teléfono para seguir actualizando los que compartiste.</string>
     <string name="pack_key_generate">Generar clave</string>
     <string name="pack_key_import">Importar clave</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">De terceros</string>
     <string name="community_third_party_title">¿Añadir una fuente de terceros?</string>
     <string name="community_third_party_body">HomeTint no gestiona esta fuente. Quien la gestiona decide qué guarda sobre ti y qué muestra; la política de privacidad y la política de uso de HomeTint no se aplican allí.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">Autorizar y vincular</string>
     <string name="repo_authorize_body">El servidor de la comunidad leerá las versiones públicas del repositorio elegido y publicará cada nueva aquí como una nueva versión. No pide nada más a GitHub, y puedes desvincularlo cuando quieras desde el menú de la biblioteca.</string>
     <string name="repo_none">Tu cuenta de GitHub no tiene repositorios públicos</string>

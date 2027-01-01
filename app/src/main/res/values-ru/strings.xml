@@ -326,7 +326,7 @@
     <string name="pack_colors_own">Свой</string>
     <string name="pack_hue">Оттенок</string>
     <string name="pack_range">Значки в наборе</string>
-    <string name="range_usable">Без системных приложений других марок</string>
+    <string name="range_usable">Без приложений других марок</string>
     <string name="range_installed">Приложения на этом устройстве</string>
     <string name="range_all">Все значки</string>
     <string name="pack_license_notice">Автор значков: %1$s, лицензия: %2$s.</string>
@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">Всё равно сохранить</string>
     <string name="pack_key">Ключ подписи</string>
     <string name="pack_key_device">Ключ этого устройства: после удаления HomeTint или смены устройства обновить наборы будет нельзя</string>
-    <string name="pack_key_author">Мой ключ · %1$s</string>
+    <string name="pack_key_author">Мой ключ (%1$s)</string>
     <string name="pack_key_author_hint">Новые наборы подписываются им. Экспортируйте его перед сменой телефона, чтобы и дальше обновлять наборы, которыми вы поделились.</string>
     <string name="pack_key_generate">Создать ключ</string>
     <string name="pack_key_import">Импортировать ключ</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">Сторонний</string>
     <string name="community_third_party_title">Добавить сторонний источник?</string>
     <string name="community_third_party_body">HomeTint не управляет этим источником. Что он хранит о вас и что показывает, решает его владелец; политика конфиденциальности и правила использования HomeTint к нему не относятся.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">Разрешить и связать</string>
     <string name="repo_authorize_body">Сервер сообщества будет читать публичные выпуски выбранного репозитория и публиковать каждый новый здесь как новую версию. Других прав у GitHub он не запрашивает; связь можно разорвать в любой момент в меню библиотеки.</string>
     <string name="repo_none">В вашем аккаунте GitHub нет публичных репозиториев</string>

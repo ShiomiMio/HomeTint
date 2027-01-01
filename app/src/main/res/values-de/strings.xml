@@ -326,7 +326,7 @@
     <string name="pack_colors_own">Eigene</string>
     <string name="pack_hue">Farbton</string>
     <string name="pack_range">Enthaltene Symbole</string>
-    <string name="range_usable">Ohne System-Apps anderer Marken</string>
+    <string name="range_usable">Ohne Apps anderer Marken</string>
     <string name="range_installed">Apps auf diesem Gerät</string>
     <string name="range_all">Alle Symbole</string>
     <string name="pack_license_notice">Diese Symbole stammen von %1$s und stehen unter %2$s.</string>
@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">Trotzdem speichern</string>
     <string name="pack_key">Signaturschlüssel</string>
     <string name="pack_key_device">Schlüssel dieses Geräts: Nach der Deinstallation von HomeTint oder einem Gerätewechsel lassen sich die Pakete nicht mehr aktualisieren</string>
-    <string name="pack_key_author">Mein Schlüssel · %1$s</string>
+    <string name="pack_key_author">Mein Schlüssel (%1$s)</string>
     <string name="pack_key_author_hint">Neue Pakete werden damit signiert. Exportiere ihn vor einem Gerätewechsel, um geteilte Pakete weiter zu aktualisieren.</string>
     <string name="pack_key_generate">Schlüssel erzeugen</string>
     <string name="pack_key_import">Schlüssel importieren</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">Drittanbieter</string>
     <string name="community_third_party_title">Drittanbieter-Quelle hinzufügen?</string>
     <string name="community_third_party_body">Diese Quelle wird nicht von HomeTint betrieben. Wer sie betreibt, entscheidet, was sie über dich speichert und was sie zeigt; die Datenschutzerklärung und die Nutzungsrichtlinie von HomeTint gelten dort nicht.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">Erlauben und verknüpfen</string>
     <string name="repo_authorize_body">Der Community-Server liest die öffentlichen Releases des gewählten Repositorys und veröffentlicht jedes neue hier als neue Version. Er verlangt von GitHub nichts weiter; du kannst die Verknüpfung jederzeit im Menü der Bibliothek lösen.</string>
     <string name="repo_none">Dein GitHub-Konto hat keine öffentlichen Repositorys</string>

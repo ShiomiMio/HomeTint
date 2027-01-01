@@ -55,8 +55,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import moe.shiomi.hometint.R
 
 /**
@@ -139,7 +139,7 @@ internal fun <T> ChoiceGroup(
                     trailing -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-            ) { Text(label, maxLines = 1, softWrap = false, onTextLayout = TextCuts.watch(label, "choice")) }
+            ) { Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, onTextLayout = TextCuts.watch(label, "choice")) }
         }
 
         val fits = listOf(ToggleButtonSize.Small, ToggleButtonSize.ExtraSmall).firstOrNull { s ->

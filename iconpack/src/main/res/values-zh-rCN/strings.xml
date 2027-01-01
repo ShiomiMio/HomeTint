@@ -55,6 +55,7 @@
     <string name="hometint_contact_link">链接</string>
     <string name="hometint_contact_wechat">微信</string>
     <string name="hometint_contact_coolapk">酷安</string>
+    <string name="hometint_value_detail">%1$s（%2$s）</string>
     <plurals name="hometint_summary">
         <item quantity="other">%d 个图标 · 由 HomeTint 生成</item>
     </plurals>

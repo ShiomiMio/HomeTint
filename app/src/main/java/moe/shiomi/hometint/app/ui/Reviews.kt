@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -150,7 +149,9 @@ private fun ReviewItem(
 ) {
     val c = MaterialTheme.colorScheme
     val who = r.who ?: stringResource(R.string.review_anonymous)
-    val rating = stringResource(if (r.up) R.string.review_up else R.string.review_down)
+    val day = if (r.edited > 0) stringResource(R.string.review_edited, shortDay(LocalContext.current, r.edited)) else shortDay(LocalContext.current, r.at)
+    // (With its day: at the end of the item that took the width from the review's own words.)
+    val rating = detailed(stringResource(if (r.up) R.string.review_up else R.string.review_down), day).orEmpty()
     val leading = @Composable {
         if (r.who != null) CommunityAvatar(who, r.avatar, LIST_AVATAR, source = source)
         else AnonymousAvatar(LIST_AVATAR)
@@ -190,8 +191,7 @@ private fun ReviewItem(
             }
         }
     }
-    val day = if (r.edited > 0) stringResource(R.string.review_edited, shortDay(LocalContext.current, r.edited)) else shortDay(LocalContext.current, r.at)
-    val trailing = trailing(day, if (actions.isEmpty()) null else ({ ActionsMenu(actions) }))
+    val trailing: (@Composable () -> Unit)? = if (actions.isEmpty()) null else ({ ActionsMenu(actions) })
     if (onClick != null) {
         SegmentedListItem(onClick = onClick, shapes = shapes, colors = segmentedColors(), leadingContent = leading, supportingContent = supporting,
             trailingContent = trailing) { Text(library ?: who) }
@@ -576,9 +576,9 @@ private fun LibraryReviews(nav: Nav, source: String, id: String, name: String?, 
         fab = {
             if (get != null) {
                 val label = stringResource(get)
-                SmallExtendedFloatingActionButton(
-                    text = { Text(label) },
-                    icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = label) },
+                PageButton(
+                    label = label,
+                    icon = R.drawable.ic_download,
                     onClick = { download.start(source, id, entry) },
                 )
             }

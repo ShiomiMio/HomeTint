@@ -52,9 +52,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import java.text.DateFormat
-import java.util.Date
-import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -222,11 +219,11 @@ internal fun FeedbackScreen(nav: Nav) {
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
                 Text(detailed(f.app?.name, f.libraryTitle(locale)).orEmpty())
-                FeedbackStatus(f.status)
+                StatusAndDay(shortDay(ctx, f.at)) { FeedbackStatus(f.status) }
                 if (f.reason.isNotEmpty()) Text(stringResource(R.string.author_reason, f.reason))
             }
         },
-        trailingContent = trailing(shortDay(ctx, f.at)) {
+        trailingContent = {
             ActionsMenu(buildList {
                 if (f.listed) add(Triple(R.string.library_view_community, R.drawable.ic_reviews) { CommunityLibraryActivity.open(ctx, f.library, source, f.libraryTitle(locale)) })
                 add(if (f.status == Feedbacks.Status.OPEN) Triple(R.string.feedback_withdraw, R.drawable.ic_undo) { withdraw(f) }
@@ -490,11 +487,11 @@ internal fun FeedbackInboxScreen(nav: Nav, library: String) {
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
                 detailed(r.app?.name, r.about.ifEmpty { null }?.let { stringResource(R.string.version_value, it) })?.let { Text(it) }
-                FeedbackStatus(r.status)
+                StatusAndDay(shortDay(ctx, r.day * 86_400_000, "UTC")) { FeedbackStatus(r.status) }
                 if (r.reason.isNotEmpty()) Text(stringResource(R.string.author_reason, r.reason))
             }
         },
-        trailingContent = trailing(shortDay(ctx, r.day * 86_400_000, "UTC")) {
+        trailingContent = {
             ActionsMenu(buildList {
                 if (r.status != Feedbacks.Status.FIXED) add(Triple(R.string.feedback_mark_fixed, R.drawable.ic_check_circle) { answer(listOf(r.id), "fix") })
                 if (r.status != Feedbacks.Status.DECLINED) add(Triple(R.string.feedback_mark_declined, R.drawable.ic_block) { declining = r.id })

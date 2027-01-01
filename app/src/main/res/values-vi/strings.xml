@@ -326,7 +326,7 @@
     <string name="pack_colors_own">Tùy chỉnh</string>
     <string name="pack_hue">Sắc độ</string>
     <string name="pack_range">Phạm vi biểu tượng</string>
-    <string name="range_usable">Trừ ứng dụng hệ thống của hãng khác</string>
+    <string name="range_usable">Trừ ứng dụng hãng khác</string>
     <string name="range_installed">Ứng dụng trên thiết bị này</string>
     <string name="range_all">Tất cả biểu tượng</string>
     <string name="pack_license_notice">Các biểu tượng này do %1$s tạo, theo giấy phép %2$s.</string>
@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">Vẫn lưu</string>
     <string name="pack_key">Khóa ký</string>
     <string name="pack_key_device">Khóa của thiết bị này: sau khi gỡ HomeTint hoặc đổi thiết bị, không thể cập nhật các gói</string>
-    <string name="pack_key_author">Khóa của tôi · %1$s</string>
+    <string name="pack_key_author">Khóa của tôi (%1$s)</string>
     <string name="pack_key_author_hint">Gói mới được ký bằng khóa này. Hãy xuất nó trước khi đổi thiết bị để tiếp tục cập nhật các gói đã chia sẻ.</string>
     <string name="pack_key_generate">Tạo khóa</string>
     <string name="pack_key_import">Nhập khóa</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">Bên thứ ba</string>
     <string name="community_third_party_title">Thêm nguồn của bên thứ ba?</string>
     <string name="community_third_party_body">HomeTint không vận hành nguồn này. Bên vận hành quyết định lưu gì về bạn và hiển thị gì; chính sách quyền riêng tư và chính sách sử dụng của HomeTint không áp dụng ở đó.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">Cho phép và liên kết</string>
     <string name="repo_authorize_body">Máy chủ cộng đồng sẽ đọc các bản phát hành công khai của kho đã chọn và đăng mỗi bản mới ở đây thành một phiên bản mới. Máy chủ không xin GitHub quyền nào khác, và bạn có thể hủy liên kết bất cứ lúc nào trong menu của thư viện.</string>
     <string name="repo_none">Tài khoản GitHub của bạn không có kho công khai nào</string>

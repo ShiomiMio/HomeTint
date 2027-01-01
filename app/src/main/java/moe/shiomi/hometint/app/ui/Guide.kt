@@ -189,6 +189,8 @@ internal fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
     }
     // (The app where the pack is chosen, else the launcher to make the home app.)
     val launcher = (g as? Guide.Apply)?.launcher?.appPkg ?: (g as? Guide.Home)?.launcher?.pkg ?: (g as? Guide.Repick)?.launcher?.pkg
+    val button = @Composable { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(action) } }
+    val under = buttonUnder(action, summary)
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
@@ -206,7 +208,7 @@ internal fun GuideItem(g: Guide, shapes: ListItemShapes, onAction: () -> Unit) {
                 else -> R.drawable.ic_info
             })
         },
-        supportingContent = summary?.let { { Text(it) } },
-        trailingContent = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(action) } },
+        supportingContent = textAndButton(summary, button.takeIf { under }),
+        trailingContent = button.takeIf { !under },
     ) { Text(title) }
 }

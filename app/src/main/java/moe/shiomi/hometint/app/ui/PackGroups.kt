@@ -100,7 +100,7 @@ private enum class PassOn { SHARE, SAVE, PROJECT }
  * changed since, opened, removed; and the key they are signed with. [held]: the page's messages, [page] its failures.
  */
 @Composable
-internal fun rememberPackGroups(page: String, held: String, guided: Boolean = false): List<LazyListScope.() -> Unit> {
+internal fun rememberPackGroups(page: String, held: String, guided: Boolean = false, headed: Boolean = true): List<LazyListScope.() -> Unit> {
     val ctx = LocalContext.current
     val app = ctx.applicationContext
     val tick = Store.tick.intValue
@@ -418,7 +418,8 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
         // The records of the packs made here can't be read (IconPackExport): none is listed, and making, updating or
         // removing one fails until they can; said instead of "no packs yet", or above the packs installed.
         val unreadable = IconPackExport.recordsUnreadable
-        item(contentType = "header", key = "h:packs") { GroupHeader(packsHeader) }
+        // ([headed] false: the page's next step right above has this header.)
+        item(contentType = "header", key = "h:packs") { if (headed) GroupHeader(packsHeader) else Spacer(Modifier.size(Spacing.Space200)) }
         // (A library installed to be made into a pack: its row comes once that is done.)
         val coming = Libraries.Task.running && Libraries.Task.owner == Libraries.Task.OWNER_PACKS
         if (coming) libraryJob()
@@ -447,16 +448,20 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
             }
         }
         if (unsupported && list.isNotEmpty()) {
-            group(null, 1, id = "packs:unsupported") { _, shapes ->
+            // (Right under the header, which has its own space below.)
+            rows(1, id = "packs:unsupported") { _, shapes ->
+                val button = @Composable {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { getLauncher(home == Launchers.SAMSUNG) }) { Text(stringResource(R.string.get_launcher)) }
+                }
+                val text = stringResource(if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported)
+                val under = buttonUnder(stringResource(R.string.get_launcher), text)
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                     leadingContent = { ListIcon(R.drawable.ic_info) },
-                    trailingContent = {
-                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { getLauncher(home == Launchers.SAMSUNG) }) { Text(stringResource(R.string.get_launcher)) }
-                    },
+                    supportingContent = textAndButton(null, button.takeIf { under }),
+                    trailingContent = button.takeIf { !under },
                 ) {
-                    Text(stringResource(if (home == Launchers.SAMSUNG) R.string.packs_launcher_unsupported_samsung else R.string.packs_launcher_unsupported),
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(text, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             item(contentType = "gap") { Spacer(Modifier.size(Spacing.Space200)) }
@@ -484,7 +489,7 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                         val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
                         if (inst != null) PreviewImage("pack-app:${row.pkg}:${inst.versionCode}", Spacing.Space700) {
                             runCatching { ctx.packageManager.getApplicationIcon(row.pkg).toBitmap(px, px) }.getOrNull()
-                        } else ListIcon(R.drawable.ic_grid_view)
+                        } else PictureIcon(R.drawable.ic_grid_view)
                     },
                     supportingContent = {
                         if (exporting == row.pkg) {
@@ -820,8 +825,9 @@ private fun failedText(f: State.Failed): String = when {
 internal fun packRows(p: CurrentPack, applies: Boolean): List<String> = listOfNotNull(
     "pack",
     "apply".takeIf { applies && !p.inUse && p.launcher != null },
-    // (A pack of one library has gaps of its own, which App icons doesn't show.)
-    "missing".takeIf { p.missing > 0 && p.record.library == null },
+    // (A pack of one library has gaps of its own, which App icons doesn't show. Once the icons changed, App icons shows
+    // the gaps there are now, no longer this pack's.)
+    "missing".takeIf { p.missing > 0 && !p.changed && p.record.library == null },
 )
 
 /** One of [packRows]. */
@@ -830,9 +836,9 @@ internal fun PackRow(row: String, p: CurrentPack, shapes: ListItemShapes, onMiss
     val ctx = LocalContext.current
     when (row) {
         "apply" -> p.launcher?.let { l ->
-            NavItem(R.drawable.ic_home, stringResource(R.string.guide_apply, l.appLabel), null, shapes) { openOrSay(ctx, Failures.START, l.open(p.record.pkg)) }
+            NavItem(R.drawable.ic_home, stringResource(R.string.guide_apply, l.appLabel), null, shapes, slot = Spacing.Space700) { openOrSay(ctx, Failures.START, l.open(p.record.pkg)) }
         }
-        "missing" -> NavItem(R.drawable.ic_rule, pluralStringResource(R.plurals.pack_missing_apps, p.missing, p.missing), null, shapes, onClick = onMissing)
+        "missing" -> NavItem(R.drawable.ic_rule, pluralStringResource(R.plurals.pack_missing_apps, p.missing, p.missing), null, shapes, slot = Spacing.Space700, onClick = onMissing)
         else -> CurrentPackItem(p, shapes, onOpen)
     }
 }
@@ -852,6 +858,12 @@ private fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, onOpen: () -
         p.inUse -> stringResource(R.string.in_use)
         else -> null
     }
+    val update: (@Composable () -> Unit)? = if (!p.changed || busy) null else ({
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
+            IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
+        }) { Text(stringResource(R.string.update)) }
+    })
+    val under = buttonUnder(stringResource(R.string.update), said)
     SegmentedListItem(
         onClick = onOpen,
         shapes = shapes,
@@ -865,13 +877,9 @@ private fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, onOpen: () -
         },
         trailingContent = if (making) ({
             TooltipIconButton(R.drawable.ic_close, stringResource(android.R.string.cancel)) { IconPackExport.Task.cancel() }
-        }) else if (p.changed && !busy) ({
-            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
-                IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
-            }) { Text(stringResource(R.string.update)) }
-        }) else null,
+        }) else update.takeIf { !under },
         supportingContent = if (making) ({
             MakingProgress(IconPackExport.Task.progress, IconPackExport.Task.total, stringResource(R.string.creating))
-        }) else said?.let { text -> { Text(text) } },
+        }) else textAndButton(said, update.takeIf { under }),
     ) { Text(r.name) }
 }

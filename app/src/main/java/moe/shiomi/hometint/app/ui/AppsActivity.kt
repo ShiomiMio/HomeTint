@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -274,7 +275,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                     // (Said when choosing starts and with each one chosen.)
                     title = {
                         Text(pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size),
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     },
                     navigationIcon = {
                         BackButton(::endChoosing, R.drawable.ic_close, stringResource(R.string.close))
@@ -282,7 +283,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                     actions = {
                         // (Each only while it would do something: Select all until the apps shown are the ones chosen.)
                         if (all.isNotEmpty() && chosen.toSet() != all.toSet()) {
-                            TextButton(shapes = ButtonDefaults.shapes(), onClick = { chosen = all }) { Text(stringResource(R.string.select_all)) }
+                            TooltipIconButton(R.drawable.ic_select_all, stringResource(R.string.select_all), TooltipAnchorPosition.Below) { chosen = all }
                         }
                         if (chosen.isNotEmpty()) {
                             var menu by remember { mutableStateOf(false) }
@@ -531,9 +532,13 @@ internal class LibraryChoice(val lib: LibraryRef, private val icons: Map<String,
         iconFor(target)?.let { AppRule(Rules.Kind.FILE, it.file, null, old?.scale ?: 1f, Origin(Origin.KIND_LIBRARY, library = lib.id, name = it.name)) to color }
     }
 
-    /** The same for its colour icon, which keeps its shape. */
+    /**
+     * The same for its colour icon, which keeps the shape it was given; else the library's own, as its icons have on the
+     * home screen (an app on Auto or on the system's icon was given none).
+     */
     fun color(): BatchChange = { target, rule, old ->
-        iconFor(target)?.let { rule to ColorRule(it.file, old?.shape ?: ColorShape.KEEP, "library", lib.name) }
+        val shape = old?.shape?.takeIf { old.file != null || it != ColorShape.KEEP } ?: lib.shape
+        iconFor(target)?.let { rule to ColorRule(it.file, shape, "library", lib.name) }
     }
 
     companion object {

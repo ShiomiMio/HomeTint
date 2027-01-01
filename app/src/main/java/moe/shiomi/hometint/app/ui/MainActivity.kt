@@ -403,15 +403,17 @@ internal fun HomeScreen(nav: Nav) {
         // A newer version of HomeTint (found by the daily check or in Settings): its page, with what changed.
         AppUpdates.found?.let { r ->
             group(null, 1, id = "app_update") { _, shapes ->
+                val button = @Composable {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { UpdateActivity.open(ctx) }) { Text(stringResource(R.string.update)) }
+                }
+                val under = buttonUnder(stringResource(R.string.update), stringResource(R.string.app_update_found, r.version))
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
                     shapes = shapes,
                     colors = segmentedColors(),
                     leadingContent = { ListIcon(R.drawable.ic_download) },
-                    supportingContent = if (r.test) ({ Text(stringResource(R.string.app_update_test_version)) }) else null,
-                    trailingContent = {
-                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { UpdateActivity.open(ctx) }) { Text(stringResource(R.string.update)) }
-                    },
+                    supportingContent = textAndButton(if (r.test) stringResource(R.string.app_update_test_version) else null, button.takeIf { under }),
+                    trailingContent = button.takeIf { !under },
                 ) { Text(stringResource(R.string.app_update_found, r.version)) }
             }
         }
@@ -423,7 +425,8 @@ internal fun HomeScreen(nav: Nav) {
         }
         pack?.let { p ->
             val about = packRows(p, applies = guide.next == null)
-            group(packHeader, about.size, key = { about[it] }, id = "pack") { i, shapes ->
+            // (To be chosen again: that step has this header, right above.)
+            group(packHeader.takeIf { guide.next !is Guide.Repick }, about.size, key = { about[it] }, id = "pack") { i, shapes ->
                 PackRow(about[i], p, shapes, onMissing = { nav.open(Dest.Missing(p.record.style == IconPackExport.Style.COLOR)) }, onOpen = { nav.open(Dest.IconPacks) })
             }
         }
@@ -432,6 +435,8 @@ internal fun HomeScreen(nav: Nav) {
         val rows = listOfNotNull(if (c.libraries.isEmpty()) null else "library", "apps", "look",
             // (Once there is a look of one's own to save.)
             "schemes".takeIf { c.schemes.isNotEmpty() || c.libraries.isNotEmpty() || c.rules.isNotEmpty() || c.colorRules.isNotEmpty() })
+        // (Under a library's cover the other rows' titles line up with its name.)
+        val slot = Spacing.Space700.takeIf { c.libraries.any { it.enabled } }
         group(iconsHeader, rows.size, key = { rows[it] }) { i, shapes ->
             if (rows[i] == "library") LibrariesInUse(c.libraries, shapes) { nav.open(Dest.Libraries) }
             else if (rows[i] == "apps") {
@@ -445,15 +450,15 @@ internal fun HomeScreen(nav: Nav) {
                         IconStrip(previews, familiar, dark, Spacing.Space500)
                     }
                 }
-                val leading = @Composable { ListIcon(R.drawable.ic_apps) }
+                val leading = @Composable { if (slot != null) SlotIcon(R.drawable.ic_apps, slot) else ListIcon(R.drawable.ic_apps) }
                 val selected = sel(Dest.Apps)
                 val open = { nav.open(Dest.Apps) }
                 if (selected != null) SegmentedListItem(selected = selected, onClick = open, shapes = shapes, colors = segmentedColors(),
                     verticalAlignment = listItemAlignment(), leadingContent = leading, supportingContent = under, content = content)
                 else SegmentedListItem(onClick = open, shapes = shapes, colors = segmentedColors(),
                     verticalAlignment = listItemAlignment(), leadingContent = leading, supportingContent = under, content = content)
-            } else if (rows[i] == "schemes") NavItem(R.drawable.ic_style, stringResource(R.string.schemes), c.schemes.firstOrNull { it.isUsed(c) }?.name, shapes, sel(Dest.Schemes)) { nav.open(Dest.Schemes) }
-            else NavItem(R.drawable.ic_palette, stringResource(R.string.icon_effects), stageNames.joinToString(" › "), shapes, sel(Dest.Chain)) { nav.open(Dest.Chain) }
+            } else if (rows[i] == "schemes") NavItem(R.drawable.ic_style, stringResource(R.string.schemes), c.schemes.firstOrNull { it.isUsed(c) }?.name, shapes, sel(Dest.Schemes), slot = slot) { nav.open(Dest.Schemes) }
+            else NavItem(R.drawable.ic_palette, stringResource(R.string.icon_effects), stageNames.joinToString(" › "), shapes, sel(Dest.Chain), slot = slot) { nav.open(Dest.Chain) }
         }
     }
 }
@@ -573,7 +578,11 @@ private fun TroubleItem(t: Trouble, shapes: ListItemShapes) {
                     Spacer(Modifier.height(Spacing.Space100))
                     FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                         t.restore?.let { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = it) { Text(stringResource(R.string.import_backup)) } }
-                        t.dismiss?.let { TextButton(shapes = ButtonDefaults.shapes(), onClick = it) { Text(stringResource(android.R.string.ok)) } }
+                        // (Alone it is the filled one: a text button's own padding would set it in from the text above.)
+                        t.dismiss?.let {
+                            if (t.restore != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = it) { Text(stringResource(android.R.string.ok)) }
+                            else FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = it) { Text(stringResource(android.R.string.ok)) }
+                        }
                     }
                 }
             }
@@ -639,7 +648,7 @@ private fun StatusItem(s: Status, shapes: ListItemShapes, busy: StatusAction? = 
             Column {
                 s.body?.let { Text(it) }
                 if (s.action != null || s.more != null) {
-                    if (s.body != null) Spacer(Modifier.height(Spacing.Space100))
+                    Spacer(Modifier.height(Spacing.Space100))
                     // (Side by side while they fit, else one under the other: labels stay whole at large font sizes.)
                     FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                         s.action?.let { a ->

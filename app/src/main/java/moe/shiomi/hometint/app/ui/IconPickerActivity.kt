@@ -196,6 +196,10 @@ class IconPickerActivity : ComposeActivity() {
                         }
                     }
                 }
+                // (A source whose icons can't be read, or that has none.)
+                if (d.cells.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
+                    EmptyState(stringResource(R.string.no_matching_icons), R.drawable.ic_search_off)
+                }
                 cells(d.cells, d.around, suggestedHeaders = true, onReplace)
             }
         }

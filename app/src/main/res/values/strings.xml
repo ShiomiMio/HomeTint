@@ -573,7 +573,7 @@
     <string name="pack_save_anyway">Save anyway</string>
     <string name="pack_key">Signing key</string>
     <string name="pack_key_device">This device’s key: once HomeTint is uninstalled or you change devices, packs can’t be updated</string>
-    <string name="pack_key_author">My key · %1$s</string>
+    <string name="pack_key_author">My key (%1$s)</string>
     <string name="pack_key_author_hint">New packs are signed with it. Export it before changing devices to keep updating the packs you shared.</string>
     <string name="pack_key_generate">Generate key</string>
     <string name="pack_key_import">Import key</string>
@@ -761,7 +761,7 @@
     <string name="community_third_party">Third party</string>
     <string name="community_third_party_title">Add a third-party source?</string>
     <string name="community_third_party_body">HomeTint doesn’t run this source. Whoever runs it decides what it keeps about you and what it shows; HomeTint’s privacy policy and Usage Policy don’t apply there.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">Authorize and link</string>
     <string name="repo_authorize_body">The community server will read the chosen repository’s public releases and publish each new one here as a new version. It asks GitHub for nothing else, and you can unlink it any time from the library’s menu.</string>
     <string name="repo_none">Your GitHub account has no public repositories</string>

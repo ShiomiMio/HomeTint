@@ -15,7 +15,6 @@ import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
@@ -53,7 +52,7 @@ internal fun MakeScreen(nav: Nav) {
     HeldMessages(held, snackbar)
     PackInstalls(MAKE)
     val guide = rememberGuide(nav, MAKE)
-    val packs = rememberPackGroups(MAKE, held, guided = guide.next is Guide.Launcher)
+    val packs = rememberPackGroups(MAKE, held, guided = guide.next is Guide.Launcher, headed = guide.next !is Guide.Repick)
     val themes = if (HwtThemes.shown(ctx)) rememberThemeGroup(MAKE, held) else null
     val openFile = rememberFileOpener(MAKE, held, snackbar)
     val create = stringResource(R.string.create)
@@ -125,9 +124,9 @@ private fun CreateMenu(label: String, items: List<Triple<String, Int, () -> Unit
 private fun CreateButton(label: String, items: List<Triple<String, Int, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        SmallExtendedFloatingActionButton(
-            text = { Text(label) },
-            icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = label) },
+        PageButton(
+            label = label,
+            icon = R.drawable.ic_add,
             onClick = { open = true },
         )
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {

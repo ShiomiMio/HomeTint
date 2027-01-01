@@ -470,7 +470,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
             when (val o = now.getOrNull(i)) {
                 is Option -> monoRow(o, shapes)
                 is ColorOption -> colorRow(o, shapes)
-                else -> NavItem(R.drawable.ic_edit, stringResource(R.string.change_icon), null, shapes) { changing = true }
+                else -> NavItem(R.drawable.ic_edit, stringResource(R.string.change_icon), null, shapes, slot = Spacing.Space500) { changing = true }
             }
         }
 

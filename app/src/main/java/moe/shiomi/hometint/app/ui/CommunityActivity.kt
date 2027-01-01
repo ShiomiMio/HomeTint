@@ -39,7 +39,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -161,13 +160,17 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         value = source?.let { s -> withContext(Dispatchers.IO) { runCatching { Community.catalog(ctx, s) } } }
     }
     // (The last answer stays shown while it is asked again, unless it was another account's.)
+    // (Why it couldn't be read, while there is no answer to show.)
+    var meFailed by remember { mutableStateOf<Throwable?>(null) }
     val me by produceState<Community.Me?>(null, reload, resumed, source, login) {
+        meFailed = null
         if (source == null || login == null || !value?.login.equals(login, ignoreCase = true)) value = null
         if (source != null && login != null) {
             val r = withContext(Dispatchers.IO) { runCatching { Community.me(ctx, source) } }
             r.onFailure { if (it is Community.ApiException && it.code == "signed_out") reload++ }
             r.onSuccess { CommunityNews.read(ctx, it, seen = true) }
             value = r.getOrNull() ?: value.takeIf { r.exceptionOrNull().let { e -> e !is Community.ApiException || e.code != "signed_out" } }
+            meFailed = r.exceptionOrNull()
         }
     }
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -586,7 +589,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                 // The rest (licence, size, version…) is on its preview page. Under it as labels: its ratings in Steam's
                 // words (with enough of them), then its state here.
                 Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space50)) {
-                    Text(figure)
+                    Text(if (largeText()) detailed(figure, end).orEmpty() else figure)
                     val c = MaterialTheme.colorScheme
                     val labels = buildList {
                         if (!own && local.isNotEmpty()) add(if (upToDate) Triple(R.string.installed, c.secondaryContainer, c.onSecondaryContainer)
@@ -615,7 +618,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     }
                 }
             },
-            trailingContent = trailing(end) {
+            trailingContent = trailing(end.takeUnless { largeText() }, if (own) TRAILING else TRAILING_NAME) {
                 if (busy) {
                     val label = stringResource(R.string.downloading)
                     // (As wide as the button it stands in for, so the row's text stays put. Flat: m3 Progress indicators
@@ -743,6 +746,8 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         }
         val followed = me?.following.orEmpty()
         val entries = sorted(c.entries.filter { (!keptOnly || it.id in kept) && (!followingOnly || it.owner?.lowercase() in followed) })
+        // (None kept any more, or none of the authors followed has one now.)
+        if (entries.isEmpty()) item(contentType = "empty", key = "none") { EmptyState(stringResource(R.string.no_matching_libraries), R.drawable.ic_collections) }
         group(null, entries.size, key = { entries[it].id }, id = "catalog") { i, shapes -> LibraryRow(source, entries[i], shapes) }
         item(contentType = "footer") {
             Text(stringResource(R.string.community_notice), style = MaterialTheme.typography.bodyMedium,
@@ -796,6 +801,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                 ) { Text(stringResource(R.string.community_account)) }
             }
         } else {
+            if (account == null) item(contentType = "loading", key = "me_state") { PageState(meFailed) { reload++ } }
             // Their picture and name in a group of their own (a picture is wider than an icon: the other rows' text would
             // not line up with it).
             if (account != null && !account.banned) group(null, 1, id = "me_name") { _, shapes ->
@@ -851,16 +857,21 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
             }
             group(null, rows.size, key = { rows[it] }, id = "me") { i, shapes ->
                 when (rows[i]) {
-                    "deleting" -> if (account != null) SegmentedListItem(
-                        verticalAlignment = listItemAlignment(),
-                        shapes = shapes,
-                        colors = segmentedColors(),
-                        leadingContent = { ListIcon(R.drawable.ic_error) },
-                        trailingContent = {
+                    "deleting" -> if (account != null) {
+                        val button = @Composable {
                             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = ::restoreAccount) { Text(stringResource(R.string.undo)) }
-                        },
-                    ) {
-                        Text(stringResource(R.string.community_deleting, date(account.deleteAt)), color = MaterialTheme.colorScheme.error)
+                        }
+                        val under = buttonUnder(stringResource(R.string.undo), stringResource(R.string.community_deleting, date(account.deleteAt)))
+                        SegmentedListItem(
+                            verticalAlignment = listItemAlignment(),
+                            shapes = shapes,
+                            colors = segmentedColors(),
+                            leadingContent = { ListIcon(R.drawable.ic_error) },
+                            supportingContent = textAndButton(null, button.takeIf { under }),
+                            trailingContent = button.takeIf { !under },
+                        ) {
+                            Text(stringResource(R.string.community_deleting, date(account.deleteAt)), color = MaterialTheme.colorScheme.error)
+                        }
                     }
                     "profile" -> NavItem(R.drawable.ic_edit, stringResource(R.string.community_profile),
                         account?.bio?.lineSequence()?.firstOrNull()?.ifEmpty { null }
@@ -1019,15 +1030,23 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                     item(contentType = "author", key = "author") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.Space200, vertical = Spacing.Space100),
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space150)) {
-                            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space200)) {
-                                CommunityAvatar(a.who, a.avatar, Spacing.Space700, MaterialTheme.typography.titleLarge, source = s)
-                                Figures(listOf(
-                                    a.libraries.toLong() to R.string.stat_libraries,
-                                    a.likes.toLong() to R.string.stat_likes,
-                                    a.downloads to R.string.stat_downloads,
-                                    followers.toLong() to R.string.stat_followers,
-                                ), Modifier.weight(1f))
+                            val figures = listOf(
+                                a.libraries.toLong() to R.string.stat_libraries,
+                                a.likes.toLong() to R.string.stat_likes,
+                                a.downloads to R.string.stat_downloads,
+                                followers.toLong() to R.string.stat_followers,
+                            )
+                            // (Beside the picture while their words fit there whole.)
+                            androidx.compose.foundation.layout.BoxWithConstraints {
+                                val beside = figuresFit(figures, maxWidth - Spacing.Space700 - Spacing.Space200)
+                                if (beside) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space200)) {
+                                    CommunityAvatar(a.who, a.avatar, Spacing.Space700, MaterialTheme.typography.titleLarge, source = s)
+                                    Figures(figures, Modifier.weight(1f))
+                                } else Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space150)) {
+                                    CommunityAvatar(a.who, a.avatar, Spacing.Space700, MaterialTheme.typography.titleLarge, source = s)
+                                    Figures(figures, Modifier.fillMaxWidth())
+                                }
                             }
                             RoleLabel(a.role)
                             if (p.bio.isNotEmpty()) Text(p.bio, style = MaterialTheme.typography.bodyLarge)
@@ -1082,7 +1101,10 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         snackbar = snackbar,
         results = { terms, _ ->
             val s = source
-            if (s != null && tab == TAB_AUTHORS) {
+            // (Not read yet, or couldn't be: said, rather than that nothing matches.)
+            val read = if (tab == TAB_AUTHORS) authors else catalog
+            if (s != null && read?.getOrNull() == null) PageState(read?.exceptionOrNull()) { reload++ }
+            else if (s != null && tab == TAB_AUTHORS) {
                 val found = authors?.getOrNull().orEmpty().filter { Search.matches(terms, authorHaystacks[it.login].orEmpty()) }
                 if (found.isEmpty()) NoResults(stringResource(R.string.no_matching_authors))
                 else LazyColumn(contentPadding = PaddingValues(horizontal = windowMargin(), vertical = Spacing.Space100)) {
@@ -1107,7 +1129,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
         tabs = if (source == null) null else {
             {
                 PrimaryTabRow(selectedTabIndex = tab, containerColor = pageColor()) {
-                    listOf(R.string.libraries, R.string.community_authors, R.string.community_tab_me).forEachIndexed { i, label ->
+                    listOf(R.string.tab_libraries, R.string.community_authors, R.string.community_tab_me).forEachIndexed { i, label ->
                         Tab(selected = tab == i, onClick = { tab = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             text = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     }

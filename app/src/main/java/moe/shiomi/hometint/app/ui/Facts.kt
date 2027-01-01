@@ -17,9 +17,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.util.Formatter
@@ -43,7 +47,14 @@ fun listPhrase(items: List<String>): String = listPhrase(LocalConfiguration.curr
 fun listPhrase(locale: Locale, items: List<String>): String = when (items.size) {
     0 -> ""
     1 -> items[0]
-    else -> ListFormatter.getInstance(locale).format(items)
+    else -> ListFormatter.getInstance(locale).format(if (locale.language == "zh") spaced(items) else items)
+}
+
+/** Chinese sets a space between its own characters and a number or Latin word; the list form's "和" comes without one. */
+internal fun spaced(items: List<String>): List<String> {
+    fun latin(c: Char?) = c != null && c.code < 0x80 && c.isLetterOrDigit()
+    val (before, last) = items.takeLast(2)
+    return items.dropLast(2) + (if (latin(before.lastOrNull())) "$before " else before) + (if (latin(last.firstOrNull())) " $last" else last)
 }
 
 /** [fact] with its [detail] in brackets, or the one there is; null for neither. */
@@ -52,19 +63,25 @@ fun detailed(fact: String?, detail: String?): String? =
     if (fact.isNullOrEmpty() || detail.isNullOrEmpty()) fact?.ifEmpty { null } ?: detail?.ifEmpty { null } else stringResource(R.string.value_detail, fact, detail)
 
 /** An item's trailing text (a count, a date), before its [action] where it has one; null when there is neither. */
-fun trailing(text: String?, action: (@Composable () -> Unit)? = null): (@Composable () -> Unit)? = when {
+fun trailing(text: String?, width: Dp = TRAILING, action: (@Composable () -> Unit)? = null): (@Composable () -> Unit)? = when {
     text.isNullOrEmpty() -> action
-    action == null -> ({ Text(text, Modifier.widthIn(max = TRAILING)) })
+    action == null -> ({ Text(text, Modifier.widthIn(max = width)) })
     else -> ({
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Space100)) {
-            Text(text, Modifier.widthIn(max = TRAILING), textAlign = TextAlign.End)
+            // (A name is cut rather than wrapped: any length, and whole on the page the item opens.)
+            val name = width == TRAILING_NAME
+            Text(text, Modifier.widthIn(max = width), textAlign = TextAlign.End, maxLines = if (name) 1 else Int.MAX_VALUE,
+                overflow = if (name) TextOverflow.Ellipsis else TextOverflow.Clip)
             action()
         }
     })
 }
 
 /** The trailing text's share of an item: "the trailing slot must be a smaller width than the content section" (m3 Lists › Slots). */
-private val TRAILING = 112.dp
+internal val TRAILING = 112.dp
+
+/** The same for a name, which can be as long as its owner likes, beside a picture and a menu. */
+internal val TRAILING_NAME = 72.dp
 
 /** A day as short as it can be told (the year only when it isn't this one); [zone]: whose day it is. */
 fun shortDay(ctx: Context, ms: Long, zone: String = TimeZone.getDefault().id): String =
@@ -93,4 +110,13 @@ fun Figures(figures: List<Pair<Long, Int>>, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** Whether the words under [figures] fit whole in [Figures]' two columns, [width] wide together. */
+@Composable
+internal fun figuresFit(figures: List<Pair<Long, Int>>, width: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium
+    val widest = figures.maxOfOrNull { (_, label) -> measurer.measure(stringResource(label), style, maxLines = 1, softWrap = false).size.width } ?: 0
+    return with(LocalDensity.current) { widest.toDp() <= (width - Spacing.Space200) / 2 }
 }

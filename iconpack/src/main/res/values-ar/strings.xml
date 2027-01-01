@@ -55,6 +55,7 @@
     <string name="hometint_contact_link">رابط</string>
     <string name="hometint_contact_wechat">WeChat</string>
     <string name="hometint_contact_coolapk">Coolapk</string>
+    <string name="hometint_value_detail">%1$s (%2$s)</string>
     <plurals name="hometint_summary">
         <item quantity="zero">بلا أيقونات · مُنشأة باستخدام HomeTint</item>
         <item quantity="one">أيقونة واحدة · مُنشأة باستخدام HomeTint</item>

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -122,11 +121,7 @@ internal fun SystemThemesScreen(nav: Nav) {
         failures = SYSTEM_THEMES,
         fabSpace = true,
         fab = {
-            SmallExtendedFloatingActionButton(
-                onClick = { addFolder() },
-                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.system_themes_add_folder)) },
-                text = { Text(stringResource(R.string.system_themes_add_folder)) },
-            )
+            PageButton(stringResource(R.string.system_themes_add_folder), R.drawable.ic_add) { addFolder() }
         },
     ) {
         // Reading the system's own folders with root: asked for once (a root manager prompts), the LSPosed edition only.
@@ -184,8 +179,8 @@ internal fun SystemThemesScreen(nav: Nav) {
                         colors = segmentedColors(),
                         verticalAlignment = listItemAlignment(),
                         leadingContent = {
-                            if (g.lost) ListIcon(R.drawable.ic_error, tint = MaterialTheme.colorScheme.error)
-                            else ListIcon(R.drawable.ic_file_open)
+                            if (g.lost) SlotIcon(R.drawable.ic_error, tint = MaterialTheme.colorScheme.error)
+                            else SlotIcon(R.drawable.ic_file_open)
                         },
                         supportingContent = if (g.lost) ({ Text(stringResource(R.string.file_unreadable), color = MaterialTheme.colorScheme.error) }) else null,
                     ) { Text(g.label) }
@@ -217,7 +212,7 @@ internal fun SystemThemesScreen(nav: Nav) {
                                     // Its cover (the middle of its preview picture).
                                     val px = with(LocalDensity.current) { Spacing.Space700.roundToPx() }
                                     PreviewImage("system-theme:${f.key}:${f.size}:${f.modified}:$px", Spacing.Space700) { SystemThemes.cover(app, f, px) }
-                                } else ListIcon(if (f.place is SystemThemes.Place.System) R.drawable.ic_settings else R.drawable.ic_collections)
+                                } else PictureIcon(if (f.place is SystemThemes.Place.System) R.drawable.ic_settings else R.drawable.ic_collections)
                             },
                             trailingContent = if (opening == f.key) ({ LoadingIndicator(Modifier.size(Spacing.Space300)) }) else trailing(identity?.system?.takeIf { f.place !is SystemThemes.Place.System && f.place !is SystemThemes.Place.SystemFile }?.let { s -> systemName(s) }),
                             supportingContent = facts.firstOrNull { !it.isNullOrEmpty() }?.let { { Text(it) } },

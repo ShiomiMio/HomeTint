@@ -20,12 +20,10 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
@@ -47,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -439,9 +436,9 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
         listState = listState,
         fab = {
             // One library job at a time (an install may be running). With something missing, it goes there and says it.
-            if (!busy) SmallExtendedFloatingActionButton(
-                text = { Text(create) },
-                icon = { Icon(painterResource(if (updating != null) R.drawable.ic_refresh else R.drawable.ic_library_add), contentDescription = create) },
+            if (!busy) PageButton(
+                label = create,
+                icon = if (updating != null) R.drawable.ic_refresh else R.drawable.ic_library_add,
                 onClick = click@{
                     if (making || reading || Libraries.Task.running) return@click
                     val wrong = missingForLibrary(nameText, homepageOk, source == IconSource.PACK, pack != null, metaRead && meta == null, whole,
@@ -633,7 +630,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                     } else stringResource(R.string.pack_copyright),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Spacing.Space200),
+                    modifier = Modifier.padding(horizontal = Spacing.Space200).padding(top = Spacing.Space200),
                 )
             }
             if (pack == null || allIcons) return@Page
@@ -674,7 +671,7 @@ internal fun CreateLibraryScreen(nav: Nav, fromPack: Boolean, updateId: String?,
                 stringResource(R.string.update_kept, NumberFormat.getIntegerInstance(locale).format(keptCount)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.Space200),
+                modifier = Modifier.padding(horizontal = Spacing.Space200).padding(top = Spacing.Space200),
             )
         }
         val size = resources.getDimensionPixelSize(R.dimen.list_icon)

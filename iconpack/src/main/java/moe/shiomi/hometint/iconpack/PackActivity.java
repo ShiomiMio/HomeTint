@@ -454,6 +454,7 @@ public final class PackActivity extends AppCompatActivity {
         card.image = getApplicationInfo().loadIcon(getPackageManager());
         card.title = getApplicationInfo().loadLabel(getPackageManager());
         head.add(card);
+        List<Item> devices = new ArrayList<>();
         int here = 0;
         int without = 0;
         String own = getPackageName();
@@ -469,14 +470,17 @@ public final class PackActivity extends AppCompatActivity {
         if (here + without > 0) {
             String detail = without == 0
                     ? getResources().getQuantityString(R.plurals.hometint_device_all, here, here)
-                    : getResources().getQuantityString(R.plurals.hometint_device_covered, here, here) + " · "
-                    + getResources().getQuantityString(R.plurals.hometint_device_missing, without, without);
+                    : getString(R.string.hometint_value_detail,
+                            getResources().getQuantityString(R.plurals.hometint_device_covered, here, here),
+                            getResources().getQuantityString(R.plurals.hometint_device_missing, without, without));
             Item device = row(getString(R.string.hometint_on_device), detail);
             // (The apps without an icon are listed after the icons: a tap opens that list and goes to it.)
             if (preview && without > 0 && !all.isEmpty()) device.click = v -> openMissing();
-            head.add(device);
+            devices.add(device);
         }
         group(info, null, head);
+        // (Without a picture, so in a group of its own: the texts of a group line up.)
+        group(info, null, devices);
 
         List<Item> launchers = launchers();
         group(info, getString(R.string.hometint_use_in), launchers);
@@ -535,9 +539,8 @@ public final class PackActivity extends AppCompatActivity {
             String by = Pack.string(this, "hometint_source_" + i + "_author");
             String license = Pack.string(this, "hometint_source_" + i + "_license");
             String home = Pack.string(this, "hometint_source_" + i + "_home");
-            StringBuilder detail = new StringBuilder(by);
-            if (!license.isEmpty()) detail.append(detail.length() > 0 ? " · " : "").append(license);
-            Item r = row(name, detail.length() > 0 ? detail.toString() : null);
+            String detail = by.isEmpty() ? license : license.isEmpty() ? by : getString(R.string.hometint_value_detail, by, license);
+            Item r = row(name, detail.isEmpty() ? null : detail);
             if (home.startsWith("https://")) r.click = v -> start(new Intent(Intent.ACTION_VIEW, Uri.parse(home)));
             sources.add(r);
         }
@@ -548,7 +551,12 @@ public final class PackActivity extends AppCompatActivity {
 
         // Ways to support the author, as they gave them: a payment code (shown large, to scan or save), an address on a
         // chain (copied), a page (opened in the browser). Nothing is done without a tap, and all of it is shown first.
-        group(info, getString(R.string.hometint_support), support());
+        // (Those with a picture first, those without in a group of their own: the texts of a group line up.)
+        List<Item> codes = new ArrayList<>();
+        List<Item> addresses = new ArrayList<>();
+        for (Item i : support()) (i.image != null ? codes : addresses).add(i);
+        group(info, getString(R.string.hometint_support), codes);
+        group(info, codes.isEmpty() ? getString(R.string.hometint_support) : null, addresses);
 
         if (guide) {
             // How to use it, and what the pack is (written by the template, in each language HomeTint has): one list

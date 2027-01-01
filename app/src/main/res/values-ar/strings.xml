@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">الحفظ على أي حال</string>
     <string name="pack_key">مفتاح التوقيع</string>
     <string name="pack_key_device">مفتاح هذا الجهاز: بعد إلغاء تثبيت HomeTint أو تغيير الجهاز لا يمكن تحديث الحزم</string>
-    <string name="pack_key_author">مفتاحي · %1$s</string>
+    <string name="pack_key_author">مفتاحي (%1$s)</string>
     <string name="pack_key_author_hint">تُوقَّع الحزم الجديدة به. صدّره قبل تغيير الجهاز لتواصل تحديث الحزم التي شاركتها.</string>
     <string name="pack_key_generate">إنشاء مفتاح</string>
     <string name="pack_key_import">استيراد مفتاح</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">جهة خارجية</string>
     <string name="community_third_party_title">هل تريد إضافة مصدر من جهة خارجية؟</string>
     <string name="community_third_party_body">لا يدير HomeTint هذا المصدر. يقرر من يديره ما يحتفظ به عنك وما يعرضه، ولا تنطبق عليه سياسة الخصوصية وسياسة الاستخدام الخاصتان بـ HomeTint.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">السماح والربط</string>
     <string name="repo_authorize_body">سيقرأ خادم المجتمع الإصدارات العامة للمستودع المختار وينشر كل إصدار جديد هنا كنسخة جديدة. لا يطلب من GitHub أي شيء آخر، ويمكنك إلغاء الربط في أي وقت من قائمة المكتبة.</string>
     <string name="repo_none">لا توجد مستودعات عامة في حسابك على GitHub</string>

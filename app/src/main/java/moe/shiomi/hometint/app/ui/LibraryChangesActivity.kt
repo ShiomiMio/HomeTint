@@ -9,10 +9,8 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -26,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -131,9 +128,9 @@ internal fun RecordChangesScreen(nav: Nav, libId: String, at: Long, done: () -> 
         fabSpace = true,
         fab = {
             val r = loaded?.first
-            if (r != null && !Libraries.Task.running) SmallExtendedFloatingActionButton(
-                text = { Text(undoText) },
-                icon = { Icon(painterResource(R.drawable.ic_undo), contentDescription = undoText) },
+            if (r != null && !Libraries.Task.running) PageButton(
+                label = undoText,
+                icon = R.drawable.ic_undo,
                 onClick = {
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) { runCatching { LibraryUpdates.undo(ctx, r) }.isSuccess }
@@ -191,9 +188,9 @@ internal fun SourceChangesScreen(nav: Nav, own: String, source: String, owner: S
         onBack = nav.back,
         fabSpace = true,
         fab = {
-            if (p != null && p.third.isNotEmpty() && !Libraries.Task.running) SmallExtendedFloatingActionButton(
-                text = { Text(updateText) },
-                icon = { Icon(painterResource(R.drawable.ic_refresh), contentDescription = updateText) },
+            if (p != null && p.third.isNotEmpty() && !Libraries.Task.running) PageButton(
+                label = updateText,
+                icon = R.drawable.ic_refresh,
                 onClick = {
                     Libraries.Task.applySource(ctx, own, source, from = owner)
                     done()

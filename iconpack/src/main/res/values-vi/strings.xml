@@ -55,6 +55,7 @@
     <string name="hometint_contact_link">Liên kết</string>
     <string name="hometint_contact_wechat">WeChat</string>
     <string name="hometint_contact_coolapk">Coolapk</string>
+    <string name="hometint_value_detail">%1$s (%2$s)</string>
     <plurals name="hometint_summary">
         <item quantity="other">%d biểu tượng · Tạo bằng HomeTint</item>
     </plurals>

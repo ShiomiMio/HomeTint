@@ -173,7 +173,7 @@ internal fun ChainScreen(nav: Nav) {
                     (c.fillShape && c.colorShape == null) to c.colorShape,
                     supporting = if (c.fillShape || c.colorShape != null) stringResource(R.string.fill_shape_summary) else null,
                 ) { (fill, shape) -> Store.update { it.copy(fillShape = fill, colorShape = shape) } }
-                else -> ScaleItem(c.colorSize.coerceAtMost(colorLargest), scaleLabel, shapes, colorLargest, overline = true) { s ->
+                else -> ScaleItem(c.colorSize.coerceAtMost(colorLargest), scaleLabel, shapes, colorLargest, overline = true, icon = false) { s ->
                     Store.update { it.copy(colorScale = Rules.clampScale(s)) }
                 }
             }
@@ -187,6 +187,7 @@ internal fun ChainScreen(nav: Nav) {
                     listOf(ThemedScope.HOME to stringResource(R.string.scope_home),
                         ThemedScope.SYSTEM to stringResource(if ("monet" in iconRows) R.string.scope_all else R.string.scope_system)),
                     c.scope,
+                    leading = { ListIcon(R.drawable.ic_home) },
                 ) { v -> Store.update { it.copy(scope = v) } }
                 "monet" -> SettingItem(R.drawable.ic_palette, stringResource(R.string.section_mono), null, c.monetPictures, shapes) { on ->
                     Store.update { it.copy(monetPictures = on) }

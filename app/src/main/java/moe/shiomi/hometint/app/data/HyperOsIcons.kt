@@ -508,15 +508,20 @@ object HyperOsIcons {
         val lives = LiveMaker(ctx, c, colors)
         val light = LinkedHashMap<Pair<String, String>, Drawn>()
         val dark = HashMap<Pair<String, String>, Drawn>()
+        // Entries that are to keep the theme's icon.
+        val kept = HashSet<Pair<String, String>>()
         for (e in apps) {
             if (!PKG.matches(e.pkg) || !CLASS.matches(e.component.className)) continue
             val key = e.component.packageName to e.component.className
-            light[key] = runCatching { lives.drawn(e, rules, false) }.getOrNull() ?: continue
+            light[key] = runCatching { lives.drawn(e, rules, false) }.getOrNull() ?: run {
+                if (from(rules.find(e.pkg, key.second)?.kind, colors[e.activityTarget] ?: colors[e.pkg]) == From.THEME) kept += key
+                null
+            } ?: continue
             runCatching { lives.drawn(e, rules, true, light[key]) }.getOrNull()?.let { dark[key] = it }
         }
         val own = apps.filter { it.info.icon != 0 && it.info.icon != it.info.applicationInfo.icon }
             .mapTo(HashSet()) { it.component.packageName to it.component.className }
-        val (files, replaced, from) = names(light.mapValues { it.value.picture }, apps.map { it.pkg to it.component.className }, own) { pkg ->
+        val (files, replaced, from) = names(light.mapValues { it.value.picture }, apps.map { it.pkg to it.component.className }, own, kept) { pkg ->
             runCatching { pm.getLaunchIntentForPackage(pkg)?.component?.className }.getOrNull()
         }
         val darks = LinkedHashMap<String, ByteArray>()
@@ -837,13 +842,15 @@ object HyperOsIcons {
      * "<package>", its other entries with a picture of their own under their class name ("<package>#<class>" when the
      * class isn't in the package). An entry with an icon of its own ([own]: declared for it, not its app's) has its
      * picture under its class name in any case: Xiaomi's framework looks an entry's icon up as its app's only where
-     * they are the same one (IconCustomizer.getMiuiCustomizedIcon), else draws the entry's own. The second set: every name of those apps' entries ([all]), to take out of the theme;
-     * the third, the entry each file name's picture is.
+     * they are the same one (IconCustomizer.getMiuiCustomizedIcon), else draws the entry's own. An entry that is to have the theme's icon ([kept]) keeps its names there; where that is the
+     * main one, the others are named by class alone. The second set: every other name of those apps' entries ([all]), to
+     * take out of the theme; the third, the entry each file name's picture is.
      */
     internal fun names(
         pictures: Map<Pair<String, String>, ByteArray>,
         all: List<Pair<String, String>>,
         own: Set<Pair<String, String>> = emptySet(),
+        kept: Set<Pair<String, String>> = emptySet(),
         main: (String) -> String?,
     ): Triple<Map<String, ByteArray>, Set<String>, Map<String, Pair<String, String>>> {
         val files = LinkedHashMap<String, ByteArray>()
@@ -851,17 +858,19 @@ object HyperOsIcons {
         val from = LinkedHashMap<String, Pair<String, String>>()
         for ((pkg, list) in pictures.entries.groupBy { it.key.first }) {
             val mainClass = main(pkg)
-            val first = list.firstOrNull { it.key.second == mainClass } ?: list.first()
-            files[pkg] = first.value
-            from[pkg] = first.key
-            replaced += pkg
+            val first = if (mainClass != null && (pkg to mainClass) in kept) null else list.firstOrNull { it.key.second == mainClass } ?: list.first()
+            if (first != null) {
+                files[pkg] = first.value
+                from[pkg] = first.key
+                replaced += pkg
+            }
             for (e in list) {
-                if (e.key !in own && (e === first || e.value.contentEquals(first.value))) continue
+                if (first != null && e.key !in own && (e === first || e.value.contentEquals(first.value))) continue
                 files[classFile(pkg, e.key.second)] = e.value
                 from[classFile(pkg, e.key.second)] = e.key
             }
             // (A class outside the package is looked up by its name alone as well.)
-            for ((p, cls) in all) if (p == pkg) {
+            for ((p, cls) in all) if (p == pkg && (p to cls) !in kept) {
                 replaced += classFile(pkg, cls)
                 replaced += cls
             }

@@ -7,6 +7,7 @@ package moe.shiomi.hometint.app.ui
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +26,6 @@ import androidx.compose.foundation.text.input.setTextAndSelectAll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -56,7 +56,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -529,10 +528,13 @@ fun SourceDialog(sources: List<String>, selected: String?, builtIn: String?, onD
                         }
                     }
                 }
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = onAdd) {
-                    Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)))
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.community_add_source))
+                // (A row as the others, its icon where they have their radio button.)
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().heightIn(min = Spacing.Space700).clickable(role = Role.Button, onClick = onAdd),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ListIcon(R.drawable.ic_add)
+                    Text(stringResource(R.string.community_add_source), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = Spacing.Space150))
                 }
             }
         },
@@ -671,7 +673,8 @@ fun TextInputDialog(
         title = { Text(title) },
         text = {
             val focus = remember { FocusRequester() }
-            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space200)) {
+            // (Scrolls: a long message above the keyboard would leave the field no room.)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.Space200)) {
             if (message != null) Text(message)
             OutlinedTextField(
                 state = field,

@@ -66,6 +66,19 @@ class HyperOsIconsTest {
     }
 
     @Test
+    fun entriesThatKeepTheThemesIconKeepTheirNames() {
+        val all = listOf("com.x" to "com.x.A", "com.x" to "com.x.B", "com.x" to "com.x.C")
+        // (Another one than the main entry.)
+        val (files, replaced) = HyperOsIcons.names(mapOf(all[0] to a, all[1] to b), all, kept = setOf(all[2])) { "com.x.A" }
+        assertEquals(setOf("com.x", "com.x.B"), files.keys)
+        assertEquals(setOf("com.x", "com.x.A", "com.x.B"), replaced)
+        // (The main entry: the app's name stays the theme's.)
+        val (others, gone) = HyperOsIcons.names(mapOf(all[1] to b, all[2] to b), all, kept = setOf(all[0])) { "com.x.A" }
+        assertEquals(setOf("com.x.B", "com.x.C"), others.keys)
+        assertEquals(setOf("com.x.B", "com.x.C"), gone)
+    }
+
+    @Test
     fun replacesOnlyDrawablePicturesOfThoseNames() {
         val names = setOf("com.x", "com.x#org.y.Alias")
         assertTrue(HyperOsIcons.replaces("res/drawable-xxhdpi/com.x.png", names))

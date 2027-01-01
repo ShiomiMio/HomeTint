@@ -87,6 +87,19 @@ class BatchChangeTest {
     }
 
     @Test
+    fun aColourIconTakesTheLibrarysShape() {
+        val cut = one.copy(shape = ColorShape.SYSTEM)
+        val icon = LibIcon("c", "c1", "com.maps", color = true)
+        val choice = LibraryChoice.of(listOf(cut), listOf(maps), true, { listOf(icon) }).single()
+        // (On Auto; on the system's icon; and one cut out of shape on purpose, which stays so.)
+        for ((rule, shape) in listOf(null to ColorShape.SYSTEM, ColorRule(null) to ColorShape.SYSTEM, ColorRule("mine") to ColorShape.KEEP)) {
+            val before = Config(colorRules = if (rule == null) emptyMap() else mapOf("com.maps" to rule))
+            val (after, _) = batchConfig(before, listOf(maps to "com.maps"), choice.color())!!
+            assertEquals(shape, after.colorRules.values.single().shape)
+        }
+    }
+
+    @Test
     fun nothingIsChangedWithoutAnIcon() {
         assertNull(batchConfig(Config(), listOf(other to "com.other"), choices(listOf(maps)).single().monet()))
     }

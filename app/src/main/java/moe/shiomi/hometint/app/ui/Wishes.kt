@@ -80,9 +80,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import java.io.IOException
-import java.text.DateFormat
-import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -229,6 +228,15 @@ internal fun PageState(failed: Throwable?, retry: () -> Unit) {
     }
 }
 
+/** An entry's status ([content], a label) with its [day] after it, where text that needs the item's width leaves the end to the menu. */
+@Composable
+internal fun StatusAndDay(day: String, content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.Space100), verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
+        content()
+        Text(day)
+    }
+}
+
 internal fun signedOut(e: Throwable?) = e is Community.ApiException && e.code == "signed_out"
 
 // ---- the wishing well ------------------------------------------------------------------------------------------------
@@ -310,14 +318,14 @@ internal fun WishesScreen(nav: Nav) {
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {
                     Text(detailed(w.libraryTitle(locale), w.version.takeIf { w.status == Wishes.Status.GRANTED && it.isNotEmpty() }?.let { stringResource(R.string.version_value, it) }).orEmpty())
-                    WishStatus(w.status)
+                    StatusAndDay(shortDay(ctx, w.at)) { WishStatus(w.status) }
                     if (w.reason.isNotEmpty()) Text(stringResource(R.string.author_reason, w.reason))
                     if (get) FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = download.running == null, onClick = { download.start(source, w.library, null) }) {
-                        Text(stringResource(if (download.running == w.library) R.string.downloading else if (local.isEmpty()) R.string.install else R.string.update_library))
+                        Text(stringResource(if (download.running == w.library) R.string.downloading else if (local.isEmpty()) R.string.install else R.string.update))
                     }
                 }
             },
-            trailingContent = trailing(shortDay(ctx, w.at)) {
+            trailingContent = {
                 ActionsMenu(buildList {
                     if (w.listed) add(Triple(R.string.library_view_community, R.drawable.ic_reviews) { CommunityLibraryActivity.open(ctx, w.library, source, w.libraryTitle(locale)) })
                     add(if (w.status.open) Triple(R.string.wish_withdraw, R.drawable.ic_undo) { withdraw(w) } else Triple(R.string.delete, R.drawable.ic_delete) { withdraw(w) })
@@ -942,10 +950,13 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
     val bar: (@Composable () -> Unit)? = if (!choosing) null else ({
         val rows = rest.filter { it.id in chosen }
         TopAppBar(
-            title = { Text(pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+            title = { Text(pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
             navigationIcon = { BackButton(::stopChoosing, R.drawable.ic_close, stringResource(R.string.close)) },
             actions = {
-                if (chosen.toSet() != shown.map { it.id }.toSet()) TextButton(shapes = ButtonDefaults.shapes(), onClick = { chosen = shown.map { it.id } }) { Text(stringResource(R.string.select_all)) }
+                if (chosen.toSet() != shown.map { it.id }.toSet()) {
+                    TooltipIconButton(R.drawable.ic_select_all, stringResource(R.string.select_all), TooltipAnchorPosition.Below) { chosen = shown.map { it.id } }
+                }
                 var menu by remember { mutableStateOf(false) }
                 if (chosen.isNotEmpty()) Box {
                     TooltipIconButton(R.drawable.ic_edit, stringResource(R.string.edit), TooltipAnchorPosition.Below) { menu = true }

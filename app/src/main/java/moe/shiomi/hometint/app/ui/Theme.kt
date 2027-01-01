@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -41,15 +42,22 @@ fun HomeTintTheme(dark: Boolean, content: @Composable () -> Unit) {
     val style = UiPrefs.style
     val scheme = remember(dark, mode, style) { Theming.scheme(ctx, dark, mode, style) }
     // Korean breaks lines between words (at spaces), not inside them (phrase-based breaking, Android 13+).
-    val korean = LocalConfiguration.current.locales[0].language == "ko"
+    // German's long compounds break with a hyphen, where a syllable ends, rather than anywhere.
+    val language = LocalConfiguration.current.locales[0].language
     val base = MaterialTheme.typography
-    val typography = remember(korean, base) { if (korean) base.phrased() else base }
+    val typography = remember(language, base) {
+        when (language) {
+            "ko" -> base.each { it.copy(lineBreak = LineBreak.Simple.copy(wordBreak = LineBreak.WordBreak.Phrase)) }
+            "de" -> base.each { it.copy(hyphens = Hyphens.Auto) }
+            else -> base
+        }
+    }
     MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), typography = typography, content = content)
 }
 
-/** Every style of [this] with phrase-based word breaks. */
-private fun Typography.phrased(): Typography {
-    fun TextStyle.p() = copy(lineBreak = LineBreak.Simple.copy(wordBreak = LineBreak.WordBreak.Phrase))
+/** Every style of [this] changed by [change]. */
+private fun Typography.each(change: (TextStyle) -> TextStyle): Typography {
+    fun TextStyle.p() = change(this)
     return copy(
         displayLarge = displayLarge.p(), displayMedium = displayMedium.p(), displaySmall = displaySmall.p(),
         headlineLarge = headlineLarge.p(), headlineMedium = headlineMedium.p(), headlineSmall = headlineSmall.p(),

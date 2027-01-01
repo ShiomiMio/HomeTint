@@ -151,8 +151,6 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
     ) {
         val about = lib.about(locale)
         val facts = buildList {
-            add("about")
-            if (about.isNotEmpty()) add("text")
             add("use")
             if (community != null) add("auto")
             if (newer != null) add("newer")
@@ -160,18 +158,24 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
             if (lib.homepage != null) add("homepage")
         }
         exports()
+        // (With its cover, a group of its own: the rows with icons line up with each other.)
+        group(null, 1, id = "about") { _, shapes ->
+            val version = lib.version.ifEmpty { null }?.let { stringResource(R.string.version_value, it) }
+            SegmentedListItem(
+                verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
+                leadingContent = { LibraryCover(lib) },
+                supportingContent = (if (largeText()) detailed(lib.author, version) else lib.author.ifEmpty { null })?.let { { Text(it) } },
+                trailingContent = trailing(version.takeUnless { largeText() }),
+            ) { Text(pluralStringResource(R.plurals.covers_apps, lib.matched, lib.matched)) }
+        }
+        // (What its author says about it, as an item of its own: supporting text is one to three lines, m3 Lists.)
+        if (about.isNotEmpty()) group(null, 1, id = "text") { _, shapes ->
+            SegmentedListItem(verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors()) {
+                Text(about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         group(null, facts.size, key = { facts[it] }, id = "facts") { i, shapes ->
             when (facts[i]) {
-                "about" -> SegmentedListItem(
-                    verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
-                    leadingContent = { LibraryCover(lib) },
-                    supportingContent = lib.author.ifEmpty { null }?.let { { Text(it) } },
-                    trailingContent = trailing(lib.version.ifEmpty { null }?.let { stringResource(R.string.version_value, it) }),
-                ) { Text(pluralStringResource(R.plurals.covers_apps, lib.matched, lib.matched)) }
-                // (What its author says about it, as an item of its own: supporting text is one to three lines, m3 Lists.)
-                "text" -> SegmentedListItem(verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors()) {
-                    Text(about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 "use" -> SettingItem(R.drawable.ic_check_circle, stringResource(R.string.use_library), null, lib.enabled, shapes) { on ->
                     if (on) actions.apply(lib) else actions.disable(lib)
                 }
@@ -180,16 +184,18 @@ internal fun LibraryDetailScreen(id: String, nav: Nav) {
                     // (From its community: downloaded and shown in the import preview first, as from the catalog.)
                     val listed = newer?.listed
                     val busy = listed != null && download.running == listed.second.id
+                    val button = @Composable {
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = listed == null || download.running == null, onClick = {
+                            if (listed == null) actions.update(lib) else download.start(listed.first, listed.second.id, listed.second)
+                        }) { Text(stringResource(R.string.update)) }
+                    }
+                    val under = buttonUnder(stringResource(R.string.update))
                     SegmentedListItem(
                         verticalAlignment = listItemAlignment(), shapes = shapes, colors = segmentedColors(),
                         leadingContent = { ListIcon(R.drawable.ic_download) },
-                        trailingContent = if (busy) null else ({
-                            FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = listed == null || download.running == null, onClick = {
-                                if (listed == null) actions.update(lib) else download.start(listed.first, listed.second.id, listed.second)
-                            }) { Text(stringResource(R.string.update)) }
-                        }),
+                        trailingContent = button.takeIf { !busy && !under },
                         supportingContent = if (busy) ({ FractionProgress(download.fraction, stringResource(R.string.downloading)) })
-                        else newer?.version?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                        else textAndButton(newer?.version?.ifEmpty { null }, button.takeIf { under }),
                     ) { Text(stringResource(R.string.update_available)) }
                 }
                 "license" -> SegmentedListItem(

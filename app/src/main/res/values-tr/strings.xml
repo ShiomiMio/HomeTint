@@ -326,7 +326,7 @@
     <string name="pack_colors_own">Özel</string>
     <string name="pack_hue">Renk tonu</string>
     <string name="pack_range">Dahil edilen simgeler</string>
-    <string name="range_usable">Diğer markaların sistem uygulamaları hariç</string>
+    <string name="range_usable">Diğer markalar hariç</string>
     <string name="range_installed">Bu cihazdaki uygulamalar</string>
     <string name="range_all">Tüm simgeler</string>
     <string name="pack_license_notice">Bu simgeler %1$s tarafından %2$s lisansıyla sunulmaktadır.</string>
@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">Yine de kaydet</string>
     <string name="pack_key">İmza anahtarı</string>
     <string name="pack_key_device">Bu cihazın anahtarı: HomeTint kaldırılırsa veya cihaz değişirse paketler güncellenemez</string>
-    <string name="pack_key_author">Anahtarım · %1$s</string>
+    <string name="pack_key_author">Anahtarım (%1$s)</string>
     <string name="pack_key_author_hint">Yeni paketler bununla imzalanır. Paylaştığınız paketleri güncellemeye devam etmek için telefon değiştirmeden önce dışa aktarın.</string>
     <string name="pack_key_generate">Anahtar oluştur</string>
     <string name="pack_key_import">Anahtarı içe aktar</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">Üçüncü taraf</string>
     <string name="community_third_party_title">Üçüncü taraf kaynak eklensin mi?</string>
     <string name="community_third_party_body">Bu kaynağı HomeTint işletmiyor. Senin hakkında neyi sakladığına ve neyi gösterdiğine onu işleten karar verir; HomeTint’in gizlilik politikası ve kullanım politikası orada geçerli değildir.</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub (%1$s)</string>
     <string name="repo_authorize">İzin ver ve bağla</string>
     <string name="repo_authorize_body">Topluluk sunucusu seçilen deponun herkese açık sürümlerini okur ve her yenisini burada yeni bir sürüm olarak yayınlar. GitHub’dan başka bir şey istemez; bağlantıyı kitaplığın menüsünden istediğiniz zaman kaldırabilirsiniz.</string>
     <string name="repo_none">GitHub hesabınızda herkese açık depo yok</string>

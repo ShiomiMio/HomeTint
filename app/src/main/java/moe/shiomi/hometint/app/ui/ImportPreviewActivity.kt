@@ -21,10 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -253,9 +250,9 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
         onBack = nav.back,
         fabSpace = true,
         fab = {
-            if (s != null && !busy) SmallExtendedFloatingActionButton(
-                text = { Text(install) },
-                icon = { Icon(painterResource(if (replaces != null) R.drawable.ic_refresh else R.drawable.ic_download), contentDescription = install) },
+            if (s != null && !busy) PageButton(
+                label = install,
+                icon = if (replaces != null) R.drawable.ic_refresh else R.drawable.ic_download,
                 onClick = { start(replaces?.id) },
             )
         },
@@ -296,7 +293,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     stringResource(R.string.library_info_unreadable),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(bottom = Spacing.Space200),
+                    modifier = Modifier.padding(horizontal = Spacing.Space200),
                 )
             }
         }
@@ -308,7 +305,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     stringResource(R.string.import_left_out, numbers.format(s.leftOut), numbers.format(moe.shiomi.hometint.app.data.Config.MAX_LIBRARY_ICONS)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = Spacing.Space200),
+                    modifier = Modifier.padding(horizontal = Spacing.Space200).padding(top = if (s.meta.broken) Spacing.Space100 else 0.dp),
                 )
             }
         }
@@ -391,7 +388,7 @@ internal fun ImportPreviewScreen(nav: Nav, uri: Uri, fallbackName: String, commu
                     onClick = { CommunityLibraryActivity.open(ctx, community, listed?.first, s.title(locale)) },
                     shapes = shapes,
                     colors = segmentedColors(),
-                    leadingContent = { ListIcon(R.drawable.ic_reviews) },
+                    leadingContent = { SlotIcon(R.drawable.ic_reviews, LIST_AVATAR) },
                     // (Its ratings in Steam's words as a label over the line with the figures, as in the community's list.)
                     supportingContent = if (e == null) null else ({
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.Space50)) {

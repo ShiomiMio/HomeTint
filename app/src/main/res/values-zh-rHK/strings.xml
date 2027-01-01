@@ -569,7 +569,7 @@
     <string name="pack_save_anyway">仍要儲存</string>
     <string name="pack_key">簽署金鑰</string>
     <string name="pack_key_device">使用本機金鑰簽署，解除安裝 HomeTint 或更換手機後，圖示包將無法更新</string>
-    <string name="pack_key_author">個人金鑰 · %1$s</string>
+    <string name="pack_key_author">個人金鑰（%1$s）</string>
     <string name="pack_key_author_hint">新建立的圖示包將使用此金鑰簽署。更換手機前請先匯出金鑰，否則無法繼續更新已分享的圖示包。</string>
     <string name="pack_key_generate">產生金鑰</string>
     <string name="pack_key_import">匯入金鑰</string>
@@ -757,7 +757,7 @@
     <string name="community_third_party">第三方</string>
     <string name="community_third_party_title">要新增第三方來源嗎？</string>
     <string name="community_third_party_body">這個來源並非由 HomeTint 營運。它保存你的哪些資料、展示哪些內容，由其營運者決定；HomeTint 的私隱政策和使用政策不適用於它。</string>
-    <string name="repo_linked">GitHub · %1$s</string>
+    <string name="repo_linked">GitHub（%1$s）</string>
     <string name="repo_authorize">授權並連結</string>
     <string name="repo_authorize_body">社群伺服器將讀取所選存放庫的公開發佈版本，每有新版本就作為新版本發佈到社群。它不會向 GitHub 要求其他權限；你可以隨時在圖示庫的選單中取消連結。</string>
     <string name="repo_none">你的 GitHub 帳戶下沒有公開存放庫</string>

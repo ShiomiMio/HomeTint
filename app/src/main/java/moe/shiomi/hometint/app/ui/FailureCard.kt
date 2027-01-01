@@ -132,11 +132,13 @@ fun FailureItem(text: String, detail: String?, action: Int?, shapes: ListItemSha
                 if (action != null && onAction != null) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Text(stringResource(action)) }
                 }
-                if (hasDetail) TextButton(
+                // (Alone it is the filled one: a text button's own padding would set it in from the text above.)
+                if (hasDetail && action != null && onAction != null) TextButton(
                     shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.textButtonColors(contentColor = scheme.onErrorContainer),
                     onClick = { details = true },
                 ) { Text(stringResource(R.string.show_details)) }
+                else if (hasDetail) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { details = true }) { Text(stringResource(R.string.show_details)) }
             }
         }),
     ) { Text(text) }
