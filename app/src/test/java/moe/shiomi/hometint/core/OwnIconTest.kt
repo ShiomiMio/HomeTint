@@ -99,6 +99,20 @@ class OwnIconTest {
     }
 
     @Test
+    fun theSamePictureIsToldFromAnIconPacks() {
+        val app = square(4, 96, red, 0)
+        assertTrue(OwnIcon.alike(app, app, side))
+        // (Another resolution: its edges fall a pixel apart.)
+        assertTrue(OwnIcon.alike(app, IntArray(side * side) { if (app[it] == red) 0xFFC82424.toInt() else 0 }, side))
+        // (Its plate round, another colour, another picture on it, nothing.)
+        val round = IntArray(side * side) { if (Math.hypot(it % side - 49.5, it / side - 49.5) < 46) red else 0 }
+        assertFalse(OwnIcon.alike(app, round, side))
+        assertFalse(OwnIcon.alike(app, square(4, 96, 0xFF2020CC.toInt(), 0), side))
+        assertFalse(OwnIcon.alike(app, IntArray(side * side) { if (it % side in 35 until 65 && it / side in 35 until 65) white else app[it] }, side))
+        assertFalse(OwnIcon.alike(app, IntArray(side * side), side))
+    }
+
+    @Test
     fun whitePlatesAreToldFromColouredOnes() {
         assertTrue(OwnIcon.white(IntArray(side * side) { 0xFFFBFBFB.toInt() }, side))
         assertFalse(OwnIcon.white(IntArray(side * side) { red }, side))

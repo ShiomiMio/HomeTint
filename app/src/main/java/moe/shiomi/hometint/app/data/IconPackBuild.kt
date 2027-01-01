@@ -1025,11 +1025,14 @@ internal object IconPackBuild {
             val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
             try {
                 val drawn = rest.map { e -> pool.submit<ByteArray?> { ownIcons.of(ctx, e) } }
-                for ((e, job) in rest.zip(drawn)) {
+                val wanted = rest.zip(drawn).mapNotNull { (e, job) ->
                     progress(0, 0)
                     val bytes = job.get()
                     marks[e.activityTarget] = bytes?.let(::ownMark).orEmpty()
-                    if (bytes == null || e.pkg in byKeyword || table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) continue
+                    if (bytes == null || e.pkg in byKeyword) null else e to bytes
+                }
+                for ((e, bytes) in withMain(wanted, mains, given.mapTo(HashSet()) { it.packageName }, { it.first.component }, { it.packageName })) {
+                    if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) break
                     val name = drawableName(OWN_ICON, Apps.targetOf(e), usedNames)
                     drawableIds["ht_$name"] = png(name, bytes, 'c')
                     ownItems += Triple(e.component, "ht_$name", e.label)
@@ -1039,7 +1042,8 @@ internal object IconPackBuild {
             }
         }
         if (ownItems.isNotEmpty()) table.bool(FOR_HERE, true)
-        val items = map + ownItems
+        // (A package's main entry point first here too, whichever of the two its icon is from.)
+        val items = (map + ownItems).toMutableList().also { all -> mainFirst(all, mains, { it.first }, { it.packageName }) }
 
         // The pack's own icon: four of its icons on the theme colour (glyphs tinted like the others, colour icons as they
         // are); HomeTint's glyph while it holds fewer than four.
@@ -1416,6 +1420,16 @@ internal object IconPackBuild {
         }
         map.clear()
         map.addAll(out)
+    }
+
+    /**
+     * Those of [entries] that leave their package's icon as it is where launchers look one up by package, and take its
+     * first item: of a package in [have] (with an item already), or whose main entry point ([mains]) is among them. Any
+     * other alone would stand for the whole app.
+     */
+    internal fun <T, K> withMain(entries: List<T>, mains: Map<String, K>, have: Set<String>, key: (T) -> K, pkgOf: (K) -> String): List<T> {
+        val shown = entries.map(key).filter { mains[pkgOf(it)] == it }.mapTo(HashSet(have), pkgOf)
+        return entries.filter { pkgOf(key(it)) in shown }
     }
 
     /**

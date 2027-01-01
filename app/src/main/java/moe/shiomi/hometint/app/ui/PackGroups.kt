@@ -58,9 +58,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.core.graphics.drawable.toBitmap
 import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Edition
@@ -86,10 +86,14 @@ import moe.shiomi.hometint.format.bestEffort
 
 /**
  * One row: a pack this phone made (with its record), or one installed without a record here. [changed], [missing]: see
- * IconPackExport.Match. [libraryGone]: a pack of one library that was removed since (it can't be made again).
+ * IconPackExport.Match. [libraryGone]: a pack of one library that was removed since (it can't be made again). [forHere]: the
+ * installed one has icons drawn for this phone's apps (IconPackExport.forHere), so it is made again to be shared.
  */
 private class PackRow(val pkg: String, val record: Record?, val installed: IconPackExport.Installed?, val changed: Boolean = false,
-                      val missing: Int = record?.missing ?: 0, val libraryGone: Boolean = false)
+                      val missing: Int = record?.missing ?: 0, val libraryGone: Boolean = false, val forHere: Boolean = false) {
+    /** Whether its APK can be shared: as installed, or made once more without those icons. */
+    val shareable: Boolean get() = installed != null && (!forHere || record != null && !libraryGone && installed.ours)
+}
 
 /** How a pack leaves this phone: its APK shared or saved, or its Android project. */
 private enum class PassOn { SHARE, SAVE, PROJECT }
@@ -123,15 +127,16 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                 val inst = IconPackExport.installed(ctx, r.pkg)
                 // (One that isn't installed is made again before it is: nothing to compare.)
                 val m = if (inst == null) null else IconPackExport.match(ctx, r)
-                PackRow(r.pkg, r, inst, m?.changed ?: false, m?.missing ?: r.missing, r.library != null && Store.config.libraries.none { it.id == r.library })
+                PackRow(r.pkg, r, inst, m?.changed ?: false, m?.missing ?: r.missing, r.library != null && Store.config.libraries.none { it.id == r.library },
+                    inst != null && IconPackExport.forHere(ctx, r.pkg))
             } +
                 // A new pack still being installed (or installed, its record not there yet).
                 IconPackExport.pending(ctx).filter { p -> records.none { it.pkg == p.pkg } }
-                    .map { PackRow(it.pkg, it, IconPackExport.installed(ctx, it.pkg)) }.let { pending ->
+                    .map { PackRow(it.pkg, it, IconPackExport.installed(ctx, it.pkg), forHere = IconPackExport.forHere(ctx, it.pkg)) }.let { pending ->
                     // (And one still being made, before it is pending.)
                     pending + drafts.filter { d -> records.none { it.pkg == d.pkg } && pending.none { it.pkg == d.pkg } }.map { PackRow(it.pkg, it, null) }
                 } +
-                IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it)) }
+                IconPackExport.unmanaged(ctx).filter { p -> records.none { it.pkg == p } }.map { PackRow(it, null, IconPackExport.installed(ctx, it), forHere = IconPackExport.forHere(ctx, it)) }
         }.distinctBy { it.pkg }
     }
     val packsHeader = stringResource(R.string.icon_packs)
@@ -143,12 +148,13 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     // Uninstalling the pack ColorOS' icon style is set to (its package and name): change the style first?
     var uninstallChosen by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun failed(tag: String, text: Int, e: Throwable?) = Failures.show(Failures.Failure(page, tag, { it.getString(text) }, e?.said()))
-    fun shareNow(pkg: String) = scope.launch {
+    // (Not in the page's scope: making it takes a while, and a page made anew meanwhile, the phone turned, would drop it.)
+    fun shareNow(pkg: String) = UiTasks.scope.launch {
         // (Made once more when the one installed has icons drawn for this phone's apps.)
         val local = withContext(Dispatchers.IO) {
-            if (IconPackExport.forHere(app, pkg)) IconPackExport.records(app).firstOrNull { it.pkg == pkg } else null
+            if (IconPackExport.forHere(app, pkg)) (IconPackExport.records(app) + IconPackExport.pending(app)).firstOrNull { it.pkg == pkg } else null
         }
-        val uri = if (local != null) suspendCancellableCoroutine { go -> IconPackExport.Task.share(app, local) { if (go.isActive) go.resume(it) } } ?: return@launch
+        val uri = if (local != null) suspendCoroutine { go -> IconPackExport.Task.share(app, local) { go.resume(it) } } ?: return@launch
         else withContext(Dispatchers.IO) { runCatching { IconPackExport.shareFile(ctx, pkg) } }.getOrElse {
             // (Not a pack as this HomeTint makes them, and why: as "Verify" says it.)
             when {
@@ -543,7 +549,7 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                     if (inst != null) {
                         add(Triple(R.string.open, R.drawable.ic_grid_view) { IconPackExport.Installer.open(ctx, row.pkg) })
                         // Its APK, for others to install (checked again before it goes).
-                        add(Triple(R.string.pack_share_apk, R.drawable.ic_share) { share(row.pkg) })
+                        if (row.shareable) add(Triple(R.string.pack_share_apk, R.drawable.ic_share) { share(row.pkg) })
                     }
                     if (r != null && !busy && !row.libraryGone) add(Triple(R.string.pack_save_apk, R.drawable.ic_download) { save(row.pkg) })
                     // Its Android project, for stores that take app bundles only (Google Play).

@@ -27,6 +27,7 @@ import android.util.Pair;
 import io.github.libxposed.api.XposedInterface;
 import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.IconStamps;
+import moe.shiomi.hometint.core.OwnIcon;
 import moe.shiomi.hometint.core.Resolver;
 import moe.shiomi.hometint.core.Rules;
 import moe.shiomi.hometint.core.WholeIcon;
@@ -738,6 +739,9 @@ final class Launcher3Hooks {
         if (color == null && LiveConfig.fillShape() && !LiveConfig.colorSet(ai.packageName, ai.name)
                 && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && ai.isArchived)) {
             colorBitmap = FilledIcon.ownPlate(d, colorSize(ctx));
+            // (Not a picture from an icon pack the launcher reads itself, which keeps its outline.)
+            Drawable declared = colorBitmap == null ? null : Resolver.rawIcon(ctx.getPackageManager(), ai);
+            if (declared == null || !OwnIcon.same(d, declared)) colorBitmap = null;
         }
         boolean shaped = color != null && color.shaped;
         // (A live icon other than an adaptive one has no monochrome layer to give a glyph to.)

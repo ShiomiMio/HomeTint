@@ -88,6 +88,14 @@ class PackAppfilterTest {
     }
 
     @Test
+    fun anotherEntryAloneDoesNotStandForItsApp() {
+        // ("b" has an item of the pack's; only the main entry of "a" and none of "c"'s has an icon to draw.)
+        val drawn = listOf("a/Other", "a/Main", "b/Other", "c/Other", "d/Other")
+        val mains = mapOf("a" to "a/Main", "b" to "b/Main", "c" to "c/Main")
+        assertEquals(listOf("a/Other", "a/Main", "b/Other"), IconPackBuild.withMain(drawn, mains, setOf("b"), { it }, { it.substringBefore('/') }))
+    }
+
+    @Test
     fun shortClassNamesAreWrittenInFull() {
         assertEquals("com.a.Main", IconPackBuild.fullClass("com.a", ".Main"))
         assertEquals("org.b.Main", IconPackBuild.fullClass("com.a", "org.b.Main"))

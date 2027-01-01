@@ -186,6 +186,40 @@ public final class OwnIcon {
         return IconRender.isPlate(b, PLATE_MISSES) ? filling(b) : null;
     }
 
+    /** Whether [a] and [b] show the same picture, each at its own resolution: an app's icon as a launcher loaded it, and as the app declares it. */
+    public static boolean same(@NonNull Drawable a, @NonNull Drawable b) {
+        return alike(WholeIcon.pixels(picture(a, WholeIcon.SIDE)), WholeIcon.pixels(picture(b, WholeIcon.SIDE)), WholeIcon.SIDE);
+    }
+
+    /** Whether pictures [a] and [b] ([side] square) have about the same colours in all but a few of their parts. */
+    static boolean alike(@NonNull int[] a, @NonNull int[] b, int side) {
+        int parts = side / PART, other = 0;
+        for (int y = 0; y < parts; y++) for (int x = 0; x < parts; x++) {
+            long[] sum = new long[4];
+            for (int i = 0; i < PART * PART; i++) {
+                int at = (y * PART + i / PART) * side + x * PART + i % PART;
+                add(sum, a[at], 1);
+                add(sum, b[at], -1);
+            }
+            for (long s : sum) {
+                if (Math.abs(s) <= APART * 255L * PART * PART) continue;
+                other++;
+                break;
+            }
+        }
+        return other <= parts * parts / FEW_PARTS;
+    }
+
+    /** Colour [c] added to [sum] (or taken from it: [sign]): its alpha, and its channels as far as they are seen, each times 255. */
+    private static void add(long[] sum, int c, int sign) {
+        int alpha = c >>> 24;
+        sum[0] += sign * alpha * 255L;
+        for (int k = 1; k < 4; k++) sum[k] += sign * (long) alpha * (c >> 8 * (k - 1) & 0xFF);
+    }
+
+    /** The side of the parts two pictures are compared by (px), how far a channel may differ in one, and one in so many that may differ more. */
+    private static final int PART = 4, APART = 32, FEW_PARTS = 50;
+
     /** [icon] in a square of [side]: the visible part of an adaptive icon's layers, uncut and on nothing; else as it is. */
     private static Bitmap picture(Drawable icon, int side) {
         Bitmap b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
