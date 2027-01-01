@@ -1,0 +1,4 @@
+- No more white edges: apps your colour icon pack has no icon for now fill its shape
+- Packs you made earlier update themselves; with Update automatically off, update them once. If icons stay the same, choose the pack again in your launcher
+- New for icon packs: Icon range. Include all icons, or only those of the apps on this device
+- Libraries with a Chinese name show that name again ✨
