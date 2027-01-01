@@ -34,6 +34,7 @@ import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import moe.shiomi.hometint.core.IconRender;
 import moe.shiomi.hometint.core.Keys;
+import moe.shiomi.hometint.core.OwnIcon;
 import moe.shiomi.hometint.core.Resolver;
 
 /**
@@ -247,7 +248,7 @@ final class PackLayer {
 
     /** vivo: whether package [pkg]'s icon comes from here for pack [p] (extras, rest). */
     static boolean gives(Context ctx, PackSource p, String pkg) {
-        return p.covers(pkg) || p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null || composes(p);
+        return p.covers(pkg) || p.hasCalendar(pkg) || p.keywordFor(ctx, pkg) != null || composes(ctx, p);
     }
 
     /** Whether an icon pack is chosen for this launcher, installed or not. */
@@ -324,7 +325,7 @@ final class PackLayer {
         }
         if (d == null && appIcon != null) {
             d = composedClock(ctx, p, cn.getPackageName(), appIcon);
-            if (d == null) d = composed(ctx, p, cn.getPackageName(), appIcon);
+            if (d == null) d = composed(ctx, p, cn.getPackageName(), appIcon, false);
         }
         // Pack pictures and pack clocks (live subclasses) are drawn as made: not on a plate, not full bleed on black.
         if (d != null && d.getClass() != AdaptiveIconDrawable.class) asIs.add(d);
@@ -334,19 +335,19 @@ final class PackLayer {
     /**
      * vivo: what its framework leaves out of the pack for [cn]. Beside extras: the pack's picture (vivo reads a pack's map
      * from its assets only, and keeps the pictures through an update and dark mode), and an app without an icon of its own drawn as the pack says where vivo's
-     * way falls short of it (it knows one back plate and no picture on top).
+     * way falls short of it (it knows one back plate and no picture on top, and puts round icons and logos on the plate smaller than the shape).
      */
     static Drawable rest(Context ctx, PackSource p, ComponentName cn, Drawable appIcon) {
         Drawable d = extras(ctx, p, cn);
         if (d != null) return d;
         String item = p.itemFor(cn);
         d = item == null ? null : p.drawable(item, density(ctx));
-        return d != null || !composes(p) || appIcon == null ? d : composed(ctx, p, cn.getPackageName(), appIcon);
+        return d != null || !composes(ctx, p) || appIcon == null ? d : composed(ctx, p, cn.getPackageName(), appIcon, false);
     }
 
     /** vivo: whether apps without an icon in [p] are drawn here (rest). */
-    private static boolean composes(PackSource p) {
-        return !p.inAssets || p.upon != null || p.backs.size() > 1;
+    private static boolean composes(Context ctx, PackSource p) {
+        return !p.inAssets || p.upon != null || p.backs.size() > 1 || p.fills(density(ctx));
     }
 
     /** The monochrome layer of the pack's icon for [cn] (its calendar's today), for Monet icons; null when none. */
@@ -393,11 +394,12 @@ final class PackLayer {
         int under = face.layers.size();
         for (int hand : new int[]{face.hour, face.minute, face.second}) if (hand >= 0) under = Math.min(under, hand);
         if (under == face.layers.size()) return null;
-        Drawable plate = composed(ctx, p, pkg, new AdaptiveIconDrawable(face.back, stacked(face.layers.subList(0, under).toArray(new Drawable[0]))));
+        Drawable plate = composed(ctx, p, pkg, new AdaptiveIconDrawable(face.back, stacked(face.layers.subList(0, under).toArray(new Drawable[0]))), true);
         if (plate == null) return null;
         face.back = new InsetDrawable(plate, Launcher3Hooks.OUTSIDE);
         face.layers.subList(0, under).clear();
-        face.layers.replaceAll(l -> new InsetDrawable(l, (1 - p.scale) / 2));
+        float shown = OwnIcon.shown(p.hole(density(ctx)), p.scale);
+        face.layers.replaceAll(l -> new InsetDrawable(l, (1 - shown) / 2));
         if (face.hour >= 0) face.hour -= under;
         if (face.minute >= 0) face.minute -= under;
         if (face.second >= 0) face.second -= under;
@@ -406,35 +408,42 @@ final class PackLayer {
         return clock;
     }
 
-    /** An app the pack has no icon for, drawn as the pack says (ADW's iconback, iconmask, iconupon and scale). */
-    private static Drawable composed(Context ctx, PackSource p, String pkg, Drawable icon) {
+    /** The pack's back plate for package [pkg]: the same one every time, as HomeTint's own pack page shows it. */
+    private static Bitmap back(PackSource p, String pkg, int density, int size) {
+        return p.backs.isEmpty() ? null : p.picture(p.backs.get(Math.floorMod(pkg.hashCode(), p.backs.size())), density, size);
+    }
+
+    /** What the pack draws package [pkg]'s own icon in, when it means it to fill its shape; else null. */
+    private static OwnIcon.Frame frame(Context ctx, PackSource p, String pkg) {
+        int density = density(ctx), size = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
+        return p.fills(density) ? OwnIcon.Frame.of(back(p, pkg, density, size), p.picture(p.mask, density, size), p.picture(p.upon, density, size), p.scale) : null;
+    }
+
+    /**
+     * An app the pack has no icon for, drawn as the pack says (ADW's iconback, iconmask, iconupon and scale): filling the
+     * pack's shape where it means it to (OwnIcon). [live]: the face of a clock whose hands come over it.
+     */
+    private static Drawable composed(Context ctx, PackSource p, String pkg, Drawable icon, boolean live) {
         if (!hasPlate(p)) return null;
         try {
             int size = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
             int density = density(ctx);
+            Bitmap back = back(p, pkg, density, size);
+            Drawable own = icon.getConstantState() != null ? icon.getConstantState().newDrawable().mutate() : icon;
+            OwnIcon.Frame frame = frame(ctx, p, pkg);
+            if (frame != null) return new BitmapDrawable(ctx.getResources(), OwnIcon.draw(own, frame, live));
             Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(out);
-            if (!p.backs.isEmpty()) {
-                // (The same plate for an app every time, as HomeTint's own pack page shows it.)
-                Drawable back = p.drawable(p.backs.get(Math.floorMod(pkg.hashCode(), p.backs.size())), density);
-                if (back != null) {
-                    back.setBounds(0, 0, size, size);
-                    back.draw(canvas);
-                }
-            }
+            if (back != null) canvas.drawBitmap(back, 0f, 0f, null);
             // The app's icon on a layer of its own, so the mask cuts it alone, not the back plate.
             Bitmap layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas lc = new Canvas(layer);
             int side = Math.max(1, Math.round(size * p.scale));
             int at = (size - side) / 2;
-            Drawable own = icon.getConstantState() != null ? icon.getConstantState().newDrawable().mutate() : icon;
             own.setBounds(at, at, at + side, at + side);
             own.draw(lc);
-            Drawable mask = p.mask == null ? null : p.drawable(p.mask, density);
-            if (mask != null) {
-                Bitmap mb = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-                mask.setBounds(0, 0, size, size);
-                mask.draw(new Canvas(mb));
+            Bitmap mb = p.picture(p.mask, density, size);
+            if (mb != null) {
                 Paint cut = new Paint();
                 cut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
                 lc.drawBitmap(mb, 0f, 0f, cut);
@@ -442,11 +451,8 @@ final class PackLayer {
             }
             canvas.drawBitmap(layer, 0f, 0f, null);
             layer.recycle();
-            Drawable upon = p.upon == null ? null : p.drawable(p.upon, density);
-            if (upon != null) {
-                upon.setBounds(0, 0, size, size);
-                upon.draw(canvas);
-            }
+            Bitmap upon = p.picture(p.upon, density, size);
+            if (upon != null) canvas.drawBitmap(upon, 0f, 0f, null);
             return new BitmapDrawable(ctx.getResources(), out);
         } catch (Throwable t) {
             ModuleMain.log("pack back plate failed for " + pkg + ": " + t);
@@ -459,7 +465,8 @@ final class PackLayer {
     /**
      * ColorOS / OriginOS: the launcher's cache entry [info] for [lai] with what its framework left out of the pack (see
      * extras): a clock becomes the launcher's own live clock entry, a calendar or keyword picture is drawn where the
-     * framework draws the pack's other pictures (packBox). [info] itself when nothing applies.
+     * framework draws the pack's other pictures (packBox), and so is an app the pack has no icon for whose own one would
+     * leave the plate around it. [info] itself when nothing applies.
      */
     static Object applyBitmap(Context ctx, android.content.pm.LauncherActivityInfo lai, Object info) {
         try {
@@ -468,6 +475,7 @@ final class PackLayer {
             if (p == null || info == null) return info;
             ComponentName cn = lai.getComponentName();
             Drawable d = extras(ctx, p, cn);
+            if (d == null) d = shortOfPlate(ctx, p, lai);
             if (d == null) return info;
             Bitmap icon = (Bitmap) Ref.get(info, "icon");
             if (icon == null || icon.getWidth() != icon.getHeight()) return info;
@@ -494,6 +502,21 @@ final class PackLayer {
             ModuleMain.log("pack extras failed for " + lai.getComponentName() + ": " + t);
             return info;
         }
+    }
+
+    /**
+     * App [lai]'s own icon as the pack draws it (composed), where the framework, which knows the scale alone, leaves the
+     * pack's plate around it or puts one of its own behind it; null for any other app.
+     */
+    private static Drawable shortOfPlate(Context ctx, PackSource p, android.content.pm.LauncherActivityInfo lai) {
+        int density = density(ctx);
+        ComponentName cn = lai.getComponentName();
+        android.content.pm.ActivityInfo app = lai.getActivityInfo();
+        if (p.itemFor(cn) != null || !p.fills(density) || Resolver.dayIconsArray(ctx.getPackageManager(), app) != 0) return null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && app.isArchived) return null;
+        Drawable raw = Resolver.rawIcon(ctx.getPackageManager(), app);
+        OwnIcon.Frame frame = raw == null ? null : frame(ctx, p, cn.getPackageName());
+        return frame != null && (!OwnIcon.covers(p.hole(density), p.scale) || OwnIcon.fallsShort(raw, frame)) ? composed(ctx, p, cn.getPackageName(), raw, false) : null;
     }
 
     /**

@@ -27,6 +27,11 @@ data class PackState(
      * leaves the pack as it is (IconPackBuild.outsideMarks).
      */
     val others: Map<String, String> = emptyMap(),
+    /**
+     * Launcher entries here a colour pack has no icon for, and the apps' own icons drawn into it ([mark]; OwnIcons); ""
+     * where launchers draw the app's own well.
+     */
+    val own: Map<String, String> = emptyMap(),
 ) {
     /** Whether app entry [t]'s icon is its own (or it has none): one an update of the app may change. */
     fun mayChange(t: String): Boolean = icons[t]?.let { it.isEmpty() || it.startsWith(OWN) } ?: false
@@ -56,10 +61,12 @@ data class PackState(
 
         /**
          * Whether an app here has a new or another icon in the pack made as [now] than in the one made as [before] (one
-         * without a state: not known, so it counts).
+         * without a state: not known, so it counts). An app's own icon drawn into it counts when there was none: one
+         * that only follows the app's update isn't worth asking for the pack to be chosen again.
          */
         fun iconsChanged(before: PackState?, now: PackState?): Boolean = before == null || now == null || before.look != now.look ||
-            now.icons.any { (t, icon) -> before.iconOf(t).orEmpty() != icon }
+            now.icons.any { (t, icon) -> before.iconOf(t).orEmpty() != icon } ||
+            now.own.any { (t, icon) -> icon.isNotEmpty() && before.own[t].isNullOrEmpty() }
 
         private fun dir(ctx: Context) = File(ctx.filesDir, "icon_pack_state")
 
@@ -83,13 +90,16 @@ data class PackState(
         private fun parse(o: JSONObject): PackState {
             fun marks(m: JSONObject) = m.keys().asSequence().associateWith(m::getString)
             return PackState(marks(o.getJSONObject("icons")), o.getString("look"), o.getLong("since"), o.optBoolean("stale"),
-                o.optJSONObject("others")?.let(::marks).orEmpty())
+                o.optJSONObject("others")?.let(::marks).orEmpty(), o.optJSONObject("own")?.let(::marks).orEmpty())
         }
 
         private fun PackState.json(): JSONObject {
             fun marks(m: Map<String, String>) = JSONObject().apply { m.forEach { (t, icon) -> put(t, icon) } }
             return JSONObject().put("look", look).put("since", since).put("stale", stale).put("icons", marks(icons))
-                .apply { if (others.isNotEmpty()) put("others", marks(others)) }
+                .apply { 
+                    if (others.isNotEmpty()) put("others", marks(others))
+                    if (own.isNotEmpty()) put("own", marks(own))
+                }
         }
     }
 }

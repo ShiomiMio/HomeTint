@@ -156,6 +156,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     val packCut = look.cut
     val packSize = look.size
     val largest = largestSize(style, packCut)
+    var range by rememberSaveable { mutableStateOf(first.range) }
     var hidden by rememberSaveable { mutableStateOf(first.hidden) }
     var page by rememberSaveable { mutableStateOf(first.page) }
     var preview by rememberSaveable { mutableStateOf(first.preview) }
@@ -195,6 +196,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         shape = c.shape
         cut = c.cut
         iconSize = c.size
+        range = c.range
         hidden = c.hidden
         page = c.page
         preview = c.preview
@@ -227,6 +229,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         shape = shape,
         cut = cut,
         size = iconSize,
+        range = range,
     ).fitted()
     val beingMade = rememberDraftKeeper(draftKey, state) { Drafts.changed(start.fitted(), typed(start)) }
     // A support entry or contact removed, or a draft brought back: its Undo held outside the page (a rotation keeps it); an
@@ -363,6 +366,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
             // (A Monet icon has the launcher's shape: only OriginOS takes one from the pack.)
             if (shapeOffered || style == Style.COLOR) add("shape")
             add("size")
+            add("range")
             add("auto")
             if (r == null) add("hidden")
         }
@@ -398,6 +402,11 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                     cut = it != null && it != PackShape.OPEN
                 }
                 "size" -> ScaleItem(packSize.coerceAtMost(sizeEnd), stringResource(R.string.scale), shapes, sizeEnd, overline = true) { iconSize = it }
+                "range" -> ChoiceRow(
+                    stringResource(R.string.pack_range), shapes,
+                    listOf(IconPackExport.Range.ALL to stringResource(R.string.range_all), IconPackExport.Range.INSTALLED to stringResource(R.string.range_installed)),
+                    range,
+                ) { range = it }
                 "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }
                 // (When it is made: afterwards the pack switches its launcher entry itself.)
                 else -> SwitchItem(stringResource(R.string.hide_icon), hidden, shapes) { hidden = it }

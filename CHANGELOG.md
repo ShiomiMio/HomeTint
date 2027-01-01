@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Apps a colour icon pack has no icon for no longer have a white edge: their icons fill the pack's shape, and a logo
+  without a plate of its own stands on the pack's. HomeTint draws those a launcher can't into the pack on this phone; a
+  pack you save or share doesn't have them.
+- With Icon shape of color icons set to Follow system, icons of apps the library doesn't cover fill the shape too when they have a plate of their
+  own, instead of standing on the launcher's white one (LSPosed edition; ColorOS, Pixel Launcher and AOSP).
+- Icon range for icon packs: all icons, or only those of the apps on this device.
+
 ## 1.1.0 (2026-12-31)
 
 Everything new in the test versions 1.1.0-beta.1 to 1.1.0-beta.4 (below), and:

@@ -100,6 +100,9 @@ final class Pack {
      */
     static final String DRAWABLE_ID = "ht_drawable";
 
+    /** How the drawables of apps' own icons begin, which HomeTint draws into a pack it installs for apps it has no icon for. */
+    private static final String OWN_ICON = "ht_o_";
+
     /** [icons] as first read (a pack's resources don't change while it runs: an update starts a new process). */
     private static volatile List<Icon> icons;
 
@@ -129,7 +132,8 @@ final class Pack {
                     if (ev != XmlPullParser.START_TAG || !"item".equals(p.getName())) continue;
                     ComponentName c = component(p.getAttributeValue(null, "component"));
                     String drawable = p.getAttributeValue(null, "drawable");
-                    if (c == null || drawable == null || byApp.containsKey(c)) continue;
+                    // (An app's own icon drawn in the pack's shape is none of the pack's.)
+                    if (c == null || drawable == null || drawable.startsWith(OWN_ICON) || byApp.containsKey(c)) continue;
                     // (Only an id of the pack's own: 0x7f… .)
                     int id = p.getAttributeResourceValue(null, DRAWABLE_ID, 0);
                     if ((id >>> 24) != 0x7f) {

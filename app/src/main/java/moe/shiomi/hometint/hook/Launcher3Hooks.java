@@ -734,6 +734,12 @@ final class Launcher3Hooks {
         boolean plain = d.getClass() == AdaptiveIconDrawable.class || d instanceof BitmapDrawable;
         LiveConfig.ColorIcon color = LiveConfig.colorFor(ai.packageName, ai.name);
         Bitmap colorBitmap = color == null ? null : color.bitmap(colorSize(ctx));
+        // (With "Fill the icon shape" an app's own plate fills it too, where the launcher would put it on a white one.)
+        if (color == null && LiveConfig.fillShape() && !LiveConfig.colorSet(ai.packageName, ai.name)
+                && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && ai.isArchived)) {
+            colorBitmap = FilledIcon.ownPlate(d, colorSize(ctx));
+        }
+        boolean shaped = color != null && color.shaped;
         // (A live icon other than an adaptive one has no monochrome layer to give a glyph to.)
         if (!plain && colorBitmap == null && !(d instanceof AdaptiveIconDrawable)) return d;
         Rules rules = LiveConfig.rules();
@@ -752,19 +758,19 @@ final class Launcher3Hooks {
         Drawable mono = glyph != null ? glyph : own;
         if (colorBitmap != null) {
             // Kept as made: the picture alone, in its own outline.
-            if (!color.shaped && !LiveConfig.fillShape()) {
+            if (!shaped && !LiveConfig.fillShape()) {
                 Drawable whole = new WholePicture(new BitmapDrawable(ctx.getResources(), colorBitmap), mono);
                 PackLayer.drawAsIs(whole);
                 return whole;
             }
             // Its own layers where it has them: the launcher moves them apart. (Not ones with see-through room in them: an
             // adaptive icon draws itself on black.)
-            Bitmap[] layers = color.layers(colorSize(ctx));
+            Bitmap[] layers = color == null ? null : color.layers(colorSize(ctx));
             if (layers != null && !WholeIcon.seeThrough(WholeIcon.pixels(WholeIcon.stack(List.of(layers[1], layers[0]), WholeIcon.SIDE, true)))) {
                 android.content.res.Resources res = ctx.getResources();
                 return new AdaptiveIconDrawable(new BitmapDrawable(res, layers[1]), new BitmapDrawable(res, layers[0]), mono);
             }
-            return FilledIcon.of(ctx, colorBitmap, color.shaped, mono);
+            return FilledIcon.of(ctx, colorBitmap, shaped, mono);
         }
         // (A live clock hands out monochrome layers of its own: made again with this glyph, turning where it is its own.)
         Drawable clock = LibraryLive.withGlyph(d, d, ai.packageName, r.source == Resolver.Source.NATIVE, r.scale, mono);

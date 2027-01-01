@@ -91,7 +91,7 @@ internal object IconPackProject {
 
     /** Fills [project] with pack [r]'s files; returns the record as the pack says it (IconPackBuild.build). */
     private fun build(ctx: Context, r: Record, progress: (Int, Int) -> Unit, project: IconPackBuild.Project): Record {
-        val (apk, made) = IconPackBuild.build(ctx, r, progress, project)
+        val (apk, made) = IconPackBuild.build(ctx, r, forHere = false, progress, project)
         try {
             // Checked as every pack is: the project holds what this APK holds.
             PackGuard.check(ctx, apk, r.pkg)

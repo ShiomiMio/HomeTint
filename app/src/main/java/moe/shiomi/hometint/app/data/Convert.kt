@@ -386,7 +386,7 @@ object Convert {
                         pkg = IconPackExport.newPackage(), name = lib.name, versionCode = 1, style = IconPackExport.Style.COLOR, hidden = false,
                         icons = 0, stamp = "", at = System.currentTimeMillis(), auto = false, library = id,
                     )
-                    val (apk, record) = IconPackExport.build(ctx, r, IconPackExport.libraryConfig(lib)) { n, all -> progress(Libraries.Progress(n, all)) }
+                    val (apk, record) = IconPackExport.build(ctx, r, forHere = false, IconPackExport.libraryConfig(lib)) { n, all -> progress(Libraries.Progress(n, all)) }
                     apk to record.icons
                 } finally {
                     Store.dropLibrary(id)

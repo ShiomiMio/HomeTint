@@ -94,6 +94,17 @@ class IconPackRecordsTest {
     }
 
     @Test
+    fun aPacksRangeIsKept() {
+        file.writeText(records(a, b))
+        assertEquals(listOf(IconPackExport.Range.ALL, IconPackExport.Range.ALL), IconPackExport.records(ctx).map { it.range })
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[0].copy(versionCode = 2, range = IconPackExport.Range.INSTALLED))
+        assertTrue(IconPackExport.commitPending(ctx, a))
+        assertEquals(listOf(IconPackExport.Range.INSTALLED, IconPackExport.Range.ALL), IconPackExport.records(ctx).map { it.range })
+        // (A pack with every icon is written as before.)
+        assertFalse(JSONObject(file.readText()).getJSONArray("packs").getJSONObject(1).has("range"))
+    }
+
+    @Test
     fun aNewPackIsKeptBeforeItIsMade() {
         file.writeText(records(b))
         val new = IconPackExport.records(ctx)[0].copy(pkg = a, name = "Typed")

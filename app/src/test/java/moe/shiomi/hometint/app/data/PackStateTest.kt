@@ -67,6 +67,22 @@ class PackStateTest {
     }
 
     @Test
+    fun anAppsOwnIconInThePack() {
+        fun own(vararg marks: Pair<String, String>) = state.copy(own = mapOf(*marks))
+        val drawn = PackState.mark(hash, own = true)
+        // Newly drawn: the home app has to take it. One that follows the app's update, or that launchers draw well: not.
+        assertTrue(PackState.iconsChanged(state, own("com.c/C" to drawn)))
+        assertTrue(PackState.iconsChanged(own("com.c/C" to ""), own("com.c/C" to drawn)))
+        assertFalse(PackState.iconsChanged(own("com.c/C" to drawn), own("com.c/C" to PackState.mark(hash.reversed(), own = true))))
+        assertFalse(PackState.iconsChanged(state, own("com.c/C" to "")))
+        // It is none of the pack's: the app still counts as one without an icon.
+        assertEquals(1, own("com.c/C" to drawn).missing(listOf("com.c/C")) { true })
+        val r = record("com.pack", 3)
+        PackState.write(ctx, r, own("com.c/C" to drawn, "com.b/B" to ""))
+        assertEquals(mapOf("com.c/C" to drawn, "com.b/B" to ""), PackState.read(ctx, r)?.own)
+    }
+
+    @Test
     fun whetherANewVersionChangesAnIcon() {
         assertFalse(PackState.iconsChanged(state, state.copy(since = 2000)))
         // An app gone, or a new one the pack has no icon for: nothing on the home screen is another icon.

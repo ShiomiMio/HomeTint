@@ -57,8 +57,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.core.graphics.drawable.toBitmap
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Edition
@@ -142,7 +144,12 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     var uninstallChosen by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun failed(tag: String, text: Int, e: Throwable?) = Failures.show(Failures.Failure(page, tag, { it.getString(text) }, e?.said()))
     fun shareNow(pkg: String) = scope.launch {
-        val uri = withContext(Dispatchers.IO) { runCatching { IconPackExport.shareFile(ctx, pkg) } }.getOrElse {
+        // (Made once more when the one installed has icons drawn for this phone's apps.)
+        val local = withContext(Dispatchers.IO) {
+            if (IconPackExport.forHere(app, pkg)) IconPackExport.records(app).firstOrNull { it.pkg == pkg } else null
+        }
+        val uri = if (local != null) suspendCancellableCoroutine { go -> IconPackExport.Task.share(app, local) { if (go.isActive) go.resume(it) } } ?: return@launch
+        else withContext(Dispatchers.IO) { runCatching { IconPackExport.shareFile(ctx, pkg) } }.getOrElse {
             // (Not a pack as this HomeTint makes them, and why: as "Verify" says it.)
             when {
                 it !is PackGuard.Refused -> failed("share", R.string.export_failed, it)

@@ -71,6 +71,7 @@ internal object PackAdoption {
             shape = base.string("hometint_vivo_shape").let { path -> PackShape.entries.firstOrNull { it.pathData == path } }
                 ?: if (base.bool("hometint_vivo_open", false)) PackShape.OPEN else PackShape.SYSTEM,
             cut = base.string("hometint_cut").isNotEmpty(),
+            range = IconPackExport.Range.of(base.string(RANGE)),
             size = base.int("hometint_size").let { if (it == 0) 1f else moe.shiomi.hometint.core.Rules.clampScale(it / 100f) },
         )
         // A pack of one library says which (PackAsset): made of that one again, and its texts follow it.
@@ -116,6 +117,9 @@ internal object PackAdoption {
 
     /** A string of every pack: the id of the library it is made of alone, empty for HomeTint's icons as they were. */
     const val LIBRARY = "hometint_library"
+
+    /** In a pack with the icons of the apps on its phone alone: its range (IconPackExport.Range). */
+    const val RANGE = "hometint_range"
 
     /** What [LIBRARY] says; null: HomeTint's icons. (A pack from before it: what its library's own file says, PackAsset.) */
     private fun library(own: Context, base: Texts): String? {
