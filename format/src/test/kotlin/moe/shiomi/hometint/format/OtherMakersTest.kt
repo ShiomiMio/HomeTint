@@ -34,6 +34,8 @@ class OtherMakersTest {
         for (p in listOf("com.tencent.mm", "com.huawei.health", "com.huawei.smarthome", "com.hihonor.health", "com.xiaomi.smarthome", "com.mi.health",
             "com.miui.huanji", "com.vivo.easyshare", "com.coloros.backuprestore", "com.sec.android.easyMover", "com.duokan.reader",
             "com.google.android.contacts", "com.android.chrome", "com.android.vending",
+            // What every phone has, without a launcher entry.
+            "com.android.systemui", "com.android.phone", "com.android.stk", "com.android.permissioncontroller", "com.android.settings",
             // Apps of others whose names look like a system's.
             "com.android.bankabc", "com.android.dazhihui", "com.android.icredit", "com.baidu.input_oppo", "com.yidian.xiaomi")) {
             for (m in Maker.entries) assertFalse(p, OtherMakers.only(p, setOf(m)))
@@ -51,9 +53,9 @@ class OtherMakersTest {
 
     @Test
     fun everyMakersKindsOfSystemAppsAreKnown() {
-        // Each app SystemApps names is a maker's own, Android's own, Google's, or one anyone can install.
+        // Each app SystemApps names is a maker's own, Android's own, Google's, one anyone can install, or one every phone has.
         for (r in SystemApps.ROLES) for (p in r.apps) {
-            if (p.startsWith("com.google.") || p in setOf("com.android.chrome", "com.android.vending", "com.fitbit.FitbitMobile")) assertFalse(p, OtherMakers.only(p, emptySet()))
+            if (p.startsWith("com.google.") || p in setOf("com.android.chrome", "com.android.vending", "com.fitbit.FitbitMobile", "com.android.settings", "com.android.documentsui", "com.android.stk")) assertFalse(p, OtherMakers.only(p, emptySet()))
             else assertTrue(p, OtherMakers.only(p, emptySet()) || OtherMakers.elsewhere(p))
         }
     }

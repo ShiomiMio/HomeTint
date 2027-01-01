@@ -38,21 +38,18 @@ object OtherMakers {
     fun elsewhere(pkg: String): Boolean = pkg in ELSEWHERE || ELSEWHERE_FAMILIES.any(pkg::startsWith)
 
     /**
-     * Android's own apps, which only come with a system (by name: apps of others have "com.android." names too). The
-     * phone's own are on it, so the others are those of other systems.
+     * Android's own apps, which only come with a system (by name: apps of others have "com.android." names too). An app
+     * of this phone among them is listed by it, which the caller looks at first; what every system has without listing it
+     * (its system UI, the phone service, Settings' parts) isn't here, as this can't tell that it is the phone's own.
      */
     private val BUILT_IN = setOf(
-        "com.android.bluetooth", "com.android.browser", "com.android.calculator2", "com.android.calendar",
-        "com.android.camera", "com.android.camera2", "com.android.contacts", "com.android.deskclock",
-        "com.android.dialer", "com.android.documentsui", "com.android.egg", "com.android.email",
-        "com.android.fileexplorer", "com.android.filemanager", "com.android.fmradio", "com.android.gallery3d",
-        "com.android.incallui", "com.android.launcher", "com.android.launcher3", "com.android.mediacenter",
-        "com.android.messaging", "com.android.mms", "com.android.music", "com.android.notes",
-        "com.android.permissioncontroller", "com.android.phone", "com.android.printspooler", "com.android.privatespace",
-        "com.android.providers.downloads.ui", "com.android.quicksearchbox", "com.android.settings",
-        "com.android.soundrecorder", "com.android.stk", "com.android.systemui", "com.android.thememanager",
-        "com.android.traceur", "com.android.updater", "com.android.virtualization.terminal", "com.android.voicedialer",
-        "com.android.wifi.dialog",
+        "com.android.browser", "com.android.calculator2", "com.android.calendar", "com.android.camera",
+        "com.android.camera2", "com.android.contacts", "com.android.deskclock", "com.android.dialer",
+        "com.android.email", "com.android.fileexplorer", "com.android.filemanager", "com.android.fmradio",
+        "com.android.gallery3d", "com.android.mediacenter", "com.android.messaging", "com.android.mms",
+        "com.android.music", "com.android.notes", "com.android.quicksearchbox", "com.android.soundrecorder",
+        "com.android.thememanager", "com.android.updater", "com.android.virtualization.terminal",
+        "com.android.voicedialer",
     )
 
     /** Makers' apps that people install on other makers' phones: from app stores or the maker's site. */
