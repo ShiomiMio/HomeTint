@@ -14,11 +14,12 @@ import moe.shiomi.hometint.format.Search
 
 /**
  * A name with Chinese characters as it is typed in pinyin: in full ("weixin" for 微信, "qqyinyue" for QQ音乐) or by the
- * characters' initials ("wx", "qqyy"). [units]: each character's syllable, and the words between them as they are.
+ * characters' initials ("wx", "qqyy"). [units]: each character's syllables (a character read in several ways has all of
+ * them), and the words between them as they are.
  */
-internal class PinyinKey(units: List<String>, chinese: List<Boolean>) {
+internal class PinyinKey(units: List<List<String>>, chinese: List<Boolean>) {
     private val full = Spelling(units)
-    private val initials = Spelling(units.mapIndexed { i, u -> if (chinese[i]) u.take(1) else u })
+    private val initials = Spelling(units.mapIndexed { i, u -> if (chinese[i]) u.map { it.take(1) }.distinct() else u })
 
     /** Whether [query] is this name from one of its characters or words on (case and spaces don't matter). */
     fun has(query: String): Boolean {
@@ -29,31 +30,33 @@ internal class PinyinKey(units: List<String>, chinese: List<Boolean>) {
         return full.has(q) || initials.has(q) || (typed != q && full.has(typed))
     }
 
-    /** [units] written as one, which a query may start at any of. */
-    private class Spelling(units: List<String>) {
-        private val text = units.joinToString("")
-        private val starts = units.runningFold(0) { at, u -> at + u.length }.dropLast(1)
+    /** [units] written one after the other, which a query may start at any of. */
+    private class Spelling(private val units: List<List<String>>) {
+        fun has(q: String) = units.indices.any { from(it, q, 0) }
 
-        fun has(q: String) = starts.any { text.startsWith(q, it) }
+        /** Whether [q] from character [at] on is what unit [i] and those after it start with. */
+        private fun from(i: Int, q: String, at: Int): Boolean = at >= q.length || (i < units.size && units[i].any { u ->
+            if (q.length - at <= u.length) u.startsWith(q.substring(at)) else q.startsWith(u, at) && from(i + 1, q, at + u.length)
+        })
     }
 }
 
 /** [label] in pinyin, read by [read] (Chinese characters to syllables with spaces between them); null when it has no Chinese characters. */
 internal fun pinyinKey(label: String, read: (String) -> String): PinyinKey? {
     val text = Search.fold(label)
-    val units = ArrayList<String>()
+    val units = ArrayList<List<String>>()
     val chinese = ArrayList<Boolean>()
-    fun add(words: List<String>, han: Boolean) = words.filter { it.isNotEmpty() }.forEach {
-        units += it
-        chinese += han
-    }
     // The characters or the word since the last unit.
     val pending = StringBuilder()
     fun flush(han: Boolean) {
         if (pending.isEmpty()) return
         val s = pending.toString()
         pending.setLength(0)
-        add(if (han) read(s).lowercase().split(' ').map { w -> w.filter { it in 'a'..'z' } } else listOf(s), han)
+        val words = if (han) read(s).lowercase().split(' ').map { w -> w.filter { it in 'a'..'z' } } else listOf(s)
+        for (w in words) if (w.isNotEmpty()) {
+            units += listOf(w)
+            chinese += han
+        }
     }
     var han = false
     var i = 0
@@ -62,41 +65,35 @@ internal fun pinyinKey(label: String, read: (String) -> String): PinyinKey? {
         val now = Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN
         if (now != han || !Character.isLetterOrDigit(cp)) flush(han)
         han = now
-        val word = if (now) (WORD downTo 1).firstNotNullOfOrNull { n -> text.substring(i, minOf(i + n, text.length)).takeIf { it in READINGS } } else null
-        if (word != null) {
+        val readings = if (now) READINGS[cp] else null
+        if (readings != null) {
             flush(true)
-            add(READINGS.getValue(word).split(' '), true)
-            i += word.length
-            continue
-        }
-        if (Character.isLetterOrDigit(cp)) pending.appendCodePoint(cp)
+            units += readings
+            chinese += true
+        } else if (Character.isLetterOrDigit(cp)) pending.appendCodePoint(cp)
         i += Character.charCount(cp)
     }
     flush(han)
     return if (chinese.any { it }) PinyinKey(units, chinese) else null
 }
 
-/** The longest entry of [READINGS]. */
-private const val WORD = 2
-
 /**
- * Characters Android reads the less usual way in apps' names (it has one reading for each: 地图 is "de tu", 音乐 "yin le"),
- * and words where they have another one. Both scripts.
+ * Characters read in several ways, in both scripts, with each reading: Android has one for each, and not always the one
+ * in an app's name (地图 is "de tu", 银行 "yin xing").
  */
-private val READINGS: Map<String, String> = mapOf(
-    "地" to "di", "都" to "du", "长" to "chang", "長" to "chang", "调" to "tiao", "調" to "tiao", "还" to "huan", "還" to "huan",
-    "厦" to "xia", "廈" to "xia", "茄" to "qie", "曝" to "bao",
-    "音乐" to "yin yue", "音樂" to "yin yue", "乐器" to "yue qi", "樂器" to "yue qi", "乐队" to "yue dui", "樂隊" to "yue dui",
-    "乐谱" to "yue pu", "樂譜" to "yue pu", "乐曲" to "yue qu", "樂曲" to "yue qu",
-    "银行" to "yin hang", "銀行" to "yin hang", "行情" to "hang qing", "行业" to "hang ye", "行業" to "hang ye",
-    "家长" to "jia zhang", "家長" to "jia zhang", "校长" to "xiao zhang", "校長" to "xiao zhang", "成长" to "cheng zhang", "成長" to "cheng zhang",
-    "增长" to "zeng zhang", "增長" to "zeng zhang", "生长" to "sheng zhang", "生長" to "sheng zhang",
-    "重启" to "chong qi", "重啟" to "chong qi", "重置" to "chong zhi", "重复" to "chong fu", "重複" to "chong fu", "重命" to "chong ming",
-    "重装" to "chong zhuang", "重裝" to "chong zhuang", "重新" to "chong xin",
-    "弹窗" to "tan chuang", "彈窗" to "tan chuang", "调度" to "diao du", "調度" to "diao du", "调查" to "diao cha", "調查" to "diao cha",
-    "会计" to "kuai ji", "會計" to "kuai ji", "便宜" to "pian yi", "校准" to "jiao zhun", "校準" to "jiao zhun", "校对" to "jiao dui", "校對" to "jiao dui",
-    "睡觉" to "shui jiao", "睡覺" to "shui jiao", "西藏" to "xi zang", "薄荷" to "bo he",
-)
+private val READINGS: Map<Int, List<String>> = listOf(
+    "地 di de", "都 du dou", "长長 chang zhang", "调調 tiao diao", "还還 huan hai", "厦廈 xia sha", "茄 qie jia", "曝 bao pu",
+    "乐樂 le yue", "行 xing hang", "重 zhong chong", "弹彈 dan tan", "会會 hui kuai", "便 bian pian", "校 xiao jiao", "觉覺 jue jiao",
+    "藏 cang zang", "薄 bao bo", "单單 dan shan", "朴樸 pu piao", "传傳 chuan zhuan", "奇 qi ji", "车車 che ju", "参參 can shen",
+    "差 cha chai", "什 shen shi", "率 lu shuai", "角 jiao jue", "系 xi ji", "卡 ka qia", "折 zhe she", "盛 sheng cheng", "石 shi dan",
+    "宿 su xiu", "血 xue xie", "给給 gei ji", "着著 zhe zhao zhu", "得 de dei", "了 le liao", "没沒 mei mo", "咖 ka ga", "大 da dai",
+    "仔 zi zai", "解 jie xie", "曾 zeng ceng", "贾賈 jia gu", "模 mo mu", "露 lu lou", "降 jiang xiang", "秘 mi bi", "剥剝 bo bao",
+    "番 fan pan", "圈 quan juan", "扒 ba pa", "拓 tuo ta", "泊 bo po", "落 luo la", "种種 zhong chong", "划劃 hua", "色 se shai",
+    "熟 shu shou", "伽 jia qie ga", "尽盡 jin", "绿綠 lu", "女 nu", "旅 lu", "吧 ba", "和 he huo", "约約 yue yao", "削 xiao xue",
+).flatMap { line ->
+    val words = line.split(' ')
+    words[0].map { it.code to words.drop(1) }
+}.toMap()
 
 /** The [PinyinKey]s of names, kept: reading the characters takes a while the first time. */
 internal object SearchKeys {

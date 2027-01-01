@@ -515,14 +515,15 @@ object IconPackExport {
 
         /**
          * Makes pack [r] (a new one, or the next version of one) and installs it. [auto]: by itself, see [byItself].
-         * [ended]: told on the main thread, once it is made or not, whether a record holds what was typed for it.
+         * [ended]: told on the main thread, once it is made or not, whether a record holds what was typed for it. Returns
+         * whether it is being made or waits its turn: one to be made by itself doesn't wait.
          */
-        fun export(ctx: Context, r: Record, auto: Boolean = false, ended: (Boolean) -> Unit = {}) {
+        fun export(ctx: Context, r: Record, auto: Boolean = false, ended: (Boolean) -> Unit = {}): Boolean {
             val app = ctx.applicationContext
             // (By itself: looked at again once that one is made, which may have been this pack, asked for.)
             if (auto && (running != null || r.pkg in waiting || busy(r.pkg))) {
                 scheduleAuto()
-                return
+                return false
             }
             // (Another pack is being made: this one waits for it, as [save] does, rather than being dropped.)
             if (running != null) {
@@ -533,7 +534,7 @@ object IconPackExport {
                     drafts[r.pkg] = r
                     main.postDelayed({ waiting.remove(r.pkg); queued.remove(r.pkg)?.let { export(app, it, ended = ended) } }, 500)
                 }
-                return
+                return true
             }
             begin(r.pkg)
             if (auto) byItself += r.pkg else byItself -= r.pkg
@@ -609,6 +610,7 @@ object IconPackExport {
                     }
                 }
             }
+            return true
         }
 
         /** Whether a version of pack [pkg] is being made, or waits to be installed. */
@@ -930,13 +932,17 @@ object IconPackExport {
         val end = android.os.SystemClock.uptimeMillis() + java.util.concurrent.TimeUnit.MINUTES.toMillis(8)
         val done = HashSet<String>()
         while (android.os.SystemClock.uptimeMillis() < end) {
+            // (One being made, such as one asked for, comes first: this one wouldn't wait for it, see Task.export.)
+            if (Task.running != null) {
+                Thread.sleep(500)
+                continue
+            }
             val next = nextStale(ctx, asked, done) ?: return
-            done += next.pkg
             // (One silent update every 30 seconds at most: see lastCommit.)
             silentWait().takeIf { lastCommit > 0 && it > 0 }?.let { Thread.sleep(it) }
             val started = java.util.concurrent.CountDownLatch(1)
             main.post {
-                Task.export(ctx, next, auto = true)
+                if (Task.export(ctx, next, auto = true)) done += next.pkg
                 started.countDown()
             }
             started.await()

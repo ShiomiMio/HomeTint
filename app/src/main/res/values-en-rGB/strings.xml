@@ -6,6 +6,7 @@
     <string name="color_mode">Colour spec</string>
     <string name="color_mode_summary">Material colour spec version</string>
     <string name="library_license">Licence</string>
+    <string name="pack_colors">Icon colours</string>
     <string name="section_color">Colour icons</string>
     <string name="content_both">Monet and colour</string>
     <string name="color_shape">Colour icon shape</string>

@@ -172,6 +172,10 @@ object Theming {
     /** The same of a [hue] alone (0 to 359). */
     internal fun paletteOfHue(hue: Int): Palette = paletteOf(Hct.from(hue.toDouble(), 48.0, 50.0))
 
+    /** That palette's primary colour (tone 40, in [dark] mode 80). */
+    internal fun accentOfHue(hue: Int, dark: Boolean): Int =
+        dynamicScheme(Variant.TONAL_SPOT, Hct.from(hue.toDouble(), 48.0, 50.0), dark, 0.0, ColorSpec.SpecVersion.SPEC_2021).primary
+
     /** The hue of [argb], as [paletteOfHue] takes it. */
     internal fun hueOf(argb: Int): Int = Math.round(Hct.fromInt(argb).hue).toInt().mod(360)
 

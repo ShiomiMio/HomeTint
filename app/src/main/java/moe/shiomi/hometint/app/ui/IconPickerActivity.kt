@@ -267,6 +267,13 @@ class IconPickerActivity : ComposeActivity() {
         return t == cn.packageName || t == cn.packageName + "/" + cn.className
     }
 
+    /** What library [lib] has for the app as one of a kind of system app, when it has no icon of its own (Store.standIns). */
+    private fun standIn(lib: LibraryRef): LibIcon? {
+        val cn = target ?: return null
+        val all = Store.standInsOf(lib, mode == MODE_COLOR)
+        return all[cn.packageName + "/" + cn.className] ?: all[cn.packageName]
+    }
+
     private fun load(ctx: Context, selected: String?): Groups {
         val size = ctx.resources.getDimensionPixelSize(R.dimen.grid_icon)
         val around = Previews.surroundings(ctx)
@@ -369,7 +376,7 @@ class IconPickerActivity : ComposeActivity() {
                     }
                 }.sortedByDescending { it.color }
                 // This app's icons from every library first, whichever one is open; then the other icons of that one.
-                val suggested = if (mode == MODE_BROWSE) emptyList() else suggestedIcons(libs, mode == MODE_COLOR, Store::libraryIcons) { suggestedFor(it) }
+                val suggested = if (mode == MODE_BROWSE) emptyList() else suggestedIcons(libs, mode == MODE_COLOR, Store::libraryIcons, ::standIn) { suggestedFor(it) }
                 val cells = suggested.map { (from, icon) -> cell(from, icon, suggested = true) } +
                     icons.filter { mode == MODE_BROWSE || !suggestedFor(it.target) }.map { cell(lib, it, suggested = false) }
                 Groups(libs.map { it.id to it.title(locale) }, cells, around)
@@ -403,9 +410,11 @@ class IconPickerActivity : ComposeActivity() {
 
 /**
  * The [color] (else Monet) icons of [libs] (each one's by [icons]) for an app ([mine]: whether a target is it), each with its
- * library; a picture several of them have only once, from the first.
+ * library, before them the one a library has for its kind of system app ([standIn]); a picture several of them have only
+ * once, from the first.
  */
 internal fun suggestedIcons(
-    libs: List<LibraryRef>, color: Boolean, icons: (String) -> List<LibIcon>, mine: (String?) -> Boolean,
+    libs: List<LibraryRef>, color: Boolean, icons: (String) -> List<LibIcon>, standIn: (LibraryRef) -> LibIcon? = { null }, mine: (String?) -> Boolean,
 ): List<Pair<LibraryRef, LibIcon>> =
-    libs.flatMap { lib -> icons(lib.id).filter { it.color == color && mine(it.target) }.map { lib to it } }.distinctBy { (_, icon) -> icon.file }
+    libs.flatMap { lib -> (listOfNotNull(standIn(lib)) + icons(lib.id).filter { it.color == color && mine(it.target) }).map { lib to it } }
+        .distinctBy { (_, icon) -> icon.file }

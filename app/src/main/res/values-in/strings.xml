@@ -323,7 +323,7 @@
     <string name="pack_colors">Warna ikon</string>
     <string name="pack_colors_wallpaper">Wallpaper</string>
     <string name="pack_colors_plain">Hitam putih</string>
-    <string name="pack_colors_own">Khusus</string>
+    <string name="pack_colors_own">Kustom</string>
     <string name="pack_hue">Rona</string>
     <string name="pack_range">Rentang ikon</string>
     <string name="range_usable">Tanpa aplikasi sistem merek lain</string>

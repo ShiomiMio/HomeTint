@@ -41,6 +41,10 @@ class AppDetailTest {
         assertEquals("old", set.decides(other))
         assertNull(withOwn(before, pkg, main, target = main, value = null).decides(main))
         assertEquals(others, withOwn(set, pkg, main, target = main, value = null))
+        // Reset: this entry point only; the other one keeps what it had from the package, or its own.
+        val reset = withOwn(before, pkg, main, target = main, value = null, entries = listOf(main, other))
+        assertEquals(others + (other to "old"), reset)
+        assertEquals(others + (other to "two"), withOwn(before + (other to "two"), pkg, main, target = main, value = null, entries = listOf(main, other)))
     }
 
     @Test

@@ -24,4 +24,11 @@ class SuggestedIconsTest {
         assertEquals(listOf("L1" to "i1", "L2" to "i3", "L3" to "i4"), suggested(color = false))
         assertEquals(listOf("L1" to "c1"), suggested(color = true))
     }
+
+    @Test
+    fun anIconOfTheSameKindComesFirst() {
+        val phone = LibIcon("phone", "i9", "com.dialer")
+        val found = suggestedIcons(libs, false, { icons.getValue(it) }, { lib -> phone.takeIf { lib.id == "L2" } }) { it == "com.app" }
+        assertEquals(listOf("L1" to "i1", "L2" to "i9", "L3" to "i4"), found.map { (lib, icon) -> lib.id to icon.file })
+    }
 }

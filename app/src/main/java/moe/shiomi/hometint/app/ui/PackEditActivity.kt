@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -45,7 +43,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -595,21 +592,19 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     }
 }
 
-/** The [hue] of a pack's Monet icons: the colours it makes, and a slider over all of them. */
+/** The [hue] of a pack's Monet icons: the colour it is, and a slider over all of them. */
 @Composable
 private fun HueItem(hue: Int, label: String, shapes: ListItemShapes, onChange: (Int) -> Unit) {
     val state = remember(hue) { SliderState(hue.toFloat(), 0, 0f..PackColors.MAX_HUE.toFloat()) }
     val now = Math.round(state.value)
     val dark = isDark()
-    val (back, glyph) = remember(now, dark) { PackColors.pair(now, dark) }
+    val shown = remember(now, dark) { PackColors.accent(now, dark) }
     SegmentedListItem(
         verticalAlignment = listItemAlignment(),
         shapes = shapes,
         colors = segmentedColors(),
         leadingContent = {
-            Box(Modifier.size(Spacing.Space500).clip(CircleShape).background(Color(back)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_palette), contentDescription = null, tint = Color(glyph))
-            }
+            ListIcon(R.drawable.ic_palette, tint = Color(shown))
         },
         supportingContent = {
             Slider(

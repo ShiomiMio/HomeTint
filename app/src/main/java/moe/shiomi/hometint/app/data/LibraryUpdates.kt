@@ -126,6 +126,11 @@ object LibraryUpdates {
             // (What the user changed between the two stays theirs.)
             Libraries.restored(r.undo.lib, earlier.undo.lib, earlier.undo.after), earlier.undo.icons, combine(earlier.undo.rules, r.undo.rules), combine(earlier.undo.colorRules, r.undo.colorRules),
             extras = earlier.undo.extras, after = r.undo.after,
+            schemes = (earlier.undo.schemes.keys + r.undo.schemes.keys).associateWith { id ->
+                val a = earlier.undo.schemes[id]
+                val b = r.undo.schemes[id]
+                Libraries.Moved(combine(a?.rules.orEmpty(), b?.rules.orEmpty()), combine(a?.colorRules.orEmpty(), b?.colorRules.orEmpty()))
+            },
         ))
         write(ctx, listOf(merged) + old.filter { it.lib != r.lib })
     }
@@ -179,8 +184,10 @@ object LibraryUpdates {
         for (r in records) {
             r.undo.icons.forEach { if (it.color) colors += it.file else masks += it.file }
             r.undo.lib.cover?.let(colors::add)
-            r.undo.rules.values.forEach { (a, _) -> a?.takeIf { it.kind == moe.shiomi.hometint.core.Rules.Kind.FILE }?.arg?.let(masks::add) }
-            r.undo.colorRules.values.forEach { (a, _) -> a?.file?.let(colors::add) }
+            for (m in r.undo.schemes.values + Libraries.Moved(r.undo.rules, r.undo.colorRules)) {
+                m.rules.values.forEach { (a, _) -> a?.takeIf { it.kind == moe.shiomi.hometint.core.Rules.Kind.FILE }?.arg?.let(masks::add) }
+                m.colorRules.values.forEach { (a, _) -> a?.file?.let(colors::add) }
+            }
             r.undo.extras?.files?.forEach { if (Config.isColorId(it)) colors += it else masks += it }
         }
         return masks to colors
@@ -188,15 +195,28 @@ object LibraryUpdates {
 
     // (Stored with the configuration's own JSON for libraries, rules and colour rules: a configuration of one library.)
     private fun recordJson(r: Record): JSONObject {
-        val keys = (r.undo.rules.keys + r.undo.colorRules.keys)
-        fun rules(pick: (Pair<AppRule?, AppRule?>) -> AppRule?) = r.undo.rules.mapNotNull { (k, v) -> pick(v)?.let { k to it } }.toMap()
-        fun colors(pick: (Pair<ColorRule?, ColorRule?>) -> ColorRule?) = r.undo.colorRules.mapNotNull { (k, v) -> pick(v)?.let { k to it } }.toMap()
-        val before = Config(libraries = listOf(r.undo.lib), rules = rules { it.first }, colorRules = colors { it.first }).toJson()
-        val after = Config(libraries = listOfNotNull(r.undo.after), rules = rules { it.second }, colorRules = colors { it.second }).toJson()
-        return JSONObject().put("lib", r.lib).put("from", r.from).put("to", r.to).put("at", r.at).put("seen", r.seen)
-            .put("keys", JSONArray(keys.toList())).put("before", before).put("after", after)
+        return movedJson(Libraries.Moved(r.undo.rules, r.undo.colorRules), listOf(r.undo.lib), listOfNotNull(r.undo.after))
+            .put("lib", r.lib).put("from", r.from).put("to", r.to).put("at", r.at).put("seen", r.seen)
             .put("icons", Config.libIconsToJson(r.undo.icons))
             .apply { r.undo.extras?.let { put("extras", it.toJson()) } }
+            .apply { if (r.undo.schemes.isNotEmpty()) put("schemes", JSONObject().apply { r.undo.schemes.forEach { (id, m) -> put(id, movedJson(m)) } }) }
+    }
+
+    /** [m] as two configurations, before and after (with these libraries), and the apps it is about. */
+    private fun movedJson(m: Libraries.Moved, before: List<LibraryRef> = emptyList(), after: List<LibraryRef> = emptyList()): JSONObject {
+        fun rules(pick: (Pair<AppRule?, AppRule?>) -> AppRule?) = m.rules.mapNotNull { (k, v) -> pick(v)?.let { k to it } }.toMap()
+        fun colors(pick: (Pair<ColorRule?, ColorRule?>) -> ColorRule?) = m.colorRules.mapNotNull { (k, v) -> pick(v)?.let { k to it } }.toMap()
+        return JSONObject().put("keys", JSONArray((m.rules.keys + m.colorRules.keys).toList()))
+            .put("before", Config(libraries = before, rules = rules { it.first }, colorRules = colors { it.first }).toJson())
+            .put("after", Config(libraries = after, rules = rules { it.second }, colorRules = colors { it.second }).toJson())
+    }
+
+    private fun movedFrom(o: JSONObject, before: Config, after: Config): Libraries.Moved {
+        val keys = o.optJSONArray("keys")?.let { a -> (0 until minOf(a.length(), 5000)).map { a.optString(it) } }.orEmpty().toSet()
+        return Libraries.Moved(
+            keys.filter { it in before.rules || it in after.rules }.associateWith { before.rules[it] to after.rules[it] },
+            keys.filter { it in before.colorRules || it in after.colorRules }.associateWith { before.colorRules[it] to after.colorRules[it] },
+        )
     }
 
     private fun recordFrom(o: JSONObject): Record? {
@@ -204,14 +224,18 @@ object LibraryUpdates {
         val before = Config.fromJson(o.optJSONObject("before") ?: return null)
         val after = Config.fromJson(o.optJSONObject("after") ?: JSONObject())
         val entry = before.libraries.firstOrNull { it.id == lib } ?: return null
-        val keys = o.optJSONArray("keys")?.let { a -> (0 until minOf(a.length(), 5000)).map { a.optString(it) } }.orEmpty().toSet()
-        val rules = keys.filter { it in before.rules || it in after.rules }.associateWith { before.rules[it] to after.rules[it] }
-        val colors = keys.filter { it in before.colorRules || it in after.colorRules }.associateWith { before.colorRules[it] to after.colorRules[it] }
+        val moved = movedFrom(o, before, after)
+        val schemes = o.optJSONObject("schemes")?.let { all ->
+            all.keys().asSequence().mapNotNull { id ->
+                val m = all.optJSONObject(id) ?: return@mapNotNull null
+                id to movedFrom(m, Config.fromJson(m.optJSONObject("before") ?: JSONObject()), Config.fromJson(m.optJSONObject("after") ?: JSONObject()))
+            }.toMap()
+        }.orEmpty()
         val icons = Config.libIconsFromJson(o.optJSONObject("icons") ?: JSONObject())
         return Record(lib, moe.shiomi.hometint.format.Safe.text(o.optString("from"), LibraryRef.VERSION_MAX),
             moe.shiomi.hometint.format.Safe.text(o.optString("to"), LibraryRef.VERSION_MAX), o.optLong("at"),
-            Libraries.UpdateUndo(entry, icons, rules, colors, extras = o.optJSONObject("extras")?.let(PackExtras::fromJson)?.takeIf { !it.isEmpty },
-                after = after.libraries.firstOrNull { it.id == lib }),
+            Libraries.UpdateUndo(entry, icons, moved.rules, moved.colorRules, extras = o.optJSONObject("extras")?.let(PackExtras::fromJson)?.takeIf { !it.isEmpty },
+                after = after.libraries.firstOrNull { it.id == lib }, schemes = schemes),
             o.optBoolean("seen", false))
     }
 

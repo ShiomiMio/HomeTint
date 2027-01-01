@@ -788,6 +788,12 @@ object Store {
         return out
     }
 
+    /** What library [lib] alone, applied or not, gives apps it has no [color] (else Monet) icon of their own for ([standIns]). */
+    fun standInsOf(lib: LibraryRef, color: Boolean): Map<String, LibIcon> {
+        val own = libraryIcons(lib.id).filter { it.color == color }.mapNotNullTo(HashSet()) { it.target }
+        return standIns(Config(libraries = listOf(lib.copy(enabled = true)), sameKind = config.sameKind), null, color, own).associate { it.target to it.icon }
+    }
+
     private const val PHONE = "dialer"
 
     /** Whether [target] is Phone as an entry point of a Contacts package. */

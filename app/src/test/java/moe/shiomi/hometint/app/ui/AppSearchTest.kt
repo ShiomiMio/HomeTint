@@ -14,7 +14,8 @@ class AppSearchTest {
     private val latin = mapOf(
         '微' to "wei", '信' to "xin", '支' to "zhi", '付' to "fu", '宝' to "bao", '音' to "yin", '乐' to "le", '高' to "gao", '地' to "de", '图' to "tu",
         '网' to "wang", '易' to "yi", '云' to "yun", '银' to "yin", '行' to "xing", '招' to "zhao", '商' to "shang", '程' to "cheng", '旅' to "lu",
-        '江' to "jiang", '长' to "zhang", '家' to "jia", '站' to "zhan",
+        '江' to "jiang", '长' to "zhang", '家' to "jia", '站' to "zhan", '建' to "jian", '生' to "sheng", '活' to "huo", '重' to "zhong", '庆' to "qing",
+        '农' to "nong", '返' to "fan", '未' to "wei", '来' to "lai",
     )
 
     private fun read(s: String) = s.map { latin.getValue(it) }.joinToString(" ")
@@ -55,7 +56,7 @@ class AppSearchTest {
     }
 
     @Test
-    fun charactersWithSeveralReadingsGoByTheWord() {
+    fun charactersWithSeveralReadingsAreFoundByEach() {
         assertTrue(finds("网易云音乐", "wyyyy"))
         assertTrue(finds("网易云音乐", "yunyinyue"))
         assertTrue(finds("乐高", "legao"))
@@ -64,6 +65,11 @@ class AppSearchTest {
         assertTrue(finds("行程", "xingcheng"))
         assertTrue(finds("长江", "changjiang"))
         assertTrue(finds("家长", "jiazhang"))
+        for (q in listOf("jianhang", "jianhangshenghuo", "jhsh", "hangsh")) assertTrue(q, finds("建行生活", q))
+        for (q in listOf("chongqing", "cqnsh", "nongshanghang")) assertTrue(q, finds("重庆农商行", q))
+        for (q in listOf("chongfan", "cfwl", "fanwei")) assertTrue(q, finds("重返未来：1999", q))
+        // (A query still has to go on with what follows.)
+        assertFalse(finds("建行生活", "jianhangx"))
     }
 
     @Test

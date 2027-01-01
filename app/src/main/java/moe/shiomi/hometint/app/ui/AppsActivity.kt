@@ -195,7 +195,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     val sources by produceState<List<LibraryChoice>?>(null, editing, chosen, tick) {
         val kind = editing
         value = if (kind != BatchEdit.SOURCE && kind != BatchEdit.COLOR) null else withContext(Dispatchers.IO) {
-            runCatching { LibraryChoice.of(Store.config.libraries, chosen, kind == BatchEdit.COLOR, Store::libraryIcons) }.getOrDefault(emptyList())
+            runCatching { LibraryChoice.of(Store.config.libraries, chosen, kind == BatchEdit.COLOR, Store::libraryIcons) { Store.standInsOf(it, kind == BatchEdit.COLOR) } }.getOrDefault(emptyList())
         }
     }
     // The apps' names as they are typed in pinyin (the plain search works until they are read).
@@ -519,9 +519,12 @@ internal fun batchSource(kind: Rules.Kind): BatchChange = { _, old, color ->
 private fun batchColor(color: ColorRule?): BatchChange = { _, rule, _ -> rule to color }
 
 /** Library [lib]'s icons of one kind, by what each is for: the chosen apps can all be given their own icon from it. */
-internal class LibraryChoice(val lib: LibraryRef, private val icons: Map<String, LibIcon>) {
-    /** Its icon for app [target] ("package/class"): one for that entry point before the app's. */
-    fun iconFor(target: String): LibIcon? = icons[target] ?: icons[target.substringBefore('/')]
+internal class LibraryChoice(val lib: LibraryRef, private val icons: Map<String, LibIcon>, private val standIns: Map<String, LibIcon> = emptyMap()) {
+    /**
+     * Its icon for app [target] ("package/class"): one for that entry point before the app's, and as on the home screen one
+     * of the same kind of system app where it has none (Store.standIns).
+     */
+    fun iconFor(target: String): LibIcon? = listOf(target, target.substringBefore('/')).firstNotNullOfOrNull { icons[it] ?: standIns[it] }
 
     /** Each app's Monet icon from here, as one picked on its page (AppDetailActivity): it keeps its size. */
     fun monet(): BatchChange = { target, old, color ->
@@ -535,12 +538,15 @@ internal class LibraryChoice(val lib: LibraryRef, private val icons: Map<String,
 
     companion object {
         /** Those of [libraries] (with their [icons]) that have a [color] (else Monet) icon for one of the apps [targets]. */
-        fun of(libraries: List<LibraryRef>, targets: List<String>, color: Boolean, icons: (String) -> List<LibIcon>): List<LibraryChoice> =
+        fun of(
+            libraries: List<LibraryRef>, targets: List<String>, color: Boolean, icons: (String) -> List<LibIcon>,
+            standIns: (LibraryRef) -> Map<String, LibIcon> = { emptyMap() },
+        ): List<LibraryChoice> =
             libraries.filter { (if (color) it.color else it.count) > 0 }.map { lib ->
                 val own = LinkedHashMap<String, LibIcon>()
                 // (A borrowed icon's copy, with a source, only where the library has no other.)
                 for (icon in icons(lib.id).filter { it.color == color }.sortedBy { it.source != null }) icon.target?.let { own.putIfAbsent(it, icon) }
-                LibraryChoice(lib, own)
+                LibraryChoice(lib, own, standIns(lib))
             }.filter { l -> targets.any { l.iconFor(it) != null } }
     }
 }
@@ -562,14 +568,19 @@ internal class BatchBefore(val count: Int, private val rules: Map<String, AppRul
 internal fun batchEdit(ctx: Context, targets: List<String>, change: BatchChange): BatchBefore? {
     val apps = Apps.load(ctx).associateBy { it.activityTarget }
     val c = Store.config
-    val (made, before) = batchConfig(c, targets.mapNotNull { t -> apps[t]?.let { t to Apps.targetOf(it) } }, change) ?: return null
+    val (made, before) = batchConfig(c, targets.mapNotNull { t -> apps[t]?.let { t to Apps.targetOf(it) } }, change, Apps::entriesOf) ?: return null
     Store.keepFilesForUndo()
     Store.update { it.copy(rules = made.rules, colorRules = made.colorRules) }
     return before
 }
 
-/** [c] with [change] made to [apps] (each one's activity target, and the name its settings are kept under: Apps.targetOf); null when it changes none. */
-internal fun batchConfig(c: Config, apps: List<Pair<String, String>>, change: BatchChange): Pair<Config, BatchBefore>? {
+/**
+ * [c] with [change] made to [apps] (each one's activity target, and the name its settings are kept under: Apps.targetOf;
+ * [entries]: all of a package's entry points); null when it changes none.
+ */
+internal fun batchConfig(
+    c: Config, apps: List<Pair<String, String>>, change: BatchChange, entries: (String) -> List<String> = { emptyList() },
+): Pair<Config, BatchBefore>? {
     var rules = LinkedHashMap(c.rules)
     var colors = LinkedHashMap(c.colorRules)
     val touched = LinkedHashSet<String>()
@@ -578,9 +589,10 @@ internal fun batchConfig(c: Config, apps: List<Pair<String, String>>, change: Ba
         val pkg = target.substringBefore('/')
         val (rule, color) = change(target, c.rules[target] ?: c.rules[pkg], c.colorRules[target] ?: c.colorRules[pkg]) ?: continue
         // (Under one name only, as its own page keeps them.)
-        rules = withOwn(rules, pkg, target, key, rule?.takeUnless { it.isNoop })
-        colors = withOwn(colors, pkg, target, key, color)
-        touched += listOf(target, pkg)
+        val all = entries(pkg)
+        rules = withOwn(rules, pkg, target, key, rule?.takeUnless { it.isNoop }, all)
+        colors = withOwn(colors, pkg, target, key, color, all)
+        touched += listOf(target, pkg) + all
         count++
     }
     if (count == 0) return null

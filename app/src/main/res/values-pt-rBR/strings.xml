@@ -321,7 +321,7 @@
     <string name="state_collapsed">Recolhido</string>
     <string name="homepage_invalid">Digite um endereço que comece com https://</string>
     <string name="pack_colors">Cores dos ícones</string>
-    <string name="pack_colors_wallpaper">Papel de parede</string>
+    <string name="pack_colors_wallpaper">Plano de fundo</string>
     <string name="pack_colors_plain">Preto e branco</string>
     <string name="pack_colors_own">Personalizada</string>
     <string name="pack_hue">Matiz</string>

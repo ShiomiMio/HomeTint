@@ -140,6 +140,18 @@ class LibraryUpdateTest {
         assertEquals(listOf("One", "Two"), r.schemes.map { it.name })
     }
 
+    /** A picture two libraries share, picked from the other one: that library didn't change. */
+    @Test
+    fun remapLeavesAnotherLibrarysColourIcon() {
+        val old = listOf(LibIcon("A", "c-old", "com.a", color = true))
+        val new = listOf(LibIcon("A", "c-new", "com.a", color = true))
+        val theirs = ColorRule("c-old", from = "library", label = "Other")
+        val c = Config(colorRules = mapOf("com.a" to ColorRule("c-old", from = "library", label = "Mine"), "com.b" to theirs))
+        val r = Libraries.remap(c, "Lx", old, new, elsewhere = setOf(theirs))
+        assertEquals("c-new", r.colorRules.getValue("com.a").file)
+        assertEquals(theirs, r.colorRules.getValue("com.b"))
+    }
+
     @Test
     fun packTargets() {
         assertEquals("com.x/com.x.Main", LibraryMaker.packTarget("ComponentInfo{com.x/com.x.Main}"))

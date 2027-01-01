@@ -249,7 +249,7 @@ object Libraries {
                                 made.keep?.let { k -> bestEffort { k(ref.id) } }
                                 // (A theme that couldn't be kept: the one before stays.)
                                 if (made.keep != null && aside != null && Store.themeOriginal(ref.id) == null) Store.putThemeBack(ref.id, aside)
-                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras, u.after)
+                                undo = UpdateUndo(u.lib, u.icons, u.rules, u.colorRules, aside?.takeIf { it.isFile }, u.extras, u.after, u.schemes)
                                 // (An earlier update installed by itself: its Undo would now take this one back too.)
                                 LibraryUpdates.forget(app, ref.id)
                                 ref
@@ -380,7 +380,12 @@ object Libraries {
         val extras: PackExtras? = null,
         /** The entry as the update left it: what differs from it at the Undo, the user changed since ([restored]). */
         val after: LibraryRef? = null,
+        /** The settings it moved in saved schemes, by scheme. */
+        val schemes: Map<String, Moved> = emptyMap(),
     )
+
+    /** Per-app settings an update moved (key -> before and after). */
+    class Moved(val rules: Map<String, Pair<AppRule?, AppRule?>>, val colorRules: Map<String, Pair<ColorRule?, ColorRule?>>)
 
     /**
      * Replaces library [id]'s icons with [made]'s: its place in the list, its switch, the shape chosen when it was applied
@@ -392,6 +397,7 @@ object Libraries {
         if (Store.config.libraries.none { it.id == id }) throw IllegalStateException("library removed")
         val oldIcons = Store.libraryIcons(id)
         val oldExtras = Store.packExtras(id)
+        val elsewhere = pickedElsewhere(Store.config, id)
         Store.keepFilesForUndo()
         Store.writeLibrary(id, made.icons)
         Store.writePackExtras(id, made.extras)
@@ -399,8 +405,10 @@ object Libraries {
         Store.update { c ->
             val old = c.libraries.firstOrNull { it.id == id } ?: return@update c
             val r = merged(old, made.entry(id, old), made.zip, made.edited)
-            val m = remap(c, id, oldIcons, made.icons)
-            done = r to UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras, after = r)
+            val m = remap(c, id, oldIcons, made.icons, elsewhere)
+            val schemes = c.schemes.zip(m.schemes).filter { (a, b) -> a != b }
+                .associate { (a, b) -> a.id to Moved(diff(a.look.rules, b.look.rules), diff(a.look.colorRules, b.look.colorRules)) }
+            done = r to UpdateUndo(old, oldIcons, diff(c.rules, m.rules), diff(c.colorRules, m.colorRules), extras = oldExtras, after = r, schemes = schemes)
             m.copy(libraries = c.libraries.map { if (it.id == id) r else it })
         }
         // The icons changed even when the entry didn't: previews and the launcher read them again.
@@ -418,48 +426,40 @@ object Libraries {
     @WorkerThread
     fun undo(u: UpdateUndo) {
         Store.keepFilesForUndo()
-        val icons = Store.libraryIcons(u.lib.id)
-        val elsewhere = pickedElsewhere(Store.config, u.lib.id)
         Store.writeLibrary(u.lib.id, u.icons)
         Store.writePackExtras(u.lib.id, u.extras)
         u.theme?.let { Store.putThemeBack(u.lib.id, it) }
         Store.update { c ->
             if (c.libraries.none { it.id == u.lib.id }) return@update c
-            val rules = LinkedHashMap(c.rules)
-            for ((k, v) in u.rules) if (rules[k] == v.second) { val before = v.first; if (before == null) rules.remove(k) else rules[k] = before }
-            val colors = LinkedHashMap(c.colorRules)
-            for ((k, v) in u.colorRules) if (colors[k] == v.second) { val before = v.first; if (before == null) colors.remove(k) else colors[k] = before }
-            c.copy(libraries = c.libraries.map { if (it.id == u.lib.id) restored(it, u.lib, u.after) else it }, rules = rules, colorRules = colors,
-                schemes = schemesBefore(c.schemes, u, icons, elsewhere))
+            c.copy(
+                libraries = c.libraries.map { if (it.id == u.lib.id) restored(it, u.lib, u.after) else it },
+                rules = putBack(c.rules, u.rules), colorRules = putBack(c.colorRules, u.colorRules),
+                schemes = c.schemes.map { s ->
+                    val moved = u.schemes[s.id] ?: return@map s
+                    s.copy(look = s.look.copy(rules = putBack(s.look.rules, moved.rules), colorRules = putBack(s.look.colorRules, moved.colorRules)))
+                },
+            )
         }
         Store.touched()
     }
 
-    /**
-     * Saved [schemes] before update [u]: their icons of the library ([icons]: its own until now) are the earlier ones
-     * again. A setting the update moved in the look in use too goes back as it does there; any other as an update moves
-     * it, the other way round (also in schemes saved since, which would otherwise show a version that isn't here), but for
-     * colour icons picked [elsewhere].
-     */
-    internal fun schemesBefore(schemes: List<Scheme>, u: UpdateUndo, icons: List<LibIcon>, elsewhere: Set<ColorRule> = emptySet()): List<Scheme> {
-        fun <V : Any> back(now: Map<String, V>, moved: Map<String, V>, inUse: Map<String, Pair<V?, V?>>): Map<String, V> =
-            now.mapValues { (k, v) -> inUse[k]?.takeIf { it.second == v }?.first ?: moved[k] ?: v }
-        return schemes.map { s ->
-            val moved = remap(s.look, u.lib.id, icons, u.icons)
-            val colors = moved.colorRules.filterKeys { s.look.colorRules[it] !in elsewhere }
-            s.copy(look = s.look.copy(rules = back(s.look.rules, moved.rules, u.rules), colorRules = back(s.look.colorRules, colors, u.colorRules)))
-        }
+    /** [now] with what an update [moved] as it was before, but for what was changed again since. */
+    private fun <V : Any> putBack(now: Map<String, V>, moved: Map<String, Pair<V?, V?>>): Map<String, V> {
+        val out = LinkedHashMap(now)
+        for ((k, v) in moved) if (out[k] == v.second) { val before = v.first; if (before == null) out.remove(k) else out[k] = before }
+        return out
     }
 
     /**
-     * The colour icons in [c]'s saved schemes that were picked from another library than [id]: a colour rule keeps only its
-     * library's name, and libraries by one author often share their pictures.
+     * The colour icons in [c], and in its saved schemes, that were picked from another library than [id]: a colour rule
+     * keeps only its library's name, and libraries by one author often share their pictures.
      */
     private fun pickedElsewhere(c: Config, id: String): Set<ColorRule> {
-        val picked = c.schemes.flatMapTo(HashSet()) { it.look.colorRules.values }
+        val picked = (c.schemes.map { it.look } + c).flatMapTo(HashSet()) { it.colorRules.values }
+        val own = c.libraries.firstOrNull { it.id == id }?.name
         val out = HashSet<ColorRule>()
         for (lib in c.libraries) {
-            val named = picked.filter { it.from == "library" && it.label == lib.name }
+            val named = picked.filter { it.from == "library" && it.label == lib.name && it.label != own }
             if (lib.id == id || named.isEmpty()) continue
             val files = Store.libraryIcons(lib.id).filter { it.color }.mapTo(HashSet()) { it.file }
             out += named.filter { it.file in files }
@@ -516,9 +516,9 @@ object Libraries {
     /**
      * Per-app settings that use [old] icons of library [libId] (Monet rules made from it, colour icons picked from it)
      * pointed at the icon for the same app in [new], else the one with the same name; left as they are when it has none.
-     * Those in saved schemes too: going back to one shows the library as it is now.
+     * Those in saved schemes too: going back to one shows the library as it is now. Colour icons picked [elsewhere] stay.
      */
-    internal fun remap(c: Config, libId: String, old: List<LibIcon>, new: List<LibIcon>): Config {
+    internal fun remap(c: Config, libId: String, old: List<LibIcon>, new: List<LibIcon>, elsewhere: Set<ColorRule> = emptySet()): Config {
         fun match(o: LibIcon) = new.firstOrNull { it.color == o.color && o.target != null && it.target == o.target }
             ?: new.firstOrNull { it.color == o.color && it.name == o.name }
         // The old icon a setting of [key] used: the file is a content hash, so several apps may share it; the one for
@@ -535,7 +535,7 @@ object Libraries {
             r.copy(arg = n.file, origin = origin.copy(name = n.name))
         }
         fun colors(look: Config) = look.colorRules.mapValues { (key, r) ->
-            if (r.from != "library" || r.file == null) return@mapValues r
+            if (r.from != "library" || r.file == null || r in elsewhere) return@mapValues r
             val o = oldIcon(key, r.file, true) ?: return@mapValues r
             val n = match(o) ?: return@mapValues r
             r.copy(file = n.file)

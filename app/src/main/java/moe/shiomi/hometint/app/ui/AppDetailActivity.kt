@@ -674,6 +674,7 @@ private fun appLabel(ctx: Context, arg: String?): String? {
 /** Edits one app's rule; image work runs off the main thread. */
 private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     val target = Apps.targetOf(entry)
+    private val entries = Apps.entriesOf(entry.pkg)
 
     /** Sets (or clears, null) this app's colour icon. */
     fun setColor(r: ColorRule?) {
@@ -682,7 +683,7 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     }
 
     /** [all] with [value] as this app's own, whichever name it was under ([withOwn]). */
-    fun <V : Any> own(all: Map<String, V>, value: V?) = withOwn(all, entry.pkg, entry.activityTarget, target, value)
+    fun <V : Any> own(all: Map<String, V>, value: V?) = withOwn(all, entry.pkg, entry.activityTarget, target, value, entries)
 
     /** An icon pack's drawable as this app's colour icon. */
     suspend fun colorFromPack(pack: String, drawable: String, shape: ColorShape): Boolean = withContext(Dispatchers.IO) {
@@ -717,7 +718,7 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     }
 
     fun current(): Before = Store.config.let { c ->
-        val names = listOf(entry.pkg, entry.activityTarget)
+        val names = listOf(entry.pkg, entry.activityTarget) + entries
         Before(names.associateWith { c.rules[it] }, names.associateWith { c.colorRules[it] })
     }
 

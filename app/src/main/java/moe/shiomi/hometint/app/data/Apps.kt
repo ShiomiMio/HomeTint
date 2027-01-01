@@ -88,6 +88,9 @@ object Apps {
         return if (all.count { it.pkg == entry.pkg } > 1) entry.activityTarget else entry.pkg
     }
 
+    /** The entry points of app [pkg] in the launcher, as settings are kept under ([withOwn]). */
+    fun entriesOf(pkg: String): List<String> = cache.orEmpty().filter { it.pkg == pkg }.map { it.activityTarget }
+
     fun ruleFor(c: Config, entry: AppEntry): Pair<String, AppRule?> {
         val key = targetOf(entry)
         return key to (c.rules[entry.activityTarget] ?: c.rules[entry.pkg])
@@ -478,13 +481,20 @@ object Previews {
 
 /**
  * [all] (rules or colour icons, by app) with [value] as one app's own (null: none). They are kept under [target]: the package
- * [pkg], or its entry point [activity], read before the package, when it has several. An update that changes how many
- * there are changes the target: what is left under the other name must not go on deciding. (With a value, the package's
- * stays for the other entry points.)
+ * [pkg], or its entry point [activity], read before the package, when it has several ([entries]: all of them). An update
+ * that changes how many there are changes the target: what is left under the other name must not go on deciding. The other
+ * entry points keep what they have from the package.
  */
-internal fun <V : Any> withOwn(all: Map<String, V>, pkg: String, activity: String, target: String, value: V?): LinkedHashMap<String, V> {
+internal fun <V : Any> withOwn(
+    all: Map<String, V>, pkg: String, activity: String, target: String, value: V?, entries: List<String> = emptyList(),
+): LinkedHashMap<String, V> {
     val out = LinkedHashMap(all)
     if (value == null || target == pkg) out.remove(activity)
-    if (value == null) out.remove(pkg) else out[target] = value
+    if (value != null) {
+        out[target] = value
+        return out
+    }
+    val shared = out.remove(pkg)
+    if (shared != null) for (e in entries) if (e != activity) out.putIfAbsent(e, shared)
     return out
 }

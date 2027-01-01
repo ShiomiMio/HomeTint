@@ -30,7 +30,7 @@ class BatchChangeTest {
     private val people = "com.contacts/.People"
     private val other = "com.other/.Main"
 
-    private fun choices(targets: List<String>, color: Boolean = false) = LibraryChoice.of(listOf(one, two), targets, color) { icons.getValue(it) }
+    private fun choices(targets: List<String>, color: Boolean = false) = LibraryChoice.of(listOf(one, two), targets, color, { icons.getValue(it) })
 
     @Test
     fun aLibraryIsOfferedForTheAppsItHasAnIconFor() {
@@ -59,6 +59,25 @@ class BatchChangeTest {
         assertEquals("contacts", choices(listOf(people)).single().iconFor(people)?.name)
     }
 
+    /** Phone in the Contacts package gets the library's Phone, not its Contacts; other brands' apps of a kind the one it has. */
+    @Test
+    fun anAppWithoutAnIconGetsOneOfItsKind() {
+        val dialer = LibIcon("dialer", "i6", "com.android.dialer")
+        val people = LibIcon("contacts", "i7", "com.contacts")
+        fun of(vararg t: String) = LibraryChoice.of(listOf(one), t.toList(), false, { listOf(dialer, people) }) { mapOf(phone to dialer, "com.clock" to dialer) }.single()
+        assertEquals("dialer", of(phone).iconFor(phone)?.name)
+        assertEquals("contacts", of(this.people).iconFor(this.people)?.name)
+        assertEquals("dialer", of("com.clock/.Main").iconFor("com.clock/.Main")?.name)
+    }
+
+    @Test
+    fun resettingOneEntryPointLeavesTheOther() {
+        val before = Config(rules = mapOf("com.contacts" to AppRule(Rules.Kind.NONE)))
+        val (after, undo) = batchConfig(before, listOf(phone to phone), { _, _, _ -> null to null }) { listOf(phone, people) }!!
+        assertEquals(mapOf(people to AppRule(Rules.Kind.NONE)), after.rules)
+        assertEquals(1, undo.count)
+    }
+
     @Test
     fun aColourIconKeepsItsShape() {
         val before = Config(colorRules = mapOf("com.maps" to ColorRule(null, ColorShape.SYSTEM)))
@@ -75,7 +94,7 @@ class BatchChangeTest {
     @Test
     fun aBorrowedIconsCopyComesAfterTheLibrarysOwn() {
         val copies = listOf(LibIcon("borrowed", "i8", "com.maps", source = "pkg:com.other"), LibIcon("own", "i9", "com.maps"))
-        assertEquals("own", LibraryChoice.of(listOf(one), listOf(maps), false) { copies }.single().iconFor(maps)?.name)
-        assertEquals("borrowed", LibraryChoice.of(listOf(one), listOf(maps), false) { copies.take(1) }.single().iconFor(maps)?.name)
+        assertEquals("own", LibraryChoice.of(listOf(one), listOf(maps), false, { copies }).single().iconFor(maps)?.name)
+        assertEquals("borrowed", LibraryChoice.of(listOf(one), listOf(maps), false, { copies.take(1) }).single().iconFor(maps)?.name)
     }
 }

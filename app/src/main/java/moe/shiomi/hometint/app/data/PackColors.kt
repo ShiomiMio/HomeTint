@@ -24,6 +24,9 @@ internal object PackColors {
 
     fun of(id: String): Int? = if (id == "plain") PLAIN else id.toIntOrNull()?.takeIf { it in 0..MAX_HUE }
 
+    /** The palette's own colour for [hue], for a page by day or in [dark] mode. */
+    fun accent(hue: Int, dark: Boolean): Int = Theming.accentOfHue(hue, dark)
+
     /** Background and glyph, by day or in [dark] mode. */
     fun pair(tint: Int, dark: Boolean): Pair<Int, Int> {
         if (tint == PLAIN) return if (dark) BLACK to WHITE else WHITE to BLACK

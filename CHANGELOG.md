@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Monet icon packs can have colors of their own: black and white or any hue, instead of the wallpaper's.
-- App search finds Chinese names by pinyin and by initials: "weixin" or "wx" for 微信.
-- Choosing an icon for an app suggests the ones every library here has for it, not only the applied ones'.
+- Searching apps, icons and settings finds Chinese names by pinyin and by initials: "weixin" or "wx" for 微信.
+- Choosing an icon for an app suggests the ones every library here has for it, not only those of the library that is open.
 - Chosen apps can be given one library's icons in one go.
 - A color icon pack on Home opens the list of apps it has no icon for.
 - Icon range for icon packs can leave out the system apps only other brands' phones have, and keep everything else.

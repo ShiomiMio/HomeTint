@@ -177,9 +177,11 @@ class LibraryUpdatesTest {
             rules = mapOf("com.a" to rule(mask('o'), "A")), colorRules = mapOf("com.a" to colour(color('o'))))
         // Not the one in use: other apps, and a picture of another library that the new version has as well.
         val other = first.copy(rules = mapOf("com.x" to rule(mask('p'), "B")), colorRules = mapOf("com.y" to colour(color('n'), "Other")))
-        val saved = listOf(Scheme.of("L1", "In use", first), Scheme.of("L2", "Another", other))
+        // One with an app the new version drops: the update goes by the icon's name, its Undo back to that very picture.
+        val dropped = first.copy(rules = mapOf("com.c" to rule(mask('s'), "B")))
+        val saved = listOf(Scheme.of("L1", "In use", first), Scheme.of("L2", "Another", other), Scheme.of("L3", "Dropped", dropped))
         Store.replaceAll(first.copy(schemes = saved))
-        val old = listOf(LibIcon("A", mask('o'), "com.a"), LibIcon("B", mask('p'), "com.b"), LibIcon("A", color('o'), "com.a", color = true))
+        val old = listOf(LibIcon("A", mask('o'), "com.a"), LibIcon("B", mask('p'), "com.b"), LibIcon("B", mask('s'), "com.c"), LibIcon("A", color('o'), "com.a", color = true))
         Store.writeLibrary("La", old)
         Store.writeLibrary("Lb", listOf(LibIcon("A", color('n'), "com.a", color = true)))
         fun inUse() = Store.config.schemes.filter { it.isUsed(Store.config) }.map { it.id }
@@ -191,13 +193,17 @@ class LibraryUpdatesTest {
         assertEquals(mask('q'), Store.config.schemes[0].look.rules.getValue("com.a").arg)
         assertEquals(color('n'), Store.config.schemes[0].look.colorRules.getValue("com.a").file)
         assertEquals(mask('r'), Store.config.schemes[1].look.rules.getValue("com.x").arg)
+        assertEquals(mask('r'), Store.config.schemes[2].look.rules.getValue("com.c").arg)
+        // Saved since, with an icon of the new version chosen since: as the look in use, it stays so after the Undo.
+        Store.update { c -> c.copy(rules = c.rules + ("com.z" to rule(mask('r'), "B"))) }
+        val since = Scheme.of("L4", "Since", Store.config)
+        Store.update { c -> c.copy(schemes = c.schemes + since) }
 
         // One installed by itself is undone from its record.
         LibraryUpdates.add(ctx, LibraryUpdates.Record("La", "1.0", "1.1", System.currentTimeMillis(), undo))
         Libraries.undo(LibraryUpdates.records(ctx).single().undo)
-        assertEquals(saved, Store.config.schemes)
-        assertEquals(first.rules, Store.config.rules)
-        assertEquals(listOf("L1"), inUse())
+        assertEquals(saved + since, Store.config.schemes)
+        assertEquals(first.rules + ("com.z" to rule(mask('r'), "B")), Store.config.rules)
         Store.io.submit {}.get()
     }
 

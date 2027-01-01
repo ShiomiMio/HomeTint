@@ -321,7 +321,7 @@
     <string name="state_collapsed">Daraltıldı</string>
     <string name="homepage_invalid">https:// ile başlayan bir adres girin</string>
     <string name="pack_colors">Simge renkleri</string>
-    <string name="pack_colors_wallpaper">Duvar kâğıdı</string>
+    <string name="pack_colors_wallpaper">Duvar kağıdı</string>
     <string name="pack_colors_plain">Siyah beyaz</string>
     <string name="pack_colors_own">Özel</string>
     <string name="pack_hue">Renk tonu</string>
