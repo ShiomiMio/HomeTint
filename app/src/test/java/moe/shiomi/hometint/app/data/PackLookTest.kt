@@ -2,15 +2,28 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import moe.shiomi.hometint.app.TestContext
 import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.Style
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 
 /** The shape and size a pack gives its icons: which packs have a look of their own. */
 class PackLookTest {
+    private val ctx = TestContext()
+
+    @Before
+    fun setUp() = Store.init(ctx)
+
+    @After
+    fun tearDown() {
+        ctx.delete()
+    }
+
     private fun pack(style: Style = Style.COLOR, shape: PackShape = PackShape.SYSTEM, cut: Boolean = false, size: Float = 1f) =
         Record("p", "p", 1, style, false, 0, "", 0, shape = shape, cut = cut, size = size)
 
@@ -42,7 +55,8 @@ class PackLookTest {
         fun stamp(r: Record) = IconPackExport.settingsOf(c, r.style, r.shape, 1, null, PackLook.of(r))
         assertEquals(IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1), stamp(pack()))
         assertEquals(stamp(pack()), IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1, range = IconPackExport.Range.ALL))
-        assertNotEquals(stamp(pack()), IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1, range = IconPackExport.Range.INSTALLED))
+        val ranges = IconPackExport.Range.entries.map { IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1, range = it) }
+        assertEquals(ranges.size, ranges.toSet().size)
         assertNotEquals(stamp(pack()), stamp(pack(cut = true)))
         assertNotEquals(stamp(pack(cut = true)), stamp(pack(cut = true, size = 0.9f)))
     }

@@ -340,6 +340,7 @@
   "state_collapsed": "Collapsed",
   "homepage_invalid": "Enter an address that starts with https://",
   "pack_range": "Icon range",
+  "range_usable": "No other brands’ system apps",
   "range_installed": "Apps on this device",
   "range_all": "All icons",
   "pack_license_notice": "These icons are by %1$s, under %2$s.",

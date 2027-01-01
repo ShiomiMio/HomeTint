@@ -321,6 +321,7 @@
     <string name="state_collapsed">折りたたみ済み</string>
     <string name="homepage_invalid">https:// で始まるアドレスを入力してください</string>
     <string name="pack_range">アイコンの範囲</string>
+    <string name="range_usable">他社のシステムアプリを除く</string>
     <string name="range_installed">この端末のアプリ</string>
     <string name="range_all">すべてのアイコン</string>
     <string name="pack_license_notice">これらのアイコンは %1$s によるもので、%2$s で提供されています。</string>

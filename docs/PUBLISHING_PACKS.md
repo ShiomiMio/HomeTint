@@ -36,7 +36,7 @@ Icon packs made with HomeTint may be shared, published and sold.
   pack is made once more without them.
 - Whoever receives a pack can Verify it in HomeTint: unchanged, made by another HomeTint version, or containing
   content no HomeTint pack has.
-- A pack made of one library contains that library unchanged, unless its Icon range is Apps on this device: converting the
+- A pack made of one library contains that library unchanged, when its Icon range is All icons: converting the
   pack in HomeTint gives the same library, its details and licence included.
 - The APK can be uploaded as it is wherever APKs are accepted (your own site, GitHub Releases, some app stores).
 - Google Play accepts app bundles (AAB) only. Make › the pack's menu › Export Android project saves the pack as a project

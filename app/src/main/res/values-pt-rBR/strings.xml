@@ -321,6 +321,7 @@
     <string name="state_collapsed">Recolhido</string>
     <string name="homepage_invalid">Digite um endereço que comece com https://</string>
     <string name="pack_range">Ícones incluídos</string>
+    <string name="range_usable">Sem apps do sistema de outras marcas</string>
     <string name="range_installed">Apps deste dispositivo</string>
     <string name="range_all">Todos os ícones</string>
     <string name="pack_license_notice">Estes ícones são de %1$s, sob a licença %2$s.</string>

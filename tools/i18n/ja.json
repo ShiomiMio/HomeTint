@@ -340,6 +340,7 @@
   "state_collapsed": "折りたたみ済み",
   "homepage_invalid": "https:// で始まるアドレスを入力してください",
   "pack_range": "アイコンの範囲",
+  "range_usable": "他社のシステムアプリを除く",
   "range_installed": "この端末のアプリ",
   "range_all": "すべてのアイコン",
   "pack_license_notice": "これらのアイコンは %1$s によるもので、%2$s で提供されています。",

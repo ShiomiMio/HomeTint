@@ -404,7 +404,11 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                 "size" -> ScaleItem(packSize.coerceAtMost(sizeEnd), stringResource(R.string.scale), shapes, sizeEnd, overline = true) { iconSize = it }
                 "range" -> ChoiceRow(
                     stringResource(R.string.pack_range), shapes,
-                    listOf(IconPackExport.Range.ALL to stringResource(R.string.range_all), IconPackExport.Range.INSTALLED to stringResource(R.string.range_installed)),
+                    listOf(
+                        IconPackExport.Range.ALL to stringResource(R.string.range_all),
+                        IconPackExport.Range.USABLE to stringResource(R.string.range_usable),
+                        IconPackExport.Range.INSTALLED to stringResource(R.string.range_installed),
+                    ),
                     range,
                 ) { range = it }
                 "auto" -> SwitchItem(stringResource(R.string.pack_auto_update), auto, shapes) { auto = it }

@@ -321,6 +321,7 @@
     <string name="state_collapsed">Eingeklappt</string>
     <string name="homepage_invalid">Gib eine Adresse ein, die mit https:// beginnt</string>
     <string name="pack_range">Enthaltene Symbole</string>
+    <string name="range_usable">Ohne System-Apps anderer Marken</string>
     <string name="range_installed">Apps auf diesem Gerät</string>
     <string name="range_all">Alle Symbole</string>
     <string name="pack_license_notice">Diese Symbole stammen von %1$s und stehen unter %2$s.</string>

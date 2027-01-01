@@ -340,6 +340,7 @@
   "state_collapsed": "Diciutkan",
   "homepage_invalid": "Masukkan alamat yang diawali https://",
   "pack_range": "Rentang ikon",
+  "range_usable": "Tanpa aplikasi sistem merek lain",
   "range_installed": "Aplikasi di perangkat ini",
   "range_all": "Semua ikon",
   "pack_license_notice": "Ikon ini dibuat oleh %1$s, dengan lisensi %2$s.",

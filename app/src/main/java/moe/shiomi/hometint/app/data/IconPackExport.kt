@@ -25,6 +25,7 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import moe.shiomi.hometint.apk.ResConfig
 import moe.shiomi.hometint.format.Contacts
+import moe.shiomi.hometint.format.OtherMakers
 import moe.shiomi.hometint.format.Safe
 import java.util.concurrent.CancellationException
 import java.io.File
@@ -97,9 +98,19 @@ object IconPackExport {
         }
     }
 
-    /** Which apps' icons a pack has: every one its libraries have one for, or only those on this phone. */
+    /**
+     * Which apps' icons a pack has: every one its libraries have one for, those but for the system apps of other
+     * makers' phones ([OtherMakers]), or only those on this phone.
+     */
     enum class Range(val id: String) {
-        ALL("all"), INSTALLED("installed");
+        ALL("all"), USABLE("usable"), INSTALLED("installed");
+
+        /** Whether a pack has the icons for package [pkg], which isn't on this phone. */
+        fun has(pkg: String): Boolean = when (this) {
+            ALL -> true
+            USABLE -> !OtherMakers.only(pkg, SystemThemes.makers)
+            INSTALLED -> false
+        }
 
         companion object {
             fun of(s: String?) = entries.firstOrNull { it.id == s } ?: ALL

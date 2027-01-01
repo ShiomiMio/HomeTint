@@ -340,6 +340,7 @@
   "state_collapsed": "Recolhido",
   "homepage_invalid": "Digite um endereço que comece com https://",
   "pack_range": "Ícones incluídos",
+  "range_usable": "Sem apps do sistema de outras marcas",
   "range_installed": "Apps deste dispositivo",
   "range_all": "Todos os ícones",
   "pack_license_notice": "Estes ícones são de %1$s, sob a licença %2$s.",

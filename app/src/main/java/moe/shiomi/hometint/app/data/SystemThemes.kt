@@ -24,6 +24,7 @@ import moe.shiomi.hometint.app.Root
 import moe.shiomi.hometint.format.ForeignTheme
 import moe.shiomi.hometint.format.HwtTheme
 import moe.shiomi.hometint.format.LibraryZip
+import moe.shiomi.hometint.format.OtherMakers
 import moe.shiomi.hometint.format.Safe
 import moe.shiomi.hometint.format.ZipIndex
 import moe.shiomi.hometint.format.bestEffort
@@ -70,6 +71,19 @@ object SystemThemes {
             "samsung" in brand -> Os.ONEUI
             else -> null
         }
+    }
+
+    /** Who made this phone and its system: both, where a phone runs another maker's. */
+    val makers: Set<OtherMakers.Maker> by lazy {
+        OtherMakers.Maker.of(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty()) + listOfNotNull(
+            when (os) {
+                Os.COLOROS -> OtherMakers.Maker.OPPO
+                Os.HYPEROS -> OtherMakers.Maker.XIAOMI
+                Os.ORIGINOS -> OtherMakers.Maker.VIVO
+                Os.ONEUI -> OtherMakers.Maker.SAMSUNG
+                null -> null
+            },
+        )
     }
 
     // ---- folders ---------------------------------------------------------------------------------------------------

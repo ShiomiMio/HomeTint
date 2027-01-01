@@ -340,6 +340,7 @@
   "state_collapsed": "Eingeklappt",
   "homepage_invalid": "Gib eine Adresse ein, die mit https:// beginnt",
   "pack_range": "Enthaltene Symbole",
+  "range_usable": "Ohne System-Apps anderer Marken",
   "range_installed": "Apps auf diesem Gerät",
   "range_all": "Alle Symbole",
   "pack_license_notice": "Diese Symbole stammen von %1$s und stehen unter %2$s.",

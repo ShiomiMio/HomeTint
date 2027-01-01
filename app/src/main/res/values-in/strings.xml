@@ -321,6 +321,7 @@
     <string name="state_collapsed">Diciutkan</string>
     <string name="homepage_invalid">Masukkan alamat yang diawali https://</string>
     <string name="pack_range">Rentang ikon</string>
+    <string name="range_usable">Tanpa aplikasi sistem merek lain</string>
     <string name="range_installed">Aplikasi di perangkat ini</string>
     <string name="range_all">Semua ikon</string>
     <string name="pack_license_notice">Ikon ini dibuat oleh %1$s, dengan lisensi %2$s.</string>

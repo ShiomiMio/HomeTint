@@ -340,6 +340,7 @@
   "state_collapsed": "Свёрнуто",
   "homepage_invalid": "Введите адрес, начинающийся с https://",
   "pack_range": "Значки в наборе",
+  "range_usable": "Без системных приложений других марок",
   "range_installed": "Приложения на этом устройстве",
   "range_all": "Все значки",
   "pack_license_notice": "Автор значков: %1$s, лицензия: %2$s.",

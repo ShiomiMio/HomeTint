@@ -340,6 +340,7 @@
   "state_collapsed": "Réduit",
   "homepage_invalid": "Saisissez une adresse commençant par https://",
   "pack_range": "Icônes incluses",
+  "range_usable": "Sans les applis système d’autres marques",
   "range_installed": "Applications de cet appareil",
   "range_all": "Toutes les icônes",
   "pack_license_notice": "Ces icônes sont créées par %1$s, sous licence %2$s.",

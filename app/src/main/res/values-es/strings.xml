@@ -321,6 +321,7 @@
     <string name="state_collapsed">Contraído</string>
     <string name="homepage_invalid">Escribe una dirección que empiece por https://</string>
     <string name="pack_range">Iconos incluidos</string>
+    <string name="range_usable">Sin apps del sistema de otras marcas</string>
     <string name="range_installed">Aplicaciones de este dispositivo</string>
     <string name="range_all">Todos los iconos</string>
     <string name="pack_license_notice">Estos iconos son de %1$s, bajo la licencia %2$s.</string>

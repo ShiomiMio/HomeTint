@@ -92,7 +92,8 @@ unlike English's, or plural forms Android doesn't use for it.
 - `themed_scope`, `scope_home`, `scope_system`, `scope_all`: where Monet icons appear: on the home screen only, or wherever
   the system shows themed icons (`scope_system`), on Samsung's and vivo's launchers everywhere (`scope_all`).
 - `pack_page*`: options for the page inside an exported icon pack (show it, a preview of icons, author, how to use).
-- `pack_range`, `range_installed`, `range_all`: which icons an exported icon pack holds: for apps on this device, or all.
+- `pack_range`, `range_installed`, `range_usable`, `range_all`: which icons an exported icon pack holds: for apps on this device,
+  all but those of system apps only other brands' phones have (Huawei's Contacts on a Xiaomi phone), or all.
 - `pack_unmanaged`: an installed icon pack signed with a key this device doesn't have, so HomeTint can't update it.
 - `pack_key_unreadable`: the user's own signing key is stored here, but the file can't be read or decrypted.
 - `pack_key_in_use`: said before the user's own signing key is removed or another one is imported over it.

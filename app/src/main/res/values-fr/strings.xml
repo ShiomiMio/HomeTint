@@ -321,6 +321,7 @@
     <string name="state_collapsed">Réduit</string>
     <string name="homepage_invalid">Saisissez une adresse commençant par https://</string>
     <string name="pack_range">Icônes incluses</string>
+    <string name="range_usable">Sans les applis système d’autres marques</string>
     <string name="range_installed">Applications de cet appareil</string>
     <string name="range_all">Toutes les icônes</string>
     <string name="pack_license_notice">Ces icônes sont créées par %1$s, sous licence %2$s.</string>

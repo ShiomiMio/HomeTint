@@ -340,6 +340,7 @@
   "state_collapsed": "Daraltıldı",
   "homepage_invalid": "https:// ile başlayan bir adres girin",
   "pack_range": "Dahil edilen simgeler",
+  "range_usable": "Diğer markaların sistem uygulamaları hariç",
   "range_installed": "Bu cihazdaki uygulamalar",
   "range_all": "Tüm simgeler",
   "pack_license_notice": "Bu simgeler %1$s tarafından %2$s lisansıyla sunulmaktadır.",

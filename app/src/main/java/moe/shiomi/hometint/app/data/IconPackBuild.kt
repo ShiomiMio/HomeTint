@@ -591,8 +591,8 @@ internal object IconPackBuild {
             }
         }
         // (Apps not on this phone, below; counted with the ones here for [progress].)
-        val onlyHere = r.range == IconPackExport.Range.INSTALLED
-        val outside = outsideIcons(c, installed, r.style, extras).filter { !onlyHere || it.target.substringBefore('/') in installed }
+        fun inRange(t: String) = t.substringBefore('/').let { it in installed || r.range.has(it) }
+        val outside = outsideIcons(c, installed, r.style, extras).filter { inRange(it.target) }
         val total = apps.size + outside.size
         // The pictures of icons cut to the icon shape are drawn on every core too, where cutPicture finds them.
         val withLayers = extras.values.flatMapTo(HashSet()) { it.layers.keys }
@@ -808,7 +808,7 @@ internal object IconPackBuild {
             }
             if (librariesOn) for ((l, icons) in iconsByLib) for (icon in icons) {
                 val t = icon.target
-                if (icon.color || t == null || t in done || ownRule(t) || onlyHere && t.substringBefore('/') !in installed) continue
+                if (icon.color || t == null || t in done || ownRule(t) || !inRange(t)) continue
                 if (icon.source != null && (lib != null || c.rules[t]?.line()?.substringBefore(' ') != icon.source)) continue
                 val name = drawableName("a_", t, usedNames)
                 val scale = scaleOf(t)
@@ -1081,7 +1081,7 @@ internal object IconPackBuild {
         table.string(PackAdoption.LIBRARY, lib?.let { it.libId ?: it.id }.orEmpty())
         if (r.cut) table.string("hometint_cut", r.shape.id)
         if (r.size != 1f) table.integer("hometint_size", Math.round(r.size * 100))
-        if (onlyHere) table.string(PackAdoption.RANGE, r.range.id)
+        if (r.range != IconPackExport.Range.ALL) table.string(PackAdoption.RANGE, r.range.id)
         if (r.author.isNotEmpty()) table.string("hometint_author", r.author)
         if (r.description.isNotEmpty()) table.string("hometint_description", r.description)
         r.homepage?.let { table.string("hometint_homepage", it) }
@@ -1162,11 +1162,14 @@ internal object IconPackBuild {
         // Monet icon in a Monet pack). A pack of several libraries: the map's icons and those of libraries without a
         // list of their own, then each list.
         val ownNames = HashMap<String, String>().apply { for (i in packIcons) if (i.name.isNotEmpty()) putIfAbsent(i.file, i.name) }
+        // (Icons only the other makers' system apps left out have.)
+        val leftOut = if (r.range != IconPackExport.Range.USABLE) emptySet() else packIcons.groupBy { it.file }
+            .filterValues { same -> same.none { i -> i.target?.let(::inRange) ?: true } }.keys
         fun pick(file: String, cut: Boolean): String? = fileNames[file] ?: run {
             val key = (ownNames[file] ?: "icon").replace('/', '_').take(100)
             val name = drawableName("p_", key, usedNames)
             // (Full: icons to pick by hand alone are what a pack of many libraries can do without. One for the apps here has theirs.)
-            if (onlyHere || table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file, cut)?.also { fileNames[file] = it }
+            if (r.range == IconPackExport.Range.INSTALLED || file in leftOut || table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file, cut)?.also { fileNames[file] = it }
         }
         // (No count for what is left, the bar moves on; asked often, so cancelling works until the installer has the pack.)
         fun working() = progress(0, 0)
@@ -1289,8 +1292,8 @@ internal object IconPackBuild {
             mapText(PackFallback(fallback?.backs.orEmpty(), fallback?.mask, fallback?.upon, fallback?.scale ?: 1f, vivoBack = back, vivoMask = mask), assetItems)
         }
         // A pack of one library holds that library as it is, so HomeTint makes the same library of it again (PackAsset).
-        // (Not when only what launchers use is wanted: UiPrefs.fullConversion; nor when it has the icons of the apps here alone.)
-        val asset = lib?.takeIf { !onlyHere && moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let { PackAsset.json(it, own, ownExtras, ::fileDrawable).toString().toByteArray() }
+        // (Not when only what launchers use is wanted: UiPrefs.fullConversion; nor when it leaves apps out.)
+        val asset = lib?.takeIf { r.range == IconPackExport.Range.ALL && moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let { PackAsset.json(it, own, ownExtras, ::fileDrawable).toString().toByteArray() }
 
         val versionCode = r.versionCode
         val launcher = Manifests.IntentFilter(listOf(Intent.ACTION_MAIN), listOf(Intent.CATEGORY_LAUNCHER))

@@ -321,6 +321,7 @@
     <string name="state_collapsed">مطوي</string>
     <string name="homepage_invalid">أدخل عنوانًا يبدأ بالبادئة https://‎</string>
     <string name="pack_range">الأيقونات المشمولة</string>
+    <string name="range_usable">من دون تطبيقات نظام العلامات الأخرى</string>
     <string name="range_installed">التطبيقات على هذا الجهاز</string>
     <string name="range_all">جميع الأيقونات</string>
     <string name="pack_license_notice">هذه الأيقونات من إنشاء %1$s ومرخّصة بموجب %2$s.</string>

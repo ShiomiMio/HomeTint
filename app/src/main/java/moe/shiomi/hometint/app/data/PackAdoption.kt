@@ -118,7 +118,7 @@ internal object PackAdoption {
     /** A string of every pack: the id of the library it is made of alone, empty for HomeTint's icons as they were. */
     const val LIBRARY = "hometint_library"
 
-    /** In a pack with the icons of the apps on its phone alone: its range (IconPackExport.Range). */
+    /** In a pack that leaves apps out: its range (IconPackExport.Range). */
     const val RANGE = "hometint_range"
 
     /** What [LIBRARY] says; null: HomeTint's icons. (A pack from before it: what its library's own file says, PackAsset.) */

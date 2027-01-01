@@ -340,6 +340,7 @@
   "state_collapsed": "已收合",
   "homepage_invalid": "請輸入以 https:// 開頭的網址",
   "pack_range": "圖示範圍",
+  "range_usable": "不含其他品牌系統應用程式",
   "range_installed": "本機應用程式",
   "range_all": "所有圖示",
   "pack_license_notice": "這些圖示由 %1$s 製作，依 %2$s 授權提供。",

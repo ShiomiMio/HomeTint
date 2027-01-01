@@ -321,6 +321,7 @@
     <string name="state_collapsed">Свёрнуто</string>
     <string name="homepage_invalid">Введите адрес, начинающийся с https://</string>
     <string name="pack_range">Значки в наборе</string>
+    <string name="range_usable">Без системных приложений других марок</string>
     <string name="range_installed">Приложения на этом устройстве</string>
     <string name="range_all">Все значки</string>
     <string name="pack_license_notice">Автор значков: %1$s, лицензия: %2$s.</string>

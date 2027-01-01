@@ -321,6 +321,7 @@
     <string name="state_collapsed">Daraltıldı</string>
     <string name="homepage_invalid">https:// ile başlayan bir adres girin</string>
     <string name="pack_range">Dahil edilen simgeler</string>
+    <string name="range_usable">Diğer markaların sistem uygulamaları hariç</string>
     <string name="range_installed">Bu cihazdaki uygulamalar</string>
     <string name="range_all">Tüm simgeler</string>
     <string name="pack_license_notice">Bu simgeler %1$s tarafından %2$s lisansıyla sunulmaktadır.</string>

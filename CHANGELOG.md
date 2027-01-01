@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Icon range for icon packs can leave out the system apps only other brands' phones have, and keep everything else.
+
 ## 1.1.1 (2027-01-01)
 
 - Apps a colour icon pack has no icon for no longer have a white edge: their icons fill the pack's shape, and a logo

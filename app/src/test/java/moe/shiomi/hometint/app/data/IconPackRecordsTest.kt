@@ -100,6 +100,9 @@ class IconPackRecordsTest {
         IconPackExport.savePending(ctx, IconPackExport.records(ctx)[0].copy(versionCode = 2, range = IconPackExport.Range.INSTALLED))
         assertTrue(IconPackExport.commitPending(ctx, a))
         assertEquals(listOf(IconPackExport.Range.INSTALLED, IconPackExport.Range.ALL), IconPackExport.records(ctx).map { it.range })
+        IconPackExport.savePending(ctx, IconPackExport.records(ctx)[0].copy(versionCode = 3, range = IconPackExport.Range.USABLE))
+        assertTrue(IconPackExport.commitPending(ctx, a))
+        assertEquals(listOf(IconPackExport.Range.USABLE, IconPackExport.Range.ALL), IconPackExport.records(ctx).map { it.range })
         // (A pack with every icon is written as before.)
         assertFalse(JSONObject(file.readText()).getJSONArray("packs").getJSONObject(1).has("range"))
     }
