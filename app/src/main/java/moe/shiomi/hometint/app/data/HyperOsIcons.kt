@@ -347,7 +347,7 @@ object HyperOsIcons {
                 return
             }
             val made = File(dir, "icons")
-            merge(base.takeIf { it.length() > 0 }, if (inputs.dark) icons.inDark() else icons, made, dynamicNames(dyn), layered(ctx))
+            merge(base.takeIf { it.length() > 0 }, if (inputs.dark) icons.inDark() else icons, made, dyn.takeIf { it.length() > 0 }, older(ctx))
             val apps = File(dir, "apps").apply { writeText(icons.packages.sorted().joinToString("") { "$it\n" }) }
             val r = Root.run(
                 script(INSTALL, ctx).replace("@NEW@", made.path).replace("@APPS@", apps.path).replace("@EXPECT@", state.current ?: "-"),
@@ -462,15 +462,13 @@ object HyperOsIcons {
     }
 
     /** The names of apps with a live icon in the theme's dynamicicons [file] (empty when there is none), and their forms. */
-    private fun dynamicNames(file: File): Map<String, Set<HyperOsLive.Form>> {
-        if (file.length() == 0L) return emptyMap()
-        return runCatching {
+    private fun dynamicNames(file: File): Map<String, Set<HyperOsLive.Form>> =
+        runCatching {
             ZipFile(file).use { zip -> HyperOsLive.named(zip.entries().asSequence().take(LibraryZip.MAX_ENTRIES).map { it.name }) }
         }.getOrElse {
             Log.w(TAG, "hyperos icons: dynamicicons unreadable", it)
             emptyMap()
         }
-    }
 
     // ---- the pictures -------------------------------------------------------------------------------------------------
 
@@ -540,16 +538,14 @@ object HyperOsIcons {
 
     /** A clock of [face], its [hands] turning about ([px], [py]) and [top] over them, all [HyperOsLive.SIZE] a side. */
     internal fun clock(face: Bitmap, hands: List<HandPicture>, px: Float, py: Float, top: Bitmap?): ClockIcon {
-        val handsStill = createBitmap(face.width, face.height)
         val still = face.copy(Bitmap.Config.ARGB_8888, true)
         for (h in hands) {
-            Canvas(handsStill).drawBitmap(h.picture, 0f, 0f, null)
             Canvas(still).drawBitmap(h.picture, 0f, 0f, null)
         }
         top?.let { Canvas(still).drawBitmap(it, 0f, 0f, null) }
         val live = HyperOsLive.Live.Clock(
             Store.png(face), hands.map { HyperOsLive.Hand(Store.png(it.picture), it.minute, px, py, it.shown) },
-            Store.png(handsStill), Store.png(still), top?.let { Store.png(it) },
+            Store.png(still), top?.let { Store.png(it) },
         )
         return ClockIcon(live, still)
     }
@@ -901,25 +897,30 @@ object HyperOsIcons {
      * for dark mode under "nightmode/"), live icons and HomeTint's mark, written to [out]. Entries with a path that leaves
      * the zip, and HomeTint's former mark, are dropped.
      *
-     * Live icons: HomeTint's own clocks and calendars, and, for every app HomeTint draws that has a live icon in the
-     * theme ([dynamic]: the theme's dynamicicons, names and forms, HyperOsLive.named; [base]'s own are added), its
-     * picture as one (HyperOsLive.Live.Still): the launcher takes the theme's icons before its dynamicicons, so these
-     * stand in for the theme's. Each is written in both the layered form and the older "fancy_icons" one, besides those
-     * the theme has: which of them the launcher takes is up to its version and settings, and all show HomeTint's icon.
-     * Not in the layered form without [layered] (see there).
+     * Live icons: HomeTint's own clocks and calendars, as one MAML icon each ("fancy_icons", and the other old form where
+     * the theme has it). What becomes of the theme's own ([dynamic]: its dynamicicons) is up to the launcher:
      *
-     * The theme's icon settings are written with layered icons off, and with live ones on where HomeTint has its own
-     * ([settings]); its other settings stay. The theme's own layered icons then go in as flat pictures too ([flattened]).
+     * - [older] (HyperOS 1 to 3, a launcher with Java code): with the theme's setting for live icons on, the system adds
+     *   dynamicicons to the theme's icons file by file (ThemeResourcesSystem.getIconStream), and the launcher asks for
+     *   the layered form first. So HomeTint's picture as the back layer got the built-in icon's other layers over it, and
+     *   black corners (the layers are an adaptive icon's, drawn on black, and a theme without ConfigIconMask has a square
+     *   for its shape). The setting is therefore off, no app HomeTint draws has a live icon but HomeTint's own, and the
+     *   launcher takes its flat picture; the other apps' live icons are copied here ([others]), where they were on.
+     * - HyperOS 4: every app HomeTint draws that has a live icon in the theme gets its picture as one
+     *   (HyperOsLive.Live.Still): the launcher takes the theme's icons before its dynamicicons, whatever the form.
+     *
+     * The theme's icon settings are written with layered icons off, and live ones as said ([settings]); its other
+     * settings stay. The theme's own layered icons then go in as flat pictures too ([flattened]).
      *
      * The same icons give the same file, byte for byte, whenever and wherever it is made ([INSTALL] tells by it that
      * nothing changed): HomeTint's entries by name, and one time for all.
      */
     internal fun merge(
-        base: File?, icons: Icons, out: File, dynamic: Map<String, Set<HyperOsLive.Form>> = emptyMap(), layered: Boolean = true,
-        fit: (ByteArray, Boolean) -> ByteArray = ::fitted, flatten: (List<ByteArray>) -> ByteArray? = ::flat,
+        base: File?, icons: Icons, out: File, dynamic: File? = null, older: Boolean = false,
+        fit: (ByteArray) -> ByteArray = ::fitted, flatten: (List<ByteArray>) -> ByteArray? = ::flat,
     ) {
         val forms = HashMap<String, MutableSet<HyperOsLive.Form>>()
-        for ((n, f) in dynamic) forms.getOrPut(n) { LinkedHashSet() } += f
+        if (dynamic != null && !older) for ((n, f) in dynamicNames(dynamic)) forms.getOrPut(n) { LinkedHashSet() } += f
         var flats = emptyMap<String, Flat>()
         if (base != null) ZipFile(base).use { zip ->
             flats = flattened(zip, icons.replaced, flatten)
@@ -927,7 +928,7 @@ object HyperOsIcons {
                 forms.getOrPut(n) { LinkedHashSet() } += f
             }
         }
-        val live = icons.lives.isNotEmpty() || icons.darkLives.isNotEmpty()
+        val live = if (older) false else true.takeIf { icons.lives.isNotEmpty() || icons.darkLives.isNotEmpty() }
         // (In the phone's time zone, as a zip keeps the hour shown there.)
         val made = GregorianCalendar(2026, Calendar.JANUARY, 1, 12, 0).timeInMillis
         fun entry(name: String) = ZipEntry(name).apply { time = made }
@@ -969,6 +970,7 @@ object HyperOsIcons {
                     written += name
                 }
             }
+            if (older && dynamic != null && base != null) others(base, dynamic, icons.replaced, ::put)
             put(CONFIG, settings("<IconTransform>\n</IconTransform>\n", live).toByteArray(Charsets.UTF_8))
             for ((name, flat) in flats) {
                 put("$FOLDER$name.png", flat.light)
@@ -979,10 +981,10 @@ object HyperOsIcons {
             // Live icons: HomeTint's own, and its pictures in place of the theme's.
             fun lives(prefix: String, own: Map<String, HyperOsLive.Live>, pictures: (String) -> ByteArray?) {
                 val all = java.util.TreeMap(own)
-                for (n in icons.replaced) if (n in forms && n !in all) pictures(n)?.let { all[n] = HyperOsLive.Live.Still(it) }
+                if (!older) for (n in icons.replaced) if (n in forms && n !in all) pictures(n)?.let { all[n] = HyperOsLive.Live.Still(it) }
                 for ((n, l) in all) {
-                    for (form in setOf(HyperOsLive.Form.LAYERED, HyperOsLive.Form.FANCY) + forms[n].orEmpty()) {
-                        if (form == HyperOsLive.Form.LAYERED && !layered) continue
+                    // (Not as layers: an adaptive icon is made of them, in the system's shape and not the icon's.)
+                    for (form in setOf(HyperOsLive.Form.FANCY) + forms[n].orEmpty() - HyperOsLive.Form.LAYERED) {
                         for ((path, bytes) in HyperOsLive.entries(n, l, form, fit)) put(prefix + path, bytes)
                     }
                 }
@@ -991,6 +993,33 @@ object HyperOsIcons {
             lives(NIGHT, icons.darkLives) { n -> picture(icons.darks, n) }
             put(MARK, "made-by=HomeTint\nversion=${BuildConfig.VERSION_CODE}\n".toByteArray())
         }
+    }
+
+    /**
+     * The live icons of the theme's [dynamic] but [replaced]'s, to [put] in its icons: where [base]'s settings have them
+     * on, as the system adds them itself then. None when they can't be read: those apps then have their flat icons.
+     */
+    private fun others(base: File, dynamic: File, replaced: Set<String>, put: (String, ByteArray) -> Unit) {
+        val config = ZipFile(base).use { zip -> zip.getEntry(CONFIG)?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) } } } ?: return
+        if (!isOn(DYNAMIC, String(config, Charsets.UTF_8))) return
+        val found = LinkedHashMap<String, ByteArray>()
+        runCatching {
+            ZipFile(dynamic).use { zip ->
+                var total = 0L
+                for (e in zip.entries().asSequence().take(LibraryZip.MAX_ENTRIES)) {
+                    if (e.isDirectory || HyperOsLive.named(sequenceOf(e.name)).isEmpty() || replaces(e.name, replaced)) continue
+                    if (e.name.contains('\\') || e.name.split('/').any { it == ".." }) continue
+                    val bytes = zip.getInputStream(e).use { LibraryZip.readLimited(it, LibraryZip.MAX_ENTRY_BYTES) } ?: throw java.io.IOException("entry too large")
+                    total += bytes.size
+                    if (total > MAX_BYTES) throw java.io.IOException("dynamicicons too large")
+                    found[e.name] = bytes
+                }
+            }
+        }.onFailure {
+            Log.w(TAG, "hyperos icons: dynamicicons unreadable", it)
+            return
+        }
+        for ((name, bytes) in found) put(name, bytes)
     }
 
     /** A layered icon of the theme as one picture, and as one for dark mode where the theme has layers for it. */
@@ -1003,7 +1032,7 @@ object HyperOsIcons {
      */
     private fun flattened(zip: ZipFile, replaced: Set<String>, flatten: (List<ByteArray>) -> ByteArray?): Map<String, Flat> {
         val config = zip.getEntry(CONFIG)?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) } } ?: return emptyMap()
-        if (!layersOn(String(config, Charsets.UTF_8))) return emptyMap()
+        if (!isOn(LAYERED, String(config, Charsets.UTF_8))) return emptyMap()
         val names = zip.entries().asSequence().take(LibraryZip.MAX_ENTRIES).map { it.name }.toList()
         val nights = layers(names.filter { it.startsWith(NIGHT) }.map { it.removePrefix(NIGHT) })
         fun picture(paths: List<String>): ByteArray? = flatten(
@@ -1053,26 +1082,21 @@ object HyperOsIcons {
         return Store.png(out)
     }
 
-    /**
-     * Whether live icons are written in the layered form too. Not for HyperOS 4's launcher (the one without Java code):
-     * it makes an adaptive icon of the layers, so an icon of another shape than the system's came out smaller, on a white
-     * plate. It draws the older form as it is, and takes a theme's before the built-in layered one.
-     */
-    private fun layered(ctx: Context): Boolean = homeApp(ctx)?.let { it.flags and ApplicationInfo.FLAG_HAS_CODE != 0 } ?: true
+    /** Whether the home app is a HyperOS launcher before HyperOS 4's (the one without Java code), see [merge]. */
+    private fun older(ctx: Context): Boolean = homeApp(ctx)?.let { it.flags and ApplicationInfo.FLAG_HAS_CODE != 0 } ?: true
 
     private fun homeApp(ctx: Context): ApplicationInfo? = runCatching {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         ctx.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.applicationInfo
     }.getOrNull()
 
-    /** Picture [png] of a whole icon on a live icon's canvas, with [layer] as a layer's ([HyperOsLive.entries]). */
-    private fun fitted(png: ByteArray, layer: Boolean): ByteArray {
+    /** Picture [png] of a whole icon on a live icon's canvas. */
+    private fun fitted(png: ByteArray): ByteArray {
         val side = HyperOsLive.SIZE
-        if (!layer && ImageHeader.size(png) == side to side) return png
+        if (ImageHeader.size(png) == side to side) return png
         val b = BitmapFactory.decodeByteArray(png, 0, png.size) ?: return png
-        val edge = if (layer) (side - HyperOsLive.SHOWN) / 2f else 0f
         val out = createBitmap(side, side)
-        Canvas(out).drawBitmap(b, null, RectF(edge, edge, side - edge, side - edge), Paint(Paint.FILTER_BITMAP_FLAG))
+        Canvas(out).drawBitmap(b, null, RectF(0f, 0f, side.toFloat(), side.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
         return Store.png(out)
     }
 
@@ -1081,16 +1105,16 @@ object HyperOsIcons {
         files[n] ?: files.keys.filter { n.startsWith("$it#") || n.startsWith("$it.") }.maxByOrNull { it.length }?.let { files[it] }
 
     /**
-     * [config] (the theme's transform_config.xml) with layered icons off, and with [live], live icons on. Its other
-     * settings stay. HomeTint's pictures are flat, and with layered icons on (the built-in theme has them on)
+     * [config] (the theme's transform_config.xml) with layered icons off, and live ones on or off as [live] says (null: as
+     * they are). Its other settings stay. HomeTint's pictures are flat, and with layered icons on (the built-in theme has them on)
      * IconCustomizer.getMiuiCustomizedIcon asks getAdaptiveIcon first: an app's own adaptive icon, or Xiaomi's for it
      * (miui_mod_icons), and only for an app with neither the theme's picture. So Settings, the share sheet and every
      * other screen but the launcher kept the apps' own icons. (A theme's own layered icons: [flattened].)
      */
-    internal fun settings(config: String, live: Boolean): String {
+    internal fun settings(config: String, live: Boolean?): String {
         // (An empty root written as one tag: opened, so settings can go in.)
         var out = config.replace(Regex("<IconTransform(\\s[^>]*)?/>")) { "<IconTransform${it.groupValues[1]}>\n</IconTransform>" }
-        for ((name, on) in listOfNotNull(LAYERED to false, (DYNAMIC to true).takeIf { live })) {
+        for ((name, on) in listOfNotNull(LAYERED to false, live?.let { DYNAMIC to it })) {
             val tag = tag(name)
             val line = "<Config name=\"$name\" value=\"$on\" />"
             out = if (tag.containsMatchIn(out)) tag.replace(out, Regex.escapeReplacement(line))
@@ -1105,9 +1129,9 @@ object HyperOsIcons {
      */
     private fun tag(name: String) = Regex("<Config\\s+name\\s*=\\s*([\"'])$name\\1[^>]*?(/>|>\\s*</Config\\s*>)", RegexOption.IGNORE_CASE)
 
-    /** Whether [config] has layered icons on (off without a word of it). */
-    internal fun layersOn(config: String): Boolean =
-        tag(LAYERED).findAll(config).lastOrNull()?.value?.contains(Regex("\\bvalue\\s*=\\s*[\"']true[\"']", RegexOption.IGNORE_CASE)) == true
+    /** Whether [config] has its setting [name] on (off without a word of it). */
+    internal fun isOn(name: String, config: String): Boolean =
+        tag(name).findAll(config).lastOrNull()?.value?.contains(Regex("\\bvalue\\s*=\\s*[\"']true[\"']", RegexOption.IGNORE_CASE)) == true
 
     /**
      * Whether theme entry [name] is one of [replaced]'s: its picture in any density or screen-width folder, a layer of

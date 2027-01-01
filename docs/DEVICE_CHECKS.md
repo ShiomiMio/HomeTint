@@ -67,7 +67,7 @@ launcher", "Export logs" on the status card includes the error details.
    seconds, once they are written again (HyperOS 4's home screen has no dark icons of its own). With another app open
    they change up to 15 seconds after it is left (after an hour at the latest), and the app is not built anew.
 5. With a library or a chosen icon pack that has a clock or a calendar: its icon moves with the time
-   (`layer_animating_icons/<package>/` in the icons); an app HomeTint draws no icon for keeps the theme's live icon.
+   (`fancy_icons/<package>/` in the icons); an app HomeTint draws no icon for keeps the theme's live icon.
 6. A theme whose icons come in layers (`res/drawable-xxhdpi/<package>/0.png`, `1.png`): an app HomeTint draws no icon
    for keeps the theme's icon.
 7. Restart the phone and don't open HomeTint: the icons still follow dark mode. On Chinese builds HomeTint's Autostart

@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Icon range for icon packs can leave out the system apps only other brands' phones have, and keep everything else.
+- HyperOS 1 to 3: with color icons in system screens on, Gallery, Settings, Messages and other system apps no longer have
+  black corners, or a part of Xiaomi's own icon over HomeTint's.
 
 ## 1.1.1 (2027-01-01)
 
