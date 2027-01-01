@@ -8,10 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -19,7 +17,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -816,15 +813,45 @@ private fun failedText(f: State.Failed): String = when {
     else -> stringResource(R.string.pack_failed, f.message.ifEmpty { "—" })
 }
 
-/** [applies]: the way to choosing it in the launcher is offered (no guide on the page does). */
+/**
+ * [p]'s rows in the group of Home: the pack, then what else there is to do about it, a row each, where there is anything.
+ * [applies]: the way to choosing it in the launcher is offered (no guide on the page does).
+ */
+internal fun packRows(p: CurrentPack, applies: Boolean): List<String> = listOfNotNull(
+    "pack",
+    "apply".takeIf { applies && !p.inUse && p.launcher != null },
+    // (A pack of one library has gaps of its own, which App icons doesn't show.)
+    "missing".takeIf { p.missing > 0 && p.record.library == null },
+)
+
+/** One of [packRows]. */
 @Composable
-internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Boolean, onMissing: () -> Unit, onOpen: () -> Unit) {
+internal fun PackRow(row: String, p: CurrentPack, shapes: ListItemShapes, onMissing: () -> Unit, onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    when (row) {
+        "apply" -> p.launcher?.let { l ->
+            NavItem(R.drawable.ic_home, stringResource(R.string.guide_apply, l.appLabel), null, shapes) { openOrSay(ctx, Failures.START, l.open(p.record.pkg)) }
+        }
+        "missing" -> NavItem(R.drawable.ic_rule, pluralStringResource(R.plurals.pack_missing_apps, p.missing, p.missing), null, shapes, onClick = onMissing)
+        else -> CurrentPackItem(p, shapes, onOpen)
+    }
+}
+
+@Composable
+private fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, onOpen: () -> Unit) {
     val ctx = LocalContext.current
     val r = p.record
     val state = IconPackExport.Task.states[r.pkg]
     val making = state == State.Building && IconPackExport.Task.running == r.pkg
     val busy = making || state == State.Building || state == State.Installing || state is State.Confirm
-    val launcher = p.launcher?.takeIf { applies && !p.inUse }
+    // (What there is to do first.)
+    val said = when {
+        busy -> stringResource(R.string.pack_installing)
+        state is State.Failed && p.icon < state.version -> failedText(state)
+        p.changed -> stringResource(R.string.pack_changed)
+        p.inUse -> stringResource(R.string.in_use)
+        else -> null
+    }
     SegmentedListItem(
         onClick = onOpen,
         shapes = shapes,
@@ -838,39 +865,13 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
         },
         trailingContent = if (making) ({
             TooltipIconButton(R.drawable.ic_close, stringResource(android.R.string.cancel)) { IconPackExport.Task.cancel() }
+        }) else if (p.changed && !busy) ({
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
+                IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
+            }) { Text(stringResource(R.string.update)) }
         }) else null,
-        supportingContent = {
-            if (making) {
-                MakingProgress(IconPackExport.Task.progress, IconPackExport.Task.total, stringResource(R.string.creating))
-                return@SegmentedListItem
-            }
-            Column {
-                // (What there is to do first.)
-                val said = when {
-                    busy -> stringResource(R.string.pack_installing)
-                    state is State.Failed && p.icon < state.version -> failedText(state)
-                    p.changed -> stringResource(R.string.pack_changed)
-                    p.inUse -> stringResource(R.string.in_use)
-                    else -> null
-                }
-                if (said != null) {
-                    Text(said)
-                    Spacer(Modifier.height(Spacing.Space100))
-                }
-                // (Buttons under the text, as on the status card.)
-                FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
-                    if (p.changed && !busy) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
-                        IconPackExport.Task.export(ctx, r.copy(versionCode = maxOf(r.versionCode, p.icon) + 1))
-                    }) { Text(stringResource(R.string.update)) }
-                    if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open(r.pkg)) }) {
-                        Text(stringResource(R.string.guide_apply, launcher.appLabel))
-                    }
-                    // (A pack of one library has gaps of its own, which App icons doesn't show.)
-                    if (p.missing > 0 && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
-                        Text(pluralStringResource(R.plurals.pack_missing_apps, p.missing, p.missing))
-                    }
-                }
-            }
-        },
+        supportingContent = if (making) ({
+            MakingProgress(IconPackExport.Task.progress, IconPackExport.Task.total, stringResource(R.string.creating))
+        }) else said?.let { text -> { Text(text) } },
     ) { Text(r.name) }
 }

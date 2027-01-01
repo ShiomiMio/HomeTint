@@ -422,8 +422,9 @@ internal fun HomeScreen(nav: Nav) {
             }
         }
         pack?.let { p ->
-            group(packHeader, 1, id = "pack") { _, shapes ->
-                CurrentPackItem(p, shapes, applies = guide.next == null, onMissing = { nav.open(Dest.Missing(p.record.style == IconPackExport.Style.COLOR)) }, onOpen = { nav.open(Dest.IconPacks) })
+            val about = packRows(p, applies = guide.next == null)
+            group(packHeader, about.size, key = { about[it] }, id = "pack") { i, shapes ->
+                PackRow(about[i], p, shapes, onMissing = { nav.open(Dest.Missing(p.record.style == IconPackExport.Style.COLOR)) }, onOpen = { nav.open(Dest.IconPacks) })
             }
         }
         libraryNotices(notices, resources)
