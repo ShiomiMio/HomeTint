@@ -72,7 +72,6 @@ import moe.shiomi.hometint.app.data.Failures
 import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.State
-import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.IconPackProject
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.PackAdoption
@@ -210,7 +209,7 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
         val r = row.record ?: return
         apkOf = pkg
         val next = maxOf(r.versionCode, r.savedVersion, row.installed?.versionCode ?: 0) + 1
-        saveApk.launch(IconPackExport.apkName(r.name, r.versionName ?: next.toString()))
+        openOrSay(page) { saveApk.launch(IconPackExport.apkName(r.name, r.versionName ?: next.toString())) }
     }
     fun save(pkg: String) = scope.launch {
         val record = rows?.firstOrNull { it.pkg == pkg }?.record
@@ -239,7 +238,7 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
     fun exportNow(pkg: String) {
         val r = rows?.firstOrNull { it.pkg == pkg }?.record ?: return
         projectOf = pkg
-        saveProject.launch(pkg + "-" + (r.versionName ?: r.versionCode.toString()) + "-project.zip")
+        openOrSay(page) { saveProject.launch(pkg + "-" + (r.versionName ?: r.versionCode.toString()) + "-project.zip") }
     }
     fun exportProject(r: Record) = scope.launch {
         val risky = withContext(Dispatchers.IO) { IconPackExport.licenceWarnings(r) }
@@ -612,7 +611,7 @@ internal fun rememberPackGroups(page: String, held: String, guided: Boolean = fa
                     if (author != null) add(Triple(R.string.pack_key_export, R.drawable.ic_download) { keyDialog = "export" })
                     if (author == null) add(Triple(R.string.pack_key_generate, R.drawable.ic_add) { keyDialog = "generate" })
                     add(Triple(R.string.pack_key_import, R.drawable.ic_file_open) {
-                        pickKey.launch(arrayOf("application/x-pkcs12", "application/octet-stream"))
+                        openOrSay(page) { pickKey.launch(arrayOf("application/x-pkcs12", "application/octet-stream")) }
                     })
                     if (author != null || keyKept) add(Triple(R.string.pack_key_remove, R.drawable.ic_delete) {
                         if (signed > 0) keyDialog = "remove" else removeKey()
@@ -866,7 +865,8 @@ internal fun CurrentPackItem(p: CurrentPack, shapes: ListItemShapes, applies: Bo
                     if (launcher != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { openOrSay(ctx, Failures.START, launcher.open(r.pkg)) }) {
                         Text(stringResource(R.string.guide_apply, launcher.appLabel))
                     }
-                    if (p.missing > 0 && r.style == Style.MONET && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
+                    // (A pack of one library has gaps of its own, which App icons doesn't show.)
+                    if (p.missing > 0 && r.library == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onMissing) {
                         Text(pluralStringResource(R.plurals.pack_missing_apps, p.missing, p.missing))
                     }
                 }

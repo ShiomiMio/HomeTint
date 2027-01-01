@@ -7,6 +7,7 @@ import moe.shiomi.hometint.app.TestContext
 import moe.shiomi.hometint.core.Rules
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -70,6 +71,27 @@ class LiveSourcesTest {
         assertEquals("L2", IconPackBuild.liveSources(picked(mono('a'), "L2"), false).getValue(calendar).lib)
         val c = config.copy(colorRules = mapOf(calendar to ColorRule(color('a'), from = "library", label = "Two")))
         assertEquals("L2", IconPackBuild.liveSources(c, true).getValue(calendar).lib)
+    }
+
+    @Test
+    fun aReplacedIconIsShownInPlaceOfTheLibrarysDays() {
+        val icons = Store.libraryIcons("L1")
+        val extras = Store.packExtras("L1")
+        // The colour icon: the Monet one keeps its days.
+        val before = Store.replaceIcon("L1", icons[1], color('e'))!!
+        assertEquals(listOf(icons[0], icons[1].copy(file = color('e'), edited = true)), Store.libraryIcons("L1"))
+        assertEquals(setOf(line('d', 'a')), lines(config))
+        // Then the Monet one, undone again: as it was after the first.
+        val second = Store.replaceIcon("L1", icons[0], mono('e'))!!
+        assertTrue(lines(config).isEmpty())
+        Store.putBack("L1", second)
+        assertEquals(setOf(line('d', 'a')), lines(config))
+        Store.putBack("L1", before)
+        assertEquals(icons, Store.libraryIcons("L1"))
+        assertEquals(extras, Store.packExtras("L1"))
+        // An icon it doesn't have (any more) changes nothing.
+        assertNull(Store.replaceIcon("L1", LibIcon("calendar", mono('f'), calendar), mono('e')))
+        assertEquals(extras, Store.packExtras("L1"))
     }
 
     @Test

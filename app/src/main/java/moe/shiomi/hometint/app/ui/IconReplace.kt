@@ -81,7 +81,7 @@ internal fun rememberIconReplacer(page: String, held: String): (String, LibIcon,
             }
             UiTasks.say(held, UiTasks.Message({ it.getString(R.string.icon_replaced) }, action = R.string.undo, act = {
                 withContext(Dispatchers.IO) {
-                    Store.writeLibrary(lib, before)
+                    Store.putBack(lib, before)
                     Store.touched()
                 }
             }))
@@ -126,20 +126,15 @@ internal fun ReplaceMenu(icon: LibIcon, expanded: Boolean, onDismiss: () -> Unit
 
 /**
  * Replaces [icon] in library [lib] by [picture] (cropped, drawn again: a colour icon, a Monet icon generated from it, or
- * a monochrome picture taken as one); the library's icons before, for Undo, or null if the picture couldn't be used.
+ * a monochrome picture taken as one); what the library had before, for Undo, or null if the picture couldn't be used.
  */
-private fun replaceIcon(lib: String, icon: LibIcon, picture: Bitmap, how: ReplaceHow, fit: PictureIcon.Fit, place: PictureIcon.Place): List<LibIcon>? {
+private fun replaceIcon(lib: String, icon: LibIcon, picture: Bitmap, how: ReplaceHow, fit: PictureIcon.Fit, place: PictureIcon.Place): Store.Before? {
     val id = when (how) {
         ReplaceHow.COLOR -> Libraries.normalizeColor(picture)?.let(Store::saveColor)
         else -> PictureIcon.mask(picture, how.kind, Store.config.genMode, fit, place)?.let { Store.saveMask(it) }
     } ?: return null
     Store.keepFilesForUndo()
-    val before = Store.editLibrary(lib) { icons ->
-        val i = icons.indexOfFirst { it.file == icon.file && it.name == icon.name && it.target == icon.target && it.color == icon.color }
-        // (The stored entry, with everything it holds: [icon] may only name it, as kept across a rotation. The picture is
-        // the user's own now: changes of the library the icon was made from no longer concern it.)
-        if (i < 0) null else icons.toMutableList().also { it[i] = icons[i].copy(file = id, from = null, edited = true) }
-    } ?: return null
+    val before = Store.replaceIcon(lib, icon, id) ?: return null
     Store.touched()
     return before
 }

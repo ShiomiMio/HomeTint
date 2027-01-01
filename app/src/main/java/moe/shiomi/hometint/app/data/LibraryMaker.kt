@@ -220,7 +220,8 @@ object LibraryMaker {
         val hometint = IconPacks.meta(ctx, pack)?.hometint == true
         val direct = o.direct && !hometint
         exact(ctx, pack, content, o, apps)?.let { x ->
-            return Made(withEdited(x.icons, selfIcons), extras = x.extras) { id, _ -> withInfo(madeEntry(id, info, x.icons, source, installed, x.cover), x.info, info) }
+            val kept = withEdited(x.icons, selfIcons)
+            return Made(kept, extras = x.extras?.withoutLive(kept)?.takeIf { !it.isEmpty }) { id, _ -> withInfo(madeEntry(id, info, x.icons, source, installed, x.cover), x.info, info) }
         }
         val contents = IconPacks.contents(ctx, pack)
         val items = contents.items
@@ -277,7 +278,8 @@ object LibraryMaker {
             return packMask(null, d, true, mode)?.let(Store::saveMask)
         }
         val tintedGlyphs = HashMap<String, Boolean?>()
-        val theme by lazy { themeColors(ctx) }
+        // (A Monet pack with colours of its own says them.)
+        val theme by lazy { themeColors(ctx) + listOfNotNull(IconPacks.color(ctx, pack, "ht_bg")) }
         /**
          * Whether drawable [name] is only a Monet icon drawn in colour (a glyph tinted on a theme colour, the same glyph
          * its monochrome layer): with Monet icons too, its colour picture (today's theme colours) isn't kept.
@@ -445,7 +447,9 @@ object LibraryMaker {
             darks = pictures.darks,
         )
         val cover = IconPacks.appIcon(ctx, pack)?.let { draw(it, IconPacks.drawSide(it, PACK_SIZE, IconPacks.PICTURE_MAX)) }?.let(::saveColorPicture)
-        return Made(withEdited(icons, selfIcons), extras = extras.takeIf { !it.isEmpty }) { id, _ -> madeEntry(id, info, icons, source, installed, cover) }
+        val kept = withEdited(icons, selfIcons)
+        // (What the pack has for an app whose icon stays the user's would be drawn instead of it.)
+        return Made(kept, extras = extras.withoutLive(kept).takeIf { !it.isEmpty }) { id, _ -> madeEntry(id, info, icons, source, installed, cover) }
     }
 
     /**

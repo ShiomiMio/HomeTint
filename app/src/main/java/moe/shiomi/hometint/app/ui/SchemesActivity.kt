@@ -2,30 +2,27 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.ui
 
+import android.content.res.Resources
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import kotlinx.coroutines.launch
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.Libraries
 import moe.shiomi.hometint.app.data.LibraryRef
 import moe.shiomi.hometint.app.data.Scheme
 import moe.shiomi.hometint.app.data.Store
+import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.format.Safe
 
 /** Icon presets: the present look saved under a name, and those saved, to switch to. */
@@ -41,21 +38,24 @@ internal fun SchemesScreen(nav: Nav) {
     val tick = Store.tick.intValue
     val c = remember(tick) { Store.config }
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val resources = LocalResources.current
+    val held = heldKey("schemes")
+    HeldMessages(held, snackbar)
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     val used = remember(c) { c.schemes.firstOrNull { it.isUsed(c) }?.id }
 
     // Done at once, with Undo (m3 snackbar): the configuration as it was before.
-    fun change(message: String, undo: Boolean = true, f: (Config) -> Config) {
+    fun change(message: (Resources) -> String, undo: Boolean = true, f: (Config) -> Config) {
         val before = Store.config
         Store.keepFilesForUndo()
         Store.update(f)
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            val r = snackbar.showSnackbar(message, actionLabel = if (undo) resources.getString(R.string.undo) else null,
-                duration = if (undo) SnackbarDuration.Long else SnackbarDuration.Short)
-            if (r == SnackbarResult.ActionPerformed) Store.update { now -> before.copy(libraries = keepNew(before.libraries, now.libraries)) }
+        if (undo) {
+            UiTasks.say(held, UiTasks.Message(message, action = R.string.undo, act = {
+                Store.update { now -> before.copy(libraries = keepNew(before.libraries, now.libraries)) }
+            }))
+        } else {
+            // (In place of an Undo offered just before, which would take this change back too.)
+            UiTasks.forget(held)
+            UiTasks.say(held, UiTasks.Message(message, long = false))
         }
     }
 
@@ -68,20 +68,20 @@ internal fun SchemesScreen(nav: Nav) {
             val on = s.id == used
             SegmentedListItem(
                 selected = on,
-                onClick = { if (!on) change(resources.getString(R.string.scheme_applied, s.name)) { s.apply(it) } },
+                onClick = { if (!on) change({ it.getString(R.string.scheme_applied, s.name) }) { s.apply(it) } },
                 shapes = shapes, colors = segmentedColors(), verticalAlignment = listItemAlignment(),
                 leadingContent = { RadioButton(selected = on, onClick = null) },
                 supportingContent = schemeFacts(s, c)?.let { { Text(it) } },
                 trailingContent = {
                     ActionsMenu(buildList {
                         if (!on) add(Triple(R.string.scheme_update, R.drawable.ic_sync) {
-                            change(resources.getString(R.string.scheme_saved, s.name)) { now ->
+                            change({ it.getString(R.string.scheme_saved, s.name) }) { now ->
                                 now.copy(schemes = now.schemes.map { if (it.id == s.id) Scheme.of(s.id, s.name, now) else it })
                             }
                         })
                         add(Triple(R.string.rename, R.drawable.ic_edit) { naming = s.id })
                         add(Triple(R.string.delete, R.drawable.ic_delete) {
-                            change(resources.getString(R.string.scheme_deleted, s.name)) { now -> now.copy(schemes = now.schemes.filter { it.id != s.id }) }
+                            change({ it.getString(R.string.scheme_deleted, s.name) }) { now -> now.copy(schemes = now.schemes.filter { it.id != s.id }) }
                         })
                     })
                 },
@@ -99,7 +99,7 @@ internal fun SchemesScreen(nav: Nav) {
         ) { name ->
             naming = null
             if (old != null) Store.update { now -> now.copy(schemes = now.schemes.map { if (it.id == id) it.copy(name = name) else it }) }
-            else change(resources.getString(R.string.scheme_saved, name), undo = false) { now -> now.copy(schemes = now.schemes + Scheme.of(Libraries.newId(), name, now)) }
+            else change({ it.getString(R.string.scheme_saved, name) }, undo = false) { now -> now.copy(schemes = now.schemes + Scheme.of(Libraries.newId(), name, now)) }
         }
     }
 }

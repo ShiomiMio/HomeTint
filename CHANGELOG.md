@@ -2,9 +2,24 @@
 
 ## Unreleased
 
+- Monet icon packs can have colors of their own: black and white or any hue, instead of the wallpaper's.
+- App search finds Chinese names by pinyin and by initials: "weixin" or "wx" for 微信.
+- Choosing an icon for an app suggests the ones every library here has for it, not only the applied ones'.
+- Chosen apps can be given one library's icons in one go.
+- A color icon pack on Home opens the list of apps it has no icon for.
 - Icon range for icon packs can leave out the system apps only other brands' phones have, and keep everything else.
 - HyperOS 1 to 3: with color icons in system screens on, Gallery, Settings, Messages and other system apps no longer have
   black corners, or a part of Xiaomi's own icon over HomeTint's.
+- An icon pack that can't be updated no longer keeps the packs after it from updating, and an automatic update no longer
+  takes back a change made to the pack just before it.
+- A pack whose record is made again from the pack itself keeps its contacts, support entries and page settings when it is
+  made of one library.
+- Replacing the icon of a calendar or clock in a library shows the new icon instead of the library's moving one.
+- After a library update, icons picked from it by hand in icon presets are the new ones too.
+- An app's own icon settings keep working when an update of it adds or removes a launcher entry.
+- HomeTint's own updates go on downloading when you leave the app.
+- Undo on Icon look and Icon presets stays when the phone is turned.
+- Phones without a file picker: HomeTint says so instead of closing.
 
 ## 1.1.1 (2027-01-01)
 

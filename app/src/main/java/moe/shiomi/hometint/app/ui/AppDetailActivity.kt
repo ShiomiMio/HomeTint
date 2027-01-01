@@ -73,7 +73,7 @@ import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
-import moe.shiomi.hometint.app.data.said
+import moe.shiomi.hometint.app.data.withOwn
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.MonoGenerator
 import moe.shiomi.hometint.core.Resolver
@@ -239,7 +239,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
         }
     }
     // Colour icon: from a library or an icon pack (picker), or an image.
-    val colorRule = remember(tick) { Store.config.colorRules[editor.target] }
+    val colorRule = remember(tick) { editor.colorRule() }
     // A picked picture is read, cropped (CropActivity), then made the icon it was picked for ([importing]: one of
     // IMPORT_*, kept with its file name while the crop page is open).
     var importing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -290,10 +290,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
     }
     val pickColorImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) import(uri, IMPORT_COLOR) }
     // (A page or the system's file picker that can't be opened says so.)
-    fun opening(open: () -> Unit) {
-        runCatching(open).onFailure { e -> Failures.show(Failures.Failure(page, "open", { it.getString(R.string.page_open_failed) }, e.said())) }
-    }
-    fun chooseColor(o: ColorOption) = opening {
+    fun chooseColor(o: ColorOption) = openOrSay(page) {
         when (o) {
             ColorOption.AUTO -> change { editor.setColor(null) }
             ColorOption.SYSTEM -> change { editor.setColor(ColorRule(null)) }
@@ -322,7 +319,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
         .putExtra(IconPickerActivity.EXTRA_MODE, mode)
         .putExtra(IconPickerActivity.EXTRA_TARGET, entry.component.flattenToString())
 
-    fun choose(o: Option) = opening {
+    fun choose(o: Option) = openOrSay(page) {
         val s = rule?.scale ?: 1f
         when (o) {
             Option.AUTO -> change { editor.setRule(AppRule(Rules.Kind.AUTO, scale = s)) }
@@ -477,8 +474,7 @@ private fun AppDetailContent(entry: AppEntry, nav: Nav, shared: Uri?, colorFirst
             }
         }
 
-        val modeEditable = !color && (selected == Option.GENERATED || selected == Option.IMAGE || selected == Option.PACK)
-        if (modeEditable) {
+        if (!color && hasGenMode(rule)) {
             group(null, 1, id = "mode") { _, shapes ->
                 val global = selected == Option.GENERATED
                 val opts = (if (global) listOf<Pair<GenMode?, String>>(null to stringResource(R.string.mode_default)) else emptyList()) +
@@ -636,6 +632,16 @@ private fun optionOf(r: AppRule?): Option = when (r?.kind) {
     }
 }
 
+/**
+ * Whether how [r]'s icon is generated can be chosen: generated from the app's own, or from a picture that was kept for
+ * it (one cropped with its frame, or filling the icon, isn't: AppEditor.fromPicture).
+ */
+internal fun hasGenMode(r: AppRule?): Boolean = when (r?.kind) {
+    Rules.Kind.GENERATED -> true
+    Rules.Kind.FILE -> r.origin?.takeIf { it.kind == Origin.KIND_IMAGE || it.kind == Origin.KIND_PACK }?.src != null
+    else -> false
+}
+
 private fun info(ctx: Context, e: AppEntry): Info {
     val rules = Store.previewRules()
     val source = Resolver.resolve(ctx, e.component, e.info, rules, Store.localFiles).source
@@ -672,8 +678,11 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     /** Sets (or clears, null) this app's colour icon. */
     fun setColor(r: ColorRule?) {
         Store.keepFilesForUndo()
-        Store.update { c -> c.copy(colorRules = LinkedHashMap(c.colorRules).apply { if (r == null) remove(target) else put(target, r) }) }
+        Store.update { c -> c.copy(colorRules = own(c.colorRules, r)) }
     }
+
+    /** [all] with [value] as this app's own, whichever name it was under ([withOwn]). */
+    fun <V : Any> own(all: Map<String, V>, value: V?) = withOwn(all, entry.pkg, entry.activityTarget, target, value)
 
     /** An icon pack's drawable as this app's colour icon. */
     suspend fun colorFromPack(pack: String, drawable: String, shape: ColorShape): Boolean = withContext(Dispatchers.IO) {
@@ -694,11 +703,12 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
 
     fun rule(): AppRule? = Apps.ruleFor(Store.config, entry).second
 
+    fun colorRule(): ColorRule? = Store.config.colorRules.let { it[entry.activityTarget] ?: it[entry.pkg] }
+
     fun setRule(r: AppRule?) {
         Store.keepFilesForUndo()
-        // An activity rule replaces a package rule for this entry; resetting drops both.
-        if (target != entry.pkg && r == null && Store.config.rules[entry.pkg] != null) Store.setRule(entry.pkg, null)
-        Store.setRule(target, r)
+        // (One that changes nothing is none.)
+        Store.update { c -> c.copy(rules = own(c.rules, r?.takeUnless { it.isNoop })) }
     }
 
     /** This app's settings before a reset (Monet icon and colour icon), for Undo. */
@@ -707,34 +717,25 @@ private class AppEditor(private val ctx: Context, private val entry: AppEntry) {
     }
 
     fun current(): Before = Store.config.let { c ->
-        Before(
-            mapOf(entry.pkg to c.rules[entry.pkg], target to c.rules[target]),
-            mapOf(entry.pkg to c.colorRules[entry.pkg], target to c.colorRules[target]),
-        )
+        val names = listOf(entry.pkg, entry.activityTarget)
+        Before(names.associateWith { c.rules[it] }, names.associateWith { c.colorRules[it] })
     }
 
     /** What the launcher would draw by with [r] as this app's rule. */
     fun rulesWith(r: AppRule?): Rules = Store.config.let { c ->
-        Store.previewRules(c.copy(rules = LinkedHashMap(c.rules).apply {
-            keys -= setOf(entry.pkg, target)
-            if (r != null) put(target, r)
-        }))
+        Store.previewRules(c.copy(rules = own(c.rules, r)))
     }
 
     /** The same for its colour icon. */
     fun colorsWith(r: ColorRule?): Map<String, String> = Store.config.let { c ->
-        Store.colorMap(c.copy(colorRules = LinkedHashMap(c.colorRules).apply {
-            keys -= setOf(entry.pkg, target)
-            if (r != null) put(target, r)
-        }), null)
+        Store.colorMap(c.copy(colorRules = own(c.colorRules, r)), null)
     }
 
     /** Drops this app's rules and colour icons (package and activity); returns what they were, for [restore]. */
     fun reset(): Before {
         val before = current()
         Store.keepFilesForUndo()
-        setRule(null)
-        Store.update { cfg -> cfg.copy(colorRules = cfg.colorRules - entry.pkg - target) }
+        Store.update { c -> c.copy(rules = own(c.rules, null), colorRules = own(c.colorRules, null)) }
         return before
     }
 

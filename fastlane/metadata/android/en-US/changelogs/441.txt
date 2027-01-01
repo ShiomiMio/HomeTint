@@ -1,0 +1,6 @@
+- Monet icon packs can have their own color: black and white, or any hue
+- Search apps by pinyin or initials: "wx" finds 微信
+- Choosing an app's icon now suggests its icons from all your libraries, and several apps can take one library's icons at once
+- Icon range: leave out other brands' system apps
+- HyperOS 1–3: no more black corners or second pictures on system apps' icons
+- Automatic pack updates, icon presets and replaced calendar icons fixed ✨

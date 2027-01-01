@@ -245,7 +245,7 @@ internal fun HomeScreen(nav: Nav) {
             StatusAction.SYSTEM_APPLY -> HyperOsIcons.replaceTheme(ctx)
             StatusAction.RESTART_PHONE -> askRestart = true
             StatusAction.ICON_STYLE -> Launchers.stylePicker(ctx)?.let { openOrSay(ctx, Failures.START, it) }
-            StatusAction.EXPORT_LOG -> exportLog.launch(LogExport.fileName())
+            StatusAction.EXPORT_LOG -> openOrSay(Failures.START) { exportLog.launch(LogExport.fileName()) }
             StatusAction.THEMED_ON -> themedOn(ctx.applicationContext)
             // Settings move over to the no-root edition as a backup it restores (with Undo there).
             // (The button is a loading indicator while the backup is written, as an update's is.)
@@ -321,7 +321,7 @@ internal fun HomeScreen(nav: Nav) {
     }
     val trouble = when {
         problem == Store.Problem.UNREADABLE -> Trouble(R.string.settings_unreadable_title, stringResource(R.string.settings_unreadable_body), true) {
-            restorePick.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            openOrSay(Failures.START) { restorePick.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
         }
         saveFailed -> Trouble(R.string.settings_save_failed_title, stringResource(R.string.settings_save_failed_body), true)
         unreadable.isNotEmpty() -> Trouble(R.string.libraries_unreadable_title, stringResource(R.string.libraries_unreadable_body,
@@ -423,7 +423,7 @@ internal fun HomeScreen(nav: Nav) {
         }
         pack?.let { p ->
             group(packHeader, 1, id = "pack") { _, shapes ->
-                CurrentPackItem(p, shapes, applies = guide.next == null, onMissing = { nav.open(Dest.Missing) }, onOpen = { nav.open(Dest.IconPacks) })
+                CurrentPackItem(p, shapes, applies = guide.next == null, onMissing = { nav.open(Dest.Missing(p.record.style == IconPackExport.Style.COLOR)) }, onOpen = { nav.open(Dest.IconPacks) })
             }
         }
         libraryNotices(notices, resources)

@@ -169,6 +169,39 @@ class LibraryUpdatesTest {
     }
 
     @Test
+    fun savedSchemesFollowAnUpdateAndItsUndo() {
+        Store.init(ctx)
+        fun rule(file: String, name: String) = AppRule(Rules.Kind.FILE, file, origin = Origin(Origin.KIND_LIBRARY, library = "La", name = name))
+        fun colour(file: String, label: String = "Theirs") = ColorRule(file, from = "library", label = label)
+        val first = Config(libraries = listOf(lib, LibraryRef("Lb", "Other", true, 0, 0, color = 1)),
+            rules = mapOf("com.a" to rule(mask('o'), "A")), colorRules = mapOf("com.a" to colour(color('o'))))
+        // Not the one in use: other apps, and a picture of another library that the new version has as well.
+        val other = first.copy(rules = mapOf("com.x" to rule(mask('p'), "B")), colorRules = mapOf("com.y" to colour(color('n'), "Other")))
+        val saved = listOf(Scheme.of("L1", "In use", first), Scheme.of("L2", "Another", other))
+        Store.replaceAll(first.copy(schemes = saved))
+        val old = listOf(LibIcon("A", mask('o'), "com.a"), LibIcon("B", mask('p'), "com.b"), LibIcon("A", color('o'), "com.a", color = true))
+        Store.writeLibrary("La", old)
+        Store.writeLibrary("Lb", listOf(LibIcon("A", color('n'), "com.a", color = true)))
+        fun inUse() = Store.config.schemes.filter { it.isUsed(Store.config) }.map { it.id }
+        assertEquals(listOf("L1"), inUse())
+
+        val new = listOf(LibIcon("A", mask('q'), "com.a"), LibIcon("B", mask('r'), "com.b"), LibIcon("A", color('n'), "com.a", color = true))
+        val (_, undo) = Libraries.replaceLibrary("La", Libraries.Made(new, zip = true) { id, _ -> lib.copy(id = id, version = "1.1") })
+        assertEquals(listOf("L1"), inUse())
+        assertEquals(mask('q'), Store.config.schemes[0].look.rules.getValue("com.a").arg)
+        assertEquals(color('n'), Store.config.schemes[0].look.colorRules.getValue("com.a").file)
+        assertEquals(mask('r'), Store.config.schemes[1].look.rules.getValue("com.x").arg)
+
+        // One installed by itself is undone from its record.
+        LibraryUpdates.add(ctx, LibraryUpdates.Record("La", "1.0", "1.1", System.currentTimeMillis(), undo))
+        Libraries.undo(LibraryUpdates.records(ctx).single().undo)
+        assertEquals(saved, Store.config.schemes)
+        assertEquals(first.rules, Store.config.rules)
+        assertEquals(listOf("L1"), inUse())
+        Store.io.submit {}.get()
+    }
+
+    @Test
     fun aRecordKnowsTheEntryItsUpdateLeft() {
         fun undo(before: LibraryRef, after: LibraryRef) = Libraries.UpdateUndo(before, emptyList(), emptyMap(), emptyMap(), after = after)
         val v2 = lib.copy(version = "1.1")

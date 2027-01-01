@@ -173,6 +173,33 @@ data class PackExtras(
             dynamic = dynamic - targets)
 
     /**
+     * The same without what would be drawn instead of a picture the user gave one of [icons] (all of the library's) by
+     * hand (LibIcon.edited): that app's calendar, clock, calendar background and dynamic pictures, of the icon's kind only.
+     */
+    fun withoutLive(icons: List<LibIcon>): PackExtras {
+        fun gone(keys: Set<String>, color: Boolean): Set<String> {
+            val same = icons.filter { it.color == color }
+            val edited = same.filter { it.edited }.mapNotNullTo(HashSet()) { it.target }
+            if (edited.isEmpty()) return emptySet()
+            // (An entry point without a live icon of its own takes its package's, and a package's icon is that of the entry
+            // points without one of their own.)
+            val packages = edited.mapTo(HashSet()) { it.substringBefore('/') }
+            val own = same.mapNotNullTo(HashSet()) { it.target }
+            return keys.filterTo(HashSet()) { it in edited || it in packages || (it.substringBefore('/') in edited && it !in own) }
+        }
+        val colored = gone(calendars.keys + clocks.keys + dateBackgrounds.keys + dynamic.keys, true)
+        val monet = gone(monoCalendars.keys + clocks.keys, false)
+        if (colored.isEmpty() && monet.isEmpty()) return this
+        val cs = LinkedHashMap<String, Clock>()
+        for ((t, c) in clocks) {
+            val left = c.copy(layers = if (t in colored) emptyList() else c.layers, monoLayers = if (t in monet) emptyList() else c.monoLayers)
+            if (left == c || left.turns) cs[t] = left
+        }
+        return copy(calendars = calendars - colored, monoCalendars = monoCalendars - monet, clocks = cs, dateBackgrounds = dateBackgrounds - colored,
+            dynamic = dynamic - colored)
+    }
+
+    /**
      * What of it goes with a library of Monet icons ([mono]) and/or colour icons ([color]) for apps [targets] (null: every
      * one, and what isn't for an app too: launchers' keywords' icons, the list to pick from), the layers of its icons'
      * [files] (null: all). Null when nothing is left.

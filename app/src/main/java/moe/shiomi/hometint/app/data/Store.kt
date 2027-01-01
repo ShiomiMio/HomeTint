@@ -271,12 +271,6 @@ object Store {
         schedulePublish()
     }
 
-    fun setRule(target: String, rule: AppRule?) = update { c ->
-        val m = LinkedHashMap(c.rules)
-        if (rule == null || rule.isNoop) m.remove(target) else m[target] = rule
-        c.copy(rules = m)
-    }
-
     /**
      * A configuration with its libraries' icon lists, taken before a reset or a restored backup so it can be undone. A
      * library that couldn't be read isn't among them: an Undo leaves its file as it is, rather than empty it.
@@ -609,6 +603,36 @@ object Store {
         val after = change(before) ?: return null
         writeLibrary(id, after)
         before
+    }
+
+    /** A library's icons before [replaceIcon], and its [PackExtras] when those changed too (null: they didn't), for [putBack]. */
+    class Before internal constructor(internal val icons: List<LibIcon>, internal val extras: PackExtras?)
+
+    /**
+     * Library [id]'s [icon] (its name, file, app and kind say which) made picture [file], the user's own, with the live
+     * icon the library had for that app gone: it would be drawn instead. Null when the library doesn't have the icon.
+     */
+    @WorkerThread
+    fun replaceIcon(id: String, icon: LibIcon, file: String): Before? = synchronized(libraryLock) {
+        val before = editLibrary(id) { icons ->
+            val i = icons.indexOfFirst { it.file == icon.file && it.name == icon.name && it.target == icon.target && it.color == icon.color }
+            // (The stored entry, with everything it holds: [icon] may only name it, as kept across a rotation. The picture is
+            // the user's own now: changes of the library the icon was made from no longer concern it.)
+            if (i < 0) null else icons.toMutableList().also { it[i] = icons[i].copy(file = file, from = null, edited = true) }
+        } ?: return null
+        val extras = packExtras(id)
+        val left = extras?.withoutLive(libraryIcons(id))
+        if (left == extras) return Before(before, null)
+        writePackExtras(id, left)
+        Before(before, extras)
+    }
+
+    /** Undoes [replaceIcon] in library [id]. */
+    @WorkerThread
+    fun putBack(id: String, before: Before) = synchronized(libraryLock) {
+        writeLibrary(id, before.icons)
+        before.extras?.let { writePackExtras(id, it) }
+        Unit
     }
 
     /**

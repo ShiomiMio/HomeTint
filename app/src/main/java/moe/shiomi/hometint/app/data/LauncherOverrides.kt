@@ -313,6 +313,8 @@ object LauncherOverrides {
         val c = Store.config
         val rules = LinkedHashMap<String, AppRule>()
         val colors = LinkedHashMap<String, ColorRule>()
+        // (The app of each: its settings may still be under its other name, see withOwn.)
+        val entries = HashMap<String, AppEntry>()
         val mono = HashMap<String, Boolean>()
         val items = HashMap<String, List<IconPacks.Item>>()
         var skipped = read.skipped
@@ -326,6 +328,7 @@ object LauncherOverrides {
                 continue
             }
             val target = Apps.targetOf(entry)
+            entries[target] = entry
             val scale = (c.rules[entry.activityTarget] ?: c.rules[entry.pkg])?.scale ?: 1f
             var set = false
             when (val icon = o.icon) {
@@ -361,14 +364,14 @@ object LauncherOverrides {
             if (!set) skipped++
         }
         val touched = rules.keys + colors.keys
-        val before = Before(rules.keys.associateWith { c.rules[it] }, colors.keys.associateWith { c.colorRules[it] })
+        fun names(targets: Set<String>) = targets.flatMap { t -> entries.getValue(t).let { listOf(it.pkg, it.activityTarget) } }
+        fun <V : Any> own(all: Map<String, V>, made: Map<String, V>) =
+            made.entries.fold(all) { m, (t, v) -> entries.getValue(t).let { withOwn(m, it.pkg, it.activityTarget, t, v) } }
+        val before = Before(names(rules.keys).associateWith { c.rules[it] }, names(colors.keys).associateWith { c.colorRules[it] })
         if (touched.isNotEmpty()) {
             Store.keepFilesForUndo()
             Store.update { cfg ->
-                cfg.copy(
-                    rules = LinkedHashMap(cfg.rules).apply { putAll(rules) },
-                    colorRules = LinkedHashMap(cfg.colorRules).apply { putAll(colors) },
-                )
+                cfg.copy(rules = own(cfg.rules, rules), colorRules = own(cfg.colorRules, colors))
             }
         }
         return Applied(touched.size, skipped, before)

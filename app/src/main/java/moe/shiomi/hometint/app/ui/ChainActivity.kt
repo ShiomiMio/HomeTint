@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +22,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,7 +31,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.Edition
@@ -49,6 +45,7 @@ import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.SystemIcons
 import moe.shiomi.hometint.app.data.ThemedScope
+import moe.shiomi.hometint.app.data.UiTasks
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Rules
@@ -90,9 +87,8 @@ internal fun ChainScreen(nav: Nav) {
     }
     LaunchedEffect(tick, stages.held) { stages.show(Store.config.chain.filter { oplus || it.stage != Rules.Stage.SYSTEM }) }
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val undoText = stringResource(R.string.undo)
-    val resetText = stringResource(R.string.reset_done)
+    val held = heldKey("chain")
+    HeldMessages(held, snackbar)
 
     val monetHeader = stringResource(R.string.section_mono)
     val colorHeader = stringResource(R.string.section_color)
@@ -229,11 +225,7 @@ internal fun ChainScreen(nav: Nav) {
                 // At once, with Undo (m3 snackbar), instead of asking first.
                 val before = Store.config
                 Store.update { defaults(it, rows) }
-                scope.launch {
-                    snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar(resetText, actionLabel = undoText, duration = SnackbarDuration.Long)
-                    if (r == SnackbarResult.ActionPerformed) Store.update { defaults(it, rows, before) }
-                }
+                UiTasks.say(held, UiTasks.Message({ it.getString(R.string.reset_done) }, action = R.string.undo, act = { Store.update { defaults(it, rows, before) } }))
             }
         }
     }

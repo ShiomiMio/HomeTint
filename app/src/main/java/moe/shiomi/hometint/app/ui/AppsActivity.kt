@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -81,11 +82,18 @@ import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.AppRule
 import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.ColorRule
+import moe.shiomi.hometint.app.data.ColorShape
+import moe.shiomi.hometint.app.data.Config
+import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.LauncherPackGlyph
+import moe.shiomi.hometint.app.data.LibIcon
+import moe.shiomi.hometint.app.data.LibraryRef
+import moe.shiomi.hometint.app.data.Origin
 import moe.shiomi.hometint.app.data.Previews
 import moe.shiomi.hometint.app.data.Sources
 import moe.shiomi.hometint.app.data.Store
 import moe.shiomi.hometint.app.data.UiTasks
+import moe.shiomi.hometint.app.data.withOwn
 import moe.shiomi.hometint.core.Keys
 import moe.shiomi.hometint.core.Resolver
 import moe.shiomi.hometint.core.Rules
@@ -97,7 +105,9 @@ class AppsActivity : ComposeActivity() {
     @Composable
     override fun Content() {
         val pick = intent.getBooleanExtra(EXTRA_PICK, false)
-        AppsScreen(ActivityNav(this), pick, intent.getBooleanExtra(EXTRA_ANY, false), intent.getBooleanExtra(EXTRA_MISSING, false)) { component ->
+        // (Without the extra: every app.)
+        val missing = if (intent.hasExtra(EXTRA_MISSING)) intent.getBooleanExtra(EXTRA_MISSING, false) else null
+        AppsScreen(ActivityNav(this), pick, intent.getBooleanExtra(EXTRA_ANY, false), missing) { component ->
             setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_COMPONENT, component))
             finish()
         }
@@ -109,7 +119,7 @@ class AppsActivity : ComposeActivity() {
         /** With [EXTRA_PICK]: every app, not only those with a monochrome layer of their own. */
         const val EXTRA_ANY = "any"
 
-        /** Opens on the apps without a Monet icon. */
+        /** Opens on the apps without a colour icon (true) or without a Monet one (false). */
         const val EXTRA_MISSING = "missing"
         const val EXTRA_COMPONENT = "component"
     }
@@ -117,11 +127,12 @@ class AppsActivity : ComposeActivity() {
 
 /**
  * [pack]: its glyph is the launcher's icon pack's monochrome layer (LauncherPackGlyph), in place of [source]'s. [color]:
- * where its colour icon is from (null: the system's), [customColor]: chosen for this app.
+ * where its colour icon is from (null: the system's), [customColor]: chosen for this app. [packHere]: it is an icon pack
+ * made here, which needs no icon (a pack's count of apps without one leaves these out too: IconPackExport.match).
  */
 private class AppItem(
     val entry: AppEntry, val source: Resolver.Source, val custom: Boolean, val scale: Float, val pack: Boolean = false,
-    val color: String? = null, val customColor: Boolean = false,
+    val color: String? = null, val customColor: Boolean = false, val packHere: Boolean = false,
 )
 
 /** From this width (Compact windows of a usual phone) the bar has room for its three buttons beside the search. */
@@ -140,10 +151,11 @@ private class AppsData(val items: List<AppItem>, val preview: PreviewData, val o
 /**
  * Every app's icon, as a list (what each comes from) or as a grid (how they look together): Monet or colour, light or
  * dark, all or some of them; holding one starts choosing several to change at once. [missing]: opens on the apps without
- * a Monet icon. [pick]: choose an app with its own monochrome layer ([any]: any app) and hand its component to [onPick].
+ * a colour icon (true) or without a Monet one (false). [pick]: choose an app with its own monochrome layer ([any]: any app)
+ * and hand its component to [onPick].
  */
 @Composable
-internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, missing: Boolean = false, onPick: (String) -> Unit = {}) {
+internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, missing: Boolean? = null, onPick: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     // Again on every return to the page: apps may have been installed or removed meanwhile (cheap when not).
@@ -151,9 +163,9 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     val data by produceState<AppsData?>(null, tick, localeKey(), resumed) {
         value = withContext(Dispatchers.IO) { runCatching { loadApps(ctx, pick, any) }.getOrNull() }
     }
-    var picked by rememberSaveable { mutableStateOf(if (missing) AppFilter.MISSING else AppFilter.ALL) }
+    var picked by rememberSaveable { mutableStateOf(if (missing != null) AppFilter.MISSING else AppFilter.ALL) }
     // Monet or colour icons (at first the ones the home screen shows); in light or dark.
-    var color by rememberSaveable { mutableStateOf(!pick && !missing && UiPrefs.showsColor(ctx)) }
+    var color by rememberSaveable { mutableStateOf(!pick && (missing ?: UiPrefs.showsColor(ctx))) }
     val appDark = isDark()
     var dark by rememberSaveable { mutableStateOf(appDark) }
     val filter = picked.takeIf { if (color) it.color else it.mono } ?: AppFilter.ALL
@@ -179,6 +191,16 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     // (No wish where no library takes any: the community's server may be without them.)
     val wishes by produceState(false, UiPrefs.community) { value = withContext(Dispatchers.IO) { CommunityFeature.takesWishes(ctx) } }
     var editing by rememberSaveable { mutableStateOf<BatchEdit?>(null) }
+    // The libraries with an icon of the kind being changed for one of the chosen apps; null until they are read (the choice is asked for then).
+    val sources by produceState<List<LibraryChoice>?>(null, editing, chosen, tick) {
+        val kind = editing
+        value = if (kind != BatchEdit.SOURCE && kind != BatchEdit.COLOR) null else withContext(Dispatchers.IO) {
+            runCatching { LibraryChoice.of(Store.config.libraries, chosen, kind == BatchEdit.COLOR, Store::libraryIcons) }.getOrDefault(emptyList())
+        }
+    }
+    // The apps' names as they are typed in pinyin (the plain search works until they are read).
+    val keys = rememberSearchKeys(remember(data) { data?.items?.map { it.entry.label } })
+    fun finds(i: AppItem, query: String) = found(i.entry.label, i.entry.pkg, query, keys?.get(i.entry.label))
     // The list, or the icons as a grid as HomeTint draws them (what was the icon preview); the last one is kept.
     var grid by rememberSaveable { mutableStateOf(!pick && UiPrefs.appsGrid(ctx)) }
     val snackbar = remember { SnackbarHostState() }
@@ -198,7 +220,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
             if (chosen.isEmpty()) endChoosing()
         },
     )
-    fun listed(i: AppItem) = if (within.isEmpty()) matches(i, filter, color, noMono) else found(i.entry.label, i.entry.pkg, within)
+    fun listed(i: AppItem) = if (within.isEmpty()) matches(i, filter, color, noMono) else finds(i, within)
     val text = rememberTextFieldState()
     val searchState = rememberContainedSearchBarState()
     SearchShortcutEffect(searchState)
@@ -268,7 +290,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                                 TooltipIconButton(R.drawable.ic_edit, stringResource(R.string.edit), TooltipAnchorPosition.Below) { menu = true }
                                 DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
                                     ActionItems(BatchEdit.entries.map { e ->
-                                        Triple(e.label, e.icon) { if (e == BatchEdit.RESET) apply { _, _ -> null to null } else editing = e }
+                                        Triple(e.label, e.icon) { if (e == BatchEdit.RESET) apply { _, _, _ -> null to null } else editing = e }
                                     } + listOfNotNull(Triple(R.string.wish_make, R.drawable.ic_wand_stars) {
                                         val packages = chosen.map { it.substringBefore('/') }.distinct()
                                         endChoosing()
@@ -305,7 +327,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
             ExpandedSearch(state = searchState, inputField = inputField, colors = expandedColors) {
                 val q = text.text.toString().trim()
                 val d = data
-                val results = if (q.isEmpty() || d == null) emptyList() else d.items.filter { found(it.entry.label, it.entry.pkg, q) }
+                val results = if (q.isEmpty() || d == null) emptyList() else d.items.filter { finds(it, q) }
                 // (Held here: the page goes on with what was found.)
                 val holding = selection?.let { s ->
                     Selection(s.active, s.chosen, start = { target ->
@@ -313,7 +335,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                         s.start(target)
                     }, s.toggle)
                 }
-                if (q.isNotEmpty() && d != null && results.isEmpty()) NoResults(stringResource(R.string.no_matching_apps))
+                if (q.isNotEmpty() && d != null && keys != null && results.isEmpty()) NoResults(stringResource(R.string.no_matching_apps))
                 else LazyColumn(contentPadding = PaddingValues(horizontal = windowMargin(), vertical = Spacing.Space100)) {
                     appGroup(results, d, pick, color, showDark, open, holding)
                 }
@@ -339,7 +361,7 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                 }
             }
             val d = data
-            if (d == null || (within.isEmpty() && !color && filter == AppFilter.MISSING && noMono == null)) {
+            if (d == null || (if (within.isEmpty()) !color && filter == AppFilter.MISSING && noMono == null else keys == null)) {
                 item(contentType = "loading", key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(top = Spacing.Space700), contentAlignment = Alignment.Center) {
                         LoadingIndicator(Modifier.semantics { contentDescription = loading })
@@ -362,13 +384,16 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
                     }
                 }
             }
-            // Apps without a Monet icon: a library that may have them, or a generated one for each at once (Undo).
-            if (!pick && !color && !choosing && filter == AppFilter.MISSING && shown.isNotEmpty()) item(contentType = "action", key = "generate") {
+            // Apps without an icon: a library that may have them, or for Monet icons a generated one for each at once (Undo).
+            if (!pick && !choosing && filter == AppFilter.MISSING && shown.isNotEmpty()) item(contentType = "action", key = "generate") {
                 FlowRow(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    val add = { nav.open(Dest.AddLibrary) }
+                    val addText = stringResource(R.string.library_actions)
+                    if (!color) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                         change(shown.map { it.entry.activityTarget }, batchSource(Rules.Kind.GENERATED))
                     }) { Text(stringResource(R.string.preview_generate)) }
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { nav.open(Dest.AddLibrary) }) { Text(stringResource(R.string.library_actions)) }
+                    if (color) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = add) { Text(addText) }
+                    else TextButton(shapes = ButtonDefaults.shapes(), onClick = add) { Text(addText) }
                 }
             }
             when {
@@ -385,30 +410,37 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
     }
     StatusBarProtection()
     }
+    val locale = LocalConfiguration.current.locales[0]
     when (editing) {
-        BatchEdit.SOURCE -> ChoiceDialog(
-            title = stringResource(R.string.batch_source),
-            options = BATCH.map { (kind, label) -> kind to stringResource(if (kind == Rules.Kind.NONE) Labels.original(data?.oplus == true) else label) },
-            selected = null,
-            confirm = stringResource(R.string.apply),
-            onDismiss = { editing = null },
-        ) { kind ->
-            editing = null
-            apply(batchSource(kind))
+        // (Each choice is known by its source's name, or its library's id.)
+        BatchEdit.SOURCE -> sources?.let { libraries ->
+            BatchDialog(
+                stringResource(R.string.batch_source),
+                BATCH.map { (kind, label) ->
+                    Triple(kind.name, stringResource(if (kind == Rules.Kind.NONE) Labels.original(data?.oplus == true) else label), batchSource(kind))
+                } + libraries.map { Triple(it.lib.id, it.lib.title(locale), it.monet()) },
+                onDismiss = { editing = null },
+            ) { change ->
+                editing = null
+                apply(change)
+            }
         }
-        BatchEdit.COLOR -> ChoiceDialog(
-            title = stringResource(R.string.batch_color),
-            options = listOf(false to stringResource(R.string.opt_auto), true to stringResource(R.string.color_icon_system)),
-            selected = null,
-            confirm = stringResource(R.string.apply),
-            onDismiss = { editing = null },
-        ) { system ->
-            editing = null
-            apply { rule, _ -> rule to if (system) ColorRule(null) else null }
+        BatchEdit.COLOR -> sources?.let { libraries ->
+            BatchDialog(
+                stringResource(R.string.batch_color),
+                listOf(
+                    Triple("auto", stringResource(R.string.opt_auto), batchColor(null)),
+                    Triple("system", stringResource(R.string.color_icon_system), batchColor(ColorRule(null))),
+                ) + libraries.map { Triple(it.lib.id, it.lib.title(locale), it.color()) },
+                onDismiss = { editing = null },
+            ) { change ->
+                editing = null
+                apply(change)
+            }
         }
         BatchEdit.SCALE -> ScaleDialog(onDismiss = { editing = null }) { v ->
             editing = null
-            apply { rule, colorRule -> (rule?.copy(scale = v) ?: AppRule(Rules.Kind.AUTO, scale = v)) to colorRule }
+            apply { _, rule, colorRule -> (rule?.copy(scale = v) ?: AppRule(Rules.Kind.AUTO, scale = v)) to colorRule }
         }
         BatchEdit.RESET, null -> Unit
     }
@@ -418,6 +450,20 @@ internal fun AppsScreen(nav: Nav, pick: Boolean = false, any: Boolean = false, m
 private enum class BatchEdit(val label: Int, val icon: Int) {
     SOURCE(R.string.batch_source, R.drawable.ic_palette), SCALE(R.string.batch_scale, R.drawable.ic_zoom_in),
     COLOR(R.string.batch_color, R.drawable.ic_collections), RESET(R.string.reset_app, R.drawable.ic_reset_settings),
+}
+
+/** One of [choices] (an id, its name, and what it does) for every chosen app. */
+@Composable
+private fun BatchDialog(title: String, choices: List<Triple<String, String, BatchChange>>, onDismiss: () -> Unit, onDone: (BatchChange) -> Unit) = ChoiceDialog(
+    title = title,
+    options = choices.map { (id, label) -> id to label },
+    selected = null,
+    confirm = stringResource(R.string.apply),
+    onDismiss = onDismiss,
+) { id ->
+    // (A library removed meanwhile is no choice any more.)
+    val choice = choices.firstOrNull { it.first == id }
+    if (choice != null) onDone(choice.third) else onDismiss()
 }
 
 /** One size for every chosen app: taken only when it is confirmed. */
@@ -461,12 +507,42 @@ private val BATCH = listOf(
     Rules.Kind.NONE to R.string.source_art,
 )
 
-/** An app's settings (its Monet icon's and its colour icon's; null: none) made into others. */
-internal typealias BatchChange = (AppRule?, ColorRule?) -> Pair<AppRule?, ColorRule?>
+/** App [target] ("package/class")'s settings (its Monet icon's and its colour icon's; null: none) made into others; null: it stays as it is. */
+internal typealias BatchChange = (target: String, AppRule?, ColorRule?) -> Pair<AppRule?, ColorRule?>?
 
 /** Source [kind] for each app, which keeps its size (and a generated icon its mode). */
-internal fun batchSource(kind: Rules.Kind): BatchChange = { old, color ->
+internal fun batchSource(kind: Rules.Kind): BatchChange = { _, old, color ->
     AppRule(kind, mode = old?.takeIf { it.kind == kind && kind == Rules.Kind.GENERATED }?.mode, scale = old?.scale ?: 1f) to color
+}
+
+/** Colour icon [color] for each app (null: Auto). */
+private fun batchColor(color: ColorRule?): BatchChange = { _, rule, _ -> rule to color }
+
+/** Library [lib]'s icons of one kind, by what each is for: the chosen apps can all be given their own icon from it. */
+internal class LibraryChoice(val lib: LibraryRef, private val icons: Map<String, LibIcon>) {
+    /** Its icon for app [target] ("package/class"): one for that entry point before the app's. */
+    fun iconFor(target: String): LibIcon? = icons[target] ?: icons[target.substringBefore('/')]
+
+    /** Each app's Monet icon from here, as one picked on its page (AppDetailActivity): it keeps its size. */
+    fun monet(): BatchChange = { target, old, color ->
+        iconFor(target)?.let { AppRule(Rules.Kind.FILE, it.file, null, old?.scale ?: 1f, Origin(Origin.KIND_LIBRARY, library = lib.id, name = it.name)) to color }
+    }
+
+    /** The same for its colour icon, which keeps its shape. */
+    fun color(): BatchChange = { target, rule, old ->
+        iconFor(target)?.let { rule to ColorRule(it.file, old?.shape ?: ColorShape.KEEP, "library", lib.name) }
+    }
+
+    companion object {
+        /** Those of [libraries] (with their [icons]) that have a [color] (else Monet) icon for one of the apps [targets]. */
+        fun of(libraries: List<LibraryRef>, targets: List<String>, color: Boolean, icons: (String) -> List<LibIcon>): List<LibraryChoice> =
+            libraries.filter { (if (color) it.color else it.count) > 0 }.map { lib ->
+                val own = LinkedHashMap<String, LibIcon>()
+                // (A borrowed icon's copy, with a source, only where the library has no other.)
+                for (icon in icons(lib.id).filter { it.color == color }.sortedBy { it.source != null }) icon.target?.let { own.putIfAbsent(it, icon) }
+                LibraryChoice(lib, own)
+            }.filter { l -> targets.any { l.iconFor(it) != null } }
+    }
 }
 
 /** The settings of the [count] apps changed at once, as they were. */
@@ -486,25 +562,29 @@ internal class BatchBefore(val count: Int, private val rules: Map<String, AppRul
 internal fun batchEdit(ctx: Context, targets: List<String>, change: BatchChange): BatchBefore? {
     val apps = Apps.load(ctx).associateBy { it.activityTarget }
     val c = Store.config
-    val rules = LinkedHashMap(c.rules)
-    val colors = LinkedHashMap(c.colorRules)
+    val (made, before) = batchConfig(c, targets.mapNotNull { t -> apps[t]?.let { t to Apps.targetOf(it) } }, change) ?: return null
+    Store.keepFilesForUndo()
+    Store.update { it.copy(rules = made.rules, colorRules = made.colorRules) }
+    return before
+}
+
+/** [c] with [change] made to [apps] (each one's activity target, and the name its settings are kept under: Apps.targetOf); null when it changes none. */
+internal fun batchConfig(c: Config, apps: List<Pair<String, String>>, change: BatchChange): Pair<Config, BatchBefore>? {
+    var rules = LinkedHashMap(c.rules)
+    var colors = LinkedHashMap(c.colorRules)
     val touched = LinkedHashSet<String>()
     var count = 0
-    for (t in targets) {
-        val e = apps[t] ?: continue
-        val key = Apps.targetOf(e)
-        val (rule, color) = change(c.rules[e.activityTarget] ?: c.rules[e.pkg], c.colorRules[e.activityTarget] ?: c.colorRules[e.pkg])
-        // (An app without settings of its own has none under either name.)
-        val r = rule?.takeUnless { it.isNoop }
-        if (r == null) rules -= setOf(e.activityTarget, e.pkg) else rules[key] = r
-        if (color == null) colors -= setOf(e.activityTarget, e.pkg) else colors[key] = color
-        touched += listOf(e.activityTarget, e.pkg, key)
+    for ((target, key) in apps) {
+        val pkg = target.substringBefore('/')
+        val (rule, color) = change(target, c.rules[target] ?: c.rules[pkg], c.colorRules[target] ?: c.colorRules[pkg]) ?: continue
+        // (Under one name only, as its own page keeps them.)
+        rules = withOwn(rules, pkg, target, key, rule?.takeUnless { it.isNoop })
+        colors = withOwn(colors, pkg, target, key, color)
+        touched += listOf(target, pkg)
         count++
     }
     if (count == 0) return null
-    Store.keepFilesForUndo()
-    Store.update { it.copy(rules = rules, colorRules = colors) }
-    return BatchBefore(count, touched.associateWith { c.rules[it] }, touched.associateWith { c.colorRules[it] })
+    return c.copy(rules = rules, colorRules = colors) to BatchBefore(count, touched.associateWith { c.rules[it] }, touched.associateWith { c.colorRules[it] })
 }
 
 private fun LazyListScope.appGroup(
@@ -568,13 +648,14 @@ private fun LazyListScope.appGroup(
 /** Sources only a setting for the app itself gives. */
 private val CHOSEN = setOf(Resolver.Source.RULE_FILE, Resolver.Source.RULE_PKG, Resolver.Source.RULE_REDRAW)
 
-/** Whether a search for [query] finds app [pkg], called [label]. */
-internal fun found(label: String, pkg: String, query: String) = label.contains(query, true) || pkg.contains(query, true)
+/** Whether a search for [query] finds app [pkg], called [label] ([key]: that in pinyin). */
+internal fun found(label: String, pkg: String, query: String, key: PinyinKey? = null) =
+    label.contains(query, true) || pkg.contains(query, true) || key?.has(query) == true
 
 private fun matches(i: AppItem, f: AppFilter, color: Boolean, noMono: Set<String>?) = when (f) {
     AppFilter.ALL -> true
     AppFilter.CUSTOM -> if (color) i.customColor else i.custom
-    AppFilter.MISSING -> if (color) i.color == null else noMono?.contains(i.entry.activityTarget) == true
+    AppFilter.MISSING -> !i.packHere && (if (color) i.color == null else noMono?.contains(i.entry.activityTarget) == true)
     AppFilter.NATIVE -> i.source == Resolver.Source.NATIVE
     AppFilter.LIBRARY -> if (color) i.color != null && !i.customColor else i.source == Resolver.Source.LIBRARY
     AppFilter.SYSTEM -> i.source == Resolver.Source.SYSTEM
@@ -586,6 +667,7 @@ private fun loadApps(ctx: Context, pick: Boolean, any: Boolean): AppsData {
     val preview = previewData(ctx)
     val rules = preview.rules
     val c = preview.config
+    val packs = if (pick) emptySet() else IconPackExport.madeHere(ctx)
     val items = preview.apps.mapNotNull { e ->
         if (pick) {
             if (!any && !Sources.hasNative(ctx, e)) null else AppItem(e, Resolver.Source.NATIVE, false, 1f)
@@ -602,7 +684,8 @@ private fun loadApps(ctx: Context, pick: Boolean, any: Boolean): AppsData {
                     })
                 } ?: ctx.getString(R.string.stage_library)
             }
-            AppItem(e, source, rule != null, rules.scale * (rule?.scale ?: 1f), LauncherPackGlyph.applies(ctx, e, rules, source), from, own != null)
+            AppItem(e, source, rule != null, rules.scale * (rule?.scale ?: 1f), LauncherPackGlyph.applies(ctx, e, rules, source), from, own != null,
+                packHere = e.pkg in packs || e.pkg.startsWith(IconPackExport.PACKAGE_PREFIX))
         }
     }
     // (Timing for the log export, which carries the app's logcat on purpose.)

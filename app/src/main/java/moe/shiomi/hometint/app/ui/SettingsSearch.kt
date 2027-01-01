@@ -134,12 +134,16 @@ internal fun settingEntries(menu: Boolean): List<SettingEntry> {
     }
 }
 
-/** The settings found for [terms]: in their names, what is said under them, or their page's name (all words, in any order; names first). [close]: back to the page under it. */
+/** The settings found for [terms]: in their names (or those in pinyin), what is said under them, or their page's name (all words, in any order; names first). [close]: back to the page under it. */
 @Composable
 internal fun SettingResults(terms: List<String>, entries: List<SettingEntry>, nav: Nav, close: () -> Unit) {
-    val found = entries.filter { e -> terms.all(e::has) }
+    val keys = rememberSearchKeys(entries.map { it.title })
+    val found = entries.filter { e -> terms.all { e.has(it) || keys?.get(e.title)?.has(it) == true } }
         .sortedByDescending { e -> terms.all { t -> e.title.contains(t, ignoreCase = true) } }
-    if (found.isEmpty()) return NoResults(stringResource(R.string.no_matching_settings))
+    if (found.isEmpty()) {
+        if (keys != null) NoResults(stringResource(R.string.no_matching_settings))
+        return
+    }
     LazyColumn(contentPadding = PaddingValues(horizontal = windowMargin(), vertical = Spacing.Space100)) {
         rows(found.size, id = "found") { i, shapes ->
             val e = found[i]

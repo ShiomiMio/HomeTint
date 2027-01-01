@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import moe.shiomi.hometint.BuildConfig
+import moe.shiomi.hometint.app.data.WorkJob
 import moe.shiomi.hometint.format.Versions
 import moe.shiomi.hometint.format.bestEffort
 import org.json.JSONArray
@@ -289,7 +290,8 @@ object AppUpdates {
         val app = ctx.applicationContext
         Thread({
             try {
-                install(app, download(app, release) { p -> main { if (progress != null) progress = p } })
+                // (Kept running after the app leaves the screen: a download cut off starts again from nothing.)
+                WorkJob.during(app) { install(app, download(app, release) { p -> main { if (progress != null) progress = p } }) }
             } catch (_: NotAnUpdateException) {
                 main { failed = Failure.NOT_AN_UPDATE }
             } catch (t: Throwable) {

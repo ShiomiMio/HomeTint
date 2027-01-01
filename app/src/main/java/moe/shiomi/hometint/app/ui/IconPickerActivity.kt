@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import moe.shiomi.hometint.app.data.LibIcon
 import moe.shiomi.hometint.app.data.Libraries
+import moe.shiomi.hometint.app.data.LibraryRef
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -75,7 +76,8 @@ import moe.shiomi.hometint.core.Resolver
 
 /**
  * Grid of icons to choose from: an imported library (masks), an installed icon pack (coloured icons, turned into a
- * mask by the caller) or the system redraw set (by package). MODE_BROWSE only shows a library.
+ * mask by the caller) or the system redraw set (by package). MODE_BROWSE only shows a library. Of the libraries, the app's own
+ * icons are suggested from all of them at once.
  */
 class IconPickerActivity : ComposeActivity() {
     /** A grid cell; [key] names what its picture is made from; search matches [terms] (the label plus, e.g., the file name behind it). */
@@ -105,6 +107,8 @@ class IconPickerActivity : ComposeActivity() {
         var group by rememberSaveable { mutableStateOf<String?>(null) }
         val tick = Store.tick.intValue
         val data by produceState<Groups?>(null, group, localeKey(), tick) { value = withContext(Dispatchers.IO) { load(ctx, group) } }
+        // What the cells are found by as it is typed in pinyin (the plain search works until it is read).
+        val keys = rememberSearchKeys(remember(data) { data?.cells?.map { it.terms } })
         val keyboard = LocalSoftwareKeyboardController.current
         // Browsing a library: an icon replaced by an image the user picks (Undo in the message).
         val snackbar = remember { SnackbarHostState() }
@@ -161,8 +165,8 @@ class IconPickerActivity : ComposeActivity() {
                 )
                 ExpandedSearch(state = searchState, inputField = inputField, colors = expandedColors) {
                     val q = text.text.toString().trim()
-                    val cells = if (q.isEmpty()) emptyList() else data?.cells.orEmpty().filter { it.terms.contains(q, true) }
-                    if (q.isNotEmpty() && data != null && cells.isEmpty()) NoResults(stringResource(R.string.no_matching_icons))
+                    val cells = if (q.isEmpty()) emptyList() else data?.cells.orEmpty().filter { it.terms.contains(q, true) || keys?.get(it.terms)?.has(q) == true }
+                    if (q.isNotEmpty() && data != null && keys != null && cells.isEmpty()) NoResults(stringResource(R.string.no_matching_icons))
                     else LazyVerticalGrid(
                         columns = GridCells.Adaptive(CELL),
                         contentPadding = PaddingValues(horizontal = windowMargin(), vertical = Spacing.Space100),
@@ -340,6 +344,21 @@ class IconPickerActivity : ComposeActivity() {
                 val locale = ctx.resources.configuration.locales[0]
                 val here = AppNames.here(ctx)
                 fun appLabel(target: String?): String? = target?.substringBefore('/')?.takeIf(here::contains)?.let { AppNames.read(ctx, it) }
+                fun cell(from: LibraryRef, icon: LibIcon, suggested: Boolean): Cell {
+                    val res = when (mode) {
+                        MODE_BROWSE -> null
+                        MODE_COLOR -> Intent().putExtra(EXTRA_COLOR_FILE, icon.file).putExtra(EXTRA_NAME, from.name).putExtra(EXTRA_LIBRARY, from.id)
+                        else -> Intent().putExtra(EXTRA_FILE, icon.file).putExtra(EXTRA_NAME, icon.name).putExtra(EXTRA_LIBRARY, from.id)
+                    }
+                    val name = appLabel(icon.target) ?: shownName(icon.name)
+                    // (One suggested is this app's in any case: it says which library it is from, and is found by both.)
+                    val label = if (suggested) from.title(locale) else name
+                    return Cell("lib:${icon.file}", label, suggested, res, terms = (if (suggested) "$label " else "") + name + " " + icon.name,
+                        replace = if (mode == MODE_BROWSE) Replace(from.id, icon) else null) {
+                        if (icon.color) Store.color(icon.file)?.scale(size, size)
+                        else Store.mask(icon.file)?.let { Previews.themed(ctx, it.toDrawable(ctx.resources), size) }
+                    }
+                }
                 // Colour mode: the colour icons; Monet mode: the Monet icons; browsing: both, colour ones first.
                 val all = Store.libraryIcons(lib.id)
                 val icons = (if (mode == MODE_BROWSE) Libraries.hereFirst(ctx, all) { it.target } else all).filter {
@@ -349,19 +368,10 @@ class IconPickerActivity : ComposeActivity() {
                         else -> !it.color
                     }
                 }.sortedByDescending { it.color }
-                val cells = icons.map { icon ->
-                    val res = when (mode) {
-                        MODE_BROWSE -> null
-                        MODE_COLOR -> Intent().putExtra(EXTRA_COLOR_FILE, icon.file).putExtra(EXTRA_NAME, lib.name)
-                        else -> Intent().putExtra(EXTRA_FILE, icon.file).putExtra(EXTRA_NAME, icon.name).putExtra(EXTRA_LIBRARY, lib.id)
-                    }
-                    val label = appLabel(icon.target) ?: shownName(icon.name)
-                    Cell("lib:${icon.file}", label, suggestedFor(icon.target), res, terms = label + " " + icon.name,
-                        replace = if (mode == MODE_BROWSE) Replace(lib.id, icon) else null) {
-                        if (icon.color) Store.color(icon.file)?.scale(size, size)
-                        else Store.mask(icon.file)?.let { Previews.themed(ctx, it.toDrawable(ctx.resources), size) }
-                    }
-                }
+                // This app's icons from every library first, whichever one is open; then the other icons of that one.
+                val suggested = if (mode == MODE_BROWSE) emptyList() else suggestedIcons(libs, mode == MODE_COLOR, Store::libraryIcons) { suggestedFor(it) }
+                val cells = suggested.map { (from, icon) -> cell(from, icon, suggested = true) } +
+                    icons.filter { mode == MODE_BROWSE || !suggestedFor(it.target) }.map { cell(lib, it, suggested = false) }
                 Groups(libs.map { it.id to it.title(locale) }, cells, around)
             }
         }
@@ -383,10 +393,19 @@ class IconPickerActivity : ComposeActivity() {
         const val EXTRA_PKG = "pkg"
         const val MODE_LIBRARY = "library"
         const val MODE_BROWSE = "browse"
-        /** A colour icon from the libraries (result: [EXTRA_COLOR_FILE], [EXTRA_NAME] = the library's name). */
+        /** A colour icon from the libraries (result: [EXTRA_COLOR_FILE], [EXTRA_NAME] and [EXTRA_LIBRARY] = the library's name and id). */
         const val MODE_COLOR = "color"
         const val EXTRA_COLOR_FILE = "color_file"
         const val MODE_PACK = "pack"
         const val MODE_REDRAW = "redraw"
     }
 }
+
+/**
+ * The [color] (else Monet) icons of [libs] (each one's by [icons]) for an app ([mine]: whether a target is it), each with its
+ * library; a picture several of them have only once, from the first.
+ */
+internal fun suggestedIcons(
+    libs: List<LibraryRef>, color: Boolean, icons: (String) -> List<LibIcon>, mine: (String?) -> Boolean,
+): List<Pair<LibraryRef, LibIcon>> =
+    libs.flatMap { lib -> icons(lib.id).filter { it.color == color && mine(it.target) }.map { lib to it } }.distinctBy { (_, icon) -> icon.file }

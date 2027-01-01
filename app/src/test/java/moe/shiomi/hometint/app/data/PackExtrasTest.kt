@@ -195,6 +195,32 @@ class PackExtrasTest {
     }
 
     @Test
+    fun aPictureOfTheUsersOwnHasNoLiveIcon() {
+        fun icon(target: String, colour: Boolean, edited: Boolean) = LibIcon("x", if (colour) color(90) else mask(90), target, color = colour, edited = edited)
+        val cal = "com.cal/com.cal.Main"
+        val clock = "com.clock/com.clock.Main"
+        // Only for the icon's own kind and app.
+        assertEquals(full, full.withoutLive(listOf(icon(cal, colour = true, edited = false), icon("com.other", colour = true, edited = true))))
+        assertEquals(full.copy(calendars = emptyMap(), dateBackgrounds = emptyMap()), full.withoutLive(listOf(icon(cal, colour = true, edited = true))))
+        assertEquals(full.copy(monoCalendars = emptyMap()), full.withoutLive(listOf(icon(cal, colour = false, edited = true), icon(cal, colour = true, edited = false))))
+        assertEquals(full.copy(dynamic = emptyMap()), full.withoutLive(listOf(icon("com.w", colour = true, edited = true))))
+        // A clock keeps its layers of the other kind, and goes once none of them turns.
+        val monet = full.withoutLive(listOf(icon(clock, colour = true, edited = true)))
+        assertEquals(full.clocks.getValue(clock).copy(layers = emptyList()), monet.clocks.getValue(clock))
+        assertTrue(monet.withoutLive(listOf(icon(clock, colour = false, edited = true))).clocks.isEmpty())
+    }
+
+    @Test
+    fun aPictureOfTheUsersOwnCountsForItsPackageToo() {
+        fun icon(target: String, edited: Boolean) = LibIcon("x", color(90), target, color = true, edited = edited)
+        val x = PackExtras(calendars = mapOf("com.cal" to days, "com.cal/com.cal.Main" to days, "com.cal/com.cal.Other" to days))
+        // An entry point without days of its own would take its package's.
+        assertEquals(setOf("com.cal/com.cal.Other"), x.withoutLive(listOf(icon("com.cal/com.cal.Main", true), icon("com.cal/com.cal.Other", false))).calendars.keys)
+        // The package's icon is that of the entry points without one of their own.
+        assertEquals(setOf("com.cal/com.cal.Main"), x.withoutLive(listOf(icon("com.cal", true), icon("com.cal/com.cal.Main", false))).calendars.keys)
+    }
+
+    @Test
     fun darkPicturesOfClocksAndCalendars() {
         val clock = full.clocks.getValue("com.clock/com.clock.Main")
         val hour = clock.layers.first { it.role == LibraryZip.ClockRole.HOUR }.file

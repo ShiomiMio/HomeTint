@@ -295,7 +295,7 @@ internal fun UploadScreen(nav: Nav, libraryId: String?) {
                 val removeText = stringResource(R.string.remove)
                 SegmentedListItem(
                     verticalAlignment = listItemAlignment(),
-                    onClick = { pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onClick = { openOrToast(ctx) { pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
                     enabled = !busy,
                     shapes = shapes,
                     colors = segmentedColors(),

@@ -960,7 +960,7 @@ internal fun WishPoolScreen(nav: Nav, library: String) {
             TooltipIconButton(R.drawable.ic_checklist, stringResource(R.string.select), TooltipAnchorPosition.Below) { choosing = true }
             ActionsMenu(listOf(
                 Triple(R.string.copy_list, R.drawable.ic_content_copy) { copy() },
-                Triple(R.string.export_list, R.drawable.ic_download) { export.launch("wishes.csv") },
+                Triple(R.string.export_list, R.drawable.ic_download) { openOrToast(ctx) { export.launch("wishes.csv") } },
             ))
         }
     }) {

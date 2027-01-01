@@ -89,11 +89,19 @@ private fun FailureItem(f: Failures.Failure, shapes: ListItemShapes) {
 }
 
 /** Opens [intent]; when nothing can, says so on [page] (with the system's reason). */
-internal fun openOrSay(ctx: Context, page: String, intent: Intent): Boolean {
+internal fun openOrSay(ctx: Context, page: String, intent: Intent): Boolean = openOrSay(page) { ctx.startActivity(intent) }
+
+/** The same for what [open] opens: the system's file picker may be disabled or removed, and launching it then throws. */
+internal fun openOrSay(page: String, open: () -> Unit): Boolean {
     Failures.clear(page, "open")
-    return runCatching { ctx.startActivity(intent) }.onFailure { e ->
+    return runCatching(open).onFailure { e ->
         Failures.show(Failures.Failure(page, "open", { it.getString(R.string.page_open_failed) }, e.said()))
     }.isSuccess
+}
+
+/** The same on a page that shows no failures, or under a sheet: said in a toast. */
+internal fun openOrToast(ctx: Context, open: () -> Unit) {
+    runCatching(open).onFailure { Toast.makeText(ctx.applicationContext, R.string.page_open_failed, Toast.LENGTH_SHORT).show() }
 }
 
 /**
@@ -149,6 +157,8 @@ private fun FailureSheet(title: String, detail: String, onDismiss: () -> Unit) {
             Toast.makeText(app, if (ok) R.string.log_exported else R.string.export_failed, Toast.LENGTH_SHORT).show()
         }
     }
+    // (Without a file picker on the phone; said as the export's outcome is, the page being under the sheet.)
+    val exportLog: () -> Unit = { openOrToast(app) { export.launch(LogExport.fileName()) } }
     val copy = {
         ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(title, title + "\n" + detail))
         // (From Android 13 on the system says it itself.)
@@ -169,7 +179,7 @@ private fun FailureSheet(title: String, detail: String, onDismiss: () -> Unit) {
             text = { words(Modifier) },
             confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = copy) { Text(stringResource(R.string.copy)) } },
             dismissButton = {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = { export.launch(LogExport.fileName()) }) { Text(stringResource(R.string.export_log)) }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = exportLog) { Text(stringResource(R.string.export_log)) }
             },
         )
         return
@@ -184,7 +194,7 @@ private fun FailureSheet(title: String, detail: String, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.HorizontalArrangement.spacing, Alignment.End),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = { export.launch(LogExport.fileName()) }) { Text(stringResource(R.string.export_log)) }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = exportLog) { Text(stringResource(R.string.export_log)) }
                 Button(shapes = ButtonDefaults.shapes(), onClick = copy) { Text(stringResource(R.string.copy)) }
             }
         }

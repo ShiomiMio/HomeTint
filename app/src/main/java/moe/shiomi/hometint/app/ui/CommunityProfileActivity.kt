@@ -191,7 +191,7 @@ internal fun CommunityProfileScreen(nav: Nav) {
         }
     }
     fun pickPicture() {
-        if (!avatarBusy) pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        if (!avatarBusy) openOrToast(ctx) { pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     }
 
     /**

@@ -260,7 +260,7 @@ internal fun SupportDialog(
                             else -> preview?.let { Image(it, contentDescription = name.ifEmpty { null }, modifier = Modifier.size(Spacing.Space700)) }
                         }
                         FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !reading, onClick = {
-                            pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            openOrToast(ctx) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                         }) { Text(stringResource(if (code == null && qr == null) R.string.support_pick_image else R.string.support_change_image)) }
                     }
                     if (failed) Text(stringResource(R.string.support_image_failed), color = MaterialTheme.colorScheme.error)

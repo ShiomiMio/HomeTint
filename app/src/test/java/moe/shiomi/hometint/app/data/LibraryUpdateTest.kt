@@ -126,6 +126,20 @@ class LibraryUpdateTest {
         assertEquals(color('a'), r.colorRules["com.b"]?.file) // from an icon pack, not a library
     }
 
+    /** Saved schemes' icons move as the look in use does, each scheme's own; what isn't the library's stays. */
+    @Test
+    fun remapMovesSavedSchemesToo() {
+        val old = listOf(LibIcon("A", mask('a'), "com.a"), LibIcon("B", mask('b'), "com.b"))
+        val new = listOf(LibIcon("A", mask('c'), "com.a"), LibIcon("B", mask('d'), "com.b"))
+        fun rule(file: String, name: String, lib: String = "Lx") = AppRule(Rules.Kind.FILE, file, origin = Origin(Origin.KIND_LIBRARY, library = lib, name = name))
+        val now = Config(rules = mapOf("com.a" to rule(mask('a'), "A")))
+        val saved = Config(rules = mapOf("com.a" to rule(mask('b'), "B"), "com.b" to rule(mask('b'), "B", lib = "Lother")))
+        val r = Libraries.remap(now.copy(schemes = listOf(Scheme.of("L1", "One", now), Scheme.of("L2", "Two", saved))), "Lx", old, new)
+        assertEquals(r.rules, r.schemes[0].look.rules)
+        assertEquals(mapOf("com.a" to rule(mask('d'), "B"), "com.b" to rule(mask('b'), "B", lib = "Lother")), r.schemes[1].look.rules)
+        assertEquals(listOf("One", "Two"), r.schemes.map { it.name })
+    }
+
     @Test
     fun packTargets() {
         assertEquals("com.x/com.x.Main", LibraryMaker.packTarget("ComponentInfo{com.x/com.x.Main}"))

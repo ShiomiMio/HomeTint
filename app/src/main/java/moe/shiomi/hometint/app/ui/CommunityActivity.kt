@@ -891,7 +891,7 @@ internal fun CommunityScreen(nav: Nav, owner: String? = null, signInFirst: Boole
                         ctx.startActivity(android.content.Intent(ctx, CommunitySupportActivity::class.java))
                     }
                     else -> NavItem(R.drawable.ic_download, stringResource(R.string.community_export), null, shapes) {
-                        exportJson.launch("hometint-community-$login.json")
+                        openOrToast(ctx) { exportJson.launch("hometint-community-$login.json") }
                     }
                 }
             }

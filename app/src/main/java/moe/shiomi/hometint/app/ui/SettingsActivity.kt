@@ -550,7 +550,7 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
         group(null, backupRows.size, key = { backupRows[it] }, id = "backup") { i, shapes ->
             when (backupRows[i]) {
                 "export" -> NavItem(R.drawable.ic_backup, stringResource(R.string.export_backup), null, shapes) {
-                    exportDoc.launch("hometint-backup-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) + ".zip")
+                    openOrSay(BACKUP_PAGE) { exportDoc.launch("hometint-backup-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) + ".zip") }
                 }
                 // On: the folder it backs up to (or that the last backup failed, with the way to another folder); turning
                 // it on asks for the folder.
@@ -562,16 +562,16 @@ private fun BackupScreen(nav: Nav, handed: Handed?) {
                         if (!on) null else if (failed) stringResource(R.string.auto_backup_failed)
                         else AutoBackup.folderName?.let { stringResource(R.string.auto_backup_to, it) },
                         on, shapes, error = failed,
-                        action = if (failed) R.string.auto_backup_choose else null, onAction = { pickFolder.launch(null) },
+                        action = if (failed) R.string.auto_backup_choose else null, onAction = { openOrSay(BACKUP_PAGE) { pickFolder.launch(null) } },
                     ) {
                         if (on) {
                             AutoBackup.disable(ctx)
                             autoFolder = null
-                        } else pickFolder.launch(null)
+                        } else openOrSay(BACKUP_PAGE) { pickFolder.launch(null) }
                     }
                 }
                 "import" -> NavItem(R.drawable.ic_settings_backup_restore, stringResource(R.string.import_backup), null, shapes, enabled = job == null) {
-                    importDoc.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                    openOrSay(BACKUP_PAGE) { importDoc.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
                 }
                 // Settings over to the other edition, as a backup it restores with Undo (the start page's move, both ways).
                 "move" -> SegmentedListItem(
@@ -666,7 +666,7 @@ private fun TroubleScreen(nav: Nav) {
                 }
                 else -> NavItem(R.drawable.ic_download, stringResource(R.string.export_log),
                     stringResource(if (Edition.MODULE) R.string.export_log_summary else R.string.export_log_summary_noroot), shapes) {
-                    exportLog.launch(LogExport.fileName())
+                    openOrSay(TROUBLE_PAGE) { exportLog.launch(LogExport.fileName()) }
                 }
             }
         }

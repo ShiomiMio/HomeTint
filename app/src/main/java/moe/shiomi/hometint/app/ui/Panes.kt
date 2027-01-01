@@ -23,8 +23,8 @@ sealed interface Dest {
     data object SystemThemes : Dest { override val key = "system_themes" }
     data object Community : Dest { override val key = "community" }
     data object Settings : Dest { override val key = "settings" }
-    /** App icons, only the apps without a Monet icon. */
-    data object Missing : Dest { override val key = "apps" }
+    /** App icons, only the apps without a colour icon ([color]) or without a Monet one. */
+    data class Missing(val color: Boolean) : Dest { override val key = "apps" }
     data object About : Dest { override val key = "about" }
     data object AddLibrary : Dest { override val key = "add_library" }
     data class Library(val id: String) : Dest { override val key = "library:$id" }
@@ -45,7 +45,7 @@ sealed interface Dest {
     fun intent(ctx: Context): Intent = when (this) {
         Libraries, Community, IconPacks, Themes -> MainActivity.tab(ctx, tab ?: Tab.HOME)
         Apps -> Intent(ctx, AppsActivity::class.java)
-        Missing -> Intent(ctx, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_MISSING, true)
+        is Missing -> Intent(ctx, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_MISSING, color)
         Chain -> Intent(ctx, ChainActivity::class.java)
         Schemes -> Intent(ctx, SchemesActivity::class.java)
         SystemThemes -> Intent(ctx, SystemThemesActivity::class.java)
