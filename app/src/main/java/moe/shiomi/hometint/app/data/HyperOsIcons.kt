@@ -128,6 +128,9 @@ object HyperOsIcons {
     /** HyperOS' Autostart permission, an app-op of Xiaomi's (AppOpsManager.OP_AUTO_START). */
     private const val AUTO_START = 10008
 
+    /** Xiaomi's launchers: the usual one, and POCO's and the global builds'. */
+    private val LAUNCHERS = listOf("com.miui.home", "com.mi.android.globallauncher")
+
     /** The most a theme's icons may hold (bytes, entries) to be copied. */
     private const val MAX_BYTES = 100L shl 20
 
@@ -339,15 +342,17 @@ object HyperOsIcons {
             base.createNewFile()
             val dyn = File(dir, "dynamicicons")
             dyn.createNewFile()
+            val builtIn = File(dir, "dynamicicons.default")
+            builtIn.createNewFile()
             val copied = Root.run(
-                script(COPY_BASE, ctx).replace("@BASE@", base.path).replace("@DYN@", dyn.path).replace("@MINE@", state.mine ?: "-"),
+                script(COPY_BASE, ctx).replace("@BASE@", base.path).replace("@DYN@", dyn.path).replace("@BUILTIN@", builtIn.path).replace("@MINE@", state.mine ?: "-"),
             )
             if (copied.output == null) {
                 problem = if (copied.denied) Problem.NO_ROOT else Problem.FAILED
                 return
             }
             val made = File(dir, "icons")
-            merge(base.takeIf { it.length() > 0 }, if (inputs.dark) icons.inDark() else icons, made, dyn.takeIf { it.length() > 0 }, older(ctx))
+            merge(base.takeIf { it.length() > 0 }, if (inputs.dark) icons.inDark() else icons, made, listOf(dyn, builtIn).filter { it.length() > 0 }, older(ctx))
             val apps = File(dir, "apps").apply { writeText(icons.packages.sorted().joinToString("") { "$it\n" }) }
             val r = Root.run(
                 script(INSTALL, ctx).replace("@NEW@", made.path).replace("@APPS@", apps.path).replace("@EXPECT@", state.current ?: "-"),
@@ -461,7 +466,7 @@ object HyperOsIcons {
         return there.filter { entry(it).second != "android.app.AppDetailsActivity" && seen.add(entry(it)) }
     }
 
-    /** The names of apps with a live icon in the theme's dynamicicons [file] (empty when there is none), and their forms. */
+    /** The names of apps with a live icon in the theme's dynamicicons [file], and their forms. */
     private fun dynamicNames(file: File): Map<String, Set<HyperOsLive.Form>> =
         runCatching {
             ZipFile(file).use { zip -> HyperOsLive.named(zip.entries().asSequence().take(LibraryZip.MAX_ENTRIES).map { it.name }) }
@@ -897,8 +902,9 @@ object HyperOsIcons {
      * for dark mode under "nightmode/"), live icons and HomeTint's mark, written to [out]. Entries with a path that leaves
      * the zip, and HomeTint's former mark, are dropped.
      *
-     * Live icons: HomeTint's own clocks and calendars, as one MAML icon each ("fancy_icons", and the other old form where
-     * the theme has it). What becomes of the theme's own ([dynamic]: its dynamicicons) is up to the launcher:
+     * Live icons: HomeTint's own clocks and calendars, as one MAML icon each ("fancy_icons"). What becomes of the theme's
+     * own ([dynamic]: its dynamicicons, then the built-in theme's, which the system takes what the first lacks from) is up
+     * to the launcher:
      *
      * - [older] (HyperOS 1 to 3, a launcher with Java code): with the theme's setting for live icons on, the system adds
      *   dynamicicons to the theme's icons file by file (ThemeResourcesSystem.getIconStream), and the launcher asks for
@@ -906,8 +912,10 @@ object HyperOsIcons {
      *   black corners (the layers are an adaptive icon's, drawn on black, and a theme without ConfigIconMask has a square
      *   for its shape). The setting is therefore off, no app HomeTint draws has a live icon but HomeTint's own, and the
      *   launcher takes its flat picture; the other apps' live icons are copied here ([others]), where they were on.
+     *   (Nor are HomeTint's own in the form "animating_icons": asked for before "fancy_icons", it shows as a still.)
      * - HyperOS 4: every app HomeTint draws that has a live icon in the theme gets its picture as one
-     *   (HyperOsLive.Live.Still): the launcher takes the theme's icons before its dynamicicons, whatever the form.
+     *   (HyperOsLive.Live.Still): the launcher takes the theme's icons before its dynamicicons, whatever the form. All
+     *   are in "animating_icons" too, where the theme has that form.
      *
      * The theme's icon settings are written with layered icons off, and live ones as said ([settings]); its other
      * settings stay. The theme's own layered icons then go in as flat pictures too ([flattened]).
@@ -916,11 +924,11 @@ object HyperOsIcons {
      * nothing changed): HomeTint's entries by name, and one time for all.
      */
     internal fun merge(
-        base: File?, icons: Icons, out: File, dynamic: File? = null, older: Boolean = false,
+        base: File?, icons: Icons, out: File, dynamic: List<File> = emptyList(), older: Boolean = false,
         fit: (ByteArray) -> ByteArray = ::fitted, flatten: (List<ByteArray>) -> ByteArray? = ::flat,
     ) {
         val forms = HashMap<String, MutableSet<HyperOsLive.Form>>()
-        if (dynamic != null && !older) for ((n, f) in dynamicNames(dynamic)) forms.getOrPut(n) { LinkedHashSet() } += f
+        if (!older) for (d in dynamic) for ((n, f) in dynamicNames(d)) forms.getOrPut(n) { LinkedHashSet() } += f
         var flats = emptyMap<String, Flat>()
         if (base != null) ZipFile(base).use { zip ->
             flats = flattened(zip, icons.replaced, flatten)
@@ -970,7 +978,7 @@ object HyperOsIcons {
                     written += name
                 }
             }
-            if (older && dynamic != null && base != null) others(base, dynamic, icons.replaced, ::put)
+            if (older && base != null && on(DYNAMIC, base)) for (d in dynamic) others(d, icons.replaced, ::put)
             put(CONFIG, settings("<IconTransform>\n</IconTransform>\n", live).toByteArray(Charsets.UTF_8))
             for ((name, flat) in flats) {
                 put("$FOLDER$name.png", flat.light)
@@ -984,7 +992,8 @@ object HyperOsIcons {
                 if (!older) for (n in icons.replaced) if (n in forms && n !in all) pictures(n)?.let { all[n] = HyperOsLive.Live.Still(it) }
                 for ((n, l) in all) {
                     // (Not as layers: an adaptive icon is made of them, in the system's shape and not the icon's.)
-                    for (form in setOf(HyperOsLive.Form.FANCY) + forms[n].orEmpty() - HyperOsLive.Form.LAYERED) {
+                    val theirs = if (older) emptySet() else forms[n].orEmpty() - HyperOsLive.Form.LAYERED
+                    for (form in setOf(HyperOsLive.Form.FANCY) + theirs) {
                         for ((path, bytes) in HyperOsLive.entries(n, l, form, fit)) put(prefix + path, bytes)
                     }
                 }
@@ -995,13 +1004,17 @@ object HyperOsIcons {
         }
     }
 
+    /** Whether the icons [base] have their setting [name] on. */
+    private fun on(name: String, base: File): Boolean = ZipFile(base).use { zip ->
+        val config = zip.getEntry(CONFIG)?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) } }
+        config != null && isOn(name, String(config, Charsets.UTF_8))
+    }
+
     /**
-     * The live icons of the theme's [dynamic] but [replaced]'s, to [put] in its icons: where [base]'s settings have them
-     * on, as the system adds them itself then. None when they can't be read: those apps then have their flat icons.
+     * The live icons of [dynamic] (a dynamicicons) but [replaced]'s, to [put] in the theme's icons. None when they can't be
+     * read: those apps then have their flat icons.
      */
-    private fun others(base: File, dynamic: File, replaced: Set<String>, put: (String, ByteArray) -> Unit) {
-        val config = ZipFile(base).use { zip -> zip.getEntry(CONFIG)?.let { e -> zip.getInputStream(e).use { LibraryZip.readLimited(it, MAX_CONFIG) } } } ?: return
-        if (!isOn(DYNAMIC, String(config, Charsets.UTF_8))) return
+    private fun others(dynamic: File, replaced: Set<String>, put: (String, ByteArray) -> Unit) {
         val found = LinkedHashMap<String, ByteArray>()
         runCatching {
             ZipFile(dynamic).use { zip ->
@@ -1082,8 +1095,16 @@ object HyperOsIcons {
         return Store.png(out)
     }
 
-    /** Whether the home app is a HyperOS launcher before HyperOS 4's (the one without Java code), see [merge]. */
-    private fun older(ctx: Context): Boolean = homeApp(ctx)?.let { it.flags and ApplicationInfo.FLAG_HAS_CODE != 0 } ?: true
+    /**
+     * Whether Xiaomi's launcher is one before HyperOS 4's (which has no Java code), see [merge]: it, and not the home app
+     * in use, which may be another maker's today and Xiaomi's tomorrow.
+     */
+    private fun older(ctx: Context): Boolean {
+        val home = homeApp(ctx)
+        val xiaomi = home?.takeIf { it.packageName in LAUNCHERS }
+            ?: LAUNCHERS.firstNotNullOfOrNull { runCatching { ctx.packageManager.getApplicationInfo(it, 0) }.getOrNull() }
+        return (xiaomi ?: home)?.let { it.flags and ApplicationInfo.FLAG_HAS_CODE != 0 } ?: true
+    }
 
     private fun homeApp(ctx: Context): ApplicationInfo? = runCatching {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -1331,12 +1352,10 @@ object HyperOsIcons {
         fi
         [ -n "$src" ] && cat "$src" > '@BASE@'
         echo "base=${src:--}"
-        # The theme's live icons (only their names are read).
+        # The theme's live icons, and the built-in theme's (the system takes what the first lacks from those).
         dyn=""
-        if [ -f "$T/dynamicicons" ]; then dyn="$T/dynamicicons"; else
-          for d in $${DEFAULT_LIVE.joinToString(" ")}; do [ -f "$d" ] && { dyn="$d"; break; }; done
-        fi
-        [ -n "$dyn" ] && cat "$dyn" > '@DYN@'
+        [ -f "$T/dynamicicons" ] && { dyn="$T/dynamicicons"; cat "$dyn" > '@DYN@'; }
+        for d in $${DEFAULT_LIVE.joinToString(" ")}; do [ -f "$d" ] && { dyn="$dyn $d"; cat "$d" > '@BUILTIN@'; break; }; done
         echo "dynamic=${dyn:--}"
     """.trimIndent() + "\n"
 

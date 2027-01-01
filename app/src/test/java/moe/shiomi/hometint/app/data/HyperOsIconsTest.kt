@@ -244,7 +244,7 @@ class HyperOsIconsTest {
             val out = File(dir, "icons")
             // (com.x has both forms: the layered one in the theme's dynamicicons too.)
             val dynamic = zipOf(File(dir, "dynamicicons"), "layer_animating_icons/com.x/0/quiet/quietImage.png", "layer_animating_icons/com.other/config.xml")
-            HyperOsIcons.merge(base, icons, out, dynamic, fit = ::fit)
+            HyperOsIcons.merge(base, icons, out, listOf(dynamic), fit = ::fit)
             ZipFile(out).use { zip ->
                 val names = zip.entries().toList().map { it.name }.toSet()
                 fun text(n: String) = String(zip.getInputStream(zip.getEntry(n)).readBytes())
@@ -285,16 +285,21 @@ class HyperOsIconsTest {
                 mapOf("com.x" to a, "com.cal" to b), setOf("com.x", "com.cal"), setOf("com.x", "com.cal"),
                 lives = mapOf("com.cal" to HyperOsLive.Live.Calendar(days, days[0])),
             )
+            // (What the theme's dynamicicons lacks comes from the built-in one.)
+            val builtIn = zipOf(File(dir, "default"), "layer_animating_icons/com.x/2/quiet/quietImage.png", "layer_animating_icons/com.more/config.xml")
             fun made(config: String, live: ByteArray = dynamic.readBytes()): Pair<Set<String>, String> {
                 val base = File(dir, "base")
                 ZipOutputStream(base.outputStream()).use { z ->
                     z.putNextEntry(ZipEntry("transform_config.xml"))
                     z.write(config.toByteArray())
                     z.closeEntry()
+                    // (The theme's own calendar, in the form the launcher asks for before HomeTint's and shows as a still.)
+                    z.putNextEntry(ZipEntry("animating_icons/com.cal/fancy/manifest.xml"))
+                    z.closeEntry()
                 }
                 val dyn = File(dir, "dyn").apply { writeBytes(live) }
                 val out = File(dir, "icons")
-                HyperOsIcons.merge(base, icons, out, dyn, older = true, fit = ::fit)
+                HyperOsIcons.merge(base, icons, out, listOf(dyn, builtIn), older = true, fit = ::fit)
                 return ZipFile(out).use { zip ->
                     zip.entries().toList().map { it.name }.toSet() to
                         String(zip.getInputStream(zip.getEntry("transform_config.xml")).readBytes())
@@ -304,17 +309,20 @@ class HyperOsIconsTest {
             val (names, config) = made(on)
             assertFalse(HyperOsIcons.isOn("UseDynamicIcon", config))
             assertEquals(
-                setOf("layer_animating_icons/com.other/config.xml", "layer_animating_icons/com.other/1/quiet/quietImage.png"),
+                setOf("layer_animating_icons/com.other/config.xml", "layer_animating_icons/com.other/1/quiet/quietImage.png",
+                    "layer_animating_icons/com.more/config.xml"),
                 names.filter { it.startsWith("layer_animating_icons/") }.toSet(),
             )
             assertTrue("res/drawable-xxhdpi/com.x.png" in names && "res/com.other.png" !in names)
             // No live icon of com.x at all (its flat picture shows); the calendar is HomeTint's own.
             assertEquals(setOf("com.cal"), names.filter { it.startsWith("fancy_icons/") }.map { it.split('/')[1] }.toSet())
-            // A theme without the built-in live icons gets none of them, and damaged ones are left out.
-            for ((n, c) in listOf(made("<IconTransform>\n</IconTransform>\n"), made(on, byteArrayOf(1, 2, 3)))) {
-                assertTrue(n.none { it.startsWith("layer_animating_icons/") } && "fancy_icons/com.cal/manifest.xml" in n)
-                assertFalse(HyperOsIcons.isOn("UseDynamicIcon", c))
-            }
+            assertTrue(names.none { it.startsWith("animating_icons/") })
+            // A theme with live icons off gets none of them; of damaged ones the built-in theme's stay.
+            val (off, offConfig) = made("<IconTransform>\n</IconTransform>\n")
+            assertTrue(off.none { it.startsWith("layer_animating_icons/") } && "fancy_icons/com.cal/manifest.xml" in off)
+            assertFalse(HyperOsIcons.isOn("UseDynamicIcon", offConfig))
+            val (damaged, _) = made(on, byteArrayOf(1, 2, 3))
+            assertEquals(listOf("layer_animating_icons/com.more/config.xml"), damaged.filter { it.startsWith("layer_animating_icons/") })
         } finally {
             dir.deleteRecursively()
         }
