@@ -80,7 +80,8 @@ class AppUpdatesTest {
     @Test
     fun testVersionsCountUp() {
         val order = listOf("1.0.7", "1.1.0-alpha.2", "1.1.0-beta", "1.1.0-beta.1", "1.1.0-beta.2", "1.1.0-beta.9", "1.1.0-beta.10",
-            "1.1.0-beta.10.1", "1.1.0-beta.11", "1.1.0-rc.1", "1.1.0-rc.12", "1.1.0", "1.1.1-beta.1", "1.10.0-beta.1")
+            "1.1.0-beta.10.1", "1.1.0-beta.11", "1.1.0-rc.1", "1.1.0-rc.12", "1.1.0", "1.1.1-beta.1", "1.1.1", "1.1.1.1", "1.1.2",
+            "1.10.0-beta.1")
         for (i in order.indices) for (j in order.indices) {
             assertEquals(order[i] + " / " + order[j], i.compareTo(j), AppUpdates.compare(order[i], order[j]))
         }
