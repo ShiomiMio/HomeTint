@@ -119,6 +119,10 @@ object Launchers {
 
     /** Xiaomi's launcher (HyperOS): it reads only Xiaomi themes' icons, no icon packs (HyperOS 4's firmware). */
     private const val MIUI_HOME = "com.miui.home"
+
+    /** Whether the home app is one that shows no icon packs at all: what one holds doesn't matter to it. */
+    fun ignoresPacks(ctx: Context): Boolean = home(ctx) == MIUI_HOME
+
     /** Fossify Launcher: it has settings, with no icon packs in them. */
     private const val FOSSIFY_HOME = "org.fossify.home"
 

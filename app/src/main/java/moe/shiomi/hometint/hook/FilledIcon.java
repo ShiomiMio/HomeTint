@@ -12,6 +12,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import moe.shiomi.hometint.core.IconRender;
+import moe.shiomi.hometint.core.OwnIcon;
+import moe.shiomi.hometint.core.WholeIcon;
 
 /** A colour icon that fills the launcher's icon shape: one cut to it, or any with the Fill setting (LiveConfig.fillShape). */
 final class FilledIcon {
@@ -38,6 +40,19 @@ final class FilledIcon {
         float inset = c != null ? Launcher3Hooks.BLEED : Launcher3Hooks.OUTSIDE + (1 - 2 * Launcher3Hooks.OUTSIDE) * (1 - 0.7071f) / 2;
         return adaptive(new ColorDrawable(c != null ? IconRender.edgeColor(picture, c) : Color.WHITE),
                 new InsetDrawable(new BitmapDrawable(ctx.getResources(), art), inset), mono);
+    }
+
+    /** App icon [d], looked at [size] large, as a square its own plate fills (OwnIcon.plate); null for an adaptive icon and for one without a plate. */
+    static Bitmap ownPlate(Drawable d, int size) {
+        if (!(d instanceof BitmapDrawable)) return null;
+        // (Large enough for its edges to be told.)
+        int side = Math.max(size, 2 * WholeIcon.SIDE);
+        Bitmap b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Rect was = d.copyBounds();
+        d.setBounds(0, 0, side, side);
+        d.draw(new android.graphics.Canvas(b));
+        d.setBounds(was);
+        return OwnIcon.plate(b);
     }
 
     /** (Before Android 13 icons have no monochrome layer.) */

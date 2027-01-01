@@ -214,6 +214,11 @@ public final class IconRender {
      * circle inside the opaque part's box (92 % of it, centred) must be opaque all round, and the box roughly square.
      */
     public static boolean isPlate(@NonNull Bitmap b) {
+        return isPlate(b, 0);
+    }
+
+    /** As above, where at most [misses] of the points looked at may be see-through. */
+    static boolean isPlate(@NonNull Bitmap b, int misses) {
         android.graphics.Rect r = alphaBounds(b, 200);
         if (r.width() < 8 || r.height() < 8 || Math.abs(r.width() - r.height()) > Math.max(r.width(), r.height()) / 12) return false;
         float cx = r.exactCenterX(), cy = r.exactCenterY();
@@ -222,7 +227,7 @@ public final class IconRender {
             for (int k = 0; k < 72; k++) {
                 double t = k * Math.PI / 36;
                 int x = Math.round(cx + (float) Math.cos(t) * radius * f), y = Math.round(cy + (float) Math.sin(t) * radius * f);
-                if (x < 0 || y < 0 || x >= b.getWidth() || y >= b.getHeight() || (b.getPixel(x, y) >>> 24) < 250) return false;
+                if ((x < 0 || y < 0 || x >= b.getWidth() || y >= b.getHeight() || (b.getPixel(x, y) >>> 24) < 250) && misses-- <= 0) return false;
             }
         }
         return true;

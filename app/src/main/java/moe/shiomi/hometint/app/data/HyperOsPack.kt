@@ -172,8 +172,9 @@ internal class HyperOsPack private constructor(
     private fun plated(e: AppEntry): Icon? {
         val f = fallback ?: return null
         val clock = ownClock(e)?.let { p ->
-            val face = IconPacks.masked(ctx, pkg, f, p.face.toDrawable(ctx.resources), HyperOsLive.SIZE, e.pkg)
-            face?.let { Parts(it, p.hands.map { h -> HyperOsIcons.HandPicture(scaled(h.picture, f.scale), h.minute, h.shown) }, p.top?.let { t -> scaled(t, f.scale) }) }
+            val face = IconPacks.masked(ctx, pkg, f, p.face.toDrawable(ctx.resources), HyperOsLive.SIZE, e.pkg, live = true)
+            val scale = IconPacks.shownScale(ctx, pkg, f)
+            face?.let { Parts(it, p.hands.map { h -> HyperOsIcons.HandPicture(scaled(h.picture, scale), h.minute, h.shown) }, p.top?.let { t -> scaled(t, scale) }) }
         }
         if (clock != null) return live(clock)
         return LibraryMaker.masked(ctx, pkg, f, e, HyperOsIcons.SIZE)?.let { Icon(it, null) }

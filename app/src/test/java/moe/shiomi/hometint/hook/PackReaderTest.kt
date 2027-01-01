@@ -45,6 +45,14 @@ class PackReaderTest {
         assertEquals(mapOf(":CALCULATOR" to "c"), r.keywords.toMap())
     }
 
+    /** Apps' own icons drawn into a pack aren't its icons: the app is one it has none for. */
+    @Test
+    fun anAppsOwnIconIsNoneOfThePacks() {
+        val r = PackSource.Reader("pack")
+        r.read(parser(item("ComponentInfo{com.a/com.a.Main}", "ht_c_com_a"), item("ComponentInfo{com.b/com.b.Main}", "ht_o_com_b")))
+        assertEquals(mapOf("com.a" to "ht_c_com_a", "com.a/com.a.Main" to "ht_c_com_a"), r.items.toMap())
+    }
+
     /** A copy that breaks off counts as far as it goes, and says so: another copy of the map may be whole. */
     @Test
     fun aCutMapKeepsWhatCameBefore() {

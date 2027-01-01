@@ -2,6 +2,7 @@
 // Copyright 2026 汐見未央 (ShiomiMio). Part of HomeTint (see LICENSE).
 package moe.shiomi.hometint.app.data
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -96,6 +97,15 @@ object IconPackExport {
         }
     }
 
+    /** Which apps' icons a pack has: every one its libraries have one for, or only those on this phone. */
+    enum class Range(val id: String) {
+        ALL("all"), INSTALLED("installed");
+
+        companion object {
+            fun of(s: String?) = entries.firstOrNull { it.id == s } ?: ALL
+        }
+    }
+
     /** A pack made here; [stamp] says what it was made from, to notice when it no longer matches ([match]). */
     data class Record(
         val pkg: String,
@@ -144,6 +154,8 @@ object IconPackExport {
         val cut: Boolean = false,
         /** The size of its icons, beside HomeTint's own setting for Monet icons (1: as they are). */
         val size: Float = 1f,
+        /** Which apps' icons it has. */
+        val range: Range = Range.ALL,
         /** Its first install was cancelled or refused: kept with what was typed for it, to install or edit. */
         val neverInstalled: Boolean = false,
         /**
@@ -210,6 +222,7 @@ object IconPackExport {
             // (Records from before each pack had its own: the shape then chosen for every pack in Settings.)
             if (o.has("shape")) PackShape.of(o.optString("shape")) else Store.config.packShape,
             o.optBoolean("cut"), moe.shiomi.hometint.core.Rules.clampScale(o.optDouble("size", 1.0).toFloat()),
+            Range.of(o.optString("range")),
             o.optBoolean("new"), o.optBoolean("refused"))
     }
 
@@ -262,6 +275,7 @@ object IconPackExport {
             put("shape", r.shape.id)
             if (r.cut) put("cut", true)
             if (r.size != 1f) put("size", r.size.toDouble())
+            if (r.range != Range.ALL) put("range", r.range.id)
             if (r.neverInstalled) put("new", true)
             if (r.refused) put("refused", true)
             if (r.support.isNotEmpty()) put("sup", JSONArray().apply {
@@ -516,7 +530,7 @@ object IconPackExport {
                     val next = (if (r.versionCode <= floor) r.copy(versionCode = floor + 1) else r)
                         .let { if (it.savedVersion < saved) it.copy(savedVersion = saved) else it }
                     if (!auto) created = keepNew(app, next)
-                    val (file, made) = build(app, next) { n, all -> step(n, all) }
+                    val (file, made) = build(app, next, forHere = true) { n, all -> step(n, all) }
                     try {
                         // (Given up after the last icon: before anything is installed.)
                         if (cancelled) throw CancellationException()
@@ -604,7 +618,7 @@ object IconPackExport {
                 val made = try {
                     val known = (records(app) + pending(app)).filter { it.pkg == r.pkg }.map { maxOf(it.versionCode, it.savedVersion) }
                     val floor = (known + r.versionCode + (installed(app, r.pkg)?.versionCode ?: 0)).max()
-                    build(app, r.copy(versionCode = floor + 1)) { n, all -> step(n, all) }
+                    build(app, r.copy(versionCode = floor + 1), forHere = false) { n, all -> step(n, all) }
                 } catch (_: CancellationException) {
                     Convert.deleteIfEmpty(app, uri)
                     main.post {
@@ -637,6 +651,44 @@ object IconPackExport {
                     running = null
                     states.remove(r.pkg)
                     saved = ok
+                }
+            }
+        }
+
+        /**
+         * Makes installed pack [r] without the icons only this phone's has ([forHere]), as a file to share; [done] gets it on
+         * the main thread, null when it is given up or can't be made (the row says why, as for [save]). Numbered as [save]
+         * numbers it: whoever installs it gets a version of its own.
+         */
+        fun share(ctx: Context, r: Record, done: (Uri?) -> Unit) {
+            val app = ctx.applicationContext
+            if (running != null) {
+                main.postDelayed({ share(app, r, done) }, 500)
+                return
+            }
+            begin(r.pkg)
+            keptRunning(app, "HomeTintPackShare") {
+                var state: State? = null
+                val uri = try {
+                    val known = (records(app) + pending(app)).filter { it.pkg == r.pkg }.map { maxOf(it.versionCode, it.savedVersion) }
+                    val floor = (known + r.versionCode + (installed(app, r.pkg)?.versionCode ?: 0)).max()
+                    val (file, made) = build(app, r.copy(versionCode = floor + 1), forHere = false) { n, all -> step(n, all) }
+                    try {
+                        shared(app, file, made).also { noteSaved(app, r.pkg, made.versionCode) }
+                    } finally {
+                        file.parentFile?.deleteRecursively()
+                    }
+                } catch (_: CancellationException) {
+                    null
+                } catch (e: Throwable) {
+                    Log.w(TAG, "icon pack: build failed", e)
+                    state = State.Failed(e.message ?: e.toString(), false)
+                    null
+                }
+                main.post {
+                    running = null
+                    state?.let { states[r.pkg] = it } ?: states.remove(r.pkg)
+                    done(uri)
                 }
             }
         }
@@ -869,6 +921,7 @@ object IconPackExport {
      */
     @WorkerThread
     fun shareFile(ctx: Context, pkg: String): Uri {
+        check(!forHere(ctx, pkg)) { "made for this phone" }
         val pm = ctx.packageManager
         val info = pm.getPackageInfo(pkg, 0)
         val app = info.applicationInfo ?: error("no application info")
@@ -886,6 +939,21 @@ object IconPackExport {
             }
         }
         return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
+    }
+
+    /** Whether installed pack [pkg] has icons drawn for the apps of this phone (OwnIcons): one made without them is passed on (Task.share). */
+    @SuppressLint("DiscouragedApi")
+    @WorkerThread
+    fun forHere(ctx: Context, pkg: String): Boolean = runCatching {
+        ctx.packageManager.getResourcesForApplication(pkg).getIdentifier(IconPackBuild.FOR_HERE, "bool", pkg) != 0
+    }.getOrDefault(false)
+
+    /** [file], a pack just made, in the folder FileProvider shares, named as [r] says. */
+    internal fun shared(ctx: Context, file: File, r: Record): Uri {
+        val dir = File(ctx.cacheDir, "shared/packs").apply { deleteRecursively(); mkdirs() }
+        val copy = File(dir, apkName(r.name, r.versionName ?: r.versionCode.toString()))
+        file.copyTo(copy, overwrite = true)
+        return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", copy)
     }
 
     /** A pack's file name: its name and version, in characters every file system takes. */
@@ -932,8 +1000,8 @@ object IconPackExport {
 
     /**
      * Whether pack [r] would come out otherwise made now: other settings ([stamp]), an app here since that it would have an
-     * icon for and hasn't, or (a pack of HomeTint's own Monet icons) an app updated since with another icon of its own.
-     * Apps gone don't count, nor new ones without an icon, nor those a colour pack has the icon of already
+     * icon for and hasn't, or an app updated since with another icon of its own (in a pack of HomeTint's own Monet icons, or
+     * a colour pack with such icons: OwnIcons). Apps gone don't count, nor new ones without an icon, nor those a colour pack has the icon of already
      * (PackState.others): the pack's icons stay the same.
      */
     @WorkerThread
@@ -952,7 +1020,7 @@ object IconPackExport {
         val colors = Store.colorMap(c, null)
         val covered = covers(c, r.style, colors)
         val changed = state.stale || stamp(r) != r.stamp || state.lacks(here, covered) { markOf(colors, it) } ||
-            (r.style == Style.MONET && r.library == null && otherIcon(ctx, c, r, state, all, apps))
+            (if (r.style == Style.MONET) r.library == null && otherIcon(ctx, c, r, state, all, apps) else otherOwnIcon(ctx, c, r, state, all, apps.filter { !covered(it.activityTarget) }))
         return Match(changed, state.missing(here, covered))
     }
 
@@ -968,8 +1036,7 @@ object IconPackExport {
         // (The same list: no app was installed or updated since the last time, Apps.load.)
         if (lookedAt[key] === all) return false
         val now = System.currentTimeMillis()
-        val updated = apps.filter { state.mayChange(it.activityTarget) }.groupBy { it.pkg }
-            .filterKeys { pkg -> runCatching { ctx.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }.getOrDefault(0L) > state.since }.values.flatten()
+        val updated = updatedSince(ctx, state, apps.filter { state.mayChange(it.activityTarget) })
         val rules = Store.previewRules(c)
         // (One without an icon of its own now, or that can't be read: the pack keeps what it has.)
         val other = updated.any { e -> IconPackBuild.fixedGlyph(ctx, e, rules)?.let { (mask, source) -> IconPackBuild.glyphMark(mask, source) }
@@ -977,6 +1044,33 @@ object IconPackExport {
         if (updated.isNotEmpty()) bestEffort { PackState.write(ctx, r, if (other) state.copy(stale = true) else state.copy(since = now)) }
         if (!other) lookedAt[key] = all
         return other
+    }
+
+    /** Those of [apps] updated since pack state [state]. */
+    private fun updatedSince(ctx: Context, state: PackState, apps: List<AppEntry>): List<AppEntry> = apps.groupBy { it.pkg }
+        .filterKeys { pkg -> runCatching { ctx.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }.getOrDefault(0L) > state.since }.values.flatten()
+
+    /**
+     * Whether colour pack [r] made now would have another icon drawn into it for one of the apps it has none for ([bare]),
+     * new or updated since [state] (OwnIcons). As [otherIcon], an app is looked at once.
+     */
+    private fun otherOwnIcon(ctx: Context, c: Config, r: Record, state: PackState, all: List<AppEntry>, bare: List<AppEntry>): Boolean {
+        val key = "${r.pkg}-${r.versionCode}"
+        // (Xiaomi's launcher shows no icon packs.)
+        if (lookedAt[key] === all || moe.shiomi.hometint.app.Launchers.ignoresPacks(ctx)) return false
+        val now = System.currentTimeMillis()
+        val (known, new) = bare.partition { it.activityTarget in state.own }
+        val look = new + updatedSince(ctx, state, known)
+        if (look.isNotEmpty()) {
+            val own = IconPackBuild.fallbackOf(c, r, c.libraries.filter { it.enabled }.mapNotNull { l -> Store.packExtras(l.id)?.let { l.id to it } }.toMap())
+                ?.let(OwnIcons::of)
+            val marks = look.associate { e -> e.activityTarget to own?.of(ctx, e)?.let(IconPackBuild::ownMark).orEmpty() }
+            val other = marks.any { (t, mark) -> mark != state.own[t].orEmpty() }
+            bestEffort { PackState.write(ctx, r, if (other) state.copy(stale = true) else state.copy(since = now, own = state.own + marks)) }
+            if (other) return true
+        }
+        lookedAt[key] = all
+        return false
     }
 
     /**
@@ -1016,18 +1110,18 @@ object IconPackExport {
         // (A pack of a library that was removed matches nothing: it is made of nothing any more.)
         val c = configFor(r) ?: return ""
         val lib = r.library?.let { id -> c.libraries.firstOrNull { it.id == id } }
-        return settingsOf(c, r.style, r.shape, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib, PackLook.of(r))
+        return settingsOf(c, r.style, r.shape, moe.shiomi.hometint.BuildConfig.VERSION_CODE, lib, PackLook.of(r), r.range)
     }
 
     /**
      * [stamp] of a pack made from [c]. (All a library has goes into a pack, for apps not here too: its maps count whole,
      * whatever apps are here.) A pack of library [lib] adds what its credits and page say about it, one that changes its
-     * icons ([look]) how; without either the stamp is the one such a pack always had.
+     * icons ([look]) how, one that leaves apps out ([range]) that; without any the stamp is the one such a pack always had.
      */
-    internal fun settingsOf(c: Config, style: Style, shape: PackShape, version: Int, lib: LibraryRef? = null, look: PackLook? = null): String = STAMP + hash(listOf(
+    internal fun settingsOf(c: Config, style: Style, shape: PackShape, version: Int, lib: LibraryRef? = null, look: PackLook? = null, range: Range = Range.ALL): String = STAMP + hash(listOf(
         c.rulesText(), Store.libraryMap(c, null), c.chainText(), c.scale, c.genMode.id, Store.colorMap(c, null), kept(c), style.id, shape.id, version,
         lib?.let { listOf(it.name, it.author, it.license, it.homepage, it.version, it.description, it.translations) },
-    ) + listOfNotNull(look?.id))
+    ) + listOfNotNull(look?.id, range.id.takeIf { range != Range.ALL }))
 
     /** What the look of a pack's icons depends on besides the pictures PackState names: what libraries keep beside them, their shape and size, HomeTint's version. */
     internal fun lookOf(c: Config, r: Record): String =
@@ -1101,10 +1195,11 @@ object IconPackExport {
 
     /**
      * Makes pack [r]: the APK file and the record as made (IconPackBuild); it passes PackGuard (HomeTint's template and
-     * data only) or nothing comes out. [config]: what it is made from, when not [configFor] (a library never added).
+     * data only) or nothing comes out. [config]: what it is made from, when not [configFor] (a library never added). [forHere]:
+     * see IconPackBuild.build.
      */
-    fun build(ctx: Context, r: Record, config: Config? = null, progress: (Int, Int) -> Unit): Pair<File, Record> =
-        IconPackBuild.build(ctx, r, progress, config = config).also { (apk, made) ->
+    fun build(ctx: Context, r: Record, forHere: Boolean, config: Config? = null, progress: (Int, Int) -> Unit): Pair<File, Record> =
+        IconPackBuild.build(ctx, r, forHere, progress, config = config).also { (apk, made) ->
             try {
                 PackGuard.check(ctx, apk, made.pkg)
             } catch (e: Throwable) {

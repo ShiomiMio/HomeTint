@@ -25,6 +25,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import moe.shiomi.hometint.core.GenMode
 import moe.shiomi.hometint.core.MonoGenerator
+import moe.shiomi.hometint.core.OwnIcon
 import moe.shiomi.hometint.core.Rules
 import moe.shiomi.hometint.core.WholeIcon
 import org.xmlpull.v1.XmlPullParser
@@ -506,7 +507,14 @@ object IconPacks {
 
     /** [contents] of pack [pkg] whose resources are [res]. */
     @WorkerThread
-    fun contents(res: Resources, pkg: String): Contents = contents(mapCopies(res, pkg))
+    fun contents(res: Resources, pkg: String): Contents = contents(mapCopies(res, pkg)).let { c ->
+        // (A pack made here tells launchers a scale past its shape's edge (OwnIcon.factor), and here the one its library has.)
+        val scale = string(res, pkg, SCALE)?.toFloatOrNull()?.takeIf { it in Fallback.MIN_SCALE..Fallback.MAX_SCALE } ?: return c
+        Contents(c.items, c.fallback?.copy(scale = scale), c.calendars, c.clocks, scale)
+    }
+
+    /** The string of a pack made here with the scale of its library's fallback, where its icon map has another. */
+    internal const val SCALE = "hometint_scale"
 
     /**
      * A pack's icon map from the first of its [copies] that can be read to its end, as in the launcher (PackSource): one
@@ -567,7 +575,7 @@ object IconPacks {
             private const val MAX_BACKS = moe.shiomi.hometint.format.LibraryZip.MAX_BACKS
             /** A scale under 1 % draws a dot (packs use about 0.5 to 1). */
             internal const val MIN_SCALE = moe.shiomi.hometint.format.LibraryZip.MIN_FALLBACK_SCALE
-            private const val MAX_SCALE = moe.shiomi.hometint.format.LibraryZip.MAX_FALLBACK_SCALE
+            internal const val MAX_SCALE = moe.shiomi.hometint.format.LibraryZip.MAX_FALLBACK_SCALE
 
             /** Which of [count] back plates app [seed] gets: the same one every time. */
             fun backIndex(seed: String, count: Int): Int = Math.floorMod(seed.hashCode(), count)
@@ -601,17 +609,20 @@ object IconPacks {
 
     /**
      * App icon [icon] as pack [pkg] draws an app it has no icon for ([f]), [size] a side; [seed] (the app) picks one of
-     * several back plates, the same one every time. Null when it can't be drawn.
+     * several back plates, the same one every time; it fills the pack's shape where the pack means it to (OwnIcon).
+     * [live]: the face of a clock whose hands come over it. Null when it can't be drawn.
      */
     @WorkerThread
-    fun masked(ctx: Context, pkg: String, f: Fallback, icon: Drawable, size: Int, seed: String): Bitmap? = runCatching {
+    fun masked(ctx: Context, pkg: String, f: Fallback, icon: Drawable, size: Int, seed: String, live: Boolean = false): Bitmap? = runCatching {
         val res = resources(ctx, pkg)
+        fun picture(name: String): Bitmap? = drawable(res, pkg, name)?.let { d -> createBitmap(size, size).also { d.setBounds(0, 0, size, size); d.draw(Canvas(it)) } }
+        val back = f.backs.takeIf { it.isNotEmpty() }?.let { picture(it[Fallback.backIndex(seed, it.size)]) }
+        val mask = f.mask?.let(::picture)
+        val upon = f.upon?.let(::picture)
+        OwnIcon.Frame.of(back, mask, upon, f.scale)?.let { return@runCatching OwnIcon.draw(icon, it, live) }
         val out = createBitmap(size, size)
         val canvas = Canvas(out)
-        f.backs.takeIf { it.isNotEmpty() }?.let { drawable(res, pkg, it[Fallback.backIndex(seed, it.size)]) }?.let {
-            it.setBounds(0, 0, size, size)
-            it.draw(canvas)
-        }
+        back?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         // The app's icon on a layer of its own, so the mask cuts it alone, not the back plate.
         val layer = createBitmap(size, size)
         val lc = Canvas(layer)
@@ -619,19 +630,22 @@ object IconPacks {
         val at = (size - side) / 2
         icon.setBounds(at, at, at + side, at + side)
         icon.draw(lc)
-        f.mask?.let { drawable(res, pkg, it) }?.let { m ->
-            val mb = createBitmap(size, size)
-            m.setBounds(0, 0, size, size)
-            m.draw(Canvas(mb))
-            lc.drawBitmap(mb, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) })
-        }
+        mask?.let { lc.drawBitmap(it, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }) }
         canvas.drawBitmap(layer, 0f, 0f, null)
-        f.upon?.let { drawable(res, pkg, it) }?.let {
-            it.setBounds(0, 0, size, size)
-            it.draw(canvas)
-        }
+        upon?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         out
     }.getOrNull()
+
+    /** The scale pack [pkg] shows the hands of a clock at whose face [masked] draws with [f]. */
+    @WorkerThread
+    fun shownScale(ctx: Context, pkg: String, f: Fallback): Float {
+        fun picture(name: String?): Bitmap? = name?.let { runCatching { drawable(resources(ctx, pkg), pkg, it) }.getOrNull() }
+            ?.let { d -> createBitmap(MASK_SIDE, MASK_SIDE).also { d.setBounds(0, 0, MASK_SIDE, MASK_SIDE); d.draw(Canvas(it)) } }
+        return OwnIcon.shown(OwnIcon.hole(picture(f.backs.firstOrNull()), picture(f.mask)), f.scale)
+    }
+
+    /** The side a pack's mask is looked at (px). */
+    private const val MASK_SIDE = 432
 
     /**
      * Whether drawable [id] of a pack can be decoded: a picture at most [Libraries.MAX_IMAGE_SIDE] on a side (read from
@@ -689,7 +703,8 @@ object IconPacks {
                     val component = parser.getAttributeValue(null, "component")
                     val drawable = parser.getAttributeValue(null, "drawable")
                     val name = parser.getAttributeValue(null, "name")?.let { Safe.text(it, 120) }?.ifEmpty { null }
-                    if (component != null && !drawable.isNullOrEmpty()) {
+                    // (Not apps' own icons drawn into a pack made here: fallback icons, which the pack has none of its own for.)
+                    if (component != null && !drawable.isNullOrEmpty() && !drawable.startsWith(OwnIcon.DRAWABLE)) {
                         byDrawable.getOrPut(drawable) { mutableListOf() } += component
                         if (name != null) names.putIfAbsent(drawable, name)
                         count++

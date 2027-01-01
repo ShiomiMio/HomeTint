@@ -118,6 +118,11 @@ The app's own icon is drawn at the size `fallback.scale` gives (section 4.5). At
 icon pack they become its `iconback`, `iconmask`, `iconupon` and `scale`, as ADW icon packs write them, and launchers
 use them for apps the pack has no icon for. A pack made from all applied libraries takes the first one that has them.
 
+Where `fallback.scale` is as large as the square the mask leaves clear, the app's icon is meant to fill that shape. Icon
+packs then name a `scale` 6 % larger, so that no edge of the back plate shows around it, and HomeTint draws icons of other
+outlines to fit: one with a plate of its own fills the shape, a logo without one stands on the back plate. The pack
+HomeTint installs on the phone has such icons of its apps drawn in; a pack saved or shared has none.
+
 ### 2.5 Entry points `hometint-entry-points.json`
 
 Icon packs name each icon by an app's entry point (activity), while libraries name it by package. For an app that is

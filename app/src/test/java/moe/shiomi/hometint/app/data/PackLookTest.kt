@@ -41,6 +41,8 @@ class PackLookTest {
         val c = IconPackExport.libraryConfig(LibraryRef("L", "L", true, 1, 1))
         fun stamp(r: Record) = IconPackExport.settingsOf(c, r.style, r.shape, 1, null, PackLook.of(r))
         assertEquals(IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1), stamp(pack()))
+        assertEquals(stamp(pack()), IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1, range = IconPackExport.Range.ALL))
+        assertNotEquals(stamp(pack()), IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1, range = IconPackExport.Range.INSTALLED))
         assertNotEquals(stamp(pack()), stamp(pack(cut = true)))
         assertNotEquals(stamp(pack(cut = true)), stamp(pack(cut = true, size = 0.9f)))
     }

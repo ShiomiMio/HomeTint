@@ -10,6 +10,7 @@ import android.graphics.Rect;
 import java.util.concurrent.atomic.AtomicLong;
 import moe.shiomi.hometint.core.ColorLook;
 import moe.shiomi.hometint.core.IconRender;
+import moe.shiomi.hometint.core.Resolver;
 
 /**
  * Colour icons from the libraries the user applied: the launcher's full-colour icon (drawer, search, and the home screen
@@ -45,7 +46,7 @@ final class ColorLayer {
         try {
             ComponentName cn = lai.getComponentName();
             LiveConfig.ColorIcon c = LiveConfig.colorFor(cn.getPackageName(), cn.getClassName());
-            if (c == null) return bitmapInfo;
+            if (c == null) return filled(ctx, lai, bitmapInfo);
             Bitmap icon = (Bitmap) Ref.get(bitmapInfo, "icon");
             Bitmap color = icon == null ? null : c.bitmap(icon.getWidth());
             if (color == null || icon == null || icon.getWidth() != icon.getHeight()) return bitmapInfo;
@@ -79,6 +80,38 @@ final class ColorLayer {
             ModuleMain.log("colour icon failed for " + lai.getComponentName() + ": " + t);
             return bitmapInfo;
         }
+    }
+
+    /**
+     * With "Fill the icon shape", cache entry [info] of an app without a colour icon whose own icon ColorOS put on a white
+     * field: with its plate filling the shape instead. [info] itself for any other, one ColorOS has an icon of its own for
+     * included, and where an icon pack is used (PackLayer.applyBitmap).
+     */
+    private static Object filled(Context ctx, LauncherActivityInfo lai, Object info) throws Exception {
+        ComponentName cn = lai.getComponentName();
+        if (!LiveConfig.fillShape() || LiveConfig.colorSet(cn.getPackageName(), cn.getClassName()) || PackLayer.active(ctx) != null) return info;
+        if (!(Ref.get(info, "icon") instanceof Bitmap icon) || icon.getWidth() != icon.getHeight()) return info;
+        Bitmap shape = MonoLayer.plate(icon.getWidth());
+        Bitmap own = icon.getConfig() == Bitmap.Config.HARDWARE ? icon.copy(Bitmap.Config.ARGB_8888, false) : icon;
+        if (shape == null || own == null || !onField(own, IconRender.alphaBounds(shape, 128))) return info;
+        Bitmap art = FilledIcon.ownPlate(Resolver.rawIcon(ctx.getPackageManager(), lai.getActivityInfo()), icon.getWidth());
+        Bitmap out = art == null ? null : render(ctx, art, icon.getWidth(), false, shape, null);
+        Object result = out == null ? null : withIcon(info, out);
+        return result != null ? result : info;
+    }
+
+    /** The white ColorOS puts icons with see-through edges on. */
+    private static final int FIELD = 0xFFFBFBFB;
+
+    /** Whether all round, between its edge and the picture in the middle, icon [b] in [place] is the white of ColorOS's field. */
+    private static boolean onField(Bitmap b, Rect place) {
+        float x = place.exactCenterX(), y = place.exactCenterY(), far = Math.min(place.width(), place.height()) * 0.41f;
+        for (int i = -4; i <= 4; i++) {
+            float along = far * i / 8;
+            if (b.getPixel((int) (x + along), (int) (y - far)) != FIELD || b.getPixel((int) (x + along), (int) (y + far)) != FIELD
+                    || b.getPixel((int) (x - far), (int) (y + along)) != FIELD || b.getPixel((int) (x + far), (int) (y + along)) != FIELD) return false;
+        }
+        return true;
     }
 
     /** A copy of cache entry [info] with the colour icon a library gives activity [cn]; null when none does. */

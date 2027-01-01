@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import moe.shiomi.hometint.core.OwnIcon;
 import moe.shiomi.hometint.core.PackKeywords;
 import org.xmlpull.v1.XmlPullParser;
 
@@ -316,7 +317,8 @@ final class PackSource {
                             keywords.putIfAbsent(component.trim(), drawable);
                             break;
                         }
-                        putTarget(items, component, drawable);
+                        // (An app's own icon drawn into the pack (OwnIcon): none of the pack's; drawn here as the app has it now.)
+                        if (!drawable.startsWith(OwnIcon.DRAWABLE)) putTarget(items, component, drawable);
                         break;
                     }
                     case "calendar": {
@@ -600,6 +602,34 @@ final class PackSource {
             this.pkg = pkg;
             this.at = at;
         }
+    }
+
+    /** The side of the square the pack's mask leaves clear (OwnIcon.hole); below 0: not looked at yet. */
+    private volatile float hole = -1;
+
+    /** The side of the square the pack's mask leaves clear, as a share of the icon's; 0 for a pack without one or without a plate (OwnIcon.hole). */
+    float hole(int density) {
+        float known = hole;
+        if (known >= 0) return known;
+        return hole = OwnIcon.hole(picture(backs.isEmpty() ? null : backs.get(0), density, HOLE_SIDE), picture(mask, density, HOLE_SIDE));
+    }
+
+    /** Drawable [name] as a picture of [size]; null without one. */
+    Bitmap picture(String name, int density, int size) {
+        Drawable d = name == null ? null : drawable(name, density);
+        if (d == null) return null;
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, size, size);
+        d.draw(new Canvas(b));
+        return b;
+    }
+
+    /** The side a mask is looked at (px). */
+    private static final int HOLE_SIDE = 432;
+
+    /** Whether the pack means an app without an icon in it to fill its shape (OwnIcon.fills). */
+    boolean fills(int density) {
+        return OwnIcon.fills(hole(density), scale);
     }
 
     /** The keyword icon for package [app] when the pack has no icon of its own for it; null otherwise. */

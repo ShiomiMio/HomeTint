@@ -117,10 +117,12 @@ internal object IconPackBuild {
      * APK is left unsigned (only checked), the pack's own files go into [project] as source too, and the record comes back
      * with what the pack says where it leaves something empty (its library's version, languages). [config]: what it is
      * made from, when not IconPackExport.configFor (a library that was never added: Convert). [progress] gets how many of
-     * the pack's icons were looked at, and of how many; what it throws ends the build.
+     * the pack's icons were looked at, and of how many; what it throws ends the build. [forHere]: to be installed on this
+     * phone, so it also has the icons of apps here that launchers wouldn't draw well (OwnIcons); a pack to pass on never
+     * has them, which would say what is on this phone.
      */
     @WorkerThread
-    fun build(ctx: Context, input: Record, progress: (Int, Int) -> Unit, project: Project? = null, config: Config? = null): Pair<File, Record> {
+    fun build(ctx: Context, input: Record, forHere: Boolean, progress: (Int, Int) -> Unit, project: Project? = null, config: Config? = null): Pair<File, Record> {
         // A folder of its own (another pack may be installing from its folder); folders left by a stopped build go.
         val root = File(ctx.cacheDir, "iconpack")
         val now = System.currentTimeMillis()
@@ -131,7 +133,7 @@ internal object IconPackBuild {
         }
         // (A build that fails leaves nothing in it.)
         return try {
-            SpooledFiles(File(dir, "files")).use { build(ctx, input, progress, project, config, dir, it) }
+            SpooledFiles(File(dir, "files")).use { build(ctx, input, forHere, progress, project, config, dir, it) }
         } catch (t: Throwable) {
             dir.deleteRecursively()
             throw t
@@ -140,7 +142,7 @@ internal object IconPackBuild {
 
     /** [files]: the pack's files, kept until the zip is started (its manifest, written first, needs their resource ids). */
     private fun build(
-        ctx: Context, input: Record, progress: (Int, Int) -> Unit, project: Project?, config: Config?, dir: File, files: SpooledFiles,
+        ctx: Context, input: Record, forHere: Boolean, progress: (Int, Int) -> Unit, project: Project?, config: Config?, dir: File, files: SpooledFiles,
     ): Pair<File, Record> {
         // (What it is made with; [input] is what is kept as its record.)
         var r = input
@@ -589,7 +591,8 @@ internal object IconPackBuild {
             }
         }
         // (Apps not on this phone, below; counted with the ones here for [progress].)
-        val outside = outsideIcons(c, installed, r.style, extras)
+        val onlyHere = r.range == IconPackExport.Range.INSTALLED
+        val outside = outsideIcons(c, installed, r.style, extras).filter { !onlyHere || it.target.substringBefore('/') in installed }
         val total = apps.size + outside.size
         // The pictures of icons cut to the icon shape are drawn on every core too, where cutPicture finds them.
         val withLayers = extras.values.flatMapTo(HashSet()) { it.layers.keys }
@@ -805,7 +808,7 @@ internal object IconPackBuild {
             }
             if (librariesOn) for ((l, icons) in iconsByLib) for (icon in icons) {
                 val t = icon.target
-                if (icon.color || t == null || t in done || ownRule(t)) continue
+                if (icon.color || t == null || t in done || ownRule(t) || onlyHere && t.substringBefore('/') !in installed) continue
                 if (icon.source != null && (lib != null || c.rules[t]?.line()?.substringBefore(' ') != icon.source)) continue
                 val name = drawableName("a_", t, usedNames)
                 val scale = scaleOf(t)
@@ -1002,15 +1005,45 @@ internal object IconPackBuild {
         mainFirst(map, mains, { it.first }, { it.packageName })
         // What colour packs draw for apps they have no icon for: the back plate, mask and picture on top of the icon pack
         // its library (else the first applied library that has them) was converted from.
-        val fallback = if (r.style != Style.COLOR) null else (r.library?.let { extras[it] } ?: c.libraries.firstNotNullOfOrNull { l ->
-            extras[l.id]?.takeIf { l.color > 0 && it.fallback != null }
-        })?.fallback?.let { f ->
+        val plain = fallbackOf(c, r, extras)
+        val ownIcons = plain?.let(OwnIcons::of)
+        val fallback = plain?.let { f ->
             fun file(id: String, name: String): String? = File(Store.colorsDir, "$id.png").takeIf { it.isFile }?.let { png(name, it.readBytes(), 'c'); "ht_$name" }
             PackFallback(
                 f.backs.mapIndexedNotNull { i, id -> file(id, "fb_back_${i + 1}") }, f.mask?.let { file(it, "fb_mask") },
-                f.upon?.let { file(it, "fb_upon") }, f.scale,
+                f.upon?.let { file(it, "fb_upon") }, ownIcons?.factor ?: f.scale,
             ).takeIf { it.backs.isNotEmpty() || it.mask != null || it.upon != null }
         }
+        if (fallback != null && fallback.scale != plain.scale) table.string(IconPacks.SCALE, plain.scale.toString())
+        // Apps here it has no icon for, whose own one a launcher would leave the plate around: drawn into the pack, when it
+        // is for this phone. (Not the app a launcher's keyword stands for, which gets the keyword's icon.)
+        val ownItems = ArrayList<Triple<ComponentName, String, String>>()
+        val ownMarks = if (!forHere || ownIcons == null) null else LinkedHashMap<String, String>().also { marks ->
+            val given = map.mapTo(HashSet()) { it.first }
+            val byKeyword = specials.mapTo(HashSet()) { (keyword) -> moe.shiomi.hometint.core.PackKeywords.defaultApp(ctx.packageManager, keyword) }
+            val rest = apps.filter { it.component !in given && it.pkg !in packs && !it.pkg.startsWith(IconPackExport.PACKAGE_PREFIX) }
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
+            try {
+                val drawn = rest.map { e -> pool.submit<ByteArray?> { ownIcons.of(ctx, e) } }
+                val wanted = rest.zip(drawn).mapNotNull { (e, job) ->
+                    progress(0, 0)
+                    val bytes = job.get()
+                    marks[e.activityTarget] = bytes?.let(::ownMark).orEmpty()
+                    if (bytes == null || e.pkg in byKeyword) null else e to bytes
+                }
+                for ((e, bytes) in withMain(wanted, mains, given.mapTo(HashSet()) { it.packageName }, { it.first.component }, { it.packageName })) {
+                    if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) break
+                    val name = drawableName(OWN_ICON, Apps.targetOf(e), usedNames)
+                    drawableIds["ht_$name"] = png(name, bytes, 'c')
+                    ownItems += Triple(e.component, "ht_$name", e.label)
+                }
+            } finally {
+                pool.shutdownNow()
+            }
+        }
+        if (ownItems.isNotEmpty()) table.bool(FOR_HERE, true)
+        // (A package's main entry point first here too, whichever of the two its icon is from.)
+        val items = (map + ownItems).toMutableList().also { all -> mainFirst(all, mains, { it.first }, { it.packageName }) }
 
         // The pack's own icon: four of its icons on the theme colour (glyphs tinted like the others, colour icons as they
         // are); HomeTint's glyph while it holds fewer than four.
@@ -1048,6 +1081,7 @@ internal object IconPackBuild {
         table.string(PackAdoption.LIBRARY, lib?.let { it.libId ?: it.id }.orEmpty())
         if (r.cut) table.string("hometint_cut", r.shape.id)
         if (r.size != 1f) table.integer("hometint_size", Math.round(r.size * 100))
+        if (onlyHere) table.string(PackAdoption.RANGE, r.range.id)
         if (r.author.isNotEmpty()) table.string("hometint_author", r.author)
         if (r.description.isNotEmpty()) table.string("hometint_description", r.description)
         r.homepage?.let { table.string("hometint_homepage", it) }
@@ -1115,7 +1149,7 @@ internal object IconPackBuild {
         // The icon map, compiled (res/xml) and as text (assets), the two places launchers read it from.
         // (With the app's name, as Lawnicons writes it: the pack's page and launchers show it.)
         val appfilter = appfilterTree(
-            map.map { (cn, d, name) -> Triple("${cn.packageName}/${cn.className}", d, name) },
+            items.map { (cn, d, name) -> Triple("${cn.packageName}/${cn.className}", d, name) },
             calendars.map { (cn, prefix) -> "${cn.packageName}/${cn.className}" to prefix },
             drawableIds::getValue,
             fallback,
@@ -1131,8 +1165,8 @@ internal object IconPackBuild {
         fun pick(file: String, cut: Boolean): String? = fileNames[file] ?: run {
             val key = (ownNames[file] ?: "icon").replace('/', '_').take(100)
             val name = drawableName("p_", key, usedNames)
-            // (Full: icons to pick by hand alone are what a pack of many libraries can do without.)
-            if (table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file, cut)?.also { fileNames[file] = it }
+            // (Full: icons to pick by hand alone are what a pack of many libraries can do without. One for the apps here has theirs.)
+            if (onlyHere || table.count("drawable") > OUTSIDE_DRAWABLES || files.size > MAX_FILES) null else iconDrawable(name, file, cut)?.also { fileNames[file] = it }
         }
         // (No count for what is left, the bar moves on; asked often, so cancelling works until the installer has the pack.)
         fun working() = progress(0, 0)
@@ -1198,13 +1232,13 @@ internal object IconPackBuild {
             table.file("xml", GRAYSCALE_MAP, xmlFile("res/xml/ht_grayscale_icon_map.xml", grayscale))
         }
         fun mapText(
-            fallback: PackFallback?, items: List<Triple<ComponentName, String, String>> = map, keywords: List<Pair<String, String>> = specials,
+            fallback: PackFallback?, icons: List<Triple<ComponentName, String, String>> = items, keywords: List<Pair<String, String>> = specials,
             days: List<Pair<ComponentName, String>> = calendars,
         ) = buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
             fallback?.let { append(fallbackText(it)) }
             // (Class names may hold any character: escaped.)
-            for ((cn, d, name) in items) append("    <item component=\"ComponentInfo{").append(xml(cn.packageName)).append('/').append(xml(cn.className))
+            for ((cn, d, name) in icons) append("    <item component=\"ComponentInfo{").append(xml(cn.packageName)).append('/').append(xml(cn.className))
                 .append("}\" drawable=\"").append(d).append("\" name=\"").append(xml(name.filterNot { it.isISOControl() })).append("\" />\n")
             for ((cn, prefix) in days) append("    <calendar component=\"ComponentInfo{").append(xml(cn.packageName)).append('/')
                 .append(xml(cn.className)).append("}\" prefix=\"").append(prefix).append("\" />\n")
@@ -1226,7 +1260,7 @@ internal object IconPackBuild {
         // items of packages not here while there's room (ASSET_ITEMS in all, keywords counted), in the map's order.
         // (The other copies hold every icon, for launchers that read them. An app installed later whose items were left
         // out of this copy gets its icon there once the pack is made again: PackState.others has only what is in it.)
-        val assetItems = assetItems(map, specials.size) { it.first.packageName in installed }
+        val assetItems = assetItems(items, specials.size) { it.first.packageName in installed }
         val shape = r.shape
         // (Nine-patch sources for the Android project export, by the path of the compiled picture.)
         val ninePatchSources = HashMap<String, ByteArray>()
@@ -1255,8 +1289,8 @@ internal object IconPackBuild {
             mapText(PackFallback(fallback?.backs.orEmpty(), fallback?.mask, fallback?.upon, fallback?.scale ?: 1f, vivoBack = back, vivoMask = mask), assetItems)
         }
         // A pack of one library holds that library as it is, so HomeTint makes the same library of it again (PackAsset).
-        // (Not when only what launchers use is wanted: UiPrefs.fullConversion.)
-        val asset = lib?.takeIf { moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let { PackAsset.json(it, own, ownExtras, ::fileDrawable).toString().toByteArray() }
+        // (Not when only what launchers use is wanted: UiPrefs.fullConversion; nor when it has the icons of the apps here alone.)
+        val asset = lib?.takeIf { !onlyHere && moe.shiomi.hometint.app.UiPrefs.fullConversion }?.let { PackAsset.json(it, own, ownExtras, ::fileDrawable).toString().toByteArray() }
 
         val versionCode = r.versionCode
         val launcher = Manifests.IntentFilter(listOf(Intent.ACTION_MAIN), listOf(Intent.CATEGORY_LAUNCHER))
@@ -1353,7 +1387,7 @@ internal object IconPackBuild {
             .mapTo(more) { it.substringBefore('/') }
         val others = outsideMarks(outsideValues, assetItems.map { (cn) -> "${cn.packageName}/${cn.className}" }, more)
         return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis(),
-            state = PackState(held, IconPackExport.lookOf(c, r), since, others = others))
+            state = PackState(held, IconPackExport.lookOf(c, r), since, others = others, own = ownMarks.orEmpty()))
     }
 
     private val DEX = Regex("classes\\d*\\.dex")
@@ -1386,6 +1420,16 @@ internal object IconPackBuild {
         }
         map.clear()
         map.addAll(out)
+    }
+
+    /**
+     * Those of [entries] that leave their package's icon as it is where launchers look one up by package, and take its
+     * first item: of a package in [have] (with an item already), or whose main entry point ([mains]) is among them. Any
+     * other alone would stand for the whole app.
+     */
+    internal fun <T, K> withMain(entries: List<T>, mains: Map<String, K>, have: Set<String>, key: (T) -> K, pkgOf: (K) -> String): List<T> {
+        val shown = entries.map(key).filter { mains[pkgOf(it)] == it }.mapTo(HashSet(have), pkgOf)
+        return entries.filter { pkgOf(key(it)) in shown }
     }
 
     /**
@@ -1690,6 +1734,19 @@ internal object IconPackBuild {
 
     /** What PackState keeps of glyph [mask]: the app's own when it is from its icon or the system's redraw of it. */
     internal fun glyphMark(mask: ByteArray, source: Resolver.Source): String = PackState.mark(sha(mask), own = source in OWN)
+
+    /** What colour pack [r] made from [c] draws for apps it has no icon for: its library's fallback, else the first applied library's that has one. */
+    internal fun fallbackOf(c: Config, r: Record, extras: Map<String, PackExtras>): PackExtras.Fallback? = if (r.style != Style.COLOR) null
+    else (r.library?.let { extras[it] } ?: c.libraries.firstNotNullOfOrNull { l -> extras[l.id]?.takeIf { l.color > 0 && it.fallback != null } })?.fallback
+
+    /** What PackState keeps of an app's own icon drawn into a pack ([png]: OwnIcons.of). */
+    internal fun ownMark(png: ByteArray): String = PackState.mark(sha(png), own = true)
+
+    /** How the names of apps' own icons begin after "ht_" (OwnIcon.DRAWABLE). */
+    private val OWN_ICON = moe.shiomi.hometint.core.OwnIcon.DRAWABLE.removePrefix("ht_")
+
+    /** In a pack with apps' own icons, which isn't passed on (IconPackExport.shareFile). */
+    internal const val FOR_HERE = "hometint_for_here"
 
     /** What PackState keeps of a colour icon ([value]: as Store.colorMap says it); [own]: see PackState.mark. */
     internal fun colorMark(value: String, own: Boolean = false): String = PackState.mark(sha(value.toByteArray()), own)
