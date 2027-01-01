@@ -40,6 +40,7 @@ import moe.shiomi.hometint.app.data.AppEntry
 import moe.shiomi.hometint.app.data.Apps
 import moe.shiomi.hometint.app.data.Config
 import moe.shiomi.hometint.app.data.IconPackExport
+import moe.shiomi.hometint.app.data.PackColors
 import moe.shiomi.hometint.app.data.PackLook
 import moe.shiomi.hometint.app.data.PreviewKeys
 import moe.shiomi.hometint.app.data.Previews
@@ -100,7 +101,7 @@ internal fun previewData(ctx: Context, of: IconPackExport.Record? = null): Previ
     val colors = Store.colorMap(c, null)
     // (An app a pack has no icon for goes by the icon it has now: Previews.ownIcon.)
     val given = if (c === now) listOf(colors) else listOf(colors, Store.colorMap(now, null))
-    val common = listOf(PreviewKeys.settings(c), around, of?.let { listOf(it.library, it.size, look?.id) }).joinToString("\n")
+    val common = listOf(PreviewKeys.settings(c), around, of?.let { listOf(it.library, it.size, look?.id, it.tint) }).joinToString("\n")
     val made = PreviewKeys(rules, given, common, PreviewKeys.here(ctx))
     val keys = apps.associate { it.activityTarget to made.of(it.pkg, it.component.className, it.info.applicationInfo.sourceDir) }
     return PreviewData(apps, rules, colors, now, revision, of, look, around, keys).also { if (of == null) latest = it }
@@ -131,7 +132,7 @@ internal fun AppPicture(d: PreviewData, e: AppEntry, color: Boolean, dark: Boole
         if (d.look != null) Previews.packIcon(ctx, app, d.colors, d.look, px, dark) else Previews.colorIcon(ctx, app, d.colors, px, dark, launcher = d.pack == null)
     }
     else PreviewImage(d.key("app", app, dark), size, { Previews.drawerIcon(ctx, app, px) }, current = current) {
-        Previews.forApp(ctx, app, d.rules, px, dark).bitmap
+        Previews.forApp(ctx, app, d.rules, px, dark, own = d.pack?.tint?.let { PackColors.pair(it, dark) }).bitmap
     }
 }
 

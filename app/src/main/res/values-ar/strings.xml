@@ -320,6 +320,11 @@
     <string name="state_expanded">موسّع</string>
     <string name="state_collapsed">مطوي</string>
     <string name="homepage_invalid">أدخل عنوانًا يبدأ بالبادئة https://‎</string>
+    <string name="pack_colors">ألوان الأيقونات</string>
+    <string name="pack_colors_wallpaper">الخلفية</string>
+    <string name="pack_colors_plain">أبيض وأسود</string>
+    <string name="pack_colors_own">مخصّص</string>
+    <string name="pack_hue">تدرّج اللون</string>
     <string name="pack_range">الأيقونات المشمولة</string>
     <string name="range_usable">من دون تطبيقات نظام العلامات الأخرى</string>
     <string name="range_installed">التطبيقات على هذا الجهاز</string>

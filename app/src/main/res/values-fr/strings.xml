@@ -320,6 +320,11 @@
     <string name="state_expanded">Développé</string>
     <string name="state_collapsed">Réduit</string>
     <string name="homepage_invalid">Saisissez une adresse commençant par https://</string>
+    <string name="pack_colors">Couleurs des icônes</string>
+    <string name="pack_colors_wallpaper">Fond d’écran</string>
+    <string name="pack_colors_plain">Noir et blanc</string>
+    <string name="pack_colors_own">Personnalisée</string>
+    <string name="pack_hue">Teinte</string>
     <string name="pack_range">Icônes incluses</string>
     <string name="range_usable">Sans les applis système d’autres marques</string>
     <string name="range_installed">Applications de cet appareil</string>

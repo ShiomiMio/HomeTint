@@ -39,6 +39,8 @@ Icon packs made with HomeTint may be shared, published and sold.
 - A pack made of one library contains that library unchanged, when its Icon range is All icons: converting the
   pack in HomeTint gives the same library, its details and licence included.
 - The APK can be uploaded as it is wherever APKs are accepted (your own site, GitHub Releases, some app stores).
+- Monet icons follow the wallpaper unless Icon colors says otherwise. With Black and white or Custom they have the same
+  colours on every phone, one set for light and one for dark mode; a launcher's own themed icons still use the wallpaper's.
 - Google Play accepts app bundles (AAB) only. Make › the pack's menu › Export Android project saves the pack as a project
   to build one with Android Studio or on the command line; its README describes building and signing.
 - Packs with a package name HomeTint generated (`moe.shiomi.hometint.iconpack.…`) are for sharing; for a store, make

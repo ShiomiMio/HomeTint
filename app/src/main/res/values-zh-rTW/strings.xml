@@ -320,6 +320,11 @@
     <string name="state_expanded">已展開</string>
     <string name="state_collapsed">已收合</string>
     <string name="homepage_invalid">請輸入以 https:// 開頭的網址</string>
+    <string name="pack_colors">圖示顏色</string>
+    <string name="pack_colors_wallpaper">跟隨桌布</string>
+    <string name="pack_colors_plain">黑白</string>
+    <string name="pack_colors_own">自訂</string>
+    <string name="pack_hue">色相</string>
     <string name="pack_range">圖示範圍</string>
     <string name="range_usable">不含其他品牌系統應用程式</string>
     <string name="range_installed">本機應用程式</string>

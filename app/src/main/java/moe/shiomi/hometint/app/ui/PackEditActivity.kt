@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -21,9 +22,12 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -41,15 +45,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.edit
@@ -63,6 +73,7 @@ import moe.shiomi.hometint.app.data.IconPackExport
 import moe.shiomi.hometint.app.data.IconPackExport.Record
 import moe.shiomi.hometint.app.data.IconPackExport.Style
 import moe.shiomi.hometint.app.data.LibraryRef
+import moe.shiomi.hometint.app.data.PackColors
 import moe.shiomi.hometint.app.data.PackKeys
 import moe.shiomi.hometint.app.data.PackNames
 import moe.shiomi.hometint.app.data.PackShape
@@ -156,6 +167,9 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     val packCut = look.cut
     val packSize = look.size
     val largest = largestSize(style, packCut)
+    // The colours of its Monet icons: the wallpaper's (null), black and white, or the hue last chosen here.
+    var tint by rememberSaveable { mutableStateOf(first.tint) }
+    var hue by rememberSaveable { mutableIntStateOf(first.tint?.takeIf { it != PackColors.PLAIN } ?: moe.shiomi.hometint.app.Theming.hueOf(moe.shiomi.hometint.app.Theming.seed(ctx))) }
     var range by rememberSaveable { mutableStateOf(first.range) }
     var hidden by rememberSaveable { mutableStateOf(first.hidden) }
     var page by rememberSaveable { mutableStateOf(first.page) }
@@ -196,6 +210,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         shape = c.shape
         cut = c.cut
         iconSize = c.size
+        tint = c.tint
+        c.tint?.takeIf { it != PackColors.PLAIN }?.let { hue = it }
         range = c.range
         hidden = c.hidden
         page = c.page
@@ -230,6 +246,7 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         cut = cut,
         size = iconSize,
         range = range,
+        tint = tint,
     ).fitted()
     val beingMade = rememberDraftKeeper(draftKey, state) { Drafts.changed(start.fitted(), typed(start)) }
     // A support entry or contact removed, or a draft brought back: its Undo held outside the page (a rotation keeps it); an
@@ -281,8 +298,9 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     val action = stringResource(if (r == null) R.string.create else R.string.update)
     val pageHeader = stringResource(R.string.pack_page)
     // Its icons as the options above have them.
-    val sample = remember(style, packShape, packCut, packSize) {
-        (r ?: Record("", "", 0, style, false, 0, "", 0)).copy(style = style, shape = packShape, cut = packCut, size = packSize)
+    val packTint = tint.takeIf { style == Style.MONET }
+    val sample = remember(style, packShape, packCut, packSize, packTint) {
+        (r ?: Record("", "", 0, style, false, 0, "", 0)).copy(style = style, shape = packShape, cut = packCut, size = packSize, tint = packTint)
     }
     val previewData = rememberPreviewData(sample).value
     val familiar = rememberFamiliar(previewData)
@@ -363,6 +381,8 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
         // What it holds and how it behaves.
         val behaviour = buildList {
             add("style")
+            if (style == Style.MONET) add("colors")
+            if (packTint != null && packTint != PackColors.PLAIN) add("hue")
             // (A Monet icon has the launcher's shape: only OriginOS takes one from the pack.)
             if (shapeOffered || style == Style.COLOR) add("shape")
             add("size")
@@ -377,6 +397,19 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
                     listOf(Style.MONET to stringResource(R.string.section_mono), Style.COLOR to stringResource(R.string.section_color)),
                     style,
                 ) { style = it }
+                "colors" -> ChoiceRow(
+                    stringResource(R.string.pack_colors), shapes,
+                    listOf(
+                        null to stringResource(R.string.pack_colors_wallpaper),
+                        PackColors.PLAIN to stringResource(R.string.pack_colors_plain),
+                        hue to stringResource(R.string.pack_colors_own),
+                    ),
+                    tint,
+                ) { tint = it }
+                "hue" -> HueItem(hue, stringResource(R.string.pack_hue), shapes) {
+                    hue = it
+                    tint = it
+                }
                 "shape" -> ChoiceRow(
                     stringResource(R.string.pack_shape), shapes,
                     // (Null: the icons as the library has them.)
@@ -562,15 +595,45 @@ private fun PackForm(nav: Nav, r: Record?, others: List<Record>, done: () -> Uni
     }
 }
 
+/** The [hue] of a pack's Monet icons: the colours it makes, and a slider over all of them. */
+@Composable
+private fun HueItem(hue: Int, label: String, shapes: ListItemShapes, onChange: (Int) -> Unit) {
+    val state = remember(hue) { SliderState(hue.toFloat(), 0, 0f..PackColors.MAX_HUE.toFloat()) }
+    val now = Math.round(state.value)
+    val dark = isDark()
+    val (back, glyph) = remember(now, dark) { PackColors.pair(now, dark) }
+    SegmentedListItem(
+        verticalAlignment = listItemAlignment(),
+        shapes = shapes,
+        colors = segmentedColors(),
+        leadingContent = {
+            Box(Modifier.size(Spacing.Space500).clip(CircleShape).background(Color(back)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_palette), contentDescription = null, tint = Color(glyph))
+            }
+        },
+        supportingContent = {
+            Slider(
+                state = state,
+                onValueChange = { state.value = Math.round(it).toFloat() },
+                onValueChangeFinished = { onChange(Math.round(state.value)) },
+                modifier = Modifier.semantics {
+                    contentDescription = label
+                    stateDescription = now.toString()
+                },
+            )
+        },
+    ) { Text(label, modifier = Modifier.clearAndSetSemantics {}) }
+}
+
 /** The largest icons a pack of [style] has: whole ([cut]: each to a shape), they fill their place already. */
 private fun largestSize(style: Style, cut: Boolean): Float =
     if (style == Style.COLOR) moe.shiomi.hometint.core.ColorLook.largest(cut) else moe.shiomi.hometint.core.Keys.MAX_SCALE
 
-/** This pack with the shape, cut and size its style can have. */
+/** This pack with the shape, cut, size and colours its style can have. */
 private fun Record.fitted(): Record {
     val shape = shape.takeIf { it in PackShape.choices(style == Style.COLOR) } ?: PackShape.SYSTEM
     val cut = cut && style == Style.COLOR && shape != PackShape.OPEN
-    return copy(shape = shape, cut = cut, size = size.coerceAtMost(largestSize(style, cut)))
+    return copy(shape = shape, cut = cut, size = size.coerceAtMost(largestSize(style, cut)), tint = tint.takeIf { style == Style.MONET })
 }
 
 /** Kept across rotation as it is saved. */

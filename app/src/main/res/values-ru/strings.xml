@@ -320,6 +320,11 @@
     <string name="state_expanded">Развёрнуто</string>
     <string name="state_collapsed">Свёрнуто</string>
     <string name="homepage_invalid">Введите адрес, начинающийся с https://</string>
+    <string name="pack_colors">Цвета значков</string>
+    <string name="pack_colors_wallpaper">Обои</string>
+    <string name="pack_colors_plain">Чёрно-белые</string>
+    <string name="pack_colors_own">Свой</string>
+    <string name="pack_hue">Оттенок</string>
     <string name="pack_range">Значки в наборе</string>
     <string name="range_usable">Без системных приложений других марок</string>
     <string name="range_installed">Приложения на этом устройстве</string>

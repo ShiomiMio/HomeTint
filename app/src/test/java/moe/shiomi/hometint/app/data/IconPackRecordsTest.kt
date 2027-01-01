@@ -57,6 +57,17 @@ class IconPackRecordsTest {
     }
 
     @Test
+    fun aPacksColoursAreKept() {
+        file.writeText(records(a))
+        val r = IconPackExport.records(ctx).single()
+        assertEquals(null, r.tint)
+        assertFalse(IconPackExport.json(r).has("tint"))
+        for (tint in listOf(PackColors.PLAIN, 0, 210)) assertEquals(tint, IconPackExport.record(ctx, IconPackExport.json(r.copy(tint = tint)))?.tint)
+        assertEquals(null, IconPackExport.record(ctx, IconPackExport.json(r).put("tint", 400))?.tint)
+        assertEquals(null, IconPackExport.record(ctx, IconPackExport.json(r).put("tint", "x"))?.tint)
+    }
+
+    @Test
     fun aSavedVersionIsKeptAndOnlyRises() {
         file.writeText(JSONObject().put("packs", JSONArray().put(record(a)).put(record(b)))
             .put("pending", JSONArray().put(record(a).put("vc", 2))).toString())

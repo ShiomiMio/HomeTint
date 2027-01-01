@@ -320,6 +320,11 @@
     <string name="state_expanded">Ausgeklappt</string>
     <string name="state_collapsed">Eingeklappt</string>
     <string name="homepage_invalid">Gib eine Adresse ein, die mit https:// beginnt</string>
+    <string name="pack_colors">Symbolfarben</string>
+    <string name="pack_colors_wallpaper">Hintergrundbild</string>
+    <string name="pack_colors_plain">Schwarz-Weiß</string>
+    <string name="pack_colors_own">Eigene</string>
+    <string name="pack_hue">Farbton</string>
     <string name="pack_range">Enthaltene Symbole</string>
     <string name="range_usable">Ohne System-Apps anderer Marken</string>
     <string name="range_installed">Apps auf diesem Gerät</string>

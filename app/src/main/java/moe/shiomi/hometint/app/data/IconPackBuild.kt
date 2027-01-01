@@ -201,7 +201,8 @@ internal object IconPackBuild {
         val monoSource = HashMap<ComponentName, String>()
         fun monoExtras(cn: ComponentName): PackExtras? = if (lib != null) ownExtras else monoLibrary[cn]?.let(::extrasOf)
         val ownMono = HashMap<String, String>().apply { for (i in own) if (!i.color && i.target != null) putIfAbsent(i.target, i.file) }
-        val stamp = stamp(r)
+        // (Of the settings it is made from, whatever changes meanwhile: it is made again for that.)
+        val stamp = IconPackExport.stamp(r, c)
         val look = PackLook.of(r)
         // The template: its resources (the dialog's theme, strings, MDC's own) under the pack's package, ids unchanged
         // (its code refers to them), and the pack's own added after them.
@@ -233,11 +234,13 @@ internal object IconPackBuild {
             pictureKinds[path] = kind
             return table.file("drawable", "ht_$name", path, nodpi).also { pictures.putIfAbsent("$kind:$hash", "ht_$name" to it) }
         }
-        // Theme colours by day and at night, as the system's themed icons use them.
-        val bg = table.colorRef("ht_bg", android.R.color.system_accent1_100)
-        table.colorRef("ht_bg", android.R.color.system_neutral1_800, ResConfig(night = true))
-        val fg = table.colorRef("ht_fg", android.R.color.system_neutral2_700)
-        table.colorRef("ht_fg", android.R.color.system_accent1_100, ResConfig(night = true))
+        // Theme colours by day and at night, as the system's themed icons use them, or the pack's own.
+        val (day, dark) = (false to true).let { (d, n) -> r.tint?.let { PackColors.pair(it, d) to PackColors.pair(it, n) } } ?: (null to null)
+        fun color(name: String, own: Int?, system: Int, config: ResConfig) = if (own != null) table.color(name, own, config) else table.colorRef(name, system, config)
+        val bg = color("ht_bg", day?.first, android.R.color.system_accent1_100, ResConfig.DEFAULT)
+        color("ht_bg", dark?.first, android.R.color.system_neutral1_800, ResConfig(night = true))
+        val fg = color("ht_fg", day?.second, android.R.color.system_neutral2_700, ResConfig.DEFAULT)
+        color("ht_fg", dark?.second, android.R.color.system_accent1_100, ResConfig(night = true))
         // Each Monet icon's glyph (its mask image), by the icon's name.
         val maskIds = HashMap<String, Int>()
         // (Icons whose glyphs are the same picture share its resource: only the pack's own drawables name it.)
@@ -1082,6 +1085,7 @@ internal object IconPackBuild {
         if (r.cut) table.string("hometint_cut", r.shape.id)
         if (r.size != 1f) table.integer("hometint_size", Math.round(r.size * 100))
         if (r.range != IconPackExport.Range.ALL) table.string(PackAdoption.RANGE, r.range.id)
+        r.tint?.let { table.string(PackColors.RESOURCE, PackColors.id(it)) }
         if (r.author.isNotEmpty()) table.string("hometint_author", r.author)
         if (r.description.isNotEmpty()) table.string("hometint_description", r.description)
         r.homepage?.let { table.string("hometint_homepage", it) }
@@ -1300,7 +1304,8 @@ internal object IconPackBuild {
         // Monet icons change with the wallpaper colours and dark mode, and apps the pack has no icon for are best shown
         // with the launcher's own themed icon: said on the ADW filter, as Lawnicons does (the "M3 icon pack" categories),
         // so launchers that read it act on it.
-        val changes = if (r.style == Style.MONET) MONET_CATEGORIES else emptyList()
+        // (Colours of its own don't: the first of them.)
+        val changes = if (r.style == Style.MONET) MONET_CATEGORIES.drop(if (r.tint != null) 1 else 0) else emptyList()
         val filters = THEME_ACTIONS.map { Manifests.IntentFilter(listOf(it), listOf(Intent.CATEGORY_DEFAULT) + if (it == THEME_ACTIONS[0]) changes else emptyList()) } + listOf(
             Manifests.IntentFilter(listOf(Intent.ACTION_MAIN), listOf("com.anddoes.launcher.THEME")),
             Manifests.IntentFilter(listOf(Intent.ACTION_MAIN), listOf("com.teslacoilsw.launcher.THEME")),

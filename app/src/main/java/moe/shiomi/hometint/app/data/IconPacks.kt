@@ -384,6 +384,12 @@ object IconPacks {
         }
     }.getOrNull()
 
+    /** Colour [name] of pack [pkg], null when it has none. */
+    @SuppressLint("DiscouragedApi")
+    internal fun color(ctx: Context, pkg: String, name: String): Int? = runCatching {
+        resources(ctx, pkg).let { res -> res.getIdentifier(name, "color", pkg).takeIf { it != 0 }?.let { res.getColor(it, null) } }
+    }.getOrNull()
+
     /** Drawable [id] of pack [pkg]. */
     @SuppressLint("UseCompatLoadingForDrawables")
     fun drawable(ctx: Context, pkg: String, id: Int): Drawable? = runCatching {

@@ -167,8 +167,16 @@ object Theming {
     }
 
     /** The palette Android's own style makes of [seed]. */
-    internal fun paletteOf(seed: Int): Palette {
-        val s = dynamicScheme(Variant.TONAL_SPOT, Hct.fromInt(seed), false, 0.0, ColorSpec.SpecVersion.SPEC_2021)
+    internal fun paletteOf(seed: Int): Palette = paletteOf(Hct.fromInt(seed))
+
+    /** The same of a [hue] alone (0 to 359). */
+    internal fun paletteOfHue(hue: Int): Palette = paletteOf(Hct.from(hue.toDouble(), 48.0, 50.0))
+
+    /** The hue of [argb], as [paletteOfHue] takes it. */
+    internal fun hueOf(argb: Int): Int = Math.round(Hct.fromInt(argb).hue).toInt().mod(360)
+
+    private fun paletteOf(seed: Hct): Palette {
+        val s = dynamicScheme(Variant.TONAL_SPOT, seed, false, 0.0, ColorSpec.SpecVersion.SPEC_2021)
         return Palette(s.primaryPalette.tone(90), s.tertiaryPalette.tone(80), s.neutralPalette.tone(20), s.neutralVariantPalette.tone(30))
     }
 

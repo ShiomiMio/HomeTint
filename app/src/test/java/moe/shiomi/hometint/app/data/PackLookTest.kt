@@ -55,6 +55,9 @@ class PackLookTest {
         fun stamp(r: Record) = IconPackExport.settingsOf(c, r.style, r.shape, 1, null, PackLook.of(r))
         assertEquals(IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1), stamp(pack()))
         assertEquals(stamp(pack()), IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1, range = IconPackExport.Range.ALL))
+        val tints = listOf(null, PackColors.PLAIN, 0, 120).map { IconPackExport.settingsOf(c, Style.MONET, PackShape.SYSTEM, 1, tint = it) }
+        assertEquals(tints.size, tints.toSet().size)
+        assertEquals(IconPackExport.settingsOf(c, Style.MONET, PackShape.SYSTEM, 1), tints[0])
         val ranges = IconPackExport.Range.entries.map { IconPackExport.settingsOf(c, Style.COLOR, PackShape.SYSTEM, 1, range = it) }
         assertEquals(ranges.size, ranges.toSet().size)
         assertNotEquals(stamp(pack()), stamp(pack(cut = true)))

@@ -320,6 +320,11 @@
     <string name="state_expanded">Expandido</string>
     <string name="state_collapsed">Recolhido</string>
     <string name="homepage_invalid">Digite um endereço que comece com https://</string>
+    <string name="pack_colors">Cores dos ícones</string>
+    <string name="pack_colors_wallpaper">Papel de parede</string>
+    <string name="pack_colors_plain">Preto e branco</string>
+    <string name="pack_colors_own">Personalizada</string>
+    <string name="pack_hue">Matiz</string>
     <string name="pack_range">Ícones incluídos</string>
     <string name="range_usable">Sem apps do sistema de outras marcas</string>
     <string name="range_installed">Apps deste dispositivo</string>

@@ -181,28 +181,31 @@ object Previews {
     /** [glyph] at size [scale] about the middle, as Resolver sizes an app's Monet icon. */
     fun sized(glyph: Drawable, scale: Float): Drawable = if (scale == 1f) glyph else InsetDrawable(glyph, (1f - scale) / 2f)
 
-    /** A glyph drawn on the themed plate. */
+    /** A glyph drawn on the themed plate, in the launcher's colours or [own] (background, glyph). */
     @WorkerThread
-    fun themed(ctx: Context, glyph: Drawable?, size: Int, dark: Boolean = shownDark(ctx)): Bitmap? {
+    fun themed(ctx: Context, glyph: Drawable?, size: Int, dark: Boolean = shownDark(ctx), own: Pair<Int, Int>? = null): Bitmap? {
         if (glyph == null) return null
         LauncherShape.plate(ctx) // loads the reported glyph scale before the first render
         val mask = IconRender.toAlpha8(IconRender.render(ctx, glyph, size)) ?: return null
         val plate = plate(ctx, size) ?: return null
-        val (bg, fg) = colors(ctx, dark)
+        val (bg, fg) = own ?: colors(ctx, dark)
         return IconRender.compose(plate, mask, bg, fg)
     }
 
+    /** [entry]'s Monet icon; [own]: in these colours (background, glyph), an icon pack's own. */
     @WorkerThread
-    fun forApp(ctx: Context, entry: AppEntry, rules: Rules, size: Int, dark: Boolean = shownDark(ctx), launcher: Boolean = true): Result {
+    fun forApp(
+        ctx: Context, entry: AppEntry, rules: Rules, size: Int, dark: Boolean = shownDark(ctx), launcher: Boolean = true, own: Pair<Int, Int>? = null,
+    ): Result {
         val r = Resolver.resolve(ctx, entry.component, entry.info, rules, Store.localFiles)
         // (On this launcher ([launcher]): its icon pack's monochrome layer, where the module puts it before a generated
         // glyph. Not for what is made of the glyph: libraries, other systems' themes.)
-        if (launcher) LauncherPackGlyph.glyph(ctx, entry, rules, r.source, r.scale)?.let { return Result(themed(ctx, it, size, dark), r.source, pack = true) }
+        if (launcher) LauncherPackGlyph.glyph(ctx, entry, rules, r.source, r.scale)?.let { return Result(themed(ctx, it, size, dark, own), r.source, pack = true) }
         // (The day's date, as HyperOsIcons has the launcher write it.)
-        if (launcher) HyperOsIcons.monetCalendar(ctx, entry, r.source, size, dark, r.scale)?.let {
+        if (launcher && own == null) HyperOsIcons.monetCalendar(ctx, entry, r.source, size, dark, r.scale)?.let {
             return Result(BitmapFactory.decodeByteArray(it.still, 0, it.still.size), r.source)
         }
-        return Result(themed(ctx, r.glyph, size, dark), r.source)
+        return Result(themed(ctx, r.glyph, size, dark, own), r.source)
     }
 
     /**
@@ -471,4 +474,17 @@ object Previews {
         lastColors = now
         if (before != null && before != now) cache.evictAll()
     }
+}
+
+/**
+ * [all] (rules or colour icons, by app) with [value] as one app's own (null: none). They are kept under [target]: the package
+ * [pkg], or its entry point [activity], read before the package, when it has several. An update that changes how many
+ * there are changes the target: what is left under the other name must not go on deciding. (With a value, the package's
+ * stays for the other entry points.)
+ */
+internal fun <V : Any> withOwn(all: Map<String, V>, pkg: String, activity: String, target: String, value: V?): LinkedHashMap<String, V> {
+    val out = LinkedHashMap(all)
+    if (value == null || target == pkg) out.remove(activity)
+    if (value == null) out.remove(pkg) else out[target] = value
+    return out
 }

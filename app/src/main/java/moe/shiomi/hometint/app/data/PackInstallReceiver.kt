@@ -67,12 +67,10 @@ class PackInstallReceiver : BroadcastReceiver() {
                 done.finish()
             }
         }, "HomeTintPackResult").start()
+        // Another pack may be waiting for its automatic update.
+        if (byItself || status == PackageInstaller.STATUS_SUCCESS) IconPackExport.scheduleAuto()
         when (status) {
-            PackageInstaller.STATUS_SUCCESS -> {
-                states[pkg] = IconPackExport.State.Done
-                // Another pack may be waiting for its automatic update.
-                IconPackExport.scheduleAuto()
-            }
+            PackageInstaller.STATUS_SUCCESS -> states[pkg] = IconPackExport.State.Done
             // Cancelled by the user: nothing to report. (Refused by the system: said, see InstallAnswer.)
             PackageInstaller.STATUS_FAILURE_ABORTED ->
                 if (cancelled) states.remove(pkg)

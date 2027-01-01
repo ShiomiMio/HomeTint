@@ -324,6 +324,11 @@
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
     <string name="homepage_invalid">Enter an address that starts with https://</string>
+    <string name="pack_colors">Icon colors</string>
+    <string name="pack_colors_wallpaper">Wallpaper</string>
+    <string name="pack_colors_plain">Black and white</string>
+    <string name="pack_colors_own">Custom</string>
+    <string name="pack_hue">Hue</string>
     <string name="pack_range">Icon range</string>
     <string name="range_usable">No other brands’ system apps</string>
     <string name="range_installed">Apps on this device</string>

@@ -320,6 +320,11 @@
     <string name="state_expanded">Đã mở rộng</string>
     <string name="state_collapsed">Đã thu gọn</string>
     <string name="homepage_invalid">Hãy nhập địa chỉ bắt đầu bằng https://</string>
+    <string name="pack_colors">Màu biểu tượng</string>
+    <string name="pack_colors_wallpaper">Hình nền</string>
+    <string name="pack_colors_plain">Đen trắng</string>
+    <string name="pack_colors_own">Tùy chỉnh</string>
+    <string name="pack_hue">Sắc độ</string>
     <string name="pack_range">Phạm vi biểu tượng</string>
     <string name="range_usable">Trừ ứng dụng hệ thống của hãng khác</string>
     <string name="range_installed">Ứng dụng trên thiết bị này</string>

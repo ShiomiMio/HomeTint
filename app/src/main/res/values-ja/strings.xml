@@ -320,6 +320,11 @@
     <string name="state_expanded">展開済み</string>
     <string name="state_collapsed">折りたたみ済み</string>
     <string name="homepage_invalid">https:// で始まるアドレスを入力してください</string>
+    <string name="pack_colors">アイコンの色</string>
+    <string name="pack_colors_wallpaper">壁紙</string>
+    <string name="pack_colors_plain">白黒</string>
+    <string name="pack_colors_own">カスタム</string>
+    <string name="pack_hue">色相</string>
     <string name="pack_range">アイコンの範囲</string>
     <string name="range_usable">他社のシステムアプリを除く</string>
     <string name="range_installed">この端末のアプリ</string>

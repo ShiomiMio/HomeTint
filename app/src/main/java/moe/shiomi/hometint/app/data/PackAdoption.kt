@@ -72,9 +72,18 @@ internal object PackAdoption {
                 ?: if (base.bool("hometint_vivo_open", false)) PackShape.OPEN else PackShape.SYSTEM,
             cut = base.string("hometint_cut").isNotEmpty(),
             range = IconPackExport.Range.of(base.string(RANGE)),
+            tint = PackColors.of(base.string(PackColors.RESOURCE)),
             size = base.int("hometint_size").let { if (it == 0) 1f else moe.shiomi.hometint.core.Rules.clampScale(it / 100f) },
+            preview = base.bool("hometint_show_preview", true),
+            about = base.bool("hometint_show_about", true),
+            guide = base.bool("hometint_show_guide", true),
+            request = PackSupport.email(base.string("hometint_request_email").ifEmpty { null }),
+            support = (0 until base.int("hometint_support_count").coerceAtMost(PackSupport.MAX_ENTRIES)).mapNotNull { support(ctx, pkg, base, it) },
+            contacts = (0 until base.int("hometint_contact_count").coerceAtMost(Contacts.MAX_ENTRIES)).mapNotNull { i ->
+                Contacts.entry(base.string("hometint_contact_${i}_kind"), base.string("hometint_contact_${i}_label"), base.string("hometint_contact_${i}_value"))
+            },
         )
-        // A pack of one library says which (PackAsset): made of that one again, and its texts follow it.
+        // A pack of one library says which (PackAsset): made of that one again, and what the library says too follows it.
         library(own, base)?.let { id ->
             val lib = Store.config.libraries.firstOrNull { it.libId == id } ?: Store.config.libraries.firstOrNull { it.id == id } ?: error(ctx.getString(R.string.pack_library_removed))
             return made.copy(library = lib.id, versionName = null)
@@ -83,9 +92,6 @@ internal object PackAdoption {
             author = Safe.text(base.string("hometint_author"), LibraryRef.AUTHOR_MAX),
             description = Safe.text(base.string("hometint_description"), LibraryRef.DESCRIPTION_MAX, multiline = true),
             homepage = Safe.https(base.string("hometint_homepage")),
-            preview = base.bool("hometint_show_preview", true),
-            about = base.bool("hometint_show_about", true),
-            guide = base.bool("hometint_show_guide", true),
             translations = IconPackExport.LANGUAGES.mapNotNull { tag ->
                 val t = texts(own, pkg, Locale.forLanguageTag(tag))
                 // (A language the pack says nothing in gives its own text.)
@@ -93,12 +99,7 @@ internal object PackAdoption {
                 val description = t.string("hometint_description").takeIf { it != base.string("hometint_description") }.orEmpty()
                 if (name.isEmpty() && description.isEmpty()) null else tag to IconPackExport.Text(name, description)
             }.toMap(),
-            request = PackSupport.email(base.string("hometint_request_email").ifEmpty { null }),
-            support = (0 until base.int("hometint_support_count").coerceAtMost(PackSupport.MAX_ENTRIES)).mapNotNull { support(ctx, pkg, base, it) },
             versionName = PackNames.version(info.versionName)?.takeIf { it != installed.versionCode.toString() },
-            contacts = (0 until base.int("hometint_contact_count").coerceAtMost(Contacts.MAX_ENTRIES)).mapNotNull { i ->
-                Contacts.entry(base.string("hometint_contact_${i}_kind"), base.string("hometint_contact_${i}_label"), base.string("hometint_contact_${i}_value"))
-            },
         )
     }
 

@@ -557,7 +557,8 @@ public final class PackActivity extends AppCompatActivity {
             // (One UI Home shows a pack through Theme Park, which makes pictures of its icons once.)
             boolean park = SAMSUNG_LAUNCHER.equals(currentLauncher(getPackageManager()));
             g.add(row(getString(R.string.hometint_guide_apply_title), getString(park ? R.string.hometint_guide_apply_samsung : R.string.hometint_guide_apply)));
-            if (monet) g.add(row(getString(R.string.hometint_guide_monet_title), getString(park ? R.string.hometint_guide_monet_samsung : R.string.hometint_guide_monet)));
+            // (Colours of its own don't change: HomeTint's PackColors.)
+            if (monet && Pack.string(this, "hometint_colors").isEmpty()) g.add(row(getString(R.string.hometint_guide_monet_title), getString(park ? R.string.hometint_guide_monet_samsung : R.string.hometint_guide_monet)));
             g.add(row(getString(R.string.hometint_guide_made_title), park ? getString(R.string.hometint_guide_made) + "\n" + getString(R.string.hometint_guide_made_samsung)
                     : getString(R.string.hometint_guide_made)));
             group(info, getString(R.string.hometint_guide_header), g);

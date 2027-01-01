@@ -320,6 +320,11 @@
     <string name="state_expanded">Expandido</string>
     <string name="state_collapsed">Contraído</string>
     <string name="homepage_invalid">Escribe una dirección que empiece por https://</string>
+    <string name="pack_colors">Colores de los iconos</string>
+    <string name="pack_colors_wallpaper">Fondo</string>
+    <string name="pack_colors_plain">Blanco y negro</string>
+    <string name="pack_colors_own">Personalizado</string>
+    <string name="pack_hue">Tono</string>
     <string name="pack_range">Iconos incluidos</string>
     <string name="range_usable">Sin apps del sistema de otras marcas</string>
     <string name="range_installed">Aplicaciones de este dispositivo</string>
