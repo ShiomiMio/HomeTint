@@ -259,6 +259,8 @@ final class Bridge {
                     glyphScaleSize = size;
                 }
                 b.putFloat(Keys.B_GLYPH_SCALE, glyphScale);
+                float[] room = PackLaunchers.glyphRoom();
+                if (room != null) b.putFloatArray(Keys.B_ROOM, room);
             } catch (Throwable t) {
                 ModuleMain.log("status bridge: plate unavailable: " + t);
             }

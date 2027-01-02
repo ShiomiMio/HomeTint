@@ -113,6 +113,7 @@ final class PackLaunchers {
         }
         final boolean full = samsung();
         if (full) {
+            OneUiShape.install(cl);
             OneUiIcons.install(x, cl);
             OneUiHome.install(x, cl);
         }
@@ -484,13 +485,20 @@ final class PackLaunchers {
         });
     }
 
+    /** One UI: where in the theme's shape ([plate]) a Monet glyph goes; null without one, and on other launchers. */
+    static float[] glyphRoom() {
+        Context ctx = context();
+        return active && samsung() && ctx != null ? OneUiShape.glyphRoom(ctx) : null;
+    }
+
     /**
      * vivo: the shape its framework and then its launcher cut icons to, in white, [size] pixels a side; null where that
-     * isn't what decides it (a pack has its own) or it can't be drawn.
+     * isn't what decides it (a pack has its own) or it can't be drawn. One UI: the theme's, null without one.
      */
     static Bitmap plate(int size) {
         Context ctx = context();
-        if (!active || samsung() || ctx == null || PackLayer.packChosen()) return null;
+        if (active && samsung() && ctx != null) return OneUiShape.plate(ctx, size);
+        if (!active || ctx == null || PackLayer.packChosen()) return null;
         try {
             Class<?> manager = Ref.find("com.vivo.content.IconRedrawManger", classLoader);
             Method draw = Ref.declared(manager, "createIconBitmap", Context.class, Drawable.class, String.class, String.class, boolean.class, int.class);
@@ -556,7 +564,9 @@ final class PackLaunchers {
         Drawable clock = LibraryLive.colorClock(ctx, cn);
         Bitmap picture = clock != null ? null : color.bitmap(size(ctx));
         if (clock == null && picture == null) return null;
-        return finished(ctx, clock != null ? clock : shown(ctx, picture, color.shaped, full), lai, full, badge);
+        Drawable d = clock != null ? clock : shown(ctx, picture, color.shaped, full);
+        // (One UI cuts an adaptive one to its own shape, not to the theme's.)
+        return finished(ctx, samsung() ? OneUiShape.cut(ctx, d) : d, lai, full, badge);
     }
 
     /** [d] with what goes on top: the cloud of an archived app where only the picture tells (One UI; vivo's has one by the name), the profile's badge. */
@@ -672,7 +682,10 @@ final class PackLaunchers {
     private static void startRefresh() {
         Context ctx = context();
         if (ctx != null) LiveConfig.watchDate(ctx);
-        if (samsung()) worker.execute(PackLaunchers::followIcons);
+        if (samsung()) {
+            worker.execute(PackLaunchers::followIcons);
+            if (ctx != null) OneUiShape.watch(ctx);
+        }
         settled = samsung();
         if (ownLiveOpen) worker.execute(PackLaunchers::findOwnLive);
         refresh();
@@ -902,12 +915,14 @@ final class PackLaunchers {
         // (vivo: smaller icons are drawn in the outline set in its launcher, known once an icon is on screen.)
         ColorLook look = samsung() ? null : LiveConfig.look;
         String outline = look == null || look.shape != null ? "" : "-S" + ColorLayer.shapeMark();
+        // (One UI: the theme's shape, which Monet icons and colour icons cut to the system's have.)
+        if (samsung()) outline = OneUiShape.state(ctx);
         for (List<LauncherActivityInfo> of : all.values()) for (LauncherActivityInfo lai : of) {
             ComponentName cn = lai.getComponentName();
             String pkg = cn.getPackageName();
             boolean colour = LiveConfig.colorSet(pkg, cn.getClassName());
             if (monet != null) {
-                now.put(pkg, LiveConfig.forPackage(pkg) + monet + kind + (colour ? outline : ""));
+                now.put(pkg, LiveConfig.forPackage(pkg) + monet + kind + (colour || samsung() ? outline : ""));
                 continue;
             }
             if (!now.containsKey(pkg) && (colour

@@ -718,7 +718,8 @@ object HwtExport {
      */
     private fun monet(ctx: Context, glyph: Drawable, scale: Float): Bitmap? {
         val box = HwtTheme.plateSide(HwtTheme.ICON_SIDE)
-        val b = Previews.themed(ctx, Previews.sized(glyph, scale), box, dark = false) ?: return null
+        // (All over the plate, as a clock's hands are.)
+        val b = Previews.themed(ctx, Previews.sized(glyph, scale), box, dark = false, fit = false) ?: return null
         return HwtPictures.boxed(b, Previews.plate(ctx, box) ?: return null, HwtTheme.ICON_SIDE).also { b.recycle() }
     }
 

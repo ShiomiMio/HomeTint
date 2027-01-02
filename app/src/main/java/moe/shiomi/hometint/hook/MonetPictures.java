@@ -35,7 +35,11 @@ final class MonetPictures {
      * draws a pack's icons itself, so there not while one is chosen.
      */
     static boolean on() {
-        return LiveConfig.monet() && PackLaunchers.active() && (Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher) || !PackLayer.packChosen());
+        return LiveConfig.monet() && PackLaunchers.active() && (samsung() || !PackLayer.packChosen());
+    }
+
+    private static boolean samsung() {
+        return Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher);
     }
 
     /** Background and glyph now, as the app shows them (Apps.colors). (Asked of the resources: a change of dark mode may not have been told yet.) */
@@ -50,7 +54,7 @@ final class MonetPictures {
      * colours of both count, and a change of mode alone draws nothing again; vivo's keeps one.
      */
     static String state(Context ctx) {
-        int[] c = Keys.SAMSUNG_LAUNCHER.equals(ModuleMain.launcher)
+        int[] c = samsung()
                 ? new int[]{ctx.getColor(android.R.color.system_accent1_100), ctx.getColor(android.R.color.system_neutral2_700),
                         ctx.getColor(android.R.color.system_neutral1_800)}
                 : colors(ctx);
@@ -125,7 +129,7 @@ final class MonetPictures {
         return r.glyph != null && fromLibrary(r);
     }
 
-    /** The Monet icon of [lai]; null when the app has none. Of an [archived] app, only a library's or the icon pack's. */
+    /** The Monet icon of [lai], on One UI in the theme's shape; null when the app has none. Of an [archived] app, only a library's or the icon pack's. */
     static Drawable picture(Context ctx, LauncherActivityInfo lai, boolean archived) {
         Resolver.Result r = glyph(ctx, lai);
         Drawable mono = archived && !fromLibrary(r) ? null : r.glyph;
@@ -140,10 +144,11 @@ final class MonetPictures {
         int[] c = colors(ctx);
         if (fromLibrary(r)) {
             Drawable clock = LibraryLive.monetClock(ctx, lai.getComponentName(), c[0], c[1], r.scale);
-            if (clock != null) return clock;
+            if (clock != null) return samsung() ? OneUiShape.cutGlyph(ctx, clock, c[0]) : clock;
         }
         int side = Math.round(108 * ctx.getResources().getDisplayMetrics().density);
-        return new AdaptiveIconDrawable(new ColorDrawable(c[0]), new BitmapDrawable(ctx.getResources(), tinted(mono, side, c[1])));
+        Drawable d = new AdaptiveIconDrawable(new ColorDrawable(c[0]), new BitmapDrawable(ctx.getResources(), tinted(mono, side, c[1])));
+        return samsung() ? OneUiShape.cutGlyph(ctx, d, c[0]) : d;
     }
 
     /** Glyph [mono] over a 108 dp layer of [side] pixels, all of it in [color]. (One UI's icon factory reads the layers' pixels.) */

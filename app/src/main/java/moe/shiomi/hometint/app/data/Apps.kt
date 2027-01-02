@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -184,12 +185,22 @@ object Previews {
     /** [glyph] at size [scale] about the middle, as Resolver sizes an app's Monet icon. */
     fun sized(glyph: Drawable, scale: Float): Drawable = if (scale == 1f) glyph else InsetDrawable(glyph, (1f - scale) / 2f)
 
-    /** A glyph drawn on the themed plate, in the launcher's colours or [own] (background, glyph). */
+    /**
+     * A glyph drawn on the themed plate, in the launcher's colours or [own] (background, glyph); [fit]: where in the plate
+     * the launcher puts it (LauncherShape.room), else all over it.
+     */
     @WorkerThread
-    fun themed(ctx: Context, glyph: Drawable?, size: Int, dark: Boolean = shownDark(ctx), own: Pair<Int, Int>? = null): Bitmap? {
+    fun themed(ctx: Context, glyph: Drawable?, size: Int, dark: Boolean = shownDark(ctx), own: Pair<Int, Int>? = null, fit: Boolean = own == null): Bitmap? {
         if (glyph == null) return null
         LauncherShape.plate(ctx) // loads the reported glyph scale before the first render
-        val mask = IconRender.toAlpha8(IconRender.render(ctx, glyph, size)) ?: return null
+        val drawn = IconRender.render(ctx, glyph, size)
+        // (An icon pack's own goes all over the shape, as the launcher draws it.)
+        val room = if (fit) LauncherShape.room(ctx) else null
+        val placed = if (room == null || drawn == null) drawn else createBitmap(size, size).also {
+            val to = RectF(room.left * size, room.top * size, room.right * size, room.bottom * size)
+            Canvas(it).drawBitmap(drawn, null, to, Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        val mask = IconRender.toAlpha8(placed) ?: return null
         val plate = plate(ctx, size) ?: return null
         val (bg, fg) = own ?: colors(ctx, dark)
         return IconRender.compose(plate, mask, bg, fg)

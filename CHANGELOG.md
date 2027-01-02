@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- One UI: Monet icons, and color icons cut to the system's icon shape, take the icon shape of the Galaxy theme in use (LSPosed edition).
+
 ## 1.1.2 (2027-01-02)
 
 - Monet icon packs can have colors of their own: black and white or any hue, instead of the wallpaper's.

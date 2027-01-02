@@ -5,6 +5,9 @@ package moe.shiomi.hometint.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.RectF
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.core.content.edit
 import java.io.File
 import moe.shiomi.hometint.app.data.Previews
@@ -21,22 +24,39 @@ object LauncherShape {
     private var plate: Bitmap? = null
     @Volatile
     private var loaded = false
+    @Volatile
+    private var room: RectF? = null
+
+    /** How often the launcher reported another shape since the app started: pages showing previews read them again. */
+    val changes = mutableIntStateOf(0)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("shape", Context.MODE_PRIVATE)
 
-    fun store(ctx: Context, png: ByteArray, glyphScale: Float) {
+    /** [room]: where in the plate a Monet glyph goes (Keys.B_ROOM); null: all over it. */
+    fun store(ctx: Context, png: ByteArray, glyphScale: Float, room: FloatArray?) {
         // (Called from status refreshes: an I/O error here must not end the app. Under the lock plate() loads with, so a
         // load running meanwhile can't put the file from before back.)
-        val changed = runCatching { synchronized(this) { storeLocked(ctx, png, glyphScale) } }.getOrDefault(false)
-        if (changed) Previews.clear()
+        val changed = runCatching { synchronized(this) { storeLocked(ctx, png, glyphScale, room?.let(::roomText).orEmpty()) } }.getOrDefault(false)
+        if (changed) {
+            Previews.clear()
+            Snapshot.withMutableSnapshot { changes.intValue++ }
+        }
+    }
+
+    private fun roomText(r: FloatArray): String = r.joinToString(" ")
+
+    /** That text as the part of the plate, its side 1; null for all of it, and for anything else. */
+    private fun roomOf(text: String): RectF? {
+        val (x, y, half) = text.split(' ').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 3 } ?: return null
+        return if (x in 0f..1f && y in 0f..1f && half >= 0.05f && half < 0.5f) RectF(x - half, y - half, x + half, y + half) else null
     }
 
     /** True when the plate changed. */
-    private fun storeLocked(ctx: Context, png: ByteArray, glyphScale: Float): Boolean {
+    private fun storeLocked(ctx: Context, png: ByteArray, glyphScale: Float, roomText: String): Boolean {
         val f = File(ctx.filesDir, FILE)
         // Unchanged since the last query: keep the caches.
         if (f.isFile && f.length() == png.size.toLong() && f.readBytes().contentEquals(png) &&
-            prefs(ctx).getFloat("glyph_scale", 1f) == glyphScale
+            prefs(ctx).getFloat("glyph_scale", 1f) == glyphScale && prefs(ctx).getString("room", "") == roomText
         ) {
             return false
         }
@@ -54,7 +74,11 @@ object LauncherShape {
         } finally {
             tmp.delete()
         }
-        prefs(ctx).edit { putFloat("glyph_scale", glyphScale) }
+        prefs(ctx).edit {
+            putFloat("glyph_scale", glyphScale)
+            putString("room", roomText)
+        }
+        room = roomOf(roomText)
         plate = b
         loaded = true
         IconRender.setFallbackGlyphScale(glyphScale)
@@ -68,10 +92,17 @@ object LauncherShape {
                 if (!loaded) {
                     plate = BitmapFactory.decodeFile(File(ctx.filesDir, FILE).path)
                     IconRender.setFallbackGlyphScale(prefs(ctx).getFloat("glyph_scale", 1f))
+                    room = roomOf(prefs(ctx).getString("room", "").orEmpty())
                     loaded = true
                 }
             }
         }
         return plate
+    }
+
+    /** Where in [plate] a Monet glyph goes, the plate's side 1; null: all over it. */
+    fun room(ctx: Context): RectF? {
+        plate(ctx)
+        return room
     }
 }
