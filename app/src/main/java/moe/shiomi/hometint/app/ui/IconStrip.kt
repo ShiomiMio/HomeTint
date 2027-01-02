@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
+import moe.shiomi.hometint.app.LauncherShape
 import moe.shiomi.hometint.app.Theming
 import moe.shiomi.hometint.app.UiPrefs
 import moe.shiomi.hometint.app.data.AppEntry
@@ -113,7 +114,8 @@ internal fun rememberPreviewData(of: IconPackExport.Record? = null): State<Previ
     val ctx = LocalContext.current
     val tick = Store.tick.intValue
     val resumed = LocalResumeCount.current
-    return produceState(if (of == null) latest?.takeIf { it.ofNow() } else null, tick, resumed, of) {
+    val shape = LauncherShape.changes.intValue
+    return produceState(if (of == null) latest?.takeIf { it.ofNow() } else null, tick, resumed, shape, of) {
         value = withContext(Dispatchers.IO) { runCatching { previewData(ctx, of) }.getOrNull() ?: value }
     }
 }

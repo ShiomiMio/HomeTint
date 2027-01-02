@@ -1158,6 +1158,15 @@
       "candidates": [{"class": "com.honeyspace.common.wrapper.LauncherActivityInfoWrapper", "name": "semGetBadgedIconForIconTray", "params": ["android.content.pm.LauncherActivityInfo", "int"]}]
     },
     {
+      "id": "PackageManagerWrapper.INSTANCE", "launchers": ["oneui"], "kind": "field", "source": "OneUiShape.onTray",
+      "note": "with the one below, a Galaxy theme's icon shape; without them the framework is asked",
+      "candidates": [{"class": "com.honeyspace.common.wrapper.PackageManagerWrapper", "name": "INSTANCE"}]
+    },
+    {
+      "id": "PackageManagerWrapper.getDrawableForIconTray", "launchers": ["oneui"], "kind": "call", "lookup": "inherited", "source": "OneUiShape.onTray",
+      "candidates": [{"class": "com.honeyspace.common.wrapper.PackageManagerWrapper", "name": "getDrawableForIconTray", "params": ["android.content.Context", "android.graphics.drawable.Drawable", "int"]}]
+    },
+    {
       "id": "SingletonEntryPoint.getHoneySystemSource", "launchers": ["oneui"], "kind": "call", "lookup": "public", "source": "PackLaunchers.refresh",
       "note": "with the two below, how a change reloads One UI's icons; without them the pack applies after the launcher restarts",
       "candidates": [{"class": "com.honeyspace.common.di.SingletonEntryPoint", "name": "getHoneySystemSource", "params": []}]

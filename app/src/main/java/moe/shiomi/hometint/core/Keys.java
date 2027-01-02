@@ -162,6 +162,8 @@ public final class Keys {
     /** The launcher's ART+ plate (white PNG) and glyph scale, so previews match (the app can't render ART+). */
     public static final String B_PLATE = "plate";
     public static final String B_GLYPH_SCALE = "glyph_scale";
+    /** One UI under a theme with a shape: where in it a Monet glyph goes (x, y and half the size, of the plate's side). Left out elsewhere. */
+    public static final String B_ROOM = "room";
     /** arg: "package/full.ActivityClass". Answer: B_ICON, the drawer icon (PNG) from the launcher's own icon cache. */
     public static final String BRIDGE_ICON = "hometint:icon";
     public static final String B_ICON = "icon";

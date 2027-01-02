@@ -126,7 +126,7 @@ object LauncherBridge {
         if (!b.containsKey(Keys.B_VERSION)) return null
         menu = b.getBoolean(Keys.B_MENU)
         homeAlone = if (b.containsKey(Keys.B_HOME_ALONE)) b.getBoolean(Keys.B_HOME_ALONE) else null
-        b.getByteArray(Keys.B_PLATE)?.let { LauncherShape.store(ctx, it, b.getFloat(Keys.B_GLYPH_SCALE, 1f)) }
+        b.getByteArray(Keys.B_PLATE)?.let { LauncherShape.store(ctx, it, b.getFloat(Keys.B_GLYPH_SCALE, 1f), b.getFloatArray(Keys.B_ROOM)) }
         return State(
             version = b.getLong(Keys.B_VERSION),
             installed = b.getBoolean(Keys.B_INSTALLED),
