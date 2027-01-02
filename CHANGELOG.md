@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.3-beta.1 (2027-01-02)
 
 - One UI: Monet icons, and color icons cut to the system's icon shape, take the icon shape of the Galaxy theme in use (LSPosed edition).
+- One UI: in Theme Park, a shape chosen for all icons is used again for apps a color icon pack has no icon for. Since
+  1.1.1 each of them had to be changed by itself. Update the pack, then make the theme in Theme Park again.
 
 ## 1.1.2 (2027-01-02)
 

@@ -208,6 +208,12 @@ object Launchers {
         return (chosen == null || chosen == pack) && readsPacks(ctx, home)
     }
 
+    /**
+     * Whether a pack for this phone has apps' own icons drawn into it (OwnIcons). Not with One UI's home app: Theme Park
+     * leaves every app a pack has an icon for as it is when a shape is chosen for all, and the module draws them itself.
+     */
+    fun wantsOwnIcons(ctx: Context): Boolean = home(ctx) != SAMSUNG
+
     /** Whether One UI is the home app and shows icon packs as themes, which Theme Park makes of a pack's icons ([keepsOldPack]). */
     fun themesPacks(ctx: Context): Boolean = home(ctx) == SAMSUNG && readsPacks(ctx, SAMSUNG)
 

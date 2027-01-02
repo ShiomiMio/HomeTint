@@ -32,7 +32,12 @@ data class PackState(
      * where launchers draw the app's own well.
      */
     val own: Map<String, String> = emptyMap(),
+    /** The pack would have such icons, and the scale that goes with them, for another home app (Launchers.wantsOwnIcons). */
+    val withoutOwn: Boolean = false,
 ) {
+    /** Whether an app's own icon is drawn into the pack ([own]). */
+    val hasOwn: Boolean get() = own.values.any { it.isNotEmpty() }
+
     /** Whether app entry [t]'s icon is its own (or it has none): one an update of the app may change. */
     fun mayChange(t: String): Boolean = icons[t]?.let { it.isEmpty() || it.startsWith(OWN) } ?: false
 
@@ -90,7 +95,7 @@ data class PackState(
         private fun parse(o: JSONObject): PackState {
             fun marks(m: JSONObject) = m.keys().asSequence().associateWith(m::getString)
             return PackState(marks(o.getJSONObject("icons")), o.getString("look"), o.getLong("since"), o.optBoolean("stale"),
-                o.optJSONObject("others")?.let(::marks).orEmpty(), o.optJSONObject("own")?.let(::marks).orEmpty())
+                o.optJSONObject("others")?.let(::marks).orEmpty(), o.optJSONObject("own")?.let(::marks).orEmpty(), o.optBoolean("without_own"))
         }
 
         private fun PackState.json(): JSONObject {
@@ -99,6 +104,7 @@ data class PackState(
                 .apply { 
                     if (others.isNotEmpty()) put("others", marks(others))
                     if (own.isNotEmpty()) put("own", marks(own))
+                    if (withoutOwn) put("without_own", true)
                 }
         }
     }

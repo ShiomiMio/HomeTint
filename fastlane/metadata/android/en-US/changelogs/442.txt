@@ -1,0 +1,3 @@
+- One UI: Theme Park's icon shape works for all apps your icon pack has no icon for again. Update the pack, then make the theme in Theme Park once more
+- One UI: Monet icons follow the icon shape of your Galaxy theme (LSPosed)
+- A test version: feedback welcome ✨

@@ -114,6 +114,14 @@ class PackStateTest {
     }
 
     @Test
+    fun hasAppsOwnIconsOnlyWhereOneIsDrawn() {
+        assertFalse(state.hasOwn)
+        // (Looked at, and left to the launcher.)
+        assertFalse(state.copy(own = mapOf("com.c/C" to "")).hasOwn)
+        assertTrue(state.copy(own = mapOf("com.c/C" to "", "com.d/D" to PackState.mark(hash, own = true))).hasOwn)
+    }
+
+    @Test
     fun keptForEachVersionARecordNames() {
         val old = record("p.a", 1)
         val new = record("p.a", 2)
@@ -124,6 +132,9 @@ class PackStateTest {
         // (As HomeTint wrote it before it kept icons for apps not here.)
         assertFalse(File(ctx.filesDir, "icon_pack_state/p.a-1.json").readText().contains("others"))
         assertEquals(state.copy(stale = true), PackState.read(ctx, new))
+        val without = state.copy(withoutOwn = true)
+        PackState.write(ctx, old, without)
+        assertEquals(without, PackState.read(ctx, old))
         PackState.write(ctx, old, holding)
         assertEquals(holding, PackState.read(ctx, old))
         PackState.prune(ctx, listOf(new))

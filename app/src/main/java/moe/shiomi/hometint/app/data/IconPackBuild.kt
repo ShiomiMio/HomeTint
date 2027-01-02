@@ -1009,7 +1009,9 @@ internal object IconPackBuild {
         // What colour packs draw for apps they have no icon for: the back plate, mask and picture on top of the icon pack
         // its library (else the first applied library that has them) was converted from.
         val plain = fallbackOf(c, r, extras)
-        val ownIcons = plain?.let(OwnIcons::of)
+        val shared = plain?.let(OwnIcons::of)
+        // (For a phone whose home app wants none: the pack's own scale too, as Theme Park draws the plate at it.)
+        val ownIcons = shared?.takeIf { !forHere || moe.shiomi.hometint.app.Launchers.wantsOwnIcons(ctx) }
         val fallback = plain?.let { f ->
             fun file(id: String, name: String): String? = File(Store.colorsDir, "$id.png").takeIf { it.isFile }?.let { png(name, it.readBytes(), 'c'); "ht_$name" }
             PackFallback(
@@ -1044,7 +1046,9 @@ internal object IconPackBuild {
                 pool.shutdownNow()
             }
         }
-        if (ownItems.isNotEmpty()) table.bool(FOR_HERE, true)
+        // (Without them but with the scale of this phone's home app, it is made again to be shared as well.)
+        val withoutOwn = ownIcons == null && shared != null
+        if (ownItems.isNotEmpty() || withoutOwn) table.bool(FOR_HERE, true)
         // (A package's main entry point first here too, whichever of the two its icon is from.)
         val items = (map + ownItems).toMutableList().also { all -> mainFirst(all, mains, { it.first }, { it.packageName }) }
 
@@ -1395,7 +1399,7 @@ internal object IconPackBuild {
             .mapTo(more) { it.substringBefore('/') }
         val others = outsideMarks(outsideValues, assetItems.map { (cn) -> "${cn.packageName}/${cn.className}" }, more)
         return signed to input.copy(icons = map.size, missing = apps.size - mappedHere, stamp = stamp, at = System.currentTimeMillis(),
-            state = PackState(held, IconPackExport.lookOf(c, r), since, others = others, own = ownMarks.orEmpty()))
+            state = PackState(held, IconPackExport.lookOf(c, r), since, others = others, own = ownMarks.orEmpty(), withoutOwn = withoutOwn))
     }
 
     private val DEX = Regex("classes\\d*\\.dex")

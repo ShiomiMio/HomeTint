@@ -1002,7 +1002,7 @@ object IconPackExport {
         return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
     }
 
-    /** Whether installed pack [pkg] has icons drawn for the apps of this phone (OwnIcons): one made without them is passed on (Task.share). */
+    /** Whether installed pack [pkg] has icons drawn for the apps of this phone, or its home app's scale (OwnIcons): one made without them is passed on (Task.share). */
     @SuppressLint("DiscouragedApi")
     @WorkerThread
     fun forHere(ctx: Context, pkg: String): Boolean = runCatching {
@@ -1113,12 +1113,14 @@ object IconPackExport {
 
     /**
      * Whether colour pack [r] made now would have another icon drawn into it for one of the apps it has none for ([bare]),
-     * new or updated since [state] (OwnIcons). As [otherIcon], an app is looked at once.
+     * new or updated since [state] (OwnIcons), or was made for a home app that wants them otherwise. As [otherIcon], an app is looked at once.
      */
     private fun otherOwnIcon(ctx: Context, c: Config, r: Record, state: PackState, all: List<AppEntry>, bare: List<AppEntry>): Boolean {
+        if (!moe.shiomi.hometint.app.Launchers.wantsOwnIcons(ctx)) return state.hasOwn
         val key = "${r.pkg}-${r.versionCode}"
         // (Xiaomi's launcher shows no icon packs.)
         if (lookedAt[key] === all || moe.shiomi.hometint.app.Launchers.ignoresPacks(ctx)) return false
+        if (state.withoutOwn) return true
         val now = System.currentTimeMillis()
         val (known, new) = bare.partition { it.activityTarget in state.own }
         val look = new + updatedSince(ctx, state, known)
