@@ -162,6 +162,13 @@ private class Status(
 ) {
     /** The module is in the launcher: whatever else it says, not that LSPosed or the launcher's tick in it is missing. */
     val loaded get() = tone != Tone.CHECKING && tone != Tone.HIDDEN && action != StatusAction.SCOPE && more != StatusAction.NOT_AGAIN
+
+    /** The failures (their tags) of this card's buttons that are over: the module is loaded and asks for that no more. */
+    val settled get() = if (!loaded) emptyList() else listOfNotNull(
+        "scope".takeIf { action != StatusAction.SYSTEM_SCOPE },
+        "rearm".takeIf { action != StatusAction.REARM },
+        "themed".takeIf { action != StatusAction.THEMED_ON },
+    )
 }
 
 /**
@@ -183,7 +190,11 @@ internal fun HomeScreen(nav: Nav) {
     // (HyperOS: the icons are written after the page shows, which takes seconds; how that went changes the card.)
     val systemProblem = HyperOsIcons.problem
     val status by produceState(cached, tick, xTick, resumed, localeKey(), hintTick, systemProblem) {
-        value = withContext(Dispatchers.IO) { status(ctx) } ?: value
+        val now = withContext(Dispatchers.IO) { status(ctx) } ?: return@produceState
+        value = now
+        // (What a button of the card couldn't do is done meanwhile, in LSPosed or the system's settings: no longer said.)
+        now.settled.forEach { Failures.clear(Failures.START, it) }
+        forgetFailedRestart(Failures.START)
     }
     val snackbar = remember { SnackbarHostState() }
     // Messages with an Undo, held outside the page so a rotation keeps them (UiTasks); the hint's Undo is the page's.

@@ -34,6 +34,20 @@ object LauncherControl {
         return attempt(ctx).also { if (it != Result.FAILED) problem = null else if (problem == null) problem = KEPT_RUNNING }
     }
 
+    /** The launcher's process as the last [restart] found it, by LSPosed; null when the module wasn't in it. */
+    @Volatile
+    private var found: Int? = null
+
+    /**
+     * Whether the launcher, with the module in it, is another process than the last [restart] found, however that came
+     * about (force-stopped in the system's settings, a late answer to HomeTint).
+     */
+    @WorkerThread
+    fun restartedSince(): Boolean = anew(found, Xposed.status()?.target?.pid)
+
+    /** ([now]: null while the module isn't in the launcher, or LSPosed can't say: not known to have restarted.) */
+    internal fun anew(before: Int?, now: Int?): Boolean = now != null && now != before
+
     private const val KEPT_RUNNING = "the launcher kept running"
 
     @WorkerThread
@@ -42,6 +56,7 @@ object LauncherControl {
         if (!Edition.MODULE) return Result.FAILED
         val s = Xposed.service
         val target = Xposed.status()?.target
+        found = target?.pid
         if (target != null && LauncherBridge.restart(ctx)) {
             return if (restarted(target.pid) || gone(target.pid)) Result.VIA_MODULE else Result.FAILED
         }

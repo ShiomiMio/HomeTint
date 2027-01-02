@@ -19,8 +19,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shiomi.hometint.R
 import moe.shiomi.hometint.app.LauncherControl
 import moe.shiomi.hometint.app.Root
@@ -57,6 +59,12 @@ internal fun restartLauncher(ctx: Context, page: String, held: String) {
             }
         }
     }
+}
+
+/** Puts away that the launcher couldn't be restarted ([page]'s failure) once it has been, by whatever means. */
+internal suspend fun forgetFailedRestart(page: String) {
+    if (launcherRestarting || Failures.shown.none { it.page == page && it.tag == JOB_LAUNCHER }) return
+    if (withContext(Dispatchers.IO) { LauncherControl.restartedSince() } && !launcherRestarting) Failures.clear(page, JOB_LAUNCHER)
 }
 
 /** The app bar's restart button, while restarting is possible but nothing asks for it. */

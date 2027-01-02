@@ -82,6 +82,16 @@ class LaunchersTest {
     }
 
     @Test
+    fun aRestartElsewhereCounts() {
+        assertTrue(LauncherControl.anew(before = 100, now = 200))
+        // (The module wasn't loaded there, and is now.)
+        assertTrue(LauncherControl.anew(before = null, now = 200))
+        assertFalse(LauncherControl.anew(before = 100, now = 100))
+        assertFalse(LauncherControl.anew(before = 100, now = null))
+        assertFalse(LauncherControl.anew(before = null, now = null))
+    }
+
+    @Test
     fun restartStampAlwaysGrows() {
         assertEquals(5_000L, LauncherControl.nextStamp(1_000, 5_000))
         // (The clock set back: still above the last one, which the launcher compares with.)

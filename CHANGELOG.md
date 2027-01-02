@@ -20,6 +20,7 @@
 - HomeTint's own updates go on downloading when you leave the app.
 - Undo on Icon look and Icon presets stays when the phone is turned.
 - Phones without a file picker: HomeTint says so instead of closing.
+- When restarting the launcher, adding it to the scope or installing a pack fails, the message goes away once that has been done another way, such as in LSPosed or the system's settings.
 - Icons, texts and buttons line up in the lists of every page, and with large text or in longer languages a button, date or name no longer squeezes the text beside it.
 
 ## 1.1.1 (2027-01-01)

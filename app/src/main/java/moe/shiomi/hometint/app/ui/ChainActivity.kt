@@ -78,6 +78,10 @@ internal fun ChainScreen(nav: Nav) {
     val resumed = LocalResumeCount.current
     // Back on this page: root may have been granted in the meantime (nothing happens while there's nothing to do).
     LaunchedEffect(resumed) { Store.syncSystemIcons() }
+    // (The system framework ticked in LSPosed meanwhile, as the page said to: no longer said.)
+    LaunchedEffect(resumed) {
+        if (Failures.shown.any { it.page == EFFECTS && it.tag == "scope" } && withContext(Dispatchers.IO) { HyperOsIcons.scoped() }) Failures.clear(EFFECTS, "scope")
+    }
     val hidden = remember(tick) { if (oplus) emptyList() else c.chain.filter { it.stage == Rules.Stage.SYSTEM } }
     // (Stages not listed here as they are saved now, not as they were when a handle was first touched.)
     val stages = remember {

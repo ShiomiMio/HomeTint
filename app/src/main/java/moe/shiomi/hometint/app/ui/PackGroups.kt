@@ -735,6 +735,9 @@ internal fun MakingProgress(done: Int, total: Int, text: String?) {
     }
 }
 
+/** The pack the pages' failure "pack" is about. */
+private var failedPack by mutableStateOf<String?>(null)
+
 /**
  * What the installs of packs need from the page in front, whichever shows (the start page, the Make page): the system's
  * confirmations (and its own screens about a refusal) started, installs left unfinished taken up again, and what went
@@ -775,10 +778,18 @@ internal fun PackInstalls(page: String) {
         val f = failed ?: return@LaunchedEffect
         IconPackExport.Task.failed = null
         if (f.row && page != Failures.START) return@LaunchedEffect
+        failedPack = f.pkg
         // (Samsung's Auto Blocker: the page says where to turn it off.)
         Failures.show(Failures.Failure(page, "pack", {
             if (f.autoBlocker) it.getString(R.string.pack_auto_blocker) else it.getString(R.string.pack_failed, f.why.lineSequence().first())
         }, f.why))
+    }
+    // (Installed after all: no longer said.)
+    val mended = failedPack?.let { states[it] } == State.Done
+    LaunchedEffect(mended) {
+        if (!mended) return@LaunchedEffect
+        listOf(Failures.START, Failures.MAKE).forEach { Failures.clear(it, "pack") }
+        failedPack = null
     }
 }
 
