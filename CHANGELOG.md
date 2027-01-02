@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 (2027-01-02)
 
 - Monet icon packs can have colors of their own: black and white or any hue, instead of the wallpaper's.
 - Searching apps, icons and settings finds Chinese names by pinyin and by initials: "weixin" or "wx" for 微信.
